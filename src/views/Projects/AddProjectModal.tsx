@@ -10,10 +10,10 @@ export interface AddProjectModalProps {
   onCreate: (input: Omit<Project, 'id'>) => void;
 }
 
-/** Default to the current calendar month, span one month. */
+/** Default to the current calendar month (UTC, matching the engine). */
 function currentMonthKey(): string {
   const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 export function AddProjectModal({

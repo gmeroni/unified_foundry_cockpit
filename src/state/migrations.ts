@@ -76,5 +76,17 @@ export function migrate(raw: unknown): MigrationResult {
     return { ok: false, error: shape.errors.join(' ') };
   }
 
-  return { ok: true, data: current as unknown as AppState };
+  // Normalize `meta` so a hand-edited/older file that omits it can't corrupt
+  // state on the first mutation (touch() spreads prev.meta). `meta` is cosmetic,
+  // so we backfill rather than reject.
+  const data = current as unknown as AppState;
+  const now = new Date().toISOString();
+  const rawMeta = isObject(current.meta) ? current.meta : {};
+  data.meta = {
+    appName: typeof rawMeta.appName === 'string' ? rawMeta.appName : 'Resource & Budget Cockpit',
+    createdAt: typeof rawMeta.createdAt === 'string' ? rawMeta.createdAt : now,
+    updatedAt: typeof rawMeta.updatedAt === 'string' ? rawMeta.updatedAt : now,
+  };
+
+  return { ok: true, data };
 }

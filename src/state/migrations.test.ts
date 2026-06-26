@@ -19,6 +19,16 @@ describe('migrate', () => {
     expect(res.error).toContain('newer version');
   });
 
+  it('backfills missing meta so an imported file cannot corrupt state', () => {
+    const s = seedState() as unknown as Record<string, unknown>;
+    delete s.meta;
+    const res = migrate(s);
+    expect(res.ok).toBe(true);
+    expect(res.data?.meta.appName).toBe('Resource & Budget Cockpit');
+    expect(typeof res.data?.meta.createdAt).toBe('string');
+    expect(typeof res.data?.meta.updatedAt).toBe('string');
+  });
+
   it('refuses a malformed object', () => {
     const res = migrate({ schemaVersion: CURRENT_SCHEMA_VERSION, skillProfiles: 'x' });
     expect(res.ok).toBe(false);
