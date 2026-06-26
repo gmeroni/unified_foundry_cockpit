@@ -1,0 +1,193 @@
+/* Team Management — two-pane weekly supply grid. Tokens only, no raw hex. */
+.tm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-height: 0;
+}
+
+.tm__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+.tm__head h2 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  color: var(--c-text);
+}
+.tm__quarter {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-muted);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  padding: var(--sp-1) var(--sp-3);
+  white-space: nowrap;
+}
+
+.tm__note {
+  font-size: var(--fs-sm);
+  color: var(--c-warn);
+  background: var(--c-warn-weak);
+  border: 1px solid var(--c-warn);
+  border-radius: var(--r-sm);
+  padding: var(--sp-2) var(--sp-3);
+}
+
+/* ---- two-pane layout ---- */
+.tm__panes {
+  display: grid;
+  grid-template-columns: var(--tm-panel-w, 320px) minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+.tm__grid {
+  min-width: 0;
+}
+
+/* ---- resource panel ---- */
+.tm-panel {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.tm-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+}
+.tm-panel__title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.tm-roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tm-roster__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--c-border);
+}
+.tm-roster__row:last-child {
+  border-bottom: none;
+}
+.tm-roster__row.is-inactive {
+  opacity: 0.55;
+}
+.tm-roster__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.tm-roster__name {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--c-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tm-roster__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.tm-roster__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-shrink: 0;
+}
+
+/* class chip — Baseline / Flex */
+.tm-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  color: var(--c-accent-text);
+}
+.tm-chip--baseline {
+  background: var(--c-baseline);
+}
+.tm-chip--flex {
+  background: var(--c-flex);
+}
+
+.tm-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+.tm-toggle input {
+  accent-color: var(--c-accent);
+  cursor: pointer;
+}
+
+/* ---- grid extras ---- */
+.tm-grid__rowname--inactive {
+  color: var(--c-text-faint);
+  font-style: italic;
+}
+.tm-grid__avg {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+/* ---- add-resource form ---- */
+.tm-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.tm-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.tm-field__label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+.tm-input {
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-sm);
+  padding: var(--sp-2) var(--sp-3);
+}
+.tm-input:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+  border-color: var(--c-accent);
+}
