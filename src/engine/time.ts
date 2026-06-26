@@ -153,6 +153,28 @@ export function monthsInQuarter(
   return [0, 1, 2].map((i) => fmtMonth(addMonths(anchor, i)));
 }
 
+/**
+ * The ISO weeks of a quarter in order, each tagged with the quarter month it
+ * first appears under. A week appears once; a boundary week groups under the
+ * earliest quarter month it overlaps. Used to build the weekly supply grid's
+ * columns + month bands, so every tag is always one of the quarter's 3 months.
+ */
+export function weeksInQuarter(
+  quarterKey: QuarterKey,
+  cfg: FiscalConfig,
+): { weekKey: WeekKey; monthKey: MonthKey }[] {
+  const seen = new Set<WeekKey>();
+  const out: { weekKey: WeekKey; monthKey: MonthKey }[] = [];
+  for (const m of monthsInQuarter(quarterKey, cfg)) {
+    for (const { weekKey } of isoWeeksOverlappingMonth(m)) {
+      if (seen.has(weekKey)) continue;
+      seen.add(weekKey);
+      out.push({ weekKey, monthKey: m });
+    }
+  }
+  return out;
+}
+
 /** e.g. 'FY26'. Honors fyLabelScheme; FY starting in Jan ends the same year. */
 export function fiscalYearLabel(monthKey: MonthKey, cfg: FiscalConfig): string {
   const { year, month } = parseMonth(monthKey);

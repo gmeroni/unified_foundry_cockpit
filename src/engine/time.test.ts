@@ -9,6 +9,7 @@ import {
   orderedQuarterKeys,
   quarterKeyOf,
   quarterLabel,
+  weeksInQuarter,
 } from './time';
 
 const cfgJan: FiscalConfig = { fyStartMonth: 1, fyLabelScheme: 'endYear' };
@@ -120,6 +121,20 @@ describe('isoWeeksOverlappingMonth', () => {
 describe('monthOfWeek', () => {
   it('assigns a straddling week to the month of its Thursday', () => {
     expect(monthOfWeek('2026-W27')).toBe('2026-07'); // Thursday Jul 2 2026
+  });
+});
+
+describe('weeksInQuarter', () => {
+  it('lists ~13 unique weeks across the quarter, each tagged with a month', () => {
+    const weeks = weeksInQuarter(quarterKeyOf('2026-02', cfgJan), cfgJan); // Q1 2026
+    const keys = weeks.map((w) => w.weekKey);
+    expect(new Set(keys).size).toBe(keys.length); // unique
+    expect(keys.length).toBeGreaterThanOrEqual(13);
+    expect(keys.length).toBeLessThanOrEqual(14);
+    // weeks are chronological and every month tag is one of the quarter's months
+    const months = monthsInQuarter(quarterKeyOf('2026-02', cfgJan), cfgJan);
+    for (const w of weeks) expect(months).toContain(w.monthKey);
+    expect([...keys]).toEqual([...keys].sort());
   });
 });
 
