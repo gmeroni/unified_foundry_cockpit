@@ -8,6 +8,7 @@ import type {
 import { businessDaysInMonth } from './time';
 import {
   demandLineCost,
+  financialQuarterKeys,
   projectQuarterCost,
   quarterActual,
   quarterBreakdownByProject,
@@ -55,6 +56,31 @@ function baseState(
     ...overrides,
   };
 }
+
+// ─── financialQuarterKeys ──────────────────────────────────────────────────────
+
+describe('financialQuarterKeys', () => {
+  it('includes commitment and demand quarters but excludes capacity-only ones', () => {
+    const state = baseState({
+      skillProfiles: [makeProfile('p1', false)],
+      // an allocation in a quarter (Q3 2026) with no demand or commitment
+      allocations: [{ resourceId: 'r1', weekKey: '2026-W30', pct: 100 }],
+      resources: [
+        { id: 'r1', name: 'A', skillProfileId: 'p1', resourceClass: 'Baseline', active: true },
+      ],
+      demandLines: [
+        makeLine({ id: 'l1', projectId: 'proj1', skillProfileId: 'p1', monthKey: '2026-02', fte: 1, demandClass: 'Baseline' }),
+      ],
+      quarterCommitments: [{ quarterKey: '2026-04', committed: 100000 }],
+    });
+    // Q1 (from demand 2026-02) and Q2 (from commitment) only; NOT Q3 (alloc-only).
+    expect(financialQuarterKeys(state)).toEqual(['2026-01', '2026-04']);
+    expect(quarterFinancials(state).map((q) => q.quarterKey)).toEqual([
+      '2026-01',
+      '2026-04',
+    ]);
+  });
+});
 
 // ─── demandLineCost ────────────────────────────────────────────────────────────
 

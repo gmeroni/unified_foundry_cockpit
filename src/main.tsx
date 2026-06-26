@@ -2,10 +2,19 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { initAutosave } from './state/persistence';
+import { useStore } from './state/store';
 import './styles/tokens.css';
 import './styles/app.css';
 
 initAutosave(); // debounced localStorage autosave for the lifetime of the app
+
+if (import.meta.env.DEV) {
+  // Dev-only handles for manual QA in the browser console.
+  void import('./dev/sample').then(({ loadSampleData }) => {
+    (window as unknown as Record<string, unknown>).cockpit = useStore;
+    (window as unknown as Record<string, unknown>).loadSampleData = loadSampleData;
+  });
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

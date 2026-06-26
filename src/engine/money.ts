@@ -7,7 +7,7 @@ import type {
   RateCard,
   SkillProfile,
 } from '../domain/types';
-import { businessDaysInMonth, monthsInQuarter, orderedQuarterKeys } from './time';
+import { businessDaysInMonth, monthsInQuarter, quarterKeyOf } from './time';
 import { resolveRatePerDay } from './rates';
 
 // ─── exported interface ────────────────────────────────────────────────────────
@@ -131,17 +131,32 @@ export function quarterBreakdownByProject(
   return result;
 }
 
+// ─── financialQuarterKeys ──────────────────────────────────────────────────────
+
+/**
+ * Quarters that carry money: those with a commitment or any demand line.
+ * Deliberately excludes capacity-only quarters (e.g. a boundary staffing week
+ * whose ISO Thursday tips into an otherwise-empty next quarter) so the financial
+ * roll-up never shows phantom €0 rows. Chronological, unique.
+ */
+export function financialQuarterKeys(state: AppState): QuarterKey[] {
+  const set = new Set<QuarterKey>();
+  for (const c of state.quarterCommitments) set.add(c.quarterKey);
+  for (const line of state.demandLines)
+    set.add(quarterKeyOf(line.monthKey, state.fiscalConfig));
+  return [...set].sort();
+}
+
 // ─── quarterFinancials ─────────────────────────────────────────────────────────
 
 /**
- * Full financial roll-up across all quarters touched by state data.
- *
- * Quarters are returned in the chronological order produced by
- * `orderedQuarterKeys`. The carry chain starts at 0 for the first quarter and
- * threads through every subsequent quarter.
+ * Full financial roll-up across the quarters that carry money (see
+ * `financialQuarterKeys`). The carry chain starts at 0 for the first quarter and
+ * threads through every subsequent quarter. Skipping money-empty quarters does
+ * not change the running balance (a 0-variance quarter is a no-op for carry).
  */
 export function quarterFinancials(state: AppState): QuarterFinancials[] {
-  const keys = orderedQuarterKeys(state);
+  const keys = financialQuarterKeys(state);
   const commitmentMap = new Map<QuarterKey, number>(
     state.quarterCommitments.map((c) => [c.quarterKey, c.committed]),
   );
