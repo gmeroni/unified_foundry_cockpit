@@ -1,0 +1,64 @@
+/* Editable cell inputs — sized to sit flush inside dense grid cells. */
+.cell-input {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: right;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+}
+.cell-input:hover:not(:disabled) {
+  border-color: var(--c-border);
+}
+.cell-input:focus {
+  outline: none;
+  border-color: var(--c-accent);
+  background: var(--c-surface);
+  box-shadow: 0 0 0 2px var(--c-accent-weak);
+}
+.cell-input:disabled {
+  color: var(--c-text-faint);
+  cursor: not-allowed;
+}
+.cell-input--invalid {
+  border-color: var(--c-deficit);
+  box-shadow: 0 0 0 2px var(--c-deficit-weak);
+}
+.cell-money {
+  cursor: text;
+}
+
+/* ClassToggle — segmented control */
+.class-toggle {
+  display: inline-flex;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.class-toggle__opt {
+  border: none;
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: var(--sp-1) var(--sp-2);
+  cursor: pointer;
+  line-height: var(--lh-tight);
+}
+.class-toggle__opt + .class-toggle__opt {
+  border-left: 1px solid var(--c-border);
+}
+.class-toggle__opt:hover:not([aria-pressed='true']) {
+  background: var(--c-surface-2);
+}
+.class-toggle__opt[aria-pressed='true'][data-class='Baseline'] {
+  background: var(--c-baseline);
+  color: var(--c-accent-text);
+}
+.class-toggle__opt[aria-pressed='true'][data-class='Flex'] {
+  background: var(--c-flex);
+  color: var(--c-accent-text);
+}
