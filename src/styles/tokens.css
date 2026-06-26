@@ -1,0 +1,74 @@
+/*
+ * Design tokens — clean internal-tool surface (light, dense, airy).
+ * Phase 3 (shell) may align these with ../rc_designsystem; semantic tokens
+ * (deficit/surplus/credit/debit) are app-specific and stay here.
+ */
+:root {
+  /* neutral palette */
+  --c-bg: #f6f7f9;
+  --c-surface: #ffffff;
+  --c-surface-2: #f0f2f5;
+  --c-border: #dfe3e8;
+  --c-border-strong: #c4cad2;
+  --c-text: #1b1f24;
+  --c-text-muted: #5c6670;
+  --c-text-faint: #8a929b;
+
+  /* single accent */
+  --c-accent: #2f5bea;
+  --c-accent-weak: #e7edfd;
+  --c-accent-text: #ffffff;
+
+  /* semantic — capacity & finance */
+  --c-deficit: #c4314b; /* need more (negative gap / over-SOW debit) */
+  --c-deficit-weak: #fbe7eb;
+  --c-surplus: #1f7a8c; /* need fewer (positive gap) */
+  --c-surplus-weak: #e3f1f4;
+  --c-credit: #1f8f4e; /* under commitment (good headroom) */
+  --c-credit-weak: #e4f4ea;
+  --c-debit: #c4314b; /* over commitment */
+  --c-debit-weak: #fbe7eb;
+  --c-warn: #b06a00;
+  --c-warn-weak: #fbf0dd;
+
+  /* class chips */
+  --c-baseline: #3a4a5e;
+  --c-flex: #6b4ea8;
+
+  /* spacing scale (4px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* radii */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+
+  /* elevation */
+  --sh-1: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --sh-2: 0 4px 12px rgba(16, 24, 40, 0.1);
+
+  /* typography */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  --font-mono: 'SFMono-Regular', ui-monospace, 'Cascadia Code', Consolas,
+    monospace;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 28px;
+  --lh-tight: 1.2;
+  --lh-normal: 1.5;
+
+  /* layout */
+  --sidebar-w: 232px;
+  --topbar-h: 56px;
+}
