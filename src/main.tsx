@@ -10,11 +10,12 @@ initAutosave(); // debounced localStorage autosave for the lifetime of the app
 
 if (import.meta.env.DEV) {
   // Dev-only handles for manual QA in the browser console.
-  void import('./dev/sample').then(({ loadSampleData, loadWO04Q3 }) => {
+  void import('./dev/sample').then(({ loadSampleData, loadWO04Q3, loadQ3Cockpit }) => {
     const w = window as unknown as Record<string, unknown>;
     w.cockpit = useStore;
     w.loadSampleData = loadSampleData;
     w.loadWO04Q3 = loadWO04Q3;
+    w.loadQ3Cockpit = loadQ3Cockpit;
   });
 }
 

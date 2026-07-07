@@ -1,6 +1,7 @@
 import { quarterKeyOf, weeksInQuarter } from '../engine';
 import { useStore } from '../state/store';
 import { buildWO04Q3State } from './wo04';
+import { buildQ3CockpitState } from './dataset';
 
 /**
  * Loads a realistic single-engagement dataset for manual QA / first-look demos:
@@ -65,4 +66,9 @@ export function loadSampleData(): void {
 /** Load the WO.04 Q3 team roster into the store (replaces current state). */
 export function loadWO04Q3(): void {
   useStore.getState().replaceAll(buildWO04Q3State());
+}
+
+/** Load the full Q3 cockpit — WO.04 supply + WO.05/06 demand (replaces state). */
+export function loadQ3Cockpit(): void {
+  useStore.getState().replaceAll(buildQ3CockpitState());
 }
