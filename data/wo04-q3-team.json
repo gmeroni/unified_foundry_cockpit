@@ -1,0 +1,1086 @@
+{
+  "schemaVersion": 1,
+  "skillProfiles": [
+    {
+      "id": "sDpwHkLMq_VvcgG3vty85",
+      "name": "Delivery Lead",
+      "premiumFlex": false,
+      "order": 0
+    },
+    {
+      "id": "dPzsTWfOes1OCXCZkoQ4d",
+      "name": "Change Manager & A-PMO",
+      "premiumFlex": false,
+      "order": 1
+    },
+    {
+      "id": "R2AuutiWtVmpWLUt9HxkQ",
+      "name": "Program Director",
+      "premiumFlex": false,
+      "order": 2
+    },
+    {
+      "id": "c6osucgZveWEUITq1Zedb",
+      "name": "Functional Consultants",
+      "premiumFlex": false,
+      "order": 3
+    },
+    {
+      "id": "-2Lf0m456lka_HjSa4A4H",
+      "name": "Data Visualization Experts",
+      "premiumFlex": false,
+      "order": 4
+    },
+    {
+      "id": "9d3fVM7HWuteLdLJROfb6",
+      "name": "UI/UX",
+      "premiumFlex": false,
+      "order": 5
+    },
+    {
+      "id": "P0hMOK55cBe1yI9G4mcAA",
+      "name": "Data Engineers",
+      "premiumFlex": false,
+      "order": 6
+    },
+    {
+      "id": "xORBGIe7f9OHHphyJiExa",
+      "name": "Web App Developers",
+      "premiumFlex": false,
+      "order": 7
+    },
+    {
+      "id": "f2yPFvjTyasU4l3rMxiyV",
+      "name": "SAP - Onshore",
+      "premiumFlex": false,
+      "order": 8
+    }
+  ],
+  "rateCard": {
+    "baselinePerDay": 835,
+    "flexStandardPerDay": 520,
+    "flexPremiumPerDay": 1120,
+    "currency": "EUR"
+  },
+  "fiscalConfig": {
+    "fyStartMonth": 1,
+    "fyLabelScheme": "endYear"
+  },
+  "businessDayOverrides": [],
+  "resources": [
+    {
+      "id": "ykrZSKY_q-_KoVUS2GaP1",
+      "name": "Delivery Lead",
+      "skillProfileId": "sDpwHkLMq_VvcgG3vty85",
+      "resourceClass": "Baseline",
+      "active": true
+    },
+    {
+      "id": "0WmQib5l_AgLkyolBg7IH",
+      "name": "Change Manager & A-PMO",
+      "skillProfileId": "dPzsTWfOes1OCXCZkoQ4d",
+      "resourceClass": "Baseline",
+      "active": true
+    },
+    {
+      "id": "gPlm-Bq8rDja1CK6zQybx",
+      "name": "Program Director",
+      "skillProfileId": "R2AuutiWtVmpWLUt9HxkQ",
+      "resourceClass": "Baseline",
+      "active": true
+    },
+    {
+      "id": "Kvibipbbv-mXe3X9pIre6",
+      "name": "Functional Consultant 1",
+      "skillProfileId": "c6osucgZveWEUITq1Zedb",
+      "resourceClass": "Baseline",
+      "active": true
+    },
+    {
+      "id": "izmEbP9m6bPFs3TNCqMx_",
+      "name": "Functional Consultant 2",
+      "skillProfileId": "c6osucgZveWEUITq1Zedb",
+      "resourceClass": "Flex",
+      "active": true
+    },
+    {
+      "id": "hwpjKHPko9wLWNTP-oN_y",
+      "name": "Data Viz Expert 1",
+      "skillProfileId": "-2Lf0m456lka_HjSa4A4H",
+      "resourceClass": "Baseline",
+      "active": true
+    },
+    {
+      "id": "zCfZPits_PllGEeTckIKq",
+      "name": "Data Viz Expert 2",
+      "skillProfileId": "-2Lf0m456lka_HjSa4A4H",
+      "resourceClass": "Flex",
+      "active": true
+    },
+    {
+      "id": "71wh2uOCQuzA-KYPQNhiR",
+      "name": "Data Viz Expert 3",
+      "skillProfileId": "-2Lf0m456lka_HjSa4A4H",
+      "resourceClass": "Flex",
+      "active": true
+    },
+    {
+      "id": "8QoP1QAwjBK_jstkZOtQA",
+      "name": "Data Engineer 1",
+      "skillProfileId": "P0hMOK55cBe1yI9G4mcAA",
+      "resourceClass": "Baseline",
+      "active": true
+    },
+    {
+      "id": "7PBIDsYoVS_bPVO5IaP52",
+      "name": "Data Engineer 2",
+      "skillProfileId": "P0hMOK55cBe1yI9G4mcAA",
+      "resourceClass": "Flex",
+      "active": true
+    },
+    {
+      "id": "rxmH37Lv-EdBYXJyf4YUj",
+      "name": "Data Engineer 3",
+      "skillProfileId": "P0hMOK55cBe1yI9G4mcAA",
+      "resourceClass": "Flex",
+      "active": true
+    },
+    {
+      "id": "GCOvwDrB90Gt8q_VSLuh8",
+      "name": "Data Engineer 4",
+      "skillProfileId": "P0hMOK55cBe1yI9G4mcAA",
+      "resourceClass": "Flex",
+      "active": true
+    },
+    {
+      "id": "spTjxhesxGCIDRZ3BpJMc",
+      "name": "Web App Developer 1",
+      "skillProfileId": "xORBGIe7f9OHHphyJiExa",
+      "resourceClass": "Flex",
+      "active": true
+    },
+    {
+      "id": "ffG69cN-yRcJkuG5jHln8",
+      "name": "SAP Onshore 1",
+      "skillProfileId": "f2yPFvjTyasU4l3rMxiyV",
+      "resourceClass": "Flex",
+      "active": true
+    }
+  ],
+  "allocations": [
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W27",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W28",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W29",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W30",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W31",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "ykrZSKY_q-_KoVUS2GaP1",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W27",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W28",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W29",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W30",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W31",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "0WmQib5l_AgLkyolBg7IH",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W27",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W28",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W29",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W30",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W31",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "gPlm-Bq8rDja1CK6zQybx",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W27",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W28",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W29",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W30",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W31",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "Kvibipbbv-mXe3X9pIre6",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W27",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W28",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W29",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W30",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W31",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "izmEbP9m6bPFs3TNCqMx_",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W27",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W28",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W29",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W30",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W31",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "hwpjKHPko9wLWNTP-oN_y",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W27",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W28",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W29",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W30",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W31",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "zCfZPits_PllGEeTckIKq",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W27",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W28",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W29",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W30",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W31",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W32",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W33",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W34",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W35",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W36",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W37",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W38",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W39",
+      "pct": 50
+    },
+    {
+      "resourceId": "71wh2uOCQuzA-KYPQNhiR",
+      "weekKey": "2026-W40",
+      "pct": 50
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W27",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W28",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W29",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W30",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W31",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "8QoP1QAwjBK_jstkZOtQA",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W27",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W28",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W29",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W30",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W31",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "7PBIDsYoVS_bPVO5IaP52",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "rxmH37Lv-EdBYXJyf4YUj",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "rxmH37Lv-EdBYXJyf4YUj",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "rxmH37Lv-EdBYXJyf4YUj",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "rxmH37Lv-EdBYXJyf4YUj",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "rxmH37Lv-EdBYXJyf4YUj",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "rxmH37Lv-EdBYXJyf4YUj",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "rxmH37Lv-EdBYXJyf4YUj",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "rxmH37Lv-EdBYXJyf4YUj",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "rxmH37Lv-EdBYXJyf4YUj",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "GCOvwDrB90Gt8q_VSLuh8",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "GCOvwDrB90Gt8q_VSLuh8",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "GCOvwDrB90Gt8q_VSLuh8",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "GCOvwDrB90Gt8q_VSLuh8",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "GCOvwDrB90Gt8q_VSLuh8",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "GCOvwDrB90Gt8q_VSLuh8",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "GCOvwDrB90Gt8q_VSLuh8",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "GCOvwDrB90Gt8q_VSLuh8",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "GCOvwDrB90Gt8q_VSLuh8",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "spTjxhesxGCIDRZ3BpJMc",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "spTjxhesxGCIDRZ3BpJMc",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "spTjxhesxGCIDRZ3BpJMc",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "spTjxhesxGCIDRZ3BpJMc",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "spTjxhesxGCIDRZ3BpJMc",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "spTjxhesxGCIDRZ3BpJMc",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "spTjxhesxGCIDRZ3BpJMc",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "spTjxhesxGCIDRZ3BpJMc",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "spTjxhesxGCIDRZ3BpJMc",
+      "weekKey": "2026-W40",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W27",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W28",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W29",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W30",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W31",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W32",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W33",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W34",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W35",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W36",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W37",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W38",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W39",
+      "pct": 100
+    },
+    {
+      "resourceId": "ffG69cN-yRcJkuG5jHln8",
+      "weekKey": "2026-W40",
+      "pct": 100
+    }
+  ],
+  "sows": [],
+  "projects": [],
+  "demandLines": [],
+  "quarterCommitments": [],
+  "meta": {
+    "appName": "Resource & Budget Cockpit",
+    "createdAt": "2026-07-07T08:50:15.775Z",
+    "updatedAt": "2026-07-07T08:50:15.776Z"
+  }
+}

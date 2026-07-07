@@ -1,5 +1,6 @@
 import { quarterKeyOf, weeksInQuarter } from '../engine';
 import { useStore } from '../state/store';
+import { buildWO04Q3State } from './wo04';
 
 /**
  * Loads a realistic single-engagement dataset for manual QA / first-look demos:
@@ -59,4 +60,9 @@ export function loadSampleData(): void {
 
   api.setCommitment(q1, 500000);
   api.setCommitment(q2, 450000);
+}
+
+/** Load the WO.04 Q3 team roster into the store (replaces current state). */
+export function loadWO04Q3(): void {
+  useStore.getState().replaceAll(buildWO04Q3State());
 }
