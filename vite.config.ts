@@ -7,6 +7,11 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   base: process.env.VITE_BASE ?? '/',
+  // Bind to the port assigned by the harness (PORT env) when present; falls back
+  // to Vite's default. Vite does not read PORT on its own, so wire it explicitly.
+  server: {
+    port: process.env.PORT ? Number(process.env.PORT) : 5173,
+  },
   test: {
     globals: true,
     environment: 'jsdom',
