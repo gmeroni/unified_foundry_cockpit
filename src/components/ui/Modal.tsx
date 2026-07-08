@@ -1,32 +1,67 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import './ui.css';
 
 export interface ModalProps {
   open: boolean;
-  title?: ReactNode;
   onClose: () => void;
+  title?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
-  /** Disable closing on backdrop click / Escape (e.g. while saving). */
-  dismissable?: boolean;
 }
 
-export function Modal({
-  open,
-  title,
-  onClose,
-  children,
-  footer,
-  dismissable = true,
-}: ModalProps) {
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export function Modal({ open, onClose, title, children, footer }: ModalProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previouslyFocused = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+
   useEffect(() => {
-    if (!open || !dismissable) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    if (!open) return;
+
+    previouslyFocused.current = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+
+      const nodes = panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+      if (!nodes || nodes.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const list = Array.from(nodes);
+      const first = list[0];
+      const last = list[list.length - 1];
+      const active = document.activeElement;
+
+      if (e.shiftKey) {
+        if (active === first || !panelRef.current?.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !panelRef.current?.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, dismissable, onClose]);
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = originalOverflow;
+      previouslyFocused.current?.focus();
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -34,30 +69,30 @@ export function Modal({
     <div
       className="ui-modal__backdrop"
       onMouseDown={(e) => {
-        if (dismissable && e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="ui-modal"
+        ref={panelRef}
+        className="ui-modal glass"
         role="dialog"
         aria-modal="true"
-        aria-label={typeof title === 'string' ? title : undefined}
+        aria-labelledby={title != null ? titleId : undefined}
+        tabIndex={-1}
       >
-        {(title || dismissable) && (
-          <div className="ui-modal__header">
-            <div className="ui-modal__title">{title}</div>
-            {dismissable && (
-              <button
-                type="button"
-                className="ui-modal__close"
-                aria-label="Close"
-                onClick={onClose}
-              >
-                &times;
-              </button>
-            )}
+        <div className="ui-modal__header">
+          <div className="ui-modal__title" id={titleId}>
+            {title}
           </div>
-        )}
+          <button
+            type="button"
+            className="ui-modal__close"
+            aria-label="Close"
+            onClick={onClose}
+          >
+            &times;
+          </button>
+        </div>
         <div className="ui-modal__body">{children}</div>
         {footer && <div className="ui-modal__footer">{footer}</div>}
       </div>

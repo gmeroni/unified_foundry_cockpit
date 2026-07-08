@@ -1,64 +1,93 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+} from 'react';
 import './cells.css';
 
 export interface FteCellProps {
   value: number;
-  onCommit: (n: number) => void;
-  disabled?: boolean;
+  onCommit: (next: number) => void;
+  min?: number;
+  step?: number;
+  readOnly?: boolean;
+  ariaLabel?: string;
+  placeholder?: string;
 }
 
-/** Parse to a valid >= 0 float, or null if invalid. */
-function parseFte(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (trimmed === '') return null;
-  // optional decimal, no sign
-  if (!/^\d*\.?\d+$/.test(trimmed)) return null;
-  const n = Number(trimmed);
-  if (!Number.isFinite(n) || Number.isNaN(n)) return null;
-  if (n < 0) return null;
-  return n;
+function format(n: number): string {
+  return Number.isFinite(n) ? String(n) : '';
 }
 
-export function FteCell({ value, onCommit, disabled = false }: FteCellProps) {
-  const [draft, setDraft] = useState(String(value));
+/** Tight numeric input for FTE-style grid cells: select-all on focus, commits
+ * on Enter/blur (clamped to `min`), reverts on Escape or invalid input. */
+export function FteCell({
+  value,
+  onCommit,
+  min = 0,
+  step,
+  readOnly = false,
+  ariaLabel,
+  placeholder,
+}: FteCellProps) {
+  const [draft, setDraft] = useState(() => format(value));
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setDraft(String(value));
+    setDraft(format(value));
   }, [value]);
 
   const commit = () => {
-    const parsed = parseFte(draft);
-    if (parsed === null) {
-      setDraft(String(value));
+    const parsed = Number.parseFloat(draft);
+    if (Number.isNaN(parsed)) {
+      setDraft(format(value));
       return;
     }
-    if (parsed !== value) onCommit(parsed);
+    const clamped = Math.max(min, parsed);
+    setDraft(format(clamped));
+    if (clamped !== value) onCommit(clamped);
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       commit();
-      (e.target as HTMLInputElement).blur();
+      inputRef.current?.blur();
     } else if (e.key === 'Escape') {
-      setDraft(String(value));
-      (e.target as HTMLInputElement).blur();
+      e.preventDefault();
+      setDraft(format(value));
+      inputRef.current?.blur();
     }
   };
 
-  const invalid = draft.trim() !== '' && parseFte(draft) === null;
+  const handleFocus = (e: FocusEvent<HTMLInputElement>) => {
+    e.target.select();
+  };
+
+  if (readOnly) {
+    return (
+      <span className="cell-fte cell-fte--readonly" aria-label={ariaLabel}>
+        {format(value)}
+      </span>
+    );
+  }
 
   return (
     <input
+      ref={inputRef}
       type="text"
       inputMode="decimal"
-      className={'cell-input' + (invalid ? ' cell-input--invalid' : '')}
+      className="cell-fte cell-input"
       value={draft}
-      disabled={disabled}
-      aria-invalid={invalid || undefined}
+      step={step}
+      aria-label={ariaLabel}
+      placeholder={placeholder}
       onChange={(e) => setDraft(e.target.value)}
+      onFocus={handleFocus}
       onBlur={commit}
-      onKeyDown={onKeyDown}
+      onKeyDown={handleKeyDown}
     />
   );
 }

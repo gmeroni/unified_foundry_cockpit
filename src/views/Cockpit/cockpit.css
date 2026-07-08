@@ -1,0 +1,428 @@
+/*
+ * cockpit.css — the hero, read-only surface. Restrained/premium/exec-facing
+ * (VARIANCE 4 / MOTION 3 / DENSITY 7). Chrome (.card/.glass) frames the page;
+ * heatmap cells stay OPAQUE per the design-tokens contract — never .glass.
+ */
+
+.cockpit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding: var(--sp-6);
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.cockpit__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.cockpit__header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.cockpit__title {
+  font-size: var(--fs-2xl);
+}
+
+.cockpit__subtitle {
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+}
+
+.cockpit__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.cockpit__section-title {
+  font-size: var(--fs-lg);
+}
+
+.cockpit__caption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.cockpit__caption-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  flex: none;
+}
+
+.cockpit__caption-dot--deficit {
+  background: var(--c-deficit);
+}
+
+.cockpit__caption-dot--surplus {
+  background: var(--c-surplus);
+  margin-left: var(--sp-3);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Quarter selector                                                        */
+/* ---------------------------------------------------------------------- */
+
+.quarter-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-pill);
+  background: var(--c-surface-2);
+  flex: none;
+}
+
+.quarter-switch__opt {
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  padding: var(--sp-1) var(--sp-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-faint);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.quarter-switch__opt:hover:not(:disabled) {
+  color: var(--c-text-muted);
+}
+
+.quarter-switch__opt--active {
+  background: color-mix(in srgb, var(--c-accent) 18%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-border));
+  color: var(--c-accent);
+}
+
+.quarter-switch__opt--active:hover:not(:disabled) {
+  color: var(--c-accent);
+}
+
+.quarter-switch__opt:disabled {
+  cursor: default;
+}
+
+.quarter-switch__opt:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quarter-switch__opt {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+/* KPI strip                                                               */
+/* ---------------------------------------------------------------------- */
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--sp-4);
+}
+
+@media (max-width: 720px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .kpi-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kpi-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-5);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.kpi-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-glass), var(--sh-2);
+}
+
+.kpi-tile__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--c-text-muted);
+}
+
+.kpi-tile__value {
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  color: var(--c-text);
+}
+
+.kpi-tile__value--deficit {
+  color: var(--c-deficit);
+}
+
+.kpi-tile__value--surplus {
+  color: var(--c-surplus);
+}
+
+.kpi-tile__sub {
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-tile {
+    transition: none;
+  }
+  .kpi-tile:hover {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Gap heatmap                                                             */
+/* ---------------------------------------------------------------------- */
+
+.heatmap-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.heatmap-scroll {
+  overflow-x: auto;
+}
+
+.heatmap {
+  display: grid;
+  gap: 1px;
+  background: var(--c-border);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+
+.heatmap__row {
+  display: contents;
+}
+
+.heatmap__corner,
+.heatmap__col-head,
+.heatmap__row-head,
+.heatmap__cell {
+  background: var(--c-surface);
+}
+
+.heatmap__corner,
+.heatmap__col-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--c-border-strong);
+}
+
+.heatmap__corner {
+  left: 0;
+  z-index: 3;
+}
+
+.heatmap__row-head {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: var(--sp-3);
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text);
+  border-right: 1px solid var(--c-border-strong);
+}
+
+.heatmap__cell {
+  padding: 0;
+  display: flex;
+}
+
+/* ---- opaque heat cell (rendered by HeatCell.tsx) ---- */
+
+.heat-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 68px;
+  padding: var(--sp-2);
+  transition: background-color 220ms ease;
+}
+
+.heat-cell--deficit {
+  background: var(--c-deficit-weak);
+  background: color-mix(in srgb, var(--c-deficit) calc(var(--tint, 0) * 100%), var(--c-deficit-weak));
+}
+
+.heat-cell--surplus {
+  background: var(--c-surplus-weak);
+  background: color-mix(in srgb, var(--c-surplus) calc(var(--tint, 0) * 100%), var(--c-surplus-weak));
+}
+
+.heat-cell--neutral {
+  background: var(--c-surface);
+}
+
+.heat-cell__gap {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.heat-cell__sd {
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}
+
+.heat-cell--neutral .heat-cell__gap,
+.heat-cell--neutral .heat-cell__sd {
+  color: var(--c-text-muted);
+  font-weight: 500;
+}
+
+/* Past the mid-intensity threshold the solid tone gets dark/bright enough
+   that on-surface text no longer clears AA — flip to the on-solid pairing
+   (the same token used for solid buttons, e.g. .ui-btn--danger). */
+.heat-cell--strong .heat-cell__gap,
+.heat-cell--strong .heat-cell__sd {
+  color: var(--c-accent-text);
+}
+
+.heat-cell--strong .heat-cell__sd {
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heat-cell {
+    transition: none;
+  }
+}
+
+/* ---- legend ---- */
+
+.heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+
+.heatmap-legend__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}
+
+.heatmap-legend__swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--r-sm);
+}
+
+.heatmap-legend__swatch--deficit {
+  background: var(--c-deficit);
+}
+
+.heatmap-legend__swatch--surplus {
+  background: var(--c-surplus);
+}
+
+.heatmap-legend__swatch--neutral {
+  background: var(--c-neutral-weak);
+  border: 1px solid var(--c-border);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Where you're short                                                      */
+/* ---------------------------------------------------------------------- */
+
+.deficit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.deficit-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+}
+
+.deficit-row--deficit {
+  background: color-mix(in srgb, var(--c-deficit) calc(var(--tint, 0) * 35%), var(--c-deficit-weak));
+}
+
+.deficit-row--surplus {
+  background: color-mix(in srgb, var(--c-surplus) calc(var(--tint, 0) * 35%), var(--c-surplus-weak));
+}
+
+.deficit-row--neutral {
+  background: var(--c-surface-2);
+}
+
+.deficit-row__skill {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.deficit-row__month {
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.deficit-row__gap {
+  font-weight: 700;
+  color: var(--c-deficit);
+}
+
+.deficit-row--surplus .deficit-row__gap {
+  color: var(--c-surplus);
+}

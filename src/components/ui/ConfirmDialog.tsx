@@ -5,37 +5,36 @@ import './ui.css';
 
 export interface ConfirmDialogProps {
   open: boolean;
-  title?: ReactNode;
+  title: ReactNode;
   message: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
-  destructive?: boolean;
+  danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 export function ConfirmDialog({
   open,
-  title = 'Confirm',
+  title,
   message,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
-  destructive = false,
+  danger = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   return (
     <Modal
       open={open}
-      title={title}
       onClose={onCancel}
+      title={title}
       footer={
         <>
-          <Button onClick={onCancel}>{cancelLabel}</Button>
-          <Button
-            variant={destructive ? 'danger' : 'primary'}
-            onClick={onConfirm}
-          >
+          <Button variant="ghost" onClick={onCancel}>
+            {cancelLabel}
+          </Button>
+          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </>

@@ -1,37 +1,61 @@
+// React binding layer. Components read derived numbers through these hooks so the
+// engine roll-ups run inside a useMemo keyed on the immutable `data` snapshot —
+// they recompute only when a mutation replaces `data`, not on unrelated renders.
+
 import { useMemo } from 'react';
-import type { AppState, QuarterKey } from '../domain/types';
+import type { AppState, MonthKey, SkillProfile } from '../domain/types';
 import {
+  computeCost,
+  computeKpis,
+  demandBySkillMonth,
   gapBySkillMonth,
-  gapBySkillQuarter,
-  orderedQuarterKeys,
-  quarterFinancials,
-} from '../engine';
-import type { GapCell, QuarterFinancials } from '../engine';
+  supplyBySkillMonth,
+  type CostBreakdown,
+  type GapCell,
+  type Kpis,
+  type SkillMonthCell,
+} from '../engine/index';
 import { useStore } from './store';
 
-/** The single source of truth. */
-export const useData = (): AppState => useStore((s) => s.data);
-
-/** Chronological quarter keys touched by any data. Memoized on `data`. */
-export function useOrderedQuarters(): QuarterKey[] {
-  const data = useData();
-  return useMemo(() => orderedQuarterKeys(data), [data]);
+export function useData(): AppState {
+  return useStore((s) => s.data);
 }
 
-/** Full per-quarter financial roll-up (committed/actual/variance/carry). */
-export function useQuarterFinancials(): QuarterFinancials[] {
+// The month-scoped hooks default to the capacity quarter (period.months) but
+// accept an explicit month set so a quarter selector can drive them.
+export function useSupplyBySkillMonth(months?: MonthKey[]): SkillMonthCell[] {
   const data = useData();
-  return useMemo(() => quarterFinancials(data), [data]);
+  const ms = months ?? data.period.months;
+  return useMemo(() => supplyBySkillMonth(data, ms), [data, ms]);
 }
 
-/** Supply/demand gap per (skill × horizon month). */
-export function useGapBySkillMonth(): GapCell[] {
+export function useDemandBySkillMonth(months?: MonthKey[]): SkillMonthCell[] {
   const data = useData();
-  return useMemo(() => gapBySkillMonth(data), [data]);
+  const ms = months ?? data.period.months;
+  return useMemo(() => demandBySkillMonth(data, ms), [data, ms]);
 }
 
-/** Supply/demand gap per (skill × quarter). */
-export function useGapBySkillQuarter(): GapCell[] {
+export function useGapBySkillMonth(months?: MonthKey[]): GapCell[] {
   const data = useData();
-  return useMemo(() => gapBySkillQuarter(data), [data]);
+  const ms = months ?? data.period.months;
+  return useMemo(() => gapBySkillMonth(data, ms), [data, ms]);
+}
+
+export function useCost(): CostBreakdown {
+  const data = useData();
+  return useMemo(() => computeCost(data), [data]);
+}
+
+export function useKpis(): Kpis {
+  const data = useData();
+  return useMemo(() => computeKpis(data), [data]);
+}
+
+/** Skill profiles sorted by their display order. */
+export function useOrderedSkills(): SkillProfile[] {
+  const data = useData();
+  return useMemo(
+    () => [...data.skillProfiles].sort((a, b) => a.order - b.order),
+    [data],
+  );
 }

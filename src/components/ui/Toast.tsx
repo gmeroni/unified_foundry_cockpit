@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -9,7 +10,7 @@ import {
 } from 'react';
 import './ui.css';
 
-export type ToastTone = 'default' | 'success' | 'error' | 'warn';
+export type ToastTone = 'info' | 'success' | 'error';
 
 export interface ToastItem {
   id: string;
@@ -18,40 +19,49 @@ export interface ToastItem {
 }
 
 export interface ToastApi {
-  show: (message: ReactNode, tone?: ToastTone, durationMs?: number) => void;
-  dismiss: (id: string) => void;
+  show: (message: ReactNode, tone?: ToastTone) => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
 
 let counter = 0;
 const nextId = () => `toast-${++counter}`;
+const AUTO_DISMISS_MS = 3500;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const dismiss = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-    const timer = timers.current[id];
+    const timer = timers.current.get(id);
     if (timer) {
       clearTimeout(timer);
-      delete timers.current[id];
+      timers.current.delete(id);
     }
   }, []);
 
-  const show = useCallback(
-    (message: ReactNode, tone: ToastTone = 'default', durationMs = 3500) => {
+  useEffect(() => {
+    const active = timers.current;
+    return () => {
+      active.forEach((timer) => clearTimeout(timer));
+      active.clear();
+    };
+  }, []);
+
+  const show = useCallback<ToastApi['show']>(
+    (message, tone = 'info') => {
       const id = nextId();
       setToasts((prev) => [...prev, { id, message, tone }]);
-      if (durationMs > 0) {
-        timers.current[id] = setTimeout(() => dismiss(id), durationMs);
-      }
+      timers.current.set(
+        id,
+        setTimeout(() => dismiss(id), AUTO_DISMISS_MS),
+      );
     },
     [dismiss],
   );
 
-  const api = useMemo<ToastApi>(() => ({ show, dismiss }), [show, dismiss]);
+  const api = useMemo<ToastApi>(() => ({ show }), [show]);
 
   return (
     <ToastContext.Provider value={api}>
@@ -60,9 +70,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={
-              'ui-toast' + (t.tone !== 'default' ? ` ui-toast--${t.tone}` : '')
-            }
+            className={`ui-toast glass ui-toast--${t.tone}`}
             onClick={() => dismiss(t.id)}
           >
             {t.message}

@@ -1,214 +1,402 @@
 import {
+  Fragment,
   useCallback,
-  useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
+  type CSSProperties,
+  type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import './DataGrid.css';
 
-export interface DataGridColumn {
-  key: string;
-  header: ReactNode;
-  /** Optional group label; contiguous columns sharing a group are spanned. */
-  group?: string;
-  width?: number;
-  align?: 'left' | 'right' | 'center';
-}
-
-export interface DataGridProps<T> {
-  columns: DataGridColumn[];
-  rows: T[];
-  rowKey: (row: T) => string;
-  /** Sticky first-column content (row label). */
-  rowHeader?: (row: T) => ReactNode;
-  /** Each view renders its own cell (often an editable cell component). */
-  renderCell: (row: T, columnKey: string) => ReactNode;
-  /** Optional, for grids using the built-in text-edit affordance. */
-  onCellCommit?: (rowKey: string, columnKey: string, rawValue: string) => void;
-  /** Sticky header row + sticky row-header column. Default true. */
-  stickyHeader?: boolean;
-  /** Rendered in the body when there are no rows. */
-  emptyState?: ReactNode;
-  /** Optional className on the scroll container. */
-  className?: string;
-}
-
-interface GroupSpan {
+export interface DataGridGroup {
+  /** Text rendered in the spanning group header cell. */
   label: string;
+  /** Number of leaf columns this group spans, in column order. */
   span: number;
 }
 
-/** Build contiguous group spans for the optional second header row. */
-function computeGroups(columns: DataGridColumn[]): GroupSpan[] | null {
-  if (!columns.some((c) => c.group)) return null;
-  const spans: GroupSpan[] = [];
-  for (const col of columns) {
-    const label = col.group ?? '';
-    const last = spans[spans.length - 1];
-    if (last && last.label === label) {
-      last.span += 1;
-    } else {
-      spans.push({ label, span: 1 });
-    }
-  }
-  return spans;
+export interface DataGridColumn<T> {
+  key: string;
+  header: ReactNode;
+  align?: 'left' | 'right' | 'center';
+  /** CSS width, e.g. '160px'. Also used to compute sticky-column offsets. */
+  width?: string;
+  /** Freeze this column horizontally (typically the leading label column). */
+  sticky?: boolean;
+  className?: string;
+  /** Optional per-cell inline style (e.g. value-based tint). Merged over the
+   * grid's own width/sticky style, so it wins for properties like background. */
+  cellStyle?: (row: T, rowIndex: number) => CSSProperties | undefined;
+  render: (row: T, rowIndex: number) => ReactNode;
 }
+
+export interface DataGridFooterCell {
+  key: string;
+  content: ReactNode;
+  /** Leaf columns this footer cell spans (e.g. 4 to sit under a month band). */
+  colSpan?: number;
+  align?: 'left' | 'right' | 'center';
+  /** Freeze at the left edge (typically the leading label cell). */
+  sticky?: boolean;
+  className?: string;
+}
+
+export interface DataGridProps<T> {
+  columns: DataGridColumn<T>[];
+  /** Optional second header row of month/quarter bands spanning columns. */
+  groups?: DataGridGroup[];
+  /** Optional summary row rendered in a <tfoot> (e.g. per-month totals). */
+  footer?: DataGridFooterCell[];
+  rows: T[];
+  rowKey: (row: T, i: number) => string;
+  caption?: string;
+  dense?: boolean;
+  /** Fit all columns within the container (no horizontal scroll): fixed table
+   * layout at width:100%. Columns with an explicit `width` keep it; the rest
+   * share the remaining space equally. */
+  fit?: boolean;
+  /** Optional band label (e.g. an "Area") rendered as a full-width spanning
+   * row whenever it changes from the previous row. */
+  rowGroupLabel?: (row: T, i: number) => string | null;
+}
+
+type Coord = { r: number; c: number };
+
+const FOCUSABLE_SELECTOR =
+  'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [href]';
+
+function findFocusable(cell: HTMLElement | null | undefined): HTMLElement | null {
+  if (!cell) return null;
+  return cell.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+}
+
+/** Style with support for the component-local CSS custom property below. */
+type StickyStyle = CSSProperties & { '--dg-left'?: string; '--dg-top'?: string };
 
 export function DataGrid<T>({
   columns,
+  groups,
+  footer,
   rows,
   rowKey,
-  rowHeader,
-  renderCell,
-  stickyHeader = true,
-  emptyState,
-  className,
+  caption,
+  dense = false,
+  fit = false,
+  rowGroupLabel,
 }: DataGridProps<T>) {
-  const groups = computeGroups(columns);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const groupRowRef = useRef<HTMLTableRowElement>(null);
+  const cellRefs = useRef<Map<string, HTMLTableCellElement>>(new Map());
+  const activeRef = useRef<Coord>({ r: 0, c: 0 });
+  const [groupRowHeight, setGroupRowHeight] = useState(0);
+
   const colCount = columns.length;
   const rowCount = rows.length;
-  const tableRef = useRef<HTMLTableElement>(null);
 
-  // Focused cell coordinate (row index, col index) for roving tabindex.
-  const [focus, setFocus] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
+  useLayoutEffect(() => {
+    if (groups && groups.length > 0 && groupRowRef.current) {
+      setGroupRowHeight(groupRowRef.current.getBoundingClientRect().height);
+    } else {
+      setGroupRowHeight(0);
+    }
+  }, [groups, dense, colCount]);
 
-  // Keep focus coordinate in bounds when data shape changes.
-  useEffect(() => {
-    setFocus((prev) => ({
-      r: Math.min(prev.r, Math.max(0, rowCount - 1)),
-      c: Math.min(prev.c, Math.max(0, colCount - 1)),
-    }));
-  }, [rowCount, colCount]);
+  const setCellRef = useCallback(
+    (r: number, c: number) => (el: HTMLTableCellElement | null) => {
+      const key = `${r}-${c}`;
+      if (el) cellRefs.current.set(key, el);
+      else cellRefs.current.delete(key);
+    },
+    [],
+  );
 
-  const focusCell = useCallback((r: number, c: number) => {
-    const sel = `[data-cell="${r}-${c}"]`;
-    const el = tableRef.current?.querySelector<HTMLElement>(sel);
-    el?.focus();
+  const applyRoving = useCallback((r: number, c: number) => {
+    const activeKey = `${r}-${c}`;
+    cellRefs.current.forEach((cellEl, key) => {
+      const focusable = findFocusable(cellEl);
+      if (!focusable) return;
+      focusable.tabIndex = key === activeKey ? 0 : -1;
+    });
   }, []);
 
-  const onCellKeyDown = (
-    e: KeyboardEvent<HTMLTableCellElement>,
-    r: number,
-    c: number,
-  ) => {
-    let nr = r;
-    let nc = c;
-    switch (e.key) {
-      case 'ArrowRight':
-        nc = Math.min(colCount - 1, c + 1);
-        break;
-      case 'ArrowLeft':
-        nc = Math.max(0, c - 1);
-        break;
-      case 'ArrowDown':
-        nr = Math.min(rowCount - 1, r + 1);
-        break;
-      case 'ArrowUp':
-        nr = Math.max(0, r - 1);
-        break;
-      case 'Home':
-        nc = 0;
-        break;
-      case 'End':
-        nc = colCount - 1;
-        break;
-      default:
-        return; // let inputs etc. handle other keys
+  const findFirstFocusable = useCallback((): Coord | null => {
+    for (let r = 0; r < rowCount; r++) {
+      for (let c = 0; c < colCount; c++) {
+        if (findFocusable(cellRefs.current.get(`${r}-${c}`))) return { r, c };
+      }
     }
-    // Only intercept when navigation would move; don't fight inner inputs that
-    // rely on Left/Right for caret movement is acceptable here since cells own
-    // focus and inner inputs receive focus directly when clicked.
-    if (nr === r && nc === c) return;
-    e.preventDefault();
-    // Move DOM focus; the target cell's onFocus updates the roving coordinate.
-    focusCell(nr, nc);
+    return null;
+  }, [rowCount, colCount]);
+
+  // (Re)apply roving tabindex whenever the grid's shape changes, clamping the
+  // remembered active coordinate and falling back to the first focusable cell.
+  useLayoutEffect(() => {
+    let { r, c } = activeRef.current;
+    r = Math.min(r, Math.max(0, rowCount - 1));
+    c = Math.min(c, Math.max(0, colCount - 1));
+    if (!findFocusable(cellRefs.current.get(`${r}-${c}`))) {
+      const first = findFirstFocusable();
+      if (first) {
+        r = first.r;
+        c = first.c;
+      }
+    }
+    activeRef.current = { r, c };
+    applyRoving(r, c);
+  }, [rowCount, colCount, rows, applyRoving, findFirstFocusable]);
+
+  const moveFocus = useCallback(
+    (r: number, c: number, dr: number, dc: number) => {
+      let nr = r;
+      let nc = c;
+      for (;;) {
+        nr += dr;
+        nc += dc;
+        if (nr < 0 || nr >= rowCount || nc < 0 || nc >= colCount) return;
+        const focusable = findFocusable(cellRefs.current.get(`${nr}-${nc}`));
+        if (focusable) {
+          activeRef.current = { r: nr, c: nc };
+          applyRoving(nr, nc);
+          focusable.focus();
+          return;
+        }
+      }
+    },
+    [rowCount, colCount, applyRoving],
+  );
+
+  const jumpRowEdge = useCallback(
+    (r: number, toEnd: boolean) => {
+      const range = toEnd
+        ? Array.from({ length: colCount }, (_, i) => colCount - 1 - i)
+        : Array.from({ length: colCount }, (_, i) => i);
+      for (const c of range) {
+        const focusable = findFocusable(cellRefs.current.get(`${r}-${c}`));
+        if (focusable) {
+          activeRef.current = { r, c };
+          applyRoving(r, c);
+          focusable.focus();
+          return;
+        }
+      }
+    },
+    [colCount, applyRoving],
+  );
+
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLDivElement>) => {
+      const cellEl = (e.target as HTMLElement).closest<HTMLElement>('[data-dg-r]');
+      if (!cellEl) return;
+      const r = Number(cellEl.dataset.dgR);
+      const c = Number(cellEl.dataset.dgC);
+      switch (e.key) {
+        case 'ArrowRight':
+          e.preventDefault();
+          moveFocus(r, c, 0, 1);
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          moveFocus(r, c, 0, -1);
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          moveFocus(r, c, 1, 0);
+          break;
+        case 'ArrowUp':
+          e.preventDefault();
+          moveFocus(r, c, -1, 0);
+          break;
+        case 'Home':
+          e.preventDefault();
+          jumpRowEdge(r, false);
+          break;
+        case 'End':
+          e.preventDefault();
+          jumpRowEdge(r, true);
+          break;
+        default:
+          break;
+      }
+    },
+    [moveFocus, jumpRowEdge],
+  );
+
+  const handleFocusCapture = useCallback(
+    (e: FocusEvent<HTMLDivElement>) => {
+      const cellEl = (e.target as HTMLElement).closest<HTMLElement>('[data-dg-r]');
+      if (!cellEl) return;
+      const r = Number(cellEl.dataset.dgR);
+      const c = Number(cellEl.dataset.dgC);
+      if (activeRef.current.r === r && activeRef.current.c === c) return;
+      activeRef.current = { r, c };
+      applyRoving(r, c);
+    },
+    [applyRoving],
+  );
+
+  // Sticky columns are assumed to be leading columns; compute a cumulative
+  // left offset in px for each so multiple frozen columns can stack.
+  const stickyLeft = useMemo(() => {
+    const offsets: (number | undefined)[] = [];
+    let running = 0;
+    for (const col of columns) {
+      if (col.sticky) {
+        offsets.push(running);
+        const w = col.width ? parseFloat(col.width) : NaN;
+        running += Number.isFinite(w) ? w : 0;
+      } else {
+        offsets.push(undefined);
+      }
+    }
+    return offsets;
+  }, [columns]);
+
+  const cellStyle = (colIndex: number, width?: string): StickyStyle | undefined => {
+    const left = stickyLeft[colIndex];
+    if (left === undefined && !width) return undefined;
+    const style: StickyStyle = {};
+    if (width) style.width = width;
+    if (left !== undefined) style['--dg-left'] = `${left}px`;
+    return style;
   };
 
-  const alignClass = (a?: DataGridColumn['align']) =>
-    a ? ` dg__cell--${a}` : ' dg__cell--right';
+  let lastBandLabel: string | null = null;
 
   return (
-    <div className={'dg__scroll' + (className ? ` ${className}` : '')}>
-      <table
-        ref={tableRef}
-        role="grid"
-        className={'dg' + (stickyHeader ? ' dg--sticky' : '')}
-      >
-        <thead>
-          {groups && (
-            <tr className="dg__head-group">
-              <th
-                className="dg__group dg__corner"
-                scope="col"
-                aria-hidden="true"
-              />
-              {groups.map((g, i) => (
+    <div
+      ref={containerRef}
+      className={'dg' + (dense ? ' dg--dense' : '') + (fit ? ' dg--fit' : '')}
+      onKeyDown={handleKeyDown}
+      onFocusCapture={handleFocusCapture}
+    >
+      <div className="dg__scroll">
+        <table role="grid" className="dg__table" aria-rowcount={rowCount}>
+          {caption && <caption className="dg__caption">{caption}</caption>}
+          <colgroup>
+            {columns.map((col) => (
+              <col key={col.key} style={col.width ? { width: col.width } : undefined} />
+            ))}
+          </colgroup>
+          <thead>
+            {groups && groups.length > 0 && (
+              <tr role="row" className="dg__row--group" ref={groupRowRef}>
+                {groups.map((g, i) => (
+                  <th
+                    key={`g-${i}-${g.label}`}
+                    role="columnheader"
+                    scope="colgroup"
+                    colSpan={g.span}
+                    className="dg__group"
+                  >
+                    {g.label}
+                  </th>
+                ))}
+              </tr>
+            )}
+            <tr role="row" className="dg__row--head">
+              {columns.map((col, c) => (
                 <th
-                  key={`g-${i}-${g.label}`}
-                  className="dg__group"
-                  colSpan={g.span}
-                  scope="colgroup"
+                  key={col.key}
+                  role="columnheader"
+                  scope="col"
+                  className={
+                    'dg__colhead' +
+                    (col.sticky ? ' dg__cell--sticky dg__colhead--sticky' : '') +
+                    (col.align ? ` dg__cell--${col.align}` : '') +
+                    (col.className ? ` ${col.className}` : '')
+                  }
+                  style={{
+                    ...cellStyle(c, col.width),
+                    ...(groupRowHeight
+                      ? ({ '--dg-top': `${groupRowHeight}px` } as StickyStyle)
+                      : undefined),
+                  }}
                 >
-                  {g.label}
+                  {col.header}
                 </th>
               ))}
             </tr>
+          </thead>
+          <tbody>
+            {rowCount === 0 ? (
+              <tr role="row">
+                <td role="gridcell" colSpan={colCount} className="dg__empty">
+                  No data.
+                </td>
+              </tr>
+            ) : (
+              rows.map((row, r) => {
+                const label = rowGroupLabel ? rowGroupLabel(row, r) : null;
+                const showBand = label != null && label !== lastBandLabel;
+                lastBandLabel = label;
+                const key = rowKey(row, r);
+                return (
+                  <Fragment key={key}>
+                    {showBand && (
+                      <tr role="row" className="dg__row--band">
+                        <th
+                          role="rowheader"
+                          scope="rowgroup"
+                          colSpan={colCount}
+                          className="dg__band"
+                        >
+                          {label}
+                        </th>
+                      </tr>
+                    )}
+                    <tr role="row" className="dg__row">
+                      {columns.map((col, c) => (
+                        <td
+                          key={col.key}
+                          ref={setCellRef(r, c)}
+                          role="gridcell"
+                          data-dg-r={r}
+                          data-dg-c={c}
+                          className={
+                            'dg__cell' +
+                            (col.sticky ? ' dg__cell--sticky' : '') +
+                            (col.align ? ` dg__cell--${col.align}` : ' dg__cell--left') +
+                            (col.className ? ` ${col.className}` : '')
+                          }
+                          style={{ ...cellStyle(c, col.width), ...col.cellStyle?.(row, r) }}
+                        >
+                          {col.render(row, r)}
+                        </td>
+                      ))}
+                    </tr>
+                  </Fragment>
+                );
+              })
+            )}
+          </tbody>
+          {footer && footer.length > 0 && (
+            <tfoot>
+              <tr role="row" className="dg__row--foot">
+                {footer.map((f) => (
+                  <td
+                    key={f.key}
+                    role="gridcell"
+                    colSpan={f.colSpan}
+                    className={
+                      'dg__foot' +
+                      (f.sticky ? ' dg__cell--sticky' : '') +
+                      (f.align ? ` dg__cell--${f.align}` : ' dg__cell--left') +
+                      (f.className ? ` ${f.className}` : '')
+                    }
+                    style={f.sticky ? ({ '--dg-left': '0px' } as StickyStyle) : undefined}
+                  >
+                    {f.content}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
           )}
-          <tr className={groups ? 'dg__head-grouped' : 'dg__head-flat'}>
-            <th className="dg__colhead dg__corner" scope="col" />
-            {columns.map((col) => (
-              <th
-                key={col.key}
-                className="dg__colhead"
-                scope="col"
-                style={col.width ? { width: col.width } : undefined}
-              >
-                {col.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rowCount === 0 ? (
-            <tr>
-              <td className="dg__empty" colSpan={colCount + 1}>
-                {emptyState ?? 'No data.'}
-              </td>
-            </tr>
-          ) : (
-            rows.map((row, r) => {
-              const key = rowKey(row);
-              return (
-                <tr key={key} className="dg__row">
-                  <th className="dg__rowhead" scope="row">
-                    {rowHeader ? rowHeader(row) : null}
-                  </th>
-                  {columns.map((col, c) => {
-                    const isFocused = focus.r === r && focus.c === c;
-                    return (
-                      <td
-                        key={col.key}
-                        role="gridcell"
-                        className={'dg__cell' + alignClass(col.align)}
-                        data-cell={`${r}-${c}`}
-                        data-row={key}
-                        data-col={col.key}
-                        tabIndex={isFocused ? 0 : -1}
-                        onFocus={() => setFocus({ r, c })}
-                        onKeyDown={(e) => onCellKeyDown(e, r, c)}
-                      >
-                        {renderCell(row, col.key)}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })
-          )}
-        </tbody>
-      </table>
+        </table>
+      </div>
     </div>
   );
 }

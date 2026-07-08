@@ -1,0 +1,155 @@
+// T1 weekly capacity grid for a single area: 12 editable weekly FTE cells per
+// resource plus 3 monthly averages and a quarter average (all read-only, plain
+// averages of the 4 weeks — see capacity.ts).
+
+import { useMemo } from 'react';
+import type { MonthKey, Resource } from '../../domain/types';
+import { WEEK_INDICES, WEEKS_PER_MONTH } from '../../domain/period';
+import {
+  indexAllocations,
+  monthLabel,
+  resourceMonthlyFTE,
+  weekKey,
+  weekLabel,
+} from '../../engine/index';
+import { formatFte } from '../../lib/format';
+import { useData } from '../../state/hooks';
+import { useStore } from '../../state/store';
+import {
+  DataGrid,
+  type DataGridColumn,
+  type DataGridFooterCell,
+  type DataGridGroup,
+} from '../../components/DataGrid';
+import { FteCell } from '../../components/cells/FteCell';
+import { Button } from '../../components/ui';
+
+export interface WeeklyCapacityGridProps {
+  area: string;
+  /** The 3 calendar months of the selected quarter (from quarterMonths()). */
+  months: MonthKey[];
+}
+
+export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
+  const data = useData();
+  const setAllocation = useStore((s) => s.setAllocation);
+  const removeResource = useStore((s) => s.removeResource);
+
+  const rows = useMemo(
+    () => data.resources.filter((r) => r.area === area).sort((a, b) => a.order - b.order),
+    [data.resources, area],
+  );
+
+  const skillNameById = useMemo(
+    () => new Map(data.skillProfiles.map((s) => [s.id, s.name])),
+    [data.skillProfiles],
+  );
+
+  const allocIdx = useMemo(() => indexAllocations(data.allocations), [data.allocations]);
+
+  // Group header per month, sized to the selected quarter (any quarter's
+  // months work here — weeks are keyed `${month}-W${i}`, not quarter-bound).
+  const groups = useMemo<DataGridGroup[]>(
+    () => [
+      { label: '', span: 2 },
+      ...months.map((m) => ({ label: monthLabel(m), span: WEEKS_PER_MONTH })),
+    ],
+    [months],
+  );
+
+  const columns = useMemo<DataGridColumn<Resource>[]>(() => {
+    const cols: DataGridColumn<Resource>[] = [
+      {
+        key: 'resource',
+        header: 'Resource',
+        sticky: true,
+        width: '150px',
+        render: (r) => (
+          <div className="capacity-grid__resource">
+            <span className="capacity-grid__resource-name">{r.name}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="capacity-grid__remove"
+              aria-label={`Remove ${r.name}`}
+              title={`Remove ${r.name}`}
+              onClick={() => {
+                if (window.confirm(`Remove ${r.name} from the roster?`)) removeResource(r.id);
+              }}
+            >
+              ×
+            </Button>
+          </div>
+        ),
+      },
+      {
+        key: 'skill',
+        header: 'Skill',
+        width: '130px',
+        render: (r) => skillNameById.get(r.skillProfileId) ?? '—',
+      },
+    ];
+
+    for (const month of months) {
+      for (const i of WEEK_INDICES) {
+        const wk = weekKey(month, i);
+        cols.push({
+          key: wk,
+          header: weekLabel(wk),
+          align: 'right',
+          // Tint each cell by allocation so the grid reads as a live heatmap
+          // (0 = untinted, 1.0 = strongest accent wash) instead of flat rows.
+          cellStyle: (r) => {
+            const v = allocIdx.get(`${r.id}|${wk}`) ?? 0;
+            if (v <= 0) return undefined;
+            const pct = Math.min(1, v) * 18;
+            return { background: `color-mix(in srgb, var(--c-accent) ${pct}%, transparent)` };
+          },
+          render: (r) => (
+            <FteCell
+              value={allocIdx.get(`${r.id}|${wk}`) ?? 0}
+              onCommit={(v) => setAllocation(r.id, wk, v)}
+              min={0}
+              step={0.5}
+              ariaLabel={`${r.name} ${monthLabel(month)} ${weekLabel(wk)}`}
+            />
+          ),
+        });
+      }
+    }
+
+    return cols;
+  }, [months, allocIdx, skillNameById, setAllocation, removeResource]);
+
+  // Footer: team FTE per month (Σ monthly FTE across this area's resources),
+  // each total sitting under its month's 4 week columns.
+  const footer = useMemo<DataGridFooterCell[]>(() => {
+    const cells: DataGridFooterCell[] = [
+      { key: 'label', content: 'Team FTE', colSpan: 2, sticky: true, align: 'left' },
+    ];
+    for (const month of months) {
+      const total = rows.reduce((sum, r) => sum + resourceMonthlyFTE(r.id, month, allocIdx), 0);
+      cells.push({
+        key: `total-${month}`,
+        content: formatFte(total),
+        colSpan: WEEKS_PER_MONTH,
+        align: 'center',
+      });
+    }
+    return cells;
+  }, [months, rows, allocIdx]);
+
+  return (
+    <DataGrid<Resource>
+      columns={columns}
+      groups={groups}
+      footer={footer}
+      rows={rows}
+      rowKey={(r) => r.id}
+      fit
+      dense
+    />
+  );
+}
+
+export default WeeklyCapacityGrid;

@@ -1,106 +1,231 @@
-/* Reusable dense data grid. Sticky header + sticky row-header column. */
-.dg__scroll {
-  width: 100%;
-  overflow: auto;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-}
+/* DataGrid — opaque, high-contrast, keyboard-navigable table primitive. */
 
 .dg {
+  --dg-row-py: var(--sp-2);
+  --dg-row-px: var(--sp-3);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-card);
+  box-shadow: var(--sh-1);
+  overflow: hidden;
+}
+
+.dg--dense {
+  --dg-row-py: var(--sp-1);
+  --dg-row-px: var(--sp-2);
+}
+
+.dg__scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+
+.dg__table {
   border-collapse: separate;
   border-spacing: 0;
   width: 100%;
-  font-size: var(--fs-sm);
+  min-width: max-content;
+  background: var(--c-surface);
   color: var(--c-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
 }
 
-/* header cells */
+/* -- fit mode: compress every column into view, no horizontal scroll -------- */
+.dg--fit .dg__scroll {
+  overflow: visible;
+}
+.dg--fit .dg__table {
+  min-width: 0;
+  table-layout: fixed;
+}
+.dg--fit .dg__colhead,
+.dg--fit .dg__row > .dg__cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg__caption {
+  caption-side: top;
+  text-align: left;
+  padding: var(--sp-2) var(--dg-row-px);
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+}
+
+/* -- sticky (frozen) column ---------------------------------------------- */
+/* Declared before the header rules below so the higher z-index applied to
+   header/sticky-column intersections (.dg__colhead--sticky) is not clobbered
+   by the equal-specificity base rule — CSS cascade order matters here. */
+
+.dg__cell--sticky {
+  position: sticky;
+  left: var(--dg-left, 0px);
+  z-index: 1;
+  background: var(--c-surface);
+}
+
+thead .dg__cell--sticky {
+  background: var(--c-surface-2);
+}
+
+/* -- headers ------------------------------------------------------------ */
+
 .dg__group,
 .dg__colhead {
+  position: sticky;
   background: var(--c-surface-2);
-  color: var(--c-text-muted);
+  border-bottom: 1px solid var(--c-border-strong);
   font-weight: 600;
-  text-align: center;
+  text-align: left;
   white-space: nowrap;
-  padding: var(--sp-2) var(--sp-3);
-  border-bottom: 1px solid var(--c-border);
-  border-right: 1px solid var(--c-border);
+  padding: var(--dg-row-py) var(--dg-row-px);
 }
-.dg__group {
-  font-size: var(--fs-xs);
+
+.dg__row--group .dg__group {
+  top: 0;
+  z-index: 3;
+  text-align: center;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+  border-left: 1px solid var(--c-border);
 }
 
-/* sticky header rows */
-.dg--sticky .dg__group {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-}
-.dg--sticky .dg__head-grouped .dg__colhead {
-  position: sticky;
-  top: var(--dg-grouprow-h, 30px);
-  z-index: 3;
-}
-.dg--sticky .dg__head-flat .dg__colhead {
-  position: sticky;
-  top: 0;
-  z-index: 3;
+.dg__row--group .dg__group:first-child {
+  border-left: none;
 }
 
-/* sticky row-header (first) column */
-.dg__rowhead {
-  position: sticky;
-  left: 0;
+.dg__row--head .dg__colhead {
+  top: var(--dg-top, 0px);
   z-index: 2;
-  background: var(--c-surface);
-  text-align: left;
-  font-weight: 500;
-  padding: var(--sp-2) var(--sp-3);
-  border-bottom: 1px solid var(--c-border);
-  border-right: 1px solid var(--c-border-strong);
-  white-space: nowrap;
-}
-.dg__corner {
-  position: sticky;
-  left: 0;
-  z-index: 4;
-  background: var(--c-surface-2);
-  border-right: 1px solid var(--c-border-strong);
-  text-align: left;
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
 }
 
-/* body cells */
-.dg__cell {
-  padding: var(--sp-1) var(--sp-2);
-  border-bottom: 1px solid var(--c-border);
-  border-right: 1px solid var(--c-border);
-  vertical-align: middle;
+.dg__colhead--sticky {
+  z-index: 4;
 }
+
+/* -- body ----------------------------------------------------------------- */
+
+.dg__row > .dg__cell {
+  border-bottom: 1px solid var(--c-border);
+  padding: var(--dg-row-py) var(--dg-row-px);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg__row:last-child > .dg__cell {
+  border-bottom: none;
+}
+
 .dg__cell--left {
   text-align: left;
 }
+
 .dg__cell--right {
   text-align: right;
 }
+
 .dg__cell--center {
   text-align: center;
 }
-.dg__cell:focus,
-.dg__cell:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: -2px;
-}
 
-.dg__row:hover .dg__cell,
-.dg__row:hover .dg__rowhead {
+.dg__band {
+  position: sticky;
+  left: 0;
   background: var(--c-accent-weak);
+  color: var(--c-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  padding: var(--sp-1) var(--dg-row-px);
+  border-bottom: 1px solid var(--c-border);
 }
 
 .dg__empty {
-  padding: var(--sp-6);
+  padding: var(--sp-5) var(--dg-row-px);
   text-align: center;
+  color: var(--c-text-faint);
+  font-family: var(--font-sans);
+}
+
+/* -- richness: tinted headers, zebra, hover, summary separation ----------- */
+
+/* Group band + column header get a faint accent wash so the header reads as a
+   distinct, layered band rather than flat grey. */
+.dg__row--group .dg__group {
+  background: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface-2));
+  color: var(--c-text);
+}
+.dg__row--head .dg__colhead {
+  background: color-mix(in srgb, var(--c-accent) 4%, var(--c-surface-2));
+  border-bottom-color: var(--c-accent);
+}
+
+/* Zebra striping (applies to sticky cells too via the .dg__cell match). */
+tbody .dg__row:nth-child(even) > .dg__cell {
+  background: color-mix(in srgb, var(--c-text) 3.5%, var(--c-surface));
+}
+
+/* Summary/roll-up columns: subtle accent tint + a divider from the editable
+   week columns. Opt in per column via className "dg-col--summary". */
+.dg__colhead.dg-col--summary {
+  border-left: 1px solid var(--c-border-strong);
+}
+tbody .dg__row > .dg__cell.dg-col--summary {
+  border-left: 1px solid var(--c-border-strong);
+  background: color-mix(in srgb, var(--c-accent) 6%, var(--c-surface));
+  font-weight: 600;
+}
+
+/* Row hover last so it wins over zebra/summary (but not inline value tints). */
+tbody .dg__row:hover > .dg__cell {
+  background: var(--c-accent-weak);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  tbody .dg__row > .dg__cell {
+    transition: background-color 100ms ease;
+  }
+}
+
+/* -- footer (totals) row -------------------------------------------------- */
+
+tfoot .dg__foot {
+  padding: var(--dg-row-py) var(--dg-row-px);
+  background: color-mix(in srgb, var(--c-accent) 9%, var(--c-surface-2));
+  border-top: 2px solid var(--c-border-strong);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+tfoot .dg__foot.dg__cell--sticky {
+  z-index: 1;
+  font-family: var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: var(--fs-xs);
   color: var(--c-text-muted);
+}
+
+/* Divider between month totals so the footer reads as banded like the header. */
+tfoot .dg__foot + .dg__foot {
+  border-left: 1px solid var(--c-border);
+}
+
+/* -- focus ----------------------------------------------------------------- */
+
+.dg__cell :focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+  border-radius: var(--r-sm);
 }
