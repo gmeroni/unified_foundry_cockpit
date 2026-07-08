@@ -1,0 +1,161 @@
+/* capacity.css — Team Capacity view: page spacing, add-resource bar, section
+   headings. Grids (DataGrid) stay opaque; the add-resource bar is chrome, so
+   it may use the shared .glass primitive. */
+
+.capacity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding: var(--sp-5);
+}
+
+.capacity__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.capacity__header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.capacity__caption {
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* -- quarter selector ------------------------------------------------------- */
+
+.quarter-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-pill);
+  background: var(--c-surface-2);
+  flex: none;
+}
+
+.quarter-switch__opt {
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  padding: var(--sp-1) var(--sp-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-faint);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.quarter-switch__opt:hover:not(:disabled) {
+  color: var(--c-text-muted);
+}
+
+.quarter-switch__opt--active {
+  background: color-mix(in srgb, var(--c-accent) 18%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-border));
+  color: var(--c-accent);
+}
+
+.quarter-switch__opt--active:hover:not(:disabled) {
+  color: var(--c-accent);
+}
+
+.quarter-switch__opt:disabled {
+  cursor: default;
+}
+
+.quarter-switch__opt:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quarter-switch__opt {
+    transition: none;
+  }
+}
+
+/* -- add-resource bar ------------------------------------------------------ */
+
+.capacity__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.capacity__add-input {
+  flex: 1 1 220px;
+  min-width: 180px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-input);
+  background: var(--c-surface);
+  color: var(--c-text);
+  padding: var(--sp-2) var(--sp-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.capacity__add-input:hover {
+  border-color: var(--c-border-strong);
+}
+
+.capacity__add-input:focus-visible {
+  outline: none;
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 2px var(--c-accent-weak);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capacity__add-input {
+    transition: none;
+  }
+}
+
+/* -- area sections ---------------------------------------------------------- */
+
+.capacity__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.capacity__section-title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+/* -- resource cell (name + remove) inside WeeklyCapacityGrid ---------------- */
+
+.capacity-grid__resource {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.capacity-grid__resource-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.capacity-grid__remove {
+  flex: none;
+}

@@ -1,0 +1,462 @@
+/*
+ * contract.css — Contract & SOW view.
+ * Tiles/panels use the shared .glass primitive (chrome); the SOW table stays
+ * opaque via DataGrid's own styling. Motion is limited to input affordances
+ * and is gated by prefers-reduced-motion.
+ */
+
+.contract-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.contract-view__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.contract-view__caption {
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  max-width: 80ch;
+}
+
+.contract-view__body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: var(--sp-5);
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .contract-view__body {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Summary tiles ------------------------------------------------------ */
+
+.contract-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* The hero pair — Contracted vs Pipeline — is the headline comparison this
+   view exists to make, so both sit equal-weight, side by side. */
+.contract-tiles__hero {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--sp-4);
+}
+
+@media (max-width: 640px) {
+  .contract-tiles__hero {
+    grid-template-columns: 1fr;
+  }
+}
+
+.contract-tiles__secondary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--sp-4);
+}
+
+.contract-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-5);
+}
+
+.contract-tile--hero {
+  justify-content: center;
+}
+
+.contract-tile__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-muted);
+}
+
+.contract-tile__value {
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  color: var(--c-text);
+  line-height: var(--lh-tight);
+}
+
+.contract-tile--hero .contract-tile__value {
+  font-size: calc(var(--fs-2xl) * 1.25);
+}
+
+.contract-tile--contracted .contract-tile__value {
+  color: var(--c-accent);
+}
+
+.contract-tile--pipeline .contract-tile__value {
+  color: var(--c-warn);
+}
+
+.contract-tile__sub {
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+/* ---- Per-quarter contract breakdown ----------------------------------------
+ * Each quarter gets its own 420-MD baseline pool AND its own contracted vs
+ * pipeline split, so both are broken out here per quarter rather than
+ * collapsing into the single top-level hero tiles above.
+ */
+.contract-quarters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.contract-quarters__title {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-muted);
+}
+
+.contract-quarters__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.contract-quarters__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+}
+
+.contract-quarters__key {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.contract-quarters__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.contract-quarters__metric-label {
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+.contract-quarters__metric-value {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.contract-quarters__metric-value--contracted {
+  color: var(--c-accent);
+}
+
+.contract-quarters__metric-value--pipeline {
+  color: var(--c-warn);
+}
+
+/* ---- SOW table ------------------------------------------------------------ */
+
+.sow-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.sow-code-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sow-code-cell__code {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.sow-code-cell__label {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+  white-space: nowrap;
+}
+
+.sow-override-input {
+  min-width: 6em;
+}
+
+.sow-override-input::placeholder {
+  color: var(--c-text-faint);
+}
+
+.sow-effective {
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.sow-effective--overridden {
+  color: var(--c-accent);
+}
+
+/* Data-integrity flag: money computed against a WO code no longer (or never)
+   in the WO list — genuinely excluded from the Contracted total above, so
+   this reads as a warning, not a benign FYI. */
+.sow-orphan-note {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px dashed var(--c-warn);
+  border-radius: var(--r-sm);
+  background: var(--c-warn-weak);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* ---- Funding breakdown ---------------------------------------------------- */
+
+.funding-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+}
+
+.funding-breakdown__title {
+  margin: 0;
+}
+
+.funding-breakdown__caption {
+  margin: calc(var(--sp-1) * -1) 0 0;
+  color: var(--c-text-faint);
+  font-size: var(--fs-xs);
+}
+
+.funding-breakdown__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.funding-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    'chip amount amount'
+    'bar bar pct';
+  column-gap: var(--sp-2);
+  row-gap: var(--sp-1);
+  align-items: center;
+}
+
+.funding-row__chip {
+  grid-area: chip;
+}
+
+.funding-row__amount {
+  grid-area: amount;
+  justify-self: end;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.funding-row__pct {
+  grid-area: pct;
+  justify-self: end;
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.funding-row__bar {
+  grid-area: bar;
+  display: block;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--c-border-strong) 45%, transparent);
+  overflow: hidden;
+}
+
+.funding-row__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 200ms ease;
+}
+
+.funding-row__chip--core {
+  color: var(--c-fund-core);
+  border-color: color-mix(in srgb, var(--c-fund-core) 45%, transparent);
+}
+
+.funding-row__chip--growth {
+  color: var(--c-fund-growth);
+  border-color: color-mix(in srgb, var(--c-fund-growth) 45%, transparent);
+}
+
+.funding-row__chip--value {
+  color: var(--c-fund-value);
+  border-color: color-mix(in srgb, var(--c-fund-value) 45%, transparent);
+}
+
+.funding-row__chip--da {
+  color: var(--c-fund-da);
+  border-color: color-mix(in srgb, var(--c-fund-da) 45%, transparent);
+}
+
+.funding-row__bar-fill--core {
+  background: var(--c-fund-core);
+}
+
+.funding-row__bar-fill--growth {
+  background: var(--c-fund-growth);
+}
+
+.funding-row__bar-fill--value {
+  background: var(--c-fund-value);
+}
+
+.funding-row__bar-fill--da {
+  background: var(--c-fund-da);
+}
+
+.funding-breakdown__total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--c-border);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .funding-row__bar-fill {
+    transition: none;
+  }
+}
+
+/* ---- Pipeline panel -------------------------------------------------------
+ * Full-width: the allocation table's column count grows with the estimate
+ * horizon, so it earns its own row below the SOW/Funding pair rather than
+ * squeezing into the 2fr/1fr split. Chrome (.glass) frames it; the DataGrid
+ * inside stays opaque per the design-tokens contract.
+ */
+.pipeline-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+}
+
+.pipeline-panel__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.pipeline-panel__title {
+  margin: 0;
+}
+
+.pipeline-panel__caption {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  max-width: 90ch;
+}
+
+.pipeline-panel__quarters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.pipeline-panel__quarter-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+}
+
+.pipeline-panel__quarter-key {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.pipeline-panel__quarter-value {
+  font-weight: 600;
+  color: var(--c-warn);
+}
+
+.pipeline-alloc {
+  min-width: 0;
+}
+
+.pipeline-alloc__project {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.pipeline-alloc__project-name {
+  color: var(--c-text);
+  font-family: var(--font-sans);
+}
+
+.pipeline-alloc__descoped-chip {
+  color: var(--c-status-removed);
+  border-color: color-mix(in srgb, var(--c-status-removed) 45%, transparent);
+}
+
+.pipeline-alloc__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.pipeline-alloc__cell--muted,
+.pipeline-alloc__cell--empty {
+  color: var(--c-text-faint);
+}
+
+.pipeline-alloc__amount {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.pipeline-alloc__tag {
+  font-size: 10px;
+  padding: 1px var(--sp-2);
+}
+
+.pipeline-alloc__tag--contracted {
+  color: var(--c-accent);
+  border-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+}
+
+.pipeline-alloc__tag--pipeline {
+  color: var(--c-warn);
+  border-color: color-mix(in srgb, var(--c-warn) 45%, transparent);
+}

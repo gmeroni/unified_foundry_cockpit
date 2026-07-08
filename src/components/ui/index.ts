@@ -1,12 +1,20 @@
 export { Button } from './Button';
 export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
-export { Badge } from './Badge';
-export type { BadgeProps, BadgeTone } from './Badge';
+
 export { Modal } from './Modal';
 export type { ModalProps } from './Modal';
+
 export { ConfirmDialog } from './ConfirmDialog';
 export type { ConfirmDialogProps } from './ConfirmDialog';
+
+export { Select } from './Select';
+export type { SelectProps, SelectOption } from './Select';
+
+export { Toggle } from './Toggle';
+export type { ToggleProps } from './Toggle';
+
 export { EmptyState } from './EmptyState';
 export type { EmptyStateProps } from './EmptyState';
+
 export { ToastProvider, useToast } from './Toast';
 export type { ToastApi, ToastItem, ToastTone } from './Toast';

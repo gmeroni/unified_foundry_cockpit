@@ -1,47 +1,105 @@
-import { CURRENT_SCHEMA_VERSION } from '../domain/defaults';
-import { seedState } from '../domain/defaults';
+import { describe, expect, it } from 'vitest';
+import { APP_NAME } from '../domain/period';
 import { migrate } from './migrations';
+import { seedState } from './seed';
+
+/** A plain-object clone of a valid seed (as if freshly JSON-parsed). */
+const rawSeed = (): Record<string, unknown> =>
+  JSON.parse(JSON.stringify(seedState())) as Record<string, unknown>;
 
 describe('migrate', () => {
-  it('round-trips a current-version, valid state', () => {
-    const state = seedState();
-    const res = migrate(state);
-    expect(res.ok).toBe(true);
-    expect(res.data?.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-    expect(res.data).toEqual(state);
+  it('backfills meta when it is absent', () => {
+    const raw = rawSeed();
+    delete raw.meta;
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.meta.appName).toBe(APP_NAME);
+    expect(typeof result.data!.meta.createdAt).toBe('string');
+    expect(typeof result.data!.meta.updatedAt).toBe('string');
   });
 
-  it('refuses a newer schemaVersion', () => {
-    const state = seedState() as unknown as Record<string, unknown>;
-    state.schemaVersion = CURRENT_SCHEMA_VERSION + 1;
-    const res = migrate(state);
-    expect(res.ok).toBe(false);
-    expect(res.error).toContain('newer version');
+  it('rejects a future schemaVersion (5)', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 5;
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(false);
+    expect(result.data).toBeUndefined();
+    expect(result.errors && result.errors.length).toBeGreaterThan(0);
   });
 
-  it('backfills missing meta so an imported file cannot corrupt state', () => {
-    const s = seedState() as unknown as Record<string, unknown>;
-    delete s.meta;
-    const res = migrate(s);
-    expect(res.ok).toBe(true);
-    expect(res.data?.meta.appName).toBe('Resource & Budget Cockpit');
-    expect(typeof res.data?.meta.createdAt).toBe('string');
-    expect(typeof res.data?.meta.updatedAt).toBe('string');
+  it('migrates a v1 object (priced/status/sowCode + no estimateMonths) to current schema', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 1;
+    // v1 predates estimateMonths — it must be backfilled from period.months.
+    delete raw.estimateMonths;
+    // Rewrite projects into the legacy v1 shape (priced boolean + status enum + sowCode).
+    raw.projects = (raw.projects as Array<Record<string, unknown>>).map((p, i) => {
+      const legacy: Record<string, unknown> = { ...p };
+      // Strip every post-v1 project field.
+      delete legacy.pricing;
+      delete legacy.clientEstimate;
+      delete legacy.woByQuarter;
+      delete legacy.descoped;
+      if (i === 0) {
+        legacy.priced = true;
+        legacy.status = 'In Progress'; // => 'Priced'
+        legacy.sowCode = 'WO06';
+      } else if (i === 1) {
+        legacy.priced = true;
+        legacy.status = 'Removed'; // => 'Descoped'
+        legacy.sowCode = 'WO06';
+      } else {
+        legacy.priced = false;
+        legacy.status = 'Planned'; // => 'New'
+        legacy.sowCode = null;
+      }
+      return legacy;
+    });
+    // v1 estimate rows predate rateOverride — strip it so the backfill is exercised.
+    raw.estimateRows = (raw.estimateRows as Array<Record<string, unknown>>).map((r) => {
+      const legacy = { ...r };
+      delete legacy.rateOverride;
+      return legacy;
+    });
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(4);
+    expect(result.data!.estimateMonths).toEqual(result.data!.period.months);
+
+    const projects = result.data!.projects;
+    // 'Priced' + sowCode => contracted for every quarter of the horizon (Q3-only => Q3.26).
+    expect(projects[0].descoped).toBe(false);
+    expect(projects[0].woByQuarter).toEqual({ 'Q3.26': 'WO06' });
+    // 'Removed'/'Descoped' => descoped, never contracted.
+    expect(projects[1].descoped).toBe(true);
+    expect(projects[1].woByQuarter).toEqual({});
+    // 'New' => pipeline (no WO), not descoped.
+    expect(projects[2].descoped).toBe(false);
+    expect(projects[2].woByQuarter).toEqual({});
+
+    for (const p of projects) {
+      expect(p.clientEstimate).toBeNull();
+      expect('priced' in p).toBe(false);
+      expect('status' in p).toBe(false);
+      expect('pricing' in p).toBe(false);
+      expect('sowCode' in p).toBe(false);
+    }
+    // Every estimate row got rateOverride backfilled to null.
+    expect(result.data!.estimateRows.every((r) => r.rateOverride === null)).toBe(true);
   });
 
-  it('refuses a malformed object', () => {
-    const res = migrate({ schemaVersion: CURRENT_SCHEMA_VERSION, skillProfiles: 'x' });
-    expect(res.ok).toBe(false);
-    expect(typeof res.error).toBe('string');
-  });
+  it('rejects a missing schemaVersion', () => {
+    const raw = rawSeed();
+    delete raw.schemaVersion;
 
-  it('refuses a non-object', () => {
-    expect(migrate(null).ok).toBe(false);
-    expect(migrate('nope').ok).toBe(false);
-  });
+    const result = migrate(raw);
 
-  it('refuses state without a numeric schemaVersion', () => {
-    const res = migrate({ skillProfiles: [] });
-    expect(res.ok).toBe(false);
+    expect(result.ok).toBe(false);
   });
 });

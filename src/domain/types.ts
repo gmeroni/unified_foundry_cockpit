@@ -1,91 +1,117 @@
-export type ID = string; // nanoid()
-export type ResourceClass = 'Baseline' | 'Flex';
-export type MonthKey = string; // 'YYYY-MM'
-export type WeekKey = string; // ISO 'YYYY-Www' (e.g. '2026-W03')
-export type QuarterKey = string; // canonical: anchor month 'YYYY-MM' of quarter's first month
+// Canonical domain model for the Q3.26 Unified Foundry Resource & Contract Cockpit.
+// Flat AppState with two sparse cell collections (allocations, estimates): a missing
+// cell means 0. All cross-references are by string id (nanoid).
+
+export type ID = string;
+export type MonthKey = string; // 'YYYY-MM' (sortable), e.g. '2026-07'
+export type WeekIndex = 1 | 2 | 3 | 4; // month-relative week, NOT ISO
+export type WeekKey = string; // `${MonthKey}-W${WeekIndex}`, e.g. '2026-07-W3'
+export type Area = string; // 'Governance' | 'Execution' (open for growth; see period.ts AREAS)
+
+export type FundingSource = 'EOS Core' | 'EOS Growth' | 'EOS Value' | 'D&A';
+
+/** The quarter horizon held in state. `months` is exactly 3, chronological. */
+export interface Period {
+  label: string; // 'Q3.26'
+  months: MonthKey[]; // ['2026-07','2026-08','2026-09']
+}
 
 export interface SkillProfile {
   id: ID;
   name: string; // 'Delivery Lead', 'Data Eng', ...
-  premiumFlex: boolean; // true => flex rate = flexPremiumPerDay
-  order: number; // display order, admin-sortable
-}
-
-export interface RateCard {
-  baselinePerDay: number; // 835
-  flexStandardPerDay: number; // 520
-  flexPremiumPerDay: number; // 1120
-  currency: string; // 'EUR'
-}
-
-export interface FiscalConfig {
-  fyStartMonth: number; // 1..12 (e.g. 9 = September)
-  fyLabelScheme: 'startYear' | 'endYear'; // Accenture FY ends in calendar year => 'endYear'
-}
-
-export interface BusinessDayOverride {
-  monthKey: MonthKey; // 'YYYY-MM'
-  businessDays: number; // overrides computed Mon–Fri count
+  premiumFlex: boolean; // true => flex tier bills flexPremiumRate
+  order: number; // heatmap / list order
 }
 
 export interface Resource {
   id: ID;
-  name: string;
+  name: string; // 'gianmarco.meroni'
+  area: Area; // grouping band in the capacity grid
   skillProfileId: ID;
-  resourceClass: ResourceClass;
-  active: boolean; // soft-delete / off-boarded
+  order: number;
 }
 
+/** A T1 weekly capacity cell. Sparse: only stored when fte > 0. */
 export interface Allocation {
-  // sparse: only stored cells exist
   resourceId: ID;
   weekKey: WeekKey;
-  pct: number; // 0..100 integer
-}
-
-export interface SOW {
-  id: ID;
-  name: string; // 'SOW1'
-  value?: number; // optional € (reference only)
-  notes?: string;
+  fte: number; // >= 0, fractional allowed (0, 0.5, 1, ...)
 }
 
 export interface Project {
   id: ID;
   name: string;
-  sowId?: ID;
-  priced: boolean;
-  startMonth: MonthKey;
-  endMonth: MonthKey;
-  notes?: string;
+  order: number;
+  fundingSource: FundingSource;
+  /**
+   * Per-calendar-quarter Work Order assignment: quarterKey ('Q3.26') -> sowCode.
+   * A quarter PRESENT in the map is CONTRACTED to that WO for that quarter;
+   * a quarter ABSENT is pipeline (estimated, not yet contracted).
+   */
+  woByQuarter: Record<string, string>;
+  /** True => excluded from BOTH demand AND cost entirely (was priced, removed from scope). */
+  descoped: boolean;
+  clientEstimate: number | null; // € value shared with the client (manual); computed cost is the "actual"
 }
 
-export interface DemandLine {
-  // sparse
+/** A T4 role row (Project × Role). Carries a display label + the resolved skill. */
+export interface EstimateRow {
   id: ID;
   projectId: ID;
-  skillProfileId: ID;
-  monthKey: MonthKey;
-  fte: number; // >= 0
-  demandClass: ResourceClass; // pricing tag
+  roleLabel: string; // display label from the sheet, e.g. 'Functional Analyst'
+  skillProfileId: ID; // what the engine actually sums (mapping resolved at authoring)
+  order: number;
+  /**
+   * Flat €/day rate override for every cell in this row.
+   * - null  => auto tiered rate (enters the quarter's 420-MD baseline pool when contracted).
+   * - number => bills FLAT at this rate; EXCLUDED from the baseline pool (no baseline discount).
+   */
+  rateOverride: number | null;
 }
 
-export interface QuarterCommitment {
-  quarterKey: QuarterKey;
-  committed: number; // € (manual)
+/** A T4 monthly estimate cell. Sparse: only stored when fte > 0. */
+export interface Estimate {
+  rowId: ID; // -> EstimateRow.id
+  monthKey: MonthKey;
+  fte: number; // >= 0, fractional
+}
+
+/** A Statement of Work. Value is derived (Σ priced project cost); overrideValue wins when set. */
+export interface Sow {
+  code: string; // 'WO06'
+  label?: string;
+  overrideValue?: number | null; // manual contract value; when set, overrides the computed sum
+  order: number;
+}
+
+export interface RateConfig {
+  currency: string; // 'EUR'
+  baselineThresholdMD: number; // 420 — man-days billed at the baseline rate
+  baselineRate: number; // 833 €/day (all roles, within the baseline pool)
+  flexSimpleRate: number; // 520 €/day (non-premium roles, flex tier)
+  flexPremiumRate: number; // 1120 €/day (premium roles, flex tier)
+}
+
+export interface BusinessDayOverride {
+  monthKey: MonthKey;
+  businessDays: number; // overrides the computed Mon–Fri count
 }
 
 export interface AppState {
-  schemaVersion: number; // current = 1
+  schemaVersion: number; // current = 4
+  period: Period; // capacity quarter (weeks + supply/demand/gap) — stays Q3
+  /** Months shown in the project-estimate grids; may span beyond `period`
+   * (e.g. Q4) so estimates + contract value can be split by calendar quarter.
+   * Always a superset of `period.months`, chronological. */
+  estimateMonths: MonthKey[];
   skillProfiles: SkillProfile[];
-  rateCard: RateCard;
-  fiscalConfig: FiscalConfig;
-  businessDayOverrides: BusinessDayOverride[];
   resources: Resource[];
-  allocations: Allocation[];
-  sows: SOW[];
+  allocations: Allocation[]; // sparse
   projects: Project[];
-  demandLines: DemandLine[];
-  quarterCommitments: QuarterCommitment[];
+  estimateRows: EstimateRow[];
+  estimates: Estimate[]; // sparse
+  sows: Sow[];
+  rateConfig: RateConfig;
+  businessDayOverrides: BusinessDayOverride[];
   meta: { appName: string; createdAt: string; updatedAt: string };
 }

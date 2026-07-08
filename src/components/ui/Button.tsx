@@ -1,8 +1,8 @@
 import type { ButtonHTMLAttributes } from 'react';
 import './ui.css';
 
-export type ButtonVariant = 'default' | 'primary' | 'danger' | 'ghost';
-export type ButtonSize = 'md' | 'sm';
+export type ButtonVariant = 'primary' | 'ghost' | 'danger' | 'subtle';
+export type ButtonSize = 'sm' | 'md';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -10,7 +10,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function Button({
-  variant = 'default',
+  variant = 'primary',
   size = 'md',
   className,
   type = 'button',
@@ -18,7 +18,7 @@ export function Button({
 }: ButtonProps) {
   const classes = [
     'ui-btn',
-    variant !== 'default' ? `ui-btn--${variant}` : '',
+    `ui-btn--${variant}`,
     size !== 'md' ? `ui-btn--${size}` : '',
     className ?? '',
   ]

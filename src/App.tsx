@@ -1,33 +1,30 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AppShell } from './components/AppShell';
-import { PeriodProvider } from './components/PeriodProvider';
 import { ToastProvider } from './components/ui';
-import TeamManagement from './views/TeamManagement';
-import ProjectEstimation from './views/ProjectEstimation';
-import CrossReference from './views/CrossReference';
-import Projects from './views/Projects';
-import QuarterFinancials from './views/QuarterFinancials';
-import Admin from './views/Admin';
+import { SelectedQuarterProvider } from './state/quarter';
+import { AppShell } from './components/AppShell';
+import Cockpit from './views/Cockpit';
+import Capacity from './views/Capacity';
+import Demand from './views/Demand';
+import Contract from './views/Contract';
+import Data from './views/Data';
 
 export default function App() {
   return (
-    <PeriodProvider>
-      <ToastProvider>
+    <ToastProvider>
+      <SelectedQuarterProvider>
         <HashRouter>
           <Routes>
             <Route element={<AppShell />}>
-              <Route index element={<Navigate to="/team" replace />} />
-              <Route path="team" element={<TeamManagement />} />
-              <Route path="estimation" element={<ProjectEstimation />} />
-              <Route path="cross-reference" element={<CrossReference />} />
-              <Route path="projects" element={<Projects />} />
-              <Route path="financials" element={<QuarterFinancials />} />
-              <Route path="admin" element={<Admin />} />
-              <Route path="*" element={<Navigate to="/team" replace />} />
+              <Route index element={<Cockpit />} />
+              <Route path="capacity" element={<Capacity />} />
+              <Route path="demand" element={<Demand />} />
+              <Route path="contract" element={<Contract />} />
+              <Route path="data" element={<Data />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
         </HashRouter>
-      </ToastProvider>
-    </PeriodProvider>
+      </SelectedQuarterProvider>
+    </ToastProvider>
   );
 }

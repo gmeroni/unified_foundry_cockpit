@@ -1,41 +1,64 @@
 /*
- * Design tokens — clean internal-tool surface (light, dense, airy).
- * Phase 3 (shell) may align these with ../rc_designsystem; semantic tokens
- * (deficit/surplus/credit/debit) are app-specific and stay here.
+ * tokens.css — design tokens for the Unified Foundry Resource & Contract Cockpit.
+ *
+ * Palette contract: light is the default (:root), dark is opt-in via
+ * [data-theme="dark"], and system dark is honored via
+ * prefers-color-scheme when no explicit data-theme is set on <html>.
+ *
+ * RULE OF THE DECK: frost on the chrome, crisp on the data. These tokens
+ * feed BOTH the glass shell (sidebar/topbar/KPI tiles/cards/modals) AND the
+ * opaque data grids/heatmap. --c-deficit/--c-surplus/--c-neutral/--c-warn
+ * and the funding/status colors are SOLID tokens — do not glass-ify cells.
+ *
+ * One accent, locked: refined indigo. Distinct from the surplus teal.
+ * No pure #000/#fff anywhere.
  */
+
 :root {
-  /* neutral palette */
-  --c-bg: #f6f7f9;
-  --c-surface: #ffffff;
-  --c-surface-2: #f0f2f5;
-  --c-border: #dfe3e8;
-  --c-border-strong: #c4cad2;
-  --c-text: #1b1f24;
-  --c-text-muted: #5c6670;
-  --c-text-faint: #8a929b;
+  color-scheme: light;
 
-  /* single accent */
-  --c-accent: #2f5bea;
-  --c-accent-weak: #e7edfd;
-  --c-accent-text: #ffffff;
+  /* ---- Surfaces & text (light) ---- */
+  --c-bg: #F3F4F8;
+  --c-surface: #FDFDFE;
+  --c-surface-2: #F7F7FB;
+  --c-border: #E1E2EA;
+  --c-border-strong: #C9CBD8;
+  --c-text: #1B1C28;
+  --c-text-muted: #55586B;
+  --c-text-faint: #8A8DA0;
 
-  /* semantic — capacity & finance */
-  --c-deficit: #c4314b; /* need more (negative gap / over-SOW debit) */
-  --c-deficit-weak: #fbe7eb;
-  --c-surplus: #1f7a8c; /* need fewer (positive gap) */
-  --c-surplus-weak: #e3f1f4;
-  --c-credit: #1f8f4e; /* under commitment (good headroom) */
-  --c-credit-weak: #e4f4ea;
-  --c-debit: #c4314b; /* over commitment */
-  --c-debit-weak: #fbe7eb;
-  --c-warn: #b06a00;
-  --c-warn-weak: #fbf0dd;
+  /* ---- Accent: refined indigo, saturation <80%, no neon ---- */
+  --c-accent: #5B5BD6;
+  --c-accent-weak: #E7E7FA;
+  --c-accent-text: #FDFDFE;
 
-  /* class chips */
-  --c-baseline: #3a4a5e;
-  --c-flex: #6b4ea8;
+  /* ---- Capacity semantics: SOLID, WCAG-AA on their own "-weak" chip bg ---- */
+  --c-deficit: #C6262C;
+  --c-deficit-weak: #FBE4E4;
+  --c-surplus: #0D7D6F;
+  --c-surplus-weak: #DFF3EF;
+  --c-neutral: #5B5D6E;
+  --c-neutral-weak: #E7E8EF;
+  --c-warn: #9A5B00;
+  --c-warn-weak: #FBEBD2;
 
-  /* spacing scale (4px base) */
+  /* ---- Rate-card tiers ---- */
+  --c-baseline: #3949AB;
+  --c-flex: #6D6F85;
+
+  /* ---- Funding sources ---- */
+  --c-fund-core: #3B5BDB;
+  --c-fund-growth: #0D7D6F;
+  --c-fund-value: #9A5B00;
+  --c-fund-da: #7A4FB5;
+
+  /* ---- Project status ---- */
+  --c-status-planned: #6D6F85;
+  --c-status-progress: #3B5BDB;
+  --c-status-completed: #0D7D6F;
+  --c-status-removed: #A3A5B5;
+
+  /* ---- Spacing ---- */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -44,21 +67,20 @@
   --sp-6: 32px;
   --sp-7: 48px;
 
-  /* radii */
-  --r-sm: 4px;
-  --r-md: 8px;
-  --r-lg: 12px;
+  /* ---- Radius (one scale rule: inputs=--r-input, cards=--r-card, pills=--r-pill, chips=--r-sm) ---- */
+  --r-sm: 8px;
+  --r-input: 10px;
+  --r-card: 16px;
+  --r-pill: 999px;
 
-  /* elevation */
-  --sh-1: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --sh-2: 0 4px 12px rgba(16, 24, 40, 0.1);
+  /* ---- Elevation ---- */
+  --sh-1: 0 1px 2px rgba(27, 28, 40, 0.06), 0 1px 1px rgba(27, 28, 40, 0.04);
+  --sh-2: 0 4px 16px rgba(27, 28, 40, 0.10), 0 2px 6px rgba(27, 28, 40, 0.06);
+  --sh-glass: 0 8px 32px rgba(58, 60, 110, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.5);
 
-  /* typography */
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
-    sans-serif;
-  --font-mono: 'SFMono-Regular', ui-monospace, 'Cascadia Code', Consolas,
-    monospace;
+  /* ---- Type ---- */
+  --font-sans: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'SFMono-Regular', ui-monospace, Consolas, monospace;
   --fs-xs: 11px;
   --fs-sm: 12px;
   --fs-md: 14px;
@@ -68,7 +90,113 @@
   --lh-tight: 1.2;
   --lh-normal: 1.5;
 
-  /* layout */
+  /* ---- Layout ---- */
   --sidebar-w: 232px;
   --topbar-h: 56px;
+
+  /* ---- Glass primitive (chrome only — never on grid/heatmap cells) ---- */
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-highlight: rgba(255, 255, 255, 0.85);
+  --glass-blur: 18px;
+}
+
+/* ---- Dark theme, explicit opt-in ---- */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --c-bg: #0F1016;
+  --c-surface: #1A1B24;
+  --c-surface-2: #20212C;
+  --c-border: #2E3040;
+  --c-border-strong: #3E4154;
+  --c-text: #ECEDF4;
+  --c-text-muted: #A9ACC0;
+  --c-text-faint: #74778C;
+
+  --c-accent: #8E8BF5;
+  --c-accent-weak: #2C2B54;
+  --c-accent-text: #12111A;
+
+  --c-deficit: #F2555B;
+  --c-deficit-weak: #3A1E22;
+  --c-surplus: #2FBFA8;
+  --c-surplus-weak: #113330;
+  --c-neutral: #9497AC;
+  --c-neutral-weak: #262838;
+  --c-warn: #E0A542;
+  --c-warn-weak: #3A2E14;
+
+  --c-baseline: #7B8AE8;
+  --c-flex: #9A9CB2;
+
+  --c-fund-core: #7B8AE8;
+  --c-fund-growth: #2FBFA8;
+  --c-fund-value: #E0A542;
+  --c-fund-da: #B48AEA;
+
+  --c-status-planned: #9A9CB2;
+  --c-status-progress: #7B8AE8;
+  --c-status-completed: #2FBFA8;
+  --c-status-removed: #5B5D70;
+
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.32), 0 1px 1px rgba(0, 0, 0, 0.24);
+  --sh-2: 0 4px 20px rgba(0, 0, 0, 0.40), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --sh-glass: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  --glass-bg: rgba(32, 33, 44, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --glass-highlight: rgba(255, 255, 255, 0.14);
+  --glass-blur: 18px;
+}
+
+/* ---- System dark, only when the app has not set an explicit theme ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) {
+    color-scheme: dark;
+
+    --c-bg: #0F1016;
+    --c-surface: #1A1B24;
+    --c-surface-2: #20212C;
+    --c-border: #2E3040;
+    --c-border-strong: #3E4154;
+    --c-text: #ECEDF4;
+    --c-text-muted: #A9ACC0;
+    --c-text-faint: #74778C;
+
+    --c-accent: #8E8BF5;
+    --c-accent-weak: #2C2B54;
+    --c-accent-text: #12111A;
+
+    --c-deficit: #F2555B;
+    --c-deficit-weak: #3A1E22;
+    --c-surplus: #2FBFA8;
+    --c-surplus-weak: #113330;
+    --c-neutral: #9497AC;
+    --c-neutral-weak: #262838;
+    --c-warn: #E0A542;
+    --c-warn-weak: #3A2E14;
+
+    --c-baseline: #7B8AE8;
+    --c-flex: #9A9CB2;
+
+    --c-fund-core: #7B8AE8;
+    --c-fund-growth: #2FBFA8;
+    --c-fund-value: #E0A542;
+    --c-fund-da: #B48AEA;
+
+    --c-status-planned: #9A9CB2;
+    --c-status-progress: #7B8AE8;
+    --c-status-completed: #2FBFA8;
+    --c-status-removed: #5B5D70;
+
+    --sh-1: 0 1px 2px rgba(0, 0, 0, 0.32), 0 1px 1px rgba(0, 0, 0, 0.24);
+    --sh-2: 0 4px 20px rgba(0, 0, 0, 0.40), 0 2px 8px rgba(0, 0, 0, 0.28);
+    --sh-glass: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+    --glass-bg: rgba(32, 33, 44, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.10);
+    --glass-highlight: rgba(255, 255, 255, 0.14);
+    --glass-blur: 18px;
+  }
 }

@@ -1,92 +1,161 @@
-import { CURRENT_SCHEMA_VERSION } from '../domain/defaults';
-import type { AppState } from '../domain/types';
-import { validateAppState } from './validation';
+// Forward-only schema migration. `migrate` normalises any accepted input up to
+// the current schema version, backfilling `meta` when absent, then hands the
+// result to validateAppState. Unknown / future versions are rejected, never guessed.
 
-/** Outcome of a migration attempt. */
-export interface MigrationResult {
+import type { AppState } from '../domain/types';
+import { APP_NAME } from '../domain/period';
+import { orderedQuarters } from '../engine/index';
+import { isRecord, validateAppState } from './validation';
+
+export const CURRENT_SCHEMA_VERSION = 4;
+
+export interface MigrateResult {
   ok: boolean;
   data?: AppState;
-  error?: string;
+  errors?: string[];
+}
+
+type RawState = Record<string, unknown>;
+
+/**
+ * v1 -> v2: replace the legacy project `priced` boolean + `status` enum with a
+ * single `pricing` state, and add a null `clientEstimate`.
+ *   pricing = status === 'Removed' ? 'Descoped' : priced ? 'Priced' : 'New'
+ * Idempotent: a v2 object (already carrying `pricing`) is left untouched.
+ */
+function migrateV1toV2(s: RawState): RawState {
+  const next: RawState = { ...s };
+  if (Array.isArray(next.projects)) {
+    next.projects = next.projects.map((p: unknown) => {
+      if (!isRecord(p)) return p;
+      const project: Record<string, unknown> = { ...p };
+      if (project.pricing === undefined) {
+        project.pricing =
+          project.status === 'Removed' ? 'Descoped' : project.priced ? 'Priced' : 'New';
+      }
+      if (project.clientEstimate === undefined) {
+        project.clientEstimate = null;
+      }
+      delete project.priced;
+      delete project.status;
+      return project;
+    });
+  }
+  return next;
 }
 
 /**
- * A single forward migration step. `fn` receives the raw state at version `from`
- * and returns the raw state at version `to` (it must set `schemaVersion = to`).
+ * v2 -> v3: add the `estimateMonths` horizon (months shown in the estimate
+ * grids). Backfilled from `period.months` (Q3) — pre-v3 states only estimated
+ * the capacity quarter. Idempotent: an existing `estimateMonths` is preserved.
  */
-interface MigrationStep {
-  from: number;
-  to: number;
-  fn: (raw: Record<string, unknown>) => Record<string, unknown>;
+function migrateV2toV3(s: RawState): RawState {
+  const next: RawState = { ...s };
+  if (next.estimateMonths === undefined) {
+    const period = isRecord(next.period) ? next.period : undefined;
+    const months = period && Array.isArray(period.months) ? period.months : [];
+    next.estimateMonths = [...months];
+  }
+  return next;
 }
 
 /**
- * Ordered migration chain. v1 is current, so the chain is empty for now — add
- * steps here (e.g. `{ from: 1, to: 2, fn }`) when bumping the schema. Steps are
- * applied in order, each picking up where the previous left off.
+ * v3 -> v4: replace the project `pricing` enum + single `sowCode` with per-quarter
+ * WO assignment (`woByQuarter`) and a `descoped` flag; add `rateOverride: null` to
+ * every estimate row.
+ *   descoped   = pricing === 'Descoped'
+ *   woByQuarter = pricing === 'Priced' && sowCode ? { <each quarter>: sowCode } : {}
+ *                 (quarters = orderedQuarters(estimateMonths ?? period.months))
+ * Idempotent: a v4 project (already carrying `woByQuarter`/`descoped`) is left untouched.
  */
-const MIGRATIONS: ReadonlyArray<MigrationStep> = [];
+function migrateV3toV4(s: RawState): RawState {
+  const next: RawState = { ...s };
 
-function isObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
+  // Quarters the (Q3-only or wider) estimate horizon spans; fall back to period.months.
+  const period = isRecord(next.period) ? next.period : undefined;
+  const periodMonths = period && Array.isArray(period.months) ? period.months : [];
+  const rawMonths = Array.isArray(next.estimateMonths) ? next.estimateMonths : periodMonths;
+  const months = rawMonths.filter((m: unknown): m is string => typeof m === 'string');
+  const quarters = orderedQuarters(months);
+
+  if (Array.isArray(next.projects)) {
+    next.projects = next.projects.map((p: unknown) => {
+      if (!isRecord(p)) return p;
+      const project: Record<string, unknown> = { ...p };
+      if (project.woByQuarter === undefined) {
+        const woByQuarter: Record<string, string> = {};
+        if (project.pricing === 'Priced' && typeof project.sowCode === 'string') {
+          for (const q of quarters) woByQuarter[q] = project.sowCode;
+        }
+        project.woByQuarter = woByQuarter;
+      }
+      if (project.descoped === undefined) {
+        project.descoped = project.pricing === 'Descoped';
+      }
+      delete project.pricing;
+      delete project.sowCode;
+      return project;
+    });
+  }
+
+  if (Array.isArray(next.estimateRows)) {
+    next.estimateRows = next.estimateRows.map((r: unknown) => {
+      if (!isRecord(r)) return r;
+      const row: Record<string, unknown> = { ...r };
+      if (row.rateOverride === undefined) {
+        row.rateOverride = null;
+      }
+      return row;
+    });
+  }
+
+  return next;
 }
 
 /**
- * Bring a raw, possibly-older state object up to the current schema version,
- * then validate it.
- *
- * - Equal version + valid shape -> returned as-is.
- * - Newer version -> refused (the app is too old to read it).
- * - Older version -> run the ordered migration chain, then validate.
- * - Anything that fails validation or lacks a numeric version -> refused.
+ * Ordered, idempotent migration chain. Each step upgrades a state object toward
+ * the current schema version and is safe to re-run on already-current data.
  */
-export function migrate(raw: unknown): MigrationResult {
-  if (!isObject(raw)) {
-    return { ok: false, error: 'State must be an object.' };
+const MIGRATIONS: ReadonlyArray<(s: RawState) => RawState> = [
+  migrateV1toV2,
+  migrateV2toV3,
+  migrateV3toV4,
+];
+
+export function migrate(raw: unknown): MigrateResult {
+  if (!isRecord(raw)) {
+    return { ok: false, errors: ['root is not an object'] };
   }
 
   const version = raw.schemaVersion;
   if (typeof version !== 'number' || !Number.isFinite(version)) {
-    return { ok: false, error: 'State is missing a numeric schemaVersion.' };
+    return { ok: false, errors: ['schemaVersion is missing or not a number'] };
   }
-
   if (version > CURRENT_SCHEMA_VERSION) {
     return {
       ok: false,
-      error: `file is from a newer version (v${version}); upgrade the app`,
+      errors: [`schemaVersion ${version} is newer than supported (${CURRENT_SCHEMA_VERSION})`],
     };
   }
 
-  // Apply the ordered chain from the file's version up to current.
-  let current: Record<string, unknown> = raw;
-  let cursor = version;
-  while (cursor < CURRENT_SCHEMA_VERSION) {
-    const step = MIGRATIONS.find((m) => m.from === cursor);
-    if (step === undefined) {
-      return {
-        ok: false,
-        error: `no migration path from v${cursor} to v${CURRENT_SCHEMA_VERSION}`,
-      };
-    }
-    current = step.fn(current);
-    cursor = step.to;
+  // Shallow clone so the input is never mutated.
+  let working: RawState = { ...raw };
+
+  // Backfill meta if absent (older exports predate it).
+  if (!isRecord(working.meta)) {
+    const now = new Date().toISOString();
+    working.meta = { appName: APP_NAME, createdAt: now, updatedAt: now };
   }
 
-  const shape = validateAppState(current);
-  if (!shape.ok) {
-    return { ok: false, error: shape.errors.join(' ') };
+  // Run the (currently empty) ordered migration chain.
+  for (const step of MIGRATIONS) {
+    working = step(working);
   }
+  working.schemaVersion = CURRENT_SCHEMA_VERSION;
 
-  // Normalize `meta` so a hand-edited/older file that omits it can't corrupt
-  // state on the first mutation (touch() spreads prev.meta). `meta` is cosmetic,
-  // so we backfill rather than reject.
-  const data = current as unknown as AppState;
-  const now = new Date().toISOString();
-  const rawMeta = isObject(current.meta) ? current.meta : {};
-  data.meta = {
-    appName: typeof rawMeta.appName === 'string' ? rawMeta.appName : 'Resource & Budget Cockpit',
-    createdAt: typeof rawMeta.createdAt === 'string' ? rawMeta.createdAt : now,
-    updatedAt: typeof rawMeta.updatedAt === 'string' ? rawMeta.updatedAt : now,
-  };
-
-  return { ok: true, data };
+  const { ok, errors } = validateAppState(working);
+  if (!ok) {
+    return { ok: false, errors };
+  }
+  return { ok: true, data: working as unknown as AppState };
 }

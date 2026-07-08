@@ -1,206 +1,107 @@
+// Local persistence + import/export. Autosave debounces store writes to
+// localStorage; load/import both funnel through parseAndMigrate so anything
+// entering the app is parsed, migrated and validated before it is trusted.
+//
+// NOTE: this module and store.ts are mutually dependent (store loads via
+// loadFromLocalStorage; autosave subscribes to useStore). The cycle is safe:
+// the functions store relies on are hoisted function declarations, and useStore
+// is only touched at runtime inside initAutosave, never during module init.
+
 import type { AppState } from '../domain/types';
 import { migrate } from './migrations';
 import { validateAppState } from './validation';
 import { useStore } from './store';
 
-export const LS_KEY = 'rbcockpit:autosave';
+export const LS_KEY = 'ufrm:autosave';
 
-const AUTOSAVE_DEBOUNCE_MS = 500;
-
-// ─── File System Access API (minimal ambient surface) ──────────────────────────
-// The DOM lib does not ship FSA types in every TS target, so declare the slice
-// we use. These are intentionally narrow; `any`-style casts are confined to this
-// file (see `windowFsa`).
-
-interface FsaWritable {
-  write(data: string): Promise<void>;
-  close(): Promise<void>;
+export interface ParseResult {
+  ok: boolean;
+  data?: AppState;
+  errors?: string[];
 }
 
-export interface FileSystemFileHandle {
-  getFile(): Promise<File>;
-  createWritable(): Promise<FsaWritable>;
-}
-
-interface SaveFilePickerOptions {
-  suggestedName?: string;
-  types?: { description?: string; accept: Record<string, string[]> }[];
-}
-
-interface OpenFilePickerOptions {
-  multiple?: boolean;
-  types?: { description?: string; accept: Record<string, string[]> }[];
-}
-
-interface FsaWindow {
-  showSaveFilePicker?: (opts?: SaveFilePickerOptions) => Promise<FileSystemFileHandle>;
-  showOpenFilePicker?: (opts?: OpenFilePickerOptions) => Promise<FileSystemFileHandle[]>;
-}
-
-/** The only place FSA globals are read; keeps casts out of the public API. */
-function fsaWindow(): FsaWindow {
-  return window as unknown as FsaWindow;
-}
-
-const JSON_PICKER_TYPES = [
-  { description: 'Cockpit JSON', accept: { 'application/json': ['.json'] } },
-];
-
-// ─── helpers ───────────────────────────────────────────────────────────────────
-
-function todayStamp(): string {
-  return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-}
-
-function serialize(data: AppState): string {
-  return JSON.stringify(data, null, 2);
-}
-
-/** Parse -> migrate -> validate. Shared by every load path. */
-function parseAndMigrate(text: string): { ok: boolean; data?: AppState; errors?: string[] } {
-  let raw: unknown;
+/** JSON.parse (guarded) -> migrate -> validate. Never throws. */
+export function parseAndMigrate(text: string): ParseResult {
+  let parsed: unknown;
   try {
-    raw = JSON.parse(text);
-  } catch {
-    return { ok: false, errors: ['File is not valid JSON.'] };
+    parsed = JSON.parse(text);
+  } catch (e) {
+    return { ok: false, errors: [`invalid JSON: ${e instanceof Error ? e.message : String(e)}`] };
   }
-  const migrated = migrate(raw);
+
+  const migrated = migrate(parsed);
   if (!migrated.ok || !migrated.data) {
-    return { ok: false, errors: [migrated.error ?? 'Unknown migration error.'] };
+    return { ok: false, errors: migrated.errors ?? ['migration failed'] };
   }
-  const shape = validateAppState(migrated.data);
-  if (!shape.ok) {
-    return { ok: false, errors: shape.errors };
+
+  const { ok, errors } = validateAppState(migrated.data);
+  if (!ok) {
+    return { ok: false, errors };
   }
   return { ok: true, data: migrated.data };
 }
 
-// ─── localStorage ────────────────────────────────────────────────────────────
-
-/** Best-effort write of the full state to localStorage. Never throws. */
-export function saveToLocalStorage(data: AppState): void {
-  try {
-    localStorage.setItem(LS_KEY, serialize(data));
-  } catch {
-    // Quota exceeded or unavailable — autosave is best-effort, swallow.
-  }
-}
-
-/** Read + migrate + validate from localStorage. Returns null if absent/invalid. */
+/** Read + migrate the autosaved snapshot. Returns null on absence or any failure. */
 export function loadFromLocalStorage(): AppState | null {
-  let text: string | null;
   try {
-    text = localStorage.getItem(LS_KEY);
+    if (typeof localStorage === 'undefined') return null;
+    const text = localStorage.getItem(LS_KEY);
+    if (!text) return null;
+    const result = parseAndMigrate(text);
+    return result.ok && result.data ? result.data : null;
   } catch {
     return null;
   }
-  if (text === null) return null;
-  const result = parseAndMigrate(text);
-  return result.ok && result.data ? result.data : null;
 }
 
-// ─── JSON export / import ──────────────────────────────────────────────────────
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let unsubscribe: (() => void) | null = null;
 
-/** Trigger a browser download of the state as a dated JSON file. */
+/**
+ * Subscribe to the store and persist `data` to localStorage, debounced.
+ * Idempotent: repeated calls return the existing unsubscribe fn.
+ */
+export function initAutosave(delayMs = 500): () => void {
+  if (unsubscribe) return unsubscribe;
+
+  unsubscribe = useStore.subscribe((state) => {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(state.data));
+      } catch {
+        // Ignore write failures (quota exceeded, storage unavailable).
+      }
+    }, delayMs);
+  });
+
+  return unsubscribe;
+}
+
+/** Trigger a browser download of `data` as `ufrm-YYYY-MM-DD.json`. */
 export function exportJson(data: AppState): void {
-  const blob = new Blob([serialize(data)], { type: 'application/json' });
+  const text = JSON.stringify(data, null, 2);
+  const date = new Date().toISOString().slice(0, 10);
+  const blob = new Blob([text], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `cockpit-${todayStamp()}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `ufrm-${date}.json`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
   URL.revokeObjectURL(url);
 }
 
-/** Read a user-picked File, then parse -> migrate -> validate. */
-export async function importJsonFile(
-  file: File,
-): Promise<{ ok: boolean; data?: AppState; errors?: string[] }> {
-  const text = await file.text();
-  return parseAndMigrate(text);
-}
-
-// ─── File System Access API ────────────────────────────────────────────────────
-
-/** True when the browser exposes the FSA save picker. */
-export function isFileSystemAccessSupported(): boolean {
-  return typeof fsaWindow().showSaveFilePicker === 'function';
-}
-
-/**
- * Save via FSA. Reuses `handle` when supplied (overwrite-in-place); otherwise
- * prompts for a location. Returns the handle for later reuse, or null when FSA
- * is unsupported or the user cancels.
- */
-export async function saveToFile(
-  data: AppState,
-  handle?: FileSystemFileHandle,
-): Promise<FileSystemFileHandle | null> {
-  if (!isFileSystemAccessSupported()) return null;
+/** Read a user-picked file and parse/migrate/validate its contents. */
+export async function importJsonFile(file: File): Promise<ParseResult> {
   try {
-    let target = handle;
-    if (target === undefined) {
-      const picker = fsaWindow().showSaveFilePicker;
-      if (picker === undefined) return null;
-      target = await picker({
-        suggestedName: `cockpit-${todayStamp()}.json`,
-        types: JSON_PICKER_TYPES,
-      });
-    }
-    const writable = await target.createWritable();
-    await writable.write(serialize(data));
-    await writable.close();
-    return target;
-  } catch {
-    // User cancelled the picker or write failed.
-    return null;
+    const text = await file.text();
+    return parseAndMigrate(text);
+  } catch (e) {
+    return {
+      ok: false,
+      errors: [`could not read file: ${e instanceof Error ? e.message : String(e)}`],
+    };
   }
-}
-
-/**
- * Open via FSA, then parse -> migrate -> validate. Returns the handle and the
- * loaded state, or null when unsupported / cancelled / invalid.
- */
-export async function openFromFile(): Promise<{
-  handle: FileSystemFileHandle;
-  data: AppState;
-} | null> {
-  const picker = fsaWindow().showOpenFilePicker;
-  if (typeof picker !== 'function') return null;
-  try {
-    const [handle] = await picker({ multiple: false, types: JSON_PICKER_TYPES });
-    if (handle === undefined) return null;
-    const file = await handle.getFile();
-    const result = await importJsonFile(file);
-    if (!result.ok || !result.data) return null;
-    return { handle, data: result.data };
-  } catch {
-    return null;
-  }
-}
-
-// ─── autosave ──────────────────────────────────────────────────────────────────
-
-/**
- * Subscribe to the store and debounce-persist `data` to localStorage 500ms after
- * the last change. Returns an unsubscribe function that also clears any pending
- * write.
- */
-export function initAutosave(): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  const unsubscribe = useStore.subscribe((state) => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = setTimeout(() => {
-      saveToLocalStorage(state.data);
-      timer = undefined;
-    }, AUTOSAVE_DEBOUNCE_MS);
-  });
-
-  return () => {
-    if (timer !== undefined) clearTimeout(timer);
-    unsubscribe();
-  };
 }

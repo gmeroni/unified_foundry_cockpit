@@ -2,17 +2,19 @@ import type { ReactNode } from 'react';
 import './ui.css';
 
 export interface EmptyStateProps {
+  icon?: ReactNode;
   title: ReactNode;
-  description?: ReactNode;
+  hint?: ReactNode;
   action?: ReactNode;
 }
 
-export function EmptyState({ title, description, action }: EmptyStateProps) {
+export function EmptyState({ icon, title, hint, action }: EmptyStateProps) {
   return (
     <div className="ui-empty">
+      {icon && <div className="ui-empty__icon">{icon}</div>}
       <div className="ui-empty__title">{title}</div>
-      {description && <div className="ui-empty__desc">{description}</div>}
-      {action && <div className="ui-empty__actions">{action}</div>}
+      {hint && <div className="ui-empty__hint">{hint}</div>}
+      {action && <div className="ui-empty__action">{action}</div>}
     </div>
   );
 }

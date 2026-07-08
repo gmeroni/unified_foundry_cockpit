@@ -1,284 +1,395 @@
+// The single Zustand store. It holds one immutable `data: AppState` snapshot;
+// every mutator produces a fresh snapshot (via `touch`) with meta.updatedAt bumped,
+// so React selectors and the autosave subscription see a new reference on any change.
+
 import { create } from 'zustand';
-import { newId } from '../lib/ids';
-import { seedState } from '../domain/defaults';
-import { loadFromLocalStorage } from './persistence';
 import type {
+  Allocation,
   AppState,
-  DemandLine,
-  FiscalConfig,
+  Area,
+  EstimateRow,
+  FundingSource,
   ID,
   MonthKey,
   Project,
-  QuarterKey,
-  RateCard,
+  RateConfig,
   Resource,
   SkillProfile,
-  SOW,
+  Sow,
   WeekKey,
 } from '../domain/types';
+import { newId } from '../lib/ids';
+import { nextMonth, quarterKeyOf, quarterMonths } from '../engine/time';
+import { seedState } from './seed';
+import { loadFromLocalStorage } from './persistence';
 
-/** Public store surface — every mutation views/hooks can call. */
+/** Result of a guarded skill-profile removal. */
+export interface RemoveSkillResult {
+  ok: boolean;
+  usage?: { resources: number; estimateRows: number };
+}
+
 export interface CockpitStore {
   data: AppState;
 
-  // bulk
-  replaceAll(next: AppState): void;
-  resetToSeed(): void;
+  // whole-state
+  replaceAll: (next: AppState) => void;
+  resetToSeed: () => void;
 
-  // skill profiles (admin)
-  addSkillProfile(name: string, premiumFlex: boolean): void;
-  updateSkillProfile(id: ID, patch: Partial<Pick<SkillProfile, 'name' | 'premiumFlex'>>): void;
-  removeSkillProfile(id: ID): { ok: boolean; usage?: { resources: number; demandLines: number } };
-  reorderSkillProfiles(orderedIds: ID[]): void;
+  // skill profiles
+  addSkillProfile: (name: string) => SkillProfile;
+  updateSkillProfile: (id: ID, patch: { name?: string; premiumFlex?: boolean }) => void;
+  removeSkillProfile: (id: ID) => RemoveSkillResult;
+  reorderSkillProfiles: (orderedIds: ID[]) => void;
 
-  // config
-  updateRateCard(patch: Partial<RateCard>): void;
-  updateFiscalConfig(patch: Partial<FiscalConfig>): void;
-  setBusinessDayOverride(monthKey: MonthKey, businessDays: number | null): void;
+  // resources
+  addResource: (input: { name: string; area: Area; skillProfileId: ID }) => Resource;
+  updateResource: (
+    id: ID,
+    patch: Partial<Pick<Resource, 'name' | 'area' | 'skillProfileId'>>,
+  ) => void;
+  removeResource: (id: ID) => void;
 
-  // resources (supply)
-  addResource(input: Omit<Resource, 'id'>): Resource;
-  updateResource(id: ID, patch: Partial<Omit<Resource, 'id'>>): void;
-  removeResource(id: ID): { removed: boolean; softDeleted: boolean };
-
-  // allocations (sparse weekly %)
-  setAllocation(resourceId: ID, weekKey: WeekKey, pct: number): void;
-
-  // sows
-  addSow(input: Omit<SOW, 'id'>): SOW;
-  updateSow(id: ID, patch: Partial<Omit<SOW, 'id'>>): void;
-  removeSow(id: ID): { ok: boolean; usedByProjects?: number };
+  // allocations (sparse)
+  setAllocation: (resourceId: ID, weekKey: WeekKey, fte: number) => void;
 
   // projects
-  addProject(input: Omit<Project, 'id'>): Project;
-  updateProject(id: ID, patch: Partial<Omit<Project, 'id'>>): void;
-  removeProject(id: ID): void;
+  addProject: (name: string) => Project;
+  updateProject: (
+    id: ID,
+    patch: {
+      name?: string;
+      fundingSource?: FundingSource;
+      descoped?: boolean;
+      clientEstimate?: number | null;
+    },
+  ) => void;
+  /** Contract/decontract a project for one quarter: set woByQuarter[q]=sow, or delete the key when null. */
+  setProjectQuarterWO: (projectId: ID, quarterKey: string, sowCode: string | null) => void;
+  removeProject: (id: ID) => void;
 
-  // demand (monthly FTE by skill)
-  upsertDemandLine(input: Omit<DemandLine, 'id'>): void;
-  removeDemandLine(id: ID): void;
+  // estimate rows
+  addEstimateRow: (projectId: ID, roleLabel: string, skillProfileId: ID) => EstimateRow;
+  updateEstimateRow: (id: ID, patch: { roleLabel?: string; skillProfileId?: ID }) => void;
+  /** Set a row's flat €/day rate override, or null to restore the auto tiered rate. */
+  setRowRateOverride: (rowId: ID, rate: number | null) => void;
+  removeEstimateRow: (id: ID) => void;
 
-  // commitments
-  setCommitment(quarterKey: QuarterKey, committed: number): void;
+  // estimates (sparse)
+  setEstimate: (rowId: ID, monthKey: MonthKey, fte: number) => void;
+
+  // estimate horizon (months shown in the estimate grids; may span into Q4+)
+  addEstimateMonth: () => MonthKey | null; // appends the next chronological month
+  addEstimateQuarter: () => string | null; // appends the next full calendar quarter (3 months)
+  removeEstimateMonth: (monthKey: MonthKey) => void; // drops the month + its estimates (not a capacity month)
+
+  // sows
+  addSow: (code: string, label?: string) => Sow;
+  updateSow: (code: string, patch: { label?: string; overrideValue?: number | null }) => void;
+  removeSow: (code: string) => void;
+  reorderSows: (orderedCodes: string[]) => void;
+
+  // rate config
+  updateRateConfig: (patch: Partial<RateConfig>) => void;
+
+  // business day overrides
+  setBusinessDayOverride: (monthKey: MonthKey, businessDays: number | null) => void;
 }
 
-/** Stamp `meta.updatedAt` while returning a fresh AppState (never mutates `prev`). */
-function touch(prev: AppState, changes: Partial<AppState>): AppState {
+/** Produce a new immutable data snapshot with `changes` applied and updatedAt bumped. */
+function touch(data: AppState, changes: Partial<AppState>): AppState {
   return {
-    ...prev,
+    ...data,
     ...changes,
-    meta: { ...prev.meta, updatedAt: new Date().toISOString() },
+    meta: { ...data.meta, updatedAt: new Date().toISOString() },
   };
 }
+
+const nextOrder = (items: ReadonlyArray<{ order: number }>): number =>
+  items.reduce((max, item) => Math.max(max, item.order), -1) + 1;
 
 export const useStore = create<CockpitStore>()((set, get) => ({
   data: loadFromLocalStorage() ?? seedState(),
 
-  // ── bulk ──────────────────────────────────────────────────────────────────
+  replaceAll: (next) => set({ data: touch(next, {}) }),
 
-  replaceAll(next) {
-    set(() => ({ data: touch(next, {}) }));
-  },
+  resetToSeed: () => set({ data: seedState() }),
 
-  resetToSeed() {
-    set(() => ({ data: touch(seedState(), {}) }));
-  },
-
-  // ── skill profiles ──────────────────────────────────────────────────────────
-
-  addSkillProfile(name, premiumFlex) {
-    set((s) => {
-      const maxOrder = s.data.skillProfiles.reduce((m, p) => Math.max(m, p.order), -1);
-      const profile: SkillProfile = { id: newId(), name, premiumFlex, order: maxOrder + 1 };
-      return { data: touch(s.data, { skillProfiles: [...s.data.skillProfiles, profile] }) };
-    });
-  },
-
-  updateSkillProfile(id, patch) {
-    set((s) => ({
-      data: touch(s.data, {
-        skillProfiles: s.data.skillProfiles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
-      }),
+  // --- skill profiles ------------------------------------------------------
+  addSkillProfile: (name) => {
+    const profile: SkillProfile = {
+      id: newId(),
+      name,
+      premiumFlex: false,
+      order: nextOrder(get().data.skillProfiles),
+    };
+    set((state) => ({
+      data: touch(state.data, { skillProfiles: [...state.data.skillProfiles, profile] }),
     }));
+    return profile;
   },
 
-  removeSkillProfile(id) {
-    const { data } = get();
+  updateSkillProfile: (id, patch) =>
+    set((state) => ({
+      data: touch(state.data, {
+        skillProfiles: state.data.skillProfiles.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+      }),
+    })),
+
+  removeSkillProfile: (id) => {
+    const data = get().data;
     const resources = data.resources.filter((r) => r.skillProfileId === id).length;
-    const demandLines = data.demandLines.filter((l) => l.skillProfileId === id).length;
-    if (resources > 0 || demandLines > 0) {
-      return { ok: false, usage: { resources, demandLines } };
+    const estimateRows = data.estimateRows.filter((r) => r.skillProfileId === id).length;
+    if (resources > 0 || estimateRows > 0) {
+      return { ok: false, usage: { resources, estimateRows } };
     }
-    set((s) => ({
-      data: touch(s.data, {
-        skillProfiles: s.data.skillProfiles.filter((p) => p.id !== id),
+    set((state) => ({
+      data: touch(state.data, {
+        skillProfiles: state.data.skillProfiles.filter((s) => s.id !== id),
       }),
     }));
     return { ok: true };
   },
 
-  reorderSkillProfiles(orderedIds) {
-    set((s) => {
-      const rank = new Map<ID, number>(orderedIds.map((id, i) => [id, i]));
-      const next = s.data.skillProfiles
-        .map((p) => ({ ...p, order: rank.get(p.id) ?? p.order }))
+  reorderSkillProfiles: (orderedIds) =>
+    set((state) => {
+      const orderById = new Map(orderedIds.map((id, i) => [id, i]));
+      const skillProfiles = state.data.skillProfiles
+        .map((s) => ({ ...s, order: orderById.get(s.id) ?? s.order }))
         .sort((a, b) => a.order - b.order);
-      return { data: touch(s.data, { skillProfiles: next }) };
-    });
-  },
+      return { data: touch(state.data, { skillProfiles }) };
+    }),
 
-  // ── config ────────────────────────────────────────────────────────────────
-
-  updateRateCard(patch) {
-    set((s) => ({ data: touch(s.data, { rateCard: { ...s.data.rateCard, ...patch } }) }));
-  },
-
-  updateFiscalConfig(patch) {
-    set((s) => ({ data: touch(s.data, { fiscalConfig: { ...s.data.fiscalConfig, ...patch } }) }));
-  },
-
-  setBusinessDayOverride(monthKey, businessDays) {
-    set((s) => {
-      const without = s.data.businessDayOverrides.filter((o) => o.monthKey !== monthKey);
-      const next =
-        businessDays === null ? without : [...without, { monthKey, businessDays }];
-      return { data: touch(s.data, { businessDayOverrides: next }) };
-    });
-  },
-
-  // ── resources ─────────────────────────────────────────────────────────────
-
-  addResource(input) {
-    const resource: Resource = { ...input, id: newId() };
-    set((s) => ({ data: touch(s.data, { resources: [...s.data.resources, resource] }) }));
+  // --- resources -----------------------------------------------------------
+  addResource: ({ name, area, skillProfileId }) => {
+    const resource: Resource = {
+      id: newId(),
+      name,
+      area,
+      skillProfileId,
+      order: nextOrder(get().data.resources),
+    };
+    set((state) => ({
+      data: touch(state.data, { resources: [...state.data.resources, resource] }),
+    }));
     return resource;
   },
 
-  updateResource(id, patch) {
-    set((s) => ({
-      data: touch(s.data, {
-        resources: s.data.resources.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+  updateResource: (id, patch) =>
+    set((state) => ({
+      data: touch(state.data, {
+        resources: state.data.resources.map((r) => (r.id === id ? { ...r, ...patch } : r)),
       }),
-    }));
-  },
+    })),
 
-  removeResource(id) {
-    const { data } = get();
-    const hasAllocations = data.allocations.some((a) => a.resourceId === id);
-    if (hasAllocations) {
-      set((s) => ({
-        data: touch(s.data, {
-          resources: s.data.resources.map((r) => (r.id === id ? { ...r, active: false } : r)),
-        }),
-      }));
-      return { removed: false, softDeleted: true };
-    }
-    set((s) => ({
-      data: touch(s.data, { resources: s.data.resources.filter((r) => r.id !== id) }),
-    }));
-    return { removed: true, softDeleted: false };
-  },
+  removeResource: (id) =>
+    set((state) => ({
+      data: touch(state.data, {
+        resources: state.data.resources.filter((r) => r.id !== id),
+        allocations: state.data.allocations.filter((a) => a.resourceId !== id),
+      }),
+    })),
 
-  // ── allocations ─────────────────────────────────────────────────────────────
-
-  setAllocation(resourceId, weekKey, pct) {
-    set((s) => {
-      const without = s.data.allocations.filter(
+  // --- allocations ---------------------------------------------------------
+  setAllocation: (resourceId, weekKey, fte) =>
+    set((state) => {
+      const kept = state.data.allocations.filter(
         (a) => !(a.resourceId === resourceId && a.weekKey === weekKey),
       );
-      const next = pct <= 0 ? without : [...without, { resourceId, weekKey, pct }];
-      return { data: touch(s.data, { allocations: next }) };
-    });
-  },
+      const allocations: Allocation[] = fte > 0 ? [...kept, { resourceId, weekKey, fte }] : kept;
+      return { data: touch(state.data, { allocations }) };
+    }),
 
-  // ── sows ──────────────────────────────────────────────────────────────────
-
-  addSow(input) {
-    const sow: SOW = { ...input, id: newId() };
-    set((s) => ({ data: touch(s.data, { sows: [...s.data.sows, sow] }) }));
-    return sow;
-  },
-
-  updateSow(id, patch) {
-    set((s) => ({
-      data: touch(s.data, {
-        sows: s.data.sows.map((w) => (w.id === id ? { ...w, ...patch } : w)),
-      }),
+  // --- projects ------------------------------------------------------------
+  addProject: (name) => {
+    const project: Project = {
+      id: newId(),
+      name,
+      order: nextOrder(get().data.projects),
+      fundingSource: 'EOS Core',
+      woByQuarter: {},
+      descoped: false,
+      clientEstimate: null,
+    };
+    set((state) => ({
+      data: touch(state.data, { projects: [...state.data.projects, project] }),
     }));
-  },
-
-  removeSow(id) {
-    const { data } = get();
-    const usedByProjects = data.projects.filter((p) => p.sowId === id).length;
-    if (usedByProjects > 0) {
-      return { ok: false, usedByProjects };
-    }
-    set((s) => ({ data: touch(s.data, { sows: s.data.sows.filter((w) => w.id !== id) }) }));
-    return { ok: true };
-  },
-
-  // ── projects ────────────────────────────────────────────────────────────────
-
-  addProject(input) {
-    const project: Project = { ...input, id: newId() };
-    set((s) => ({ data: touch(s.data, { projects: [...s.data.projects, project] }) }));
     return project;
   },
 
-  updateProject(id, patch) {
-    set((s) => ({
-      data: touch(s.data, {
-        projects: s.data.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+  updateProject: (id, patch) =>
+    set((state) => ({
+      data: touch(state.data, {
+        projects: state.data.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      }),
+    })),
+
+  setProjectQuarterWO: (projectId, quarterKey, sowCode) =>
+    set((state) => ({
+      data: touch(state.data, {
+        projects: state.data.projects.map((p) => {
+          if (p.id !== projectId) return p;
+          const woByQuarter = { ...p.woByQuarter };
+          if (sowCode === null) {
+            delete woByQuarter[quarterKey];
+          } else {
+            woByQuarter[quarterKey] = sowCode;
+          }
+          return { ...p, woByQuarter };
+        }),
+      }),
+    })),
+
+  removeProject: (id) =>
+    set((state) => {
+      const rowIds = new Set(
+        state.data.estimateRows.filter((r) => r.projectId === id).map((r) => r.id),
+      );
+      return {
+        data: touch(state.data, {
+          projects: state.data.projects.filter((p) => p.id !== id),
+          estimateRows: state.data.estimateRows.filter((r) => r.projectId !== id),
+          estimates: state.data.estimates.filter((e) => !rowIds.has(e.rowId)),
+        }),
+      };
+    }),
+
+  // --- estimate rows -------------------------------------------------------
+  addEstimateRow: (projectId, roleLabel, skillProfileId) => {
+    const siblings = get().data.estimateRows.filter((r) => r.projectId === projectId);
+    const row: EstimateRow = {
+      id: newId(),
+      projectId,
+      roleLabel,
+      skillProfileId,
+      order: nextOrder(siblings),
+      rateOverride: null,
+    };
+    set((state) => ({
+      data: touch(state.data, { estimateRows: [...state.data.estimateRows, row] }),
+    }));
+    return row;
+  },
+
+  updateEstimateRow: (id, patch) =>
+    set((state) => ({
+      data: touch(state.data, {
+        estimateRows: state.data.estimateRows.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+      }),
+    })),
+
+  setRowRateOverride: (rowId, rate) =>
+    set((state) => ({
+      data: touch(state.data, {
+        estimateRows: state.data.estimateRows.map((r) =>
+          r.id === rowId ? { ...r, rateOverride: rate } : r,
+        ),
+      }),
+    })),
+
+  removeEstimateRow: (id) =>
+    set((state) => ({
+      data: touch(state.data, {
+        estimateRows: state.data.estimateRows.filter((r) => r.id !== id),
+        estimates: state.data.estimates.filter((e) => e.rowId !== id),
+      }),
+    })),
+
+  // --- estimates -----------------------------------------------------------
+  setEstimate: (rowId, monthKey, fte) =>
+    set((state) => {
+      const kept = state.data.estimates.filter(
+        (e) => !(e.rowId === rowId && e.monthKey === monthKey),
+      );
+      const estimates = fte > 0 ? [...kept, { rowId, monthKey, fte }] : kept;
+      return { data: touch(state.data, { estimates }) };
+    }),
+
+  // --- estimate horizon ----------------------------------------------------
+  addEstimateMonth: () => {
+    const { estimateMonths, period } = get().data;
+    const base = estimateMonths.length ? estimateMonths : period.months;
+    const last = [...base].sort().at(-1);
+    if (!last) return null;
+    const candidate = nextMonth(last);
+    if (estimateMonths.includes(candidate)) return null;
+    set((state) => ({
+      data: touch(state.data, {
+        estimateMonths: [...state.data.estimateMonths, candidate].sort(),
+      }),
+    }));
+    return candidate;
+  },
+
+  addEstimateQuarter: () => {
+    const { estimateMonths, period } = get().data;
+    const base = estimateMonths.length ? estimateMonths : period.months;
+    const last = [...base].sort().at(-1);
+    if (!last) return null;
+    // First month of the quarter AFTER the last month's quarter.
+    const lastQuarterMonths = quarterMonths(quarterKeyOf(last));
+    const nextQuarterKey = quarterKeyOf(nextMonth(lastQuarterMonths[lastQuarterMonths.length - 1]));
+    const monthsToAdd = quarterMonths(nextQuarterKey).filter((m) => !estimateMonths.includes(m));
+    if (monthsToAdd.length === 0) return null;
+    set((state) => ({
+      data: touch(state.data, {
+        estimateMonths: [...state.data.estimateMonths, ...monthsToAdd].sort(),
+      }),
+    }));
+    return nextQuarterKey;
+  },
+
+  removeEstimateMonth: (monthKey) => {
+    // Capacity-quarter months are load-bearing for supply/demand/gap — keep them.
+    if (get().data.period.months.includes(monthKey)) return;
+    set((state) => ({
+      data: touch(state.data, {
+        estimateMonths: state.data.estimateMonths.filter((m) => m !== monthKey),
+        estimates: state.data.estimates.filter((e) => e.monthKey !== monthKey),
       }),
     }));
   },
 
-  removeProject(id) {
-    set((s) => ({
-      data: touch(s.data, {
-        projects: s.data.projects.filter((p) => p.id !== id),
-        demandLines: s.data.demandLines.filter((l) => l.projectId !== id),
+  // --- sows ----------------------------------------------------------------
+  addSow: (code, label) => {
+    const sow: Sow = { code, order: nextOrder(get().data.sows), ...(label !== undefined && { label }) };
+    set((state) => ({ data: touch(state.data, { sows: [...state.data.sows, sow] }) }));
+    return sow;
+  },
+
+  updateSow: (code, patch) =>
+    set((state) => ({
+      data: touch(state.data, {
+        sows: state.data.sows.map((s) => (s.code === code ? { ...s, ...patch } : s)),
       }),
-    }));
-  },
+    })),
 
-  // ── demand ────────────────────────────────────────────────────────────────
+  removeSow: (code) =>
+    set((state) => ({
+      data: touch(state.data, { sows: state.data.sows.filter((s) => s.code !== code) }),
+    })),
 
-  upsertDemandLine(input) {
-    set((s) => {
-      const matches = (l: DemandLine): boolean =>
-        l.projectId === input.projectId &&
-        l.skillProfileId === input.skillProfileId &&
-        l.monthKey === input.monthKey;
+  reorderSows: (orderedCodes) =>
+    set((state) => {
+      const orderByCode = new Map(orderedCodes.map((code, i) => [code, i]));
+      const sows = state.data.sows
+        .map((s) => ({ ...s, order: orderByCode.get(s.code) ?? s.order }))
+        .sort((a, b) => a.order - b.order);
+      return { data: touch(state.data, { sows }) };
+    }),
 
-      if (input.fte <= 0) {
-        return { data: touch(s.data, { demandLines: s.data.demandLines.filter((l) => !matches(l)) }) };
-      }
+  // --- rate config ---------------------------------------------------------
+  updateRateConfig: (patch) =>
+    set((state) => ({
+      data: touch(state.data, { rateConfig: { ...state.data.rateConfig, ...patch } }),
+    })),
 
-      const existing = s.data.demandLines.find(matches);
-      const next: DemandLine[] = existing
-        ? s.data.demandLines.map((l) =>
-            matches(l) ? { ...l, fte: input.fte, demandClass: input.demandClass } : l,
-          )
-        : [...s.data.demandLines, { ...input, id: newId() }];
-
-      return { data: touch(s.data, { demandLines: next }) };
-    });
-  },
-
-  removeDemandLine(id) {
-    set((s) => ({
-      data: touch(s.data, { demandLines: s.data.demandLines.filter((l) => l.id !== id) }),
-    }));
-  },
-
-  // ── commitments ─────────────────────────────────────────────────────────────
-
-  setCommitment(quarterKey, committed) {
-    set((s) => {
-      const without = s.data.quarterCommitments.filter((c) => c.quarterKey !== quarterKey);
-      const next = committed <= 0 ? without : [...without, { quarterKey, committed }];
-      return { data: touch(s.data, { quarterCommitments: next }) };
-    });
-  },
+  // --- business day overrides ---------------------------------------------
+  setBusinessDayOverride: (monthKey, businessDays) =>
+    set((state) => {
+      const kept = state.data.businessDayOverrides.filter((o) => o.monthKey !== monthKey);
+      const businessDayOverrides =
+        businessDays === null ? kept : [...kept, { monthKey, businessDays }];
+      return { data: touch(state.data, { businessDayOverrides }) };
+    }),
 }));
