@@ -11,6 +11,7 @@ export {
   businessDaysInMonth,
   quarterKeyOf,
   currentQuarterKey,
+  defaultQuarter,
   quarterMonths,
   nextMonth,
   prevMonth,
@@ -24,7 +25,7 @@ export {
   type SkillMonthCell,
 } from './capacity';
 
-export { demandBySkillMonth } from './demand';
+export { demandBySkillMonth, estimatedQuartersByProject } from './demand';
 
 export {
   gapBySkillMonth,

@@ -60,6 +60,29 @@ export function currentQuarterKey(now: Date = new Date()): string {
   return quarterKeyOf(month);
 }
 
+/**
+ * The quarter to select by default. Prefers the current calendar quarter when it
+ * carries data; otherwise the data-bearing quarter nearest to (on or before)
+ * today, so a view never opens on an empty runway quarter while real data sits
+ * elsewhere; otherwise the first offered quarter. `dataQuarters` are the quarters
+ * that actually hold data (orderedQuarters over the horizon), chronological.
+ */
+export function defaultQuarter(
+  available: string[],
+  dataQuarters: string[],
+  now: Date = new Date(),
+): string {
+  const current = currentQuarterKey(now);
+  if (dataQuarters.includes(current)) return current;
+  if (dataQuarters.length > 0) {
+    const curStart = quarterMonths(current)[0];
+    // Months are 'YYYY-MM' (lexically sortable); dataQuarters is chronological.
+    const onOrBefore = dataQuarters.filter((q) => quarterMonths(q)[0] <= curStart);
+    return onOrBefore.length > 0 ? onOrBefore[onOrBefore.length - 1] : dataQuarters[0];
+  }
+  return available.includes(current) ? current : (available[0] ?? current);
+}
+
 /** Calendar-quarter key for a month, e.g. '2026-07' => 'Q3.26', '2026-11' => 'Q4.26'. */
 export function quarterKeyOf(month: MonthKey): string {
   const [year, mm] = month.split('-').map(Number);

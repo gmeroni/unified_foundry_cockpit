@@ -3,7 +3,7 @@
 // ProjectEstimateGrid, DemandRollup, demand.css.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { quarterKeyOf } from '../../engine/index';
+import { estimatedQuartersByProject } from '../../engine/index';
 import { useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
 import { Button, EmptyState, Select } from '../../components/ui';
@@ -54,34 +54,18 @@ export function Demand() {
     [data.sows],
   );
 
-  // Quarters each project has a priced (fte>0) estimate in — drives the
-  // "pipeline" test (an estimated quarter with no WO).
-  const estimatedQuarters = useMemo(() => {
-    const rowProject = new Map(data.estimateRows.map((r) => [r.id, r.projectId]));
-    const map = new Map<string, Set<string>>();
-    for (const e of data.estimates) {
-      if (e.fte <= 0) continue;
-      const pid = rowProject.get(e.rowId);
-      if (!pid) continue;
-      const q = quarterKeyOf(e.monthKey);
-      let set = map.get(pid);
-      if (!set) {
-        set = new Set();
-        map.set(pid, set);
-      }
-      set.add(q);
-    }
-    return map;
-  }, [data.estimates, data.estimateRows]);
-
   const visibleProjects = useMemo(() => {
     if (filter === FILTER_ALL) return data.projects;
+    // The priced-quarter index (an fte>0 estimate with no WO) is only needed by
+    // the "pipeline" test — build it lazily so the other filters skip the scan.
+    const priced =
+      filter === 'pipeline' ? estimatedQuartersByProject(data.estimates, data.estimateRows) : null;
     return data.projects.filter((p) => {
       if (filter === 'descoped') return p.descoped;
       if (p.descoped) return false; // contracted / pipeline / WO views exclude descoped
       if (filter === 'contracted') return Object.keys(p.woByQuarter).length > 0;
       if (filter === 'pipeline') {
-        const qs = estimatedQuarters.get(p.id);
+        const qs = priced?.get(p.id);
         return !!qs && [...qs].some((q) => !p.woByQuarter[q]);
       }
       if (filter.startsWith('wo:')) {
@@ -89,7 +73,15 @@ export function Demand() {
       }
       return true;
     });
-  }, [data.projects, filter, estimatedQuarters]);
+  }, [data.projects, data.estimates, data.estimateRows, filter]);
+
+  // Reset a stale filter (e.g. its Work Order was deleted) so the Select never
+  // shows a value that's no longer an option.
+  useEffect(() => {
+    if (filter !== FILTER_ALL && !filterOptions.some((o) => o.value === filter)) {
+      setFilter(FILTER_ALL);
+    }
+  }, [filter, filterOptions]);
 
   // Add a project, then jump to it at the bottom (new projects render last) and
   // focus its name so it can be renamed straight away.
@@ -119,6 +111,12 @@ export function Demand() {
   }, [pendingScrollId]);
 
   const filtered = filter !== FILTER_ALL;
+  // Scope the demand rollup to the visible projects when a filter is active
+  // (undefined = all projects). Memoized so the rollup's demand memo stays stable.
+  const rollupProjectIds = useMemo(
+    () => (filtered ? visibleProjects.map((p) => p.id) : undefined),
+    [filtered, visibleProjects],
+  );
 
   return (
     <div className="demand">
@@ -191,7 +189,7 @@ export function Demand() {
         </div>
       )}
 
-      {!filtered && <DemandRollup />}
+      <DemandRollup projectIds={rollupProjectIds} />
     </div>
   );
 }

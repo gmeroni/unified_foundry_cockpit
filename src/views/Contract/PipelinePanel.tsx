@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DataGrid, type DataGridColumn } from '../../components/DataGrid';
 import { QuarterSelect } from '../../components/QuarterSelect';
 import type { Project } from '../../domain/types';
-import { currentQuarterKey, orderedQuarters, quarterKeyOf } from '../../engine/index';
+import { defaultQuarter, estimatedQuartersByProject, orderedQuarters } from '../../engine/index';
 import { formatMoney } from '../../lib/format';
 import { useCost, useData } from '../../state/hooks';
 
@@ -22,49 +22,31 @@ export function PipelinePanel() {
 
   const quarterKeys = useMemo(() => orderedQuarters(data.estimateMonths), [data.estimateMonths]);
 
-  const [selectedQuarter, setSelectedQuarter] = useState(() => {
-    const current = currentQuarterKey();
-    return (quarterKeys.includes(current) ? current : quarterKeys[0]) ?? current;
-  });
-  // Keep the selection valid as the horizon changes.
+  const [selectedQuarter, setSelectedQuarter] = useState(() =>
+    defaultQuarter(quarterKeys, quarterKeys),
+  );
+  // Keep the selection valid as the horizon changes (same default policy as init).
   useEffect(() => {
     if (quarterKeys.length > 0 && !quarterKeys.includes(selectedQuarter)) {
-      setSelectedQuarter(quarterKeys[0]);
+      setSelectedQuarter(defaultQuarter(quarterKeys, quarterKeys));
     }
   }, [quarterKeys, selectedQuarter]);
 
-  const rowById = useMemo(
-    () => new Map(data.estimateRows.map((r) => [r.id, r])),
-    [data.estimateRows],
-  );
-
   // projectId -> set of quarter keys where that project has a priced (fte>0) cell.
-  const estimatedQuartersByProject = useMemo(() => {
-    const map = new Map<string, Set<string>>();
-    for (const est of data.estimates) {
-      if (est.fte <= 0) continue;
-      const row = rowById.get(est.rowId);
-      if (!row) continue;
-      const q = quarterKeyOf(est.monthKey);
-      let set = map.get(row.projectId);
-      if (!set) {
-        set = new Set();
-        map.set(row.projectId, set);
-      }
-      set.add(q);
-    }
-    return map;
-  }, [data.estimates, rowById]);
+  const estimatedByProject = useMemo(
+    () => estimatedQuartersByProject(data.estimates, data.estimateRows),
+    [data.estimates, data.estimateRows],
+  );
 
   // Active (non-descoped) projects with an estimate in the SELECTED quarter.
   const activeProjects = useMemo(
     () =>
       data.projects
         .filter(
-          (p) => !p.descoped && (estimatedQuartersByProject.get(p.id)?.has(selectedQuarter) ?? false),
+          (p) => !p.descoped && (estimatedByProject.get(p.id)?.has(selectedQuarter) ?? false),
         )
         .sort((a, b) => a.order - b.order),
-    [data.projects, estimatedQuartersByProject, selectedQuarter],
+    [data.projects, estimatedByProject, selectedQuarter],
   );
 
   // Descoped projects that had effort in the selected quarter (negatives).
@@ -75,10 +57,10 @@ export function PipelinePanel() {
           (p) =>
             p.descoped &&
             (p.clientEstimate ?? 0) > 0 &&
-            (estimatedQuartersByProject.get(p.id)?.has(selectedQuarter) ?? false),
+            (estimatedByProject.get(p.id)?.has(selectedQuarter) ?? false),
         )
         .sort((a, b) => a.order - b.order),
-    [data.projects, estimatedQuartersByProject, selectedQuarter],
+    [data.projects, estimatedByProject, selectedQuarter],
   );
 
   const descopedTotal = cost.descopedEstimateTotal;
@@ -189,7 +171,7 @@ export function PipelinePanel() {
                 <span className="chip pipeline-alloc__descoped-chip">Descoped</span>
                 <span className="pipeline-descoped__name">{p.name}</span>
                 <span className="num pipeline-descoped__amount">
-                  −{formatMoney(attributedToQuarter(p, selectedQuarter, estimatedQuartersByProject))}
+                  −{formatMoney(attributedToQuarter(p, selectedQuarter, estimatedByProject))}
                 </span>
               </li>
             ))}
@@ -209,9 +191,9 @@ export function PipelinePanel() {
 function attributedToQuarter(
   p: Project,
   quarter: string,
-  estimatedQuartersByProject: Map<string, Set<string>>,
+  estimatedByProject: Map<string, Set<string>>,
 ): number {
-  const qs = estimatedQuartersByProject.get(p.id);
+  const qs = estimatedByProject.get(p.id);
   if (!qs || qs.size === 0 || !qs.has(quarter)) return 0;
   return (p.clientEstimate ?? 0) / qs.size;
 }

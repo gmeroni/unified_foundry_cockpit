@@ -3,7 +3,7 @@
 // they recompute only when a mutation replaces `data`, not on unrelated renders.
 
 import { useMemo } from 'react';
-import type { AppState, MonthKey, SkillProfile } from '../domain/types';
+import type { AppState, ID, MonthKey, SkillProfile } from '../domain/types';
 import {
   computeCost,
   computeKpis,
@@ -29,10 +29,13 @@ export function useSupplyBySkillMonth(months?: MonthKey[]): SkillMonthCell[] {
   return useMemo(() => supplyBySkillMonth(data, ms), [data, ms]);
 }
 
-export function useDemandBySkillMonth(months?: MonthKey[]): SkillMonthCell[] {
+export function useDemandBySkillMonth(
+  months?: MonthKey[],
+  projectIds?: ReadonlyArray<ID>,
+): SkillMonthCell[] {
   const data = useData();
   const ms = months ?? data.period.months;
-  return useMemo(() => demandBySkillMonth(data, ms), [data, ms]);
+  return useMemo(() => demandBySkillMonth(data, ms, projectIds), [data, ms, projectIds]);
 }
 
 export function useGapBySkillMonth(months?: MonthKey[]): GapCell[] {

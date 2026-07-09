@@ -53,16 +53,26 @@ export function FundingBreakdown() {
     for (const p of projects) {
       if (p.descoped) continue;
       const qmap = cost.projectCostByQuarter.get(p.id);
-      // Per-quarter amounts limited to the scope: "all" = every quarter;
-      // "pipeline" = only quarters with no Work Order (uncontracted).
+      // Per-quarter amounts for the split-by-quarter table, limited to the scope:
+      // "all" = every quarter; "pipeline" = only quarters with no Work Order.
       const perQuarter = new Map<string, number>();
       let total = 0;
-      for (const q of quarters) {
-        const value = qmap?.get(q) ?? 0;
-        if (value === 0) continue;
-        if (scope === 'pipeline' && p.woByQuarter[q]) continue; // contracted quarter — skip
-        perQuarter.set(q, value);
-        total += value;
+      if (scope === 'pipeline') {
+        for (const q of quarters) {
+          if (p.woByQuarter[q]) continue; // contracted quarter — skip
+          const value = qmap?.get(q) ?? 0;
+          if (value === 0) continue;
+          perQuarter.set(q, value);
+          total += value;
+        }
+      } else {
+        // "all": the authoritative engine total (reconciles with KPIs/Contract,
+        // incl. any defensive out-of-horizon cost); the table shows in-horizon quarters.
+        total = cost.projectCost.get(p.id) ?? 0;
+        for (const q of quarters) {
+          const value = qmap?.get(q) ?? 0;
+          if (value !== 0) perQuarter.set(q, value);
+        }
       }
       if (total <= 0) continue;
       const contributions = p.fundingSplit

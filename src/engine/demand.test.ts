@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppState } from '../domain/types';
-import { demandBySkillMonth } from './demand';
+import { demandBySkillMonth, estimatedQuartersByProject } from './demand';
 
 function baseState(partial: Partial<AppState>): AppState {
   return {
@@ -65,5 +65,50 @@ describe('demandBySkillMonth', () => {
   it('emits a zero cell when a skill has no demand', () => {
     const cells = demandBySkillMonth(baseState({}));
     expect(cells).toEqual([{ skillProfileId: 'A', monthKey: '2026-07', fte: 0 }]);
+  });
+
+  it('scopes to a project subset when projectIds is passed', () => {
+    const state = baseState({
+      projects: [
+        { id: 'p1', name: 'a', order: 0, fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null },
+        { id: 'p2', name: 'b', order: 1, fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null },
+      ],
+      estimateRows: [
+        { id: 'row1', projectId: 'p1', roleLabel: 'x', skillProfileId: 'A', order: 0, rateOverride: null },
+        { id: 'row2', projectId: 'p2', roleLabel: 'y', skillProfileId: 'A', order: 1, rateOverride: null },
+      ],
+      estimates: [
+        { rowId: 'row1', monthKey: '2026-07', fte: 2 },
+        { rowId: 'row2', monthKey: '2026-07', fte: 5 },
+      ],
+    });
+    expect(demandBySkillMonth(state)[0].fte).toBeCloseTo(7, 10); // both
+    expect(demandBySkillMonth(state, ['2026-07'], ['p1'])[0].fte).toBeCloseTo(2, 10); // p1 only
+    expect(demandBySkillMonth(state, ['2026-07'], [])[0].fte).toBeCloseTo(0, 10); // none
+  });
+});
+
+describe('estimatedQuartersByProject', () => {
+  const rows = [
+    { id: 'row1', projectId: 'p1', roleLabel: 'x', skillProfileId: 'A', order: 0, rateOverride: null },
+    { id: 'row2', projectId: 'p2', roleLabel: 'y', skillProfileId: 'A', order: 1, rateOverride: null },
+  ];
+
+  it('maps each project to the quarters it has priced (fte>0) cells in', () => {
+    const map = estimatedQuartersByProject(
+      [
+        { rowId: 'row1', monthKey: '2026-07', fte: 2 }, // Q3.26
+        { rowId: 'row1', monthKey: '2026-11', fte: 1 }, // Q4.26
+        { rowId: 'row2', monthKey: '2026-07', fte: 0 }, // fte 0 => ignored
+      ],
+      rows,
+    );
+    expect([...(map.get('p1') ?? [])].sort()).toEqual(['Q3.26', 'Q4.26']);
+    expect(map.has('p2')).toBe(false); // only had an fte=0 cell
+  });
+
+  it('ignores estimates whose row is unknown', () => {
+    const map = estimatedQuartersByProject([{ rowId: 'ghost', monthKey: '2026-07', fte: 3 }], rows);
+    expect(map.size).toBe(0);
   });
 });

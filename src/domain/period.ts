@@ -24,18 +24,35 @@ export const Q3_26: Period = { label: 'Q3.26', months: Q3_26_MONTHS };
 export const PLANNING_YEARS_AHEAD = 2;
 
 /**
+ * How far (years) the selector will follow the data past its now-relative window,
+ * before treating a year as a typo/garbage and ignoring it. Keeps one stray or
+ * mistyped month (e.g. '2299-01', or an empty '' that parses to year 0) from
+ * ballooning the dropdown into hundreds of quarters.
+ */
+const MAX_DATA_SPAN_YEARS = 15;
+
+/** True for a well-formed 'YYYY-MM' month key (guards the two-digit-year math). */
+function isMonthKey(m: string): boolean {
+  return /^\d{4}-\d{2}$/.test(m);
+}
+
+/**
  * Every quarter key the Cockpit + Capacity selectors offer, chronological.
  * The year span is dynamic: from the earliest of {this year, any year present
  * in `months`} to the latest of {this year + PLANNING_YEARS_AHEAD, any year in
  * `months`}. So it always includes the current quarter, a couple of years of
  * runway, AND every quarter that actually holds data — with no fixed years to
- * go stale. `now` is injectable for testing.
+ * go stale. Malformed months are ignored and data years are clamped to a sane
+ * band around `now` (see MAX_DATA_SPAN_YEARS) so bad data can't explode the
+ * list. Re-derived on load and whenever the horizon changes; `now` is captured
+ * per call (injectable for testing).
  */
 export function planningQuarters(months: MonthKey[], now: Date = new Date()): string[] {
   const nowYear = now.getUTCFullYear();
   const dataYears = months
+    .filter(isMonthKey)
     .map((m) => Number(m.slice(0, 4)))
-    .filter((y) => Number.isFinite(y));
+    .filter((y) => y >= nowYear - MAX_DATA_SPAN_YEARS && y <= nowYear + MAX_DATA_SPAN_YEARS);
   const startYear = Math.min(nowYear, ...dataYears);
   const endYear = Math.max(nowYear + PLANNING_YEARS_AHEAD, ...dataYears);
   const out: string[] = [];

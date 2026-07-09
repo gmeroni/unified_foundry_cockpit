@@ -3,6 +3,7 @@ import { Q3_26, planningQuarters } from '../domain/period';
 import {
   businessDaysInMonth,
   currentQuarterKey,
+  defaultQuarter,
   monthLabel,
   nextMonth,
   orderedQuarters,
@@ -52,6 +53,49 @@ describe('planningQuarters (dynamic year window)', () => {
   it('prevMonth is the inverse of nextMonth across year edges', () => {
     expect(prevMonth('2026-01')).toBe('2025-12');
     expect(nextMonth(prevMonth('2027-03'))).toBe('2027-03');
+  });
+
+  it('ignores malformed months instead of exploding the list', () => {
+    // '' would parse to year 0 (Number('') === 0) and blow the window open;
+    // it must be dropped, leaving the plain no-data window.
+    const qs = planningQuarters(['', '2026-07', 'garbage'], at(2026, 6));
+    expect(qs[0]).toBe('Q1.26');
+    expect(qs[qs.length - 1]).toBe('Q4.28');
+    expect(qs).toHaveLength(12);
+    expect(qs.every((q) => /^Q[1-4]\.\d{2}$/.test(q))).toBe(true);
+  });
+
+  it('clamps implausible-but-valid data years so a typo cannot balloon the list', () => {
+    const qs = planningQuarters(['2299-01'], at(2026, 6));
+    // The 2299 outlier is ignored; window stays the default no-data span.
+    expect(qs[qs.length - 1]).toBe('Q4.28');
+    expect(qs.length).toBeLessThanOrEqual(12);
+  });
+});
+
+describe('defaultQuarter', () => {
+  it('picks the current quarter when it carries data', () => {
+    const data = ['Q3.26', 'Q4.26'];
+    expect(defaultQuarter(data, data, at(2026, 6))).toBe('Q3.26');
+  });
+
+  it('falls back to the latest data quarter on/before now when current is empty runway', () => {
+    // Clock is Q4.26 but data only reaches Q3.26 (capacity pinned to Q3) —
+    // must land on Q3.26, not the empty current quarter, nor the first quarter.
+    const available = planningQuarters(['2026-07'], at(2026, 9)); // Oct 2026
+    const data = orderedQuarters(['2026-07', '2026-08', '2026-09']);
+    expect(defaultQuarter(available, data, at(2026, 9))).toBe('Q3.26');
+  });
+
+  it('falls back to the first data quarter when all data is in the future', () => {
+    const data = ['Q1.27', 'Q2.27'];
+    const available = planningQuarters(['2027-01', '2027-04'], at(2026, 6));
+    expect(defaultQuarter(available, data, at(2026, 6))).toBe('Q1.27');
+  });
+
+  it('uses the current quarter when there is no data at all', () => {
+    const available = planningQuarters([], at(2026, 6));
+    expect(defaultQuarter(available, [], at(2026, 6))).toBe('Q3.26');
   });
 });
 

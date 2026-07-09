@@ -8,12 +8,13 @@ import { formatFte } from '../../lib/format';
 import { DataGrid, type DataGridColumn, type DataGridGroup } from '../../components/DataGrid';
 import { useData, useDemandBySkillMonth, useOrderedSkills } from '../../state/hooks';
 
-export function DemandRollup() {
+export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string> }) {
   const data = useData();
   const skills = useOrderedSkills();
   // Follow the full estimate horizon (Q3 + any added quarters), not just Q3.
   const months = useMemo(() => [...data.estimateMonths].sort(), [data.estimateMonths]);
-  const demand = useDemandBySkillMonth(months);
+  // When scoped (a filter is active in the Demand view) only these projects count.
+  const demand = useDemandBySkillMonth(months, projectIds);
 
   const demandByKey = useMemo(() => {
     const map = new Map<string, number>();
@@ -66,7 +67,11 @@ export function DemandRollup() {
       groups={groups}
       rows={skills}
       rowKey={(skill) => skill.id}
-      caption="Demand by skill × month (T3), across the estimate horizon. Excludes Descoped projects."
+      caption={
+        projectIds
+          ? 'Demand by skill × month (T3), scoped to the filtered projects. Excludes Descoped projects.'
+          : 'Demand by skill × month (T3), across the estimate horizon. Excludes Descoped projects.'
+      }
     />
   );
 }
