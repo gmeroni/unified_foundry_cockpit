@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { DataGrid, type DataGridColumn } from '../../components/DataGrid';
-import { orderedQuarters, type SowEffective } from '../../engine/index';
+import { type SowEffective } from '../../engine/index';
 import { formatMoney } from '../../lib/format';
 import { useCost, useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
@@ -101,12 +101,6 @@ export function SowTable() {
     return counts;
   }, [data.projects]);
 
-  // Per-quarter split columns only earn their place once the estimate
-  // horizon actually spans more than one calendar quarter (Q4+ added) — with
-  // a Q3-only horizon a quarter column would just repeat "Computed".
-  const quarterKeys = useMemo(() => orderedQuarters(data.estimateMonths), [data.estimateMonths]);
-  const showQuarterSplit = quarterKeys.length > 1;
-
   // Rows in the sheet's declared order (Sow.order), not sowComputed's
   // insertion order.
   const sowOrder = useMemo(() => new Map(data.sows.map((s) => [s.code, s.order])), [data.sows]);
@@ -159,21 +153,9 @@ export function SowTable() {
       width: '100px',
       render: (row) => projectCountByCode.get(row.code) ?? 0,
     },
-    ...(showQuarterSplit
-      ? quarterKeys.map(
-          (quarterKey): DataGridColumn<SowEffective> => ({
-            key: `q-${quarterKey}`,
-            header: quarterKey,
-            align: 'right',
-            width: '100px',
-            className: 'dg-col--summary',
-            render: (row) => formatMoney(cost.sowByQuarter.get(row.code)?.get(quarterKey) ?? 0),
-          }),
-        )
-      : []),
     {
       key: 'computed',
-      header: showQuarterSplit ? 'Computed (total)' : 'Computed',
+      header: 'Computed',
       align: 'right',
       width: '120px',
       render: (row) => formatMoney(row.computed),
@@ -209,7 +191,8 @@ export function SowTable() {
   ];
 
   return (
-    <div className="sow-table">
+    <div className="sow-table glass">
+      <h3 className="sow-table__title">Work Orders</h3>
       <DataGrid<SowEffective>
         columns={columns}
         rows={orderedRows}

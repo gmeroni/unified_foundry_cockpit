@@ -1,11 +1,19 @@
-// Local persistence + import/export. Autosave debounces store writes to
-// localStorage; load/import both funnel through parseAndMigrate so anything
-// entering the app is parsed, migrated and validated before it is trusted.
+// Persistence + import/export.
 //
-// NOTE: this module and store.ts are mutually dependent (store loads via
-// loadFromLocalStorage; autosave subscribes to useStore). The cycle is safe:
-// the functions store relies on are hoisted function declarations, and useStore
-// is only touched at runtime inside initAutosave, never during module init.
+// Two backends:
+//   1. FILE-BACKED (preferred) — when the dev/preview server exposes /api/state
+//      (see vite-plugin-state.ts), the AppState is stored as a JSON file in the
+//      project folder (data/cockpit-state.json). This is the ROBUST, shared
+//      source of truth: every browser on the dev server reads/writes the same
+//      file, and it survives clearing browser storage.
+//   2. localStorage — offline cache + the fallback for the production static
+//      build (which has no server). Always written too, so a backup exists.
+//
+// bootstrapPersistence() decides at startup which backend is live; initAutosave
+// then mirrors every change to localStorage and (when live) to the file.
+//
+// Everything entering the app funnels through parseAndMigrate (parse -> migrate
+// -> validate) so it is never trusted blindly.
 
 import type { AppState } from '../domain/types';
 import { migrate } from './migrations';
@@ -13,6 +21,14 @@ import { validateAppState } from './validation';
 import { useStore } from './store';
 
 export const LS_KEY = 'ufrm:autosave';
+const STATE_URL = '/api/state';
+const FETCH_TIMEOUT_MS = 4000;
+
+/** Whether the file-backed server API is live (decided by bootstrapPersistence). */
+let serverBacked = false;
+export function isServerBacked(): boolean {
+  return serverBacked;
+}
 
 export interface ParseResult {
   ok: boolean;
@@ -54,11 +70,79 @@ export function loadFromLocalStorage(): AppState | null {
   }
 }
 
+// --- File-backed server API (dev/preview) ----------------------------------
+
+type ServerFetch =
+  | { status: 'data'; data: AppState }
+  | { status: 'empty' }
+  | { status: 'unavailable' };
+
+/** GET /api/state. Distinguishes: has data, reachable-but-empty, or no API
+ * (static build / server down / non-JSON response). Times out defensively. */
+async function fetchServerState(): Promise<ServerFetch> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(STATE_URL, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (res.status === 204) return { status: 'empty' };
+    if (!res.ok) return { status: 'unavailable' };
+    if (!(res.headers.get('content-type') ?? '').includes('application/json')) {
+      return { status: 'unavailable' }; // static host served index.html, not our API
+    }
+    const parsed = parseAndMigrate(await res.text());
+    return parsed.ok && parsed.data ? { status: 'data', data: parsed.data } : { status: 'unavailable' };
+  } catch {
+    return { status: 'unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** PUT the AppState to the file-backed API. Returns true on success. */
+export async function saveToServer(data: AppState): Promise<boolean> {
+  try {
+    const res = await fetch(STATE_URL, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Decide the live backend and align the store with it. Call once at startup,
+ * BEFORE initAutosave:
+ *   - file has data  -> load it into the store (the file wins over localStorage).
+ *   - file is empty  -> seed it from the current store (localStorage or seed).
+ *   - no API         -> stay in localStorage mode.
+ */
+export async function bootstrapPersistence(): Promise<void> {
+  const result = await fetchServerState();
+  if (result.status === 'data') {
+    serverBacked = true;
+    useStore.getState().replaceAll(result.data);
+  } else if (result.status === 'empty') {
+    serverBacked = true;
+    await saveToServer(useStore.getState().data); // create the file from current data
+  } else {
+    serverBacked = false;
+  }
+}
+
+// --- Autosave ----------------------------------------------------------------
+
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let unsubscribe: (() => void) | null = null;
 
 /**
- * Subscribe to the store and persist `data` to localStorage, debounced.
+ * Subscribe to the store and persist `data`, debounced. Always writes the
+ * localStorage cache; also PUTs to the file-backed API when it is live.
  * Idempotent: repeated calls return the existing unsubscribe fn.
  */
 export function initAutosave(delayMs = 500): () => void {
@@ -72,6 +156,7 @@ export function initAutosave(delayMs = 500): () => void {
       } catch {
         // Ignore write failures (quota exceeded, storage unavailable).
       }
+      if (serverBacked) void saveToServer(state.data);
     }, delayMs);
   });
 

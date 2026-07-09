@@ -1,91 +1,78 @@
-// Headline tiles for the contract value roll-up. Read-only — every number
-// here is derived from useCost(); the only editable numbers in this view
-// live in SowTable's override inputs.
+// Headline tiles for the contract-value roll-up. Read-only.
 //
-// The core distinction this view exists to surface: CONTRACTED value (the
-// projects/quarters that carry a WO — real, billable contract) vs PIPELINE
-// value (priced estimates with no WO yet — "New" projects, or a project
-// contracted for one quarter but still uncontracted for another). Baseline
-// and Flex are a further breakdown of the CONTRACTED side only: only
-// contracted-auto cells enter a quarter's baseline pool (see engine/cost.ts);
-// pipeline cells never do.
-//
-// Baseline coverage (`baselineFraction`) is computed PER CALENDAR QUARTER
-// (each quarter gets its own 420-MD baseline pool), so it is shown in the
-// by-quarter list below rather than as a single top-level fraction.
+// Contracted = Σ effective Work-Order value (cumulative across all WOs). Pipeline
+// = priced estimates not yet on a WO, NET of descoped projects — each descoped
+// project subtracts its manual client Estimate (€), attributed to the quarter(s)
+// its effort sat in (see cost.descopedEstimateByQuarter). So the per-quarter
+// pipeline is shown NET: a Q3 descoped project reduces the Q3 envelope.
 
-import { formatMoney, formatPct } from '../../lib/format';
-import { useCost, useData } from '../../state/hooks';
+import { formatMoney } from '../../lib/format';
+import { useCost } from '../../state/hooks';
 
 export function ContractSummary() {
   const cost = useCost();
-  const { rateConfig } = useData();
-  const totalValue = cost.contractedValue + cost.pipelineValue;
+
+  const descopedEstimate = cost.descopedEstimateTotal;
+  const grossPipeline = cost.pipelineValue;
+  const netPipeline = grossPipeline - descopedEstimate;
+  const portfolio = cost.contractedValue + netPipeline;
 
   return (
     <div className="contract-tiles">
       <div className="contract-tiles__hero">
         <div className="contract-tile contract-tile--hero contract-tile--contracted glass">
-          <span className="contract-tile__label">Contracted</span>
+          <span className="contract-tile__label">Contracted — cumulative</span>
           <span className="contract-tile__value num">{formatMoney(cost.contractedValue)}</span>
-          <span className="contract-tile__sub">Sum of active Work Orders.</span>
+          <span className="contract-tile__sub">Total value across all Work Orders to date.</span>
         </div>
 
         <div className="contract-tile contract-tile--hero contract-tile--pipeline glass">
-          <span className="contract-tile__label">Pipeline</span>
-          <span className="contract-tile__value num">{formatMoney(cost.pipelineValue)}</span>
-          <span className="contract-tile__sub">Priced, not yet on a WO.</span>
+          <span className="contract-tile__label">Pipeline — net</span>
+          <span className="contract-tile__value num">{formatMoney(netPipeline)}</span>
+          <span className="contract-tile__sub">
+            {formatMoney(grossPipeline)} priced, not yet on a WO
+            {descopedEstimate > 0 ? ` − ${formatMoney(descopedEstimate)} descoped` : ''}.
+          </span>
         </div>
       </div>
 
       <div className="contract-tiles__secondary">
         <div className="contract-tile glass">
-          <span className="contract-tile__label">Total</span>
-          <span className="contract-tile__value num">{formatMoney(totalValue)}</span>
-          <span className="contract-tile__sub">Contracted + pipeline.</span>
-        </div>
-
-        <div className="contract-tile glass">
-          <span className="contract-tile__label">Baseline Value</span>
-          <span className="contract-tile__value num">{formatMoney(cost.baselineValue)}</span>
-          <span className="contract-tile__sub">
-            First {rateConfig.baselineThresholdMD} MD/quarter of all effort @ €{rateConfig.baselineRate}
-          </span>
-        </div>
-
-        <div className="contract-tile glass">
-          <span className="contract-tile__label">Flex Value</span>
-          <span className="contract-tile__value num">{formatMoney(cost.flexValue)}</span>
-          <span className="contract-tile__sub">All effort beyond the baseline.</span>
+          <span className="contract-tile__label">Total portfolio</span>
+          <span className="contract-tile__value num">{formatMoney(portfolio)}</span>
+          <span className="contract-tile__sub">Contracted + net pipeline.</span>
         </div>
       </div>
 
       <div className="contract-quarters glass">
         <span className="contract-quarters__title">Contracted vs pipeline, by quarter</span>
         <div className="contract-quarters__list">
-          {cost.quarters.map((quarter) => (
-            <div className="contract-quarters__row" key={quarter.quarterKey}>
-              <span className="contract-quarters__key">{quarter.quarterKey}</span>
-              <span className="contract-quarters__metric">
-                <span className="contract-quarters__metric-label">Contracted</span>
-                <span className="contract-quarters__metric-value num contract-quarters__metric-value--contracted">
-                  {formatMoney(quarter.contractedValue)}
+          {cost.quarters.map((quarter) => {
+            const descopedQ = cost.descopedEstimateByQuarter.get(quarter.quarterKey) ?? 0;
+            const netPipelineQ = quarter.pipelineValue - descopedQ;
+            return (
+              <div className="contract-quarters__row" key={quarter.quarterKey}>
+                <span className="contract-quarters__key">{quarter.quarterKey}</span>
+                <span className="contract-quarters__metric">
+                  <span className="contract-quarters__metric-label">Contracted</span>
+                  <span className="contract-quarters__metric-value num contract-quarters__metric-value--contracted">
+                    {formatMoney(quarter.contractedValue)}
+                  </span>
                 </span>
-              </span>
-              <span className="contract-quarters__metric">
-                <span className="contract-quarters__metric-label">Pipeline</span>
-                <span className="contract-quarters__metric-value num contract-quarters__metric-value--pipeline">
-                  {formatMoney(quarter.pipelineValue)}
+                <span className="contract-quarters__metric">
+                  <span className="contract-quarters__metric-label">Pipeline</span>
+                  <span className="contract-quarters__metric-value num contract-quarters__metric-value--pipeline">
+                    {formatMoney(netPipelineQ)}
+                  </span>
+                  {descopedQ > 0 && (
+                    <span className="contract-quarters__metric-note num">
+                      incl. −{formatMoney(descopedQ)} descoped
+                    </span>
+                  )}
                 </span>
-              </span>
-              <span className="contract-quarters__metric">
-                <span className="contract-quarters__metric-label">Baseline</span>
-                <span className="contract-quarters__metric-value num">
-                  {formatPct(quarter.baselineFraction)}
-                </span>
-              </span>
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

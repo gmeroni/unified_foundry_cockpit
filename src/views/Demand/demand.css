@@ -17,10 +17,21 @@
   padding: var(--sp-5);
 }
 
+/* Pinned action bar: stays under the app topbar so the title + collapse/expand/
+   add-project controls stay reachable on this (long) page without scrolling up.
+   Full-bleed within .demand (negative margins cancel the container padding) so
+   its background masks the cards scrolling underneath. */
 .demand__header {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 4;
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
+  margin: calc(var(--sp-5) * -1) calc(var(--sp-5) * -1) 0;
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--c-bg);
+  border-bottom: 1px solid var(--c-border);
 }
 
 .demand__header-row {
@@ -42,11 +53,17 @@
   flex-wrap: wrap;
 }
 
+.demand__hint {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  max-width: 78ch;
+}
+
 /* ---- Estimate horizon control ---------------------------------------------
- * Global control (estimateMonths is shared across every project's grid):
- * current months grouped by calendar quarter, with a single "+ Add month"
- * action. Q3 (the capacity quarter) is load-bearing for supply/demand/gap,
- * so its chips render locked (no remove); Q4+ chips are removable.
+ * Per-project control (each project owns its own months): the project's months
+ * grouped by calendar quarter, with "+ month" / "+ quarter" actions. Horizons
+ * stay contiguous, so only the last month chip is removable.
  */
 .horizon {
   display: flex;
@@ -54,6 +71,14 @@
   gap: var(--sp-4);
   flex-wrap: wrap;
   padding: var(--sp-2) var(--sp-1);
+}
+
+/* Sits at the top of a project's estimate grid; a hairline separates it from
+   the month columns below. */
+.horizon--project {
+  padding: var(--sp-1) var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-1);
+  border-bottom: 1px solid var(--c-border);
 }
 
 .horizon__label {
@@ -147,6 +172,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
+  /* Keep the topbar + pinned header clear when scrolled/focused into view. */
+  scroll-margin-top: calc(var(--topbar-h) + 80px);
   transition:
     opacity 160ms ease,
     filter 160ms ease;
@@ -289,6 +316,72 @@
   background-color: color-mix(in srgb, var(--chip-tone, var(--c-border-strong)) 10%, var(--c-surface));
   color: var(--chip-tone, var(--c-text));
   font-weight: 600;
+}
+
+/* ---- Funding control (primary + optional split) ----------------------------
+ * The primary source select, an opt-in "Split" toggle, and — when split — a
+ * secondary source select plus a manual % the secondary takes of the cost. */
+.funding-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.funding-split {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-left: var(--sp-1);
+  border-left: 1px dashed var(--c-border);
+}
+
+.funding-split__pct {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--c-text-muted);
+}
+
+.funding-split__arrow {
+  color: var(--c-text-faint);
+}
+
+.funding-split__input-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+}
+
+.funding-split__input {
+  width: 4ch;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-input);
+  background: var(--c-surface);
+  padding: 2px var(--sp-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--c-text);
+  text-align: right;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.funding-split__input:hover {
+  border-color: var(--c-border-strong);
+}
+
+.funding-split__input:focus-visible {
+  outline: none;
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 2px var(--c-accent-weak);
+}
+
+.funding-split__pct-sign {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-faint);
 }
 
 /* ---- Per-quarter WO assignment --------------------------------------------
@@ -440,6 +533,103 @@
   border-color: var(--c-accent);
   background: var(--c-surface);
   box-shadow: 0 0 0 2px var(--c-accent-weak);
+}
+
+/* ---- Funding split KPI (only when a project has a dual-funding split) -------
+ * A compact source × quarter matrix: two source rows (primary / secondary) by
+ * one column per spanned quarter, plus per-source and per-quarter totals. */
+.fund-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-1) 0;
+}
+
+.fund-split__title {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.fund-split__scroll {
+  overflow-x: auto;
+}
+
+.fund-split__table {
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.fund-split__table th,
+.fund-split__table td {
+  padding: var(--sp-1) var(--sp-3);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fund-split__table thead th {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-faint);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.fund-split__table thead th:first-child,
+.fund-split__source {
+  text-align: left;
+}
+
+.fund-split__source {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-weight: 500;
+}
+
+.fund-split__pct {
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.fund-split__row-total {
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.fund-split__table tfoot th,
+.fund-split__table tfoot td {
+  border-top: 1px solid var(--c-border);
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.fund-split__table tfoot th {
+  text-align: left;
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+/* Source chips reuse the funding tone tokens (see ProjectAttributeBar FUND_TOKEN). */
+.fund-split__chip {
+  font-weight: 600;
+  border-left: 3px solid var(--c-border-strong);
+}
+.fund-split__chip--core {
+  border-left-color: var(--c-fund-core);
+}
+.fund-split__chip--growth {
+  border-left-color: var(--c-fund-growth);
+}
+.fund-split__chip--value {
+  border-left-color: var(--c-fund-value);
+}
+.fund-split__chip--da {
+  border-left-color: var(--c-fund-da);
 }
 
 /* ---- Estimate grid: the card's focal element ------------------------------- */

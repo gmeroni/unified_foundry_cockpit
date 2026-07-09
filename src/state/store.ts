@@ -9,8 +9,10 @@ import type {
   Area,
   EstimateRow,
   FundingSource,
+  FundingSplit,
   ID,
   MonthKey,
+  Period,
   Project,
   RateConfig,
   Resource,
@@ -19,7 +21,7 @@ import type {
   WeekKey,
 } from '../domain/types';
 import { newId } from '../lib/ids';
-import { nextMonth, quarterKeyOf, quarterMonths } from '../engine/time';
+import { nextMonth, prevMonth, quarterKeyOf, quarterMonths } from '../engine/time';
 import { seedState } from './seed';
 import { loadFromLocalStorage } from './persistence';
 
@@ -64,9 +66,18 @@ export interface CockpitStore {
       clientEstimate?: number | null;
     },
   ) => void;
+  /** Set (or clear, with null) a project's advanced dual-funding split. */
+  setProjectFundingSplit: (projectId: ID, split: FundingSplit | null) => void;
   /** Contract/decontract a project for one quarter: set woByQuarter[q]=sow, or delete the key when null. */
   setProjectQuarterWO: (projectId: ID, quarterKey: string, sowCode: string | null) => void;
   removeProject: (id: ID) => void;
+
+  // per-project estimate horizon (months shown in that project's grid)
+  addProjectEstimateMonth: (projectId: ID) => MonthKey | null; // appends the project's next chronological month
+  addProjectEstimateQuarter: (projectId: ID) => string | null; // appends the project's next full calendar quarter
+  addProjectEstimateMonthBefore: (projectId: ID) => MonthKey | null; // prepends the previous month (extends earlier)
+  addProjectEstimateQuarterBefore: (projectId: ID) => string | null; // prepends the previous full quarter
+  removeProjectEstimateMonth: (projectId: ID, monthKey: MonthKey) => void; // drops the month + its estimates (keeps >= 1)
 
   // estimate rows
   addEstimateRow: (projectId: ID, roleLabel: string, skillProfileId: ID) => EstimateRow;
@@ -77,11 +88,6 @@ export interface CockpitStore {
 
   // estimates (sparse)
   setEstimate: (rowId: ID, monthKey: MonthKey, fte: number) => void;
-
-  // estimate horizon (months shown in the estimate grids; may span into Q4+)
-  addEstimateMonth: () => MonthKey | null; // appends the next chronological month
-  addEstimateQuarter: () => string | null; // appends the next full calendar quarter (3 months)
-  removeEstimateMonth: (monthKey: MonthKey) => void; // drops the month + its estimates (not a capacity month)
 
   // sows
   addSow: (code: string, label?: string) => Sow;
@@ -107,6 +113,20 @@ function touch(data: AppState, changes: Partial<AppState>): AppState {
 
 const nextOrder = (items: ReadonlyArray<{ order: number }>): number =>
   items.reduce((max, item) => Math.max(max, item.order), -1) + 1;
+
+/**
+ * The global estimate horizon = the sorted, de-duplicated union of every
+ * project's own `estimateMonths`. Falls back to the capacity quarter's months
+ * when there are no projects (so `estimateMonths` is never empty — validation
+ * requires it, and the roll-ups need at least the base quarter). Recomputed by
+ * every mutator that changes a project's horizon or the project list.
+ */
+function unionEstimateMonths(projects: ReadonlyArray<Project>, period: Period): MonthKey[] {
+  const set = new Set<MonthKey>();
+  for (const p of projects) for (const m of p.estimateMonths) set.add(m);
+  const union = [...set].sort();
+  return union.length > 0 ? union : [...period.months];
+}
 
 export const useStore = create<CockpitStore>()((set, get) => ({
   data: loadFromLocalStorage() ?? seedState(),
@@ -207,13 +227,22 @@ export const useStore = create<CockpitStore>()((set, get) => ({
       name,
       order: nextOrder(get().data.projects),
       fundingSource: 'EOS Core',
+      fundingSplit: null,
+      // New projects start on the capacity quarter; extend per project from the card.
+      estimateMonths: [...get().data.period.months],
       woByQuarter: {},
       descoped: false,
       clientEstimate: null,
     };
-    set((state) => ({
-      data: touch(state.data, { projects: [...state.data.projects, project] }),
-    }));
+    set((state) => {
+      const projects = [...state.data.projects, project];
+      return {
+        data: touch(state.data, {
+          projects,
+          estimateMonths: unionEstimateMonths(projects, state.data.period),
+        }),
+      };
+    });
     return project;
   },
 
@@ -221,6 +250,15 @@ export const useStore = create<CockpitStore>()((set, get) => ({
     set((state) => ({
       data: touch(state.data, {
         projects: state.data.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      }),
+    })),
+
+  setProjectFundingSplit: (projectId, split) =>
+    set((state) => ({
+      data: touch(state.data, {
+        projects: state.data.projects.map((p) =>
+          p.id === projectId ? { ...p, fundingSplit: split } : p,
+        ),
       }),
     })),
 
@@ -245,11 +283,13 @@ export const useStore = create<CockpitStore>()((set, get) => ({
       const rowIds = new Set(
         state.data.estimateRows.filter((r) => r.projectId === id).map((r) => r.id),
       );
+      const projects = state.data.projects.filter((p) => p.id !== id);
       return {
         data: touch(state.data, {
-          projects: state.data.projects.filter((p) => p.id !== id),
+          projects,
           estimateRows: state.data.estimateRows.filter((r) => r.projectId !== id),
           estimates: state.data.estimates.filter((e) => !rowIds.has(e.rowId)),
+          estimateMonths: unionEstimateMonths(projects, state.data.period),
         }),
       };
     }),
@@ -305,49 +345,135 @@ export const useStore = create<CockpitStore>()((set, get) => ({
       return { data: touch(state.data, { estimates }) };
     }),
 
-  // --- estimate horizon ----------------------------------------------------
-  addEstimateMonth: () => {
-    const { estimateMonths, period } = get().data;
-    const base = estimateMonths.length ? estimateMonths : period.months;
+  // --- per-project estimate horizon ----------------------------------------
+  addProjectEstimateMonth: (projectId) => {
+    const project = get().data.projects.find((p) => p.id === projectId);
+    if (!project) return null;
+    const base = project.estimateMonths.length ? project.estimateMonths : get().data.period.months;
     const last = [...base].sort().at(-1);
     if (!last) return null;
     const candidate = nextMonth(last);
-    if (estimateMonths.includes(candidate)) return null;
-    set((state) => ({
-      data: touch(state.data, {
-        estimateMonths: [...state.data.estimateMonths, candidate].sort(),
-      }),
-    }));
+    if (project.estimateMonths.includes(candidate)) return null;
+    set((state) => {
+      const projects = state.data.projects.map((p) =>
+        p.id === projectId ? { ...p, estimateMonths: [...p.estimateMonths, candidate].sort() } : p,
+      );
+      return {
+        data: touch(state.data, {
+          projects,
+          estimateMonths: unionEstimateMonths(projects, state.data.period),
+        }),
+      };
+    });
     return candidate;
   },
 
-  addEstimateQuarter: () => {
-    const { estimateMonths, period } = get().data;
-    const base = estimateMonths.length ? estimateMonths : period.months;
+  addProjectEstimateQuarter: (projectId) => {
+    const project = get().data.projects.find((p) => p.id === projectId);
+    if (!project) return null;
+    const base = project.estimateMonths.length ? project.estimateMonths : get().data.period.months;
     const last = [...base].sort().at(-1);
     if (!last) return null;
     // First month of the quarter AFTER the last month's quarter.
     const lastQuarterMonths = quarterMonths(quarterKeyOf(last));
     const nextQuarterKey = quarterKeyOf(nextMonth(lastQuarterMonths[lastQuarterMonths.length - 1]));
-    const monthsToAdd = quarterMonths(nextQuarterKey).filter((m) => !estimateMonths.includes(m));
+    const monthsToAdd = quarterMonths(nextQuarterKey).filter(
+      (m) => !project.estimateMonths.includes(m),
+    );
     if (monthsToAdd.length === 0) return null;
-    set((state) => ({
-      data: touch(state.data, {
-        estimateMonths: [...state.data.estimateMonths, ...monthsToAdd].sort(),
-      }),
-    }));
+    set((state) => {
+      const projects = state.data.projects.map((p) =>
+        p.id === projectId
+          ? { ...p, estimateMonths: [...p.estimateMonths, ...monthsToAdd].sort() }
+          : p,
+      );
+      return {
+        data: touch(state.data, {
+          projects,
+          estimateMonths: unionEstimateMonths(projects, state.data.period),
+        }),
+      };
+    });
     return nextQuarterKey;
   },
 
-  removeEstimateMonth: (monthKey) => {
-    // Capacity-quarter months are load-bearing for supply/demand/gap — keep them.
-    if (get().data.period.months.includes(monthKey)) return;
-    set((state) => ({
-      data: touch(state.data, {
-        estimateMonths: state.data.estimateMonths.filter((m) => m !== monthKey),
-        estimates: state.data.estimates.filter((e) => e.monthKey !== monthKey),
-      }),
-    }));
+  addProjectEstimateMonthBefore: (projectId) => {
+    const project = get().data.projects.find((p) => p.id === projectId);
+    if (!project) return null;
+    const base = project.estimateMonths.length ? project.estimateMonths : get().data.period.months;
+    const first = [...base].sort()[0];
+    if (!first) return null;
+    const candidate = prevMonth(first);
+    if (project.estimateMonths.includes(candidate)) return null;
+    set((state) => {
+      const projects = state.data.projects.map((p) =>
+        p.id === projectId ? { ...p, estimateMonths: [...p.estimateMonths, candidate].sort() } : p,
+      );
+      return {
+        data: touch(state.data, {
+          projects,
+          estimateMonths: unionEstimateMonths(projects, state.data.period),
+        }),
+      };
+    });
+    return candidate;
+  },
+
+  addProjectEstimateQuarterBefore: (projectId) => {
+    const project = get().data.projects.find((p) => p.id === projectId);
+    if (!project) return null;
+    const base = project.estimateMonths.length ? project.estimateMonths : get().data.period.months;
+    const first = [...base].sort()[0];
+    if (!first) return null;
+    // First month of the quarter BEFORE the first month's quarter.
+    const firstQuarterMonths = quarterMonths(quarterKeyOf(first));
+    const prevQuarterKey = quarterKeyOf(prevMonth(firstQuarterMonths[0]));
+    const monthsToAdd = quarterMonths(prevQuarterKey).filter(
+      (m) => !project.estimateMonths.includes(m),
+    );
+    if (monthsToAdd.length === 0) return null;
+    set((state) => {
+      const projects = state.data.projects.map((p) =>
+        p.id === projectId
+          ? { ...p, estimateMonths: [...p.estimateMonths, ...monthsToAdd].sort() }
+          : p,
+      );
+      return {
+        data: touch(state.data, {
+          projects,
+          estimateMonths: unionEstimateMonths(projects, state.data.period),
+        }),
+      };
+    });
+    return prevQuarterKey;
+  },
+
+  removeProjectEstimateMonth: (projectId, monthKey) => {
+    const project = get().data.projects.find((p) => p.id === projectId);
+    // Keep at least one month; ignore months this project doesn't have.
+    if (!project || !project.estimateMonths.includes(monthKey) || project.estimateMonths.length <= 1) {
+      return;
+    }
+    set((state) => {
+      const projects = state.data.projects.map((p) =>
+        p.id === projectId
+          ? { ...p, estimateMonths: p.estimateMonths.filter((m) => m !== monthKey) }
+          : p,
+      );
+      const rowIds = new Set(
+        state.data.estimateRows.filter((r) => r.projectId === projectId).map((r) => r.id),
+      );
+      const estimates = state.data.estimates.filter(
+        (e) => !(rowIds.has(e.rowId) && e.monthKey === monthKey),
+      );
+      return {
+        data: touch(state.data, {
+          projects,
+          estimates,
+          estimateMonths: unionEstimateMonths(projects, state.data.period),
+        }),
+      };
+    });
   },
 
   // --- sows ----------------------------------------------------------------

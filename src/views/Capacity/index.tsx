@@ -9,43 +9,10 @@ import { useStore } from '../../state/store';
 import { useSelectedQuarter } from '../../state/quarter';
 import { quarterMonths } from '../../engine/index';
 import { Button, Select } from '../../components/ui';
+import { QuarterSelect } from '../../components/QuarterSelect';
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { SupplyRollup } from './SupplyRollup';
 import './capacity.css';
-
-/** Segmented control bound to useSelectedQuarter(). Shown even with a single
- * option (disabled) so the view always states which quarter is on screen. */
-function QuarterSwitch({
-  value,
-  options,
-  onChange,
-}: {
-  value: string;
-  options: string[];
-  onChange: (q: string) => void;
-}) {
-  const single = options.length <= 1;
-  return (
-    <div className="quarter-switch" role="radiogroup" aria-label="Quarter">
-      {options.map((q) => {
-        const active = q === value;
-        return (
-          <button
-            key={q}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            disabled={single}
-            className={'quarter-switch__opt' + (active ? ' quarter-switch__opt--active' : '')}
-            onClick={() => onChange(q)}
-          >
-            {q}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 export function Capacity() {
   const data = useData();
@@ -83,7 +50,7 @@ export function Capacity() {
       <header className="capacity__header">
         <div className="capacity__header-row">
           <h1>Team Capacity — {selectedQuarter}</h1>
-          <QuarterSwitch
+          <QuarterSelect
             value={selectedQuarter}
             options={availableQuarters}
             onChange={setSelectedQuarter}

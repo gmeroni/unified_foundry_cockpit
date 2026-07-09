@@ -4,7 +4,7 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
-import { exportJson, importJsonFile } from '../../state/persistence';
+import { exportJson, importJsonFile, isServerBacked } from '../../state/persistence';
 import { Button, ConfirmDialog, useToast } from '../../components/ui';
 
 export function DataToolbar() {
@@ -42,12 +42,28 @@ export function DataToolbar() {
     toast.show('Data reset to seed.', 'success');
   };
 
+  const serverBacked = isServerBacked();
+
   return (
     <section className="card glass data-panel">
       <h2 className="data-panel__heading">Dataset</h2>
       <p className="data-panel__hint">
         Export a backup, import a previously exported file, or reset
         everything to the seed dataset.
+      </p>
+      <p className="data-panel__hint data-storage">
+        <span className={'data-storage__dot' + (serverBacked ? ' data-storage__dot--file' : '')} aria-hidden="true" />
+        {serverBacked ? (
+          <>
+            <strong>Saved to the project folder</strong> — <code>data/cockpit-state.json</code>.
+            Shared across every browser on this dev server; survives clearing browser data.
+          </>
+        ) : (
+          <>
+            <strong>This browser only</strong> (localStorage) — no server detected. Run the app via
+            the dev server to persist to the project folder.
+          </>
+        )}
       </p>
       <div className="data-toolbar__actions">
         <Button variant="subtle" onClick={handleExport}>

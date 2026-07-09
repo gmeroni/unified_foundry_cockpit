@@ -12,6 +12,7 @@ export {
   quarterKeyOf,
   quarterMonths,
   nextMonth,
+  prevMonth,
   orderedQuarters,
 } from './time';
 
@@ -36,6 +37,7 @@ export {
   cellMD,
   computeCost,
   type CostBreakdown,
+  type ProjectTier,
   type QuarterCost,
   type SowEffective,
 } from './cost';

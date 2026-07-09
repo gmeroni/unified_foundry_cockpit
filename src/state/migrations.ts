@@ -7,7 +7,7 @@ import { APP_NAME } from '../domain/period';
 import { orderedQuarters } from '../engine/index';
 import { isRecord, validateAppState } from './validation';
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export interface MigrateResult {
   ok: boolean;
@@ -113,6 +113,40 @@ function migrateV3toV4(s: RawState): RawState {
 }
 
 /**
+ * v4 -> v5: per-project estimate horizon + optional dual-funding split.
+ *   estimateMonths (per project) = the global horizon at migration time
+ *                 (fall back to period.months) — pre-v5, every project shared it.
+ *   fundingSplit  = null (single-source, unchanged behaviour).
+ * The top-level `estimateMonths` is preserved as-is (it already equals the
+ * union, since all projects shared it). Idempotent: a v5 project (already
+ * carrying `estimateMonths`/`fundingSplit`) is left untouched.
+ */
+function migrateV4toV5(s: RawState): RawState {
+  const next: RawState = { ...s };
+
+  const period = isRecord(next.period) ? next.period : undefined;
+  const periodMonths = period && Array.isArray(period.months) ? period.months : [];
+  const rawMonths = Array.isArray(next.estimateMonths) ? next.estimateMonths : periodMonths;
+  const globalMonths = rawMonths.filter((m: unknown): m is string => typeof m === 'string');
+
+  if (Array.isArray(next.projects)) {
+    next.projects = next.projects.map((p: unknown) => {
+      if (!isRecord(p)) return p;
+      const project: Record<string, unknown> = { ...p };
+      if (project.estimateMonths === undefined) {
+        project.estimateMonths = [...globalMonths];
+      }
+      if (project.fundingSplit === undefined) {
+        project.fundingSplit = null;
+      }
+      return project;
+    });
+  }
+
+  return next;
+}
+
+/**
  * Ordered, idempotent migration chain. Each step upgrades a state object toward
  * the current schema version and is safe to re-run on already-current data.
  */
@@ -120,6 +154,7 @@ const MIGRATIONS: ReadonlyArray<(s: RawState) => RawState> = [
   migrateV1toV2,
   migrateV2toV3,
   migrateV3toV4,
+  migrateV4toV5,
 ];
 
 export function migrate(raw: unknown): MigrateResult {

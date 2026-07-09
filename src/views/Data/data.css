@@ -48,6 +48,34 @@
   max-width: 62ch;
 }
 
+/* Storage-mode line: dot reads green when file-backed, amber when browser-only. */
+.data-storage {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.data-storage code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  padding: 1px var(--sp-1);
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+}
+
+.data-storage__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-warn);
+  transform: translateY(-1px);
+}
+
+.data-storage__dot--file {
+  background: var(--c-surplus);
+}
+
 /* ---- Row list (skills, SOWs, business days) ---- */
 
 .data-list {

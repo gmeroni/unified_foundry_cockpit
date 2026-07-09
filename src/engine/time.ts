@@ -83,6 +83,14 @@ export function nextMonth(month: MonthKey): MonthKey {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+/** Previous calendar month, e.g. '2026-07' => '2026-06', '2026-01' => '2025-12'. */
+export function prevMonth(month: MonthKey): MonthKey {
+  const [year, mm] = month.split('-').map(Number);
+  // `mm - 1` is this month 0-based; one less (`mm - 2`) is the previous month.
+  const d = new Date(Date.UTC(year, mm - 2, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 /** Distinct calendar-quarter keys spanned by the months, in chronological order. */
 export function orderedQuarters(months: MonthKey[]): string[] {
   const seen = new Set<string>();

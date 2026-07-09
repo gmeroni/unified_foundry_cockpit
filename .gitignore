@@ -5,3 +5,8 @@ coverage
 .DS_Store
 .vite
 *.log
+
+# File-backed working data (the folder-persistent store). Kept out of git so
+# personal planning data isn't versioned; back it up with Data & Settings →
+# Export JSON if you want a snapshot in the repo.
+/data/

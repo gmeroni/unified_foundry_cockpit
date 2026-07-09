@@ -94,29 +94,49 @@ describe('seedState — gap', () => {
   });
 });
 
-describe('seedState — cost', () => {
+describe('seedState — cost (whole-project, ordered, per-quarter)', () => {
   const cost = computeCost(seed);
   const sow = (code: string) => cost.sowEffective.find((s) => s.code === code)!.effective;
+  const tier = (name: string) => {
+    const p = seed.projects.find((x) => x.name === name)!;
+    return cost.projectTierByQuarter.get(p.id)?.get('Q3.26');
+  };
 
-  // All non-descoped auto effort shares one Q3 pool: 821.9 contracted + 190
-  // pipeline MD = 1011.9 => f = 420/1011.9 ≈ 0.415 (pipeline is costed the SAME
-  // baseline/flex way as contracted; the WO only decides attribution).
-  it('single Q3.26 quarter, pooled MD ~ 1011.9 and baseline fraction ~ 0.415', () => {
+  // Total non-descoped auto MD (Jul 23 / Aug 21 / Sep 22 business days) = 1011.9.
+  // The baseline budget (420 MD/quarter) is filled in project order: the first
+  // four projects (185.4 + 57.8 + 23 + 108.9 = 375.1 MD) fit and bill entirely
+  // at €833; the fifth would push to 507.2 > 420, so it and every project after
+  // it bill entirely at flex — no project's man-days are split.
+  it('single Q3.26 quarter; pooled auto MD ~1011.9, baseline MD ~375.1', () => {
     expect(cost.quarters).toHaveLength(1);
     expect(cost.quarters[0].quarterKey).toBe('Q3.26');
     expect(cost.quarters[0].pooledMD).toBeCloseTo(1011.9, 1);
-    expect(cost.quarters[0].baselineFraction).toBeCloseTo(0.415, 3);
+    expect(cost.quarters[0].baselineMD).toBeCloseTo(375.1, 1);
   });
 
-  it('baseline value is min(pool,420) x 833 = 349860 (pool > 420)', () => {
-    expect(cost.baselineValue).toBeCloseTo(349860, 4);
+  it('baseline is filled in list order, hard cutoff at the fifth project', () => {
+    expect(tier('RC Roles')).toBe('baseline');
+    expect(tier('Warehouse Design')).toBe('baseline');
+    expect(tier('Upload Hub')).toBe('baseline');
+    expect(tier('Aurora R5 Scaling')).toBe('baseline');
+    expect(tier('EOS Value Dashboard')).toBe('flex'); // 375.1 + 132.1 = 507.2 > 420
+    expect(tier('Aurora Clinical Alliance')).toBe('flex');
+    expect(tier('CEE Portfolio')).toBe('flex');
+    expect(tier('Gateway - Data Visualization')).toBe('flex');
+  });
+
+  it('baseline value = 375.1 × 833, flex value = 636.8 × 520', () => {
+    expect(cost.baselineValue).toBeCloseTo(312458.3, 1);
+    expect(cost.flexValue).toBeCloseTo(331136, 1);
   });
 
   it('effective SOW + contracted vs pipeline values', () => {
-    expect(Math.abs(sow('WO06') - 373753)).toBeLessThanOrEqual(2);
-    expect(Math.abs(sow('WO05') - 204528)).toBeLessThanOrEqual(2);
-    expect(Math.abs(cost.contractedValue - 578280)).toBeLessThanOrEqual(3);
-    expect(Math.abs(cost.totalContractValue - 578280)).toBeLessThanOrEqual(3);
+    // WO06 = RC + Warehouse + Upload + Aurora R5 (baseline) + EOS Value (flex).
+    expect(Math.abs(sow('WO06') - 381150.3)).toBeLessThanOrEqual(2);
+    // WO05 = Gateway (flex, 314.7 × 520).
+    expect(Math.abs(sow('WO05') - 163644)).toBeLessThanOrEqual(2);
+    expect(Math.abs(cost.contractedValue - 544794.3)).toBeLessThanOrEqual(3);
+    expect(Math.abs(cost.totalContractValue - 544794.3)).toBeLessThanOrEqual(3);
     // contracted + pipeline = baseline + flex (all auto effort is accounted for)
     expect(cost.contractedValue + cost.pipelineValue).toBeCloseTo(
       cost.baselineValue + cost.flexValue,
@@ -124,8 +144,9 @@ describe('seedState — cost', () => {
     );
   });
 
-  it('the 2 pipeline projects produce a positive (pooled) pipelineValue', () => {
-    expect(Math.abs(cost.pipelineValue - 123484)).toBeLessThanOrEqual(3);
+  it('the 2 pipeline projects (both flex) produce pipelineValue ~98800', () => {
+    // Aurora Clinical (108.9) + CEE (81.1) = 190 MD × 520.
+    expect(Math.abs(cost.pipelineValue - 98800)).toBeLessThanOrEqual(3);
     expect(cost.quarters[0].pipelineValue).toBeGreaterThan(0);
   });
 

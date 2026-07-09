@@ -35,9 +35,9 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
   const setAllocation = useStore((s) => s.setAllocation);
   const removeResource = useStore((s) => s.removeResource);
 
-  const rows = useMemo(
-    () => data.resources.filter((r) => r.area === area).sort((a, b) => a.order - b.order),
-    [data.resources, area],
+  const skillById = useMemo(
+    () => new Map(data.skillProfiles.map((s) => [s.id, s])),
+    [data.skillProfiles],
   );
 
   const skillNameById = useMemo(
@@ -45,13 +45,29 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
     [data.skillProfiles],
   );
 
+  // Cluster resources by skill (in the skill's display order), then by their own
+  // order — so same-skill people sit together under a skill band (see the
+  // rowGroupLabel passed to the grid below).
+  const rows = useMemo(
+    () =>
+      data.resources
+        .filter((r) => r.area === area)
+        .sort((a, b) => {
+          const sa = skillById.get(a.skillProfileId)?.order ?? 0;
+          const sb = skillById.get(b.skillProfileId)?.order ?? 0;
+          return sa - sb || a.order - b.order;
+        }),
+    [data.resources, area, skillById],
+  );
+
   const allocIdx = useMemo(() => indexAllocations(data.allocations), [data.allocations]);
 
   // Group header per month, sized to the selected quarter (any quarter's
   // months work here — weeks are keyed `${month}-W${i}`, not quarter-bound).
+  // The leading span-1 covers the (single) sticky Resource column.
   const groups = useMemo<DataGridGroup[]>(
     () => [
-      { label: '', span: 2 },
+      { label: '', span: 1 },
       ...months.map((m) => ({ label: monthLabel(m), span: WEEKS_PER_MONTH })),
     ],
     [months],
@@ -81,12 +97,6 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
             </Button>
           </div>
         ),
-      },
-      {
-        key: 'skill',
-        header: 'Skill',
-        width: '130px',
-        render: (r) => skillNameById.get(r.skillProfileId) ?? '—',
       },
     ];
 
@@ -119,13 +129,13 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
     }
 
     return cols;
-  }, [months, allocIdx, skillNameById, setAllocation, removeResource]);
+  }, [months, allocIdx, setAllocation, removeResource]);
 
   // Footer: team FTE per month (Σ monthly FTE across this area's resources),
   // each total sitting under its month's 4 week columns.
   const footer = useMemo<DataGridFooterCell[]>(() => {
     const cells: DataGridFooterCell[] = [
-      { key: 'label', content: 'Team FTE', colSpan: 2, sticky: true, align: 'left' },
+      { key: 'label', content: 'Team FTE', colSpan: 1, sticky: true, align: 'left' },
     ];
     for (const month of months) {
       const total = rows.reduce((sum, r) => sum + resourceMonthlyFTE(r.id, month, allocIdx), 0);
@@ -146,6 +156,7 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
       footer={footer}
       rows={rows}
       rowKey={(r) => r.id}
+      rowGroupLabel={(r) => skillNameById.get(r.skillProfileId) ?? '—'}
       fit
       dense
     />

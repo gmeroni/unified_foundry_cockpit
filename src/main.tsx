@@ -6,7 +6,7 @@ import './styles/tokens.css';
 import './styles/glass.css';
 import './styles/app.css';
 import App from './App';
-import { initAutosave } from './state/persistence';
+import { bootstrapPersistence, initAutosave } from './state/persistence';
 
 // Set the theme before first paint to avoid a flash of the wrong palette.
 (() => {
@@ -20,10 +20,18 @@ import { initAutosave } from './state/persistence';
   document.documentElement.dataset.theme = theme;
 })();
 
-initAutosave();
+// Load from the file-backed store (when the dev server exposes it) BEFORE wiring
+// autosave + rendering, so all browsers open the same on-disk data. Falls back
+// to localStorage/seed if there's no server (static build). The await is bounded
+// by fetchServerState's timeout, and resolves instantly when no API is present.
+async function boot() {
+  await bootstrapPersistence();
+  initAutosave();
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+void boot();

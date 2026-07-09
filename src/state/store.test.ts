@@ -26,18 +26,25 @@ describe('setAllocation', () => {
   });
 });
 
-describe('estimate horizon', () => {
-  it('addEstimateMonth appends the next month (Q3 => Oct kicks off Q4)', () => {
-    expect(s().data.estimateMonths).toEqual(['2026-07', '2026-08', '2026-09']);
-    const added = s().addEstimateMonth();
+describe('per-project estimate horizon', () => {
+  it('addProjectEstimateMonth appends the project’s next month; global union tracks it', () => {
+    const p = s().addProject('temp'); // starts on the capacity quarter (Q3)
+    expect(p.estimateMonths).toEqual(['2026-07', '2026-08', '2026-09']);
+
+    const added = s().addProjectEstimateMonth(p.id);
     expect(added).toBe('2026-10');
-    expect(s().data.estimateMonths).toEqual(['2026-07', '2026-08', '2026-09', '2026-10']);
+
+    const updated = s().data.projects.find((x) => x.id === p.id)!;
+    expect(updated.estimateMonths).toEqual(['2026-07', '2026-08', '2026-09', '2026-10']);
+    // The global horizon is the union across projects, so it now includes Oct.
+    expect(s().data.estimateMonths).toContain('2026-10');
   });
 
-  it('addEstimateQuarter appends the next full calendar quarter (3 months)', () => {
-    const added = s().addEstimateQuarter();
+  it('addProjectEstimateQuarter appends the next full calendar quarter (3 months)', () => {
+    const p = s().addProject('temp');
+    const added = s().addProjectEstimateQuarter(p.id);
     expect(added).toBe('Q4.26');
-    expect(s().data.estimateMonths).toEqual([
+    expect(s().data.projects.find((x) => x.id === p.id)!.estimateMonths).toEqual([
       '2026-07',
       '2026-08',
       '2026-09',
@@ -46,24 +53,81 @@ describe('estimate horizon', () => {
       '2026-12',
     ]);
     // Chains forward across years.
-    expect(s().addEstimateQuarter()).toBe('Q1.27');
-    expect(s().data.estimateMonths).toContain('2027-03');
+    expect(s().addProjectEstimateQuarter(p.id)).toBe('Q1.27');
+    expect(s().data.projects.find((x) => x.id === p.id)!.estimateMonths).toContain('2027-03');
   });
 
-  it('removeEstimateMonth drops an added month + its estimates, but keeps capacity months', () => {
-    s().addEstimateMonth(); // 2026-10
+  it('removeProjectEstimateMonth pops the last month + its estimates; keeps at least one', () => {
     const p = s().addProject('temp');
+    s().addProjectEstimateMonth(p.id); // 2026-10
     const row = s().addEstimateRow(p.id, 'Data Engineers', s().data.skillProfiles[5].id);
     s().setEstimate(row.id, '2026-10', 2);
-    expect(s().data.estimates.some((e) => e.monthKey === '2026-10')).toBe(true);
+    expect(s().data.estimates.some((e) => e.monthKey === '2026-10' && e.rowId === row.id)).toBe(true);
 
-    s().removeEstimateMonth('2026-10');
-    expect(s().data.estimateMonths).toEqual(['2026-07', '2026-08', '2026-09']);
-    expect(s().data.estimates.some((e) => e.monthKey === '2026-10')).toBe(false);
+    s().removeProjectEstimateMonth(p.id, '2026-10');
+    expect(s().data.projects.find((x) => x.id === p.id)!.estimateMonths).toEqual([
+      '2026-07',
+      '2026-08',
+      '2026-09',
+    ]);
+    expect(s().data.estimates.some((e) => e.monthKey === '2026-10' && e.rowId === row.id)).toBe(false);
+  });
 
-    // A capacity-quarter month cannot be removed.
-    s().removeEstimateMonth('2026-08');
-    expect(s().data.estimateMonths).toContain('2026-08');
+  it('addProjectEstimateMonthBefore prepends the previous month (extends earlier)', () => {
+    const p = s().addProject('temp'); // Q3: Jul, Aug, Sep
+    const added = s().addProjectEstimateMonthBefore(p.id);
+    expect(added).toBe('2026-06');
+    expect(s().data.projects.find((x) => x.id === p.id)!.estimateMonths).toEqual([
+      '2026-06',
+      '2026-07',
+      '2026-08',
+      '2026-09',
+    ]);
+    // Chains further back.
+    expect(s().addProjectEstimateMonthBefore(p.id)).toBe('2026-05');
+  });
+
+  it('addProjectEstimateQuarterBefore prepends the whole previous quarter', () => {
+    const p = s().addProject('temp'); // Q3
+    const added = s().addProjectEstimateQuarterBefore(p.id);
+    expect(added).toBe('Q2.26');
+    expect(s().data.projects.find((x) => x.id === p.id)!.estimateMonths).toEqual([
+      '2026-04',
+      '2026-05',
+      '2026-06',
+      '2026-07',
+      '2026-08',
+      '2026-09',
+    ]);
+  });
+
+  it('projects hold independent horizons; the global union spans them all', () => {
+    const a = s().addProject('A');
+    const b = s().addProject('B');
+    s().addProjectEstimateQuarter(a.id); // A: Q3 + Q4
+    // B stays Q3-only.
+    expect(s().data.projects.find((x) => x.id === b.id)!.estimateMonths).toEqual([
+      '2026-07',
+      '2026-08',
+      '2026-09',
+    ]);
+    expect(s().data.estimateMonths).toContain('2026-12'); // union carries A's Q4
+  });
+});
+
+describe('setProjectFundingSplit', () => {
+  it('sets, updates, and clears an advanced dual-funding split', () => {
+    const p = s().data.projects[0];
+    expect(p.fundingSplit).toBeNull();
+
+    s().setProjectFundingSplit(p.id, { secondarySource: 'D&A', secondaryPct: 40 });
+    expect(s().data.projects.find((x) => x.id === p.id)!.fundingSplit).toEqual({
+      secondarySource: 'D&A',
+      secondaryPct: 40,
+    });
+
+    s().setProjectFundingSplit(p.id, null);
+    expect(s().data.projects.find((x) => x.id === p.id)!.fundingSplit).toBeNull();
   });
 });
 

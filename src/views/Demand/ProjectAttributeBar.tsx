@@ -39,6 +39,138 @@ type ToneStyle = CSSProperties & { '--chip-tone'?: string };
 
 const toneStyle = (tone: string): ToneStyle => ({ '--chip-tone': tone });
 
+/** First funding source that isn't `exclude` — the default secondary on split. */
+function firstOtherSource(exclude: FundingSource): FundingSource {
+  return FUNDING_SOURCES.find((s) => s !== exclude) ?? FUNDING_SOURCES[0];
+}
+
+/** Clamp a parsed % to [0, 100]; returns null for non-numeric input. */
+function parsePct(raw: string): number | null {
+  const n = Number.parseFloat(raw.trim());
+  if (Number.isNaN(n)) return null;
+  return Math.min(100, Math.max(0, n));
+}
+
+/**
+ * Funding control: the primary source select, an opt-in "Split" toggle, and —
+ * when split — a secondary source select plus a manual % that the secondary
+ * source takes of the project's cost (primary takes the remainder).
+ */
+function FundingControl({ project }: { project: Project }) {
+  const updateProject = useStore((s) => s.updateProject);
+  const setProjectFundingSplit = useStore((s) => s.setProjectFundingSplit);
+  const split = project.fundingSplit;
+
+  const [pctDraft, setPctDraft] = useState(() => (split ? String(split.secondaryPct) : '50'));
+  useEffect(() => {
+    if (split) setPctDraft(String(split.secondaryPct));
+  }, [project.id, split]);
+
+  const fundingOptions = FUNDING_SOURCES.map((f) => ({ value: f, label: f }));
+  // Secondary can't be the primary source.
+  const secondaryOptions = FUNDING_SOURCES.filter((f) => f !== project.fundingSource).map((f) => ({
+    value: f,
+    label: f,
+  }));
+
+  const onPrimaryChange = (value: string) => {
+    const next = value as FundingSource;
+    updateProject(project.id, { fundingSource: next });
+    // If the split's secondary now collides with the new primary, move it.
+    if (split && split.secondarySource === next) {
+      setProjectFundingSplit(project.id, { ...split, secondarySource: firstOtherSource(next) });
+    }
+  };
+
+  const onToggleSplit = (on: boolean) => {
+    if (on) {
+      setProjectFundingSplit(project.id, {
+        secondarySource: firstOtherSource(project.fundingSource),
+        secondaryPct: 50,
+      });
+      setPctDraft('50');
+    } else {
+      setProjectFundingSplit(project.id, null);
+    }
+  };
+
+  const commitPct = () => {
+    if (!split) return;
+    const parsed = parsePct(pctDraft);
+    if (parsed === null) {
+      setPctDraft(String(split.secondaryPct));
+      return;
+    }
+    setPctDraft(String(parsed));
+    if (parsed !== split.secondaryPct) {
+      setProjectFundingSplit(project.id, { ...split, secondaryPct: parsed });
+    }
+  };
+
+  const primaryPct = split ? 100 - split.secondaryPct : 100;
+
+  return (
+    <div className="funding-control" role="group" aria-label="Funding">
+      <div className="attr-select" style={toneStyle(FUND_TOKEN[project.fundingSource])}>
+        <Select
+          size="sm"
+          value={project.fundingSource}
+          onChange={onPrimaryChange}
+          options={fundingOptions}
+          ariaLabel="Primary funding source"
+        />
+      </div>
+
+      <Toggle checked={split !== null} onChange={onToggleSplit} label="Split" />
+
+      {split && (
+        <div className="funding-split">
+          <span className="funding-split__pct num">{primaryPct}%</span>
+          <span className="funding-split__arrow" aria-hidden="true">
+            ·
+          </span>
+          <div className="attr-select" style={toneStyle(FUND_TOKEN[split.secondarySource])}>
+            <Select
+              size="sm"
+              value={split.secondarySource}
+              onChange={(v) =>
+                setProjectFundingSplit(project.id, { ...split, secondarySource: v as FundingSource })
+              }
+              options={secondaryOptions}
+              ariaLabel="Secondary funding source"
+            />
+          </div>
+          <span className="funding-split__input-wrap">
+            <input
+              className="funding-split__input num"
+              type="text"
+              inputMode="decimal"
+              value={pctDraft}
+              aria-label={`Percent of cost to ${split.secondarySource}`}
+              onChange={(e) => setPctDraft(e.target.value)}
+              onBlur={commitPct}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitPct();
+                  e.currentTarget.blur();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setPctDraft(String(split.secondaryPct));
+                  e.currentTarget.blur();
+                }
+              }}
+            />
+            <span className="funding-split__pct-sign" aria-hidden="true">
+              %
+            </span>
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ProjectAttributeBar({ project }: ProjectAttributeBarProps) {
   const data = useData();
   const updateProject = useStore((s) => s.updateProject);
@@ -56,17 +188,19 @@ export function ProjectAttributeBar({ project }: ProjectAttributeBarProps) {
     }
   };
 
-  const fundingOptions = FUNDING_SOURCES.map((f) => ({ value: f, label: f }));
-
   const woOptions = useMemo(
     () => [
       { value: '', label: 'Pipeline' },
-      ...data.sows.map((s) => ({ value: s.code, label: s.label ?? s.code })),
+      ...data.sows.map((s) => ({
+        value: s.code,
+        label: s.label ? `${s.code} - ${s.label}` : s.code,
+      })),
     ],
     [data.sows],
   );
 
-  const quarters = useMemo(() => orderedQuarters(data.estimateMonths), [data.estimateMonths]);
+  // WO assignment spans exactly the quarters THIS project's horizon covers.
+  const quarters = useMemo(() => orderedQuarters(project.estimateMonths), [project.estimateMonths]);
 
   return (
     <div className="attr-bar">
@@ -78,15 +212,7 @@ export function ProjectAttributeBar({ project }: ProjectAttributeBarProps) {
         aria-label="Project name"
       />
 
-      <div className="attr-select" style={toneStyle(FUND_TOKEN[project.fundingSource])}>
-        <Select
-          size="sm"
-          value={project.fundingSource}
-          onChange={(v) => updateProject(project.id, { fundingSource: v as FundingSource })}
-          options={fundingOptions}
-          ariaLabel="Funding source"
-        />
-      </div>
+      <FundingControl project={project} />
 
       <div className="attr-quarters" role="group" aria-label="Work order by quarter">
         {quarters.map((q) => {

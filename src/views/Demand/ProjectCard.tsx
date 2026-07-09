@@ -8,11 +8,12 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Project } from '../../domain/types';
 import { orderedQuarters } from '../../engine/index';
 import { formatMD, formatMoney, formatMoneyK } from '../../lib/format';
-import { useCost, useData } from '../../state/hooks';
+import { useCost } from '../../state/hooks';
 import { useStore } from '../../state/store';
 import { Button, ConfirmDialog } from '../../components/ui';
 import { ProjectAttributeBar, DESCOPED_CARD_CLASS, isDescopedProject } from './ProjectAttributeBar';
 import { ProjectEstimateGrid } from './ProjectEstimateGrid';
+import { FundingSplitBreakdown } from './FundingSplitBreakdown';
 
 export interface ProjectCardProps {
   project: Project;
@@ -81,7 +82,6 @@ function ClientEstimateInput({
 }
 
 export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCardProps) {
-  const data = useData();
   const cost = useCost();
   const updateProject = useStore((s) => s.updateProject);
   const removeProject = useStore((s) => s.removeProject);
@@ -89,7 +89,8 @@ export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCa
 
   const actual = cost.projectCost.get(project.id) ?? 0;
   const actualByQuarter = cost.projectCostByQuarter.get(project.id);
-  const quarterKeys = useMemo(() => orderedQuarters(data.estimateMonths), [data.estimateMonths]);
+  // The Actual breakdown follows THIS project's own spanned quarters.
+  const quarterKeys = useMemo(() => orderedQuarters(project.estimateMonths), [project.estimateMonths]);
   const projectMD = cost.projectMD.get(project.id) ?? 0;
   const hasEstimate = project.clientEstimate != null;
   const variance = hasEstimate ? (project.clientEstimate as number) - actual : 0;
@@ -106,7 +107,7 @@ export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCa
   const bodyId = `project-card__body-${project.id}`;
 
   return (
-    <section className={className}>
+    <section className={className} id={`project-card-${project.id}`}>
       <div className="project-card__header">
         <button
           type="button"
@@ -185,6 +186,8 @@ export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCa
           <span className="stat-strip__value num">{formatMD(projectMD)}</span>
         </div>
       </div>
+
+      {project.fundingSplit && <FundingSplitBreakdown project={project} />}
 
       <div
         id={bodyId}

@@ -1,10 +1,11 @@
 // View-level selected-quarter state (NOT persisted). The Capacity grid and the
 // Cockpit gap heatmap read this so the user can switch which quarter they view.
-// Available quarters follow the estimate horizon (orderedQuarters(estimateMonths)).
+// Available quarters span the full planning horizon (PLANNING_YEARS) regardless
+// of where estimates are booked — capacity can be staffed ahead of demand, and
+// the cockpit can review any quarter of 2026–2028.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { orderedQuarters } from '../engine/index';
-import { useData } from './hooks';
+import { allPlanningQuarters } from '../domain/period';
 
 interface QuarterContext {
   selectedQuarter: string;
@@ -14,12 +15,15 @@ interface QuarterContext {
 
 const Ctx = createContext<QuarterContext | null>(null);
 
-export function SelectedQuarterProvider({ children }: { children: ReactNode }) {
-  const estimateMonths = useData().estimateMonths;
-  const availableQuarters = useMemo(() => orderedQuarters(estimateMonths), [estimateMonths]);
-  const [selectedQuarter, setSelectedQuarter] = useState(() => availableQuarters[0] ?? 'Q3.26');
+const DEFAULT_QUARTER = 'Q3.26';
 
-  // Keep the selection valid if the horizon shrinks (e.g. a Q4 month removed).
+export function SelectedQuarterProvider({ children }: { children: ReactNode }) {
+  const availableQuarters = useMemo(() => allPlanningQuarters(), []);
+  const [selectedQuarter, setSelectedQuarter] = useState(() =>
+    availableQuarters.includes(DEFAULT_QUARTER) ? DEFAULT_QUARTER : (availableQuarters[0] ?? DEFAULT_QUARTER),
+  );
+
+  // Defensive: keep the selection valid if the planning horizon ever changes.
   useEffect(() => {
     if (availableQuarters.length > 0 && !availableQuarters.includes(selectedQuarter)) {
       setSelectedQuarter(availableQuarters[0]);

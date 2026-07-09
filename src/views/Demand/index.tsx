@@ -2,9 +2,7 @@
 // demand-by-skill rollup. Owns: this file, ProjectCard, ProjectAttributeBar,
 // ProjectEstimateGrid, DemandRollup, demand.css.
 
-import { useCallback, useMemo, useState } from 'react';
-import type { MonthKey } from '../../domain/types';
-import { monthLabel, orderedQuarters, quarterKeyOf } from '../../engine/index';
+import { useCallback, useEffect, useState } from 'react';
 import { useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
 import { Button, EmptyState } from '../../components/ui';
@@ -12,93 +10,12 @@ import { ProjectCard } from './ProjectCard';
 import { DemandRollup } from './DemandRollup';
 import './demand.css';
 
-/** Groups the estimate horizon's months by calendar quarter, chronological. */
-function useHorizonByQuarter(months: MonthKey[]) {
-  return useMemo(
-    () =>
-      orderedQuarters(months).map((quarterKey) => ({
-        quarterKey,
-        months: months.filter((m) => quarterKeyOf(m) === quarterKey),
-      })),
-    [months],
-  );
-}
-
-/**
- * The estimate horizon (`estimateMonths`) is global — shared by every
- * project's grid — so it's controlled once here rather than per-card.
- * Capacity-quarter (Q3) months are load-bearing for supply/demand/gap: shown
- * as locked chips with no remove control. Months beyond Q3 can be added one
- * at a time (always the next chronological month) and removed individually.
- */
-function EstimateHorizonBar() {
-  const data = useData();
-  const addEstimateMonth = useStore((s) => s.addEstimateMonth);
-  const addEstimateQuarter = useStore((s) => s.addEstimateQuarter);
-  const removeEstimateMonth = useStore((s) => s.removeEstimateMonth);
-  const quarterGroups = useHorizonByQuarter(data.estimateMonths);
-
-  return (
-    <div className="horizon" role="group" aria-label="Estimate horizon">
-      <span className="horizon__label">Horizon</span>
-
-      <div className="horizon__quarters">
-        {quarterGroups.map(({ quarterKey, months }) => (
-          <div className="horizon__quarter" key={quarterKey}>
-            <span className="horizon__quarter-key">{quarterKey}</span>
-            <div className="horizon__chips">
-              {months.map((month) => {
-                const locked = data.period.months.includes(month);
-                return (
-                  <span
-                    key={month}
-                    className={'chip horizon__chip' + (locked ? ' horizon__chip--locked' : '')}
-                  >
-                    {monthLabel(month)}
-                    {!locked && (
-                      <button
-                        type="button"
-                        className="horizon__chip-remove"
-                        aria-label={`Remove ${monthLabel(month)} from the estimate horizon`}
-                        onClick={() => removeEstimateMonth(month)}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="horizon__actions">
-        <Button
-          variant="subtle"
-          size="sm"
-          onClick={() => addEstimateMonth()}
-          title="Extend the estimate horizon by one more month"
-        >
-          + Add month
-        </Button>
-        <Button
-          variant="subtle"
-          size="sm"
-          onClick={() => addEstimateQuarter()}
-          title="Extend the estimate horizon by the next full quarter (3 months)"
-        >
-          + Add quarter
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 export function Demand() {
   const data = useData();
   const addProject = useStore((s) => s.addProject);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+  // The just-added project to scroll into view + focus (cleared once handled).
+  const [pendingScrollId, setPendingScrollId] = useState<string | null>(null);
 
   const toggleCollapsed = useCallback((id: string) => {
     setCollapsedIds((prev) => {
@@ -118,6 +35,32 @@ export function Demand() {
   const allCollapsed = data.projects.length > 0 && collapsedIds.size >= data.projects.length;
   const allExpanded = collapsedIds.size === 0;
 
+  // Add a project, then jump to it at the bottom (new projects render last) and
+  // focus its name so it can be renamed straight away.
+  const handleAddProject = () => {
+    const project = addProject('New project');
+    setCollapsedIds((prev) => {
+      // Ensure the new card is expanded even if "Collapse all" was active.
+      if (!prev.has(project.id)) return prev;
+      const next = new Set(prev);
+      next.delete(project.id);
+      return next;
+    });
+    setPendingScrollId(project.id);
+  };
+
+  useEffect(() => {
+    if (!pendingScrollId) return;
+    const el = document.getElementById(`project-card-${pendingScrollId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const name = el.querySelector<HTMLInputElement>('.attr-bar__name');
+      name?.focus({ preventScroll: true });
+      name?.select();
+    }
+    setPendingScrollId(null);
+  }, [pendingScrollId]);
+
   return (
     <div className="demand">
       <header className="demand__header">
@@ -135,17 +78,21 @@ export function Demand() {
             <Button variant="subtle" size="sm" onClick={expandAll} disabled={allExpanded}>
               Expand all
             </Button>
-            <Button onClick={() => addProject('New project')}>Add project</Button>
+            <Button onClick={handleAddProject}>Add project</Button>
           </div>
         </div>
-        <EstimateHorizonBar />
       </header>
+
+      <p className="demand__hint">
+        Each project sets its own month horizon — extend or trim its columns from the project’s own
+        controls, and price each spanned quarter to a Work Order below.
+      </p>
 
       {data.projects.length === 0 ? (
         <EmptyState
           title="No projects yet"
           hint="Add a project to start building T4 role estimates."
-          action={<Button onClick={() => addProject('New project')}>Add project</Button>}
+          action={<Button onClick={handleAddProject}>Add project</Button>}
         />
       ) : (
         <div className="demand__projects">

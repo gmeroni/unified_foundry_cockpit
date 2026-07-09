@@ -23,19 +23,6 @@
   max-width: 80ch;
 }
 
-.contract-view__body {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-  gap: var(--sp-5);
-  align-items: start;
-}
-
-@media (max-width: 960px) {
-  .contract-view__body {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* ---- Summary tiles ------------------------------------------------------ */
 
 .contract-tiles {
@@ -108,9 +95,7 @@
 }
 
 /* ---- Per-quarter contract breakdown ----------------------------------------
- * Each quarter gets its own 420-MD baseline pool AND its own contracted vs
- * pipeline split, so both are broken out here per quarter rather than
- * collapsing into the single top-level hero tiles above.
+ * Contracted vs pipeline for each quarter (no baseline detail here).
  */
 .contract-quarters {
   display: flex;
@@ -173,6 +158,11 @@
   color: var(--c-warn);
 }
 
+.contract-quarters__metric-note {
+  font-size: var(--fs-xs);
+  color: var(--c-deficit);
+}
+
 /* ---- SOW table ------------------------------------------------------------ */
 
 .sow-table {
@@ -180,6 +170,11 @@
   flex-direction: column;
   gap: var(--sp-3);
   min-width: 0;
+  padding: var(--sp-5);
+}
+
+.sow-table__title {
+  margin: 0;
 }
 
 .sow-code-cell {
@@ -239,14 +234,76 @@
   padding: var(--sp-5);
 }
 
+.funding-breakdown__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
 .funding-breakdown__title {
   margin: 0;
 }
 
 .funding-breakdown__caption {
-  margin: calc(var(--sp-1) * -1) 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--c-text-faint);
   font-size: var(--fs-xs);
+  max-width: 52ch;
+}
+
+.funding-breakdown__scroll {
+  overflow-x: auto;
+}
+
+/* ---- Funding: per-quarter table (when "Split by quarter" is on) ---------- */
+.funding-qtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.funding-qtable th,
+.funding-qtable td {
+  padding: var(--sp-2) var(--sp-3);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.funding-qtable thead th {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-faint);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.funding-qtable thead th:first-child {
+  text-align: left;
+}
+
+.funding-qrow {
+  position: relative;
+}
+
+.funding-qrow:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.funding-qrow__source {
+  text-align: left;
+  font-weight: 500;
+}
+
+.funding-qrow__total {
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.funding-qrow + .funding-qrow .funding-qrow__source,
+.funding-qtable tbody td {
+  border-top: 1px solid var(--c-border);
 }
 
 .funding-breakdown__list {
@@ -256,6 +313,7 @@
 }
 
 .funding-row {
+  position: relative;
   display: grid;
   grid-template-columns: auto 1fr auto;
   grid-template-areas:
@@ -264,6 +322,73 @@
   column-gap: var(--sp-2);
   row-gap: var(--sp-1);
   align-items: center;
+}
+
+.funding-row:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+
+/* ---- Funding hover/focus detail popover --------------------------------- */
+.funding-detail {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  left: 0;
+  right: 0;
+  z-index: 10;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  box-shadow: var(--sh-2);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.funding-row:hover .funding-detail,
+.funding-row:focus-within .funding-detail,
+.funding-qrow:hover .funding-detail,
+.funding-qrow:focus-within .funding-detail {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.funding-detail__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.funding-detail__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  font-size: var(--fs-sm);
+}
+
+.funding-detail__name {
+  color: var(--c-text);
+}
+
+.funding-detail__amount {
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.funding-detail__empty {
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .funding-detail {
+    transition: none;
+  }
 }
 
 .funding-row__chip {
@@ -382,31 +507,127 @@
   max-width: 90ch;
 }
 
-.pipeline-panel__quarters {
+/* Gross / descoped / net summary tiles. */
+.pipeline-panel__totals {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
 }
 
-.pipeline-panel__quarter-row {
+.pipeline-total {
   display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-3);
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--c-border);
   border-radius: var(--r-sm);
   background: var(--c-surface-2);
+  min-width: 140px;
 }
 
-.pipeline-panel__quarter-key {
-  font-size: var(--fs-sm);
+.pipeline-total--net {
+  border-color: color-mix(in srgb, var(--c-warn) 45%, var(--c-border));
+}
+
+.pipeline-total__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.pipeline-total__value {
+  font-size: var(--fs-xl);
   font-weight: 700;
   color: var(--c-text);
 }
 
-.pipeline-panel__quarter-value {
-  font-weight: 600;
+.pipeline-total--net .pipeline-total__value {
   color: var(--c-warn);
+}
+
+.pipeline-total__value--neg {
+  color: var(--c-deficit);
+}
+
+/* Quarter picker + the selected quarter's net-pipeline readout. Keeps the panel
+   flat regardless of how many quarters the horizon spans. */
+.pipeline-panel__quarterbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.pipeline-panel__quartertotal {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.pipeline-panel__quartertotal-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.pipeline-panel__quartertotal-value {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--c-warn);
+}
+
+/* Descoped negatives — removed opportunity, listed as explicit minus lines. */
+.pipeline-descoped {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--c-border);
+}
+
+.pipeline-descoped__title {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.pipeline-descoped__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.pipeline-descoped__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.pipeline-descoped__name {
+  color: var(--c-text-muted);
+}
+
+.pipeline-descoped__quarter {
+  font-size: 10px;
+  padding: 1px var(--sp-2);
+  color: var(--c-text-faint);
+}
+
+.pipeline-descoped__amount {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--c-deficit);
+}
+
+.pipeline-panel__quarter-note {
+  font-size: var(--fs-xs);
+  color: var(--c-deficit);
 }
 
 .pipeline-alloc {

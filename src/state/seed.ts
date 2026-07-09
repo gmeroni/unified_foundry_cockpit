@@ -231,6 +231,8 @@ export function seedState(): AppState {
       name: p.name,
       order,
       fundingSource: p.fundingSource,
+      fundingSplit: null,
+      estimateMonths: [...months],
       woByQuarter: { ...p.woByQuarter },
       descoped: p.descoped,
       clientEstimate: null,

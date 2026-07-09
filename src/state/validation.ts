@@ -101,6 +101,28 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
       if (!FUNDING_SOURCES.includes(p.fundingSource as FundingSource)) {
         errors.push(`projects[${i}].fundingSource is invalid: ${String(p.fundingSource)}`);
       }
+      if (
+        !Array.isArray(p.estimateMonths) ||
+        p.estimateMonths.length === 0 ||
+        !p.estimateMonths.every((m: unknown) => typeof m === 'string')
+      ) {
+        errors.push(`projects[${i}].estimateMonths must be a non-empty string array`);
+      }
+      if (p.fundingSplit !== null) {
+        if (!isRecord(p.fundingSplit)) {
+          errors.push(`projects[${i}].fundingSplit must be null or an object`);
+        } else {
+          if (!FUNDING_SOURCES.includes(p.fundingSplit.secondarySource as FundingSource)) {
+            errors.push(
+              `projects[${i}].fundingSplit.secondarySource is invalid: ${String(p.fundingSplit.secondarySource)}`,
+            );
+          }
+          const pct = p.fundingSplit.secondaryPct;
+          if (typeof pct !== 'number' || !Number.isFinite(pct) || pct < 0 || pct > 100) {
+            errors.push(`projects[${i}].fundingSplit.secondaryPct must be a number in [0, 100]`);
+          }
+        }
+      }
       if (p.clientEstimate !== null && !validateMoney(p.clientEstimate)) {
         errors.push(`projects[${i}].clientEstimate must be null or a finite number >= 0`);
       }

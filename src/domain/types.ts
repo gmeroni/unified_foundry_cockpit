@@ -10,6 +10,18 @@ export type Area = string; // 'Governance' | 'Execution' (open for growth; see p
 
 export type FundingSource = 'EOS Core' | 'EOS Growth' | 'EOS Value' | 'D&A';
 
+/**
+ * Advanced (opt-in) dual-funding split. When present on a project, its cost is
+ * divided between the project's primary `fundingSource` and this `secondarySource`:
+ * the secondary takes `secondaryPct` % of the cost, the primary the remainder.
+ * `secondaryPct` is a manual input in [0, 100]. `secondarySource` must differ
+ * from the primary. Absent (null) => the whole cost sits on the primary source.
+ */
+export interface FundingSplit {
+  secondarySource: FundingSource;
+  secondaryPct: number; // 0..100 — share of cost attributed to secondarySource
+}
+
 /** The quarter horizon held in state. `months` is exactly 3, chronological. */
 export interface Period {
   label: string; // 'Q3.26'
@@ -42,7 +54,19 @@ export interface Project {
   id: ID;
   name: string;
   order: number;
-  fundingSource: FundingSource;
+  fundingSource: FundingSource; // primary funding source
+  /**
+   * Advanced dual-funding split, opt-in per project. null => single-source
+   * (whole cost on `fundingSource`). See FundingSplit.
+   */
+  fundingSplit: FundingSplit | null;
+  /**
+   * This project's own estimate horizon — the months its T4 grid shows and the
+   * quarters its per-quarter WO assignment spans. Chronological, non-empty.
+   * Independent per project (one project may run Jul–Dec while another runs
+   * only Jul–Sep). The global roll-ups use the union across all projects.
+   */
+  estimateMonths: MonthKey[];
   /**
    * Per-calendar-quarter Work Order assignment: quarterKey ('Q3.26') -> sowCode.
    * A quarter PRESENT in the map is CONTRACTED to that WO for that quarter;
@@ -98,11 +122,13 @@ export interface BusinessDayOverride {
 }
 
 export interface AppState {
-  schemaVersion: number; // current = 4
+  schemaVersion: number; // current = 5
   period: Period; // capacity quarter (weeks + supply/demand/gap) — stays Q3
-  /** Months shown in the project-estimate grids; may span beyond `period`
-   * (e.g. Q4) so estimates + contract value can be split by calendar quarter.
-   * Always a superset of `period.months`, chronological. */
+  /** Global estimate horizon: the union of every project's own `estimateMonths`
+   * (floored to `period.months` when there are no projects). Chronological,
+   * de-duplicated. Auto-maintained by the store — the per-project horizons are
+   * the source of truth; this cache drives the cross-project roll-ups
+   * (demand-by-skill, contract/pipeline tables, business-day overrides). */
   estimateMonths: MonthKey[];
   skillProfiles: SkillProfile[];
   resources: Resource[];

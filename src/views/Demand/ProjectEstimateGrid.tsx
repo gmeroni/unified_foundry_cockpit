@@ -5,14 +5,15 @@
 
 import { useEffect, useMemo, useState, type FocusEvent } from 'react';
 import type { EstimateRow, Project } from '../../domain/types';
-import { monthLabel, orderedQuarters, quarterKeyOf } from '../../engine/index';
+import { businessDaysInMonth, monthLabel, orderedQuarters, quarterKeyOf } from '../../engine/index';
 import { formatFte, formatMoney } from '../../lib/format';
 import { DataGrid, type DataGridColumn, type DataGridFooterCell } from '../../components/DataGrid';
 import { FteCell } from '../../components/cells/FteCell';
 import { Button, Select } from '../../components/ui';
-import { useData, useOrderedSkills } from '../../state/hooks';
+import { useCost, useData, useOrderedSkills } from '../../state/hooks';
 import { useStore } from '../../state/store';
 import { ROLE_LABELS, ROLE_SKILL } from '../../state/seed';
+import { ProjectHorizonBar } from './ProjectHorizonBar';
 
 export interface ProjectEstimateGridProps {
   project: Project;
@@ -51,6 +52,7 @@ function RoleLabelInput({
 
 export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
   const data = useData();
+  const cost = useCost();
   const skills = useOrderedSkills();
   const updateEstimateRow = useStore((s) => s.updateEstimateRow);
   const removeEstimateRow = useStore((s) => s.removeEstimateRow);
@@ -58,9 +60,12 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
   const addEstimateRow = useStore((s) => s.addEstimateRow);
   const setRowRateOverride = useStore((s) => s.setRowRateOverride);
 
-  // The month columns are driven by the GLOBAL estimate horizon (may span
-  // beyond Q3 into Q4+), not the capacity quarter (`data.period.months`).
-  const estimateMonths = data.estimateMonths;
+  // The month columns are driven by THIS project's own estimate horizon (each
+  // project spans its own months), not the global union or the capacity quarter.
+  const estimateMonths = useMemo(
+    () => [...project.estimateMonths].sort(),
+    [project.estimateMonths],
+  );
 
   const rows = useMemo(
     () =>
@@ -107,6 +112,39 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
     return skill?.premiumFlex ? data.rateConfig.flexPremiumRate : data.rateConfig.flexSimpleRate;
   };
 
+  // The project's whole-project tier per quarter (from useCost). An auto row
+  // bills entirely at the €833 baseline when its project is baseline-tier that
+  // quarter, else at its flex rate — no blend.
+  const tierByQuarter = cost.projectTierByQuarter.get(project.id);
+
+  const autoRateForCell = (row: EstimateRow, month: string): number => {
+    const tier = tierByQuarter?.get(quarterKeyOf(month)) ?? 'flex';
+    return tier === 'baseline' ? data.rateConfig.baselineRate : flexRateFor(row.skillProfileId);
+  };
+
+  /**
+   * What an AUTO row bills. Most rows sit in a single quarter/tier, so this is a
+   * single rate (€833 baseline or its flex rate); a row spanning quarters with
+   * different tiers gets an MD-weighted blend (flagged with ≈). Returns null when
+   * the row has no priced cells yet.
+   */
+  const effectiveAutoRate = (row: EstimateRow): { rate: number; blended: boolean } | null => {
+    let totalMD = 0;
+    let totalCost = 0;
+    const seen = new Set<number>();
+    for (const month of estimateMonths) {
+      const fte = estimateByKey.get(`${row.id}|${month}`) ?? 0;
+      if (fte <= 0) continue;
+      const md = fte * businessDaysInMonth(month, data.businessDayOverrides);
+      const rate = autoRateForCell(row, month);
+      seen.add(rate);
+      totalCost += md * rate;
+      totalMD += md;
+    }
+    if (totalMD <= 0) return null;
+    return { rate: totalCost / totalMD, blended: seen.size > 1 };
+  };
+
   const rateOptions = useMemo(
     () => [
       { value: '', label: 'Auto' },
@@ -120,7 +158,11 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
     [data.rateConfig],
   );
 
-  const autoRateTitle = `Auto flex rate. The first ${data.rateConfig.baselineThresholdMD} MD/quarter of contracted effort bill at the €${data.rateConfig.baselineRate} baseline instead.`;
+  const autoRateTitle =
+    `Auto — pooled tiered rate. The first ${data.rateConfig.baselineThresholdMD} MD/quarter of ALL auto effort ` +
+    `bill at the €${data.rateConfig.baselineRate} baseline; the rest at flex (€${data.rateConfig.flexSimpleRate} ` +
+    `simple / €${data.rateConfig.flexPremiumRate} premium). The hint shows the resulting blended €/day, not a flat rate. ` +
+    `Set a flat rate below to bill outside the pool.`;
   const overrideRateTitle = 'Flat €/day override — bills outside the baseline pool, no baseline discount.';
 
   const monthColumns: DataGridColumn<EstimateRow>[] = estimateMonths.map((month) => ({
@@ -184,6 +226,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
       className: 'dg-col--summary',
       render: (row) => {
         const overridden = row.rateOverride != null;
+        const effective = overridden ? null : effectiveAutoRate(row);
         return (
           <div
             className={'estimate-rate-cell' + (overridden ? ' estimate-rate-cell--override' : '')}
@@ -196,11 +239,19 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
               options={rateOptions}
               ariaLabel={`Rate override — ${row.roleLabel}`}
             />
-            {!overridden && (
-              <span className="num estimate-rate-cell__hint">
-                auto {formatMoney(flexRateFor(row.skillProfileId))}
-              </span>
-            )}
+            {!overridden &&
+              (effective == null ? (
+                // No priced cells yet — show the flex floor as the starting point.
+                <span className="num estimate-rate-cell__hint">
+                  flex {formatMoney(flexRateFor(row.skillProfileId))}
+                </span>
+              ) : (
+                // The whole-project rate the engine applies (baseline €833 or flex).
+                <span className="num estimate-rate-cell__hint">
+                  auto {effective.blended ? '≈' : ''}
+                  {formatMoney(effective.rate)}
+                </span>
+              ))}
           </div>
         );
       },
@@ -261,6 +312,8 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
 
   return (
     <div className="estimate-grid">
+      <ProjectHorizonBar project={project} />
+
       <DataGrid columns={columns} groups={groups} footer={footer} rows={rows} rowKey={(row) => row.id} />
 
       <div className="estimate-grid__add">

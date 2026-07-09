@@ -20,9 +20,9 @@ describe('migrate', () => {
     expect(typeof result.data!.meta.updatedAt).toBe('string');
   });
 
-  it('rejects a future schemaVersion (5)', () => {
+  it('rejects a future schemaVersion (6)', () => {
     const raw = rawSeed();
-    raw.schemaVersion = 5;
+    raw.schemaVersion = 6;
 
     const result = migrate(raw);
 
@@ -44,6 +44,8 @@ describe('migrate', () => {
       delete legacy.clientEstimate;
       delete legacy.woByQuarter;
       delete legacy.descoped;
+      delete legacy.estimateMonths; // v5 field
+      delete legacy.fundingSplit; // v5 field
       if (i === 0) {
         legacy.priced = true;
         legacy.status = 'In Progress'; // => 'Priced'
@@ -69,7 +71,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(4);
+    expect(result.data!.schemaVersion).toBe(5);
     expect(result.data!.estimateMonths).toEqual(result.data!.period.months);
 
     const projects = result.data!.projects;
@@ -92,6 +94,32 @@ describe('migrate', () => {
     }
     // Every estimate row got rateOverride backfilled to null.
     expect(result.data!.estimateRows.every((r) => r.rateOverride === null)).toBe(true);
+    // v5 backfill: per-project horizon = the (Q3) global horizon, split = null.
+    for (const p of projects) {
+      expect(p.estimateMonths).toEqual(result.data!.period.months);
+      expect(p.fundingSplit).toBeNull();
+    }
+  });
+
+  it('migrates a v4 object (no per-project estimateMonths/fundingSplit) to v5', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 4;
+    raw.projects = (raw.projects as Array<Record<string, unknown>>).map((p) => {
+      const legacy = { ...p };
+      delete legacy.estimateMonths;
+      delete legacy.fundingSplit;
+      return legacy;
+    });
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(5);
+    for (const p of result.data!.projects) {
+      // Backfilled from the global horizon at migration time.
+      expect(p.estimateMonths).toEqual(result.data!.estimateMonths);
+      expect(p.fundingSplit).toBeNull();
+    }
   });
 
   it('rejects a missing schemaVersion', () => {

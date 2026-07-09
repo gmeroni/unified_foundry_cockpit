@@ -1,0 +1,54 @@
+/* QuarterSelect — prev/next steppers + a year-grouped dropdown. The menu reuses
+ * the shared .ui-select chrome (chevron, focus ring); only weight + sizing are
+ * tuned here so it reads as the header's primary control. */
+
+.quarter-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.quarter-select__step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 32px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.quarter-select__step:hover:not(:disabled) {
+  border-color: var(--c-border-strong);
+  color: var(--c-text);
+}
+
+.quarter-select__step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.quarter-select__step:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+.quarter-select__menu {
+  min-width: 92px;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quarter-select__step {
+    transition: none;
+  }
+}

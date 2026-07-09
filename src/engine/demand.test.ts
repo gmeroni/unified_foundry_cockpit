@@ -31,8 +31,8 @@ describe('demandBySkillMonth', () => {
   it('sums estimate cells by skill x month; includes pipeline, excludes descoped', () => {
     const state = baseState({
       projects: [
-        { id: 'p1', name: 'pipeline', order: 0, fundingSource: 'D&A', woByQuarter: {}, descoped: false, clientEstimate: null },
-        { id: 'p2', name: 'descoped', order: 1, fundingSource: 'D&A', woByQuarter: {}, descoped: true, clientEstimate: null },
+        { id: 'p1', name: 'pipeline', order: 0, fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null },
+        { id: 'p2', name: 'descoped', order: 1, fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: true, clientEstimate: null },
       ],
       estimateRows: [
         { id: 'row1', projectId: 'p1', roleLabel: 'x', skillProfileId: 'A', order: 0, rateOverride: null },
@@ -51,7 +51,7 @@ describe('demandBySkillMonth', () => {
   it('honours a passed month list (Q4 months with no cells => zero)', () => {
     const state = baseState({
       projects: [
-        { id: 'p1', name: 'pipeline', order: 0, fundingSource: 'D&A', woByQuarter: {}, descoped: false, clientEstimate: null },
+        { id: 'p1', name: 'pipeline', order: 0, fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null },
       ],
       estimateRows: [
         { id: 'row1', projectId: 'p1', roleLabel: 'x', skillProfileId: 'A', order: 0, rateOverride: null },

@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { AppState } from '../domain/types';
+import type { AppState, EstimateRow, Project } from '../domain/types';
 import { cellMD, computeCost } from './cost';
 
-// Fixture from the spec: baselineThresholdMD 10, baselineRate 100, flexSimple 50,
-// flexPremium 200; July forced to 20 business days. One project CONTRACTED to WO06
-// in Q3.26 with two role rows: skill A (non-premium) 1.0 FTE => 20 MD; skill B
-// (premium) 0.5 FTE => 10 MD. Both rows are auto (rateOverride null).
+// Fixture rates: baselineThresholdMD 10, baselineRate 100, flexSimple 50,
+// flexPremium 200; July forced to 20 business days. Skill A = simple, B = premium.
 function costState(partial: Partial<AppState> = {}): AppState {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     period: { label: 'Q3.26', months: ['2026-07'] },
     estimateMonths: ['2026-07'],
     skillProfiles: [
@@ -17,16 +15,11 @@ function costState(partial: Partial<AppState> = {}): AppState {
     ],
     resources: [],
     allocations: [],
-    projects: [
-      { id: 'p1', name: 'contracted', order: 0, fundingSource: 'D&A', woByQuarter: { 'Q3.26': 'WO06' }, descoped: false, clientEstimate: null },
-    ],
-    estimateRows: [
-      { id: 'rowA', projectId: 'p1', roleLabel: 'A', skillProfileId: 'A', order: 0, rateOverride: null },
-      { id: 'rowB', projectId: 'p1', roleLabel: 'B', skillProfileId: 'B', order: 1, rateOverride: null },
-    ],
+    projects: [proj('p1', 'WO06')],
+    estimateRows: [rowAuto('rowA', 'p1', 'A'), rowAuto('rowB', 'p1', 'B')],
     estimates: [
-      { rowId: 'rowA', monthKey: '2026-07', fte: 1 },
-      { rowId: 'rowB', monthKey: '2026-07', fte: 0.5 },
+      { rowId: 'rowA', monthKey: '2026-07', fte: 1 }, // 20 MD simple
+      { rowId: 'rowB', monthKey: '2026-07', fte: 0.5 }, // 10 MD premium
     ],
     sows: [{ code: 'WO06', order: 0 }],
     rateConfig: {
@@ -42,227 +35,237 @@ function costState(partial: Partial<AppState> = {}): AppState {
   };
 }
 
+/** A project contracted to `wo` in Q3 (or pipeline when wo is null). */
+function proj(id: string, wo: string | null, order = 0): Project {
+  return {
+    id,
+    name: id,
+    order,
+    fundingSource: 'D&A',
+    fundingSplit: null,
+    estimateMonths: ['2026-07'],
+    woByQuarter: wo ? { 'Q3.26': wo } : {},
+    descoped: false,
+    clientEstimate: null,
+  };
+}
+
+/** An auto (no rate override) estimate row. */
+function rowAuto(id: string, projectId: string, skillId: string, order = 0): EstimateRow {
+  return { id, projectId, roleLabel: skillId, skillProfileId: skillId, order, rateOverride: null };
+}
+
 describe('cellMD', () => {
   it('is fte x business days (override-aware)', () => {
     expect(cellMD(1, '2026-07', [{ monthKey: '2026-07', businessDays: 20 }])).toBe(20);
   });
 });
 
-describe('computeCost (spec fixture — contracted auto pool)', () => {
-  const result = computeCost(costState());
-
-  it('one quarter (Q3.26) with pooledMD = 30 and f = 1/3', () => {
-    expect(result.quarters).toHaveLength(1);
-    expect(result.quarters[0].quarterKey).toBe('Q3.26');
-    expect(result.quarters[0].pooledMD).toBeCloseTo(30, 10);
-    expect(result.quarters[0].baselineFraction).toBeCloseTo(1 / 3, 10);
-    expect(result.quarters[0].contractedValue).toBeCloseTo(3000, 6);
-    expect(result.quarters[0].pipelineValue).toBe(0);
+describe('computeCost — whole-project tiers (NO averaging)', () => {
+  it('a project within the budget bills entirely at baseline', () => {
+    // 0.5 FTE simple in July = 10 MD == threshold => fits => baseline.
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        estimateRows: [rowAuto('rowA', 'p1', 'A')],
+        estimates: [{ rowId: 'rowA', monthKey: '2026-07', fte: 0.5 }],
+      }),
+    );
+    expect(r.quarters[0].pooledMD).toBeCloseTo(10, 10);
+    expect(r.projectTierByQuarter.get('p1')?.get('Q3.26')).toBe('baseline');
+    expect(r.projectCost.get('p1')).toBeCloseTo(1000, 6); // 10 MD × 100
+    expect(r.baselineValue).toBeCloseTo(1000, 6);
+    expect(r.flexValue).toBe(0);
   });
 
-  it('project cost = 3000, projectMD = 30', () => {
-    expect(result.projectCost.get('p1')).toBeCloseTo(3000, 6);
-    expect(result.projectMD.get('p1')).toBeCloseTo(30, 10);
+  it('a project OVER the budget bills entirely at flex — never split at the threshold', () => {
+    // 1.0 FTE simple July = 20 MD > 10 => whole project flex.
+    // Crucially NOT 10 MD @100 + 10 MD @50; it is 20 MD @50.
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        estimateRows: [rowAuto('rowA', 'p1', 'A')],
+        estimates: [{ rowId: 'rowA', monthKey: '2026-07', fte: 1 }],
+      }),
+    );
+    expect(r.projectTierByQuarter.get('p1')?.get('Q3.26')).toBe('flex');
+    expect(r.projectCost.get('p1')).toBeCloseTo(1000, 6); // 20 × 50, not 1000+? no blend
+    expect(r.baselineValue).toBe(0);
+    expect(r.flexValue).toBeCloseTo(1000, 6);
   });
 
-  it('baselineValue = 1000, flexValue = 2000', () => {
-    expect(result.baselineValue).toBeCloseTo(1000, 6);
-    expect(result.flexValue).toBeCloseTo(2000, 6);
-  });
-
-  it('contractedValue = 3000 (single SOW), pipelineValue = 0', () => {
-    expect(result.contractedValue).toBeCloseTo(3000, 6);
-    expect(result.totalContractValue).toBeCloseTo(3000, 6);
-    expect(result.pipelineValue).toBe(0);
-    expect(result.sowComputed.get('WO06')).toBeCloseTo(3000, 6);
-    expect(result.sowEffective).toHaveLength(1);
-    expect(result.sowEffective[0]).toMatchObject({ code: 'WO06', override: null });
-    expect(result.sowEffective[0].effective).toBeCloseTo(3000, 6);
+  it('a flex project bills premium rows at the premium flex rate', () => {
+    // Default fixture: p1 = simple 1.0 (20 MD) + premium 0.5 (10 MD) = 30 MD > 10 => flex.
+    const r = computeCost(costState());
+    expect(r.projectTierByQuarter.get('p1')?.get('Q3.26')).toBe('flex');
+    // A: 20 × 50 = 1000 ; B: 10 × 200 = 2000
+    expect(r.projectCost.get('p1')).toBeCloseTo(3000, 6);
+    expect(r.baselineValue).toBe(0);
+    expect(r.flexValue).toBeCloseTo(3000, 6);
   });
 });
 
-describe('computeCost — pipeline projects (pooled the same way, attributed to pipeline)', () => {
-  it('a pipeline project (no WO) shares the baseline pool; its cost lands in pipelineValue', () => {
-    const state = costState({
-      projects: [
-        { id: 'p1', name: 'pipeline', order: 0, fundingSource: 'D&A', woByQuarter: {}, descoped: false, clientEstimate: null },
-      ],
-    });
-    const result = computeCost(state);
+describe('computeCost — ordered budget fill with hard cutoff', () => {
+  // Four projects in list order; per-project auto MD 6, 3, 5, 1; threshold 10.
+  const state = costState({
+    skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+    projects: [proj('p1', 'WO06', 0), proj('p2', 'WO06', 1), proj('p3', 'WO06', 2), proj('p4', 'WO06', 3)],
+    estimateRows: [
+      rowAuto('r1', 'p1', 'A'),
+      rowAuto('r2', 'p2', 'A'),
+      rowAuto('r3', 'p3', 'A'),
+      rowAuto('r4', 'p4', 'A'),
+    ],
+    estimates: [
+      { rowId: 'r1', monthKey: '2026-07', fte: 0.3 }, // 6 MD
+      { rowId: 'r2', monthKey: '2026-07', fte: 0.15 }, // 3 MD
+      { rowId: 'r3', monthKey: '2026-07', fte: 0.25 }, // 5 MD
+      { rowId: 'r4', monthKey: '2026-07', fte: 0.05 }, // 1 MD
+    ],
+  });
+  const r = computeCost(state);
 
-    // Pipeline cells STILL enter the pool (costing is uniform): pool = 30 MD, f = 1/3.
-    expect(result.quarters[0].pooledMD).toBeCloseTo(30, 10);
-    expect(result.quarters[0].baselineFraction).toBeCloseTo(1 / 3, 10);
-    expect(result.contractedValue).toBe(0); // nothing has a WO
-    expect(result.totalContractValue).toBe(0);
-    expect(result.sowComputed.get('WO06')).toBeUndefined();
-
-    // Same math as the contracted fixture (baseline 1000 + flex 2000 = 3000), just
-    // attributed to pipeline instead of a WO.
-    expect(result.pipelineValue).toBeCloseTo(3000, 6);
-    expect(result.quarters[0].pipelineValue).toBeCloseTo(3000, 6);
-    expect(result.baselineValue).toBeCloseTo(1000, 6);
-    expect(result.flexValue).toBeCloseTo(2000, 6);
-    expect(result.projectCost.get('p1')).toBeCloseTo(3000, 6);
-    expect(result.projectMD.get('p1')).toBeCloseTo(30, 10);
+  it('fills baseline in project order until the budget is crossed', () => {
+    const t = r.projectTierByQuarter;
+    expect(t.get('p1')?.get('Q3.26')).toBe('baseline'); // cum 6
+    expect(t.get('p2')?.get('Q3.26')).toBe('baseline'); // cum 9
+    expect(t.get('p3')?.get('Q3.26')).toBe('flex'); // 9 + 5 = 14 > 10 => flex
+    // Hard cutoff: p4 (1 MD) WOULD fit the leftover budget, but stays flex.
+    expect(t.get('p4')?.get('Q3.26')).toBe('flex');
   });
 
+  it('prices each whole project at its tier', () => {
+    expect(r.projectCost.get('p1')).toBeCloseTo(600, 6); // 6 × 100
+    expect(r.projectCost.get('p2')).toBeCloseTo(300, 6); // 3 × 100
+    expect(r.projectCost.get('p3')).toBeCloseTo(250, 6); // 5 × 50
+    expect(r.projectCost.get('p4')).toBeCloseTo(50, 6); // 1 × 50
+    expect(r.baselineValue).toBeCloseTo(900, 6);
+    expect(r.flexValue).toBeCloseTo(300, 6);
+    expect(r.quarters[0].baselineMD).toBeCloseTo(9, 10);
+    expect(r.quarters[0].pooledMD).toBeCloseTo(15, 10);
+  });
+});
+
+describe('computeCost — per-quarter budget, tier decided per quarter', () => {
+  // One project, heavy in Q3 (20 MD > 10 => flex) and light in Q4 (5 MD <= 10 => baseline).
+  const state = costState({
+    skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+    estimateMonths: ['2026-07', '2026-10'],
+    estimateRows: [rowAuto('r1', 'p1', 'A')],
+    estimates: [
+      { rowId: 'r1', monthKey: '2026-07', fte: 1 }, // Q3: 20 MD
+      { rowId: 'r1', monthKey: '2026-10', fte: 0.5 }, // Q4: 5 MD
+    ],
+    businessDayOverrides: [
+      { monthKey: '2026-07', businessDays: 20 },
+      { monthKey: '2026-10', businessDays: 10 },
+    ],
+  });
+  const r = computeCost(state);
+
+  it('the same project is flex in the heavy quarter, baseline in the light one', () => {
+    expect(r.projectTierByQuarter.get('p1')?.get('Q3.26')).toBe('flex');
+    expect(r.projectTierByQuarter.get('p1')?.get('Q4.26')).toBe('baseline');
+  });
+
+  it('costs per quarter follow that quarter’s tier', () => {
+    expect(r.projectCostByQuarter.get('p1')?.get('Q3.26')).toBeCloseTo(1000, 6); // 20 × 50 flex
+    expect(r.projectCostByQuarter.get('p1')?.get('Q4.26')).toBeCloseTo(500, 6); // 5 × 100 baseline
+  });
+});
+
+describe('computeCost — rate override bills flat, outside the budget', () => {
+  // p1 (first) is an override-only project; p2 is auto. p1 must NOT consume the budget.
+  const state = costState({
+    skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+    projects: [proj('p1', 'WO06', 0), proj('p2', 'WO06', 1)],
+    estimateRows: [
+      { id: 'r1', projectId: 'p1', roleLabel: 'A', skillProfileId: 'A', order: 0, rateOverride: 80 },
+      rowAuto('r2', 'p2', 'A'),
+    ],
+    estimates: [
+      { rowId: 'r1', monthKey: '2026-07', fte: 1 }, // 20 MD override @80
+      { rowId: 'r2', monthKey: '2026-07', fte: 0.3 }, // 6 MD auto
+    ],
+  });
+  const r = computeCost(state);
+
+  it('override bills flat; it neither counts toward nor blocks the baseline budget', () => {
+    expect(r.projectCost.get('p1')).toBeCloseTo(1600, 6); // 20 × 80 flat
+    // p2's 6 auto MD still fits the full budget (p1's override didn't consume it).
+    expect(r.projectTierByQuarter.get('p2')?.get('Q3.26')).toBe('baseline');
+    expect(r.projectCost.get('p2')).toBeCloseTo(600, 6); // 6 × 100
+  });
+});
+
+describe('computeCost — descoped + SOW override', () => {
   it('a descoped project is excluded from cost entirely (projectMD still counts)', () => {
-    const state = costState({
-      projects: [
-        { id: 'p1', name: 'descoped', order: 0, fundingSource: 'D&A', woByQuarter: { 'Q3.26': 'WO06' }, descoped: true, clientEstimate: null },
-      ],
-    });
-    const result = computeCost(state);
-
-    expect(result.contractedValue).toBe(0);
-    expect(result.pipelineValue).toBe(0);
-    expect(result.sowComputed.get('WO06')).toBeUndefined();
-    expect(result.projectCost.get('p1')).toBe(0);
-    expect(result.projectMD.get('p1')).toBeCloseTo(30, 10); // still counts for display
-  });
-});
-
-describe('computeCost — rate override bills flat + is excluded from the pool', () => {
-  // Two projects, each one non-premium 1.0-FTE cell = 20 MD, both contracted to
-  // WO06 in Q3. baselineThreshold 10.
-  const twoProjectState = (overrideB: number | null): AppState =>
-    costState({
-      skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
-      projects: [
-        { id: 'pA', name: 'A', order: 0, fundingSource: 'D&A', woByQuarter: { 'Q3.26': 'WO06' }, descoped: false, clientEstimate: null },
-        { id: 'pB', name: 'B', order: 1, fundingSource: 'D&A', woByQuarter: { 'Q3.26': 'WO06' }, descoped: false, clientEstimate: null },
-      ],
-      estimateRows: [
-        { id: 'rowA', projectId: 'pA', roleLabel: 'A', skillProfileId: 'A', order: 0, rateOverride: null },
-        { id: 'rowB', projectId: 'pB', roleLabel: 'A', skillProfileId: 'A', order: 0, rateOverride: overrideB },
-      ],
-      estimates: [
-        { rowId: 'rowA', monthKey: '2026-07', fte: 1 },
-        { rowId: 'rowB', monthKey: '2026-07', fte: 1 },
-      ],
-    });
-
-  it('both auto: pool = 40 MD, f = 0.25, each cell = 1250', () => {
-    const r = computeCost(twoProjectState(null));
-    expect(r.quarters[0].pooledMD).toBeCloseTo(40, 10);
-    expect(r.quarters[0].baselineFraction).toBeCloseTo(0.25, 10);
-    // cell = 20*.25*100 + 20*.75*50 = 500 + 750 = 1250
-    expect(r.projectCost.get('pA')).toBeCloseTo(1250, 6);
-    expect(r.projectCost.get('pB')).toBeCloseTo(1250, 6);
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        projects: [{ ...proj('p1', 'WO06', 0), descoped: true }],
+        estimateRows: [rowAuto('r1', 'p1', 'A')],
+        estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
+      }),
+    );
+    expect(r.projectCost.get('p1')).toBe(0);
+    expect(r.projectMD.get('p1')).toBeCloseTo(20, 10);
+    expect(r.contractedValue).toBe(0);
   });
 
-  it('overriding B removes it from the pool, raising A’s baseline fraction + cost', () => {
-    const r = computeCost(twoProjectState(80));
-    // Only A remains auto: pool = 20 MD, f = 0.5.
-    expect(r.quarters[0].pooledMD).toBeCloseTo(20, 10);
-    expect(r.quarters[0].baselineFraction).toBeCloseTo(0.5, 10);
-    // A: 20*.5*100 + 20*.5*50 = 1000 + 500 = 1500 (was 1250 before the override).
-    expect(r.projectCost.get('pA')).toBeCloseTo(1500, 6);
-    // B bills flat: 20 MD x 80 = 1600, still contracted to WO06.
-    expect(r.projectCost.get('pB')).toBeCloseTo(1600, 6);
-    expect(r.contractedValue).toBeCloseTo(3100, 6);
-    expect(r.sowComputed.get('WO06')).toBeCloseTo(3100, 6);
-    expect(r.pipelineValue).toBe(0);
-  });
-});
-
-describe('computeCost — contracted in Q3, pipeline in Q4 (split)', () => {
-  const state = costState({
-    skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
-    estimateMonths: ['2026-07', '2026-10'],
-    projects: [
-      // Contracted only in Q3; Q4 absent => pipeline that quarter.
-      { id: 'p1', name: 'split', order: 0, fundingSource: 'D&A', woByQuarter: { 'Q3.26': 'WO06' }, descoped: false, clientEstimate: null },
-    ],
-    estimateRows: [{ id: 'rowA', projectId: 'p1', roleLabel: 'A', skillProfileId: 'A', order: 0, rateOverride: null }],
-    estimates: [
-      { rowId: 'rowA', monthKey: '2026-07', fte: 1 }, // Q3: 20 MD contracted-auto
-      { rowId: 'rowA', monthKey: '2026-10', fte: 1 }, // Q4: 10 MD pipeline-auto
-    ],
-    businessDayOverrides: [
-      { monthKey: '2026-07', businessDays: 20 },
-      { monthKey: '2026-10', businessDays: 10 },
-    ],
-  });
-  const r = computeCost(state);
-
-  it('Q3 is contracted, Q4 is pipeline (each pooled in its own quarter)', () => {
-    expect(r.quarters.map((q) => q.quarterKey)).toEqual(['Q3.26', 'Q4.26']);
-    const [q3, q4] = r.quarters;
-    // Q3: pool = 20, f = 0.5 => 20*.5*100 + 20*.5*50 = 1500, attributed to WO06.
-    expect(q3.pooledMD).toBeCloseTo(20, 10);
-    expect(q3.baselineFraction).toBeCloseTo(0.5, 10);
-    expect(q3.contractedValue).toBeCloseTo(1500, 6);
-    expect(q3.pipelineValue).toBe(0);
-    // Q4: no WO, but STILL pooled: 10 MD, f = min(1,10/10)=1 => 10*1*100 = 1000,
-    // attributed to pipeline (same costing, different bucket).
-    expect(q4.pooledMD).toBeCloseTo(10, 10);
-    expect(q4.baselineFraction).toBeCloseTo(1, 10);
-    expect(q4.contractedValue).toBe(0);
-    expect(q4.pipelineValue).toBeCloseTo(1000, 6);
-  });
-
-  it('totals split into contractedValue (Q3) + pipelineValue (Q4)', () => {
-    expect(r.contractedValue).toBeCloseTo(1500, 6);
-    expect(r.pipelineValue).toBeCloseTo(1000, 6);
-    expect(r.projectCost.get('p1')).toBeCloseTo(2500, 6);
-    expect(r.projectCostByQuarter.get('p1')?.get('Q3.26')).toBeCloseTo(1500, 6);
-    expect(r.projectCostByQuarter.get('p1')?.get('Q4.26')).toBeCloseTo(1000, 6);
-    expect(r.sowByQuarter.get('WO06')?.get('Q3.26')).toBeCloseTo(1500, 6);
-    expect(r.sowByQuarter.get('WO06')?.get('Q4.26')).toBe(0);
-    expect(r.pipelineByQuarter.get('Q4.26')).toBeCloseTo(1000, 6);
-  });
-});
-
-describe('computeCost — per-quarter pools (contracted in both Q3 + Q4)', () => {
-  const state = costState({
-    skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
-    estimateMonths: ['2026-07', '2026-10'],
-    projects: [
-      { id: 'p1', name: 'both', order: 0, fundingSource: 'D&A', woByQuarter: { 'Q3.26': 'WO06', 'Q4.26': 'WO06' }, descoped: false, clientEstimate: null },
-    ],
-    estimateRows: [{ id: 'rowA', projectId: 'p1', roleLabel: 'A', skillProfileId: 'A', order: 0, rateOverride: null }],
-    estimates: [
-      { rowId: 'rowA', monthKey: '2026-07', fte: 1 }, // Q3: 20 MD
-      { rowId: 'rowA', monthKey: '2026-10', fte: 1 }, // Q4: 10 MD
-    ],
-    businessDayOverrides: [
-      { monthKey: '2026-07', businessDays: 20 },
-      { monthKey: '2026-10', businessDays: 10 },
-    ],
-  });
-  const r = computeCost(state);
-
-  it('each quarter gets its own 10-MD baseline pool', () => {
-    const [q3, q4] = r.quarters;
-    expect(q3.pooledMD).toBeCloseTo(20, 10);
-    expect(q3.baselineFraction).toBeCloseTo(0.5, 10); // 10/20
-    expect(q3.contractedValue).toBeCloseTo(1500, 6);
-    expect(q4.pooledMD).toBeCloseTo(10, 10);
-    expect(q4.baselineFraction).toBeCloseTo(1, 10); // min(1, 10/10)
-    expect(q4.contractedValue).toBeCloseTo(1000, 6);
-  });
-
-  it('totals sum across quarters and split by WO / project', () => {
-    expect(r.contractedValue).toBeCloseTo(2500, 6);
-    expect(r.projectCost.get('p1')).toBeCloseTo(2500, 6);
-    expect(r.projectCostByQuarter.get('p1')?.get('Q3.26')).toBeCloseTo(1500, 6);
-    expect(r.projectCostByQuarter.get('p1')?.get('Q4.26')).toBeCloseTo(1000, 6);
-    expect(r.sowByQuarter.get('WO06')?.get('Q3.26')).toBeCloseTo(1500, 6);
-    expect(r.sowByQuarter.get('WO06')?.get('Q4.26')).toBeCloseTo(1000, 6);
-  });
-});
-
-describe('computeCost — SOW override', () => {
   it('a SOW override wins over the computed value', () => {
-    const state = costState({
-      sows: [{ code: 'WO06', order: 0, overrideValue: 9999 }],
-    });
-    const result = computeCost(state);
-    expect(result.sowComputed.get('WO06')).toBeCloseTo(3000, 6);
-    expect(result.sowEffective[0].effective).toBe(9999);
-    expect(result.contractedValue).toBe(9999);
-    expect(result.totalContractValue).toBe(9999);
+    const r = computeCost(costState({ sows: [{ code: 'WO06', order: 0, overrideValue: 9999 }] }));
+    expect(r.sowComputed.get('WO06')).toBeCloseTo(3000, 6); // default fixture flex cost
+    expect(r.sowEffective[0].effective).toBe(9999);
+    expect(r.contractedValue).toBe(9999);
+    expect(r.totalContractValue).toBe(9999);
+  });
+});
+
+describe('computeCost — descoped client Estimate attributed per quarter', () => {
+  it('puts a single-quarter descoped project’s whole client Estimate in that quarter', () => {
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        projects: [{ ...proj('p1', 'WO06', 0), descoped: true, clientEstimate: 30000 }],
+        estimateRows: [rowAuto('r1', 'p1', 'A')],
+        estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
+      }),
+    );
+    expect(r.descopedEstimateTotal).toBe(30000);
+    expect(r.descopedEstimateByQuarter.get('Q3.26')).toBeCloseTo(30000, 6);
+    // Descoped => excluded from cost; gross pipeline stays 0 (net would be −30000).
+    expect(r.pipelineValue).toBe(0);
+    expect(r.projectCost.get('p1')).toBe(0);
+  });
+
+  it('splits the client Estimate across quarters by MD share', () => {
+    // Q3: 1 FTE × 20 days = 20 MD; Q4: 1 FTE × 10 days = 10 MD => 2:1.
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        estimateMonths: ['2026-07', '2026-10'],
+        projects: [
+          {
+            ...proj('p1', 'WO06', 0),
+            descoped: true,
+            clientEstimate: 30000,
+            estimateMonths: ['2026-07', '2026-10'],
+          },
+        ],
+        estimateRows: [rowAuto('r1', 'p1', 'A')],
+        estimates: [
+          { rowId: 'r1', monthKey: '2026-07', fte: 1 },
+          { rowId: 'r1', monthKey: '2026-10', fte: 1 },
+        ],
+        businessDayOverrides: [
+          { monthKey: '2026-07', businessDays: 20 },
+          { monthKey: '2026-10', businessDays: 10 },
+        ],
+      }),
+    );
+    expect(r.descopedEstimateTotal).toBe(30000);
+    expect(r.descopedEstimateByQuarter.get('Q3.26')).toBeCloseTo(20000, 6);
+    expect(r.descopedEstimateByQuarter.get('Q4.26')).toBeCloseTo(10000, 6);
   });
 });
