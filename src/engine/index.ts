@@ -10,6 +10,7 @@ export {
   weekLabel,
   businessDaysInMonth,
   quarterKeyOf,
+  currentQuarterKey,
   quarterMonths,
   nextMonth,
   prevMonth,

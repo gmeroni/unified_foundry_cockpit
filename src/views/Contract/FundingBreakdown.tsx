@@ -2,9 +2,14 @@
 //
 // A project with an advanced dual-funding split contributes to BOTH its sources
 // (primary = 100−pct%, secondary = pct%); otherwise its whole cost sits on the
-// primary source. Descoped projects contribute €0 (excluded from cost). A
-// "Split by quarter" toggle breaks each source across the horizon's quarters,
-// and hovering (or focusing) a source reveals the projects behind it with their
+// primary source. Descoped projects contribute €0 (excluded from cost).
+//
+// Two controls:
+//   - Scope: "All cost" (contracted + pipeline) or "Pipeline only" (just the
+//     quarters with no Work Order) — so you can see which budget source the
+//     uncontracted pipeline lands on.
+//   - "Split by quarter": break each source across the horizon's quarters.
+// Hovering (or focusing) a source reveals the projects behind it with their
 // per-source share.
 
 import { useMemo, useState } from 'react';
@@ -12,8 +17,10 @@ import { FUNDING_SOURCES } from '../../domain/period';
 import type { FundingSource } from '../../domain/types';
 import { orderedQuarters } from '../../engine/index';
 import { formatMoney, formatPct } from '../../lib/format';
-import { Toggle } from '../../components/ui';
+import { Select, Toggle } from '../../components/ui';
 import { useCost, useData } from '../../state/hooks';
+
+type Scope = 'all' | 'pipeline';
 
 const FUND_MOD: Record<FundingSource, string> = {
   'EOS Core': 'core',
@@ -32,6 +39,7 @@ export function FundingBreakdown() {
   const { projects, estimateMonths } = useData();
   const cost = useCost();
   const [splitByQuarter, setSplitByQuarter] = useState(false);
+  const [scope, setScope] = useState<Scope>('all');
 
   const quarters = useMemo(() => orderedQuarters(estimateMonths), [estimateMonths]);
 
@@ -44,9 +52,19 @@ export function FundingBreakdown() {
     );
     for (const p of projects) {
       if (p.descoped) continue;
-      const total = cost.projectCost.get(p.id) ?? 0;
-      if (total <= 0) continue;
       const qmap = cost.projectCostByQuarter.get(p.id);
+      // Per-quarter amounts limited to the scope: "all" = every quarter;
+      // "pipeline" = only quarters with no Work Order (uncontracted).
+      const perQuarter = new Map<string, number>();
+      let total = 0;
+      for (const q of quarters) {
+        const value = qmap?.get(q) ?? 0;
+        if (value === 0) continue;
+        if (scope === 'pipeline' && p.woByQuarter[q]) continue; // contracted quarter — skip
+        perQuarter.set(q, value);
+        total += value;
+      }
+      if (total <= 0) continue;
       const contributions = p.fundingSplit
         ? [
             { src: p.fundingSource, share: 1 - p.fundingSplit.secondaryPct / 100 },
@@ -57,15 +75,15 @@ export function FundingBreakdown() {
         const bucket = map.get(src);
         if (!bucket) continue;
         bucket.total += total * share;
-        for (const q of quarters) {
-          bucket.byQuarter.set(q, (bucket.byQuarter.get(q) ?? 0) + (qmap?.get(q) ?? 0) * share);
+        for (const [q, value] of perQuarter) {
+          bucket.byQuarter.set(q, (bucket.byQuarter.get(q) ?? 0) + value * share);
         }
         bucket.projects.push({ name: p.name, amount: total * share });
       }
     }
     for (const bucket of map.values()) bucket.projects.sort((a, b) => b.amount - a.amount);
     return map;
-  }, [projects, cost, quarters]);
+  }, [projects, cost, quarters, scope]);
 
   const grandTotal = useMemo(
     () => FUNDING_SOURCES.reduce((sum, s) => sum + (bySource.get(s)?.total ?? 0), 0),
@@ -80,12 +98,27 @@ export function FundingBreakdown() {
         <div>
           <h3 className="funding-breakdown__title">Funding Breakdown</h3>
           <p className="funding-breakdown__caption">
-            Contracted + pipeline cost, by source. Split-funded projects count under both sources.
+            {scope === 'pipeline'
+              ? 'Pipeline (uncontracted) cost, by source.'
+              : 'Contracted + pipeline cost, by source.'}{' '}
+            Split-funded projects count under both sources.
           </p>
         </div>
-        {canSplit && (
-          <Toggle checked={splitByQuarter} onChange={setSplitByQuarter} label="Split by quarter" />
-        )}
+        <div className="funding-breakdown__controls">
+          <Select
+            size="sm"
+            value={scope}
+            onChange={(v) => setScope(v as Scope)}
+            options={[
+              { value: 'all', label: 'All cost' },
+              { value: 'pipeline', label: 'Pipeline only' },
+            ]}
+            ariaLabel="Funding scope"
+          />
+          {canSplit && (
+            <Toggle checked={splitByQuarter} onChange={setSplitByQuarter} label="Split by quarter" />
+          )}
+        </div>
       </div>
 
       {splitByQuarter && canSplit ? (

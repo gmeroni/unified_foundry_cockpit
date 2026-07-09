@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { Q3_26 } from '../domain/period';
+import { Q3_26, planningQuarters } from '../domain/period';
 import {
   businessDaysInMonth,
+  currentQuarterKey,
   monthLabel,
   nextMonth,
   orderedQuarters,
   parseWeekKey,
+  prevMonth,
   quarterKeyOf,
   quarterMonths,
   quarterWeeks,
@@ -13,6 +15,45 @@ import {
   weekLabel,
   weeksOfMonth,
 } from './time';
+
+const at = (year: number, month0: number) => new Date(Date.UTC(year, month0, 1));
+
+describe('currentQuarterKey', () => {
+  it('maps the given date to its calendar quarter', () => {
+    expect(currentQuarterKey(at(2026, 6))).toBe('Q3.26'); // Jul 2026
+    expect(currentQuarterKey(at(2026, 0))).toBe('Q1.26'); // Jan 2026
+    expect(currentQuarterKey(at(2026, 11))).toBe('Q4.26'); // Dec 2026
+    expect(currentQuarterKey(at(2027, 3))).toBe('Q2.27'); // Apr 2027
+  });
+});
+
+describe('planningQuarters (dynamic year window)', () => {
+  it('spans the current year through +2 when there is no data', () => {
+    const qs = planningQuarters([], at(2026, 6));
+    expect(qs[0]).toBe('Q1.26');
+    expect(qs[qs.length - 1]).toBe('Q4.28');
+    expect(qs).toHaveLength(12); // 2026, 2027, 2028
+  });
+
+  it('rolls forward with the clock', () => {
+    const qs = planningQuarters([], at(2027, 0));
+    expect(qs[0]).toBe('Q1.27');
+    expect(qs[qs.length - 1]).toBe('Q4.29');
+  });
+
+  it('always includes quarters the data spans, contiguously', () => {
+    // Data reaches into 2030 (past the +2 window) and back to 2025.
+    const qs = planningQuarters(['2025-11', '2030-02'], at(2026, 6));
+    expect(qs[0]).toBe('Q1.25');
+    expect(qs[qs.length - 1]).toBe('Q4.30');
+    expect(qs).toContain('Q1.29'); // contiguous — no gap year
+  });
+
+  it('prevMonth is the inverse of nextMonth across year edges', () => {
+    expect(prevMonth('2026-01')).toBe('2025-12');
+    expect(nextMonth(prevMonth('2027-03'))).toBe('2027-03');
+  });
+});
 
 describe('quarter helpers', () => {
   it('quarterKeyOf maps months to calendar quarters', () => {

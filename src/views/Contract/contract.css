@@ -242,6 +242,13 @@
   flex-wrap: wrap;
 }
 
+.funding-breakdown__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
 .funding-breakdown__title {
   margin: 0;
 }

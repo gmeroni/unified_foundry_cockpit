@@ -53,6 +53,34 @@
   flex-wrap: wrap;
 }
 
+/* Right-hand cluster in the pinned header: filter + action buttons. */
+.demand__header-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.demand__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.demand__filter-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.demand__filter-count {
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
 .demand__hint {
   margin: 0;
   font-size: var(--fs-sm);

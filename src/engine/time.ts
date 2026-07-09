@@ -54,6 +54,12 @@ export function weekLabel(w: WeekKey): string {
   return `W${parseWeekKey(w).index}`;
 }
 
+/** The calendar-quarter key for `now` (defaults to today), e.g. Jul 2026 => 'Q3.26'. */
+export function currentQuarterKey(now: Date = new Date()): string {
+  const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  return quarterKeyOf(month);
+}
+
 /** Calendar-quarter key for a month, e.g. '2026-07' => 'Q3.26', '2026-11' => 'Q4.26'. */
 export function quarterKeyOf(month: MonthKey): string {
   const [year, mm] = month.split('-').map(Number);

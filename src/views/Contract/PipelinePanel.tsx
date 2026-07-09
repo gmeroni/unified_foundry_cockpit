@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DataGrid, type DataGridColumn } from '../../components/DataGrid';
 import { QuarterSelect } from '../../components/QuarterSelect';
 import type { Project } from '../../domain/types';
-import { orderedQuarters, quarterKeyOf } from '../../engine/index';
+import { currentQuarterKey, orderedQuarters, quarterKeyOf } from '../../engine/index';
 import { formatMoney } from '../../lib/format';
 import { useCost, useData } from '../../state/hooks';
 
@@ -22,9 +22,10 @@ export function PipelinePanel() {
 
   const quarterKeys = useMemo(() => orderedQuarters(data.estimateMonths), [data.estimateMonths]);
 
-  const [selectedQuarter, setSelectedQuarter] = useState(
-    () => (quarterKeys.includes('Q3.26') ? 'Q3.26' : quarterKeys[0]) ?? 'Q3.26',
-  );
+  const [selectedQuarter, setSelectedQuarter] = useState(() => {
+    const current = currentQuarterKey();
+    return (quarterKeys.includes(current) ? current : quarterKeys[0]) ?? current;
+  });
   // Keep the selection valid as the horizon changes.
   useEffect(() => {
     if (quarterKeys.length > 0 && !quarterKeys.includes(selectedQuarter)) {

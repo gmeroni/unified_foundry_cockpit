@@ -16,17 +16,30 @@ export const Q3_26_MONTHS: MonthKey[] = ['2026-07', '2026-08', '2026-09'];
 export const Q3_26: Period = { label: 'Q3.26', months: Q3_26_MONTHS };
 
 /**
- * Years the quarter selector spans. The Cockpit + Capacity quarter dropdowns
- * offer every quarter of these years, regardless of where estimates are
- * booked — so a multi-year plan can be staffed and reviewed ahead of demand.
- * Extend by adding a year here (year-generic; nothing else changes).
+ * How many years PAST the current one the quarter selector reaches, so a
+ * multi-year plan can be staffed ahead of demand. The window is otherwise
+ * DERIVED (see planningQuarters) — never a hardcoded set of years — so it rolls
+ * forward automatically as time passes and always covers the data on hand.
  */
-export const PLANNING_YEARS: number[] = [2026, 2027, 2028];
+export const PLANNING_YEARS_AHEAD = 2;
 
-/** Every quarter key across PLANNING_YEARS, chronological: 'Q1.26' … 'Q4.28'. */
-export function allPlanningQuarters(): string[] {
+/**
+ * Every quarter key the Cockpit + Capacity selectors offer, chronological.
+ * The year span is dynamic: from the earliest of {this year, any year present
+ * in `months`} to the latest of {this year + PLANNING_YEARS_AHEAD, any year in
+ * `months`}. So it always includes the current quarter, a couple of years of
+ * runway, AND every quarter that actually holds data — with no fixed years to
+ * go stale. `now` is injectable for testing.
+ */
+export function planningQuarters(months: MonthKey[], now: Date = new Date()): string[] {
+  const nowYear = now.getUTCFullYear();
+  const dataYears = months
+    .map((m) => Number(m.slice(0, 4)))
+    .filter((y) => Number.isFinite(y));
+  const startYear = Math.min(nowYear, ...dataYears);
+  const endYear = Math.max(nowYear + PLANNING_YEARS_AHEAD, ...dataYears);
   const out: string[] = [];
-  for (const year of PLANNING_YEARS) {
+  for (let year = startYear; year <= endYear; year++) {
     const yy = String(year).slice(2);
     for (let q = 1; q <= 4; q++) out.push(`Q${q}.${yy}`);
   }

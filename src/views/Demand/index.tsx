@@ -2,13 +2,16 @@
 // demand-by-skill rollup. Owns: this file, ProjectCard, ProjectAttributeBar,
 // ProjectEstimateGrid, DemandRollup, demand.css.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { quarterKeyOf } from '../../engine/index';
 import { useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
-import { Button, EmptyState } from '../../components/ui';
+import { Button, EmptyState, Select } from '../../components/ui';
 import { ProjectCard } from './ProjectCard';
 import { DemandRollup } from './DemandRollup';
 import './demand.css';
+
+const FILTER_ALL = 'all';
 
 export function Demand() {
   const data = useData();
@@ -16,6 +19,7 @@ export function Demand() {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   // The just-added project to scroll into view + focus (cleared once handled).
   const [pendingScrollId, setPendingScrollId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<string>(FILTER_ALL);
 
   const toggleCollapsed = useCallback((id: string) => {
     setCollapsedIds((prev) => {
@@ -35,10 +39,63 @@ export function Demand() {
   const allCollapsed = data.projects.length > 0 && collapsedIds.size >= data.projects.length;
   const allExpanded = collapsedIds.size === 0;
 
+  // Filter options: status buckets + one entry per Work Order.
+  const filterOptions = useMemo(
+    () => [
+      { value: FILTER_ALL, label: 'All projects' },
+      { value: 'pipeline', label: 'Pipeline (uncontracted)' },
+      { value: 'contracted', label: 'Contracted (any WO)' },
+      { value: 'descoped', label: 'Descoped' },
+      ...data.sows.map((s) => ({
+        value: `wo:${s.code}`,
+        label: s.label ? `${s.code} - ${s.label}` : s.code,
+      })),
+    ],
+    [data.sows],
+  );
+
+  // Quarters each project has a priced (fte>0) estimate in — drives the
+  // "pipeline" test (an estimated quarter with no WO).
+  const estimatedQuarters = useMemo(() => {
+    const rowProject = new Map(data.estimateRows.map((r) => [r.id, r.projectId]));
+    const map = new Map<string, Set<string>>();
+    for (const e of data.estimates) {
+      if (e.fte <= 0) continue;
+      const pid = rowProject.get(e.rowId);
+      if (!pid) continue;
+      const q = quarterKeyOf(e.monthKey);
+      let set = map.get(pid);
+      if (!set) {
+        set = new Set();
+        map.set(pid, set);
+      }
+      set.add(q);
+    }
+    return map;
+  }, [data.estimates, data.estimateRows]);
+
+  const visibleProjects = useMemo(() => {
+    if (filter === FILTER_ALL) return data.projects;
+    return data.projects.filter((p) => {
+      if (filter === 'descoped') return p.descoped;
+      if (p.descoped) return false; // contracted / pipeline / WO views exclude descoped
+      if (filter === 'contracted') return Object.keys(p.woByQuarter).length > 0;
+      if (filter === 'pipeline') {
+        const qs = estimatedQuarters.get(p.id);
+        return !!qs && [...qs].some((q) => !p.woByQuarter[q]);
+      }
+      if (filter.startsWith('wo:')) {
+        return Object.values(p.woByQuarter).includes(filter.slice(3));
+      }
+      return true;
+    });
+  }, [data.projects, filter, estimatedQuarters]);
+
   // Add a project, then jump to it at the bottom (new projects render last) and
   // focus its name so it can be renamed straight away.
   const handleAddProject = () => {
     const project = addProject('New project');
+    setFilter(FILTER_ALL); // make sure the new card is visible under any active filter
     setCollapsedIds((prev) => {
       // Ensure the new card is expanded even if "Collapse all" was active.
       if (!prev.has(project.id)) return prev;
@@ -61,24 +118,41 @@ export function Demand() {
     setPendingScrollId(null);
   }, [pendingScrollId]);
 
+  const filtered = filter !== FILTER_ALL;
+
   return (
     <div className="demand">
       <header className="demand__header">
         <div className="demand__header-row">
           <h1>Project Estimates</h1>
-          <div className="demand__header-actions">
-            <Button
-              variant="subtle"
-              size="sm"
-              onClick={collapseAll}
-              disabled={data.projects.length === 0 || allCollapsed}
-            >
-              Collapse all
-            </Button>
-            <Button variant="subtle" size="sm" onClick={expandAll} disabled={allExpanded}>
-              Expand all
-            </Button>
-            <Button onClick={handleAddProject}>Add project</Button>
+          <div className="demand__header-tools">
+            <div className="demand__filter">
+              <span className="demand__filter-label">Show</span>
+              <Select
+                size="sm"
+                value={filter}
+                onChange={setFilter}
+                options={filterOptions}
+                ariaLabel="Filter projects"
+              />
+              <span className="demand__filter-count num">
+                {visibleProjects.length} of {data.projects.length}
+              </span>
+            </div>
+            <div className="demand__header-actions">
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={collapseAll}
+                disabled={data.projects.length === 0 || allCollapsed}
+              >
+                Collapse all
+              </Button>
+              <Button variant="subtle" size="sm" onClick={expandAll} disabled={allExpanded}>
+                Expand all
+              </Button>
+              <Button onClick={handleAddProject}>Add project</Button>
+            </div>
           </div>
         </div>
       </header>
@@ -94,9 +168,19 @@ export function Demand() {
           hint="Add a project to start building T4 role estimates."
           action={<Button onClick={handleAddProject}>Add project</Button>}
         />
+      ) : visibleProjects.length === 0 ? (
+        <EmptyState
+          title="No projects match this filter"
+          hint="Try a different filter to see more projects."
+          action={
+            <Button variant="subtle" onClick={() => setFilter(FILTER_ALL)}>
+              Clear filter
+            </Button>
+          }
+        />
       ) : (
         <div className="demand__projects">
-          {data.projects.map((project) => (
+          {visibleProjects.map((project) => (
             <ProjectCard
               key={project.id}
               project={project}
@@ -107,7 +191,7 @@ export function Demand() {
         </div>
       )}
 
-      <DemandRollup />
+      {!filtered && <DemandRollup />}
     </div>
   );
 }
