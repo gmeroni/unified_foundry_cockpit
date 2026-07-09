@@ -4,10 +4,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AREAS } from '../../domain/period';
 import type { Area } from '../../domain/types';
-import { useData, useOrderedSkills } from '../../state/hooks';
+import { useData, useOrderedSkills, useSupplyBySkillMonth } from '../../state/hooks';
 import { useStore } from '../../state/store';
 import { useSelectedQuarter } from '../../state/quarter';
 import { quarterMonths } from '../../engine/index';
+import { formatFte } from '../../lib/format';
 import { Button, Select } from '../../components/ui';
 import { QuarterSelect } from '../../components/QuarterSelect';
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
@@ -36,6 +37,12 @@ export function Capacity() {
     [data.resources],
   );
 
+  const supply = useSupplyBySkillMonth(months);
+  const teamFteQAvg = useMemo(
+    () => supply.reduce((sum, c) => sum + c.fte, 0) / (months.length || 1),
+    [supply, months.length],
+  );
+
   const canAdd = name.trim().length > 0 && skillProfileId.length > 0;
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -62,7 +69,26 @@ export function Capacity() {
         </p>
       </header>
 
-      <form className="capacity__add glass" onSubmit={handleSubmit} aria-label="Add resource">
+      <div className="capacity__summary">
+        <div className="capacity__stat glass">
+          <span className="capacity__stat-label">Headcount</span>
+          <span className="capacity__stat-value num">{data.resources.length}</span>
+        </div>
+        <div className="capacity__stat glass">
+          <span className="capacity__stat-label">Team FTE · Q avg</span>
+          <span className="capacity__stat-value num">
+            {formatFte(teamFteQAvg)}
+            <span className="capacity__stat-unit">FTE</span>
+          </span>
+        </div>
+        <div className="capacity__stat glass">
+          <span className="capacity__stat-label">Areas staffed</span>
+          <span className="capacity__stat-value num">{areasWithResources.length}</span>
+        </div>
+      </div>
+
+      <form className="capacity__add" onSubmit={handleSubmit} aria-label="Add resource">
+        <span className="capacity__add-label">Add resource</span>
         <input
           className="capacity__add-input"
           type="text"
@@ -83,8 +109,8 @@ export function Capacity() {
           options={skills.map((s) => ({ value: s.id, label: s.name }))}
           ariaLabel="Skill"
         />
-        <Button type="submit" disabled={!canAdd}>
-          Add resource
+        <Button type="submit" variant="subtle" disabled={!canAdd}>
+          Add
         </Button>
       </form>
 
@@ -95,7 +121,10 @@ export function Capacity() {
         </section>
       ))}
 
-      <SupplyRollup months={months} />
+      <section className="capacity__section">
+        <h2 className="capacity__section-title">Supply by skill and month</h2>
+        <SupplyRollup months={months} />
+      </section>
     </div>
   );
 }

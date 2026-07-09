@@ -12,13 +12,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 32px;
+  width: 34px;
+  /* Match the .ui-select box height so the three controls align exactly. */
+  align-self: stretch;
+  min-height: 34px;
   border: 1px solid var(--c-border);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-input);
   background: var(--c-surface);
   color: var(--c-text-muted);
-  font-size: var(--fs-lg);
   line-height: 1;
   cursor: pointer;
   transition:
@@ -28,6 +29,7 @@
 }
 
 .quarter-select__step:hover:not(:disabled) {
+  background: var(--c-surface-2);
   border-color: var(--c-border-strong);
   color: var(--c-text);
 }

@@ -20,9 +20,9 @@
   cursor: pointer;
   transition:
     transform 100ms ease,
-    opacity 100ms ease,
-    background-color 100ms ease,
-    border-color 100ms ease;
+    box-shadow 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
 .ui-btn:active {
@@ -49,10 +49,19 @@
   background: var(--c-accent);
   border-color: var(--c-accent);
   color: var(--c-accent-text);
+  box-shadow: var(--sh-1);
 }
 
+/* Hover shifts colour (toward the foreground) instead of fading opacity, so the
+   CTA keeps full contrast and gains a little lift. */
 .ui-btn--primary:hover {
-  opacity: 0.92;
+  background: color-mix(in srgb, var(--c-accent) 88%, var(--c-text));
+  border-color: color-mix(in srgb, var(--c-accent) 88%, var(--c-text));
+  box-shadow: var(--sh-2);
+}
+
+.ui-btn--primary:active {
+  box-shadow: var(--sh-1);
 }
 
 .ui-btn--ghost {
@@ -72,6 +81,7 @@
 }
 
 .ui-btn--subtle:hover {
+  background: color-mix(in srgb, var(--c-surface-2) 60%, var(--c-border));
   border-color: var(--c-border-strong);
 }
 
@@ -79,10 +89,44 @@
   background: var(--c-deficit);
   border-color: var(--c-deficit);
   color: var(--c-accent-text);
+  box-shadow: var(--sh-1);
 }
 
 .ui-btn--danger:hover {
-  opacity: 0.92;
+  background: color-mix(in srgb, var(--c-deficit) 88%, var(--c-text));
+  border-color: color-mix(in srgb, var(--c-deficit) 88%, var(--c-text));
+  box-shadow: var(--sh-2);
+}
+
+.ui-btn--danger:active {
+  box-shadow: var(--sh-1);
+}
+
+/* Icon-only compact button (reorder / inline actions) — square, ghost by default */
+.ui-btn--icon {
+  padding: var(--sp-1);
+  width: 28px;
+  height: 28px;
+  color: var(--c-text-muted);
+}
+.ui-btn--icon:hover {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+}
+.ui-btn--icon:disabled {
+  opacity: 0.35;
+}
+
+/* Ghost button that only reveals danger intent on hover — for repeated
+   destructive row actions where a wall of solid red would be too loud. */
+.ui-btn--danger-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--c-text-muted);
+}
+.ui-btn--danger-ghost:hover {
+  background: var(--c-deficit-weak);
+  color: var(--c-deficit);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -104,7 +148,10 @@
   align-items: center;
   justify-content: center;
   padding: var(--sp-5);
-  background: rgba(0, 0, 0, 0.4);
+  background: color-mix(in srgb, var(--c-text) 42%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: ui-backdrop-in 160ms ease both;
 }
 
 .ui-modal {
@@ -114,8 +161,35 @@
   width: 100%;
   max-height: calc(100vh - var(--sp-7) * 2);
   border-radius: var(--r-card);
-  box-shadow: var(--sh-2);
   overflow: hidden;
+  animation: ui-modal-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ui-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-modal__backdrop,
+  .ui-modal {
+    animation: none;
+  }
 }
 
 .ui-modal__header {
@@ -178,7 +252,7 @@
 
 .ui-confirm__message {
   margin: 0;
-  color: var(--c-text-muted);
+  color: var(--c-text);
 }
 
 /* -- Select ------------------------------------------------------------------ */
@@ -209,6 +283,8 @@
 
 .ui-select:hover {
   border-color: var(--c-border-strong);
+  background-image: linear-gradient(45deg, transparent 50%, var(--c-text) 50%),
+    linear-gradient(135deg, var(--c-text) 50%, transparent 50%);
 }
 
 .ui-select:focus-visible {
@@ -256,6 +332,14 @@
   background: var(--c-accent);
 }
 
+.ui-toggle:hover:not(:disabled) .ui-toggle__track {
+  background: var(--c-text-faint);
+}
+
+.ui-toggle--on:hover:not(:disabled) .ui-toggle__track {
+  background: color-mix(in srgb, var(--c-accent) 85%, var(--c-text));
+}
+
 .ui-toggle__thumb {
   position: absolute;
   top: 2px;
@@ -299,8 +383,16 @@
 }
 
 .ui-empty__icon {
-  color: var(--c-text-faint);
-  font-size: var(--fs-2xl);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--sp-1);
+  border-radius: var(--r-pill);
+  background: var(--c-accent-weak);
+  color: var(--c-accent);
+  font-size: var(--fs-xl);
   line-height: 1;
 }
 
@@ -335,44 +427,109 @@
 
 .ui-toast {
   pointer-events: auto;
-  min-width: 220px;
-  max-width: 360px;
-  border-radius: var(--r-card);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 240px;
+  max-width: 380px;
+  border-radius: var(--r-input);
   box-shadow: var(--sh-2);
-  padding: var(--sp-3) var(--sp-4);
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
   color: var(--c-text);
   border-left: 3px solid var(--c-border-strong);
+  animation: ui-toast-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-toast.is-leaving {
+  animation: ui-toast-out 180ms ease forwards;
+}
+
+.ui-toast__icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.ui-toast__msg {
+  flex: 1;
+  min-width: 0;
+  line-height: var(--lh-normal);
+}
+
+.ui-toast__close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: -2px -2px 0 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-faint);
   cursor: pointer;
-  animation: ui-toast-in 160ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.ui-toast__close:hover {
+  background: color-mix(in srgb, var(--c-text) 8%, transparent);
+  color: var(--c-text);
+}
+.ui-toast__close:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
 }
 
 .ui-toast--info {
   border-left-color: var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 8%, var(--glass-bg));
+}
+.ui-toast--info .ui-toast__icon {
+  color: var(--c-accent);
 }
 
 .ui-toast--success {
   border-left-color: var(--c-surplus);
+  background: color-mix(in srgb, var(--c-surplus) 9%, var(--glass-bg));
+}
+.ui-toast--success .ui-toast__icon {
+  color: var(--c-surplus);
 }
 
 .ui-toast--error {
   border-left-color: var(--c-deficit);
+  background: color-mix(in srgb, var(--c-deficit) 9%, var(--glass-bg));
+}
+.ui-toast--error .ui-toast__icon {
+  color: var(--c-deficit);
 }
 
 @keyframes ui-toast-in {
   from {
-    transform: translateY(8px);
+    transform: translateY(10px) scale(0.98);
     opacity: 0;
   }
   to {
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
     opacity: 1;
   }
 }
 
+@keyframes ui-toast-out {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ui-toast {
+  .ui-toast,
+  .ui-toast.is-leaving {
     animation: none;
   }
 }

@@ -50,9 +50,25 @@ export function ContractSummary() {
           {cost.quarters.map((quarter) => {
             const descopedQ = cost.descopedEstimateByQuarter.get(quarter.quarterKey) ?? 0;
             const netPipelineQ = quarter.pipelineValue - descopedQ;
+            const pipeSeg = Math.max(0, netPipelineQ);
+            const barTotal = quarter.contractedValue + pipeSeg;
             return (
               <div className="contract-quarters__row" key={quarter.quarterKey}>
                 <span className="contract-quarters__key">{quarter.quarterKey}</span>
+                <span className="contract-quarters__bar" aria-hidden="true">
+                  {barTotal > 0 && (
+                    <>
+                      <span
+                        className="contract-quarters__bar-seg contract-quarters__bar-seg--contracted"
+                        style={{ flexGrow: quarter.contractedValue }}
+                      />
+                      <span
+                        className="contract-quarters__bar-seg contract-quarters__bar-seg--pipeline"
+                        style={{ flexGrow: pipeSeg }}
+                      />
+                    </>
+                  )}
+                </span>
                 <span className="contract-quarters__metric">
                   <span className="contract-quarters__metric-label">Contracted</span>
                   <span className="contract-quarters__metric-value num contract-quarters__metric-value--contracted">

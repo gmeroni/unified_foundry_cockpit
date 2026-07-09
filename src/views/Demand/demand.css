@@ -153,12 +153,6 @@
   color: var(--c-text-muted);
 }
 
-.horizon__chip--locked {
-  color: var(--c-text-faint);
-  background: transparent;
-  border-style: dashed;
-}
-
 .horizon__chip-remove {
   display: inline-flex;
   align-items: center;
@@ -203,13 +197,17 @@
   /* Keep the topbar + pinned header clear when scrolled/focused into view. */
   scroll-margin-top: calc(var(--topbar-h) + 80px);
   transition:
-    opacity 160ms ease,
-    filter 160ms ease;
+    border-color 160ms ease,
+    background-color 160ms ease;
 }
 
+/* Descoped: keep full legibility (no grayscale/opacity dimming, which just
+   hurts reading). Signal it with a dashed edge + neutral wash, plus the
+   "Descoped" chip rendered in the card header. */
 .project-card--descoped {
-  opacity: 0.6;
-  filter: grayscale(0.4);
+  border-style: dashed;
+  border-color: var(--c-border-strong);
+  background: color-mix(in srgb, var(--c-neutral) 5%, var(--glass-bg));
 }
 
 .project-card__header {
@@ -452,9 +450,9 @@
 .stat-strip {
   display: flex;
   align-items: stretch;
-  gap: var(--sp-5);
+  gap: var(--sp-4);
   flex-wrap: wrap;
-  padding: var(--sp-3) var(--sp-1);
+  padding: var(--sp-4) var(--sp-1);
   border-top: 1px solid var(--c-border);
   border-bottom: 1px solid var(--c-border);
 }
@@ -462,13 +460,19 @@
 .stat-strip__item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-1);
   min-width: 96px;
+}
+
+/* Vertical dividers between stats read as a premium KPI band, not a def-list. */
+.stat-strip__item + .stat-strip__item {
+  border-left: 1px solid var(--c-border);
+  padding-left: var(--sp-4);
 }
 
 /* Widened when the Actual figure carries a per-quarter breakdown line. */
 .stat-strip__item--wide {
-  min-width: 200px;
+  min-width: 220px;
 }
 
 .stat-strip__breakdown {
@@ -489,17 +493,11 @@
   color: var(--c-text-muted);
 }
 
-/* Contracted vs pipeline tag next to each quarter's Actual figure. */
-.stat-strip__wo-tag {
-  font-weight: 700;
-}
-
-.stat-strip__wo-tag--contracted {
-  color: var(--c-fund-core);
-}
-
-.stat-strip__wo-tag--pipeline {
-  color: var(--c-warn);
+/* Contracted vs pipeline badge next to each quarter's Actual figure. Uses the
+   shared chip tones, tightened for inline use in the compact breakdown line. */
+.stat-strip__wo-chip {
+  padding: 0 var(--sp-2);
+  vertical-align: baseline;
 }
 
 .stat-strip__label {
@@ -511,10 +509,16 @@
 }
 
 .stat-strip__value {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-xl);
   font-weight: 700;
   color: var(--c-text);
   line-height: var(--lh-tight);
+}
+
+/* Actual € is the project's hero number. */
+.stat-strip__item--wide .stat-strip__value {
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.01em;
 }
 
 .stat-strip__value--surplus {
@@ -537,13 +541,13 @@
 }
 
 .stat-strip__estimate-input {
-  width: 8ch;
+  width: 7ch;
   border: 1px solid transparent;
   border-radius: var(--r-input);
   background: transparent;
   padding: 2px var(--sp-1);
   font-family: var(--font-mono);
-  font-size: var(--fs-lg);
+  font-size: var(--fs-xl);
   font-weight: 700;
   color: var(--c-text);
   transition:
@@ -588,11 +592,14 @@
 .fund-split__table {
   border-collapse: collapse;
   font-size: var(--fs-sm);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  overflow: hidden;
 }
 
 .fund-split__table th,
 .fund-split__table td {
-  padding: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   text-align: right;
   white-space: nowrap;
 }
@@ -601,7 +608,14 @@
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--c-text-faint);
+  background: color-mix(in srgb, var(--c-accent) 4%, var(--c-surface-2));
   border-bottom: 1px solid var(--c-border);
+}
+
+/* Zebra so the two source rows read as a real table, matching the DataGrids. */
+.fund-split__table tbody tr:nth-child(even) th,
+.fund-split__table tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--c-text) 3%, transparent);
 }
 
 .fund-split__table thead th:first-child,
@@ -640,24 +654,6 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--c-text-faint);
-}
-
-/* Source chips reuse the funding tone tokens (see ProjectAttributeBar FUND_TOKEN). */
-.fund-split__chip {
-  font-weight: 600;
-  border-left: 3px solid var(--c-border-strong);
-}
-.fund-split__chip--core {
-  border-left-color: var(--c-fund-core);
-}
-.fund-split__chip--growth {
-  border-left-color: var(--c-fund-growth);
-}
-.fund-split__chip--value {
-  border-left-color: var(--c-fund-value);
-}
-.fund-split__chip--da {
-  border-left-color: var(--c-fund-da);
 }
 
 /* ---- Estimate grid: the card's focal element ------------------------------- */

@@ -192,7 +192,7 @@ export function SowTable() {
 
   return (
     <div className="sow-table glass">
-      <h3 className="sow-table__title">Work Orders</h3>
+      <h2 className="sow-table__title">Work Orders</h2>
       <DataGrid<SowEffective>
         columns={columns}
         rows={orderedRows}

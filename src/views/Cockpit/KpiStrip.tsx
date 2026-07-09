@@ -3,6 +3,10 @@
 // with it — deliberately NOT useKpis(), which is fixed to the Q3 capacity
 // quarter. Contract Value is the one engagement-wide exception (labeled
 // "(Total)"): the SOW/rate card isn't scoped per calendar quarter.
+//
+// Each quarter-scoped tile carries a delta vs the previous quarter (when there
+// is one) so every number answers "vs what?". Net Gap is the hero: it spans two
+// columns, leads with an accent rule, and shows demand coverage as a bar.
 
 import { useMemo } from 'react';
 import type { MonthKey } from '../../domain/types';
@@ -15,78 +19,128 @@ function signedFte(n: number): string {
   return n > 0 ? `+${formatted}` : formatted;
 }
 
-interface Tile {
-  key: string;
-  label: string;
-  value: string;
-  sub?: string;
-  tone?: 'deficit' | 'surplus' | 'neutral';
+/** Direction arrow + magnitude. `kind` decides whether direction is coloured. */
+function DeltaBadge({ delta, kind }: { delta: number; kind: 'gap' | 'plain' }) {
+  const rounded = Math.round(delta * 100) / 100;
+  if (rounded === 0) {
+    return <span className="kpi-tile__delta kpi-tile__delta--flat">±0 vs prev Q</span>;
+  }
+  const up = rounded > 0;
+  const tone = kind === 'gap' ? (up ? 'pos' : 'neg') : 'plain';
+  return (
+    <span className={`kpi-tile__delta kpi-tile__delta--${tone}`}>
+      <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+        {up ? <path d="M5 1l4 7H1z" fill="currentColor" /> : <path d="M5 9L1 2h8z" fill="currentColor" />}
+      </svg>
+      {formatFte(Math.abs(rounded))} vs prev Q
+    </span>
+  );
 }
 
 export interface KpiStripProps {
   /** The 3 calendar months of the selected quarter. */
   months: MonthKey[];
+  /** The 3 months of the previous quarter, or [] if there is none. */
+  prevMonths?: MonthKey[];
 }
 
-export function KpiStrip({ months }: KpiStripProps) {
+export function KpiStrip({ months, prevMonths = [] }: KpiStripProps) {
   const supply = useSupplyBySkillMonth(months);
   const demand = useDemandBySkillMonth(months);
   const gapCells = useGapBySkillMonth(months);
   const cost = useCost();
 
-  const tiles = useMemo<Tile[]>(() => {
-    const totalSupplyFTE = supply.reduce((sum, c) => sum + c.fte, 0);
-    const totalDemandFTE = demand.reduce((sum, c) => sum + c.fte, 0);
-    const netGapFTE = totalSupplyFTE - totalDemandFTE;
-    const deficitCellCount = gapCells.filter((c) => gapTone(c.gap) === 'deficit').length;
-    const netTone = gapTone(netGapFTE);
-    return [
-      {
-        key: 'supply',
-        label: 'Total Supply',
-        value: `${formatFte(totalSupplyFTE)} FTE`,
-      },
-      {
-        key: 'demand',
-        label: 'Total Demand',
-        value: `${formatFte(totalDemandFTE)} FTE`,
-      },
-      {
-        key: 'net-gap',
-        label: 'Net Gap',
-        value: `${signedFte(netGapFTE)} FTE`,
-        tone: netTone,
-      },
-      {
-        key: 'contract-value',
-        label: 'Contract Value (Total)',
-        value: formatMoney(cost.totalContractValue),
-        sub: formatMoneyK(cost.totalContractValue),
-      },
-      {
-        key: 'deficit-cells',
-        label: 'Deficit Cells',
-        value: String(deficitCellCount),
-      },
-    ];
-  }, [supply, demand, gapCells, cost]);
+  // Prior-quarter figures for deltas. Hooks accept [] safely (→ empty → 0).
+  const supplyPrev = useSupplyBySkillMonth(prevMonths);
+  const demandPrev = useDemandBySkillMonth(prevMonths);
+  const hasPrev = prevMonths.length > 0;
+
+  const model = useMemo(() => {
+    const sum = (cells: { fte: number }[]) => cells.reduce((s, c) => s + c.fte, 0);
+    const totalSupply = sum(supply);
+    const totalDemand = sum(demand);
+    const netGap = totalSupply - totalDemand;
+    const totalCells = gapCells.length;
+    const deficitCells = gapCells.filter((c) => gapTone(c.gap) === 'deficit').length;
+
+    const prevSupply = sum(supplyPrev);
+    const prevDemand = sum(demandPrev);
+    const prevNetGap = prevSupply - prevDemand;
+
+    const coverage = totalDemand > 0 ? totalSupply / totalDemand : 1;
+
+    return {
+      totalSupply,
+      totalDemand,
+      netGap,
+      netTone: gapTone(netGap),
+      totalCells,
+      deficitCells,
+      dSupply: totalSupply - prevSupply,
+      dDemand: totalDemand - prevDemand,
+      dNetGap: netGap - prevNetGap,
+      coverage,
+    };
+  }, [supply, demand, gapCells, supplyPrev, demandPrev]);
+
+  const coveragePct = Math.min(100, Math.round(model.coverage * 100));
 
   return (
     <div className="kpi-strip">
-      {tiles.map((t) => (
-        <div key={t.key} className="kpi-tile glass">
-          <span className="kpi-tile__label">{t.label}</span>
-          <span
-            className={
-              'kpi-tile__value num' +
-              (t.tone && t.tone !== 'neutral' ? ` kpi-tile__value--${t.tone}` : '')
-            }
-          >
-            {t.value}
-          </span>
-          {t.sub && <span className="kpi-tile__sub num">{t.sub}</span>}
+      <div className="kpi-tile glass">
+        <span className="kpi-tile__label">Total Supply</span>
+        <span className="kpi-tile__value num">
+          {formatFte(model.totalSupply)}
+          <span className="kpi-tile__unit">FTE</span>
+        </span>
+        {hasPrev && <DeltaBadge delta={model.dSupply} kind="plain" />}
+      </div>
+
+      <div className="kpi-tile glass">
+        <span className="kpi-tile__label">Total Demand</span>
+        <span className="kpi-tile__value num">
+          {formatFte(model.totalDemand)}
+          <span className="kpi-tile__unit">FTE</span>
+        </span>
+        {hasPrev && <DeltaBadge delta={model.dDemand} kind="plain" />}
+      </div>
+
+      <div className={`kpi-tile kpi-tile--hero glass kpi-tile--${model.netTone}`}>
+        <span className="kpi-tile__label">Net Gap</span>
+        <span
+          className={
+            'kpi-tile__value num' +
+            (model.netTone !== 'neutral' ? ` kpi-tile__value--${model.netTone}` : '')
+          }
+        >
+          {signedFte(model.netGap)}
+          <span className="kpi-tile__unit">FTE</span>
+        </span>
+        <div className="kpi-tile__coverage" title={`Staffed supply covers ${coveragePct}% of demand`}>
+          <div className="kpi-tile__coverage-track">
+            <div
+              className={`kpi-tile__coverage-fill kpi-tile__coverage-fill--${
+                model.coverage >= 1 ? 'surplus' : 'deficit'
+              }`}
+              style={{ width: `${coveragePct}%` }}
+            />
+          </div>
+          <span className="kpi-tile__coverage-label num">{coveragePct}% covered</span>
         </div>
-      ))}
+        {hasPrev && <DeltaBadge delta={model.dNetGap} kind="gap" />}
+      </div>
+
+      <div className="kpi-tile glass">
+        <span className="kpi-tile__label">Contract Value (Total)</span>
+        <span className="kpi-tile__value num">{formatMoney(cost.totalContractValue)}</span>
+        <span className="kpi-tile__sub num">{formatMoneyK(cost.totalContractValue)}</span>
+      </div>
+
+      <div className="kpi-tile glass">
+        <span className="kpi-tile__label">Deficit Cells</span>
+        <span className="kpi-tile__value num">{model.deficitCells}</span>
+        <span className="kpi-tile__sub num">of {model.totalCells} this quarter</span>
+      </div>
     </div>
   );
 }

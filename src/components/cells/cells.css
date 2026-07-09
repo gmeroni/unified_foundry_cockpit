@@ -23,8 +23,10 @@ input.cell-fte {
     box-shadow 120ms ease;
 }
 
+/* Hover hints that the cell is editable (border) before you commit to a click. */
 input.cell-fte:hover {
   background: var(--c-surface-2);
+  border-color: var(--c-border);
 }
 
 input.cell-fte:focus-visible {
@@ -32,6 +34,24 @@ input.cell-fte:focus-visible {
   border-color: var(--c-accent);
   background: var(--c-surface);
   box-shadow: 0 0 0 2px var(--c-accent-weak);
+}
+
+input.cell-fte::placeholder {
+  color: var(--c-text-faint);
+}
+
+/* Brief confirmation flash when an edit commits a changed value. */
+input.cell-fte--pulse {
+  animation: cell-commit-pulse 340ms ease;
+}
+
+@keyframes cell-commit-pulse {
+  0% {
+    background: color-mix(in srgb, var(--c-surplus) 28%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
 }
 
 .cell-fte--readonly {
@@ -42,5 +62,8 @@ input.cell-fte:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   input.cell-fte {
     transition: none;
+  }
+  input.cell-fte--pulse {
+    animation: none;
   }
 }

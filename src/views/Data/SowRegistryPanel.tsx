@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ChangeEvent, type KeyboardEvent } fr
 import type { Sow } from '../../domain/types';
 import { useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
-import { Button, ConfirmDialog } from '../../components/ui';
+import { Button, ChevronIcon, ConfirmDialog } from '../../components/ui';
 
 interface SowRowProps {
   sow: Sow;
@@ -46,24 +46,22 @@ function SowRow({ sow, isFirst, isLast, onMove, onRequestRemove }: SowRowProps) 
       />
       <div className="data-row__actions">
         <Button
-          variant="subtle"
-          size="sm"
+          variant="icon"
           onClick={() => onMove(sow.code, -1)}
           disabled={isFirst}
           aria-label={`Move ${sow.code} up`}
         >
-          &uarr;
+          <ChevronIcon dir="up" />
         </Button>
         <Button
-          variant="subtle"
-          size="sm"
+          variant="icon"
           onClick={() => onMove(sow.code, 1)}
           disabled={isLast}
           aria-label={`Move ${sow.code} down`}
         >
-          &darr;
+          <ChevronIcon dir="down" />
         </Button>
-        <Button variant="danger" size="sm" onClick={() => onRequestRemove(sow.code)}>
+        <Button variant="danger-ghost" size="sm" onClick={() => onRequestRemove(sow.code)}>
           Remove
         </Button>
       </div>

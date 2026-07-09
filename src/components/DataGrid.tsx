@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { EmptyState } from './ui';
 import './DataGrid.css';
 
 export interface DataGridGroup {
@@ -54,6 +55,10 @@ export interface DataGridProps<T> {
   rows: T[];
   rowKey: (row: T, i: number) => string;
   caption?: string;
+  /** Title shown in the empty-state when there are no rows. */
+  emptyTitle?: string;
+  /** Supporting hint shown under the empty-state title. */
+  emptyHint?: string;
   dense?: boolean;
   /** Fit all columns within the container (no horizontal scroll): fixed table
    * layout at width:100%. Columns with an explicit `width` keep it; the rest
@@ -84,6 +89,8 @@ export function DataGrid<T>({
   rows,
   rowKey,
   caption,
+  emptyTitle = 'Nothing here yet',
+  emptyHint,
   dense = false,
   fit = false,
   rowGroupLabel,
@@ -255,6 +262,16 @@ export function DataGrid<T>({
     return offsets;
   }, [columns]);
 
+  // The right edge of the last frozen column gets a shadow so the freeze
+  // boundary reads on horizontal scroll.
+  const lastStickyIndex = useMemo(() => {
+    let idx = -1;
+    columns.forEach((col, i) => {
+      if (col.sticky) idx = i;
+    });
+    return idx;
+  }, [columns]);
+
   const cellStyle = (colIndex: number, width?: string): StickyStyle | undefined => {
     const left = stickyLeft[colIndex];
     if (left === undefined && !width) return undefined;
@@ -306,6 +323,7 @@ export function DataGrid<T>({
                   className={
                     'dg__colhead' +
                     (col.sticky ? ' dg__cell--sticky dg__colhead--sticky' : '') +
+                    (col.sticky && c === lastStickyIndex ? ' dg__cell--sticky-edge' : '') +
                     (col.align ? ` dg__cell--${col.align}` : '') +
                     (col.className ? ` ${col.className}` : '')
                   }
@@ -325,7 +343,7 @@ export function DataGrid<T>({
             {rowCount === 0 ? (
               <tr role="row">
                 <td role="gridcell" colSpan={colCount} className="dg__empty">
-                  No data.
+                  <EmptyState title={emptyTitle} hint={emptyHint} />
                 </td>
               </tr>
             ) : (
@@ -359,6 +377,7 @@ export function DataGrid<T>({
                           className={
                             'dg__cell' +
                             (col.sticky ? ' dg__cell--sticky' : '') +
+                            (col.sticky && c === lastStickyIndex ? ' dg__cell--sticky-edge' : '') +
                             (col.align ? ` dg__cell--${col.align}` : ' dg__cell--left') +
                             (col.className ? ` ${col.className}` : '')
                           }

@@ -48,7 +48,16 @@ export function QuarterSelect({ value, options, onChange, ariaLabel = 'Quarter' 
         disabled={!hasPrev}
         onClick={() => hasPrev && onChange(options[index - 1])}
       >
-        ‹
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path
+            d="M10 3.5L5.5 8l4.5 4.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </button>
       <select
         className="ui-select quarter-select__menu"
@@ -73,7 +82,16 @@ export function QuarterSelect({ value, options, onChange, ariaLabel = 'Quarter' 
         disabled={!hasNext}
         onClick={() => hasNext && onChange(options[index + 1])}
       >
-        ›
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path
+            d="M6 3.5L10.5 8L6 12.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </button>
     </div>
   );

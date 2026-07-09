@@ -8,7 +8,7 @@ import type { MonthKey } from '../../domain/types';
 import { useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
 import { businessDaysInMonth, monthLabel } from '../../engine/index';
-import { Button } from '../../components/ui';
+import { Button, ChevronIcon } from '../../components/ui';
 
 function MonthRow({ month }: { month: MonthKey }) {
   const overrides = useData().businessDayOverrides;
@@ -41,14 +41,17 @@ function MonthRow({ month }: { month: MonthKey }) {
     if (e.key === 'Enter') e.currentTarget.blur();
   };
 
+  const overridden = override != null;
+
   return (
-    <li className="data-row">
+    <li className={'data-row' + (overridden ? ' data-row--override' : '')}>
       <span className="data-row__name">{monthLabel(month)}</span>
       <span className="data-row__stat">
         Real <strong className="num">{real}</strong>
-      </span>
-      <span className="data-row__stat">
-        Effective <strong className="num">{effective}</strong>
+        <ChevronIcon dir="right" size={11} />
+        <strong className={'num' + (overridden ? ' data-row__stat-value--active' : '')}>
+          {effective}
+        </strong>
       </span>
       <input
         className="data-input data-input--num"

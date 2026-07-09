@@ -32,6 +32,7 @@ export {
   gapTone,
   maxAbsGap,
   tintIntensity,
+  tintBucket,
   type GapCell,
 } from './gap';
 

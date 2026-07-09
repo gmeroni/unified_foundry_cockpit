@@ -89,19 +89,9 @@ export function PipelinePanel() {
         const woCode = row.woByQuarter[selectedQuarter];
         const contracted = typeof woCode === 'string' && woCode.length > 0;
         return (
-          <span
-            className={
-              'pipeline-alloc__cell ' +
-              (contracted ? 'pipeline-alloc__cell--contracted' : 'pipeline-alloc__cell--pipeline')
-            }
-          >
+          <span className="pipeline-alloc__cell">
             <span className="pipeline-alloc__amount num">{formatMoney(amount)}</span>
-            <span
-              className={
-                'chip pipeline-alloc__tag ' +
-                (contracted ? 'pipeline-alloc__tag--contracted' : 'pipeline-alloc__tag--pipeline')
-              }
-            >
+            <span className={`chip pipeline-alloc__tag chip--${contracted ? 'contracted' : 'pipeline'}`}>
               {contracted ? woCode : 'Pipeline'}
             </span>
           </span>
@@ -113,7 +103,7 @@ export function PipelinePanel() {
   return (
     <section className="pipeline-panel glass">
       <header className="pipeline-panel__header">
-        <h3 className="pipeline-panel__title">Pipeline — not yet on a Work Order</h3>
+        <h2 className="pipeline-panel__title">Pipeline — not yet on a Work Order</h2>
         <p className="pipeline-panel__caption">
           Priced estimates with no WO, net of descoped scope. Each descoped project subtracts its
           client Estimate as removed opportunity.
@@ -168,7 +158,7 @@ export function PipelinePanel() {
           <ul className="pipeline-descoped__list">
             {descoped.map((p) => (
               <li key={p.id} className="pipeline-descoped__row">
-                <span className="chip pipeline-alloc__descoped-chip">Descoped</span>
+                <span className="chip chip--descoped">Descoped</span>
                 <span className="pipeline-descoped__name">{p.name}</span>
                 <span className="num pipeline-descoped__amount">
                   −{formatMoney(attributedToQuarter(p, selectedQuarter, estimatedByProject))}

@@ -2,7 +2,7 @@
 // skill-month is. Opaque by design (never .glass) — see cockpit.css.
 
 import type { CSSProperties } from 'react';
-import { gapTone, tintIntensity } from '../../engine';
+import { gapTone, tintBucket } from '../../engine';
 import { formatFte } from '../../lib/format';
 
 export interface HeatCellProps {
@@ -18,13 +18,13 @@ function signed(n: number): string {
   return n > 0 ? `+${formatted}` : formatted;
 }
 
-/** Above this tint strength the solid color is dark/bright enough that the
+/** At or above this bucket the solid color is dark/bright enough that the
  * on-surface text color no longer clears AA — flip to the on-solid pairing. */
-const STRONG_TINT_THRESHOLD = 0.5;
+const STRONG_TINT_THRESHOLD = 0.7;
 
 export function HeatCell({ supplyFTE, demandFTE, gap, maxAbs }: HeatCellProps) {
   const tone = gapTone(gap);
-  const intensity = tintIntensity(gap, maxAbs);
+  const intensity = tintBucket(gap, maxAbs);
   const strong = tone !== 'neutral' && intensity >= STRONG_TINT_THRESHOLD;
 
   const style = { '--tint': String(intensity) } as CSSProperties;
@@ -40,7 +40,11 @@ export function HeatCell({ supplyFTE, demandFTE, gap, maxAbs }: HeatCellProps) {
     >
       <span className="heat-cell__gap num">{signed(gap)}</span>
       <span className="heat-cell__sd num">
-        {formatFte(supplyFTE)} / {formatFte(demandFTE)}
+        <span className="heat-cell__sd-tag">S</span>
+        {formatFte(supplyFTE)}
+        <span className="heat-cell__sd-sep">·</span>
+        <span className="heat-cell__sd-tag">D</span>
+        {formatFte(demandFTE)}
       </span>
     </div>
   );

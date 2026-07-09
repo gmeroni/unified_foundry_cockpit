@@ -27,19 +27,73 @@ const ToastContext = createContext<ToastApi | null>(null);
 let counter = 0;
 const nextId = () => `toast-${++counter}`;
 const AUTO_DISMISS_MS = 3500;
+const EXIT_MS = 180;
+
+const TONE_PATHS: Record<ToastTone, string> = {
+  // check
+  success: 'M4 8.5l2.5 2.5L12 5',
+  // exclamation
+  error: 'M8 4v5M8 11.5v.5',
+  // info dot + stem
+  info: 'M8 7v5M8 4.5v.2',
+};
+
+function ToastIcon({ tone }: { tone: ToastTone }) {
+  return (
+    <svg
+      className="ui-toast__icon"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.4" opacity="0.5" />
+      <path
+        d={TONE_PATHS[tone]}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
-  const dismiss = useCallback((id: string) => {
+  const remove = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+    setLeaving((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
     const timer = timers.current.get(id);
     if (timer) {
       clearTimeout(timer);
       timers.current.delete(id);
     }
   }, []);
+
+  // Play the exit animation, then unmount after it finishes.
+  const dismiss = useCallback(
+    (id: string) => {
+      const existing = timers.current.get(id);
+      if (existing) clearTimeout(existing);
+      setLeaving((prev) => new Set(prev).add(id));
+      timers.current.set(
+        id,
+        setTimeout(() => remove(id), EXIT_MS),
+      );
+    },
+    [remove],
+  );
 
   useEffect(() => {
     const active = timers.current;
@@ -70,10 +124,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`ui-toast glass ui-toast--${t.tone}`}
-            onClick={() => dismiss(t.id)}
+            className={`ui-toast glass ui-toast--${t.tone}${leaving.has(t.id) ? ' is-leaving' : ''}`}
           >
-            {t.message}
+            <ToastIcon tone={t.tone} />
+            <span className="ui-toast__msg">{t.message}</span>
+            <button
+              type="button"
+              className="ui-toast__close"
+              aria-label="Dismiss notification"
+              onClick={() => dismiss(t.id)}
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
           </div>
         ))}
       </div>

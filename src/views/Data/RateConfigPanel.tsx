@@ -8,11 +8,17 @@ import { useStore } from '../../state/store';
 
 type NumericKey = 'baselineThresholdMD' | 'baselineRate' | 'flexSimpleRate' | 'flexPremiumRate';
 
-const NUMERIC_FIELDS: ReadonlyArray<{ key: NumericKey; label: string; unit: string }> = [
-  { key: 'baselineThresholdMD', label: 'Baseline threshold', unit: 'MD' },
-  { key: 'baselineRate', label: 'Baseline rate', unit: '€/day' },
-  { key: 'flexSimpleRate', label: 'Flex rate — simple', unit: '€/day' },
-  { key: 'flexPremiumRate', label: 'Flex rate — premium', unit: '€/day' },
+type RateField = { key: NumericKey; label: string; unit: string };
+
+// Grouped so the pooling logic reads in the layout: baseline pool vs flex tiers.
+const BASELINE_FIELDS: ReadonlyArray<RateField> = [
+  { key: 'baselineThresholdMD', label: 'Threshold', unit: 'MD' },
+  { key: 'baselineRate', label: 'Rate', unit: '€/day' },
+];
+
+const FLEX_FIELDS: ReadonlyArray<RateField> = [
+  { key: 'flexSimpleRate', label: 'Simple', unit: '€/day' },
+  { key: 'flexPremiumRate', label: 'Premium', unit: '€/day' },
 ];
 
 interface NumberFieldProps {
@@ -42,19 +48,20 @@ function NumberField({ label, unit, value, onCommit }: NumberFieldProps) {
   };
 
   return (
-    <label className="data-field">
-      <span className="data-field__label">
-        {label} <span className="data-field__unit">({unit})</span>
+    <label className="data-field rate-field">
+      <span className="data-field__label">{label}</span>
+      <span className="rate-field__inputwrap">
+        <input
+          className="data-input rate-input num"
+          type="number"
+          min={0}
+          value={draft}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={handleKeyDown}
+        />
+        <span className="rate-field__unit">{unit}</span>
       </span>
-      <input
-        className="data-input"
-        type="number"
-        min={0}
-        value={draft}
-        onChange={(e: ChangeEvent<HTMLInputElement>) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={handleKeyDown}
-      />
     </label>
   );
 }
@@ -82,11 +89,11 @@ export function RateConfigPanel() {
         Man-days within the baseline threshold bill at the baseline rate; the
         remainder bills at each skill&apos;s flex tier (simple or premium).
       </p>
-      <div className="data-field-grid">
-        <label className="data-field">
+      <div className="rate-card">
+        <label className="data-field rate-field rate-field--currency">
           <span className="data-field__label">Currency</span>
           <input
-            className="data-input"
+            className="data-input rate-input"
             value={currencyDraft}
             onChange={(e: ChangeEvent<HTMLInputElement>) => setCurrencyDraft(e.target.value)}
             onBlur={commitCurrency}
@@ -95,15 +102,36 @@ export function RateConfigPanel() {
             }}
           />
         </label>
-        {NUMERIC_FIELDS.map((f) => (
-          <NumberField
-            key={f.key}
-            label={f.label}
-            unit={f.unit}
-            value={rateConfig[f.key]}
-            onCommit={(next) => updateRateConfig({ [f.key]: next } as Partial<RateConfig>)}
-          />
-        ))}
+
+        <div className="rate-group">
+          <span className="rate-group__title">Baseline pool</span>
+          <div className="data-field-grid">
+            {BASELINE_FIELDS.map((f) => (
+              <NumberField
+                key={f.key}
+                label={f.label}
+                unit={f.unit}
+                value={rateConfig[f.key]}
+                onCommit={(next) => updateRateConfig({ [f.key]: next } as Partial<RateConfig>)}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="rate-group">
+          <span className="rate-group__title">Flex tiers</span>
+          <div className="data-field-grid">
+            {FLEX_FIELDS.map((f) => (
+              <NumberField
+                key={f.key}
+                label={f.label}
+                unit={f.unit}
+                value={rateConfig[f.key]}
+                onCommit={(next) => updateRateConfig({ [f.key]: next } as Partial<RateConfig>)}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

@@ -20,6 +20,10 @@ function signedFte(n: number): string {
 export function Cockpit() {
   const { selectedQuarter, setSelectedQuarter, availableQuarters } = useSelectedQuarter();
   const months = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
+  const prevMonths = useMemo(() => {
+    const i = availableQuarters.indexOf(selectedQuarter);
+    return i > 0 ? quarterMonths(availableQuarters[i - 1]) : [];
+  }, [availableQuarters, selectedQuarter]);
   const gapCells = useGapBySkillMonth(months);
   const skills = useOrderedSkills();
 
@@ -48,17 +52,11 @@ export function Cockpit() {
         </div>
       </header>
 
-      <KpiStrip months={months} />
+      <KpiStrip months={months} prevMonths={prevMonths} />
 
       <div className="cockpit__section">
         <h2 className="cockpit__section-title">Supply vs. demand, by skill</h2>
         <GapHeatmap months={months} />
-        <p className="cockpit__caption">
-          <span className="cockpit__caption-dot cockpit__caption-dot--deficit" />
-          Red = short — demand outpaces staffed supply.
-          <span className="cockpit__caption-dot cockpit__caption-dot--surplus" />
-          Teal = free capacity to redeploy.
-        </p>
       </div>
 
       <div className="cockpit__section">
@@ -70,7 +68,7 @@ export function Cockpit() {
           />
         ) : (
           <ol className="deficit-list">
-            {deficits.map((c) => {
+            {deficits.map((c, i) => {
               const tone = gapTone(c.gap);
               const intensity = tintIntensity(c.gap, maxAbs);
               const style = { '--tint': String(intensity) } as CSSProperties;
@@ -80,10 +78,16 @@ export function Cockpit() {
                   className={`deficit-row deficit-row--${tone}`}
                   style={style}
                 >
+                  <span className="deficit-row__rank num" aria-hidden="true">
+                    {i + 1}
+                  </span>
                   <span className="deficit-row__skill">
                     {skillName.get(c.skillProfileId) ?? c.skillProfileId}
                   </span>
                   <span className="deficit-row__month">{monthLabel(c.monthKey)}</span>
+                  <span className="deficit-row__bar" aria-hidden="true">
+                    <span className="deficit-row__bar-fill" style={{ width: `${Math.round(intensity * 100)}%` }} />
+                  </span>
                   <span className="deficit-row__gap num">{signedFte(c.gap)} FTE</span>
                 </li>
               );

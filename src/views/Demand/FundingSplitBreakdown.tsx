@@ -65,7 +65,8 @@ export function FundingSplitBreakdown({ project }: { project: Project }) {
             {rows.map(({ source, pct, share }) => (
               <tr key={source}>
                 <th scope="row" className="fund-split__source">
-                  <span className={`chip fund-split__chip fund-split__chip--${FUND_MOD[source]}`}>
+                  <span className={`chip chip--${FUND_MOD[source]}`}>
+                    <span className="chip__dot" aria-hidden="true" />
                     {source}
                   </span>
                   <span className="fund-split__pct num">{pctLabel(pct)}</span>

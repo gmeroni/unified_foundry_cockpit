@@ -6,7 +6,7 @@ import { useEffect, useState, type ChangeEvent, type KeyboardEvent } from 'react
 import type { SkillProfile } from '../../domain/types';
 import { useOrderedSkills } from '../../state/hooks';
 import { useStore } from '../../state/store';
-import { Button, Toggle, useToast } from '../../components/ui';
+import { Button, ChevronIcon, Toggle, useToast } from '../../components/ui';
 
 interface SkillRowProps {
   skill: SkillProfile;
@@ -70,24 +70,22 @@ function SkillRow({ skill, isFirst, isLast, onMove }: SkillRowProps) {
       />
       <div className="data-row__actions">
         <Button
-          variant="subtle"
-          size="sm"
+          variant="icon"
           onClick={() => onMove(skill.id, -1)}
           disabled={isFirst}
           aria-label={`Move ${skill.name} up`}
         >
-          &uarr;
+          <ChevronIcon dir="up" />
         </Button>
         <Button
-          variant="subtle"
-          size="sm"
+          variant="icon"
           onClick={() => onMove(skill.id, 1)}
           disabled={isLast}
           aria-label={`Move ${skill.name} down`}
         >
-          &darr;
+          <ChevronIcon dir="down" />
         </Button>
-        <Button variant="danger" size="sm" onClick={handleRemove}>
+        <Button variant="danger-ghost" size="sm" onClick={handleRemove}>
           Remove
         </Button>
       </div>

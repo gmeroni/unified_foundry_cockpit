@@ -33,11 +33,19 @@ export function FteCell({
   placeholder,
 }: FteCellProps) {
   const [draft, setDraft] = useState(() => format(value));
+  const [pulse, setPulse] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setDraft(format(value));
   }, [value]);
+
+  // Clear the "just committed" pulse after it plays.
+  useEffect(() => {
+    if (!pulse) return;
+    const t = setTimeout(() => setPulse(false), 340);
+    return () => clearTimeout(t);
+  }, [pulse]);
 
   const commit = () => {
     const parsed = Number.parseFloat(draft);
@@ -47,7 +55,10 @@ export function FteCell({
     }
     const clamped = Math.max(min, parsed);
     setDraft(format(clamped));
-    if (clamped !== value) onCommit(clamped);
+    if (clamped !== value) {
+      onCommit(clamped);
+      setPulse(true);
+    }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -79,7 +90,7 @@ export function FteCell({
       ref={inputRef}
       type="text"
       inputMode="decimal"
-      className="cell-fte cell-input"
+      className={'cell-fte cell-input' + (pulse ? ' cell-fte--pulse' : '')}
       value={draft}
       step={step}
       aria-label={ariaLabel}

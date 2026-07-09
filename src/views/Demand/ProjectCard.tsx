@@ -123,7 +123,9 @@ export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCa
 
         <ProjectAttributeBar project={project} />
 
-        <Button variant="ghost" size="sm" onClick={() => setConfirmOpen(true)}>
+        {descoped && <span className="chip chip--descoped">Descoped</span>}
+
+        <Button variant="danger-ghost" size="sm" onClick={() => setConfirmOpen(true)}>
           Remove
         </Button>
       </div>
@@ -144,14 +146,9 @@ export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCa
                   <span className="stat-strip__breakdown-quarter">{quarterKey}</span>{' '}
                   {formatMoneyK(actualByQuarter?.get(quarterKey) ?? 0)}{' '}
                   <span
-                    className={
-                      'stat-strip__wo-tag' +
-                      (contracted
-                        ? ' stat-strip__wo-tag--contracted'
-                        : ' stat-strip__wo-tag--pipeline')
-                    }
+                    className={`chip stat-strip__wo-chip chip--${contracted ? 'contracted' : 'pipeline'}`}
                   >
-                    ({contracted ? wo : 'pipeline'})
+                    {contracted ? wo : 'pipeline'}
                   </span>
                 </span>
               );

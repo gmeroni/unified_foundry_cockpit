@@ -74,7 +74,7 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
     >
       <div
         ref={panelRef}
-        className="ui-modal glass"
+        className="ui-modal glass glass--strong"
         role="dialog"
         aria-modal="true"
         aria-labelledby={title != null ? titleId : undefined}
@@ -90,7 +90,14 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
             aria-label="Close"
             onClick={onClose}
           >
-            &times;
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path
+                d="M4 4l8 8M12 4l-8 8"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+            </svg>
           </button>
         </div>
         <div className="ui-modal__body">{children}</div>

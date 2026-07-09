@@ -70,6 +70,12 @@ thead .dg__cell--sticky {
   background: var(--c-surface-2);
 }
 
+/* Freeze-boundary shadow on the last frozen column, so scrolled content reads
+   as sliding under it rather than merging with it. */
+.dg__cell--sticky-edge {
+  box-shadow: 6px 0 8px -6px color-mix(in srgb, var(--c-text) 20%, transparent);
+}
+
 /* -- headers ------------------------------------------------------------ */
 
 .dg__group,
@@ -150,7 +156,7 @@ thead .dg__cell--sticky {
 }
 
 .dg__empty {
-  padding: var(--sp-5) var(--dg-row-px);
+  padding: 0;
   text-align: center;
   color: var(--c-text-faint);
   font-family: var(--font-sans);

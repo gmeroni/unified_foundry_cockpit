@@ -6,7 +6,56 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-6);
-  padding: var(--sp-5);
+  padding: var(--sp-6);
+  max-width: 1240px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* -- summary strip --------------------------------------------------------- */
+
+.capacity__summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+@media (max-width: 640px) {
+  .capacity__summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+.capacity__stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.capacity__stat-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--c-text-muted);
+}
+
+.capacity__stat-value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  color: var(--c-text);
+}
+
+.capacity__stat-unit {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-faint);
 }
 
 .capacity__header {
@@ -28,72 +77,26 @@
   font-size: var(--fs-sm);
 }
 
-/* -- quarter selector ------------------------------------------------------- */
-
-.quarter-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-pill);
-  background: var(--c-surface-2);
-  flex: none;
-}
-
-.quarter-switch__opt {
-  border: 1px solid transparent;
-  border-radius: var(--r-pill);
-  background: transparent;
-  padding: var(--sp-1) var(--sp-3);
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--c-text-faint);
-  cursor: pointer;
-  transition:
-    background-color 120ms ease,
-    color 120ms ease,
-    border-color 120ms ease;
-}
-
-.quarter-switch__opt:hover:not(:disabled) {
-  color: var(--c-text-muted);
-}
-
-.quarter-switch__opt--active {
-  background: color-mix(in srgb, var(--c-accent) 18%, var(--c-surface));
-  border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-border));
-  color: var(--c-accent);
-}
-
-.quarter-switch__opt--active:hover:not(:disabled) {
-  color: var(--c-accent);
-}
-
-.quarter-switch__opt:disabled {
-  cursor: default;
-}
-
-.quarter-switch__opt:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: 1px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .quarter-switch__opt {
-    transition: none;
-  }
-}
-
-/* -- add-resource bar ------------------------------------------------------ */
+/* -- add-resource bar: a slim inline toolbar, not a hero card --------------- */
 
 .capacity__add {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-5);
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-input);
+}
+
+.capacity__add-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--c-text-muted);
+  padding-left: var(--sp-1);
 }
 
 .capacity__add-input {
@@ -158,4 +161,31 @@
 
 .capacity-grid__remove {
   flex: none;
+  padding: var(--sp-1);
+  /* Hidden until the row is hovered or something in it is focused, so a dense
+     roster isn't peppered with a × on every line. Kept keyboard-reachable. */
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.dg__row:hover .capacity-grid__remove,
+.dg__row:focus-within .capacity-grid__remove {
+  opacity: 1;
+}
+
+.capacity-grid__remove:focus-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capacity-grid__remove {
+    transition: none;
+  }
+}
+
+/* Coarse-pointer / no-hover devices can't reveal on hover — always show it. */
+@media (hover: none) {
+  .capacity-grid__remove {
+    opacity: 1;
+  }
 }

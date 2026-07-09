@@ -106,7 +106,7 @@ export function FundingBreakdown() {
     <div className="funding-breakdown glass">
       <div className="funding-breakdown__head">
         <div>
-          <h3 className="funding-breakdown__title">Funding Breakdown</h3>
+          <h2 className="funding-breakdown__title">Funding Breakdown</h2>
           <p className="funding-breakdown__caption">
             {scope === 'pipeline'
               ? 'Pipeline (uncontracted) cost, by source.'
@@ -154,7 +154,8 @@ export function FundingBreakdown() {
                 return (
                   <tr key={source} className="funding-qrow" tabIndex={0}>
                     <th scope="row" className="funding-qrow__source">
-                      <span className={`chip funding-row__chip funding-row__chip--${mod}`}>
+                      <span className={`chip chip--${mod}`}>
+                        <span className="chip__dot" aria-hidden="true" />
                         {source}
                       </span>
                       <FundingDetail projects={agg?.projects ?? []} />
@@ -172,28 +173,46 @@ export function FundingBreakdown() {
           </table>
         </div>
       ) : (
-        <ul className="funding-breakdown__list">
-          {FUNDING_SOURCES.map((source) => {
-            const agg = bySource.get(source);
-            const amount = agg?.total ?? 0;
-            const pct = grandTotal > 0 ? amount / grandTotal : 0;
-            const mod = FUND_MOD[source];
-            return (
-              <li key={source} className="funding-row" tabIndex={0}>
-                <span className={`chip funding-row__chip funding-row__chip--${mod}`}>{source}</span>
-                <span className="funding-row__amount num">{formatMoney(amount)}</span>
-                <span className="funding-row__bar" aria-hidden="true">
-                  <span
-                    className={`funding-row__bar-fill funding-row__bar-fill--${mod}`}
-                    style={{ width: `${Math.round(pct * 100)}%` }}
-                  />
-                </span>
-                <span className="funding-row__pct num">{formatPct(pct)}</span>
-                <FundingDetail projects={agg?.projects ?? []} />
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <div
+            className="funding-stack"
+            role="img"
+            aria-label="Funding split across sources as one proportional bar"
+          >
+            {FUNDING_SOURCES.map((source) => {
+              const amount = bySource.get(source)?.total ?? 0;
+              const pct = grandTotal > 0 ? amount / grandTotal : 0;
+              if (pct <= 0) return null;
+              return (
+                <span
+                  key={source}
+                  className={`funding-stack__seg funding-stack__seg--${FUND_MOD[source]}`}
+                  style={{ width: `${pct * 100}%` }}
+                  title={`${source} · ${formatPct(pct)}`}
+                />
+              );
+            })}
+          </div>
+          <ul className="funding-breakdown__list">
+            {FUNDING_SOURCES.map((source) => {
+              const agg = bySource.get(source);
+              const amount = agg?.total ?? 0;
+              const pct = grandTotal > 0 ? amount / grandTotal : 0;
+              const mod = FUND_MOD[source];
+              return (
+                <li key={source} className="funding-row" tabIndex={0}>
+                  <span className={`chip chip--${mod}`}>
+                    <span className="chip__dot" aria-hidden="true" />
+                    {source}
+                  </span>
+                  <span className="funding-row__amount num">{formatMoney(amount)}</span>
+                  <span className="funding-row__pct num">{formatPct(pct)}</span>
+                  <FundingDetail projects={agg?.projects ?? []} />
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
 
       <div className="funding-breakdown__total">

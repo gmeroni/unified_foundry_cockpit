@@ -100,6 +100,20 @@
   border-color: var(--c-border-strong);
 }
 
+/* An active override reads at a glance: accent edge + wash, effective in accent. */
+.data-row--override {
+  border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-border));
+  background: color-mix(in srgb, var(--c-accent) 6%, var(--c-surface-2));
+}
+
+.data-row__stat svg {
+  color: var(--c-text-faint);
+}
+
+.data-row__stat-value--active {
+  color: var(--c-accent);
+}
+
 .data-row__name {
   flex: 1;
   min-width: 0;
@@ -156,9 +170,71 @@
   font-weight: 600;
 }
 
-.data-field__unit {
-  font-weight: 400;
+/* ---- Rate card: the app's money knobs, made the dominant element ---- */
+
+.rate-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.rate-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.rate-group__title {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--c-text-faint);
+}
+
+.rate-field {
+  gap: var(--sp-2);
+}
+
+.rate-field--currency {
+  max-width: 200px;
+}
+
+.rate-field__inputwrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.rate-input {
+  width: 100%;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  padding: var(--sp-2) var(--sp-3);
+}
+
+.rate-field__inputwrap .rate-input {
+  padding-right: 3.2rem;
+}
+
+/* Hide number spinners so the unit suffix owns the right edge cleanly. */
+.rate-input::-webkit-outer-spin-button,
+.rate-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.rate-input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.rate-field__unit {
+  position: absolute;
+  right: var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--c-text-faint);
+  pointer-events: none;
 }
 
 /* ---- Inputs ---- */

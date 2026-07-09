@@ -89,18 +89,12 @@ export function GapHeatmap({ months }: GapHeatmapProps) {
       </div>
 
       <div className="heatmap-legend" aria-hidden="true">
-        <span className="heatmap-legend__item">
-          <span className="heatmap-legend__swatch heatmap-legend__swatch--deficit" />
-          Deficit
-        </span>
-        <span className="heatmap-legend__item">
-          <span className="heatmap-legend__swatch heatmap-legend__swatch--neutral" />
-          Balanced
-        </span>
-        <span className="heatmap-legend__item">
-          <span className="heatmap-legend__swatch heatmap-legend__swatch--surplus" />
-          Surplus
-        </span>
+        <div className="heatmap-legend__ramp" />
+        <div className="heatmap-legend__ticks">
+          <span>−{formatFte(maxAbs)} FTE short</span>
+          <span>balanced</span>
+          <span>+{formatFte(maxAbs)} FTE free</span>
+        </div>
       </div>
     </div>
   );

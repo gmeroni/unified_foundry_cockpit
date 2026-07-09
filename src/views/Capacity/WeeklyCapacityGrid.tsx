@@ -84,7 +84,7 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
           <div className="capacity-grid__resource">
             <span className="capacity-grid__resource-name">{r.name}</span>
             <Button
-              variant="ghost"
+              variant="danger-ghost"
               size="sm"
               className="capacity-grid__remove"
               aria-label={`Remove ${r.name}`}
@@ -93,7 +93,14 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
                 if (window.confirm(`Remove ${r.name} from the roster?`)) removeResource(r.id);
               }}
             >
-              ×
+              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+              </svg>
             </Button>
           </div>
         ),
@@ -108,12 +115,14 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
           header: weekLabel(wk),
           align: 'right',
           // Tint each cell by allocation so the grid reads as a live heatmap
-          // (0 = untinted, 1.0 = strongest accent wash) instead of flat rows.
+          // (0 = untinted, 1.0 = strongest wash). Uses the surplus/teal ramp —
+          // deliberately NOT the accent, which is the row-hover/interaction hue,
+          // so staffing magnitude and "this row is hovered" never collide.
           cellStyle: (r) => {
             const v = allocIdx.get(`${r.id}|${wk}`) ?? 0;
             if (v <= 0) return undefined;
-            const pct = Math.min(1, v) * 18;
-            return { background: `color-mix(in srgb, var(--c-accent) ${pct}%, transparent)` };
+            const pct = Math.min(1, v) * 40;
+            return { background: `color-mix(in srgb, var(--c-surplus) ${pct}%, transparent)` };
           },
           render: (r) => (
             <FteCell

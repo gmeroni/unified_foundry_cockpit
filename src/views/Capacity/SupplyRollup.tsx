@@ -64,7 +64,6 @@ export function SupplyRollup({ months }: SupplyRollupProps) {
       columns={columns}
       rows={skills}
       rowKey={(s) => s.id}
-      caption="Supply by skill × month (T2)"
       fit
     />
   );

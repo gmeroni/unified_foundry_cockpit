@@ -196,6 +196,58 @@ html[data-theme='dark'] body::after {
   white-space: nowrap;
 }
 
+/* Optional leading dot for tinted chips (use <span class="chip__dot" />). */
+.chip__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: currentColor;
+  flex: none;
+}
+
+/*
+ * Tinted chip tones — ONE recipe for every "funding source / contract state /
+ * status" badge across the app (funding sources, contracted vs pipeline,
+ * descoped). Each derives a weak tint from its solid token so the set reads as
+ * one family. Text uses the solid token (AA on the weak tint per the palette
+ * contract); border is a low-alpha mix of the same hue.
+ */
+.chip--core {
+  color: var(--c-fund-core);
+  background: color-mix(in srgb, var(--c-fund-core) 13%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-fund-core) 32%, transparent);
+}
+.chip--growth {
+  color: var(--c-fund-growth);
+  background: color-mix(in srgb, var(--c-fund-growth) 13%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-fund-growth) 32%, transparent);
+}
+.chip--value {
+  color: var(--c-fund-value);
+  background: color-mix(in srgb, var(--c-fund-value) 13%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-fund-value) 32%, transparent);
+}
+.chip--da {
+  color: var(--c-fund-da);
+  background: color-mix(in srgb, var(--c-fund-da) 13%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-fund-da) 32%, transparent);
+}
+.chip--contracted {
+  color: var(--c-accent);
+  background: var(--c-accent-weak);
+  border-color: color-mix(in srgb, var(--c-accent) 32%, transparent);
+}
+.chip--pipeline {
+  color: var(--c-warn);
+  background: var(--c-warn-weak);
+  border-color: color-mix(in srgb, var(--c-warn) 32%, transparent);
+}
+.chip--descoped {
+  color: var(--c-neutral);
+  background: var(--c-neutral-weak);
+  border-color: color-mix(in srgb, var(--c-neutral) 32%, transparent);
+}
+
 /* Mono tabular numerals for numeric contexts (KPIs, grids, money, FTE) */
 .num {
   font-family: var(--font-mono);
