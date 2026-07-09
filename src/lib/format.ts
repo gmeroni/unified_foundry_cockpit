@@ -47,6 +47,20 @@ export function formatMD(n: number): string {
 }
 
 /**
+ * Formats an ISO date string as a short, locale-stable date, e.g.
+ * '2026-04-08T…' -> '8 Apr 2026'. Invalid input returns '—'.
+ */
+export function formatDate(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return '—';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(t));
+}
+
+/**
  * Formats a ratio (0..1 or already a percent value depending on caller
  * convention) as a percentage string with no decimals, e.g. 0.873 -> '87%'.
  * If the input already looks like a percent (magnitude > 1), it is treated

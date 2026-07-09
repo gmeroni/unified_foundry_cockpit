@@ -54,6 +54,9 @@ export interface Project {
   id: ID;
   name: string;
   order: number;
+  /** ISO-8601 timestamp of when the project was created. Drives newest-first
+   * ordering and the "Created …" label in the estimates view. */
+  createdAt: string;
   fundingSource: FundingSource; // primary funding source
   /**
    * Advanced dual-funding split, opt-in per project. null => single-source

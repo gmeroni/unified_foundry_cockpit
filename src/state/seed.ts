@@ -225,11 +225,15 @@ export function seedState(): AppState {
   const projects: Project[] = [];
   const estimateRows: EstimateRow[] = [];
   const estimates: Estimate[] = [];
+  // Stagger creation dates ~6 days apart so newest-first ordering + the
+  // "Created …" label read realistically across the seeded engagement.
+  const PROJECT_EPOCH = Date.parse('2026-03-02T09:00:00Z');
   PROJECT_TABLE.forEach((p, order) => {
     const project: Project = {
       id: newId(),
       name: p.name,
       order,
+      createdAt: new Date(PROJECT_EPOCH + order * 6 * 86400000).toISOString(),
       fundingSource: p.fundingSource,
       fundingSplit: null,
       estimateMonths: [...months],

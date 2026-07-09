@@ -21,7 +21,7 @@ import type {
   WeekKey,
 } from '../domain/types';
 import { newId } from '../lib/ids';
-import { nextMonth, prevMonth, quarterKeyOf, quarterMonths } from '../engine/time';
+import { nextMonth, prevMonth, quarterKeyOf } from '../engine/time';
 import { seedState } from './seed';
 import { loadFromLocalStorage } from './persistence';
 
@@ -226,6 +226,7 @@ export const useStore = create<CockpitStore>()((set, get) => ({
       id: newId(),
       name,
       order: nextOrder(get().data.projects),
+      createdAt: new Date().toISOString(),
       fundingSource: 'EOS Core',
       fundingSplit: null,
       // New projects start on the capacity quarter; extend per project from the card.
@@ -374,13 +375,16 @@ export const useStore = create<CockpitStore>()((set, get) => ({
     const base = project.estimateMonths.length ? project.estimateMonths : get().data.period.months;
     const last = [...base].sort().at(-1);
     if (!last) return null;
-    // First month of the quarter AFTER the last month's quarter.
-    const lastQuarterMonths = quarterMonths(quarterKeyOf(last));
-    const nextQuarterKey = quarterKeyOf(nextMonth(lastQuarterMonths[lastQuarterMonths.length - 1]));
-    const monthsToAdd = quarterMonths(nextQuarterKey).filter(
-      (m) => !project.estimateMonths.includes(m),
-    );
-    if (monthsToAdd.length === 0) return null;
+    // Append the next 3 CONTIGUOUS months after the last one. Contiguous (not
+    // "the next calendar quarter") so trimming interior/end months and then
+    // adding a quarter can never leave a gap. When the range already ends on a
+    // quarter boundary this still lands exactly on the next calendar quarter.
+    const monthsToAdd: MonthKey[] = [];
+    let cursor = last;
+    for (let i = 0; i < 3; i++) {
+      cursor = nextMonth(cursor);
+      monthsToAdd.push(cursor);
+    }
     set((state) => {
       const projects = state.data.projects.map((p) =>
         p.id === projectId
@@ -394,7 +398,7 @@ export const useStore = create<CockpitStore>()((set, get) => ({
         }),
       };
     });
-    return nextQuarterKey;
+    return quarterKeyOf(monthsToAdd[monthsToAdd.length - 1]);
   },
 
   addProjectEstimateMonthBefore: (projectId) => {
@@ -425,13 +429,14 @@ export const useStore = create<CockpitStore>()((set, get) => ({
     const base = project.estimateMonths.length ? project.estimateMonths : get().data.period.months;
     const first = [...base].sort()[0];
     if (!first) return null;
-    // First month of the quarter BEFORE the first month's quarter.
-    const firstQuarterMonths = quarterMonths(quarterKeyOf(first));
-    const prevQuarterKey = quarterKeyOf(prevMonth(firstQuarterMonths[0]));
-    const monthsToAdd = quarterMonths(prevQuarterKey).filter(
-      (m) => !project.estimateMonths.includes(m),
-    );
-    if (monthsToAdd.length === 0) return null;
+    // Prepend the 3 CONTIGUOUS months before the first one (never a gap). Lands
+    // on the previous calendar quarter when the range already starts on one.
+    const monthsToAdd: MonthKey[] = [];
+    let cursor = first;
+    for (let i = 0; i < 3; i++) {
+      cursor = prevMonth(cursor);
+      monthsToAdd.push(cursor);
+    }
     set((state) => {
       const projects = state.data.projects.map((p) =>
         p.id === projectId
@@ -445,7 +450,7 @@ export const useStore = create<CockpitStore>()((set, get) => ({
         }),
       };
     });
-    return prevQuarterKey;
+    return quarterKeyOf(monthsToAdd[monthsToAdd.length - 1]);
   },
 
   removeProjectEstimateMonth: (projectId, monthKey) => {

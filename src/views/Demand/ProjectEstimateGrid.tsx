@@ -167,7 +167,9 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
 
   const monthColumns: DataGridColumn<EstimateRow>[] = estimateMonths.map((month) => ({
     key: month,
-    header: monthLabel(month),
+    // Short header (3-letter month) so columns stay narrow; the quarter band
+    // above and the aria-label carry the full context.
+    header: monthLabel(month).slice(0, 3),
     align: 'right',
     render: (row) => (
       <FteCell
@@ -185,7 +187,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
       key: 'role',
       header: 'Role',
       sticky: true,
-      width: '240px',
+      width: '168px',
       render: (row) => (
         <div className="estimate-role">
           <div className="estimate-role__main">
@@ -222,7 +224,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
       key: 'rate',
       header: 'Rate',
       align: 'right',
-      width: '112px',
+      width: '96px',
       className: 'dg-col--summary',
       render: (row) => {
         const overridden = row.rateOverride != null;
@@ -259,8 +261,9 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
     ...monthColumns,
     {
       key: 'total',
-      header: 'Row total',
+      header: 'Total',
       align: 'right',
+      width: '64px',
       className: 'dg-col--summary',
       render: (row) => <span className="num">{formatFte(rowTotal(row))}</span>,
     },
@@ -314,7 +317,14 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
     <div className="estimate-grid">
       <ProjectHorizonBar project={project} />
 
-      <DataGrid columns={columns} groups={groups} footer={footer} rows={rows} rowKey={(row) => row.id} />
+      <DataGrid
+        columns={columns}
+        groups={groups}
+        footer={footer}
+        rows={rows}
+        rowKey={(row) => row.id}
+        fit
+      />
 
       <div className="estimate-grid__add">
         <input

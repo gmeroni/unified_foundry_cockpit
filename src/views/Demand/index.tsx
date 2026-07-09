@@ -8,7 +8,7 @@ import { useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
 import { Button, EmptyState, Select } from '../../components/ui';
 import { ProjectCard } from './ProjectCard';
-import { DemandRollup } from './DemandRollup';
+import { DemandSummaryDrawer } from './DemandSummaryDrawer';
 import './demand.css';
 
 const FILTER_ALL = 'all';
@@ -55,24 +55,29 @@ export function Demand() {
   );
 
   const visibleProjects = useMemo(() => {
-    if (filter === FILTER_ALL) return data.projects;
+    // Newest first: sort by creation date desc, breaking ties on order desc.
+    const byNewest = (a: (typeof data.projects)[number], b: typeof a) =>
+      Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.order - a.order;
+    if (filter === FILTER_ALL) return [...data.projects].sort(byNewest);
     // The priced-quarter index (an fte>0 estimate with no WO) is only needed by
     // the "pipeline" test — build it lazily so the other filters skip the scan.
     const priced =
       filter === 'pipeline' ? estimatedQuartersByProject(data.estimates, data.estimateRows) : null;
-    return data.projects.filter((p) => {
-      if (filter === 'descoped') return p.descoped;
-      if (p.descoped) return false; // contracted / pipeline / WO views exclude descoped
-      if (filter === 'contracted') return Object.keys(p.woByQuarter).length > 0;
-      if (filter === 'pipeline') {
-        const qs = priced?.get(p.id);
-        return !!qs && [...qs].some((q) => !p.woByQuarter[q]);
-      }
-      if (filter.startsWith('wo:')) {
-        return Object.values(p.woByQuarter).includes(filter.slice(3));
-      }
-      return true;
-    });
+    return data.projects
+      .filter((p) => {
+        if (filter === 'descoped') return p.descoped;
+        if (p.descoped) return false; // contracted / pipeline / WO views exclude descoped
+        if (filter === 'contracted') return Object.keys(p.woByQuarter).length > 0;
+        if (filter === 'pipeline') {
+          const qs = priced?.get(p.id);
+          return !!qs && [...qs].some((q) => !p.woByQuarter[q]);
+        }
+        if (filter.startsWith('wo:')) {
+          return Object.values(p.woByQuarter).includes(filter.slice(3));
+        }
+        return true;
+      })
+      .sort(byNewest);
   }, [data.projects, data.estimates, data.estimateRows, filter]);
 
   // Reset a stale filter (e.g. its Work Order was deleted) so the Select never
@@ -83,7 +88,7 @@ export function Demand() {
     }
   }, [filter, filterOptions]);
 
-  // Add a project, then jump to it at the bottom (new projects render last) and
+  // Add a project, then jump to it (newest-first, so it renders at the top) and
   // focus its name so it can be renamed straight away.
   const handleAddProject = () => {
     const project = addProject('New project');
@@ -189,7 +194,7 @@ export function Demand() {
         </div>
       )}
 
-      <DemandRollup projectIds={rollupProjectIds} />
+      <DemandSummaryDrawer projectIds={rollupProjectIds} />
     </div>
   );
 }

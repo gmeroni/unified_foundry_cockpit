@@ -7,7 +7,7 @@ import { APP_NAME } from '../domain/period';
 import { orderedQuarters } from '../engine/index';
 import { isRecord, validateAppState } from './validation';
 
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
 
 export interface MigrateResult {
   ok: boolean;
@@ -147,6 +147,37 @@ function migrateV4toV5(s: RawState): RawState {
 }
 
 /**
+ * v5 -> v6: add a per-project `createdAt` ISO timestamp (drives newest-first
+ * ordering + the "Created …" label). Backfilled staggered by the project's
+ * `order` off the state's meta.createdAt (or now), so relative age — and thus
+ * the newest-first sort — is preserved for pre-v6 data. Idempotent: a project
+ * that already carries `createdAt` is left untouched.
+ */
+function migrateV5toV6(s: RawState): RawState {
+  const next: RawState = { ...s };
+  const meta = isRecord(next.meta) ? next.meta : undefined;
+  const baseIso = meta && typeof meta.createdAt === 'string' ? meta.createdAt : undefined;
+  const parsed = baseIso ? Date.parse(baseIso) : NaN;
+  const base = Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString();
+
+  if (Array.isArray(next.projects)) {
+    next.projects = next.projects.map((p: unknown) => {
+      if (!isRecord(p)) return p;
+      const project: Record<string, unknown> = { ...p };
+      if (typeof project.createdAt !== 'string') {
+        // No real per-project timestamp exists pre-v6 — we don't fabricate a
+        // history. Every legacy project takes the dataset's own createdAt (i.e.
+        // "tracking started here"); the newest-first sort falls back to `order`
+        // so their relative order is still correct. New projects get real dates.
+        project.createdAt = base;
+      }
+      return project;
+    });
+  }
+  return next;
+}
+
+/**
  * Ordered, idempotent migration chain. Each step upgrades a state object toward
  * the current schema version and is safe to re-run on already-current data.
  */
@@ -155,6 +186,7 @@ const MIGRATIONS: ReadonlyArray<(s: RawState) => RawState> = [
   migrateV2toV3,
   migrateV3toV4,
   migrateV4toV5,
+  migrateV5toV6,
 ];
 
 export function migrate(raw: unknown): MigrateResult {

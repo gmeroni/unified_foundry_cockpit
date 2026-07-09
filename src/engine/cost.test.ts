@@ -41,6 +41,7 @@ function proj(id: string, wo: string | null, order = 0): Project {
     id,
     name: id,
     order,
+    createdAt: '2026-01-01T00:00:00.000Z',
     fundingSource: 'D&A',
     fundingSplit: null,
     estimateMonths: ['2026-07'],

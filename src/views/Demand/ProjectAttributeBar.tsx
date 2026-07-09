@@ -188,12 +188,15 @@ export function ProjectAttributeBar({ project }: ProjectAttributeBarProps) {
     }
   };
 
+  // Options show the WO CODE only; the full label rides in a hover tooltip
+  // (on the option and, once selected, on the control itself).
   const woOptions = useMemo(
     () => [
-      { value: '', label: 'Pipeline' },
+      { value: '', label: 'Pipeline', title: 'Not yet on a Work Order' },
       ...data.sows.map((s) => ({
         value: s.code,
-        label: s.label ? `${s.code} - ${s.label}` : s.code,
+        label: s.code,
+        title: s.label ? `${s.code} — ${s.label}` : s.code,
       })),
     ],
     [data.sows],

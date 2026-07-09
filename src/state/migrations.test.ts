@@ -20,9 +20,9 @@ describe('migrate', () => {
     expect(typeof result.data!.meta.updatedAt).toBe('string');
   });
 
-  it('rejects a future schemaVersion (6)', () => {
+  it('rejects a future schemaVersion (7)', () => {
     const raw = rawSeed();
-    raw.schemaVersion = 6;
+    raw.schemaVersion = 7;
 
     const result = migrate(raw);
 
@@ -71,7 +71,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(5);
+    expect(result.data!.schemaVersion).toBe(6);
     expect(result.data!.estimateMonths).toEqual(result.data!.period.months);
 
     const projects = result.data!.projects;
@@ -114,11 +114,35 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(5);
+    expect(result.data!.schemaVersion).toBe(6);
     for (const p of result.data!.projects) {
       // Backfilled from the global horizon at migration time.
       expect(p.estimateMonths).toEqual(result.data!.estimateMonths);
       expect(p.fundingSplit).toBeNull();
+    }
+  });
+
+  it('migrates a v5 object (no per-project createdAt) to v6, backfilling by order', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 5;
+    raw.projects = (raw.projects as Array<Record<string, unknown>>).map((p) => {
+      const legacy = { ...p };
+      delete legacy.createdAt;
+      return legacy;
+    });
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(6);
+    const projects = result.data!.projects;
+    expect(projects.every((p) => typeof p.createdAt === 'string')).toBe(true);
+    // Higher order => later createdAt, so newest-first ordering is preserved.
+    const byOrder = [...projects].sort((a, b) => a.order - b.order);
+    for (let i = 1; i < byOrder.length; i++) {
+      expect(Date.parse(byOrder[i].createdAt)).toBeGreaterThanOrEqual(
+        Date.parse(byOrder[i - 1].createdAt),
+      );
     }
   });
 

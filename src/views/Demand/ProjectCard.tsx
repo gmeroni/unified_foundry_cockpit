@@ -5,10 +5,10 @@
 // a guarded remove action.
 
 import { useEffect, useMemo, useState } from 'react';
-import type { Project } from '../../domain/types';
+import type { FundingSource, Project } from '../../domain/types';
 import { orderedQuarters } from '../../engine/index';
-import { formatMD, formatMoney, formatMoneyK } from '../../lib/format';
-import { useCost } from '../../state/hooks';
+import { formatDate, formatMD, formatMoney, formatMoneyK } from '../../lib/format';
+import { useCost, useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
 import { Button, ConfirmDialog } from '../../components/ui';
 import { ProjectAttributeBar, DESCOPED_CARD_CLASS, isDescopedProject } from './ProjectAttributeBar';
@@ -24,6 +24,14 @@ export interface ProjectCardProps {
 function signedMoney(n: number): string {
   return n >= 0 ? `+${formatMoney(n)}` : formatMoney(n);
 }
+
+/** Funding source -> shared chip-tone modifier. */
+const FUND_MOD: Record<FundingSource, 'core' | 'growth' | 'value' | 'da'> = {
+  'EOS Core': 'core',
+  'EOS Growth': 'growth',
+  'EOS Value': 'value',
+  'D&A': 'da',
+};
 
 /** Editable € input for the client-shared estimate: empty commits `null`. */
 function ClientEstimateInput({
@@ -83,9 +91,19 @@ function ClientEstimateInput({
 
 export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCardProps) {
   const cost = useCost();
+  const data = useData();
   const updateProject = useStore((s) => s.updateProject);
   const removeProject = useStore((s) => s.removeProject);
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  // WO code -> "code — label" for the collapsed status-chip tooltip.
+  const woTitle = useMemo(() => {
+    const byCode = new Map(data.sows.map((s) => [s.code, s.label]));
+    return (code: string) => {
+      const label = byCode.get(code);
+      return label ? `${code} — ${label}` : code;
+    };
+  }, [data.sows]);
 
   const actual = cost.projectCost.get(project.id) ?? 0;
   const actualByQuarter = cost.projectCostByQuarter.get(project.id);
@@ -96,7 +114,12 @@ export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCa
   const variance = hasEstimate ? (project.clientEstimate as number) - actual : 0;
 
   const descoped = isDescopedProject(project);
-  const className = ['card', 'project-card', descoped ? DESCOPED_CARD_CLASS : '']
+  const className = [
+    'card',
+    'project-card',
+    collapsed ? 'project-card--collapsed' : '',
+    descoped ? DESCOPED_CARD_CLASS : '',
+  ]
     .filter(Boolean)
     .join(' ');
 
@@ -121,79 +144,124 @@ export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCa
           <span className="project-card__chevron" aria-hidden="true" />
         </button>
 
-        <ProjectAttributeBar project={project} />
-
-        {descoped && <span className="chip chip--descoped">Descoped</span>}
-
-        <Button variant="danger-ghost" size="sm" onClick={() => setConfirmOpen(true)}>
-          Remove
-        </Button>
-      </div>
-
-      <div className="stat-strip">
-        <div className="stat-strip__item stat-strip__item--wide">
-          <span className="stat-strip__label">Actual</span>
-          <span className="stat-strip__value num" title={actualTitle}>
-            {formatMoney(actual)}
-          </span>
-          <span className="stat-strip__breakdown num">
-            {quarterKeys.map((quarterKey, i) => {
-              const wo = project.woByQuarter[quarterKey];
-              const contracted = typeof wo === 'string' && wo.length > 0;
-              return (
-                <span key={quarterKey} className="stat-strip__breakdown-item">
-                  {i > 0 && <span aria-hidden="true"> · </span>}
-                  <span className="stat-strip__breakdown-quarter">{quarterKey}</span>{' '}
-                  {formatMoneyK(actualByQuarter?.get(quarterKey) ?? 0)}{' '}
-                  <span
-                    className={`chip stat-strip__wo-chip chip--${contracted ? 'contracted' : 'pipeline'}`}
-                  >
-                    {contracted ? wo : 'pipeline'}
-                  </span>
+        {collapsed ? (
+          <>
+            <span className="pc-sum__name" title={project.name}>
+              {project.name}
+            </span>
+            <span className="pc-sum__value num" title={actualTitle}>
+              {formatMoney(actual)}
+            </span>
+            <span className="pc-sum__funding">
+              <span className={`chip chip--${FUND_MOD[project.fundingSource]}`}>
+                <span className="chip__dot" aria-hidden="true" />
+                {project.fundingSource}
+              </span>
+              {project.fundingSplit && (
+                <span className={`chip chip--${FUND_MOD[project.fundingSplit.secondarySource]}`}>
+                  <span className="chip__dot" aria-hidden="true" />
+                  {project.fundingSplit.secondarySource} {project.fundingSplit.secondaryPct}%
                 </span>
-              );
-            })}
-          </span>
-        </div>
-
-        <div className="stat-strip__item">
-          <span className="stat-strip__label">Estimate</span>
-          <span className="stat-strip__value">
-            <ClientEstimateInput
-              project={project}
-              onCommit={(clientEstimate) => updateProject(project.id, { clientEstimate })}
-            />
-          </span>
-        </div>
-
-        <div className="stat-strip__item">
-          <span className="stat-strip__label">Variance</span>
-          <span
-            className={
-              'stat-strip__value num' +
-              (hasEstimate ? ` stat-strip__value--${variance >= 0 ? 'surplus' : 'deficit'}` : ' stat-strip__value--muted')
-            }
-          >
-            {hasEstimate ? signedMoney(variance) : '—'}
-          </span>
-        </div>
-
-        <div className="stat-strip__item">
-          <span className="stat-strip__label">Effort</span>
-          <span className="stat-strip__value num">{formatMD(projectMD)}</span>
-        </div>
+              )}
+            </span>
+            <span className="pc-sum__status">
+              {quarterKeys.map((quarterKey) => {
+                const wo = project.woByQuarter[quarterKey];
+                const contracted = typeof wo === 'string' && wo.length > 0;
+                return (
+                  <span
+                    key={quarterKey}
+                    className={`chip chip--${contracted ? 'contracted' : 'pipeline'}`}
+                    title={contracted ? woTitle(wo) : 'Pipeline — not yet on a Work Order'}
+                  >
+                    {quarterKey} · {contracted ? wo : 'Pipeline'}
+                  </span>
+                );
+              })}
+              {descoped && <span className="chip chip--descoped">Descoped</span>}
+            </span>
+          </>
+        ) : (
+          <>
+            <ProjectAttributeBar project={project} />
+            {descoped && <span className="chip chip--descoped">Descoped</span>}
+            <span className="project-card__created" title={`Created ${formatDate(project.createdAt)}`}>
+              Created {formatDate(project.createdAt)}
+            </span>
+            <Button variant="danger-ghost" size="sm" onClick={() => setConfirmOpen(true)}>
+              Remove
+            </Button>
+          </>
+        )}
       </div>
 
-      {project.fundingSplit && <FundingSplitBreakdown project={project} />}
+      {!collapsed && (
+        <>
+          <div className="stat-strip">
+            <div className="stat-strip__item stat-strip__item--wide">
+              <span className="stat-strip__label">Actual</span>
+              <span className="stat-strip__value num" title={actualTitle}>
+                {formatMoney(actual)}
+              </span>
+              <span className="stat-strip__breakdown num">
+                {quarterKeys.map((quarterKey, i) => {
+                  const wo = project.woByQuarter[quarterKey];
+                  const contracted = typeof wo === 'string' && wo.length > 0;
+                  return (
+                    <span key={quarterKey} className="stat-strip__breakdown-item">
+                      {i > 0 && <span aria-hidden="true"> · </span>}
+                      <span className="stat-strip__breakdown-quarter">{quarterKey}</span>{' '}
+                      {formatMoneyK(actualByQuarter?.get(quarterKey) ?? 0)}{' '}
+                      <span
+                        className={`chip stat-strip__wo-chip chip--${contracted ? 'contracted' : 'pipeline'}`}
+                      >
+                        {contracted ? wo : 'pipeline'}
+                      </span>
+                    </span>
+                  );
+                })}
+              </span>
+            </div>
 
-      <div
-        id={bodyId}
-        className={'project-card__grid-wrap' + (collapsed ? ' project-card__grid-wrap--collapsed' : '')}
-      >
-        <div className="project-card__grid-inner" inert={collapsed || undefined}>
-          <ProjectEstimateGrid project={project} />
-        </div>
-      </div>
+            <div className="stat-strip__item">
+              <span className="stat-strip__label">Estimate</span>
+              <span className="stat-strip__value">
+                <ClientEstimateInput
+                  project={project}
+                  onCommit={(clientEstimate) => updateProject(project.id, { clientEstimate })}
+                />
+              </span>
+            </div>
+
+            <div className="stat-strip__item">
+              <span className="stat-strip__label">Variance</span>
+              <span
+                className={
+                  'stat-strip__value num' +
+                  (hasEstimate
+                    ? ` stat-strip__value--${variance >= 0 ? 'surplus' : 'deficit'}`
+                    : ' stat-strip__value--muted')
+                }
+              >
+                {hasEstimate ? signedMoney(variance) : '—'}
+              </span>
+            </div>
+
+            <div className="stat-strip__item">
+              <span className="stat-strip__label">Effort</span>
+              <span className="stat-strip__value num">{formatMD(projectMD)}</span>
+            </div>
+          </div>
+
+          {project.fundingSplit && <FundingSplitBreakdown project={project} />}
+
+          <div id={bodyId} className="project-card__grid-wrap">
+            <div className="project-card__grid-inner">
+              <ProjectEstimateGrid project={project} />
+            </div>
+          </div>
+        </>
+      )}
 
       <ConfirmDialog
         open={confirmOpen}

@@ -1,9 +1,9 @@
 // ProjectHorizonBar — a single project's own estimate horizon control. The
 // project's months, grouped by calendar quarter as chips, plus "+ month" /
-// "+ quarter" to extend. Horizons stay contiguous (add always appends the next
-// chronological month), so only the LAST month carries a remove control — it
-// pops the range back one step (and drops that month's estimates for this
-// project). The store keeps at least one month.
+// "+ quarter" to extend at either end (always contiguous — never leaves a gap).
+// EVERY month chip is removable (down to one), so a project can start/end on any
+// month: e.g. trim Jul–Sep to make it start in October. Removing a month drops
+// that month's estimates for this project.
 
 import { useMemo } from 'react';
 import type { Project } from '../../domain/types';
@@ -23,7 +23,6 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
   const removeMonth = useStore((s) => s.removeProjectEstimateMonth);
 
   const sortedMonths = useMemo(() => [...project.estimateMonths].sort(), [project.estimateMonths]);
-  const lastMonth = sortedMonths.at(-1);
   const canRemove = sortedMonths.length > 1;
 
   const quarterGroups = useMemo(
@@ -63,25 +62,29 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
           <div className="horizon__quarter" key={quarterKey}>
             <span className="horizon__quarter-key">{quarterKey}</span>
             <div className="horizon__chips">
-              {months.map((month) => {
-                const removable = canRemove && month === lastMonth;
-                return (
-                  <span key={month} className="chip horizon__chip">
-                    {monthLabel(month)}
-                    {removable && (
-                      <button
-                        type="button"
-                        className="horizon__chip-remove"
-                        aria-label={`Remove ${monthLabel(month)} from ${project.name}`}
-                        title="Remove the last month"
-                        onClick={() => removeMonth(project.id, month)}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                );
-              })}
+              {months.map((month) => (
+                <span key={month} className="chip horizon__chip">
+                  {monthLabel(month)}
+                  {canRemove && (
+                    <button
+                      type="button"
+                      className="horizon__chip-remove"
+                      aria-label={`Remove ${monthLabel(month)} from ${project.name}`}
+                      title={`Remove ${monthLabel(month)}`}
+                      onClick={() => removeMonth(project.id, month)}
+                    >
+                      <svg width="9" height="9" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                        <path
+                          d="M4 4l8 8M12 4l-8 8"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </button>
+                  )}
+                </span>
+              ))}
             </div>
           </div>
         ))}

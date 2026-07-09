@@ -14,7 +14,108 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
-  padding: var(--sp-5);
+  /* Extra bottom padding so the collapsed summary drawer never hides the last card. */
+  padding: var(--sp-5) var(--sp-5) 76px;
+}
+
+/* ---- Demand summary drawer: docked to the bottom, opens upward ------------ */
+
+.demand-drawer {
+  position: fixed;
+  left: var(--sidebar-w);
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  box-shadow: var(--sh-2);
+}
+
+.demand-drawer__body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.demand-drawer.is-open .demand-drawer__body {
+  max-height: 62vh;
+  overflow: auto;
+}
+
+.demand-drawer__inner {
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
+}
+
+.demand-drawer__handle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3) var(--sp-5);
+  border: none;
+  border-top: 1px solid var(--c-border);
+  background: transparent;
+  font: inherit;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.demand-drawer__handle:hover {
+  background: color-mix(in srgb, var(--c-accent) 5%, transparent);
+}
+
+.demand-drawer__handle-titles {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.demand-drawer__handle-title {
+  font-weight: 600;
+}
+
+.demand-drawer__handle-sub {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.demand-drawer__handle-total {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-weight: 700;
+  color: var(--c-accent);
+}
+
+.demand-drawer__handle-total-label {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.demand-drawer__handle svg {
+  flex: none;
+  color: var(--c-text-muted);
+}
+
+@media (max-width: 860px) {
+  .demand-drawer {
+    left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demand-drawer__body {
+    transition: none;
+  }
 }
 
 /* Pinned action bar: stays under the app topbar so the title + collapse/expand/
@@ -188,6 +289,35 @@
   gap: var(--sp-4);
 }
 
+/* ---- Demand roll-up (inside the summary drawer) --------------------------- */
+
+.demand-rollup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.demand-rollup__legend {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}
+
+.demand-rollup__ramp {
+  flex: 1;
+  max-width: 160px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--c-border);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--c-accent) 4%, var(--c-surface)),
+    var(--c-accent)
+  );
+}
+
 /* ---- Project card -------------------------------------------------------- */
 
 .project-card {
@@ -216,6 +346,73 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
+}
+
+/* Creation date — a quiet caption in the accordion header (newest cards sit
+   at the top of the list). Pushed to the right, before Remove. */
+.project-card__created {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+  white-space: nowrap;
+}
+
+/* ---- Collapsed: a compact, read-only row --------------------------------- */
+
+.project-card--collapsed {
+  gap: 0;
+  padding: var(--sp-3) var(--sp-4);
+}
+
+/* Header laid out as a symmetric grid so Name | Value | Funding | Status line
+   up across every collapsed card (identical tracks on equal-width cards). */
+.project-card--collapsed .project-card__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.8fr) 116px minmax(150px, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.pc-sum__name {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--c-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pc-sum__value {
+  justify-self: end;
+  text-align: right;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+
+.pc-sum__funding,
+.pc-sum__status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* Fall back to a wrapping row on narrow viewports so nothing gets crushed. */
+@media (max-width: 720px) {
+  .project-card--collapsed .project-card__header {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .pc-sum__name {
+    flex: 1 1 auto;
+  }
+  .pc-sum__value {
+    justify-self: auto;
+    margin-left: auto;
+  }
 }
 
 /* ---- Collapse / expand chevron -------------------------------------------- */
@@ -263,27 +460,9 @@
   transform: rotate(-45deg) translate(0, 0);
 }
 
-/* ---- Collapsible grid body -------------------------------------------------
- * A CSS-grid row-track animates 1fr -> 0fr so the estimate grid's natural
- * (dynamic) height can transition smoothly without JS height measurement.
- * The inner wrapper clips overflow so content doesn't reflow/show mid-animation. */
-.project-card__grid-wrap {
-  display: grid;
-  grid-template-rows: 1fr;
-  opacity: 1;
-  transition:
-    grid-template-rows 220ms ease,
-    opacity 220ms ease;
-}
-
-.project-card__grid-wrap--collapsed {
-  grid-template-rows: 0fr;
-  opacity: 0;
-}
-
+/* ---- Estimate grid body (rendered only when the card is expanded) --------- */
 .project-card__grid-inner {
-  min-height: 0;
-  overflow: hidden;
+  min-width: 0;
 }
 
 /* ---- Attribute bar -------------------------------------------------------- */
@@ -567,14 +746,20 @@
   box-shadow: 0 0 0 2px var(--c-accent-weak);
 }
 
-/* ---- Funding split KPI (only when a project has a dual-funding split) -------
- * A compact source × quarter matrix: two source rows (primary / secondary) by
- * one column per spanned quarter, plus per-source and per-quarter totals. */
+/* ---- Funding split (only when a project has a dual-funding split) -----------
+ * Compact: title + inline proportion bar on one row, then a tight per-source
+ * table (% · per-quarter € · total €). No separate legend block. */
 .fund-split {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
   padding: var(--sp-3) var(--sp-1) 0;
+}
+
+.fund-split__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
 }
 
 .fund-split__title {
@@ -583,77 +768,92 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--c-text-faint);
-}
-
-.fund-split__scroll {
-  overflow-x: auto;
-}
-
-.fund-split__table {
-  border-collapse: collapse;
-  font-size: var(--fs-sm);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-sm);
-  overflow: hidden;
-}
-
-.fund-split__table th,
-.fund-split__table td {
-  padding: var(--sp-2) var(--sp-3);
-  text-align: right;
   white-space: nowrap;
 }
 
-.fund-split__table thead th {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--c-text-faint);
-  background: color-mix(in srgb, var(--c-accent) 4%, var(--c-surface-2));
-  border-bottom: 1px solid var(--c-border);
-}
-
-/* Zebra so the two source rows read as a real table, matching the DataGrids. */
-.fund-split__table tbody tr:nth-child(even) th,
-.fund-split__table tbody tr:nth-child(even) td {
-  background: color-mix(in srgb, var(--c-text) 3%, transparent);
-}
-
-.fund-split__table thead th:first-child,
-.fund-split__source {
-  text-align: left;
-}
-
-.fund-split__source {
+.fund-split__bar {
   display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-weight: 500;
+  flex: 1;
+  height: 8px;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
 }
 
-.fund-split__pct {
+.fund-split__seg {
+  height: 100%;
+  min-width: 3px;
+}
+.fund-split__seg + .fund-split__seg {
+  border-left: 1px solid var(--c-surface);
+}
+.fund-split__seg--core {
+  background: var(--c-fund-core);
+}
+.fund-split__seg--growth {
+  background: var(--c-fund-growth);
+}
+.fund-split__seg--value {
+  background: var(--c-fund-value);
+}
+.fund-split__seg--da {
+  background: var(--c-fund-da);
+}
+
+/* Sources sit side by side across the full width — each on one line — so the
+   split reads wide and short instead of stacking into a tall table. */
+.fund-split__sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-1) var(--sp-6);
+}
+
+.fund-split__src {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+
+.fund-split__src-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.fund-split__src-pct {
+  font-weight: 700;
+  color: var(--c-text-muted);
+}
+
+.fund-split__src-quarters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  min-width: 0;
   color: var(--c-text-muted);
   font-size: var(--fs-xs);
-  font-weight: 700;
 }
 
-.fund-split__row-total {
+.fund-split__src-q {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.fund-split__src-qk {
+  color: var(--c-text-faint);
+  font-weight: 600;
+}
+
+.fund-split__src-total {
+  margin-left: auto;
+  padding-left: var(--sp-2);
   font-weight: 700;
   color: var(--c-text);
-}
-
-.fund-split__table tfoot th,
-.fund-split__table tfoot td {
-  border-top: 1px solid var(--c-border);
-  font-weight: 600;
-  color: var(--c-text-muted);
-}
-
-.fund-split__table tfoot th {
-  text-align: left;
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--c-text-faint);
+  white-space: nowrap;
 }
 
 /* ---- Estimate grid: the card's focal element ------------------------------- */
