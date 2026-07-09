@@ -52,6 +52,9 @@ export interface DataGridProps<T> {
   groups?: DataGridGroup[];
   /** Optional summary row rendered in a <tfoot> (e.g. per-month totals). */
   footer?: DataGridFooterCell[];
+  /** Optional multiple <tfoot> rows (e.g. FTE totals + a € run-rate row).
+   * Takes precedence over `footer` when provided. */
+  footerRows?: DataGridFooterCell[][];
   rows: T[];
   rowKey: (row: T, i: number) => string;
   caption?: string;
@@ -86,6 +89,7 @@ export function DataGrid<T>({
   columns,
   groups,
   footer,
+  footerRows,
   rows,
   rowKey,
   caption,
@@ -392,28 +396,34 @@ export function DataGrid<T>({
               })
             )}
           </tbody>
-          {footer && footer.length > 0 && (
-            <tfoot>
-              <tr role="row" className="dg__row--foot">
-                {footer.map((f) => (
-                  <td
-                    key={f.key}
-                    role="gridcell"
-                    colSpan={f.colSpan}
-                    className={
-                      'dg__foot' +
-                      (f.sticky ? ' dg__cell--sticky' : '') +
-                      (f.align ? ` dg__cell--${f.align}` : ' dg__cell--left') +
-                      (f.className ? ` ${f.className}` : '')
-                    }
-                    style={f.sticky ? ({ '--dg-left': '0px' } as StickyStyle) : undefined}
-                  >
-                    {f.content}
-                  </td>
+          {(() => {
+            const rowsOut = footerRows ?? (footer ? [footer] : []);
+            if (rowsOut.length === 0) return null;
+            return (
+              <tfoot>
+                {rowsOut.map((fr, ri) => (
+                  <tr key={`foot-${ri}`} role="row" className="dg__row--foot">
+                    {fr.map((f) => (
+                      <td
+                        key={f.key}
+                        role="gridcell"
+                        colSpan={f.colSpan}
+                        className={
+                          'dg__foot' +
+                          (f.sticky ? ' dg__cell--sticky' : '') +
+                          (f.align ? ` dg__cell--${f.align}` : ' dg__cell--left') +
+                          (f.className ? ` ${f.className}` : '')
+                        }
+                        style={f.sticky ? ({ '--dg-left': '0px' } as StickyStyle) : undefined}
+                      >
+                        {f.content}
+                      </td>
+                    ))}
+                  </tr>
                 ))}
-              </tr>
-            </tfoot>
-          )}
+              </tfoot>
+            );
+          })()}
         </table>
       </div>
     </div>

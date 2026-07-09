@@ -8,10 +8,11 @@
 // override". A small local controlled <input type="number"> is used instead
 // so clearing actually reaches updateSow(code, { overrideValue: null }).
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo } from 'react';
 import { DataGrid, type DataGridColumn } from '../../components/DataGrid';
 import { type SowEffective } from '../../engine/index';
 import { formatMoney } from '../../lib/format';
+import { MoneyInput } from '../../components/ui';
 import { useCost, useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
 
@@ -22,59 +23,15 @@ interface OverrideInputProps {
   onCommit: (code: string, next: number | null) => void;
 }
 
-function format(n: number): string {
-  return Number.isFinite(n) ? String(n) : '';
-}
-
 function OverrideInput({ code, value, placeholder, onCommit }: OverrideInputProps) {
-  const [draft, setDraft] = useState(() => (value === null ? '' : format(value)));
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setDraft(value === null ? '' : format(value));
-  }, [value]);
-
-  const commit = () => {
-    const trimmed = draft.trim();
-    if (trimmed === '') {
-      if (value !== null) onCommit(code, null);
-      return;
-    }
-    const parsed = Number.parseFloat(trimmed);
-    if (Number.isNaN(parsed)) {
-      setDraft(value === null ? '' : format(value));
-      return;
-    }
-    const clamped = Math.max(0, parsed);
-    setDraft(format(clamped));
-    if (clamped !== value) onCommit(code, clamped);
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      commit();
-      inputRef.current?.blur();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      setDraft(value === null ? '' : format(value));
-      inputRef.current?.blur();
-    }
-  };
-
   return (
-    <input
-      ref={inputRef}
-      type="text"
-      inputMode="decimal"
+    <MoneyInput
+      value={value}
+      onCommit={(next) => onCommit(code, next)}
+      clearable
+      placeholder={formatMoney(placeholder)}
+      ariaLabel={`Override contract value for ${code}`}
       className="cell-fte cell-input sow-override-input"
-      value={draft}
-      placeholder={String(Math.round(placeholder))}
-      aria-label={`Override contract value for ${code}`}
-      onChange={(e) => setDraft(e.target.value)}
-      onFocus={(e) => e.target.select()}
-      onBlur={commit}
-      onKeyDown={handleKeyDown}
     />
   );
 }

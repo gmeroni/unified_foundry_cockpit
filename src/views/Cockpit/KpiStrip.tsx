@@ -57,50 +57,54 @@ export function KpiStrip({ months, prevMonths = [] }: KpiStripProps) {
 
   const model = useMemo(() => {
     const sum = (cells: { fte: number }[]) => cells.reduce((s, c) => s + c.fte, 0);
-    const totalSupply = sum(supply);
-    const totalDemand = sum(demand);
-    const netGap = totalSupply - totalDemand;
+    // FTE is a monthly headcount — it averages over the months of the quarter,
+    // it does not sum. (Within a month it's already summed across skills.)
+    const m = months.length || 1;
+    const prevM = prevMonths.length || 1;
+    const avgSupply = sum(supply) / m;
+    const avgDemand = sum(demand) / m;
+    const netGap = avgSupply - avgDemand;
     const totalCells = gapCells.length;
     const deficitCells = gapCells.filter((c) => gapTone(c.gap) === 'deficit').length;
 
-    const prevSupply = sum(supplyPrev);
-    const prevDemand = sum(demandPrev);
-    const prevNetGap = prevSupply - prevDemand;
+    const prevAvgSupply = sum(supplyPrev) / prevM;
+    const prevAvgDemand = sum(demandPrev) / prevM;
+    const prevNetGap = prevAvgSupply - prevAvgDemand;
 
-    const coverage = totalDemand > 0 ? totalSupply / totalDemand : 1;
+    const coverage = avgDemand > 0 ? avgSupply / avgDemand : 1;
 
     return {
-      totalSupply,
-      totalDemand,
+      avgSupply,
+      avgDemand,
       netGap,
       netTone: gapTone(netGap),
       totalCells,
       deficitCells,
-      dSupply: totalSupply - prevSupply,
-      dDemand: totalDemand - prevDemand,
+      dSupply: avgSupply - prevAvgSupply,
+      dDemand: avgDemand - prevAvgDemand,
       dNetGap: netGap - prevNetGap,
       coverage,
     };
-  }, [supply, demand, gapCells, supplyPrev, demandPrev]);
+  }, [supply, demand, gapCells, supplyPrev, demandPrev, months.length, prevMonths.length]);
 
   const coveragePct = Math.min(100, Math.round(model.coverage * 100));
 
   return (
     <div className="kpi-strip">
       <div className="kpi-tile glass">
-        <span className="kpi-tile__label">Total Supply</span>
+        <span className="kpi-tile__label">Supply</span>
         <span className="kpi-tile__value num">
-          {formatFte(model.totalSupply)}
-          <span className="kpi-tile__unit">FTE</span>
+          {formatFte(model.avgSupply)}
+          <span className="kpi-tile__unit">FTE/mo</span>
         </span>
         {hasPrev && <DeltaBadge delta={model.dSupply} kind="plain" />}
       </div>
 
       <div className="kpi-tile glass">
-        <span className="kpi-tile__label">Total Demand</span>
+        <span className="kpi-tile__label">Demand</span>
         <span className="kpi-tile__value num">
-          {formatFte(model.totalDemand)}
-          <span className="kpi-tile__unit">FTE</span>
+          {formatFte(model.avgDemand)}
+          <span className="kpi-tile__unit">FTE/mo</span>
         </span>
         {hasPrev && <DeltaBadge delta={model.dDemand} kind="plain" />}
       </div>
@@ -114,7 +118,7 @@ export function KpiStrip({ months, prevMonths = [] }: KpiStripProps) {
           }
         >
           {signedFte(model.netGap)}
-          <span className="kpi-tile__unit">FTE</span>
+          <span className="kpi-tile__unit">FTE/mo</span>
         </span>
         <div className="kpi-tile__coverage" title={`Staffed supply covers ${coveragePct}% of demand`}>
           <div className="kpi-tile__coverage-track">

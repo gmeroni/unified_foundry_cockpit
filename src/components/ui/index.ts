@@ -21,3 +21,6 @@ export type { ToastApi, ToastItem, ToastTone } from './Toast';
 
 export { ChevronIcon } from './icons';
 export type { ChevronDir } from './icons';
+
+export { MoneyInput } from './MoneyInput';
+export type { MoneyInputProps } from './MoneyInput';

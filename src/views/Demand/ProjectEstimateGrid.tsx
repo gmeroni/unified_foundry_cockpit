@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState, type FocusEvent } from 'react';
 import type { EstimateRow, Project } from '../../domain/types';
 import { businessDaysInMonth, monthLabel, orderedQuarters, quarterKeyOf } from '../../engine/index';
-import { formatFte, formatMoney } from '../../lib/format';
+import { formatFte, formatMoney, formatMoneyK } from '../../lib/format';
 import { DataGrid, type DataGridColumn, type DataGridFooterCell } from '../../components/DataGrid';
 import { FteCell } from '../../components/cells/FteCell';
 import { Button, Select } from '../../components/ui';
@@ -121,6 +121,21 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
     const tier = tierByQuarter?.get(quarterKeyOf(month)) ?? 'flex';
     return tier === 'baseline' ? data.rateConfig.baselineRate : flexRateFor(row.skillProfileId);
   };
+
+  // € cost of one cell = MD × its effective rate (flat override, else the auto
+  // tiered rate). Mirrors the engine exactly, so per-month sums reconcile with
+  // the project's Actual.
+  const cellCost = (row: EstimateRow, month: string): number => {
+    const fte = estimateByKey.get(`${row.id}|${month}`) ?? 0;
+    if (fte <= 0) return 0;
+    const md = fte * businessDaysInMonth(month, data.businessDayOverrides);
+    const rate = row.rateOverride != null ? row.rateOverride : autoRateForCell(row, month);
+    return md * rate;
+  };
+
+  // Monthly run rate = the team's € cost that month (descoped projects bill €0).
+  const monthCost = (month: string): number =>
+    project.descoped ? 0 : rows.reduce((sum, row) => sum + cellCost(row, month), 0);
 
   /**
    * What an AUTO row bills. Most rows sit in a single quarter/tier, so this is a
@@ -260,12 +275,15 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
     },
     ...monthColumns,
     {
-      key: 'total',
-      header: 'Total',
+      key: 'avg',
+      // A role's FTE across months AVERAGES (a monthly headcount doesn't sum).
+      header: 'Avg',
       align: 'right',
       width: '64px',
       className: 'dg-col--summary',
-      render: (row) => <span className="num">{formatFte(rowTotal(row))}</span>,
+      render: (row) => (
+        <span className="num">{formatFte(rowTotal(row) / (estimateMonths.length || 1))}</span>
+      ),
     },
   ];
 
@@ -286,8 +304,10 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
     { label: '', span: 1 },
   ];
 
-  const footer: DataGridFooterCell[] = [
-    { key: 'foot-role', content: 'Totals', sticky: true, align: 'left' },
+  // Per month: SUM across roles (the month's team FTE). Last cell: AVERAGE those
+  // monthly totals across the months (FTE doesn't sum over time).
+  const totalsRow: DataGridFooterCell[] = [
+    { key: 'foot-role', content: 'Totals (FTE)', sticky: true, align: 'left' },
     { key: 'foot-rate', content: '', align: 'right' },
     ...estimateMonths.map((month) => ({
       key: `foot-${month}`,
@@ -298,10 +318,45 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
       key: 'foot-total',
       content: (
         <span className="num">
-          {formatFte(estimateMonths.reduce((sum, m) => sum + monthTotal(m), 0))}
+          {formatFte(
+            estimateMonths.reduce((sum, m) => sum + monthTotal(m), 0) / (estimateMonths.length || 1),
+          )}
         </span>
       ),
       align: 'right' as const,
+    },
+  ];
+
+  // Second footer row: the team's monthly run rate (€/month), compact so it fits
+  // the narrow month columns; the last cell is the project's total.
+  const runRateRow: DataGridFooterCell[] = [
+    {
+      key: 'rr-role',
+      content: 'Run rate',
+      sticky: true,
+      align: 'left',
+      className: 'dg-foot-runrate',
+    },
+    { key: 'rr-rate', content: '', align: 'right', className: 'dg-foot-runrate' },
+    ...estimateMonths.map((month) => ({
+      key: `rr-${month}`,
+      content: <span className="num">{formatMoneyK(monthCost(month))}</span>,
+      align: 'right' as const,
+      className: 'dg-foot-runrate',
+    })),
+    {
+      key: 'rr-total',
+      // Average monthly run rate (consistent with the "Avg" column); the project
+      // total € lives in the card's Actual stat.
+      content: (
+        <span className="num">
+          {formatMoneyK(
+            estimateMonths.reduce((sum, m) => sum + monthCost(m), 0) / (estimateMonths.length || 1),
+          )}
+        </span>
+      ),
+      align: 'right' as const,
+      className: 'dg-foot-runrate',
     },
   ];
 
@@ -320,7 +375,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
       <DataGrid
         columns={columns}
         groups={groups}
-        footer={footer}
+        footerRows={[totalsRow, runRateRow]}
         rows={rows}
         rowKey={(row) => row.id}
         fit

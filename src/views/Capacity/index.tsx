@@ -11,6 +11,7 @@ import { quarterMonths } from '../../engine/index';
 import { formatFte } from '../../lib/format';
 import { Button, Select } from '../../components/ui';
 import { QuarterSelect } from '../../components/QuarterSelect';
+import { SummaryDrawer } from '../../components/SummaryDrawer';
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { SupplyRollup } from './SupplyRollup';
 import './capacity.css';
@@ -38,10 +39,8 @@ export function Capacity() {
   );
 
   const supply = useSupplyBySkillMonth(months);
-  const teamFteQAvg = useMemo(
-    () => supply.reduce((sum, c) => sum + c.fte, 0) / (months.length || 1),
-    [supply, months.length],
-  );
+  const totalSupply = useMemo(() => supply.reduce((sum, c) => sum + c.fte, 0), [supply]);
+  const teamFteQAvg = totalSupply / (months.length || 1);
 
   const canAdd = name.trim().length > 0 && skillProfileId.length > 0;
 
@@ -121,10 +120,17 @@ export function Capacity() {
         </section>
       ))}
 
-      <section className="capacity__section">
-        <h2 className="capacity__section-title">Supply by skill and month</h2>
+      <SummaryDrawer
+        title="Supply by skill and month"
+        teaser={
+          <>
+            <span className="summary-drawer__teaser-label">Avg</span>
+            {formatFte(teamFteQAvg)} FTE/mo
+          </>
+        }
+      >
         <SupplyRollup months={months} />
-      </section>
+      </SummaryDrawer>
     </div>
   );
 }

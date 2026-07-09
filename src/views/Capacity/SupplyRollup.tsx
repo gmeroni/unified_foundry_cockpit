@@ -6,7 +6,7 @@ import type { MonthKey, SkillProfile } from '../../domain/types';
 import { monthLabel } from '../../engine/index';
 import { formatFte } from '../../lib/format';
 import { useOrderedSkills, useSupplyBySkillMonth } from '../../state/hooks';
-import { DataGrid, type DataGridColumn } from '../../components/DataGrid';
+import { DataGrid, type DataGridColumn, type DataGridFooterCell } from '../../components/DataGrid';
 
 export interface SupplyRollupProps {
   /** The 3 calendar months of the selected quarter. */
@@ -59,14 +59,28 @@ export function SupplyRollup({ months }: SupplyRollupProps) {
     return cols;
   }, [months, bySkillMonth]);
 
-  return (
-    <DataGrid<SkillProfile>
-      columns={columns}
-      rows={skills}
-      rowKey={(s) => s.id}
-      fit
-    />
-  );
+  // Per month: SUM across skills (the month's team supply). Last cell: AVERAGE
+  // those monthly totals (FTE averages over months, it doesn't sum).
+  const footer = useMemo<DataGridFooterCell[]>(() => {
+    const cells: DataGridFooterCell[] = [
+      { key: 'label', content: 'Total supply', sticky: true, align: 'left' },
+    ];
+    let grand = 0;
+    for (const m of months) {
+      const sum = skills.reduce((s, sk) => s + (bySkillMonth.get(sk.id)?.get(m) ?? 0), 0);
+      grand += sum;
+      cells.push({ key: `t-${m}`, content: formatFte(sum), align: 'right' });
+    }
+    cells.push({
+      key: 'grand',
+      content: formatFte(grand / (months.length || 1)),
+      align: 'right',
+      className: 'dg-col--summary',
+    });
+    return cells;
+  }, [months, skills, bySkillMonth]);
+
+  return <DataGrid<SkillProfile> columns={columns} footer={footer} rows={skills} rowKey={(s) => s.id} fit />;
 }
 
 export default SupplyRollup;

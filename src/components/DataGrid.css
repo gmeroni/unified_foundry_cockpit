@@ -228,6 +228,15 @@ tfoot .dg__foot + .dg__foot {
   border-left: 1px solid var(--c-border);
 }
 
+/* Secondary footer row (e.g. the € run rate): a lighter divider from the
+   primary totals row above it, and slightly de-emphasised so totals stay first. */
+tfoot .dg__foot.dg-foot-runrate {
+  border-top: 1px solid var(--c-border);
+  background: color-mix(in srgb, var(--c-accent) 5%, var(--c-surface-2));
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
 /* -- focus ----------------------------------------------------------------- */
 
 .dg__cell :focus-visible {

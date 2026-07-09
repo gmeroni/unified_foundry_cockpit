@@ -61,18 +61,20 @@ export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string
     },
     ...monthColumns,
     {
-      key: 'total',
-      header: 'Total',
+      key: 'avg',
+      // A skill's FTE across months AVERAGES (a monthly headcount doesn't sum).
+      header: 'Avg',
       align: 'right',
       className: 'dg-col--summary',
       render: (skill) => {
         const total = months.reduce((sum, m) => sum + (demandByKey.get(`${skill.id}|${m}`) ?? 0), 0);
-        return <span className="num">{formatFte(total)}</span>;
+        return <span className="num">{formatFte(total / (months.length || 1))}</span>;
       },
     },
   ];
 
-  // Footer: sum each month's column across skills, plus a grand total.
+  // Footer: per month, SUM across skills (the month's team demand); the last cell
+  // AVERAGES those monthly totals across the months (matches the per-skill Avg).
   const footer = useMemo<DataGridFooterCell[]>(() => {
     const cells: DataGridFooterCell[] = [
       { key: 'label', content: 'Total demand', colSpan: 1, sticky: true, align: 'left' },
@@ -83,7 +85,12 @@ export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string
       grand += sum;
       cells.push({ key: `t-${m}`, content: formatFte(sum), align: 'right' });
     }
-    cells.push({ key: 'grand', content: formatFte(grand), align: 'right', className: 'dg-col--summary' });
+    cells.push({
+      key: 'grand',
+      content: formatFte(grand / (months.length || 1)),
+      align: 'right',
+      className: 'dg-col--summary',
+    });
     return cells;
   }, [months, skills, demandByKey]);
 

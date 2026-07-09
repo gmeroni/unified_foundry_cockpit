@@ -205,6 +205,12 @@ html[data-theme='dark'] body::after {
   flex: none;
 }
 
+/* Trailing € amount inside a chip (e.g. a funding source's split share). */
+.chip__amt {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 /*
  * Tinted chip tones — ONE recipe for every "funding source / contract state /
  * status" badge across the app (funding sources, contracted vs pipeline,

@@ -52,14 +52,16 @@
 
 .kpi-strip {
   display: grid;
-  /* 6 tracks: Supply, Demand, Net Gap (hero, spans 2), Contract, Deficit. */
-  grid-template-columns: repeat(6, 1fr);
+  /* 6 tracks: Supply, Demand, Net Gap (hero, spans 2), Contract, Deficit.
+     minmax(0, 1fr) so a long value (e.g. a big contract €) can't force its
+     track wider and squeeze the hero — tracks stay equal fractions. */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--sp-4);
 }
 
 @media (max-width: 900px) {
   .kpi-strip {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .kpi-tile--hero {
     grid-column: span 2;

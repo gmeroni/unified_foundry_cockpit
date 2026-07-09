@@ -4,13 +4,13 @@
 // estimate grid (ProjectEstimateGrid), collapsible via a header chevron, with
 // a guarded remove action.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { FundingSource, Project } from '../../domain/types';
 import { orderedQuarters } from '../../engine/index';
 import { formatDate, formatMD, formatMoney, formatMoneyK } from '../../lib/format';
 import { useCost, useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
-import { Button, ConfirmDialog } from '../../components/ui';
+import { Button, ConfirmDialog, MoneyInput } from '../../components/ui';
 import { ProjectAttributeBar, DESCOPED_CARD_CLASS, isDescopedProject } from './ProjectAttributeBar';
 import { ProjectEstimateGrid } from './ProjectEstimateGrid';
 import { FundingSplitBreakdown } from './FundingSplitBreakdown';
@@ -33,62 +33,6 @@ const FUND_MOD: Record<FundingSource, 'core' | 'growth' | 'value' | 'da'> = {
   'D&A': 'da',
 };
 
-/** Editable € input for the client-shared estimate: empty commits `null`. */
-function ClientEstimateInput({
-  project,
-  onCommit,
-}: {
-  project: Project;
-  onCommit: (next: number | null) => void;
-}) {
-  const toDraft = (v: number | null) => (v == null ? '' : String(v));
-  const [draft, setDraft] = useState(() => toDraft(project.clientEstimate));
-  useEffect(() => setDraft(toDraft(project.clientEstimate)), [project.id, project.clientEstimate]);
-
-  const commit = () => {
-    const trimmed = draft.trim();
-    if (trimmed === '') {
-      setDraft('');
-      if (project.clientEstimate !== null) onCommit(null);
-      return;
-    }
-    const parsed = Number.parseFloat(trimmed);
-    if (Number.isNaN(parsed) || parsed < 0) {
-      setDraft(toDraft(project.clientEstimate));
-      return;
-    }
-    setDraft(String(parsed));
-    if (parsed !== project.clientEstimate) onCommit(parsed);
-  };
-
-  return (
-    <span className="stat-strip__estimate">
-      <span aria-hidden="true">€</span>
-      <input
-        className="stat-strip__estimate-input num"
-        type="text"
-        inputMode="decimal"
-        value={draft}
-        placeholder="—"
-        aria-label="Client estimate (€)"
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            commit();
-            e.currentTarget.blur();
-          } else if (e.key === 'Escape') {
-            e.preventDefault();
-            setDraft(toDraft(project.clientEstimate));
-            e.currentTarget.blur();
-          }
-        }}
-      />
-    </span>
-  );
-}
-
 export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCardProps) {
   const cost = useCost();
   const data = useData();
@@ -106,6 +50,11 @@ export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCa
   }, [data.sows]);
 
   const actual = cost.projectCost.get(project.id) ?? 0;
+  // Split funding € per source (same basis as FundingSplitBreakdown): the
+  // project's Actual apportioned by the secondary %.
+  const splitSecShare = project.fundingSplit ? project.fundingSplit.secondaryPct / 100 : 0;
+  const splitPrimaryAmount = actual * (1 - splitSecShare);
+  const splitSecondaryAmount = actual * splitSecShare;
   const actualByQuarter = cost.projectCostByQuarter.get(project.id);
   // The Actual breakdown follows THIS project's own spanned quarters.
   const quarterKeys = useMemo(() => orderedQuarters(project.estimateMonths), [project.estimateMonths]);
@@ -156,11 +105,15 @@ export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCa
               <span className={`chip chip--${FUND_MOD[project.fundingSource]}`}>
                 <span className="chip__dot" aria-hidden="true" />
                 {project.fundingSource}
+                {project.fundingSplit && (
+                  <span className="chip__amt num">{formatMoneyK(splitPrimaryAmount)}</span>
+                )}
               </span>
               {project.fundingSplit && (
                 <span className={`chip chip--${FUND_MOD[project.fundingSplit.secondarySource]}`}>
                   <span className="chip__dot" aria-hidden="true" />
                   {project.fundingSplit.secondarySource} {project.fundingSplit.secondaryPct}%
+                  <span className="chip__amt num">{formatMoneyK(splitSecondaryAmount)}</span>
                 </span>
               )}
             </span>
@@ -226,9 +179,13 @@ export function ProjectCard({ project, collapsed, onToggleCollapsed }: ProjectCa
             <div className="stat-strip__item">
               <span className="stat-strip__label">Estimate</span>
               <span className="stat-strip__value">
-                <ClientEstimateInput
-                  project={project}
+                <MoneyInput
+                  value={project.clientEstimate}
                   onCommit={(clientEstimate) => updateProject(project.id, { clientEstimate })}
+                  clearable
+                  placeholder="—"
+                  ariaLabel="Client estimate (€)"
+                  className="stat-strip__estimate-input num"
                 />
               </span>
             </div>
