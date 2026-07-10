@@ -7,7 +7,7 @@
 
 import { useMemo, type CSSProperties } from 'react';
 import type { SkillProfile } from '../../domain/types';
-import { monthLabel, orderedQuarters, quarterKeyOf } from '../../engine/index';
+import { monthLabel, orderedQuarters, quarterKeyOf, quarterMonths } from '../../engine/index';
 import { formatFte } from '../../lib/format';
 import {
   DataGrid,
@@ -16,12 +16,18 @@ import {
   type DataGridGroup,
 } from '../../components/DataGrid';
 import { useData, useDemandBySkillMonth, useOrderedSkills } from '../../state/hooks';
+import { useSelectedQuarter } from '../../state/quarter';
 
 export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string> }) {
   const data = useData();
   const skills = useOrderedSkills();
+  const { selectedQuarter } = useSelectedQuarter();
   // Follow the full estimate horizon (Q3 + any added quarters), not just Q3.
   const months = useMemo(() => [...data.estimateMonths].sort(), [data.estimateMonths]);
+  // The averages below are scoped to the SELECTED quarter (not the whole
+  // horizon), so "Avg" answers "what does this quarter need per month?".
+  const avgMonths = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
+  const avgCount = avgMonths.length || 1;
   // When scoped (a filter is active in the Demand view) only these projects count.
   const demand = useDemandBySkillMonth(months, projectIds);
 
@@ -62,47 +68,63 @@ export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string
     ...monthColumns,
     {
       key: 'avg',
-      // A skill's FTE across months AVERAGES (a monthly headcount doesn't sum).
-      header: 'Avg',
+      // A skill's FTE across the SELECTED quarter's months AVERAGES (a monthly
+      // headcount doesn't sum). Labeled with the quarter so it's unambiguous.
+      header: (
+        <span className="demand-rollup__avg-head">
+          Avg
+          <span className="demand-rollup__avg-q num">{selectedQuarter}</span>
+        </span>
+      ),
       align: 'right',
       className: 'dg-col--summary',
       render: (skill) => {
-        const total = months.reduce((sum, m) => sum + (demandByKey.get(`${skill.id}|${m}`) ?? 0), 0);
-        return <span className="num">{formatFte(total / (months.length || 1))}</span>;
+        const total = avgMonths.reduce(
+          (sum, m) => sum + (demandByKey.get(`${skill.id}|${m}`) ?? 0),
+          0,
+        );
+        return <span className="num">{formatFte(total / avgCount)}</span>;
       },
     },
   ];
 
   // Footer: per month, SUM across skills (the month's team demand); the last cell
-  // AVERAGES those monthly totals across the months (matches the per-skill Avg).
+  // AVERAGES the SELECTED quarter's monthly totals (matches the per-skill Avg).
   const footer = useMemo<DataGridFooterCell[]>(() => {
     const cells: DataGridFooterCell[] = [
       { key: 'label', content: 'Total demand', colSpan: 1, sticky: true, align: 'left' },
     ];
-    let grand = 0;
     for (const m of months) {
       const sum = skills.reduce((s, sk) => s + (demandByKey.get(`${sk.id}|${m}`) ?? 0), 0);
-      grand += sum;
       cells.push({ key: `t-${m}`, content: formatFte(sum), align: 'right' });
     }
+    const grand = avgMonths.reduce(
+      (acc, m) => acc + skills.reduce((s, sk) => s + (demandByKey.get(`${sk.id}|${m}`) ?? 0), 0),
+      0,
+    );
     cells.push({
       key: 'grand',
-      content: formatFte(grand / (months.length || 1)),
+      content: formatFte(grand / avgCount),
       align: 'right',
       className: 'dg-col--summary',
     });
     return cells;
-  }, [months, skills, demandByKey]);
+  }, [months, skills, demandByKey, avgMonths, avgCount]);
 
-  // Band the month columns by calendar quarter (skill + total columns are span-1).
+  // Band the month columns by calendar quarter (skill + total columns are span-1);
+  // the SELECTED quarter's band is highlighted so the Avg's scope reads clearly.
   const groups = useMemo<DataGridGroup[]>(() => {
     const bands: DataGridGroup[] = [{ label: '', span: 1 }];
     for (const q of orderedQuarters(months)) {
-      bands.push({ label: q, span: months.filter((m) => quarterKeyOf(m) === q).length });
+      bands.push({
+        label: q,
+        span: months.filter((m) => quarterKeyOf(m) === q).length,
+        className: q === selectedQuarter ? 'dg__group--focus' : undefined,
+      });
     }
     bands.push({ label: '', span: 1 });
     return bands;
-  }, [months]);
+  }, [months, selectedQuarter]);
 
   return (
     <div className="demand-rollup">
@@ -113,9 +135,10 @@ export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string
         rows={skills}
         rowKey={(skill) => skill.id}
         caption={
-          projectIds
+          (projectIds
             ? 'Demand by skill × month, scoped to the filtered projects. Excludes Descoped projects.'
-            : 'Demand by skill × month, across the estimate horizon. Excludes Descoped projects.'
+            : 'Demand by skill × month, across the estimate horizon. Excludes Descoped projects.') +
+          ` Avg is the ${selectedQuarter} monthly average.`
         }
         emptyTitle="No demand yet"
         emptyHint="Add priced estimate rows to projects to populate this roll-up."

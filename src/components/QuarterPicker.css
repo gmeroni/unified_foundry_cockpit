@@ -1,0 +1,143 @@
+/* QuarterPicker — calendar mark + quarter label + popover. Lives in the top nav. */
+
+.qpick {
+  position: relative;
+  display: inline-flex;
+}
+
+.qpick__trigger,
+.qpick--static {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+}
+
+.qpick__trigger {
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.qpick__trigger:hover {
+  background: var(--c-surface-2);
+  border-color: var(--c-text-faint);
+}
+.qpick.is-open .qpick__trigger {
+  background: var(--c-accent-weak);
+  border-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+  color: var(--c-accent);
+}
+
+/* Non-interactive indicator on views the quarter doesn't drive. */
+.qpick--static {
+  border-style: dashed;
+  border-color: var(--c-border);
+  background: transparent;
+  color: var(--c-text-muted);
+  cursor: default;
+}
+
+.qpick__icon {
+  display: inline-flex;
+  color: var(--c-accent);
+}
+.qpick--static .qpick__icon {
+  color: var(--c-text-faint);
+}
+
+.qpick__value {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.qpick__caret {
+  display: inline-flex;
+  color: var(--c-text-faint);
+}
+.qpick.is-open .qpick__caret {
+  color: var(--c-accent);
+}
+
+/* ---- Popover ---- */
+.qpick__menu {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: 40;
+  min-width: 180px;
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  border-radius: var(--r-card);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  box-shadow: var(--sh-2);
+  animation: qpick-pop 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qpick__menu {
+    animation: none;
+  }
+}
+
+@keyframes qpick-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.qpick__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.qpick__group-label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+  padding-left: 2px;
+}
+
+.qpick__options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--sp-1);
+}
+
+.qpick__opt {
+  appearance: none;
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: var(--sp-1) 0;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.qpick__opt:hover {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  border-color: var(--c-border-strong);
+}
+.qpick__opt.is-active {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-accent-text);
+}

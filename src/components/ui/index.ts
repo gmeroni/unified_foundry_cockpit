@@ -19,7 +19,7 @@ export type { EmptyStateProps } from './EmptyState';
 export { ToastProvider, useToast } from './Toast';
 export type { ToastApi, ToastItem, ToastTone } from './Toast';
 
-export { ChevronIcon } from './icons';
+export { ChevronIcon, GearIcon, CalendarIcon } from './icons';
 export type { ChevronDir } from './icons';
 
 export { MoneyInput } from './MoneyInput';

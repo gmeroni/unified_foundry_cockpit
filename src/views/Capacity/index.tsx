@@ -10,7 +10,6 @@ import { useSelectedQuarter } from '../../state/quarter';
 import { quarterMonths } from '../../engine/index';
 import { formatFte } from '../../lib/format';
 import { Button, Select } from '../../components/ui';
-import { QuarterSelect } from '../../components/QuarterSelect';
 import { SummaryDrawer } from '../../components/SummaryDrawer';
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { SupplyRollup } from './SupplyRollup';
@@ -20,7 +19,7 @@ export function Capacity() {
   const data = useData();
   const skills = useOrderedSkills();
   const addResource = useStore((s) => s.addResource);
-  const { selectedQuarter, setSelectedQuarter, availableQuarters } = useSelectedQuarter();
+  const { selectedQuarter } = useSelectedQuarter();
   const months = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
 
   const [name, setName] = useState('');
@@ -56,15 +55,10 @@ export function Capacity() {
       <header className="capacity__header">
         <div className="capacity__header-row">
           <h1>Team Capacity — {selectedQuarter}</h1>
-          <QuarterSelect
-            value={selectedQuarter}
-            options={availableQuarters}
-            onChange={setSelectedQuarter}
-          />
         </div>
         <p className="capacity__caption">
           Monthly FTE = plain average of the 4 weeks. Weekly capacity is entered per quarter —
-          switch quarters above to staff a different one.
+          switch quarters from the top bar to staff a different one.
         </p>
       </header>
 

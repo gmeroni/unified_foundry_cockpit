@@ -2,9 +2,10 @@
 // demand-by-skill rollup. Owns: this file, ProjectCard, ProjectAttributeBar,
 // ProjectEstimateGrid, DemandRollup, demand.css.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { estimatedQuartersByProject } from '../../engine/index';
 import { useData } from '../../state/hooks';
+import { useSelectedQuarter } from '../../state/quarter';
 import { useStore } from '../../state/store';
 import { Button, EmptyState, Select } from '../../components/ui';
 import { ProjectCard } from './ProjectCard';
@@ -15,8 +16,23 @@ const FILTER_ALL = 'all';
 
 export function Demand() {
   const data = useData();
+  const { selectedQuarter } = useSelectedQuarter();
   const addProject = useStore((s) => s.addProject);
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+  // Projects open COLLAPSED by default — the page is a long list, so a compact
+  // overview beats a wall of expanded grids. Seed from whatever projects exist
+  // at first render…
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(
+    () => new Set(data.projects.map((p) => p.id)),
+  );
+  // …and, because projects can arrive after mount (file-persistence bootstrap),
+  // collapse-all ONCE the first time the list becomes non-empty. The ref guard
+  // keeps this from re-collapsing after the user expands cards.
+  const didInitCollapse = useRef(data.projects.length > 0);
+  useEffect(() => {
+    if (didInitCollapse.current || data.projects.length === 0) return;
+    didInitCollapse.current = true;
+    setCollapsedIds(new Set(data.projects.map((p) => p.id)));
+  }, [data.projects]);
   // The just-added project to scroll into view + focus (cleared once handled).
   const [pendingScrollId, setPendingScrollId] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>(FILTER_ALL);
@@ -54,22 +70,37 @@ export function Demand() {
     [data.sows],
   );
 
+  // projectId -> quarters with a priced (fte>0) cell. Drives both the "pipeline"
+  // dropdown test AND the selected-quarter scoping below.
+  const estimatedByProject = useMemo(
+    () => estimatedQuartersByProject(data.estimates, data.estimateRows),
+    [data.estimates, data.estimateRows],
+  );
+
+  // The page is scoped to the selected quarter: hide projects whose effort is
+  // entirely in OTHER quarters. Projects with no effort yet (new/empty) always
+  // show so they can be built up.
+  const inSelectedQuarter = useCallback(
+    (id: string) => {
+      const qs = estimatedByProject.get(id);
+      return !qs || qs.size === 0 || qs.has(selectedQuarter);
+    },
+    [estimatedByProject, selectedQuarter],
+  );
+
   const visibleProjects = useMemo(() => {
     // Newest first: sort by creation date desc, breaking ties on order desc.
     const byNewest = (a: (typeof data.projects)[number], b: typeof a) =>
       Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.order - a.order;
-    if (filter === FILTER_ALL) return [...data.projects].sort(byNewest);
-    // The priced-quarter index (an fte>0 estimate with no WO) is only needed by
-    // the "pipeline" test — build it lazily so the other filters skip the scan.
-    const priced =
-      filter === 'pipeline' ? estimatedQuartersByProject(data.estimates, data.estimateRows) : null;
     return data.projects
       .filter((p) => {
+        if (!inSelectedQuarter(p.id)) return false; // quarter scope (all filters)
+        if (filter === FILTER_ALL) return true;
         if (filter === 'descoped') return p.descoped;
         if (p.descoped) return false; // contracted / pipeline / WO views exclude descoped
         if (filter === 'contracted') return Object.keys(p.woByQuarter).length > 0;
         if (filter === 'pipeline') {
-          const qs = priced?.get(p.id);
+          const qs = estimatedByProject.get(p.id);
           return !!qs && [...qs].some((q) => !p.woByQuarter[q]);
         }
         if (filter.startsWith('wo:')) {
@@ -78,7 +109,13 @@ export function Demand() {
         return true;
       })
       .sort(byNewest);
-  }, [data.projects, data.estimates, data.estimateRows, filter]);
+  }, [data.projects, estimatedByProject, inSelectedQuarter, filter]);
+
+  // How many projects the quarter scope hides (for the header note).
+  const hiddenByQuarter = useMemo(
+    () => data.projects.filter((p) => !inSelectedQuarter(p.id)).length,
+    [data.projects, inSelectedQuarter],
+  );
 
   // Reset a stale filter (e.g. its Work Order was deleted) so the Select never
   // shows a value that's no longer an option.
@@ -141,6 +178,15 @@ export function Demand() {
               <span className="demand__filter-count num">
                 {visibleProjects.length} of {data.projects.length}
               </span>
+              <span
+                className="demand__scope"
+                title={`Scoped to ${selectedQuarter} (set from the top bar). Projects with no ${selectedQuarter} effort are hidden.`}
+              >
+                <span className="demand__scope-q num">{selectedQuarter}</span>
+                {hiddenByQuarter > 0 && (
+                  <span className="demand__scope-hidden num">{hiddenByQuarter} hidden</span>
+                )}
+              </span>
             </div>
             <div className="demand__header-actions">
               <Button
@@ -162,7 +208,9 @@ export function Demand() {
 
       <p className="demand__hint">
         Each project sets its own month horizon — extend or trim its columns from the project’s own
-        controls, and price each spanned quarter to a Work Order below.
+        controls, and price each spanned quarter to a Work Order below. The list is scoped to{' '}
+        <strong>{selectedQuarter}</strong> (set from the top bar); projects with no effort that
+        quarter are hidden.
       </p>
 
       {data.projects.length === 0 ? (
@@ -173,12 +221,22 @@ export function Demand() {
         />
       ) : visibleProjects.length === 0 ? (
         <EmptyState
-          title="No projects match this filter"
-          hint="Try a different filter to see more projects."
+          title={
+            filter === FILTER_ALL
+              ? `No projects with effort in ${selectedQuarter}`
+              : 'No projects match this filter'
+          }
+          hint={
+            filter === FILTER_ALL
+              ? 'Switch quarters from the top bar to see projects staffed in another quarter.'
+              : 'Try a different filter, or switch quarters from the top bar.'
+          }
           action={
-            <Button variant="subtle" onClick={() => setFilter(FILTER_ALL)}>
-              Clear filter
-            </Button>
+            filter === FILTER_ALL ? undefined : (
+              <Button variant="subtle" onClick={() => setFilter(FILTER_ALL)}>
+                Clear filter
+              </Button>
+            )
           }
         />
       ) : (

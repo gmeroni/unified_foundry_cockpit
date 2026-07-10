@@ -1,16 +1,21 @@
 // Cockpit — the hero, read-only surface. KPI strip, the supply/demand gap
 // heatmap, then the five sharpest shortfalls. Nothing here mutates state.
 
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { useGapBySkillMonth, useOrderedSkills } from '../../state/hooks';
 import { useSelectedQuarter } from '../../state/quarter';
 import { biggestDeficits, gapTone, maxAbsGap, monthLabel, quarterMonths, tintIntensity } from '../../engine';
 import { formatFte } from '../../lib/format';
 import { EmptyState } from '../../components/ui';
-import { QuarterSelect } from '../../components/QuarterSelect';
 import { KpiStrip } from './KpiStrip';
 import { GapHeatmap } from './GapHeatmap';
+import type { HeatMode } from './HeatCell';
 import './cockpit.css';
+
+const HEAT_MODES: { value: HeatMode; label: string }[] = [
+  { value: 'gap', label: 'Gap' },
+  { value: 'demand', label: 'Demand' },
+];
 
 function signedFte(n: number): string {
   const formatted = formatFte(n);
@@ -18,7 +23,8 @@ function signedFte(n: number): string {
 }
 
 export function Cockpit() {
-  const { selectedQuarter, setSelectedQuarter, availableQuarters } = useSelectedQuarter();
+  const { selectedQuarter, availableQuarters } = useSelectedQuarter();
+  const [mode, setMode] = useState<HeatMode>('gap');
   const months = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
   const prevMonths = useMemo(() => {
     const i = availableQuarters.indexOf(selectedQuarter);
@@ -44,19 +50,39 @@ export function Cockpit() {
             <h1 className="cockpit__title">{selectedQuarter} Cockpit</h1>
             <p className="cockpit__subtitle">Supply, demand, and where the quarter is exposed.</p>
           </div>
-          <QuarterSelect
-            value={selectedQuarter}
-            options={availableQuarters}
-            onChange={setSelectedQuarter}
-          />
         </div>
       </header>
 
       <KpiStrip months={months} prevMonths={prevMonths} />
 
       <div className="cockpit__section">
-        <h2 className="cockpit__section-title">Supply vs. demand, by skill</h2>
-        <GapHeatmap months={months} />
+        <div className="cockpit__section-head">
+          <div>
+            <h2 className="cockpit__section-title">
+              {mode === 'gap' ? 'Supply vs. demand, by skill' : 'Demand intensity, by skill'}
+            </h2>
+            <p className="cockpit__section-sub">
+              {mode === 'gap'
+                ? 'Each tile is supply minus demand for that skill and month.'
+                : 'Each tile is the demand this skill needs that month, shaded by intensity.'}
+            </p>
+          </div>
+          <div className="heat-switch" role="tablist" aria-label="Heatmap view">
+            {HEAT_MODES.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                role="tab"
+                aria-selected={mode === m.value}
+                className={`heat-switch__opt${mode === m.value ? ' is-active' : ''}`}
+                onClick={() => setMode(m.value)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <GapHeatmap months={months} mode={mode} />
       </div>
 
       <div className="cockpit__section">

@@ -1,20 +1,18 @@
-/* SummaryDrawer — sticky, accent-toned summary panel docked to the bottom of a
-   view. Sticky (not fixed) so it stays pinned to the viewport bottom AND stays
-   aligned to the content column it lives in. Opens upward. */
+/* SummaryDrawer — an accent-toned summary panel that sits at the END of a view,
+   attached directly below the content it summarises. It is NOT bottom-docked:
+   a sticky bottom sheet inevitably leaves an empty "gap" between short content
+   and the docked panel, so instead it flows in place and expands upward from a
+   slim handle. */
 
 .summary-drawer {
-  position: sticky;
-  bottom: 0;
-  z-index: 20;
   display: flex;
   flex-direction: column;
-  margin-top: var(--sp-2);
+  margin-top: var(--sp-4);
   border: 1px solid var(--c-accent);
-  border-bottom: none;
-  border-radius: var(--r-card) var(--r-card) 0 0;
+  border-radius: var(--r-card);
   background: color-mix(in srgb, var(--c-accent) 16%, var(--c-surface));
   box-shadow:
-    0 -10px 28px -14px color-mix(in srgb, var(--c-accent) 55%, transparent),
+    0 -8px 26px -18px color-mix(in srgb, var(--c-accent) 55%, transparent),
     var(--sh-2);
   overflow: hidden;
 }
@@ -27,7 +25,7 @@
 }
 
 .summary-drawer.is-open .summary-drawer__body {
-  max-height: 62vh;
+  max-height: 72vh;
   overflow: auto;
 }
 
@@ -35,6 +33,8 @@
   padding: var(--sp-5) var(--sp-5) var(--sp-4);
 }
 
+/* The handle is the last element in the DOM so the body expands UPWARD into
+   view without pushing the handle off-screen. */
 .summary-drawer__handle {
   display: flex;
   align-items: center;

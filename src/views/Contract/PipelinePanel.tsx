@@ -1,102 +1,119 @@
-// Pipeline panel — the overall pipeline NOT yet on a Work Order.
+// Pipeline panel — the overall opportunity NOT yet fully on a Work Order.
 //
-// Net pipeline = gross pipeline (priced project-quarters with no WO) − descoped
-// projects (each subtracts its manual client Estimate €, attributed per quarter).
-// The per-project allocation is scoped to ONE selected quarter (a quarter picker
-// keeps it flat as the horizon grows toward 2028 — no exploding column matrix):
-// each row is a project with a priced estimate that quarter, tagged with its WO
-// (contracted) or "Pipeline". Descoped projects for the quarter are listed as
-// explicit negatives.
+// Shows ONLY projects that carry a pipeline part: pipeline-only projects AND
+// split projects that cross quarters (part contracted, part pipeline). Projects
+// whose every estimated quarter sits on a Work Order are fully contracted and are
+// excluded here (they live in the Work-Order table above). Each row lays out the
+// project's estimated quarters as contracted (WO) / pipeline chips so a crossing
+// reads at a glance, plus the project's pipeline € (the sum of its pipeline
+// quarters). Net pipeline = gross − descoped removed opportunity.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { DataGrid, type DataGridColumn } from '../../components/DataGrid';
-import { QuarterSelect } from '../../components/QuarterSelect';
 import type { Project } from '../../domain/types';
-import { defaultQuarter, estimatedQuartersByProject, orderedQuarters } from '../../engine/index';
+import { orderedQuarters } from '../../engine/index';
 import { formatMoney } from '../../lib/format';
 import { useCost, useData } from '../../state/hooks';
+
+interface QuarterPart {
+  key: string;
+  wo: string | null; // WO code when contracted, else null (pipeline)
+  value: number; // this project's cost in the quarter
+}
+
+interface PipelineRow {
+  project: Project;
+  quarters: QuarterPart[];
+  pipelineValue: number; // Σ value of the pipeline (no-WO) quarters
+  crossing: boolean; // has BOTH a contracted and a pipeline quarter
+}
 
 export function PipelinePanel() {
   const data = useData();
   const cost = useCost();
 
-  const quarterKeys = useMemo(() => orderedQuarters(data.estimateMonths), [data.estimateMonths]);
-
-  const [selectedQuarter, setSelectedQuarter] = useState(() =>
-    defaultQuarter(quarterKeys, quarterKeys),
-  );
-  // Keep the selection valid as the horizon changes (same default policy as init).
-  useEffect(() => {
-    if (quarterKeys.length > 0 && !quarterKeys.includes(selectedQuarter)) {
-      setSelectedQuarter(defaultQuarter(quarterKeys, quarterKeys));
+  const rows = useMemo<PipelineRow[]>(() => {
+    const out: PipelineRow[] = [];
+    for (const project of data.projects) {
+      if (project.descoped) continue;
+      const byQuarter = cost.projectCostByQuarter.get(project.id);
+      // Estimated quarters, chronological, that actually carry effort/cost.
+      const quarters = orderedQuarters(project.estimateMonths)
+        .map<QuarterPart>((key) => {
+          const woRaw = project.woByQuarter[key];
+          const wo = typeof woRaw === 'string' && woRaw.length > 0 ? woRaw : null;
+          return { key, wo, value: byQuarter?.get(key) ?? 0 };
+        })
+        .filter((q) => q.value > 0 || q.wo !== null);
+      const pipelineParts = quarters.filter((q) => q.wo === null);
+      if (pipelineParts.length === 0) continue; // fully contracted → not pipeline
+      const pipelineValue = pipelineParts.reduce((s, q) => s + q.value, 0);
+      out.push({
+        project,
+        quarters,
+        pipelineValue,
+        crossing: pipelineParts.length > 0 && quarters.some((q) => q.wo !== null),
+      });
     }
-  }, [quarterKeys, selectedQuarter]);
+    return out.sort((a, b) => a.project.order - b.project.order);
+  }, [data.projects, cost.projectCostByQuarter]);
 
-  // projectId -> set of quarter keys where that project has a priced (fte>0) cell.
-  const estimatedByProject = useMemo(
-    () => estimatedQuartersByProject(data.estimates, data.estimateRows),
-    [data.estimates, data.estimateRows],
-  );
-
-  // Active (non-descoped) projects with an estimate in the SELECTED quarter.
-  const activeProjects = useMemo(
-    () =>
-      data.projects
-        .filter(
-          (p) => !p.descoped && (estimatedByProject.get(p.id)?.has(selectedQuarter) ?? false),
-        )
-        .sort((a, b) => a.order - b.order),
-    [data.projects, estimatedByProject, selectedQuarter],
-  );
-
-  // Descoped projects that had effort in the selected quarter (negatives).
+  // Descoped projects with a client Estimate — removed opportunity (net negatives).
   const descoped = useMemo(
     () =>
       data.projects
-        .filter(
-          (p) =>
-            p.descoped &&
-            (p.clientEstimate ?? 0) > 0 &&
-            (estimatedByProject.get(p.id)?.has(selectedQuarter) ?? false),
-        )
+        .filter((p) => p.descoped && (p.clientEstimate ?? 0) > 0)
         .sort((a, b) => a.order - b.order),
-    [data.projects, estimatedByProject, selectedQuarter],
+    [data.projects],
   );
 
   const descopedTotal = cost.descopedEstimateTotal;
   const grossPipeline = cost.pipelineValue;
   const netPipeline = grossPipeline - descopedTotal;
 
-  const grossQ = cost.pipelineByQuarter.get(selectedQuarter) ?? 0;
-  const descopedQ = cost.descopedEstimateByQuarter.get(selectedQuarter) ?? 0;
-  const netQ = grossQ - descopedQ;
-
-  const columns: DataGridColumn<Project>[] = [
+  const columns: DataGridColumn<PipelineRow>[] = [
     {
       key: 'project',
       header: 'Project',
       sticky: true,
       width: '260px',
-      render: (row) => <span className="pipeline-alloc__project-name">{row.name}</span>,
+      render: (row) => (
+        <span className="pipeline-alloc__project-name">
+          {row.project.name}
+          {row.crossing && (
+            <span className="pipeline-cross" title="Crosses quarters: part contracted, part pipeline">
+              split
+            </span>
+          )}
+        </span>
+      ),
     },
     {
-      key: 'amount',
-      header: 'Value',
+      key: 'quarters',
+      header: 'Quarters',
+      render: (row) => (
+        <span className="pipeline-quarters">
+          {row.quarters.map((q) => {
+            const contracted = q.wo !== null;
+            return (
+              <span
+                key={q.key}
+                className={`chip chip--${contracted ? 'contracted' : 'pipeline'}`}
+                title={`${q.key} · ${contracted ? q.wo : 'Pipeline'} · ${formatMoney(q.value)}`}
+              >
+                {q.key} · {contracted ? q.wo : 'Pipeline'}
+              </span>
+            );
+          })}
+        </span>
+      ),
+    },
+    {
+      key: 'pipelineValue',
+      header: 'Pipeline value',
       align: 'right',
       width: '160px',
-      render: (row) => {
-        const amount = cost.projectCostByQuarter.get(row.id)?.get(selectedQuarter) ?? 0;
-        const woCode = row.woByQuarter[selectedQuarter];
-        const contracted = typeof woCode === 'string' && woCode.length > 0;
-        return (
-          <span className="pipeline-alloc__cell">
-            <span className="pipeline-alloc__amount num">{formatMoney(amount)}</span>
-            <span className={`chip pipeline-alloc__tag chip--${contracted ? 'contracted' : 'pipeline'}`}>
-              {contracted ? woCode : 'Pipeline'}
-            </span>
-          </span>
-        );
-      },
+      render: (row) => <span className="pipeline-alloc__amount num">{formatMoney(row.pipelineValue)}</span>,
     },
   ];
 
@@ -105,8 +122,9 @@ export function PipelinePanel() {
       <header className="pipeline-panel__header">
         <h2 className="pipeline-panel__title">Pipeline — not yet on a Work Order</h2>
         <p className="pipeline-panel__caption">
-          Priced estimates with no WO, net of descoped scope. Each descoped project subtracts its
-          client Estimate as removed opportunity.
+          Projects carrying a pipeline part — pipeline-only, plus split projects that cross quarters
+          (part contracted, part pipeline). Fully-contracted projects sit in the Work-Order table
+          above. Net of descoped scope.
         </p>
       </header>
 
@@ -127,41 +145,27 @@ export function PipelinePanel() {
         </div>
       </div>
 
-      <div className="pipeline-panel__quarterbar">
-        <QuarterSelect
-          value={selectedQuarter}
-          options={quarterKeys}
-          onChange={setSelectedQuarter}
-          ariaLabel="Pipeline quarter"
-        />
-        <span className="pipeline-panel__quartertotal">
-          <span className="pipeline-panel__quartertotal-label">Net pipeline · {selectedQuarter}</span>
-          <span className="pipeline-panel__quartertotal-value num">{formatMoney(netQ)}</span>
-          {descopedQ > 0 && (
-            <span className="pipeline-panel__quarter-note num">incl. −{formatMoney(descopedQ)}</span>
-          )}
-        </span>
-      </div>
-
       <div className="pipeline-alloc">
-        <DataGrid<Project>
+        <DataGrid<PipelineRow>
           columns={columns}
-          rows={activeProjects}
-          rowKey={(row) => row.id}
-          caption={`Per-project allocation for ${selectedQuarter}: amount tagged with the WO that covers it, or "Pipeline" when none does yet.`}
+          rows={rows}
+          rowKey={(row) => row.project.id}
+          caption="Each project's estimated quarters tagged with the WO that covers them, or “Pipeline” when none does yet; value column is the project's uncontracted (pipeline) €."
+          emptyTitle="No pipeline"
+          emptyHint="Every priced project is fully on a Work Order."
         />
       </div>
 
       {descoped.length > 0 && (
         <div className="pipeline-descoped">
-          <span className="pipeline-descoped__title">Descoped — removed from {selectedQuarter}</span>
+          <span className="pipeline-descoped__title">Descoped — removed opportunity</span>
           <ul className="pipeline-descoped__list">
             {descoped.map((p) => (
               <li key={p.id} className="pipeline-descoped__row">
                 <span className="chip chip--descoped">Descoped</span>
                 <span className="pipeline-descoped__name">{p.name}</span>
                 <span className="num pipeline-descoped__amount">
-                  −{formatMoney(attributedToQuarter(p, selectedQuarter, estimatedByProject))}
+                  −{formatMoney(p.clientEstimate ?? 0)}
                 </span>
               </li>
             ))}
@@ -170,22 +174,6 @@ export function PipelinePanel() {
       )}
     </section>
   );
-}
-
-/**
- * A descoped project's client Estimate share attributed to one quarter, by its
- * even spread across the quarters it had effort in (matches the engine's MD
- * split for single-quarter projects; a light approximation for multi-quarter,
- * used only for this per-row display).
- */
-function attributedToQuarter(
-  p: Project,
-  quarter: string,
-  estimatedByProject: Map<string, Set<string>>,
-): number {
-  const qs = estimatedByProject.get(p.id);
-  if (!qs || qs.size === 0 || !qs.has(quarter)) return 0;
-  return (p.clientEstimate ?? 0) / qs.size;
 }
 
 export default PipelinePanel;

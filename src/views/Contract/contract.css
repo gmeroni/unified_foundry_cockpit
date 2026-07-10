@@ -560,33 +560,26 @@
   color: var(--c-deficit);
 }
 
-/* Quarter picker + the selected quarter's net-pipeline readout. Keeps the panel
-   flat regardless of how many quarters the horizon spans. */
-.pipeline-panel__quarterbar {
+/* Per-project quarter chips — each estimated quarter tagged contracted (WO) or
+   pipeline, so a crossing project reads at a glance. */
+.pipeline-quarters {
   display: flex;
-  align-items: center;
-  gap: var(--sp-4);
   flex-wrap: wrap;
+  gap: var(--sp-1);
 }
 
-.pipeline-panel__quartertotal {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-}
-
-.pipeline-panel__quartertotal-label {
+/* "split" tag next to a crossing project's name. */
+.pipeline-cross {
+  margin-left: var(--sp-2);
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-pill);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--c-text-faint);
-}
-
-.pipeline-panel__quartertotal-value {
-  font-size: var(--fs-lg);
-  font-weight: 700;
   color: var(--c-warn);
+  background: var(--c-warn-weak);
+  border: 1px solid color-mix(in srgb, var(--c-warn) 32%, transparent);
 }
 
 /* Descoped negatives — removed opportunity, listed as explicit minus lines. */
@@ -628,11 +621,6 @@
   color: var(--c-deficit);
 }
 
-.pipeline-panel__quarter-note {
-  font-size: var(--fs-xs);
-  color: var(--c-deficit);
-}
-
 .pipeline-alloc {
   min-width: 0;
 }
@@ -642,19 +630,7 @@
   font-family: var(--font-sans);
 }
 
-.pipeline-alloc__cell {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
 .pipeline-alloc__amount {
   font-weight: 600;
   color: var(--c-text);
-}
-
-/* Tighten the shared chip for the compact right-aligned value cell. */
-.pipeline-alloc__tag {
-  padding: 0 var(--sp-2);
 }

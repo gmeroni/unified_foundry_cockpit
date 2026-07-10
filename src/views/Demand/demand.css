@@ -23,7 +23,7 @@
    its background masks the cards scrolling underneath. */
 .demand__header {
   position: sticky;
-  top: var(--topbar-h);
+  top: calc(var(--nav-dock) + var(--sp-2));
   z-index: 4;
   display: flex;
   flex-direction: column;
@@ -79,6 +79,30 @@
   font-size: var(--fs-xs);
   color: var(--c-text-muted);
   white-space: nowrap;
+}
+
+/* Quarter-scope indicator: shows which quarter the list is scoped to, and how
+   many projects that scope hides. */
+.demand__scope {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+
+.demand__scope-q {
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--c-accent);
+  background: var(--c-accent-weak);
+  border: 1px solid color-mix(in srgb, var(--c-accent) 32%, transparent);
+}
+
+.demand__scope-hidden {
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
 }
 
 .demand__hint {
@@ -217,14 +241,36 @@
   );
 }
 
+/* "Avg · Q3.26" header: stacks the label over the quarter it's scoped to, so
+   the summary column can't be mistaken for a full-horizon average. */
+.demand-rollup__avg-head {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+}
+
+.demand-rollup__avg-q {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--c-accent);
+}
+
+/* Band the selected quarter so the Avg's scope reads at a glance. */
+.demand-rollup .dg__group--focus {
+  background: var(--c-accent-weak);
+  color: var(--c-accent);
+  box-shadow: inset 0 -2px 0 var(--c-accent);
+}
+
 /* ---- Project card -------------------------------------------------------- */
 
 .project-card {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
-  /* Keep the topbar + pinned header clear when scrolled/focused into view. */
-  scroll-margin-top: calc(var(--topbar-h) + 80px);
+  /* Keep the floating nav + pinned header clear when scrolled/focused into view. */
+  scroll-margin-top: calc(var(--nav-dock) + 96px);
   transition:
     border-color 160ms ease,
     background-color 160ms ease;

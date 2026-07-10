@@ -1,8 +1,6 @@
-// Five headline numbers for the SELECTED QUARTER, at a glance. Derived from
-// the same month-scoped hooks the heatmap reads, so the strip always agrees
-// with it — deliberately NOT useKpis(), which is fixed to the Q3 capacity
-// quarter. Contract Value is the one engagement-wide exception (labeled
-// "(Total)"): the SOW/rate card isn't scoped per calendar quarter.
+// Headline numbers for the SELECTED QUARTER, at a glance. Derived from the same
+// month-scoped hooks the heatmap reads, so the strip always agrees with it —
+// deliberately NOT useKpis(), which is fixed to the Q3 capacity quarter.
 //
 // Each quarter-scoped tile carries a delta vs the previous quarter (when there
 // is one) so every number answers "vs what?". Net Gap is the hero: it spans two
@@ -10,9 +8,9 @@
 
 import { useMemo } from 'react';
 import type { MonthKey } from '../../domain/types';
-import { useCost, useDemandBySkillMonth, useGapBySkillMonth, useSupplyBySkillMonth } from '../../state/hooks';
+import { useDemandBySkillMonth, useGapBySkillMonth, useSupplyBySkillMonth } from '../../state/hooks';
 import { gapTone } from '../../engine';
-import { formatFte, formatMoney, formatMoneyK } from '../../lib/format';
+import { formatFte } from '../../lib/format';
 
 function signedFte(n: number): string {
   const formatted = formatFte(n);
@@ -48,7 +46,6 @@ export function KpiStrip({ months, prevMonths = [] }: KpiStripProps) {
   const supply = useSupplyBySkillMonth(months);
   const demand = useDemandBySkillMonth(months);
   const gapCells = useGapBySkillMonth(months);
-  const cost = useCost();
 
   // Prior-quarter figures for deltas. Hooks accept [] safely (→ empty → 0).
   const supplyPrev = useSupplyBySkillMonth(prevMonths);
@@ -132,12 +129,6 @@ export function KpiStrip({ months, prevMonths = [] }: KpiStripProps) {
           <span className="kpi-tile__coverage-label num">{coveragePct}% covered</span>
         </div>
         {hasPrev && <DeltaBadge delta={model.dNetGap} kind="gap" />}
-      </div>
-
-      <div className="kpi-tile glass">
-        <span className="kpi-tile__label">Contract Value (Total)</span>
-        <span className="kpi-tile__value num">{formatMoney(cost.totalContractValue)}</span>
-        <span className="kpi-tile__sub num">{formatMoneyK(cost.totalContractValue)}</span>
       </div>
 
       <div className="kpi-tile glass">

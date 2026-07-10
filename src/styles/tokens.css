@@ -93,6 +93,9 @@
   /* ---- Layout ---- */
   --sidebar-w: 232px;
   --topbar-h: 56px;
+  /* Bottom edge of the floating top nav when docked (its top gap + height) —
+     the offset sticky in-page sub-headers park below. */
+  --nav-dock: calc(var(--sp-3) + var(--topbar-h));
 
   /* ---- Glass primitive (chrome only — never on grid/heatmap cells) ---- */
   --glass-bg: rgba(255, 255, 255, 0.55);

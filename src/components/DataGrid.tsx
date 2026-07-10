@@ -18,6 +18,8 @@ export interface DataGridGroup {
   label: string;
   /** Number of leaf columns this group spans, in column order. */
   span: number;
+  /** Optional extra class on the group header cell (e.g. to band a quarter). */
+  className?: string;
 }
 
 export interface DataGridColumn<T> {
@@ -311,7 +313,7 @@ export function DataGrid<T>({
                     role="columnheader"
                     scope="colgroup"
                     colSpan={g.span}
-                    className="dg__group"
+                    className={'dg__group' + (g.className ? ` ${g.className}` : '')}
                   >
                     {g.label}
                   </th>
