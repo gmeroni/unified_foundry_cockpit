@@ -1,5 +1,9 @@
 // Contract & SOW view: the contract-value roll-up. Mostly read-only —
 // the only mutation surface is the WO override input inside SowTable.
+//
+// Layout: portfolio summary (hero + by-quarter) on top; then the Work Orders
+// and Pipeline panels SIDE BY SIDE (two blocks, they share the horizontal
+// space); then the funding breakdown full width.
 
 import './contract.css';
 import { ContractSummary } from './ContractSummary';
@@ -19,9 +23,13 @@ export function Contract() {
       </header>
 
       <ContractSummary />
-      <SowTable />
+
+      <div className="contract-view__pair">
+        <SowTable />
+        <PipelinePanel />
+      </div>
+
       <FundingBreakdown />
-      <PipelinePanel />
     </div>
   );
 }

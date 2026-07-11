@@ -4,8 +4,11 @@ import {
   businessDaysInMonth,
   currentQuarterKey,
   defaultQuarter,
+  fiscalYearLabel,
+  fiscalYearOf,
   monthLabel,
   nextMonth,
+  orderedFiscalYears,
   orderedQuarters,
   parseWeekKey,
   prevMonth,
@@ -18,6 +21,25 @@ import {
 } from './time';
 
 const at = (year: number, month0: number) => new Date(Date.UTC(year, month0, 1));
+
+describe('fiscal year helpers', () => {
+  it('fiscalYearOf maps a quarter key to its calendar year', () => {
+    expect(fiscalYearOf('Q3.26')).toBe(2026);
+    expect(fiscalYearOf('Q1.27')).toBe(2027);
+    expect(fiscalYearOf('Q4.28')).toBe(2028);
+  });
+  it('fiscalYearLabel shortens the year', () => {
+    expect(fiscalYearLabel(2026)).toBe('FY26');
+    expect(fiscalYearLabel(2027)).toBe('FY27');
+  });
+  it('orderedFiscalYears returns distinct years ascending', () => {
+    expect(orderedFiscalYears(['Q2.26', 'Q3.26', 'Q4.26', 'Q1.27'])).toEqual([2026, 2027]);
+    expect(orderedFiscalYears([])).toEqual([]);
+  });
+  it('fiscalYearOf rejects a bad key', () => {
+    expect(() => fiscalYearOf('nope')).toThrow();
+  });
+});
 
 describe('currentQuarterKey', () => {
   it('maps the given date to its calendar quarter', () => {

@@ -120,6 +120,35 @@ export function prevMonth(month: MonthKey): MonthKey {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+/**
+ * Fiscal year for a quarter key. The app has no separate fiscal calendar, so
+ * FY == the calendar year of the quarter: 'Q3.26' => 2026, 'Q1.27' => 2027.
+ */
+export function fiscalYearOf(quarterKey: string): number {
+  const match = /^Q([1-4])\.(\d{2})$/.exec(quarterKey);
+  if (!match) throw new Error(`invalid quarter key: ${quarterKey}`);
+  return 2000 + Number(match[2]);
+}
+
+/** Short label for a fiscal year, e.g. 2026 => 'FY26'. */
+export function fiscalYearLabel(fy: number): string {
+  return `FY${String(fy).slice(2)}`;
+}
+
+/** Distinct fiscal years spanned by the quarter keys, ascending. */
+export function orderedFiscalYears(quarterKeys: string[]): number[] {
+  const seen = new Set<number>();
+  const out: number[] = [];
+  for (const q of quarterKeys) {
+    const fy = fiscalYearOf(q);
+    if (!seen.has(fy)) {
+      seen.add(fy);
+      out.push(fy);
+    }
+  }
+  return out.sort((a, b) => a - b);
+}
+
 /** Distinct calendar-quarter keys spanned by the months, in chronological order. */
 export function orderedQuarters(months: MonthKey[]): string[] {
   const seen = new Set<string>();

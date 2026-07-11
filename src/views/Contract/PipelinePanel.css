@@ -1,0 +1,154 @@
+/* PipelinePanel — self-contained styles.
+ *
+ * Sits at ~half width, side-by-side with the Work Orders panel (the 2-col
+ * grid lives in contract.css, outside this component). Every rule the panel
+ * needs is here — nothing is inherited from contract.css.
+ */
+
+.pipeline-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  min-width: 0;
+}
+
+.pipeline-panel__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pipeline-panel__title {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.pipeline-panel__caption {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  overflow-wrap: break-word;
+}
+
+/* Gross / descoped / net summary tiles — wrap freely at half width. */
+.pipeline-panel__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.pipeline-total {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+  min-width: 120px;
+  flex: 1 1 120px;
+}
+
+.pipeline-total--net {
+  border-color: color-mix(in srgb, var(--c-warn) 45%, var(--c-border));
+}
+
+.pipeline-total__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.pipeline-total__value {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  color: var(--c-text);
+  overflow-wrap: break-word;
+}
+
+.pipeline-total--net .pipeline-total__value {
+  color: var(--c-warn);
+}
+
+.pipeline-total__value--neg {
+  color: var(--c-deficit);
+}
+
+/* The DataGrid wrapper — allow it to shrink with the panel; the grid itself
+   keeps horizontal scroll as a fallback if the chips still overrun. */
+.pipeline-alloc {
+  min-width: 0;
+}
+
+/* -- Project cell -------------------------------------------------------- */
+
+.pipeline-row__project {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.pipeline-row__name {
+  color: var(--c-text);
+  font-family: var(--font-sans);
+  overflow-wrap: break-word;
+}
+
+/* "split" tag next to a crossing project's name. */
+.pipeline-cross {
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-warn);
+  background: var(--c-warn-weak);
+  border: 1px solid color-mix(in srgb, var(--c-warn) 32%, transparent);
+  white-space: nowrap;
+}
+
+/* -- Quarters cell -------------------------------------------------------- */
+
+/* Per-project quarter chips — each estimated quarter tagged contracted (WO)
+   or pipeline, so a crossing project reads at a glance. Wraps at half width
+   instead of forcing horizontal scroll. */
+.pipeline-quarters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* Descoped rows: same chip language, dashed + faded so they read as "was
+   here, no longer active" rather than live pipeline. */
+.pipeline-quarters--muted .chip {
+  border-style: dashed;
+  opacity: 0.82;
+}
+
+/* Fallback when a descoped project has no estimate quarters to show. */
+.pipeline-quarters__note {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-style: italic;
+  color: var(--c-text-faint);
+}
+
+/* -- Value cell ------------------------------------------------------------ */
+
+.pipeline-row__amount {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.pipeline-row__amount--neg {
+  font-weight: 700;
+  color: var(--c-deficit);
+}

@@ -9,16 +9,18 @@
 //     quarters with no Work Order) — so you can see which budget source the
 //     uncontracted pipeline lands on.
 //   - "Split by quarter": break each source across the horizon's quarters.
-// Hovering (or focusing) a source reveals the projects behind it with their
-// per-source share.
+// Clicking a source expands an inline breakdown of the projects behind it,
+// with their per-source share. Click again (or click another source, in the
+// list view) to collapse — one source open at a time.
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { FUNDING_SOURCES } from '../../domain/period';
 import type { FundingSource } from '../../domain/types';
 import { orderedQuarters } from '../../engine/index';
 import { formatMoney, formatPct } from '../../lib/format';
 import { Select, Toggle } from '../../components/ui';
 import { useCost, useData } from '../../state/hooks';
+import './FundingBreakdown.css';
 
 type Scope = 'all' | 'pipeline';
 
@@ -40,6 +42,9 @@ export function FundingBreakdown() {
   const cost = useCost();
   const [splitByQuarter, setSplitByQuarter] = useState(false);
   const [scope, setScope] = useState<Scope>('all');
+  // Accordion: at most one source expanded at a time. Cleared on scope/split
+  // changes below so a stale expansion never lingers against fresh data.
+  const [expanded, setExpanded] = useState<FundingSource | null>(null);
 
   const quarters = useMemo(() => orderedQuarters(estimateMonths), [estimateMonths]);
 
@@ -102,6 +107,10 @@ export function FundingBreakdown() {
 
   const canSplit = quarters.length > 1;
 
+  const toggleSource = (source: FundingSource) => {
+    setExpanded((prev) => (prev === source ? null : source));
+  };
+
   return (
     <div className="funding-breakdown glass">
       <div className="funding-breakdown__head">
@@ -111,14 +120,17 @@ export function FundingBreakdown() {
             {scope === 'pipeline'
               ? 'Pipeline (uncontracted) cost, by source.'
               : 'Contracted + pipeline cost, by source.'}{' '}
-            Split-funded projects count under both sources.
+            Split-funded projects count under both sources. Click a source to see its projects.
           </p>
         </div>
         <div className="funding-breakdown__controls">
           <Select
             size="sm"
             value={scope}
-            onChange={(v) => setScope(v as Scope)}
+            onChange={(v) => {
+              setScope(v as Scope);
+              setExpanded(null);
+            }}
             options={[
               { value: 'all', label: 'All cost' },
               { value: 'pipeline', label: 'Pipeline only' },
@@ -126,7 +138,14 @@ export function FundingBreakdown() {
             ariaLabel="Funding scope"
           />
           {canSplit && (
-            <Toggle checked={splitByQuarter} onChange={setSplitByQuarter} label="Split by quarter" />
+            <Toggle
+              checked={splitByQuarter}
+              onChange={(v) => {
+                setSplitByQuarter(v);
+                setExpanded(null);
+              }}
+              label="Split by quarter"
+            />
           )}
         </div>
       </div>
@@ -151,22 +170,50 @@ export function FundingBreakdown() {
               {FUNDING_SOURCES.map((source) => {
                 const agg = bySource.get(source);
                 const mod = FUND_MOD[source];
+                const isOpen = expanded === source;
+                const detailId = `funding-detail__${mod}`;
                 return (
-                  <tr key={source} className="funding-qrow" tabIndex={0}>
-                    <th scope="row" className="funding-qrow__source">
-                      <span className={`chip chip--${mod}`}>
-                        <span className="chip__dot" aria-hidden="true" />
-                        {source}
-                      </span>
-                      <FundingDetail projects={agg?.projects ?? []} />
-                    </th>
-                    {quarters.map((q) => (
-                      <td key={q} className="num">
-                        {formatMoney(agg?.byQuarter.get(q) ?? 0)}
-                      </td>
-                    ))}
-                    <td className="num funding-qrow__total">{formatMoney(agg?.total ?? 0)}</td>
-                  </tr>
+                  <Fragment key={source}>
+                    <tr className="funding-qrow">
+                      <th scope="row" className="funding-qrow__source">
+                        <button
+                          type="button"
+                          className="funding-toggle"
+                          aria-expanded={isOpen}
+                          aria-controls={detailId}
+                          aria-label={
+                            isOpen
+                              ? `Collapse ${source} projects`
+                              : `Expand ${source} projects`
+                          }
+                          onClick={() => toggleSource(source)}
+                        >
+                          <span className="funding-toggle__chevron" aria-hidden="true" />
+                          <span className={`chip chip--${mod}`}>
+                            <span className="chip__dot" aria-hidden="true" />
+                            {source}
+                          </span>
+                        </button>
+                      </th>
+                      {quarters.map((q) => (
+                        <td key={q} className="num">
+                          {formatMoney(agg?.byQuarter.get(q) ?? 0)}
+                        </td>
+                      ))}
+                      <td className="num funding-qrow__total">{formatMoney(agg?.total ?? 0)}</td>
+                    </tr>
+                    {isOpen && (
+                      <tr className="funding-qrow-detail">
+                        <td
+                          id={detailId}
+                          colSpan={quarters.length + 2}
+                          className="funding-qrow-detail__cell"
+                        >
+                          <FundingDetail projects={agg?.projects ?? []} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -199,15 +246,33 @@ export function FundingBreakdown() {
               const amount = agg?.total ?? 0;
               const pct = grandTotal > 0 ? amount / grandTotal : 0;
               const mod = FUND_MOD[source];
+              const isOpen = expanded === source;
+              const detailId = `funding-detail__${mod}`;
               return (
-                <li key={source} className="funding-row" tabIndex={0}>
-                  <span className={`chip chip--${mod}`}>
-                    <span className="chip__dot" aria-hidden="true" />
-                    {source}
-                  </span>
-                  <span className="funding-row__amount num">{formatMoney(amount)}</span>
-                  <span className="funding-row__pct num">{formatPct(pct)}</span>
-                  <FundingDetail projects={agg?.projects ?? []} />
+                <li key={source} className="funding-row">
+                  <button
+                    type="button"
+                    className="funding-toggle"
+                    aria-expanded={isOpen}
+                    aria-controls={detailId}
+                    aria-label={
+                      isOpen ? `Collapse ${source} projects` : `Expand ${source} projects`
+                    }
+                    onClick={() => toggleSource(source)}
+                  >
+                    <span className="funding-toggle__chevron" aria-hidden="true" />
+                    <span className={`chip chip--${mod}`}>
+                      <span className="chip__dot" aria-hidden="true" />
+                      {source}
+                    </span>
+                    <span className="funding-row__amount num">{formatMoney(amount)}</span>
+                    <span className="funding-row__pct num">{formatPct(pct)}</span>
+                  </button>
+                  {isOpen && (
+                    <div id={detailId} className="funding-row__panel">
+                      <FundingDetail projects={agg?.projects ?? []} />
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -223,10 +288,10 @@ export function FundingBreakdown() {
   );
 }
 
-/** Hover/focus popover: the projects behind a source with their per-source €. */
+/** Expanded, click-revealed breakdown: the projects behind a source with their per-source €. */
 function FundingDetail({ projects }: { projects: { name: string; amount: number }[] }) {
   return (
-    <div className="funding-detail" role="tooltip">
+    <div className="funding-detail">
       {projects.length === 0 ? (
         <span className="funding-detail__empty">No projects on this source.</span>
       ) : (

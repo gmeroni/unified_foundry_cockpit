@@ -244,9 +244,9 @@ html[data-theme='dark'] body::after {
   border-color: color-mix(in srgb, var(--c-accent) 32%, transparent);
 }
 .chip--pipeline {
-  color: var(--c-warn);
-  background: var(--c-warn-weak);
-  border-color: color-mix(in srgb, var(--c-warn) 32%, transparent);
+  color: var(--c-pipeline);
+  background: var(--c-pipeline-weak);
+  border-color: color-mix(in srgb, var(--c-pipeline) 32%, transparent);
 }
 .chip--descoped {
   color: var(--c-neutral);

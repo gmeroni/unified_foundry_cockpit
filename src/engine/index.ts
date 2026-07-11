@@ -16,6 +16,9 @@ export {
   nextMonth,
   prevMonth,
   orderedQuarters,
+  fiscalYearOf,
+  fiscalYearLabel,
+  orderedFiscalYears,
 } from './time';
 
 export {

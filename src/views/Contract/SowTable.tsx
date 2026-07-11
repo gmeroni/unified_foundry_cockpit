@@ -8,13 +8,22 @@
 // override". A small local controlled <input type="number"> is used instead
 // so clearing actually reaches updateSow(code, { overrideValue: null }).
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { DataGrid, type DataGridColumn } from '../../components/DataGrid';
-import { type SowEffective } from '../../engine/index';
+import {
+  fiscalYearLabel,
+  fiscalYearOf,
+  orderedFiscalYears,
+  orderedQuarters,
+  type SowEffective,
+} from '../../engine/index';
 import { formatMoney } from '../../lib/format';
-import { MoneyInput } from '../../components/ui';
+import { MoneyInput, Select } from '../../components/ui';
 import { useCost, useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
+import './SowTable.css';
+
+const FY_ALL = 'all';
 
 interface OverrideInputProps {
   code: string;
@@ -87,12 +96,53 @@ export function SowTable() {
     [orphanWos],
   );
 
+  // Fiscal-Year filter: FY == calendar year, derived from the estimate horizon.
+  const fiscalYears = useMemo(
+    () => orderedFiscalYears(orderedQuarters(data.estimateMonths)),
+    [data.estimateMonths],
+  );
+  const [fyFilter, setFyFilter] = useState<string>(FY_ALL);
+  const selectedFy = fyFilter === FY_ALL ? null : Number(fyFilter);
+
+  const fyOptions = useMemo(
+    () => [
+      { value: FY_ALL, label: 'All' },
+      ...fiscalYears.map((fy) => ({ value: String(fy), label: fiscalYearLabel(fy) })),
+    ],
+    [fiscalYears],
+  );
+
+  // Per-WO membership + Σ value for the selected FY, read straight off
+  // cost.sowByQuarter so it stays correct even for orphan/edge quarters.
+  const fyMembership = useMemo(() => {
+    if (selectedFy === null) return null;
+    const inFy = new Set<string>();
+    const sumByCode = new Map<string, number>();
+    for (const [code, byQuarter] of cost.sowByQuarter) {
+      let sum = 0;
+      let nonZero = false;
+      for (const [q, amount] of byQuarter) {
+        if (fiscalYearOf(q) !== selectedFy) continue;
+        sum += amount;
+        if (amount !== 0) nonZero = true;
+      }
+      sumByCode.set(code, sum);
+      if (nonZero) inFy.add(code);
+    }
+    return { inFy, sumByCode };
+  }, [selectedFy, cost.sowByQuarter]);
+
+  const visibleRows = useMemo(
+    () => (fyMembership === null ? orderedRows : orderedRows.filter((r) => fyMembership.inFy.has(r.code))),
+    [orderedRows, fyMembership],
+  );
+
   const columns: DataGridColumn<SowEffective>[] = [
     {
       key: 'code',
       header: 'WO',
       sticky: true,
-      width: '110px',
+      width: '96px',
       render: (row) => {
         const label = sowLabelByCode.get(row.code);
         return (
@@ -107,21 +157,33 @@ export function SowTable() {
       key: 'count',
       header: '# Projects',
       align: 'right',
-      width: '100px',
+      width: '76px',
       render: (row) => projectCountByCode.get(row.code) ?? 0,
     },
     {
       key: 'computed',
       header: 'Computed',
       align: 'right',
-      width: '120px',
-      render: (row) => formatMoney(row.computed),
+      width: '110px',
+      render: (row) => {
+        const fySum = fyMembership?.sumByCode.get(row.code) ?? 0;
+        return (
+          <span className="sow-computed-cell">
+            <span className="sow-computed-cell__value">{formatMoney(row.computed)}</span>
+            {selectedFy !== null && (
+              <span className="sow-computed-cell__fy num">
+                {fiscalYearLabel(selectedFy)}: {formatMoney(fySum)}
+              </span>
+            )}
+          </span>
+        );
+      },
     },
     {
       key: 'override',
       header: 'Override (€)',
       align: 'right',
-      width: '130px',
+      width: '116px',
       render: (row) => (
         <OverrideInput
           code={row.code}
@@ -135,7 +197,7 @@ export function SowTable() {
       key: 'effective',
       header: 'Effective',
       align: 'right',
-      width: '130px',
+      width: '116px',
       render: (row) => {
         const overridden = row.override !== null && row.override !== row.computed;
         return (
@@ -149,12 +211,26 @@ export function SowTable() {
 
   return (
     <div className="sow-table glass">
-      <h2 className="sow-table__title">Work Orders</h2>
+      <div className="sow-table__head">
+        <h2 className="sow-table__title">Work Orders</h2>
+        <div className="sow-fy-filter">
+          <span className="sow-fy-filter__label">FY</span>
+          <Select
+            size="sm"
+            value={fyFilter}
+            onChange={setFyFilter}
+            options={fyOptions}
+            ariaLabel="Filter Work Orders by fiscal year"
+          />
+        </div>
+      </div>
       <DataGrid<SowEffective>
         columns={columns}
-        rows={orderedRows}
+        rows={visibleRows}
         rowKey={(row) => row.code}
         caption="Per-WO contract value: computed from contracted project cost, override wins when set."
+        emptyTitle="No Work Orders in this fiscal year"
+        emptyHint="Pick a different FY, or All, to see the full list."
       />
       {orphanWos.length > 0 && (
         <p className="sow-orphan-note">

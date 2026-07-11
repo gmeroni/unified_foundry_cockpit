@@ -42,6 +42,10 @@
   --c-warn: #9A5B00;
   --c-warn-weak: #FBEBD2;
 
+  /* ---- Pipeline: prospective/uncontracted (cool cyan; NOT the warn amber) ---- */
+  --c-pipeline: #0E7490;
+  --c-pipeline-weak: #D6F3F9;
+
   /* ---- Rate-card tiers ---- */
   --c-baseline: #3949AB;
   --c-flex: #6D6F85;
@@ -129,6 +133,9 @@
   --c-neutral-weak: #262838;
   --c-warn: #E0A542;
   --c-warn-weak: #3A2E14;
+
+  --c-pipeline: #38BDF8;
+  --c-pipeline-weak: #0B3A47;
 
   --c-baseline: #7B8AE8;
   --c-flex: #9A9CB2;
