@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { computeCost } from '../engine/index';
+import { computeCost, quarterKeyOf, quarterMonths } from '../engine/index';
 import { useStore } from './store';
 
 const s = () => useStore.getState();
@@ -215,6 +215,68 @@ describe('updateProject', () => {
 
     // Gateway is the only WO05 project; descoped => excluded from cost entirely.
     expect(computeCost(s().data).sowComputed.get('WO05') ?? 0).toBe(0);
+  });
+});
+
+describe('duplicateProject', () => {
+  it('copies roles + shifted FTE into the target quarter, split off + pipeline', () => {
+    const src = s().data.projects.find((p) =>
+      s().data.estimateRows.some((r) => r.projectId === p.id),
+    )!;
+    const srcMonths = [...src.estimateMonths].sort();
+    const srcRows = s().data.estimateRows.filter((r) => r.projectId === src.id);
+    const srcRowIds = new Set(srcRows.map((r) => r.id));
+    const srcCells = s().data.estimates.filter((e) => srcRowIds.has(e.rowId));
+
+    const target = 'Q1.28';
+    const copy = s().duplicateProject(src.id, target)!;
+    expect(copy).toBeTruthy();
+
+    // Defaults: renamed, split off, every quarter pipeline, active, no credit.
+    expect(copy.name).toBe(`${src.name} (copy)`);
+    expect(copy.fundingSplit).toBeNull();
+    expect(copy.woByQuarter).toEqual({});
+    expect(copy.descoped).toBe(false);
+    expect(copy.creditWo).toBeNull();
+
+    // Horizon shifted so the source's first quarter aligns to the target.
+    const idx = (mk: string) => {
+      const [y, m] = mk.split('-').map(Number);
+      return y * 12 + (m - 1);
+    };
+    const fromIdx = (i: number) => `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+    const shift = idx(quarterMonths(target)[0]) - idx(quarterMonths(quarterKeyOf(srcMonths[0]))[0]);
+    expect(copy.estimateMonths).toEqual(srcMonths.map((mk) => fromIdx(idx(mk) + shift)));
+
+    // Rows copied with fresh ids + same roles.
+    const copyRows = s().data.estimateRows.filter((r) => r.projectId === copy.id);
+    expect(copyRows).toHaveLength(srcRows.length);
+    expect(copyRows.map((r) => r.roleLabel).sort()).toEqual(srcRows.map((r) => r.roleLabel).sort());
+    expect(copyRows.every((r) => !srcRowIds.has(r.id))).toBe(true);
+
+    // Cells copied + shifted; identical total FTE, all within the new horizon.
+    const copyRowIds = new Set(copyRows.map((r) => r.id));
+    const copyCells = s().data.estimates.filter((e) => copyRowIds.has(e.rowId));
+    expect(copyCells).toHaveLength(srcCells.length);
+    const sumFte = (cells: ReadonlyArray<{ fte: number }>) => cells.reduce((a, c) => a + c.fte, 0);
+    expect(sumFte(copyCells)).toBeCloseTo(sumFte(srcCells), 10);
+    const horizon = new Set(copy.estimateMonths);
+    expect(copyCells.every((c) => horizon.has(c.monthKey))).toBe(true);
+  });
+
+  it('leaves the source untouched and appends the copy newest (highest order)', () => {
+    const src = s().data.projects[0];
+    const beforeCount = s().data.projects.length;
+    const maxOrder = Math.max(...s().data.projects.map((p) => p.order));
+
+    const copy = s().duplicateProject(src.id, 'Q1.28')!;
+
+    expect(s().data.projects).toHaveLength(beforeCount + 1);
+    expect(copy.order).toBeGreaterThan(maxOrder);
+    // Source unchanged.
+    const srcAfter = s().data.projects.find((p) => p.id === src.id)!;
+    expect(srcAfter.estimateMonths).toEqual(src.estimateMonths);
+    expect(srcAfter.woByQuarter).toEqual(src.woByQuarter);
   });
 });
 

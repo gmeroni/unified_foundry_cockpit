@@ -1,14 +1,16 @@
 // FundingSplitBreakdown — a compact read-out shown ONLY when a project carries
-// an advanced dual-funding split. It shows how the project's Actual cost divides
+// an advanced dual-funding split. It shows how the project's Estimate divides
 // across its two budget sources (primary = 100−pct%, secondary = pct%) as one
-// stacked proportion bar plus a one-line legend per source (chip · % · €).
-// Read-only; derived from useCost().
+// stacked proportion bar plus a one-line legend per source (chip · % · €). The
+// Estimate has no native per-quarter breakdown, so its per-quarter figures are
+// prorated by Actual's quarter share (see estimateSplit.ts). Read-only.
 
 import { useMemo } from 'react';
 import type { FundingSource, Project } from '../../domain/types';
 import { orderedQuarters } from '../../engine/index';
 import { formatMoney } from '../../lib/format';
 import { useCost } from '../../state/hooks';
+import { proratedEstimateByQuarter } from './estimateSplit';
 
 const FUND_MOD: Record<FundingSource, string> = {
   'EOS Core': 'core',
@@ -32,9 +34,12 @@ export function FundingSplitBreakdown({ project }: { project: Project }) {
 
   if (!split) return null;
 
-  const byQuarter = cost.projectCostByQuarter.get(project.id);
-  const quarterCost = (q: string): number => byQuarter?.get(q) ?? 0;
-  const grandTotal = quarters.reduce((sum, q) => sum + quarterCost(q), 0);
+  const hasEstimate = project.clientEstimate != null;
+  const actual = cost.projectCost.get(project.id) ?? 0;
+  const actualByQuarter = cost.projectCostByQuarter.get(project.id);
+  const estByQuarter = proratedEstimateByQuarter(project.clientEstimate, quarters, actualByQuarter, actual);
+  const quarterEstimate = (q: string): number => estByQuarter.get(q) ?? 0;
+  const grandTotal = project.clientEstimate ?? 0;
 
   const secShare = split.secondaryPct / 100;
   const rows = [
@@ -79,14 +84,16 @@ export function FundingSplitBreakdown({ project }: { project: Project }) {
                 {r.source}
               </span>
               <span className="fund-split__src-pct num">{pctLabel(r.pct)}</span>
-              <span className="fund-split__src-total num">{formatMoney(r.amount)}</span>
+              <span className="fund-split__src-total num">{hasEstimate ? formatMoney(r.amount) : '—'}</span>
             </div>
             {showQuarters && (
               <div className="fund-split__src-quarters">
                 {quarters.map((q) => (
                   <span className="fund-split__src-q" key={q}>
                     <span className="fund-split__src-qk">{q}</span>
-                    <span className="num">{formatMoney(quarterCost(q) * r.share)}</span>
+                    <span className="num">
+                      {hasEstimate ? formatMoney(quarterEstimate(q) * r.share) : '—'}
+                    </span>
                   </span>
                 ))}
               </div>

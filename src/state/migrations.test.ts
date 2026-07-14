@@ -20,9 +20,9 @@ describe('migrate', () => {
     expect(typeof result.data!.meta.updatedAt).toBe('string');
   });
 
-  it('rejects a future schemaVersion (7)', () => {
+  it('rejects a future schemaVersion (8)', () => {
     const raw = rawSeed();
-    raw.schemaVersion = 7;
+    raw.schemaVersion = 8;
 
     const result = migrate(raw);
 
@@ -71,7 +71,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(6);
+    expect(result.data!.schemaVersion).toBe(7);
     expect(result.data!.estimateMonths).toEqual(result.data!.period.months);
 
     const projects = result.data!.projects;
@@ -114,7 +114,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(6);
+    expect(result.data!.schemaVersion).toBe(7);
     for (const p of result.data!.projects) {
       // Backfilled from the global horizon at migration time.
       expect(p.estimateMonths).toEqual(result.data!.estimateMonths);
@@ -134,7 +134,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(6);
+    expect(result.data!.schemaVersion).toBe(7);
     const projects = result.data!.projects;
     expect(projects.every((p) => typeof p.createdAt === 'string')).toBe(true);
     // Higher order => later createdAt, so newest-first ordering is preserved.
@@ -144,6 +144,22 @@ describe('migrate', () => {
         Date.parse(byOrder[i - 1].createdAt),
       );
     }
+  });
+
+  it('migrates a v6 object (no creditWo) to v7, backfilling creditWo=null', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 6;
+    raw.projects = (raw.projects as Array<Record<string, unknown>>).map((p) => {
+      const legacy = { ...p };
+      delete legacy.creditWo;
+      return legacy;
+    });
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(7);
+    expect(result.data!.projects.every((p) => p.creditWo === null)).toBe(true);
   });
 
   it('rejects a missing schemaVersion', () => {

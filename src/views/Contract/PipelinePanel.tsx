@@ -16,7 +16,7 @@
 import { useMemo } from 'react';
 import { DataGrid, type DataGridColumn } from '../../components/DataGrid';
 import type { Project } from '../../domain/types';
-import { orderedQuarters } from '../../engine/index';
+import { orderedQuarters, resolveCreditWo } from '../../engine/index';
 import { formatMoney } from '../../lib/format';
 import { useCost, useData } from '../../state/hooks';
 import './PipelinePanel.css';
@@ -76,10 +76,15 @@ export function PipelinePanel() {
   }, [data.projects, cost.projectCostByQuarter]);
 
   // Descoped projects with a client Estimate — removed opportunity (net negatives).
+  // A descoped project whose credit is assigned to an EXISTING WO is excluded:
+  // its estimate credits that WO's contracted value, so it's no longer pipeline.
+  const knownWo = useMemo(() => new Set(data.sows.map((s) => s.code)), [data.sows]);
   const descopedRows = useMemo<DescopedRow[]>(
     () =>
       data.projects
-        .filter((p) => p.descoped && (p.clientEstimate ?? 0) > 0)
+        .filter(
+          (p) => p.descoped && (p.clientEstimate ?? 0) > 0 && !resolveCreditWo(p, knownWo),
+        )
         .sort((a, b) => a.order - b.order)
         .map((project) => ({
           kind: 'descoped' as const,
@@ -87,7 +92,7 @@ export function PipelinePanel() {
           quarters: orderedQuarters(project.estimateMonths),
           value: -(project.clientEstimate ?? 0),
         })),
-    [data.projects],
+    [data.projects, knownWo],
   );
 
   const rows = useMemo<PipelineRow[]>(() => [...activeRows, ...descopedRows], [activeRows, descopedRows]);

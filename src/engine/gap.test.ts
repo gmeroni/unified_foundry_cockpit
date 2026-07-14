@@ -12,7 +12,7 @@ function baseState(partial: Partial<AppState>): AppState {
     resources: [{ id: 'r1', name: 'r1', area: 'Execution', skillProfileId: 'A', order: 0 }],
     allocations: [],
     projects: [
-      { id: 'p1', name: 'p1', order: 0, createdAt: '2026-01-01T00:00:00.000Z', fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null },
+      { id: 'p1', name: 'p1', order: 0, createdAt: '2026-01-01T00:00:00.000Z', fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null, creditWo: null },
     ],
     estimateRows: [{ id: 'row1', projectId: 'p1', roleLabel: 'x', skillProfileId: 'A', order: 0, rateOverride: null }],
     estimates: [],

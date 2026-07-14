@@ -13,6 +13,7 @@ export {
   currentQuarterKey,
   defaultQuarter,
   quarterMonths,
+  monthShiftToQuarter,
   nextMonth,
   prevMonth,
   orderedQuarters,
@@ -42,6 +43,7 @@ export {
 export {
   cellMD,
   computeCost,
+  resolveCreditWo,
   type CostBreakdown,
   type ProjectTier,
   type QuarterCost,

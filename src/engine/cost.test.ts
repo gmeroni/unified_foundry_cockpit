@@ -48,6 +48,7 @@ function proj(id: string, wo: string | null, order = 0): Project {
     woByQuarter: wo ? { 'Q3.26': wo } : {},
     descoped: false,
     clientEstimate: null,
+    creditWo: null,
   };
 }
 
@@ -268,5 +269,73 @@ describe('computeCost — descoped client Estimate attributed per quarter', () =
     expect(r.descopedEstimateTotal).toBe(30000);
     expect(r.descopedEstimateByQuarter.get('Q3.26')).toBeCloseTo(20000, 6);
     expect(r.descopedEstimateByQuarter.get('Q4.26')).toBeCloseTo(10000, 6);
+  });
+});
+
+describe('computeCost — descoped credit against a WO', () => {
+  it('credits an existing WO (reduces its effective + contracted), out of pipeline', () => {
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        sows: [{ code: 'WO07', order: 0 }],
+        projects: [
+          { ...proj('p1', 'WO07', 0) }, // contracted: 20 MD simple flex = €1000
+          { ...proj('p2', 'WO06', 1), descoped: true, clientEstimate: 30000, creditWo: 'WO07' },
+        ],
+        estimateRows: [rowAuto('r1', 'p1', 'A'), rowAuto('r2', 'p2', 'A')],
+        estimates: [
+          { rowId: 'r1', monthKey: '2026-07', fte: 1 },
+          { rowId: 'r2', monthKey: '2026-07', fte: 1 },
+        ],
+      }),
+    );
+    const wo07 = r.sowEffective.find((s) => s.code === 'WO07');
+    expect(wo07?.computed).toBeCloseTo(1000, 6);
+    expect(wo07?.credit).toBeCloseTo(30000, 6);
+    expect(wo07?.effective).toBeCloseTo(-29000, 6); // 1000 − 30000
+    expect(r.contractedValue).toBeCloseTo(-29000, 6);
+    // Credit is NOT a pipeline reduction.
+    expect(r.descopedEstimateTotal).toBe(0);
+    expect(r.descopedEstimateByQuarter.get('Q3.26')).toBe(0);
+    // Credit lands in the WO's billing quarter (Q3).
+    const q3 = r.quarters.find((q) => q.quarterKey === 'Q3.26');
+    expect(q3?.contractedValue).toBeCloseTo(-29000, 6); // 1000 billed − 30000 credit
+  });
+
+  it('a pure-credit WO (no billing) falls back to the descoped project’s own quarter', () => {
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        sows: [{ code: 'WO07', order: 0 }],
+        projects: [
+          { ...proj('p1', 'WO06', 0), descoped: true, clientEstimate: 30000, creditWo: 'WO07' },
+        ],
+        estimateRows: [rowAuto('r1', 'p1', 'A')],
+        estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
+      }),
+    );
+    const wo07 = r.sowEffective.find((s) => s.code === 'WO07');
+    expect(wo07?.computed).toBe(0);
+    expect(wo07?.effective).toBeCloseTo(-30000, 6);
+    expect(r.contractedValue).toBeCloseTo(-30000, 6);
+    expect(r.descopedEstimateTotal).toBe(0);
+    expect(r.quarters.find((q) => q.quarterKey === 'Q3.26')?.contractedValue).toBeCloseTo(-30000, 6);
+  });
+
+  it('an unknown creditWo falls back to a pipeline reduction (unchanged behaviour)', () => {
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        sows: [{ code: 'WO06', order: 0 }],
+        projects: [
+          { ...proj('p1', 'WO06', 0), descoped: true, clientEstimate: 30000, creditWo: 'WOZZ' },
+        ],
+        estimateRows: [rowAuto('r1', 'p1', 'A')],
+        estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
+      }),
+    );
+    expect(r.descopedEstimateTotal).toBe(30000);
+    expect(r.descopedEstimateByQuarter.get('Q3.26')).toBeCloseTo(30000, 6);
+    expect(r.sowEffective.find((s) => s.code === 'WO06')?.credit).toBe(0);
   });
 });

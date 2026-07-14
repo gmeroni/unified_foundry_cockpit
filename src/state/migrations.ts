@@ -7,7 +7,7 @@ import { APP_NAME } from '../domain/period';
 import { orderedQuarters } from '../engine/index';
 import { isRecord, validateAppState } from './validation';
 
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 export interface MigrateResult {
   ok: boolean;
@@ -178,6 +178,26 @@ function migrateV5toV6(s: RawState): RawState {
 }
 
 /**
+ * v6 -> v7: add a per-project `creditWo` (descoped-only). Backfilled to null —
+ * pre-v7 descoped estimates always reduced pipeline, which null preserves.
+ * Idempotent: a project already carrying `creditWo` is left untouched.
+ */
+function migrateV6toV7(s: RawState): RawState {
+  const next: RawState = { ...s };
+  if (Array.isArray(next.projects)) {
+    next.projects = next.projects.map((p: unknown) => {
+      if (!isRecord(p)) return p;
+      const project: Record<string, unknown> = { ...p };
+      if (project.creditWo === undefined) {
+        project.creditWo = null;
+      }
+      return project;
+    });
+  }
+  return next;
+}
+
+/**
  * Ordered, idempotent migration chain. Each step upgrades a state object toward
  * the current schema version and is safe to re-run on already-current data.
  */
@@ -187,6 +207,7 @@ const MIGRATIONS: ReadonlyArray<(s: RawState) => RawState> = [
   migrateV3toV4,
   migrateV4toV5,
   migrateV5toV6,
+  migrateV6toV7,
 ];
 
 export function migrate(raw: unknown): MigrateResult {

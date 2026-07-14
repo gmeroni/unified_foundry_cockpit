@@ -22,17 +22,39 @@
 // counts in projectMD for display. Each cell's cost is attributed to its WO
 // (woByQuarter[q]) when contracted, else to pipelineByQuarter — the WO only
 // decides ATTRIBUTION, never the rate.
+//
+// A descoped project's clientEstimate is a NEGATIVE adjustment. By default it
+// reduces NET pipeline (removed opportunity). If the project sets `creditWo` to
+// an existing WO, that estimate is instead a CREDIT against the WO: it lowers
+// the WO's effective/contracted value (attributed to the WO's billing quarter)
+// and drops out of pipeline. Total portfolio is unchanged either way.
 
-import type { AppState, BusinessDayOverride, ID, MonthKey } from '../domain/types';
+import type { AppState, BusinessDayOverride, ID, MonthKey, Project } from '../domain/types';
 import { businessDaysInMonth, orderedQuarters, quarterKeyOf } from './time';
 
 export type ProjectTier = 'baseline' | 'flex';
+
+/**
+ * The WO a project's descoped estimate is CREDITED against, or null. It's a
+ * credit only when `creditWo` names a WO that exists in `knownWoCodes`;
+ * otherwise the estimate stays a pipeline reduction. The single source of truth
+ * for this rule — shared by the cost engine, the Pipeline panel, and the Demand
+ * filter so they never disagree. Callers apply the descoped / positive-estimate
+ * guards themselves.
+ */
+export function resolveCreditWo(
+  project: Pick<Project, 'creditWo'>,
+  knownWoCodes: ReadonlySet<string>,
+): string | null {
+  return project.creditWo && knownWoCodes.has(project.creditWo) ? project.creditWo : null;
+}
 
 export interface SowEffective {
   code: string;
   computed: number;
   override: number | null;
-  effective: number; // override ?? computed
+  credit: number; // Σ descoped clientEstimate credited against this WO (reduces effective)
+  effective: number; // (override ?? computed) − credit
 }
 
 /** Per-calendar-quarter contract rollup. */
@@ -273,46 +295,87 @@ export function computeCost(state: AppState): CostBreakdown {
     });
   }
 
+  let pipelineValue = 0;
+  for (const v of pipelineByQuarter.values()) pipelineValue += v;
+
+  // Descoped client Estimate handling. Per descoped project with a positive
+  // clientEstimate, one of two paths:
+  //   - `creditWo` set to an EXISTING WO => a CREDIT against that WO: it reduces
+  //     the WO's effective value (and the contracted total), attributed to the
+  //     WO's billing quarter(s). It is NOT a pipeline reduction and does not
+  //     appear in descopedEstimateByQuarter.
+  //   - otherwise => removed opportunity: reduces NET pipeline, spread across
+  //     the quarters the project had effort in (fallbacks below).
+  const knownWo = new Set(state.sows.map((s) => s.code));
+  const descopedEstimateByQuarter = new Map<string, number>(quarterKeys.map((q) => [q, 0]));
+  let descopedEstimateTotal = 0;
+  const sowCreditByCode = new Map<string, number>();
+  const creditByQuarter = new Map<string, number>(quarterKeys.map((q) => [q, 0]));
+  const addDescoped = (q: string, amount: number) =>
+    descopedEstimateByQuarter.set(q, (descopedEstimateByQuarter.get(q) ?? 0) + amount);
+  const addCredit = (q: string, amount: number) =>
+    creditByQuarter.set(q, (creditByQuarter.get(q) ?? 0) + amount);
+
+  // The quarter(s) a descoped project's € spreads over, as [quarter, share]:
+  // its own effort quarters (by MD share); else its WO quarters; else its
+  // earliest estimate quarter; else the first quarter of the horizon.
+  const projectSpread = (p: (typeof state.projects)[number]): Array<[string, number]> => {
+    const mdByQ = descopedMDByProject.get(p.id);
+    const totalMD = mdByQ ? [...mdByQ.values()].reduce((a, b) => a + b, 0) : 0;
+    if (mdByQ && totalMD > 0) return [...mdByQ].map(([q, md]) => [q, md / totalMD]);
+    const woQuarters = Object.keys(p.woByQuarter).filter((q) => quarterKeys.includes(q));
+    const sortedMonths = [...p.estimateMonths].sort();
+    const targets =
+      woQuarters.length > 0
+        ? woQuarters
+        : sortedMonths.length > 0
+          ? [quarterKeyOf(sortedMonths[0])]
+          : quarterKeys.slice(0, 1);
+    const share = 1 / (targets.length || 1);
+    return targets.map((q) => [q, share]);
+  };
+
+  for (const p of state.projects) {
+    if (!p.descoped || p.clientEstimate == null || p.clientEstimate <= 0) continue;
+    const est = p.clientEstimate;
+    const creditWo = resolveCreditWo(p, knownWo);
+
+    if (creditWo) {
+      sowCreditByCode.set(creditWo, (sowCreditByCode.get(creditWo) ?? 0) + est);
+      // Attribute to the WO's billing quarters (by value share); if it isn't
+      // billing anywhere yet, fall back to the descoped project's own spread.
+      const byQ = sowByQuarter.get(creditWo);
+      const billing = byQ ? [...byQ].filter(([, v]) => v > 0) : [];
+      const billingTotal = billing.reduce((a, [, v]) => a + v, 0);
+      if (billingTotal > 0) {
+        for (const [q, v] of billing) addCredit(q, est * (v / billingTotal));
+      } else {
+        for (const [q, share] of projectSpread(p)) addCredit(q, est * share);
+      }
+      continue;
+    }
+
+    descopedEstimateTotal += est;
+    for (const [q, share] of projectSpread(p)) addDescoped(q, est * share);
+  }
+
+  // Apply WO credits to the per-quarter contracted figures (may go negative for
+  // a pure-credit WO — the UI clamps bars but shows the real signed number).
+  for (const qc of quarters) {
+    const credit = creditByQuarter.get(qc.quarterKey) ?? 0;
+    if (credit !== 0) qc.contractedValue -= credit;
+  }
+
+  // Per-WO effective value, now net of any credit; the contracted total sums it.
   const sowEffective: SowEffective[] = [];
   let contractedValue = 0;
   for (const sow of state.sows) {
     const computed = sowComputed.get(sow.code) ?? 0;
     const override = sow.overrideValue ?? null;
-    const effective = override ?? computed;
-    sowEffective.push({ code: sow.code, computed, override, effective });
+    const credit = sowCreditByCode.get(sow.code) ?? 0;
+    const effective = (override ?? computed) - credit;
+    sowEffective.push({ code: sow.code, computed, override, credit, effective });
     contractedValue += effective;
-  }
-
-  let pipelineValue = 0;
-  for (const v of pipelineByQuarter.values()) pipelineValue += v;
-
-  // Descoped client Estimate spread by quarter (by the descoped project's MD
-  // share; falls back to its WO quarters, then its earliest estimate quarter).
-  const descopedEstimateByQuarter = new Map<string, number>(quarterKeys.map((q) => [q, 0]));
-  let descopedEstimateTotal = 0;
-  const addDescoped = (q: string, amount: number) =>
-    descopedEstimateByQuarter.set(q, (descopedEstimateByQuarter.get(q) ?? 0) + amount);
-  for (const p of state.projects) {
-    if (!p.descoped || p.clientEstimate == null || p.clientEstimate <= 0) continue;
-    descopedEstimateTotal += p.clientEstimate;
-    const mdByQ = descopedMDByProject.get(p.id);
-    const totalMD = mdByQ ? [...mdByQ.values()].reduce((a, b) => a + b, 0) : 0;
-    if (mdByQ && totalMD > 0) {
-      for (const [q, md] of mdByQ) addDescoped(q, p.clientEstimate * (md / totalMD));
-    } else {
-      // No priced cells: attribute to the project's WO quarters, else its
-      // earliest estimate quarter, else the first quarter of the horizon.
-      const woQuarters = Object.keys(p.woByQuarter).filter((q) => quarterKeys.includes(q));
-      const sortedMonths = [...p.estimateMonths].sort();
-      const targets =
-        woQuarters.length > 0
-          ? woQuarters
-          : sortedMonths.length > 0
-            ? [quarterKeyOf(sortedMonths[0])]
-            : quarterKeys.slice(0, 1);
-      const per = p.clientEstimate / (targets.length || 1);
-      for (const q of targets) addDescoped(q, per);
-    }
   }
 
   return {

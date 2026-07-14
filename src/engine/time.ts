@@ -104,6 +104,32 @@ export function quarterMonths(quarterKey: string): MonthKey[] {
   return [0, 1, 2].map((offset) => `${year}-${String(startMonth + offset).padStart(2, '0')}`);
 }
 
+/** Absolute month index for 'YYYY-MM' math (year*12 + month-1); inverse below. */
+function monthIndex(mk: MonthKey): number {
+  const [year, mm] = mk.split('-').map(Number);
+  return year * 12 + (mm - 1);
+}
+function monthFromIndex(i: number): MonthKey {
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+}
+
+/**
+ * A function that shifts any month by the offset which aligns `sourceMonths`'
+ * FIRST calendar quarter onto `targetQuarterKey`, preserving each month's
+ * intra-quarter position and the overall span. Used to duplicate a project's
+ * horizon (and its estimate cells) into another quarter. Empty source => the
+ * shift anchors on the target itself (identity offset).
+ */
+export function monthShiftToQuarter(
+  sourceMonths: MonthKey[],
+  targetQuarterKey: string,
+): (mk: MonthKey) => MonthKey {
+  const sorted = [...sourceMonths].sort();
+  const anchorQuarter = sorted.length > 0 ? quarterKeyOf(sorted[0]) : targetQuarterKey;
+  const shift = monthIndex(quarterMonths(targetQuarterKey)[0]) - monthIndex(quarterMonths(anchorQuarter)[0]);
+  return (mk) => monthFromIndex(monthIndex(mk) + shift);
+}
+
 /** Next calendar month, e.g. '2026-09' => '2026-10', '2026-12' => '2027-01'. */
 export function nextMonth(month: MonthKey): MonthKey {
   const [year, mm] = month.split('-').map(Number);

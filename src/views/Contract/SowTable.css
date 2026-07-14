@@ -91,6 +91,13 @@
   color: var(--c-text-faint);
 }
 
+.sow-effective-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
 .sow-effective {
   font-weight: 700;
   color: var(--c-text);
@@ -98,6 +105,12 @@
 
 .sow-effective--overridden {
   color: var(--c-accent);
+}
+
+.sow-effective-cell__credit {
+  font-size: var(--fs-xs);
+  color: var(--c-deficit);
+  white-space: nowrap;
 }
 
 /* Data-integrity flag: money computed against a WO code no longer (or never)

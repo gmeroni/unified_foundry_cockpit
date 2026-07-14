@@ -3,13 +3,14 @@
 // ProjectEstimateGrid, DemandRollup, demand.css.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { estimatedQuartersByProject } from '../../engine/index';
+import { estimatedQuartersByProject, resolveCreditWo } from '../../engine/index';
 import { useData } from '../../state/hooks';
 import { useSelectedQuarter } from '../../state/quarter';
 import { useStore } from '../../state/store';
 import { Button, EmptyState, Select } from '../../components/ui';
 import { ProjectCard } from './ProjectCard';
 import { DemandSummaryDrawer } from './DemandSummaryDrawer';
+import { CombinedTeamModal } from './CombinedTeamModal';
 import './demand.css';
 
 const FILTER_ALL = 'all';
@@ -36,6 +37,20 @@ export function Demand() {
   // The just-added project to scroll into view + focus (cleared once handled).
   const [pendingScrollId, setPendingScrollId] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>(FILTER_ALL);
+  // On-the-fly team merge: projects hand-picked (via each collapsed card's "+")
+  // to preview a combined team composition. Nothing is persisted.
+  const [mergeIds, setMergeIds] = useState<Set<string>>(new Set());
+  const [mergeOpen, setMergeOpen] = useState(false);
+
+  const toggleMerge = useCallback((id: string) => {
+    setMergeIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+  const clearMerge = useCallback(() => setMergeIds(new Set()), []);
 
   const toggleCollapsed = useCallback((id: string) => {
     setCollapsedIds((prev) => {
@@ -88,6 +103,11 @@ export function Demand() {
     [estimatedByProject, selectedQuarter],
   );
 
+  // Known WO codes — used to tell a "credited to a WO" descoped project (its
+  // estimate lands on that WO's contracted value) from an uncredited one (still
+  // a net-pipeline reduction, so it belongs under the Pipeline filter).
+  const knownWo = useMemo(() => new Set(data.sows.map((s) => s.code)), [data.sows]);
+
   const visibleProjects = useMemo(() => {
     // Newest first: sort by creation date desc, breaking ties on order desc.
     const byNewest = (a: (typeof data.projects)[number], b: typeof a) =>
@@ -97,7 +117,12 @@ export function Demand() {
         if (!inSelectedQuarter(p.id)) return false; // quarter scope (all filters)
         if (filter === FILTER_ALL) return true;
         if (filter === 'descoped') return p.descoped;
-        if (p.descoped) return false; // contracted / pipeline / WO views exclude descoped
+        if (p.descoped) {
+          // A descoped project not yet credited to a WO still reduces net
+          // pipeline (removed opportunity), so it shows under Pipeline; credited
+          // ones (their € lands on a WO) and the Contracted / WO views exclude it.
+          return filter === 'pipeline' && !resolveCreditWo(p, knownWo) && (p.clientEstimate ?? 0) > 0;
+        }
         if (filter === 'contracted') return Object.keys(p.woByQuarter).length > 0;
         if (filter === 'pipeline') {
           const qs = estimatedByProject.get(p.id);
@@ -109,7 +134,34 @@ export function Demand() {
         return true;
       })
       .sort(byNewest);
-  }, [data.projects, estimatedByProject, inSelectedQuarter, filter]);
+  }, [data.projects, estimatedByProject, inSelectedQuarter, filter, knownWo]);
+
+  // Keep the merge selection scoped to what's currently on screen: drop any
+  // picked project that the active filter / quarter now hides (or that was
+  // removed). Prevents an invisible, un-deselectable selection.
+  useEffect(() => {
+    setMergeIds((prev) => {
+      if (prev.size === 0) return prev;
+      const visibleIds = new Set(visibleProjects.map((p) => p.id));
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (visibleIds.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [visibleProjects]);
+
+  // Stable array for the modal / demand hook (identity changes only on toggle).
+  const mergeIdList = useMemo(() => [...mergeIds], [mergeIds]);
+  const canCombine = mergeIdList.length >= 2;
+
+  // If the picked set drops below 2 while the popup is open (cleared, filtered
+  // away), close it — there's nothing left to merge.
+  useEffect(() => {
+    if (mergeOpen && !canCombine) setMergeOpen(false);
+  }, [mergeOpen, canCombine]);
 
   // How many projects the quarter scope hides (for the header note).
   const hiddenByQuarter = useMemo(
@@ -247,12 +299,35 @@ export function Demand() {
               project={project}
               collapsed={collapsedIds.has(project.id)}
               onToggleCollapsed={() => toggleCollapsed(project.id)}
+              mergeSelected={mergeIds.has(project.id)}
+              onToggleMerge={() => toggleMerge(project.id)}
             />
           ))}
         </div>
       )}
 
       <DemandSummaryDrawer projectIds={rollupProjectIds} />
+
+      {mergeIds.size > 0 && (
+        <div className="merge-bar" role="region" aria-label="Combined team selection">
+          <span className="merge-bar__count num">{mergeIds.size} selected</span>
+          <span className="merge-bar__hint">
+            {canCombine ? 'Preview the merged team' : 'Pick at least one more project'}
+          </span>
+          <div className="merge-bar__actions">
+            <Button variant="subtle" size="sm" onClick={clearMerge}>
+              Clear
+            </Button>
+            <Button size="sm" disabled={!canCombine} onClick={() => setMergeOpen(true)}>
+              Combine team
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {mergeOpen && (
+        <CombinedTeamModal open onClose={() => setMergeOpen(false)} projectIds={mergeIdList} />
+      )}
     </div>
   );
 }

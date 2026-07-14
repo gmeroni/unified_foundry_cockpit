@@ -202,6 +202,20 @@ export function ProjectAttributeBar({ project }: ProjectAttributeBarProps) {
     [data.sows],
   );
 
+  // Credit-WO options (descoped projects only): the estimate becomes a credit
+  // against the chosen WO instead of a pipeline reduction. Empty = pipeline.
+  const creditWoOptions = useMemo(
+    () => [
+      { value: '', label: 'Pipeline', title: 'Descoped estimate reduces net pipeline (default)' },
+      ...data.sows.map((s) => ({
+        value: s.code,
+        label: s.code,
+        title: s.label ? `Credit against ${s.code} — ${s.label}` : `Credit against ${s.code}`,
+      })),
+    ],
+    [data.sows],
+  );
+
   // WO assignment spans exactly the quarters THIS project's horizon covers.
   const quarters = useMemo(() => orderedQuarters(project.estimateMonths), [project.estimateMonths]);
 
@@ -245,6 +259,28 @@ export function ProjectAttributeBar({ project }: ProjectAttributeBarProps) {
         onChange={(descoped) => updateProject(project.id, { descoped })}
         label="Descoped"
       />
+
+      {project.descoped && (
+        <div
+          className="attr-credit"
+          role="group"
+          aria-label="Where the descoped credit is accounted"
+        >
+          <span className="attr-credit__label">Credit to</span>
+          <div
+            className="attr-select"
+            style={toneStyle(project.creditWo ? CONTRACTED_TOKEN : PIPELINE_TOKEN)}
+          >
+            <Select
+              size="sm"
+              value={project.creditWo ?? ''}
+              onChange={(v) => updateProject(project.id, { creditWo: v || null })}
+              options={creditWoOptions}
+              ariaLabel="Credit descoped estimate against a Work Order"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

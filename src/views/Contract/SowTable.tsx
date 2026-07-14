@@ -197,12 +197,22 @@ export function SowTable() {
       key: 'effective',
       header: 'Effective',
       align: 'right',
-      width: '116px',
+      width: '128px',
       render: (row) => {
         const overridden = row.override !== null && row.override !== row.computed;
         return (
-          <span className={'sow-effective' + (overridden ? ' sow-effective--overridden' : '')}>
-            {formatMoney(row.effective)}
+          <span className="sow-effective-cell">
+            <span className={'sow-effective' + (overridden ? ' sow-effective--overridden' : '')}>
+              {formatMoney(row.effective)}
+            </span>
+            {row.credit > 0 && (
+              <span
+                className="sow-effective-cell__credit num"
+                title="Credit applied from a descoped project's client Estimate"
+              >
+                incl. −{formatMoney(row.credit)} credit
+              </span>
+            )}
           </span>
         );
       },

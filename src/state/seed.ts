@@ -240,6 +240,7 @@ export function seedState(): AppState {
       woByQuarter: { ...p.woByQuarter },
       descoped: p.descoped,
       clientEstimate: null,
+      creditWo: null,
     };
     projects.push(project);
     p.rows.forEach(([roleLabel, monthly], rowOrder) => {

@@ -7,6 +7,7 @@ import type {
   Allocation,
   AppState,
   Area,
+  Estimate,
   EstimateRow,
   FundingSource,
   FundingSplit,
@@ -21,7 +22,7 @@ import type {
   WeekKey,
 } from '../domain/types';
 import { newId } from '../lib/ids';
-import { nextMonth, prevMonth, quarterKeyOf } from '../engine/time';
+import { monthShiftToQuarter, nextMonth, prevMonth, quarterKeyOf } from '../engine/time';
 import { seedState } from './seed';
 import { loadFromLocalStorage } from './persistence';
 
@@ -64,6 +65,7 @@ export interface CockpitStore {
       fundingSource?: FundingSource;
       descoped?: boolean;
       clientEstimate?: number | null;
+      creditWo?: string | null;
     },
   ) => void;
   /** Set (or clear, with null) a project's advanced dual-funding split. */
@@ -71,6 +73,13 @@ export interface CockpitStore {
   /** Contract/decontract a project for one quarter: set woByQuarter[q]=sow, or delete the key when null. */
   setProjectQuarterWO: (projectId: ID, quarterKey: string, sowCode: string | null) => void;
   removeProject: (id: ID) => void;
+  /**
+   * Duplicate a project into a target quarter: copies its roles + monthly FTE,
+   * shifting the whole horizon so its first quarter lands on `targetQuarterKey`.
+   * The copy has its funding split OFF and every quarter as pipeline (no WO).
+   * Returns the new project (or null if the source is missing/has no months).
+   */
+  duplicateProject: (id: ID, targetQuarterKey: string) => Project | null;
 
   // per-project estimate horizon (months shown in that project's grid)
   addProjectEstimateMonth: (projectId: ID) => MonthKey | null; // appends the project's next chronological month
@@ -234,6 +243,7 @@ export const useStore = create<CockpitStore>()((set, get) => ({
       woByQuarter: {},
       descoped: false,
       clientEstimate: null,
+      creditWo: null,
     };
     set((state) => {
       const projects = [...state.data.projects, project];
@@ -294,6 +304,69 @@ export const useStore = create<CockpitStore>()((set, get) => ({
         }),
       };
     }),
+
+  duplicateProject: (id, targetQuarterKey) => {
+    const state = get();
+    const source = state.data.projects.find((p) => p.id === id);
+    if (!source) return null;
+    const sortedMonths = [...source.estimateMonths].sort();
+    if (sortedMonths.length === 0) return null;
+
+    // Align the source's FIRST quarter onto the target quarter, preserving
+    // intra-quarter offsets and any multi-quarter span.
+    const shiftMonth = monthShiftToQuarter(sortedMonths, targetQuarterKey);
+
+    const newProject: Project = {
+      id: newId(),
+      name: `${source.name} (copy)`,
+      order: nextOrder(state.data.projects),
+      createdAt: new Date().toISOString(),
+      fundingSource: source.fundingSource,
+      fundingSplit: null, // split OFF by default
+      estimateMonths: sortedMonths.map(shiftMonth),
+      woByQuarter: {}, // every quarter pipeline (no WO) by default
+      descoped: false,
+      clientEstimate: source.clientEstimate,
+      creditWo: null,
+    };
+
+    // Copy rows (new ids) + their monthly FTE cells, shifted to the new horizon.
+    const rowIdMap = new Map<ID, ID>();
+    const newRows: EstimateRow[] = state.data.estimateRows
+      .filter((r) => r.projectId === source.id)
+      .map((r) => {
+        const nid = newId();
+        rowIdMap.set(r.id, nid);
+        return {
+          id: nid,
+          projectId: newProject.id,
+          roleLabel: r.roleLabel,
+          skillProfileId: r.skillProfileId,
+          order: r.order,
+          rateOverride: r.rateOverride,
+        };
+      });
+
+    const newEstimates: Estimate[] = [];
+    for (const e of state.data.estimates) {
+      const nid = rowIdMap.get(e.rowId);
+      if (!nid) continue;
+      newEstimates.push({ rowId: nid, monthKey: shiftMonth(e.monthKey), fte: e.fte });
+    }
+
+    set((s) => {
+      const projects = [...s.data.projects, newProject];
+      return {
+        data: touch(s.data, {
+          projects,
+          estimateRows: [...s.data.estimateRows, ...newRows],
+          estimates: [...s.data.estimates, ...newEstimates],
+          estimateMonths: unionEstimateMonths(projects, s.data.period),
+        }),
+      };
+    });
+    return newProject;
+  },
 
   // --- estimate rows -------------------------------------------------------
   addEstimateRow: (projectId, roleLabel, skillProfileId) => {

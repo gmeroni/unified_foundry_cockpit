@@ -79,6 +79,16 @@ export interface Project {
   /** True => excluded from BOTH demand AND cost entirely (was priced, removed from scope). */
   descoped: boolean;
   clientEstimate: number | null; // € value shared with the client (manual); computed cost is the "actual"
+  /**
+   * DESCOPED projects only: the WO code this project's `clientEstimate` is
+   * CREDITED against (money granted on another WO, to be applied to this one).
+   * When set to an existing WO, the credit REDUCES that WO's contracted value
+   * (attributed to the WO's billing quarter) instead of reducing pipeline — so
+   * the descoped estimate no longer appears as removed pipeline opportunity.
+   * null => default: the descoped estimate reduces net pipeline. Ignored for
+   * non-descoped projects.
+   */
+  creditWo: string | null;
 }
 
 /** A T4 role row (Project × Role). Carries a display label + the resolved skill. */
@@ -125,7 +135,7 @@ export interface BusinessDayOverride {
 }
 
 export interface AppState {
-  schemaVersion: number; // current = 5
+  schemaVersion: number; // current = 7
   period: Period; // capacity quarter (weeks + supply/demand/gap) — stays Q3
   /** Global estimate horizon: the union of every project's own `estimateMonths`
    * (floored to `period.months` when there are no projects). Chronological,

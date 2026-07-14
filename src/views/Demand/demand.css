@@ -256,8 +256,10 @@
   color: var(--c-accent);
 }
 
-/* Band the selected quarter so the Avg's scope reads at a glance. */
-.demand-rollup .dg__group--focus {
+/* Band the selected quarter so the Avg's scope reads at a glance. Applies both
+   in the page rollup and the combined-team popup. */
+.demand-rollup .dg__group--focus,
+.combined-team .dg__group--focus {
   background: var(--c-accent-weak);
   color: var(--c-accent);
   box-shadow: inset 0 -2px 0 var(--c-accent);
@@ -309,13 +311,216 @@
   padding: var(--sp-3) var(--sp-4);
 }
 
-/* Header laid out as a symmetric grid so Name | Value | Funding | Status line
-   up across every collapsed card (identical tracks on equal-width cards). */
+/* Header laid out as a symmetric grid so Name | Value | Funding | Status | +
+   line up across every collapsed card (identical tracks on equal-width cards).
+   The trailing `auto` track holds the merge (+) toggle. */
 .project-card--collapsed .project-card__header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1.8fr) 116px minmax(150px, 1fr) minmax(0, 2fr);
+  grid-template-columns: auto minmax(0, 1.8fr) 116px minmax(150px, 1fr) minmax(0, 2fr) auto;
   align-items: center;
   gap: var(--sp-3);
+}
+
+/* ---- Merge (+) toggle: pick collapsed cards into an on-the-fly team merge --- */
+
+/* `.card` sets `border` at equal specificity, so qualify with `.project-card`
+   to make the (soft, muted-accent) selected border actually win. */
+.project-card.project-card--merge-selected {
+  border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-border-strong));
+  background: color-mix(in srgb, var(--c-accent) 5%, var(--glass-bg));
+}
+
+.pc-merge {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+.pc-merge:hover {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+  transform: translateY(-1px);
+}
+
+.pc-merge:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.pc-merge[aria-pressed='true'] {
+  border-color: var(--c-accent);
+  background: var(--c-accent);
+  color: var(--c-accent-text);
+}
+
+.pc-merge__glyph {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ---- Floating "Combine team" action bar ----------------------------------- */
+
+.merge-bar {
+  position: fixed;
+  left: 50%;
+  bottom: var(--sp-5);
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--c-accent);
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--c-accent) 14%, var(--c-surface));
+  box-shadow: var(--sh-3, var(--sh-2));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.merge-bar__count {
+  font-weight: 700;
+  color: var(--c-accent);
+  white-space: nowrap;
+}
+
+.merge-bar__hint {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
+.merge-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* ---- Duplicate-project tile ----------------------------------------------- */
+
+.dup-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  max-width: 420px;
+}
+
+.dup-dialog__lead {
+  margin: 0;
+  color: var(--c-text);
+}
+
+.dup-dialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.dup-dialog__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.dup-dialog__preview {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.dup-dialog__note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--c-text-muted);
+}
+
+/* ---- Combined-team popup -------------------------------------------------- */
+
+/* Wider than the default modal so the skill × month grid fits without
+   horizontal scroll. (The opaque panel is handled globally by .ui-modal.glass.) */
+.ui-modal.combined-team-modal {
+  max-width: 960px;
+}
+
+.combined-team__title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.combined-team__count {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.combined-team {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.combined-team__summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.combined-team__projects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.combined-team__chip {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combined-team__avg {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.combined-team__avg-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.combined-team__avg-value {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--c-accent);
 }
 
 .pc-sum__name {
@@ -569,7 +774,24 @@
   font-weight: 600;
 }
 
-/* ---- Stat strip: Actual / Estimate / Variance / Effort --------------------- */
+/* Descoped-only "Credit to" WO picker: where the descoped estimate is
+   accounted — a WO credit (contracted) vs the default pipeline reduction. */
+.attr-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.attr-credit__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--c-text-faint);
+  white-space: nowrap;
+}
+
+/* ---- Stat strip: Estimate / Actual / Variance / Effort --------------------- */
 
 .stat-strip {
   display: flex;
@@ -594,7 +816,7 @@
   padding-left: var(--sp-4);
 }
 
-/* Widened when the Actual figure carries a per-quarter breakdown line. */
+/* Widened when the Estimate figure carries a per-quarter breakdown line. */
 .stat-strip__item--wide {
   min-width: 220px;
 }
@@ -639,7 +861,7 @@
   line-height: var(--lh-tight);
 }
 
-/* Actual € is the project's hero number. */
+/* Estimate € is the project's hero number. */
 .stat-strip__item--wide .stat-strip__value {
   font-size: var(--fs-2xl);
   letter-spacing: -0.01em;

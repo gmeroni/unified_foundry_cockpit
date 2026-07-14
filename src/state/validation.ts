@@ -126,6 +126,9 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
       if (p.clientEstimate !== null && !validateMoney(p.clientEstimate)) {
         errors.push(`projects[${i}].clientEstimate must be null or a finite number >= 0`);
       }
+      if (p.creditWo !== null && typeof p.creditWo !== 'string') {
+        errors.push(`projects[${i}].creditWo must be null or a string (WO code)`);
+      }
     });
   }
 

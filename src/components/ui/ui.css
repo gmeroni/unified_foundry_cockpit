@@ -165,6 +165,14 @@
   animation: ui-modal-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* A modal sits over busy content (cards, tables), so the panel is OPAQUE for
+   readability rather than the see-through glass fill — the glass border + shadow
+   still give it a lifted, frosted edge. Higher specificity than `.glass--strong`
+   so it wins regardless of stylesheet order. */
+.ui-modal.glass {
+  background: var(--c-surface);
+}
+
 @keyframes ui-backdrop-in {
   from {
     opacity: 0;

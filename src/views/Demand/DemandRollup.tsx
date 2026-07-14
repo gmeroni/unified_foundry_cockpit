@@ -5,7 +5,7 @@
 // on a sequential accent ramp relative to the busiest cell. A footer row sums
 // each month's column; the Total column sums each skill's row.
 
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo } from 'react';
 import type { SkillProfile } from '../../domain/types';
 import { monthLabel, orderedQuarters, quarterKeyOf, quarterMonths } from '../../engine/index';
 import { formatFte } from '../../lib/format';
@@ -17,6 +17,7 @@ import {
 } from '../../components/DataGrid';
 import { useData, useDemandBySkillMonth, useOrderedSkills } from '../../state/hooks';
 import { useSelectedQuarter } from '../../state/quarter';
+import { heatmapTintStyle } from './heatmapTint';
 
 export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string> }) {
   const data = useData();
@@ -40,18 +41,11 @@ export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string
   // Busiest single skill-month, for the colour scale.
   const maxCell = useMemo(() => demand.reduce((m, c) => (c.fte > m ? c.fte : m), 0), [demand]);
 
-  // Sequential accent tint by resource count (FTE), relative to the busiest cell.
-  const cellTint = (fte: number): CSSProperties | undefined => {
-    if (fte <= 0 || maxCell <= 0) return undefined;
-    const pct = Math.round((fte / maxCell) * 55);
-    return { background: `color-mix(in srgb, var(--c-accent) ${pct}%, transparent)` };
-  };
-
   const monthColumns: DataGridColumn<SkillProfile>[] = months.map((month) => ({
     key: month,
     header: monthLabel(month),
     align: 'right',
-    cellStyle: (skill) => cellTint(demandByKey.get(`${skill.id}|${month}`) ?? 0),
+    cellStyle: (skill) => heatmapTintStyle(demandByKey.get(`${skill.id}|${month}`) ?? 0, maxCell),
     render: (skill) => (
       <span className="num">{formatFte(demandByKey.get(`${skill.id}|${month}`) ?? 0)}</span>
     ),

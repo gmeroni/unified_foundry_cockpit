@@ -7,12 +7,14 @@ export interface ModalProps {
   title?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
+  /** Extra class on the panel, for per-modal overrides (width, opacity, …). */
+  className?: string;
 }
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ open, onClose, title, children, footer }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer, className }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -74,7 +76,7 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
     >
       <div
         ref={panelRef}
-        className="ui-modal glass glass--strong"
+        className={'ui-modal glass glass--strong' + (className ? ` ${className}` : '')}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title != null ? titleId : undefined}
