@@ -15,9 +15,8 @@
   flex-direction: column;
   gap: var(--sp-5);
   padding: var(--sp-5);
-  /* Shared column tracks for the collapsed-card row AND the list header above it,
-     so the labels line up over their fields: chevron | Project | Estimate |
-     Funding | By quarter | (+). */
+  /* Column tracks for the collapsed-card row: chevron | name | estimate |
+     funding | by-quarter | (+). */
   --pc-cols: auto minmax(0, 1.8fr) 116px minmax(150px, 1fr) minmax(0, 2fr) auto;
 }
 
@@ -385,13 +384,10 @@
   gap: var(--sp-3);
 }
 
-/* Creation date — a quiet caption in the accordion header (newest cards sit
-   at the top of the list). Pushed to the right, before Remove. */
-.project-card__created {
-  margin-left: auto;
-  font-size: var(--fs-xs);
-  color: var(--c-text-faint);
-  white-space: nowrap;
+/* Expanded: attributes sit inline with the name on one row; top-align so the
+   chevron + name line up with controls that stack (funding split / WO quarters). */
+.project-card:not(.project-card--collapsed) .project-card__header {
+  align-items: flex-start;
 }
 
 /* ---- Collapsed: a compact, read-only row --------------------------------- */
@@ -420,46 +416,6 @@
 .pc-sum__status {
   border-left: 1px solid var(--c-border);
   padding-left: var(--sp-3);
-}
-
-/* Column legend above the collapsed rows: same tracks as the card grid (via
-   --pc-cols) and the same content inset (card border + collapsed padding) so
-   each label sits over its field. Decorative — screen readers use per-card labels. */
-.demand__list-head {
-  display: grid;
-  grid-template-columns: var(--pc-cols);
-  align-items: end;
-  gap: var(--sp-3);
-  padding: 0 calc(var(--sp-4) + 1px) var(--sp-1);
-}
-
-/* The first/last tracks are `auto` (chevron / merge button on the cards). Match
-   those control widths so the empty header spacers keep the fr columns aligned. */
-.demand__list-head .dlh__spacer:first-child {
-  width: 28px;
-}
-.demand__list-head .dlh__spacer:last-child {
-  width: 30px;
-}
-
-.dlh__col {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--c-text-faint);
-  white-space: nowrap;
-}
-
-/* Mirror the card's group dividers on the header labels so they line up. */
-.dlh__col--value,
-.dlh__col--group {
-  border-left: 1px solid var(--c-border);
-  padding-left: var(--sp-3);
-}
-
-.dlh__col--value {
-  text-align: right;
 }
 
 /* ---- Merge (+) toggle: pick collapsed cards into an on-the-fly team merge --- */
@@ -691,8 +647,7 @@
 }
 
 /* Fall back to a wrapping row on narrow viewports so nothing gets crushed. The
-   grid legend + column dividers only make sense in the aligned grid layout, so
-   drop them here. */
+   column dividers only make sense in the aligned grid layout, so drop them here. */
 @media (max-width: 720px) {
   .project-card--collapsed .project-card__header {
     display: flex;
@@ -709,9 +664,6 @@
   .pc-sum__status {
     border-left: none;
     padding-left: 0;
-  }
-  .demand__list-head {
-    display: none;
   }
 }
 
@@ -767,17 +719,63 @@
 
 /* ---- Attribute bar -------------------------------------------------------- */
 
+/* Expanded header body: name + attribute blocks (Funding · Contracting ·
+   Status) inline on one row, each separated by a vertical divider like the
+   collapsed row. Blocks STRETCH to a common height so the dividers are uniform;
+   the name + actions stay top-aligned with the chevron. */
 .attr-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3);
+  align-items: stretch;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-3);
   flex: 1 1 auto;
   min-width: 0;
 }
 
+/* Vertical divider + inset before each attribute block (Funding / Contracting /
+   Status), mirroring the collapsed row's field separators. Content sits at the
+   top of the stretched block so it lines up with the title. */
+.attr-block {
+  border-left: 1px solid var(--c-border);
+  padding-left: var(--sp-3);
+  justify-content: flex-start;
+}
+
 .attr-bar__name {
-  flex: 1 1 200px;
+  align-self: flex-start;
+}
+
+/* Icon actions (created · duplicate · remove), top-right in the header. */
+.attr-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin-left: auto;
+}
+
+/* Informational icon (created date on hover) — reads as a quiet caption, not a
+   button. */
+.pc-icon-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--c-text-faint);
+  cursor: default;
+}
+
+/* Remove icon: reveal danger intent only on hover, like the old ghost button. */
+.pc-icon-danger:hover {
+  background: var(--c-deficit-weak);
+  color: var(--c-deficit);
+}
+
+.attr-bar__name {
+  flex: 0 1 auto;
   min-width: 140px;
   border: 1px solid transparent;
   border-radius: var(--r-input);
@@ -824,8 +822,8 @@
 }
 
 /* ---- Funding control (primary + optional split) ----------------------------
- * The primary source select, an opt-in "Split" toggle, and — when split — a
- * secondary source select plus a manual % the secondary takes of the cost. */
+ * The primary source select, a "Split" toggle, and — when split — the secondary
+ * source + its % all inline on one line. */
 .funding-control {
   display: inline-flex;
   align-items: center;
@@ -833,6 +831,7 @@
   flex-wrap: wrap;
 }
 
+/* Second funding source, inline after the toggle, set off by a dashed divider. */
 .funding-split {
   display: inline-flex;
   align-items: center;
@@ -858,11 +857,11 @@
 }
 
 .funding-split__input {
-  width: 4ch;
+  width: 5.5ch;
   border: 1px solid var(--c-border);
   border-radius: var(--r-input);
   background: var(--c-surface);
-  padding: 2px var(--sp-1);
+  padding: 2px var(--sp-2);
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
   font-weight: 700;
@@ -894,6 +893,7 @@
  * vs pipeline) is carried the same way as .attr-select: a colored left edge
  * driven by --chip-tone, set per quarter in ProjectAttributeBar.tsx. */
 
+/* One WO Select per spanned quarter, inline on one line. */
 .attr-quarters {
   display: inline-flex;
   align-items: center;
@@ -908,6 +908,14 @@
   border-left: 3px solid var(--chip-tone, var(--c-border-strong));
   border-radius: var(--r-sm);
   padding-left: var(--sp-1);
+}
+
+/* Status block: the Descoped toggle + (when descoped) the "Credit to" picker. */
+.attr-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
 }
 
 .attr-quarter__label {
@@ -1058,19 +1066,21 @@
 }
 
 /* ---- Funding split (only when a project has a dual-funding split) -----------
- * Compact: title + inline proportion bar on one row, then a tight per-source
- * table (% · per-quarter € · total €). No separate legend block. */
+ * Lives INSIDE the stat strip, beside Effort. Stacked: a "FUNDING SPLIT" label,
+ * a full-width proportion bar, then the two sources side by side (chip + €, with
+ * a per-quarter € breakdown below). A dashed vertical marker at the split ratio
+ * ties the bar boundary down through the sources. Grows to take the remaining
+ * width so both source tags stay on one line. */
+.stat-strip__item--split {
+  flex: 1 1 360px;
+  min-width: 300px;
+}
+
 .fund-split {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-1) 0;
-}
-
-.fund-split__head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
+  padding: 0;
 }
 
 .fund-split__title {
@@ -1082,14 +1092,35 @@
   white-space: nowrap;
 }
 
-.fund-split__bar {
+/* Holds the bar + sources + split marker in one positioned box so the dashed
+   marker can span from the bar down through the sources. */
+.fund-split__body {
+  position: relative;
   display: flex;
-  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.fund-split__bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
   height: 8px;
   border-radius: var(--r-pill);
   overflow: hidden;
   background: var(--c-surface-2);
   border: 1px solid var(--c-border);
+}
+
+/* Dashed vertical guide at the split ratio (left set inline to primary %). Sits
+   behind the bar + source text. */
+.fund-split__marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  border-left: 1px dashed var(--c-border-strong);
 }
 
 .fund-split__seg {
@@ -1112,12 +1143,14 @@
   background: var(--c-fund-da);
 }
 
-/* Sources sit side by side across the full width — each on one line — so the
-   split reads wide and short instead of stacking into a tall table. */
+/* The two sources ALWAYS sit side by side (two columns), so both tags stay on
+   one line; per-source detail wraps within its own column. Above the marker. */
 .fund-split__sources {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--sp-1) var(--sp-6);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-1) var(--sp-5);
 }
 
 .fund-split__src {
@@ -1132,11 +1165,6 @@
   display: flex;
   align-items: baseline;
   gap: var(--sp-2);
-}
-
-.fund-split__src-pct {
-  font-weight: 700;
-  color: var(--c-text-muted);
 }
 
 .fund-split__src-quarters {
@@ -1160,8 +1188,6 @@
 }
 
 .fund-split__src-total {
-  margin-left: auto;
-  padding-left: var(--sp-2);
   font-weight: 700;
   color: var(--c-text);
   white-space: nowrap;

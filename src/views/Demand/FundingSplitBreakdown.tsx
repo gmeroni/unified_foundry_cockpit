@@ -56,10 +56,13 @@ export function FundingSplitBreakdown({ project }: { project: Project }) {
   // otherwise the single quarter equals the Total and the table stays 2 columns.
   const showQuarters = quarters.length > 1;
 
+  const primaryPct = rows[0].pct; // where the two segments meet — the split marker
+
   return (
     <div className="fund-split">
-      <div className="fund-split__head">
-        <span className="fund-split__title">Funding split</span>
+      <span className="fund-split__title">Funding split</span>
+
+      <div className="fund-split__body">
         <div className="fund-split__bar" role="img" aria-label="Funding split proportions">
           {rows.map(
             (r) =>
@@ -73,33 +76,42 @@ export function FundingSplitBreakdown({ project }: { project: Project }) {
               ),
           )}
         </div>
-      </div>
 
-      <div className="fund-split__sources">
-        {rows.map((r) => (
-          <div className="fund-split__src" key={r.source}>
-            <div className="fund-split__src-head">
-              <span className={`chip chip--${FUND_MOD[r.source]}`}>
-                <span className="chip__dot" aria-hidden="true" />
-                {r.source}
-              </span>
-              <span className="fund-split__src-pct num">{pctLabel(r.pct)}</span>
-              <span className="fund-split__src-total num">{hasEstimate ? formatMoney(r.amount) : '—'}</span>
-            </div>
-            {showQuarters && (
-              <div className="fund-split__src-quarters">
-                {quarters.map((q) => (
-                  <span className="fund-split__src-q" key={q}>
-                    <span className="fund-split__src-qk">{q}</span>
-                    <span className="num">
-                      {hasEstimate ? formatMoney(quarterEstimate(q) * r.share) : '—'}
-                    </span>
-                  </span>
-                ))}
+        <div className="fund-split__sources">
+          {rows.map((r) => (
+            <div className="fund-split__src" key={r.source}>
+              <div className="fund-split__src-head">
+                <span className={`chip chip--${FUND_MOD[r.source]}`} title={`${r.source} · ${pctLabel(r.pct)}`}>
+                  <span className="chip__dot" aria-hidden="true" />
+                  {r.source}
+                </span>
+                <span className="fund-split__src-total num">
+                  {hasEstimate ? formatMoney(r.amount) : '—'}
+                </span>
               </div>
-            )}
-          </div>
-        ))}
+              {showQuarters && (
+                <div className="fund-split__src-quarters">
+                  {quarters.map((q) => (
+                    <span className="fund-split__src-q" key={q}>
+                      <span className="fund-split__src-qk">{q}</span>
+                      <span className="num">
+                        {hasEstimate ? formatMoney(quarterEstimate(q) * r.share) : '—'}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {primaryPct > 0 && primaryPct < 100 && (
+          <span
+            className="fund-split__marker"
+            style={{ left: `${primaryPct}%` }}
+            aria-hidden="true"
+          />
+        )}
       </div>
     </div>
   );

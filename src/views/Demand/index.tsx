@@ -359,16 +359,6 @@ export function Demand() {
         />
       ) : (
         <div className="demand__projects">
-          {visibleProjects.some((p) => collapsedIds.has(p.id)) && (
-            <div className="demand__list-head" aria-hidden="true">
-              <span className="dlh__spacer" />
-              <span className="dlh__col dlh__col--name">Project</span>
-              <span className="dlh__col dlh__col--value">Estimate</span>
-              <span className="dlh__col dlh__col--group">Funding</span>
-              <span className="dlh__col dlh__col--group">By quarter · WO</span>
-              <span className="dlh__spacer" />
-            </div>
-          )}
           {visibleProjects.map((project) => (
             <ProjectCard
               key={project.id}

@@ -11,12 +11,23 @@
   align-items: center;
   gap: var(--sp-2);
   height: 32px;
-  padding: 0 var(--sp-3);
+  padding: 0 var(--sp-4);
   border-radius: var(--r-pill);
   border: 1px solid var(--c-border-strong);
   background: var(--c-surface);
   color: var(--c-text);
   font: inherit;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Icon + caret never shrink or wrap, so the quarter value always has its room. */
+.qpick__icon,
+.qpick__caret {
+  flex: none;
+}
+.qpick__value {
+  flex: none;
 }
 
 .qpick__trigger {

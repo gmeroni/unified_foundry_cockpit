@@ -10,7 +10,7 @@ import { orderedQuarters } from '../../engine/index';
 import { formatDate, formatMD, formatMoney, formatMoneyK } from '../../lib/format';
 import { useCost, useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
-import { Button, ConfirmDialog, MoneyInput } from '../../components/ui';
+import { Button, CalendarIcon, ConfirmDialog, CopyIcon, MoneyInput, TrashIcon } from '../../components/ui';
 import { ProjectAttributeBar, DESCOPED_CARD_CLASS, isDescopedProject } from './ProjectAttributeBar';
 import { ProjectEstimateGrid } from './ProjectEstimateGrid';
 import { FundingSplitBreakdown } from './FundingSplitBreakdown';
@@ -184,19 +184,39 @@ export function ProjectCard({
             )}
           </>
         ) : (
-          <>
-            <ProjectAttributeBar project={project} />
-            {descoped && <span className="chip chip--descoped">Descoped</span>}
-            <span className="project-card__created" title={`Created ${formatDate(project.createdAt)}`}>
-              Created {formatDate(project.createdAt)}
-            </span>
-            <Button variant="subtle" size="sm" onClick={() => setDuplicateOpen(true)}>
-              Duplicate
-            </Button>
-            <Button variant="danger-ghost" size="sm" onClick={() => setConfirmOpen(true)}>
-              Remove
-            </Button>
-          </>
+          <ProjectAttributeBar
+            project={project}
+            actions={
+              <>
+                <span
+                  className="pc-icon-info"
+                  title={`Created ${formatDate(project.createdAt)}`}
+                  aria-label={`Created ${formatDate(project.createdAt)}`}
+                >
+                  <CalendarIcon size={15} />
+                </span>
+                <Button
+                  variant="icon"
+                  size="sm"
+                  title="Duplicate project"
+                  aria-label="Duplicate project"
+                  onClick={() => setDuplicateOpen(true)}
+                >
+                  <CopyIcon />
+                </Button>
+                <Button
+                  variant="icon"
+                  size="sm"
+                  className="pc-icon-danger"
+                  title="Remove project"
+                  aria-label="Remove project"
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  <TrashIcon />
+                </Button>
+              </>
+            }
+          />
         )}
       </div>
 
@@ -260,9 +280,13 @@ export function ProjectCard({
               <span className="stat-strip__label">Effort</span>
               <span className="stat-strip__value num">{formatMD(projectMD)}</span>
             </div>
-          </div>
 
-          {project.fundingSplit && <FundingSplitBreakdown project={project} />}
+            {project.fundingSplit && (
+              <div className="stat-strip__item stat-strip__item--split">
+                <FundingSplitBreakdown project={project} />
+              </div>
+            )}
+          </div>
 
           <div id={bodyId} className="project-card__grid-wrap">
             <div className="project-card__grid-inner">

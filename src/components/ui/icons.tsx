@@ -37,6 +37,32 @@ export function CalendarIcon({ size = 15 }: { size?: number }) {
   );
 }
 
+/** Copy / duplicate — two offset sheets. */
+export function CopyIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
+        <rect x="5.6" y="5.6" width="8" height="8" rx="1.6" />
+        <path d="M10.4 5.6V4A1.6 1.6 0 0 0 8.8 2.4H4A1.6 1.6 0 0 0 2.4 4v4.8A1.6 1.6 0 0 0 4 10.4h1.6" />
+      </g>
+    </svg>
+  );
+}
+
+/** Trash — delete/remove. */
+export function TrashIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2.8 4.3h10.4" />
+        <path d="M6.3 4.3V3.1a1 1 0 0 1 1-1h1.4a1 1 0 0 1 1 1v1.2" />
+        <path d="M4.2 4.3l.55 8.1a1.4 1.4 0 0 0 1.4 1.3h3.7a1.4 1.4 0 0 0 1.4-1.3l.55-8.1" />
+        <path d="M6.7 6.7v4.4M9.3 6.7v4.4" />
+      </g>
+    </svg>
+  );
+}
+
 /** Admin / settings cog — the entry point to Data & Settings from the top nav.
  * A rim ring + a hollow hub + eight teeth OUTSIDE the rim, so it reads as a gear
  * (not a sun) next to the theme toggle. */

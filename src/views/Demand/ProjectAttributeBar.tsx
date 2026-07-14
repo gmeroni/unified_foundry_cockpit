@@ -1,11 +1,13 @@
-// ProjectAttributeBar — inline-editable project header controls: name,
-// funding source, a per-quarter Work Order assignment (one compact Select per
-// quarter the estimate horizon spans — value present = CONTRACTED to that WO,
-// empty = Pipeline), and the Descoped toggle. Each attribute is a SINGLE
-// control (no select+chip duplication): the funding and per-quarter WO
-// selects carry their own tone via a colored left border.
+// ProjectAttributeBar — the expanded card's header: the editable project name
+// plus its attributes inline on one row — Funding (source + optional split),
+// Work Orders (one Select per spanned quarter — value = CONTRACTED to that WO,
+// empty = Pipeline), the Descoped toggle (+ where a descoped estimate is
+// credited), and a right-aligned actions slot. Funding-split and the per-quarter
+// WO selects stack VERTICALLY (second row below the first). Each control is a
+// SINGLE control (no select+chip duplication): funding and WO selects carry
+// their own tone via a colored left border.
 
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { FundingSource, Project } from '../../domain/types';
 import { FUNDING_SOURCES } from '../../domain/period';
 import { orderedQuarters } from '../../engine/index';
@@ -15,6 +17,8 @@ import { useStore } from '../../state/store';
 
 export interface ProjectAttributeBarProps {
   project: Project;
+  /** Right-aligned actions for the top row (created date, Duplicate, Remove). */
+  actions?: ReactNode;
 }
 
 /** Class ProjectCard applies to its own root when the project is Descoped. */
@@ -110,7 +114,7 @@ function FundingControl({ project }: { project: Project }) {
   const primaryPct = split ? 100 - split.secondaryPct : 100;
 
   return (
-    <div className="funding-control" role="group" aria-label="Funding">
+    <div className="attr-block funding-control" role="group" aria-label="Funding">
       <div className="attr-select" style={toneStyle(FUND_TOKEN[project.fundingSource])}>
         <Select
           size="sm"
@@ -171,7 +175,7 @@ function FundingControl({ project }: { project: Project }) {
   );
 }
 
-export function ProjectAttributeBar({ project }: ProjectAttributeBarProps) {
+export function ProjectAttributeBar({ project, actions }: ProjectAttributeBarProps) {
   const data = useData();
   const updateProject = useStore((s) => s.updateProject);
   const setProjectQuarterWO = useStore((s) => s.setProjectQuarterWO);
@@ -231,7 +235,7 @@ export function ProjectAttributeBar({ project }: ProjectAttributeBarProps) {
 
       <FundingControl project={project} />
 
-      <div className="attr-quarters" role="group" aria-label="Work order by quarter">
+      <div className="attr-block attr-quarters" role="group" aria-label="Work order by quarter">
         {quarters.map((q) => {
           const wo = project.woByQuarter[q] ?? '';
           const contracted = wo !== '';
@@ -254,33 +258,33 @@ export function ProjectAttributeBar({ project }: ProjectAttributeBarProps) {
         })}
       </div>
 
-      <Toggle
-        checked={project.descoped}
-        onChange={(descoped) => updateProject(project.id, { descoped })}
-        label="Descoped"
-      />
+      <div className="attr-block attr-scope" role="group" aria-label="Status">
+        <Toggle
+          checked={project.descoped}
+          onChange={(descoped) => updateProject(project.id, { descoped })}
+          label="Descoped"
+        />
 
-      {project.descoped && (
-        <div
-          className="attr-credit"
-          role="group"
-          aria-label="Where the descoped credit is accounted"
-        >
-          <span className="attr-credit__label">Credit to</span>
-          <div
-            className="attr-select"
-            style={toneStyle(project.creditWo ? CONTRACTED_TOKEN : PIPELINE_TOKEN)}
-          >
-            <Select
-              size="sm"
-              value={project.creditWo ?? ''}
-              onChange={(v) => updateProject(project.id, { creditWo: v || null })}
-              options={creditWoOptions}
-              ariaLabel="Credit descoped estimate against a Work Order"
-            />
+        {project.descoped && (
+          <div className="attr-credit" role="group" aria-label="Where the descoped credit is accounted">
+            <span className="attr-credit__label">Credit to</span>
+            <div
+              className="attr-select"
+              style={toneStyle(project.creditWo ? CONTRACTED_TOKEN : PIPELINE_TOKEN)}
+            >
+              <Select
+                size="sm"
+                value={project.creditWo ?? ''}
+                onChange={(v) => updateProject(project.id, { creditWo: v || null })}
+                options={creditWoOptions}
+                ariaLabel="Credit descoped estimate against a Work Order"
+              />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+
+      {actions && <div className="attr-bar__actions">{actions}</div>}
     </div>
   );
 }
