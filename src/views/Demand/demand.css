@@ -15,6 +15,10 @@
   flex-direction: column;
   gap: var(--sp-5);
   padding: var(--sp-5);
+  /* Shared column tracks for the collapsed-card row AND the list header above it,
+     so the labels line up over their fields: chevron | Project | Estimate |
+     Funding | By quarter | (+). */
+  --pc-cols: auto minmax(0, 1.8fr) 116px minmax(150px, 1fr) minmax(0, 2fr) auto;
 }
 
 /* Pinned action bar: stays under the app topbar so the title + collapse/expand/
@@ -110,6 +114,92 @@
   font-size: var(--fs-sm);
   color: var(--c-text-muted);
   max-width: 78ch;
+}
+
+/* ---- Quarter estimate summary --------------------------------------------
+ * A slim band totalling the Estimate / Actual / Variance that lands in the
+ * selected quarter, across the projects currently in view. */
+.quarter-estimate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+  box-shadow: var(--sh-1);
+}
+
+.quarter-estimate__lead {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.quarter-estimate__q {
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--c-accent);
+  background: var(--c-accent-weak);
+  border: 1px solid color-mix(in srgb, var(--c-accent) 32%, transparent);
+}
+
+.quarter-estimate__caption {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.quarter-estimate__figs {
+  display: inline-flex;
+  align-items: stretch;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.qe-fig {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+/* Dividers between the figures read as a compact KPI band. */
+.qe-fig + .qe-fig {
+  border-left: 1px solid var(--c-border);
+  padding-left: var(--sp-4);
+}
+
+.qe-fig__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.qe-fig__value {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.qe-fig--primary .qe-fig__value {
+  font-size: var(--fs-xl);
+  color: var(--c-accent);
+}
+
+.qe-fig__value--surplus {
+  color: var(--c-surplus);
+}
+
+.qe-fig__value--deficit {
+  color: var(--c-deficit);
 }
 
 /* ---- Estimate horizon control ---------------------------------------------
@@ -316,9 +406,60 @@
    The trailing `auto` track holds the merge (+) toggle. */
 .project-card--collapsed .project-card__header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1.8fr) 116px minmax(150px, 1fr) minmax(0, 2fr) auto;
+  grid-template-columns: var(--pc-cols);
   align-items: center;
   gap: var(--sp-3);
+}
+
+/* Group separators: thin dividers before Estimate / Funding / By-quarter so the
+   collapsed row reads as distinct fields (mirrors the stat-strip dividers). The
+   value cell fills its track (not justify-end) so its divider sits at the column
+   edge, and its number stays right-aligned via text-align. */
+.pc-sum__value,
+.pc-sum__funding,
+.pc-sum__status {
+  border-left: 1px solid var(--c-border);
+  padding-left: var(--sp-3);
+}
+
+/* Column legend above the collapsed rows: same tracks as the card grid (via
+   --pc-cols) and the same content inset (card border + collapsed padding) so
+   each label sits over its field. Decorative — screen readers use per-card labels. */
+.demand__list-head {
+  display: grid;
+  grid-template-columns: var(--pc-cols);
+  align-items: end;
+  gap: var(--sp-3);
+  padding: 0 calc(var(--sp-4) + 1px) var(--sp-1);
+}
+
+/* The first/last tracks are `auto` (chevron / merge button on the cards). Match
+   those control widths so the empty header spacers keep the fr columns aligned. */
+.demand__list-head .dlh__spacer:first-child {
+  width: 28px;
+}
+.demand__list-head .dlh__spacer:last-child {
+  width: 30px;
+}
+
+.dlh__col {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+  white-space: nowrap;
+}
+
+/* Mirror the card's group dividers on the header labels so they line up. */
+.dlh__col--value,
+.dlh__col--group {
+  border-left: 1px solid var(--c-border);
+  padding-left: var(--sp-3);
+}
+
+.dlh__col--value {
+  text-align: right;
 }
 
 /* ---- Merge (+) toggle: pick collapsed cards into an on-the-fly team merge --- */
@@ -533,7 +674,6 @@
 }
 
 .pc-sum__value {
-  justify-self: end;
   text-align: right;
   font-size: var(--fs-lg);
   font-weight: 700;
@@ -550,7 +690,9 @@
   min-width: 0;
 }
 
-/* Fall back to a wrapping row on narrow viewports so nothing gets crushed. */
+/* Fall back to a wrapping row on narrow viewports so nothing gets crushed. The
+   grid legend + column dividers only make sense in the aligned grid layout, so
+   drop them here. */
 @media (max-width: 720px) {
   .project-card--collapsed .project-card__header {
     display: flex;
@@ -560,8 +702,16 @@
     flex: 1 1 auto;
   }
   .pc-sum__value {
-    justify-self: auto;
     margin-left: auto;
+  }
+  .pc-sum__value,
+  .pc-sum__funding,
+  .pc-sum__status {
+    border-left: none;
+    padding-left: 0;
+  }
+  .demand__list-head {
+    display: none;
   }
 }
 

@@ -3,20 +3,23 @@
 // ProjectEstimateGrid, DemandRollup, demand.css.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { estimatedQuartersByProject, resolveCreditWo } from '../../engine/index';
-import { useData } from '../../state/hooks';
+import { estimatedQuartersByProject, orderedQuarters, resolveCreditWo } from '../../engine/index';
+import { formatMoney } from '../../lib/format';
+import { useCost, useData } from '../../state/hooks';
 import { useSelectedQuarter } from '../../state/quarter';
 import { useStore } from '../../state/store';
 import { Button, EmptyState, Select } from '../../components/ui';
 import { ProjectCard } from './ProjectCard';
 import { DemandSummaryDrawer } from './DemandSummaryDrawer';
 import { CombinedTeamModal } from './CombinedTeamModal';
+import { proratedEstimateByQuarter } from './estimateSplit';
 import './demand.css';
 
 const FILTER_ALL = 'all';
 
 export function Demand() {
   const data = useData();
+  const cost = useCost();
   const { selectedQuarter } = useSelectedQuarter();
   const addProject = useStore((s) => s.addProject);
   // Projects open COLLAPSED by default — the page is a long list, so a compact
@@ -212,6 +215,31 @@ export function Demand() {
     [filtered, visibleProjects],
   );
 
+  // Selected-quarter roll-up across the VISIBLE projects: each project's Estimate
+  // share for this quarter (the same prorated figure its per-quarter chip shows)
+  // and its Actual, so the header reads "how much of the estimate lands in Q…".
+  const quarterTotals = useMemo(() => {
+    let estimate = 0;
+    let actual = 0;
+    let withEstimate = 0;
+    for (const p of visibleProjects) {
+      const byQuarter = cost.projectCostByQuarter.get(p.id);
+      actual += byQuarter?.get(selectedQuarter) ?? 0;
+      if (p.clientEstimate != null) {
+        withEstimate += 1;
+        const projActual = cost.projectCost.get(p.id) ?? 0;
+        const est = proratedEstimateByQuarter(
+          p.clientEstimate,
+          orderedQuarters(p.estimateMonths),
+          byQuarter,
+          projActual,
+        );
+        estimate += est.get(selectedQuarter) ?? 0;
+      }
+    }
+    return { estimate, actual, variance: estimate - actual, withEstimate };
+  }, [visibleProjects, cost, selectedQuarter]);
+
   return (
     <div className="demand">
       <header className="demand__header">
@@ -265,6 +293,44 @@ export function Demand() {
         quarter are hidden.
       </p>
 
+      {visibleProjects.length > 0 && (
+        <section
+          className="quarter-estimate"
+          aria-label={`${selectedQuarter} estimate summary across the projects in view`}
+        >
+          <div className="quarter-estimate__lead">
+            <span className="quarter-estimate__q num">{selectedQuarter}</span>
+            <span className="quarter-estimate__caption">
+              across {visibleProjects.length} project{visibleProjects.length === 1 ? '' : 's'} in view
+            </span>
+          </div>
+          <div className="quarter-estimate__figs">
+            <div className="qe-fig qe-fig--primary">
+              <span className="qe-fig__label">Estimate</span>
+              <span className="qe-fig__value num" title="Sum of each project's estimate share for this quarter (matches the per-quarter chips).">
+                {formatMoney(quarterTotals.estimate)}
+              </span>
+            </div>
+            <div className="qe-fig">
+              <span className="qe-fig__label">Actual</span>
+              <span className="qe-fig__value num">{formatMoney(quarterTotals.actual)}</span>
+            </div>
+            <div className="qe-fig">
+              <span className="qe-fig__label">Variance</span>
+              <span
+                className={
+                  'qe-fig__value num' +
+                  (quarterTotals.variance >= 0 ? ' qe-fig__value--surplus' : ' qe-fig__value--deficit')
+                }
+              >
+                {quarterTotals.variance >= 0 ? '+' : ''}
+                {formatMoney(quarterTotals.variance)}
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
+
       {data.projects.length === 0 ? (
         <EmptyState
           title="No projects yet"
@@ -293,6 +359,16 @@ export function Demand() {
         />
       ) : (
         <div className="demand__projects">
+          {visibleProjects.some((p) => collapsedIds.has(p.id)) && (
+            <div className="demand__list-head" aria-hidden="true">
+              <span className="dlh__spacer" />
+              <span className="dlh__col dlh__col--name">Project</span>
+              <span className="dlh__col dlh__col--value">Estimate</span>
+              <span className="dlh__col dlh__col--group">Funding</span>
+              <span className="dlh__col dlh__col--group">By quarter · WO</span>
+              <span className="dlh__spacer" />
+            </div>
+          )}
           {visibleProjects.map((project) => (
             <ProjectCard
               key={project.id}
