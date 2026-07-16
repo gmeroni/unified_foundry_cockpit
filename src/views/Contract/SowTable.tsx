@@ -1,12 +1,9 @@
-// Per-WO contract value table. Computed values are read-only; the Override
-// column writes through to state.sows[].overrideValue, including clearing
-// it back to null (empty input) so the effective value reverts to computed.
-//
-// NOTE: FteCell (src/components/cells/FteCell.tsx) is the shared numeric-cell
-// primitive, but its blur/Enter commit treats an unparsable/empty draft as
-// "revert" — it never calls onCommit(null), so it cannot express "clear the
-// override". A small local controlled <input type="number"> is used instead
-// so clearing actually reaches updateSow(code, { overrideValue: null }).
+// Per-WO contract value table (official basis). The "Estimate" column is the
+// Σ client Estimate of the WO's contracted project-quarters (via
+// useOfficialContract — NOT the internal FTE×rate Actual). A descoped credit
+// reduces that Estimate. The Override wins when set; Effective = override ??
+// (estimate − credit). The Override column writes state.sows[].overrideValue
+// (clearing it reverts to the estimate).
 
 import { useMemo, useState } from 'react';
 import { DataGrid, type DataGridColumn } from '../../components/DataGrid';
@@ -15,12 +12,12 @@ import {
   fiscalYearOf,
   orderedFiscalYears,
   orderedQuarters,
-  type SowEffective,
 } from '../../engine/index';
 import { formatMoney } from '../../lib/format';
 import { MoneyInput, Select } from '../../components/ui';
 import { useCost, useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
+import { useOfficialContract, type OfficialSow } from './contractOfficial';
 import './SowTable.css';
 
 const FY_ALL = 'all';
@@ -48,41 +45,13 @@ function OverrideInput({ code, value, placeholder, onCommit }: OverrideInputProp
 export function SowTable() {
   const data = useData();
   const cost = useCost();
+  const official = useOfficialContract();
   const updateSow = useStore((s) => s.updateSow);
 
-  const sowLabelByCode = useMemo(
-    () => new Map(data.sows.map((s) => [s.code, s.label])),
-    [data.sows],
-  );
-
-  // # Projects per WO: a project counts against a WO if ANY of its contracted
-  // quarters point to that code (a project can span two WOs across quarters).
-  const projectCountByCode = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const p of data.projects) {
-      if (p.descoped) continue;
-      const codes = new Set(Object.values(p.woByQuarter).filter((c) => c.length > 0));
-      for (const code of codes) counts.set(code, (counts.get(code) ?? 0) + 1);
-    }
-    return counts;
-  }, [data.projects]);
-
-  // Rows in the sheet's declared order (Sow.order), not sowComputed's
-  // insertion order.
-  const sowOrder = useMemo(() => new Map(data.sows.map((s) => [s.code, s.order])), [data.sows]);
-  const orderedRows = useMemo(
-    () =>
-      [...cost.sowEffective].sort(
-        (a, b) => (sowOrder.get(a.code) ?? 0) - (sowOrder.get(b.code) ?? 0),
-      ),
-    [cost.sowEffective, sowOrder],
-  );
-
-  // Data-integrity note: a project can reference a WO code in woByQuarter
-  // that isn't (or no longer is) in state.sows. The engine still tallies
-  // that money in sowComputed, but it's invisible in sowEffective (which
-  // only iterates state.sows) and therefore excluded from contractedValue —
-  // worth flagging rather than letting it silently vanish from the total.
+  // Data-integrity note: a project can reference a WO code in woByQuarter that
+  // isn't in state.sows. The engine still tallies that (Actual) money in
+  // sowComputed, but it's invisible in the official rows (which iterate
+  // state.sows) — worth flagging rather than letting it silently vanish.
   const orphanWos = useMemo(() => {
     const known = new Set(data.sows.map((s) => s.code));
     const out: { code: string; amount: number }[] = [];
@@ -91,10 +60,7 @@ export function SowTable() {
     }
     return out;
   }, [data.sows, cost.sowComputed]);
-  const orphanTotal = useMemo(
-    () => orphanWos.reduce((sum, o) => sum + o.amount, 0),
-    [orphanWos],
-  );
+  const orphanTotal = useMemo(() => orphanWos.reduce((sum, o) => sum + o.amount, 0), [orphanWos]);
 
   // Fiscal-Year filter: FY == calendar year, derived from the estimate horizon.
   const fiscalYears = useMemo(
@@ -112,67 +78,74 @@ export function SowTable() {
     [fiscalYears],
   );
 
-  // Per-WO membership + Σ value for the selected FY, read straight off
-  // cost.sowByQuarter so it stays correct even for orphan/edge quarters.
+  // Per-WO Estimate sum for the selected FY (from official estByQuarter).
   const fyMembership = useMemo(() => {
     if (selectedFy === null) return null;
     const inFy = new Set<string>();
     const sumByCode = new Map<string, number>();
-    for (const [code, byQuarter] of cost.sowByQuarter) {
+    for (const s of official.sows) {
       let sum = 0;
       let nonZero = false;
-      for (const [q, amount] of byQuarter) {
+      for (const [q, amount] of s.estByQuarter) {
         if (fiscalYearOf(q) !== selectedFy) continue;
         sum += amount;
         if (amount !== 0) nonZero = true;
       }
-      sumByCode.set(code, sum);
-      if (nonZero) inFy.add(code);
+      sumByCode.set(s.code, sum);
+      if (nonZero) inFy.add(s.code);
     }
     return { inFy, sumByCode };
-  }, [selectedFy, cost.sowByQuarter]);
+  }, [selectedFy, official.sows]);
 
   const visibleRows = useMemo(
-    () => (fyMembership === null ? orderedRows : orderedRows.filter((r) => fyMembership.inFy.has(r.code))),
-    [orderedRows, fyMembership],
+    () =>
+      fyMembership === null
+        ? official.sows
+        : official.sows.filter((r) => fyMembership.inFy.has(r.code)),
+    [official.sows, fyMembership],
   );
 
-  const columns: DataGridColumn<SowEffective>[] = [
+  const columns: DataGridColumn<OfficialSow>[] = [
     {
       key: 'code',
       header: 'WO',
       sticky: true,
       width: '96px',
-      render: (row) => {
-        const label = sowLabelByCode.get(row.code);
-        return (
-          <span className="sow-code-cell">
-            <span className="sow-code-cell__code">{row.code}</span>
-            {label && <span className="sow-code-cell__label">{label}</span>}
-          </span>
-        );
-      },
+      render: (row) => (
+        <span className="sow-code-cell">
+          <span className="sow-code-cell__code">{row.code}</span>
+          {row.label && <span className="sow-code-cell__label">{row.label}</span>}
+        </span>
+      ),
     },
     {
       key: 'count',
       header: '# Projects',
       align: 'right',
       width: '76px',
-      render: (row) => projectCountByCode.get(row.code) ?? 0,
+      render: (row) => row.projectCount,
     },
     {
-      key: 'computed',
-      header: 'Computed',
+      key: 'estimate',
+      header: 'Estimate',
       align: 'right',
-      width: '110px',
+      width: '124px',
       render: (row) => {
         const fySum = fyMembership?.sumByCode.get(row.code) ?? 0;
         return (
           <span className="sow-computed-cell">
-            <span className="sow-computed-cell__value">{formatMoney(row.computed)}</span>
+            <span className="sow-computed-cell__value">{formatMoney(row.estimateComputed)}</span>
             {selectedFy !== null && (
               <span className="sow-computed-cell__fy num">
                 {fiscalYearLabel(selectedFy)}: {formatMoney(fySum)}
+              </span>
+            )}
+            {row.credit > 0 && (
+              <span
+                className="sow-computed-cell__fy num"
+                title="Credit applied from a descoped project's client Estimate"
+              >
+                incl. −{formatMoney(row.credit)} credit
               </span>
             )}
           </span>
@@ -188,7 +161,7 @@ export function SowTable() {
         <OverrideInput
           code={row.code}
           value={row.override}
-          placeholder={row.computed}
+          placeholder={row.estimateComputed}
           onCommit={(code, next) => updateSow(code, { overrideValue: next })}
         />
       ),
@@ -197,22 +170,14 @@ export function SowTable() {
       key: 'effective',
       header: 'Effective',
       align: 'right',
-      width: '128px',
+      width: '120px',
       render: (row) => {
-        const overridden = row.override !== null && row.override !== row.computed;
+        const overridden = row.override !== null && row.override !== row.estimateComputed - row.credit;
         return (
           <span className="sow-effective-cell">
             <span className={'sow-effective' + (overridden ? ' sow-effective--overridden' : '')}>
               {formatMoney(row.effective)}
             </span>
-            {row.credit > 0 && (
-              <span
-                className="sow-effective-cell__credit num"
-                title="Credit applied from a descoped project's client Estimate"
-              >
-                incl. −{formatMoney(row.credit)} credit
-              </span>
-            )}
           </span>
         );
       },
@@ -234,11 +199,11 @@ export function SowTable() {
           />
         </div>
       </div>
-      <DataGrid<SowEffective>
+      <DataGrid<OfficialSow>
         columns={columns}
         rows={visibleRows}
         rowKey={(row) => row.code}
-        caption="Per-WO contract value: computed from contracted project cost, override wins when set."
+        caption="Per-WO contract value: Σ client Estimate of contracted work, less any descoped credit; override wins when set."
         emptyTitle="No Work Orders in this fiscal year"
         emptyHint="Pick a different FY, or All, to see the full list."
       />

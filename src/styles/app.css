@@ -16,6 +16,10 @@
 
 html {
   scroll-behavior: smooth;
+  /* Reserve the scrollbar gutter permanently so page-height changes (e.g.
+     expanding the inline Contract detail panel) can't add/remove the scrollbar
+     and reflow the whole centered page + floating nav sideways. */
+  scrollbar-gutter: stable;
 }
 
 @media (prefers-reduced-motion: reduce) {

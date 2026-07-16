@@ -1,8 +1,8 @@
 /*
  * contract.css — Contract & SOW VIEW LAYOUT ONLY.
- * Each panel owns its own stylesheet (ContractSummary.css, SowTable.css,
- * FundingBreakdown.css, PipelinePanel.css). This file only lays out the view:
- * the header and the two-column Work-Orders / Pipeline pair.
+ * Each panel owns its own stylesheet (ContractSummary.css, FundingBreakdown.css,
+ * ContractDetailPanel.css, PipelineBreakdown.css, SowTable.css). This file only
+ * lays out the view: the header and the vertical stack.
  */
 
 .contract-view {
@@ -21,25 +21,4 @@
   color: var(--c-text-muted);
   font-size: var(--fs-sm);
   max-width: 80ch;
-}
-
-/* Work Orders + Pipeline share the row — there's ample horizontal space, so the
-   two related blocks sit side by side and collapse to a stack when it gets tight. */
-.contract-view__pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--sp-5);
-  align-items: start;
-}
-
-/* Let each panel shrink inside its track so inner tables can scroll rather than
-   force the grid wider. */
-.contract-view__pair > * {
-  min-width: 0;
-}
-
-@media (max-width: 1080px) {
-  .contract-view__pair {
-    grid-template-columns: 1fr;
-  }
 }

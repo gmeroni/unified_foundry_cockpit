@@ -1,0 +1,199 @@
+/*
+ * PipelineBreakdown.css — SELF-CONTAINED styles for the pipeline drilldown
+ * shown inside the Contract drawer. Tokens only (never hardcode hex).
+ * Contracted = var(--c-accent); Pipeline = var(--c-pipeline).
+ */
+
+.pipeline-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+
+.pb-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.pb-block__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pb-block__title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.pb-block__caption {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+  max-width: 72ch;
+}
+
+/* Footnote for the unphased-contracted remainder. */
+.pb-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}
+
+/* FY band header cell in the DataGrid group row. */
+.pb-fyband {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-text-faint);
+}
+
+/* ---- Block 1 summary ---- */
+
+.pb-sum__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.pb-sum__label::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  flex: none;
+  background: var(--c-text-faint);
+}
+
+.pb-sum__label--contracted::before {
+  background: var(--c-accent);
+}
+
+.pb-sum__label--pipeline::before {
+  background: var(--c-pipeline);
+}
+
+.pb-sum__label--portfolio::before {
+  background: var(--c-text);
+}
+
+.pb-sum__barlabel {
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+.pb-sum__val {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.pb-sum__val--contracted {
+  color: var(--c-accent);
+}
+
+.pb-sum__val--pipeline {
+  color: var(--c-pipeline);
+}
+
+.pb-sum__val--total {
+  font-weight: 700;
+}
+
+/* Proportional split bar (contracted | pipeline). */
+.pb-bar {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--c-text) 8%, transparent);
+}
+
+.pb-bar--empty {
+  opacity: 0.4;
+}
+
+.pb-bar__seg {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+}
+
+.pb-bar__seg--contracted {
+  background: var(--c-accent);
+}
+
+.pb-bar__seg--pipeline {
+  background: var(--c-pipeline);
+}
+
+/* ---- Block 2 project matrix ---- */
+
+.pb-proj {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.pb-proj__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pb-proj__tag {
+  flex: none;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-pipeline);
+  background: var(--c-pipeline-weak);
+}
+
+/* Muted WO code in a contracted cell — context, not a counted amount. */
+.pb-wo {
+  font-size: var(--fs-xs);
+  color: var(--c-accent);
+  opacity: 0.7;
+}
+
+.pb-cell-pipe {
+  color: var(--c-pipeline);
+  font-weight: 600;
+}
+
+.pb-cell-muted {
+  color: var(--c-text-faint);
+}
+
+.pb-cell-empty {
+  color: var(--c-border-strong);
+}
+
+.pb-total {
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.pb-total--neg {
+  color: var(--c-deficit);
+  font-weight: 600;
+}
+
+/* ---- Footer emphasis ---- */
+
+.pb-foot-net {
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.pb-foot-neg {
+  color: var(--c-deficit);
+}

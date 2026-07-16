@@ -3,14 +3,14 @@
  *
  * Owns everything this panel needs; does NOT depend on contract.css. Tokens only
  * (never hardcode hex). Contracted = var(--c-accent); Pipeline = var(--c-pipeline)
- * (cyan, never the warn amber). Chrome uses the shared .glass primitive; the
- * per-quarter cards stay crisp/opaque (surface-2) inside their glass panel.
+ * (cyan, never the warn amber). Chrome uses the shared .glass primitive.
  */
 
 .contract-summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-6);
+  /* Block flow (not flex): the inline detail card animates via
+     grid-template-rows 0fr→1fr, which resolves 1fr to 0 when the grid is a flex
+     item. Spacing lives on the children (margins), not a flex gap. */
+  display: block;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -21,7 +21,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
-  padding: var(--sp-6);
+  /* No bottom padding: the expand control is a flush footer with its own. */
+  padding: var(--sp-6) var(--sp-6) 0;
 }
 
 .contract-hero__head {
@@ -59,12 +60,36 @@
   gap: var(--sp-4) var(--sp-5);
 }
 
+/* Each part is a button that opens the drill-in drawer. */
 .contract-hero__part {
   flex: 1 1 220px;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--sp-1);
+  padding: var(--sp-4);
+  margin: calc(var(--sp-4) * -1);
+  border: 1px solid transparent;
+  border-radius: var(--r-card);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.contract-hero__part:hover {
+  transform: translateY(-2px);
+  background: var(--c-surface-2);
+  border-color: var(--c-border);
+  box-shadow: var(--sh-1);
+}
+
+.contract-hero__part:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
 }
 
 .contract-hero__part-label {
@@ -112,6 +137,41 @@
   color: var(--c-text-faint);
 }
 
+/* "View … →" cue — hidden affordance that firms up on hover/focus. */
+.contract-hero__cue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-muted);
+  opacity: 0.65;
+  transition: opacity 160ms ease, color 160ms ease;
+}
+
+.contract-hero__part:hover .contract-hero__cue,
+.contract-hero__part:focus-visible .contract-hero__cue {
+  opacity: 1;
+}
+
+.contract-hero__part--contracted:hover .contract-hero__cue {
+  color: var(--c-accent);
+}
+
+.contract-hero__part--pipeline:hover .contract-hero__cue {
+  color: var(--c-pipeline);
+}
+
+/* Right-pointing chevron drawn from borders (no icon font). */
+.contract-hero__chev {
+  width: 6px;
+  height: 6px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
 /* The "+" operator that binds the two parts into the sum. */
 .contract-hero__op {
   align-self: center;
@@ -119,6 +179,77 @@
   font-size: var(--fs-xl);
   font-weight: 600;
   color: var(--c-text-faint);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Expand control — flush footer at the bottom of the hero card            */
+/* ---------------------------------------------------------------------- */
+
+.contract-expand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  /* Stretch flush to the card edges (cancel the hero's side padding) and sit
+     on the bottom edge with its own padding + a separating top rule. */
+  margin: 0 calc(var(--sp-6) * -1);
+  padding: var(--sp-3) var(--sp-6);
+  border: none;
+  border-top: 1px solid var(--c-border);
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-muted);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.contract-expand:hover {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+}
+
+.contract-expand:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+/* Chevron pointing down (collapsed) → up (expanded). */
+.contract-expand__chev {
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.contract-expand__chev.is-open {
+  transform: rotate(225deg);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Inline detail — height-animated open (grid-template-rows 0fr → 1fr)     */
+/* ---------------------------------------------------------------------- */
+
+/* Mounted only when open (so no phantom gap when closed); unfolds into place
+   while the strip + funding below take their new positions. */
+.contract-detail {
+  margin-top: var(--sp-5);
+  animation: contract-detail-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes contract-detail-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ---------------------------------------------------------------------- */
@@ -139,7 +270,7 @@
 }
 
 .contract-bar--sm {
-  height: 8px;
+  height: 6px;
 }
 
 .contract-bar__seg {
@@ -157,259 +288,38 @@
 }
 
 /* ---------------------------------------------------------------------- */
-/* Outlook — one card per fiscal year + a whole-horizon card               */
+/* Slim by-quarter strip — preview of the drawer's full grid               */
 /* ---------------------------------------------------------------------- */
 
-/* Tether: a short cyan leader from the hero's net-pipeline KPI (right) down into
-   the outlook panel, pulled into the surrounding flex gaps so it bridges the two
-   without adding a full row of height. Points at the "Whole pipe" card. */
-.contract-pipe-tether {
-  align-self: flex-end;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: calc(var(--sp-4) * -1) calc(var(--sp-6) + var(--sp-2)) calc(var(--sp-2) * -1) 0;
-  pointer-events: none;
-}
-.contract-pipe-tether__line {
-  width: 2px;
-  height: var(--sp-6);
-  border-radius: var(--r-pill);
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--c-pipeline) 30%, transparent),
-    var(--c-pipeline)
-  );
-}
-.contract-pipe-tether__chev {
-  width: 8px;
-  height: 8px;
-  margin-top: -3px;
-  border-right: 2px solid var(--c-pipeline);
-  border-bottom: 2px solid var(--c-pipeline);
-  transform: rotate(45deg);
-}
-
-/* Outlook is a pipeline-owned panel: the KPI value rides in the header as a cyan
-   badge, and the cards read as a composition (FY + FY = Whole pipe). */
-.contract-outlook {
+.contract-strip {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
   padding: var(--sp-5);
-  position: relative;
-}
-.contract-outlook::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: var(--sp-5);
-  bottom: var(--sp-5);
-  width: 3px;
-  border-radius: var(--r-pill);
-  background: var(--c-pipeline);
+  /* Spacing above the strip (from the hero when closed, from the detail card
+     when open) — .contract-summary itself has no flex gap. */
+  margin-top: var(--sp-5);
 }
 
-.contract-outlook__head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.contract-outlook__title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-3);
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.contract-outlook__badge {
-  padding: 2px var(--sp-2);
-  border-radius: var(--r-pill);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--c-pipeline);
-  background: var(--c-pipeline-weak);
-  border: 1px solid color-mix(in srgb, var(--c-pipeline) 32%, transparent);
-}
-
-.contract-outlook__caption {
-  font-size: var(--fs-xs);
-  color: var(--c-text-faint);
-}
-
-/* Composition row: FY cards joined by + and = operators, wrapping when tight. */
-.contract-outlook__equation {
-  display: flex;
-  align-items: stretch;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
-}
-.contract-outlook__equation .contract-ocard {
-  flex: 1 1 190px;
-}
-.contract-outlook__op {
-  display: flex;
-  align-items: center;
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xl);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--c-pipeline);
-  opacity: 0.65;
-}
-.contract-outlook__op--eq {
-  opacity: 0.9;
-}
-
-.contract-ocard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-5);
-  transition: transform 160ms ease, box-shadow 160ms ease;
-}
-
-.contract-ocard:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--sh-glass), var(--sh-2);
-}
-
-.contract-ocard__label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--c-text-muted);
-}
-
-.contract-ocard__value {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  line-height: var(--lh-tight);
-  color: var(--c-text);
-}
-
-.contract-ocard__value--pipeline {
-  color: var(--c-pipeline);
-}
-
-.contract-ocard__sub {
-  font-size: var(--fs-xs);
-  color: var(--c-text-faint);
-}
-
-/* Whole-horizon card: leads with an accent rule to read as the grand total. */
-.contract-ocard--whole {
-  position: relative;
-  padding-left: calc(var(--sp-5) + 3px);
-}
-
-.contract-ocard--whole::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: var(--sp-4);
-  bottom: var(--sp-4);
-  width: 3px;
-  border-radius: var(--r-pill);
-  background: var(--c-pipeline);
-}
-
-.contract-ocard--whole .contract-ocard__label {
-  color: var(--c-pipeline);
-}
-
-/* ---------------------------------------------------------------------- */
-/* Shared figure list (Contracted / Pipeline), aligned label | value       */
-/* ---------------------------------------------------------------------- */
-
-.contract-figs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  margin: 0;
-}
-
-.contract-figs__row {
+.contract-strip__head {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
+  flex-wrap: wrap;
 }
 
-.contract-figs__label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-size: var(--fs-xs);
-  color: var(--c-text-muted);
-}
-
-.contract-figs__label::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-pill);
-  flex: none;
-}
-
-.contract-figs__row--contracted .contract-figs__label::before {
-  background: var(--c-accent);
-}
-
-.contract-figs__row--pipeline .contract-figs__label::before {
-  background: var(--c-pipeline);
-}
-
-.contract-figs__value {
-  margin: 0;
+.contract-strip__title {
   font-size: var(--fs-md);
   font-weight: 600;
   color: var(--c-text);
 }
 
-.contract-figs__row--contracted .contract-figs__value {
-  color: var(--c-accent);
-}
-
-.contract-figs__row--pipeline .contract-figs__value {
-  color: var(--c-pipeline);
-}
-
-/* ---------------------------------------------------------------------- */
-/* By-quarter — symmetric card grid grouped under FY subheadings           */
-/* ---------------------------------------------------------------------- */
-
-.contract-quarters {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-  padding: var(--sp-5);
-}
-
-.contract-quarters__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  flex-wrap: wrap;
-}
-
-.contract-quarters__title {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.contract-quarters__legend {
+.contract-strip__legend {
   display: inline-flex;
   gap: var(--sp-4);
 }
 
-.contract-quarters__legend-item {
+.contract-strip__legend-item {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
@@ -417,35 +327,60 @@
   color: var(--c-text-muted);
 }
 
-.contract-quarters__legend-item::before {
+.contract-strip__legend-item::before {
   content: '';
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: var(--r-sm);
   flex: none;
 }
 
-.contract-quarters__legend-item--contracted::before {
+.contract-strip__legend-item--contracted::before {
   background: var(--c-accent);
 }
 
-.contract-quarters__legend-item--pipeline::before {
+.contract-strip__legend-item--pipeline::before {
   background: var(--c-pipeline);
 }
 
-.contract-quarters__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: var(--sp-4);
-  align-items: start;
+.contract-strip__more {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: none;
+  background: transparent;
+  border-radius: var(--r-sm);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-accent);
+  cursor: pointer;
+  transition: background 160ms ease;
 }
 
-.contract-quarters__fy {
-  grid-column: 1 / -1;
+.contract-strip__more:hover {
+  background: var(--c-accent-weak);
+}
+
+.contract-strip__more:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+.contract-strip__row {
   display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-4);
+}
+
+.contract-strip__fy {
+  align-self: stretch;
+  display: inline-flex;
   align-items: center;
-  gap: var(--sp-3);
-  margin-top: var(--sp-2);
+  padding-right: var(--sp-2);
   font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -453,67 +388,52 @@
   color: var(--c-text-faint);
 }
 
-.contract-quarters__fy:first-child {
-  margin-top: 0;
-}
-
-.contract-quarters__fy::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--c-border);
-}
-
-.contract-qcard {
+.contract-strip__q {
+  flex: 1 1 130px;
+  min-width: 120px;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
-  padding: var(--sp-4);
-  border-radius: var(--r-card);
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-sm);
   border: 1px solid var(--c-border);
   background: var(--c-surface-2);
-  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
-.contract-qcard:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--sh-2);
-  border-color: var(--c-border-strong);
-}
-
-.contract-qcard__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-2);
-}
-
-.contract-qcard__key {
-  font-size: var(--fs-md);
+.contract-strip__qkey {
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--c-text);
 }
 
-.contract-qcard__total {
-  font-size: var(--fs-sm);
-  color: var(--c-text-muted);
+.contract-strip__qvals {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
 }
 
-/* Reserved line so cards stay the same height and their figures/bars align,
-   whether or not a descoped note is present. */
-.contract-qcard__note {
-  min-height: calc(var(--fs-xs) * var(--lh-normal));
-  font-size: var(--fs-xs);
-  color: var(--c-text-faint);
+.contract-strip__qc {
+  color: var(--c-accent);
+}
+
+.contract-strip__qp {
+  color: var(--c-pipeline);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .contract-ocard,
-  .contract-qcard {
+  .contract-hero__part,
+  .contract-hero__cue,
+  .contract-strip__more,
+  .contract-expand,
+  .contract-expand__chev {
     transition: none;
   }
-  .contract-ocard:hover,
-  .contract-qcard:hover {
+  .contract-detail {
+    animation: none;
+  }
+  .contract-hero__part:hover {
     transform: none;
   }
 }
