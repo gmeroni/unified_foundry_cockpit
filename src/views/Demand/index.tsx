@@ -8,11 +8,12 @@ import { formatMoney } from '../../lib/format';
 import { useCost, useData } from '../../state/hooks';
 import { useSelectedQuarter } from '../../state/quarter';
 import { useStore } from '../../state/store';
-import { Button, EmptyState, Select } from '../../components/ui';
+import { Button, DownloadIcon, EmptyState, Select } from '../../components/ui';
 import { ProjectCard } from './ProjectCard';
 import { DemandSummaryDrawer } from './DemandSummaryDrawer';
 import { CombinedTeamModal } from './CombinedTeamModal';
-import { proratedEstimateByQuarter } from './estimateSplit';
+import { ProjectsSummaryDialog } from './ProjectsSummaryDialog';
+import { proratedEstimateByQuarter, type AmountLens } from './estimateSplit';
 import './demand.css';
 
 const FILTER_ALL = 'all';
@@ -44,6 +45,8 @@ export function Demand() {
   // to preview a combined team composition. Nothing is persisted.
   const [mergeIds, setMergeIds] = useState<Set<string>>(new Set());
   const [mergeOpen, setMergeOpen] = useState(false);
+  // The projects-summary export dialog (table of the currently-visible projects).
+  const [summaryOpen, setSummaryOpen] = useState(false);
 
   const toggleMerge = useCallback((id: string) => {
     setMergeIds((prev) => {
@@ -88,6 +91,13 @@ export function Demand() {
     [data.sows],
   );
 
+  // Default lens for the summary export: match the page filter (pipeline / a WO),
+  // otherwise start on pipeline. The user can change it in the modal's dropdown.
+  const initialLens = useMemo<AmountLens>(() => {
+    if (filter.startsWith('wo:')) return { kind: 'wo', code: filter.slice(3) };
+    return { kind: 'pipeline' };
+  }, [filter]);
+
   // projectId -> quarters with a priced (fte>0) cell. Drives both the "pipeline"
   // dropdown test AND the selected-quarter scoping below.
   const estimatedByProject = useMemo(
@@ -126,18 +136,22 @@ export function Demand() {
           // ones (their € lands on a WO) and the Contracted / WO views exclude it.
           return filter === 'pipeline' && !resolveCreditWo(p, knownWo) && (p.clientEstimate ?? 0) > 0;
         }
-        if (filter === 'contracted') return Object.keys(p.woByQuarter).length > 0;
+        // The page is scoped to the selected quarter, so the status filters
+        // describe THAT quarter's state — not the project's other quarters. A
+        // project contracted for the selected quarter but with an uncontracted
+        // tail in a later quarter is "contracted" here, not "pipeline".
+        if (filter === 'contracted') return !!p.woByQuarter[selectedQuarter];
         if (filter === 'pipeline') {
           const qs = estimatedByProject.get(p.id);
-          return !!qs && [...qs].some((q) => !p.woByQuarter[q]);
+          return !!qs && qs.has(selectedQuarter) && !p.woByQuarter[selectedQuarter];
         }
         if (filter.startsWith('wo:')) {
-          return Object.values(p.woByQuarter).includes(filter.slice(3));
+          return p.woByQuarter[selectedQuarter] === filter.slice(3);
         }
         return true;
       })
       .sort(byNewest);
-  }, [data.projects, estimatedByProject, inSelectedQuarter, filter, knownWo]);
+  }, [data.projects, estimatedByProject, inSelectedQuarter, filter, knownWo, selectedQuarter]);
 
   // Keep the merge selection scoped to what's currently on screen: drop any
   // picked project that the active filter / quarter now hides (or that was
@@ -280,6 +294,15 @@ export function Demand() {
               <Button variant="subtle" size="sm" onClick={expandAll} disabled={allExpanded}>
                 Expand all
               </Button>
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() => setSummaryOpen(true)}
+                disabled={data.projects.length === 0}
+                title="Export a summary of pipeline or Work-Order amounts"
+              >
+                <DownloadIcon /> Export
+              </Button>
               <Button onClick={handleAddProject}>Add project</Button>
             </div>
           </div>
@@ -394,6 +417,15 @@ export function Demand() {
       {mergeOpen && (
         <CombinedTeamModal open onClose={() => setMergeOpen(false)} projectIds={mergeIdList} />
       )}
+
+      <ProjectsSummaryDialog
+        open={summaryOpen}
+        onClose={() => setSummaryOpen(false)}
+        projects={data.projects}
+        sows={data.sows}
+        initialLens={initialLens}
+        selectedQuarter={selectedQuarter}
+      />
     </div>
   );
 }

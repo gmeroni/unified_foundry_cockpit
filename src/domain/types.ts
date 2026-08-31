@@ -53,6 +53,9 @@ export interface Allocation {
 export interface Project {
   id: ID;
   name: string;
+  /** Free-text description of the project's scope/intent (may be empty). Shown
+   * and edited from the Project Estimates card's description popup. */
+  description: string;
   order: number;
   /** ISO-8601 timestamp of when the project was created. Drives newest-first
    * ordering and the "Created …" label in the estimates view. */
@@ -125,8 +128,20 @@ export interface RateConfig {
   currency: string; // 'EUR'
   baselineThresholdMD: number; // 420 — man-days billed at the baseline rate
   baselineRate: number; // 833 €/day (all roles, within the baseline pool)
-  flexSimpleRate: number; // 520 €/day (non-premium roles, flex tier)
-  flexPremiumRate: number; // 1120 €/day (premium roles, flex tier)
+  /**
+   * LEGACY flex rates — apply to projects created BEFORE the rate cutoff
+   * (see RATE_CUTOFF_ISO in ./rates). Retained unchanged so old projects keep
+   * their original figures.
+   */
+  flexSimpleRate: number; // 520 €/day (non-premium roles, flex tier) — legacy/pre-cutoff
+  flexPremiumRate: number; // 1120 €/day (premium roles, flex tier) — legacy/pre-cutoff
+  /**
+   * NEW flex rates — apply to projects created ON/AFTER the rate cutoff. Derived
+   * from the correct USD→EUR conversion of the source rates ($450 / $960 at the
+   * highest euros-per-dollar rate over Dec 2025–Aug 2026).
+   */
+  newFlexSimpleRate: number; // 395 €/day (non-premium roles, flex tier) — post-cutoff
+  newFlexPremiumRate: number; // 840 €/day (premium roles, flex tier) — post-cutoff
 }
 
 export interface BusinessDayOverride {
@@ -135,7 +150,7 @@ export interface BusinessDayOverride {
 }
 
 export interface AppState {
-  schemaVersion: number; // current = 7
+  schemaVersion: number; // current = 8
   period: Period; // capacity quarter (weeks + supply/demand/gap) — stays Q3
   /** Global estimate horizon: the union of every project's own `estimateMonths`
    * (floored to `period.months` when there are no projects). Chronological,

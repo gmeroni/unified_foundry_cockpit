@@ -30,6 +30,7 @@
 // and drops out of pipeline. Total portfolio is unchanged either way.
 
 import type { AppState, BusinessDayOverride, ID, MonthKey, Project } from '../domain/types';
+import { usesNewRates } from '../domain/rates';
 import { businessDaysInMonth, orderedQuarters, quarterKeyOf } from './time';
 
 export type ProjectTier = 'baseline' | 'flex';
@@ -107,8 +108,15 @@ export function computeCost(state: AppState): CostBreakdown {
   const rowById = new Map(state.estimateRows.map((r) => [r.id, r]));
   const skillById = new Map(state.skillProfiles.map((s) => [s.id, s]));
 
-  const flexRateFor = (premiumFlex: boolean): number =>
-    premiumFlex ? rateConfig.flexPremiumRate : rateConfig.flexSimpleRate;
+  // Flex rate is project-aware: projects created on/after the rate cutoff bill at
+  // the corrected newFlex* rates; earlier projects keep the legacy flex* rates.
+  const flexRateFor = (premiumFlex: boolean, projectId: ID): number => {
+    const project = projectById.get(projectId);
+    const isNew = project ? usesNewRates(project) : false;
+    const simple = isNew ? rateConfig.newFlexSimpleRate : rateConfig.flexSimpleRate;
+    const premium = isNew ? rateConfig.newFlexPremiumRate : rateConfig.flexPremiumRate;
+    return premiumFlex ? premium : simple;
+  };
 
   // Quarters span the estimate horizon plus any quarter an estimate actually
   // falls in (defensive against stray cells outside the horizon).
@@ -274,7 +282,7 @@ export function computeCost(state: AppState): CostBreakdown {
         qBaseline += cellCost;
         baselineMD += c.md;
       } else {
-        cellCost = c.md * flexRateFor(c.premiumFlex);
+        cellCost = c.md * flexRateFor(c.premiumFlex, c.projectId);
         qFlex += cellCost;
       }
       addProjectQuarter(c.projectId, quarter, cellCost);

@@ -78,6 +78,8 @@ const RESOURCE_TABLE: ReadonlyArray<readonly [Area, string, string, readonly num
 
 interface ProjectSeed {
   name: string;
+  /** Short free-text scope note, shown in the card's description popup. */
+  description: string;
   /** quarterKey -> sowCode. A quarter present = CONTRACTED to that WO; absent = pipeline. */
   woByQuarter: Record<string, string>;
   descoped: boolean;
@@ -89,6 +91,8 @@ interface ProjectSeed {
 const PROJECT_TABLE: ReadonlyArray<ProjectSeed> = [
   {
     name: 'RC Roles',
+    description:
+      'Core Royal Canin governance roles — Program Director, Change Manager and SME steering the Unified Foundry program.',
     woByQuarter: { 'Q3.26': 'WO06' },
     descoped: false,
     fundingSource: 'EOS Core',
@@ -100,6 +104,8 @@ const PROJECT_TABLE: ReadonlyArray<ProjectSeed> = [
   },
   {
     name: 'Warehouse Design',
+    description:
+      'Functional and data design of the warehouse reporting layer, ahead of the build workstream.',
     woByQuarter: { 'Q3.26': 'WO06' },
     descoped: false,
     fundingSource: 'EOS Core',
@@ -112,6 +118,8 @@ const PROJECT_TABLE: ReadonlyArray<ProjectSeed> = [
   },
   {
     name: 'Upload Hub',
+    description:
+      'Web front-end for the data upload hub, letting business users load and validate source files.',
     woByQuarter: { 'Q3.26': 'WO06' },
     descoped: false,
     fundingSource: 'EOS Core',
@@ -122,6 +130,8 @@ const PROJECT_TABLE: ReadonlyArray<ProjectSeed> = [
   },
   {
     name: 'Aurora R5 Scaling',
+    description:
+      'Scaling the Aurora platform to Release 5 with added data-engineering and functional capacity.',
     woByQuarter: { 'Q3.26': 'WO06' },
     descoped: false,
     fundingSource: 'EOS Core',
@@ -134,6 +144,8 @@ const PROJECT_TABLE: ReadonlyArray<ProjectSeed> = [
   },
   {
     name: 'EOS Value Dashboard',
+    description:
+      'Executive dashboard surfacing EOS value, adoption and outcome metrics for leadership.',
     woByQuarter: { 'Q3.26': 'WO06' },
     descoped: false,
     fundingSource: 'EOS Value',
@@ -146,6 +158,8 @@ const PROJECT_TABLE: ReadonlyArray<ProjectSeed> = [
   },
   {
     name: 'Aurora Clinical Alliance',
+    description:
+      'Aurora extension scoped for the clinical-alliance workstream; still in the pipeline.',
     woByQuarter: {},
     descoped: false,
     fundingSource: 'EOS Growth',
@@ -158,6 +172,8 @@ const PROJECT_TABLE: ReadonlyArray<ProjectSeed> = [
   },
   {
     name: 'CEE Portfolio',
+    description:
+      'Central & Eastern Europe portfolio reporting and data-visualization buildout.',
     woByQuarter: {},
     descoped: false,
     fundingSource: 'EOS Growth',
@@ -170,6 +186,8 @@ const PROJECT_TABLE: ReadonlyArray<ProjectSeed> = [
   },
   {
     name: 'Gateway - Data Visualization',
+    description:
+      'Gateway analytics layer delivering the client-facing data-visualization suite.',
     woByQuarter: { 'Q3.26': 'WO05' },
     descoped: false,
     fundingSource: 'D&A',
@@ -232,6 +250,7 @@ export function seedState(): AppState {
     const project: Project = {
       id: newId(),
       name: p.name,
+      description: p.description,
       order,
       createdAt: new Date(PROJECT_EPOCH + order * 6 * 86400000).toISOString(),
       fundingSource: p.fundingSource,
@@ -271,8 +290,10 @@ export function seedState(): AppState {
     currency: 'EUR',
     baselineThresholdMD: 420,
     baselineRate: 833,
-    flexSimpleRate: 520,
-    flexPremiumRate: 1120,
+    flexSimpleRate: 520, // legacy — pre-cutoff projects
+    flexPremiumRate: 1120, // legacy — pre-cutoff projects
+    newFlexSimpleRate: 395, // $450 × 0.8764 (USD→EUR, highest euros/$ Dec'25–Aug'26), rounded up
+    newFlexPremiumRate: 840, // $960 × 0.8764, rounded
   };
 
   const businessDayOverrides: BusinessDayOverride[] = [

@@ -24,6 +24,8 @@ function baseState(partial: Partial<AppState>): AppState {
       baselineRate: 833,
       flexSimpleRate: 520,
       flexPremiumRate: 1120,
+      newFlexSimpleRate: 395,
+      newFlexPremiumRate: 840,
     },
     businessDayOverrides: [],
     meta: { appName: 'test', createdAt: '', updatedAt: '' },

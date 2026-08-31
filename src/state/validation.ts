@@ -35,6 +35,8 @@ const RATE_NUMERIC_KEYS = [
   'baselineRate',
   'flexSimpleRate',
   'flexPremiumRate',
+  'newFlexSimpleRate',
+  'newFlexPremiumRate',
 ] as const;
 
 export function validateAppState(raw: unknown): { ok: boolean; errors: string[] } {
@@ -94,6 +96,9 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
       }
       if (typeof p.descoped !== 'boolean') {
         errors.push(`projects[${i}].descoped must be a boolean`);
+      }
+      if (typeof p.description !== 'string') {
+        errors.push(`projects[${i}].description must be a string`);
       }
       if (!isRecord(p.woByQuarter) || !Object.values(p.woByQuarter).every((v) => typeof v === 'string')) {
         errors.push(`projects[${i}].woByQuarter must be an object of string -> string`);

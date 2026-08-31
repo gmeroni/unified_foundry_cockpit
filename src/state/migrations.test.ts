@@ -20,15 +20,33 @@ describe('migrate', () => {
     expect(typeof result.data!.meta.updatedAt).toBe('string');
   });
 
-  it('rejects a future schemaVersion (8)', () => {
+  it('rejects a future schemaVersion (10)', () => {
     const raw = rawSeed();
-    raw.schemaVersion = 8;
+    raw.schemaVersion = 10;
 
     const result = migrate(raw);
 
     expect(result.ok).toBe(false);
     expect(result.data).toBeUndefined();
     expect(result.errors && result.errors.length).toBeGreaterThan(0);
+  });
+
+  it('migrates a v8 object (no newFlex rates) to v9, backfilling 395 / 840', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 8;
+    const rate = raw.rateConfig as Record<string, unknown>;
+    delete rate.newFlexSimpleRate;
+    delete rate.newFlexPremiumRate;
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(9);
+    expect(result.data!.rateConfig.newFlexSimpleRate).toBe(395);
+    expect(result.data!.rateConfig.newFlexPremiumRate).toBe(840);
+    // Legacy flex rates are left untouched.
+    expect(result.data!.rateConfig.flexSimpleRate).toBe(520);
+    expect(result.data!.rateConfig.flexPremiumRate).toBe(1120);
   });
 
   it('migrates a v1 object (priced/status/sowCode + no estimateMonths) to current schema', () => {
@@ -71,7 +89,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(7);
+    expect(result.data!.schemaVersion).toBe(9);
     expect(result.data!.estimateMonths).toEqual(result.data!.period.months);
 
     const projects = result.data!.projects;
@@ -114,7 +132,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(7);
+    expect(result.data!.schemaVersion).toBe(9);
     for (const p of result.data!.projects) {
       // Backfilled from the global horizon at migration time.
       expect(p.estimateMonths).toEqual(result.data!.estimateMonths);
@@ -134,7 +152,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(7);
+    expect(result.data!.schemaVersion).toBe(9);
     const projects = result.data!.projects;
     expect(projects.every((p) => typeof p.createdAt === 'string')).toBe(true);
     // Higher order => later createdAt, so newest-first ordering is preserved.
@@ -158,8 +176,24 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(7);
+    expect(result.data!.schemaVersion).toBe(9);
     expect(result.data!.projects.every((p) => p.creditWo === null)).toBe(true);
+  });
+
+  it('migrates a v7 object (no description) to v8, backfilling description=""', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 7;
+    raw.projects = (raw.projects as Array<Record<string, unknown>>).map((p) => {
+      const legacy = { ...p };
+      delete legacy.description;
+      return legacy;
+    });
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(9);
+    expect(result.data!.projects.every((p) => p.description === '')).toBe(true);
   });
 
   it('rejects a missing schemaVersion', () => {

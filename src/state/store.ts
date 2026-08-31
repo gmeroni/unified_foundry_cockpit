@@ -62,6 +62,7 @@ export interface CockpitStore {
     id: ID,
     patch: {
       name?: string;
+      description?: string;
       fundingSource?: FundingSource;
       descoped?: boolean;
       clientEstimate?: number | null;
@@ -234,6 +235,7 @@ export const useStore = create<CockpitStore>()((set, get) => ({
     const project: Project = {
       id: newId(),
       name,
+      description: '',
       order: nextOrder(get().data.projects),
       createdAt: new Date().toISOString(),
       fundingSource: 'EOS Core',
@@ -319,6 +321,7 @@ export const useStore = create<CockpitStore>()((set, get) => ({
     const newProject: Project = {
       id: newId(),
       name: `${source.name} (copy)`,
+      description: source.description,
       order: nextOrder(state.data.projects),
       createdAt: new Date().toISOString(),
       fundingSource: source.fundingSource,

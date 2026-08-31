@@ -1,5 +1,5 @@
-// Rate Card admin panel: edit currency + the four rate-card numbers that
-// feed cost.ts (baseline pool threshold/rate, flex simple/premium rates).
+// Rate Card admin panel: edit currency + the rate-card numbers that feed
+// cost.ts (baseline pool threshold/rate, legacy + new flex simple/premium rates).
 
 import { useEffect, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import type { RateConfig } from '../../domain/types';
@@ -7,7 +7,13 @@ import { MoneyInput } from '../../components/ui';
 import { useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
 
-type NumericKey = 'baselineThresholdMD' | 'baselineRate' | 'flexSimpleRate' | 'flexPremiumRate';
+type NumericKey =
+  | 'baselineThresholdMD'
+  | 'baselineRate'
+  | 'flexSimpleRate'
+  | 'flexPremiumRate'
+  | 'newFlexSimpleRate'
+  | 'newFlexPremiumRate';
 
 type RateField = { key: NumericKey; label: string; unit: string; money?: boolean };
 
@@ -18,9 +24,16 @@ const BASELINE_FIELDS: ReadonlyArray<RateField> = [
   { key: 'baselineRate', label: 'Rate', unit: '/day', money: true },
 ];
 
+// Legacy flex rates — bill projects created BEFORE the rate cutoff.
 const FLEX_FIELDS: ReadonlyArray<RateField> = [
   { key: 'flexSimpleRate', label: 'Simple', unit: '/day', money: true },
   { key: 'flexPremiumRate', label: 'Premium', unit: '/day', money: true },
+];
+
+// New flex rates — bill projects created ON/AFTER the rate cutoff.
+const NEW_FLEX_FIELDS: ReadonlyArray<RateField> = [
+  { key: 'newFlexSimpleRate', label: 'Simple', unit: '/day', money: true },
+  { key: 'newFlexPremiumRate', label: 'Premium', unit: '/day', money: true },
 ];
 
 interface NumberFieldProps {
@@ -134,9 +147,25 @@ export function RateConfigPanel() {
         </div>
 
         <div className="rate-group">
-          <span className="rate-group__title">Flex tiers</span>
+          <span className="rate-group__title">Flex tiers — old projects</span>
           <div className="data-field-grid">
             {FLEX_FIELDS.map((f) => (
+              <NumberField
+                key={f.key}
+                label={f.label}
+                unit={f.unit}
+                money={f.money}
+                value={rateConfig[f.key]}
+                onCommit={(next) => updateRateConfig({ [f.key]: next } as Partial<RateConfig>)}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="rate-group">
+          <span className="rate-group__title">Flex tiers — new projects</span>
+          <div className="data-field-grid">
+            {NEW_FLEX_FIELDS.map((f) => (
               <NumberField
                 key={f.key}
                 label={f.label}

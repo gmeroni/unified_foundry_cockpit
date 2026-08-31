@@ -21,7 +21,7 @@ It answers two questions at a glance:
 ## The money model
 
 - Each **demand line** (project × skill × month) is tagged **Baseline** or **Flex** and valued `FTE × business-days-in-month × rate`.
-- Rates (€/day, editable in Admin): **Baseline 835**, **Flex 520**, **Flex premium 1120** (premium applies to skill profiles flagged premium — seeded as SME, Change Manager, Architect).
+- Rates (€/day, editable in Admin): **Baseline 833**. Flex rates depend on when the project was created — projects created before the rate cutoff (2026-08-31) bill the legacy **Flex 520 / Flex premium 1120**; projects created on/after it bill the corrected **Flex 395 / Flex premium 840** (from the USD→EUR conversion of the $450 / $960 source rates). Premium applies to skill profiles flagged premium — seeded as SME, Change Manager, Architect.
 - A quarter's **actual** = Σ demand-line cost. **Variance** = your committed figure − actual. The running **carry-out** threads through quarters: positive = credit (headroom), negative = debit (scoped beyond the SOW).
 - Capacity (the cross-reference) reconciles weekly supply % (rolled up business-day-weighted into monthly FTE by skill) against monthly demand FTE.
 

@@ -49,6 +49,39 @@ export function CopyIcon({ size = 15 }: { size?: number }) {
   );
 }
 
+/** Note / description — a sheet with text lines. Filled variant marks a project
+ * that already has a description. */
+export function NoteIcon({ size = 15, filled = false }: { size?: number; filled?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g
+        fill={filled ? 'currentColor' : 'none'}
+        fillOpacity={filled ? 0.14 : undefined}
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="3" y="2.2" width="10" height="11.6" rx="1.8" />
+        <path d="M5.5 5.4h5M5.5 8h5M5.5 10.6h3" />
+      </g>
+    </svg>
+  );
+}
+
+/** Download / export — a tray with a down arrow into it. */
+export function DownloadIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M8 2.4v6.9" />
+        <path d="M5.2 6.8L8 9.6l2.8-2.8" />
+        <path d="M2.8 11.2v1.2a1.2 1.2 0 0 0 1.2 1.2h8a1.2 1.2 0 0 0 1.2-1.2v-1.2" />
+      </g>
+    </svg>
+  );
+}
+
 /** Trash — delete/remove. */
 export function TrashIcon({ size = 15 }: { size?: number }) {
   return (

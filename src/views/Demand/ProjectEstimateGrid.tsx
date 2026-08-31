@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useState, type FocusEvent } from 'react';
 import type { EstimateRow, Project } from '../../domain/types';
+import { usesNewRates } from '../../domain/rates';
 import { businessDaysInMonth, monthLabel, orderedQuarters, quarterKeyOf } from '../../engine/index';
 import { formatFte, formatMoney, formatMoneyK } from '../../lib/format';
 import { DataGrid, type DataGridColumn, type DataGridFooterCell } from '../../components/DataGrid';
@@ -107,9 +108,19 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
   const monthTotal = (month: string): number =>
     rows.reduce((sum, row) => sum + (estimateByKey.get(`${row.id}|${month}`) ?? 0), 0);
 
+  // This project's applicable flex rates — new (post-cutoff) or legacy — mirroring
+  // the engine's project-aware pricing so the grid's hints reconcile with Actual.
+  const isNewRates = usesNewRates(project);
+  const flexSimpleRate = isNewRates
+    ? data.rateConfig.newFlexSimpleRate
+    : data.rateConfig.flexSimpleRate;
+  const flexPremiumRate = isNewRates
+    ? data.rateConfig.newFlexPremiumRate
+    : data.rateConfig.flexPremiumRate;
+
   const flexRateFor = (skillProfileId: string): number => {
     const skill = skillById.get(skillProfileId);
-    return skill?.premiumFlex ? data.rateConfig.flexPremiumRate : data.rateConfig.flexSimpleRate;
+    return skill?.premiumFlex ? flexPremiumRate : flexSimpleRate;
   };
 
   // The project's whole-project tier per quarter (from useCost). An auto row
@@ -164,19 +175,19 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
     () => [
       { value: '', label: 'Auto' },
       { value: String(data.rateConfig.baselineRate), label: formatMoney(data.rateConfig.baselineRate) },
-      { value: String(data.rateConfig.flexSimpleRate), label: formatMoney(data.rateConfig.flexSimpleRate) },
+      { value: String(flexSimpleRate), label: formatMoney(flexSimpleRate) },
       {
-        value: String(data.rateConfig.flexPremiumRate),
-        label: formatMoney(data.rateConfig.flexPremiumRate),
+        value: String(flexPremiumRate),
+        label: formatMoney(flexPremiumRate),
       },
     ],
-    [data.rateConfig],
+    [data.rateConfig, flexSimpleRate, flexPremiumRate],
   );
 
   const autoRateTitle =
     `Auto — pooled tiered rate. The first ${data.rateConfig.baselineThresholdMD} MD/quarter of ALL auto effort ` +
-    `bill at the €${data.rateConfig.baselineRate} baseline; the rest at flex (€${data.rateConfig.flexSimpleRate} ` +
-    `simple / €${data.rateConfig.flexPremiumRate} premium). The hint shows the resulting blended €/day, not a flat rate. ` +
+    `bill at the €${data.rateConfig.baselineRate} baseline; the rest at flex (€${flexSimpleRate} ` +
+    `simple / €${flexPremiumRate} premium). The hint shows the resulting blended €/day, not a flat rate. ` +
     `Set a flat rate below to bill outside the pool.`;
   const overrideRateTitle = 'Flat €/day override — bills outside the baseline pool, no baseline discount.';
 

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { AppState, EstimateRow, Project } from '../domain/types';
 import { cellMD, computeCost } from './cost';
 
-// Fixture rates: baselineThresholdMD 10, baselineRate 100, flexSimple 50,
-// flexPremium 200; July forced to 20 business days. Skill A = simple, B = premium.
+// Fixture rates: baselineThresholdMD 10, baselineRate 100, LEGACY flexSimple 50,
+// flexPremium 200; NEW (post-cutoff) flexSimple 30, flexPremium 120; July forced
+// to 20 business days. Skill A = simple, B = premium. `proj` is pre-cutoff
+// (legacy rates); `projNew` is post-cutoff (new rates).
 function costState(partial: Partial<AppState> = {}): AppState {
   return {
     schemaVersion: 5,
@@ -28,6 +30,8 @@ function costState(partial: Partial<AppState> = {}): AppState {
       baselineRate: 100,
       flexSimpleRate: 50,
       flexPremiumRate: 200,
+      newFlexSimpleRate: 30,
+      newFlexPremiumRate: 120,
     },
     businessDayOverrides: [{ monthKey: '2026-07', businessDays: 20 }],
     meta: { appName: 'test', createdAt: '', updatedAt: '' },
@@ -40,6 +44,7 @@ function proj(id: string, wo: string | null, order = 0): Project {
   return {
     id,
     name: id,
+    description: '',
     order,
     createdAt: '2026-01-01T00:00:00.000Z',
     fundingSource: 'D&A',
@@ -50,6 +55,11 @@ function proj(id: string, wo: string | null, order = 0): Project {
     clientEstimate: null,
     creditWo: null,
   };
+}
+
+/** A post-cutoff project (created on/after RATE_CUTOFF_ISO) — bills NEW flex rates. */
+function projNew(id: string, wo: string | null, order = 0): Project {
+  return { ...proj(id, wo, order), createdAt: '2026-09-01T00:00:00.000Z' };
 }
 
 /** An auto (no rate override) estimate row. */
@@ -104,6 +114,38 @@ describe('computeCost — whole-project tiers (NO averaging)', () => {
     expect(r.projectCost.get('p1')).toBeCloseTo(3000, 6);
     expect(r.baselineValue).toBe(0);
     expect(r.flexValue).toBeCloseTo(3000, 6);
+  });
+});
+
+describe('computeCost — flex rate era by project createdAt (rate cutoff)', () => {
+  it('a post-cutoff project bills flex at the NEW rates', () => {
+    // projNew p1: simple 20 MD + premium 10 MD = 30 MD > 10 => flex.
+    // NEW rates: simple 30, premium 120.
+    const r = computeCost(costState({ projects: [projNew('p1', 'WO06')] }));
+    expect(r.projectTierByQuarter.get('p1')?.get('Q3.26')).toBe('flex');
+    // A: 20 × 30 = 600 ; B: 10 × 120 = 1200
+    expect(r.projectCost.get('p1')).toBeCloseTo(1800, 6);
+    expect(r.flexValue).toBeCloseTo(1800, 6);
+  });
+
+  it('old and new projects share the baseline pool but each flexes at its own era', () => {
+    // threshold 10. p1 old baseline (6 MD), p2 new flex, p3 old flex (hard cutoff).
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        projects: [proj('p1', 'WO06', 0), projNew('p2', 'WO06', 1), proj('p3', 'WO06', 2)],
+        estimateRows: [rowAuto('r1', 'p1', 'A'), rowAuto('r2', 'p2', 'A'), rowAuto('r3', 'p3', 'A')],
+        estimates: [
+          { rowId: 'r1', monthKey: '2026-07', fte: 0.3 }, // 6 MD => baseline
+          { rowId: 'r2', monthKey: '2026-07', fte: 1 }, // 20 MD => flex (new)
+          { rowId: 'r3', monthKey: '2026-07', fte: 0.25 }, // 5 MD => flex (legacy)
+        ],
+      }),
+    );
+    expect(r.projectCost.get('p1')).toBeCloseTo(600, 6); // 6 × 100 baseline (shared)
+    expect(r.projectCost.get('p2')).toBeCloseTo(600, 6); // 20 × 30 NEW flex
+    expect(r.projectCost.get('p3')).toBeCloseTo(250, 6); // 5 × 50 LEGACY flex
+    expect(r.baselineValue).toBeCloseTo(600, 6);
   });
 });
 

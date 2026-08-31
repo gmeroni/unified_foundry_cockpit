@@ -10,11 +10,12 @@ import { orderedQuarters } from '../../engine/index';
 import { formatDate, formatMD, formatMoney, formatMoneyK } from '../../lib/format';
 import { useCost, useData } from '../../state/hooks';
 import { useStore } from '../../state/store';
-import { Button, CalendarIcon, ConfirmDialog, CopyIcon, MoneyInput, TrashIcon } from '../../components/ui';
+import { Button, CalendarIcon, ConfirmDialog, CopyIcon, MoneyInput, NoteIcon, TrashIcon } from '../../components/ui';
 import { ProjectAttributeBar, DESCOPED_CARD_CLASS, isDescopedProject } from './ProjectAttributeBar';
 import { ProjectEstimateGrid } from './ProjectEstimateGrid';
 import { FundingSplitBreakdown } from './FundingSplitBreakdown';
 import { DuplicateProjectDialog } from './DuplicateProjectDialog';
+import { ProjectDescriptionDialog } from './ProjectDescriptionDialog';
 import { proratedEstimateByQuarter } from './estimateSplit';
 
 export interface ProjectCardProps {
@@ -52,6 +53,7 @@ export function ProjectCard({
   const removeProject = useStore((s) => s.removeProject);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
 
   // WO code -> "code — label" for the collapsed status-chip tooltip.
   const woTitle = useMemo(() => {
@@ -81,6 +83,7 @@ export function ProjectCard({
     [project.clientEstimate, quarterKeys, actualByQuarter, actual],
   );
 
+  const hasDescription = project.description.trim().length > 0;
   const descoped = isDescopedProject(project);
   const className = [
     'card',
@@ -138,7 +141,7 @@ export function ProjectCard({
               {project.fundingSplit && (
                 <span className={`chip chip--${FUND_MOD[project.fundingSplit.secondarySource]}`}>
                   <span className="chip__dot" aria-hidden="true" />
-                  {project.fundingSplit.secondarySource} {project.fundingSplit.secondaryPct}%
+                  {project.fundingSplit.secondarySource}
                   <span className="chip__amt num">{formatMoneyK(splitSecondaryAmount)}</span>
                 </span>
               )}
@@ -195,6 +198,16 @@ export function ProjectCard({
                 >
                   <CalendarIcon size={15} />
                 </span>
+                <Button
+                  variant="icon"
+                  size="sm"
+                  className={hasDescription ? 'pc-icon-note pc-icon-note--set' : 'pc-icon-note'}
+                  title={hasDescription ? project.description : 'Add a description'}
+                  aria-label={hasDescription ? 'Edit project description' : 'Add project description'}
+                  onClick={() => setDescriptionOpen(true)}
+                >
+                  <NoteIcon filled={hasDescription} />
+                </Button>
                 <Button
                   variant="icon"
                   size="sm"
@@ -313,6 +326,12 @@ export function ProjectCard({
         project={project}
         open={duplicateOpen}
         onClose={() => setDuplicateOpen(false)}
+      />
+
+      <ProjectDescriptionDialog
+        project={project}
+        open={descriptionOpen}
+        onClose={() => setDescriptionOpen(false)}
       />
     </section>
   );

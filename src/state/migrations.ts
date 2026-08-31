@@ -7,7 +7,7 @@ import { APP_NAME } from '../domain/period';
 import { orderedQuarters } from '../engine/index';
 import { isRecord, validateAppState } from './validation';
 
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 9;
 
 export interface MigrateResult {
   ok: boolean;
@@ -198,6 +198,47 @@ function migrateV6toV7(s: RawState): RawState {
 }
 
 /**
+ * v7 -> v8: add a per-project `description` free-text field. Backfilled to an
+ * empty string — pre-v8 projects had no description. Idempotent: a project
+ * already carrying `description` is left untouched.
+ */
+function migrateV7toV8(s: RawState): RawState {
+  const next: RawState = { ...s };
+  if (Array.isArray(next.projects)) {
+    next.projects = next.projects.map((p: unknown) => {
+      if (!isRecord(p)) return p;
+      const project: Record<string, unknown> = { ...p };
+      if (typeof project.description !== 'string') {
+        project.description = '';
+      }
+      return project;
+    });
+  }
+  return next;
+}
+
+/**
+ * v8 -> v9: add the NEW (post-cutoff) flex rates to the global rateConfig,
+ * backfilled to the corrected USD→EUR figures (395 / 840). The legacy flex rates
+ * (520 / 1120) are left untouched — pre-cutoff projects still bill at them.
+ * Idempotent: a rateConfig already carrying the fields is left untouched.
+ */
+function migrateV8toV9(s: RawState): RawState {
+  const next: RawState = { ...s };
+  if (isRecord(next.rateConfig)) {
+    const rate: Record<string, unknown> = { ...next.rateConfig };
+    if (typeof rate.newFlexSimpleRate !== 'number') {
+      rate.newFlexSimpleRate = 395;
+    }
+    if (typeof rate.newFlexPremiumRate !== 'number') {
+      rate.newFlexPremiumRate = 840;
+    }
+    next.rateConfig = rate;
+  }
+  return next;
+}
+
+/**
  * Ordered, idempotent migration chain. Each step upgrades a state object toward
  * the current schema version and is safe to re-run on already-current data.
  */
@@ -208,6 +249,8 @@ const MIGRATIONS: ReadonlyArray<(s: RawState) => RawState> = [
   migrateV4toV5,
   migrateV5toV6,
   migrateV6toV7,
+  migrateV7toV8,
+  migrateV8toV9,
 ];
 
 export function migrate(raw: unknown): MigrateResult {

@@ -550,6 +550,198 @@
   color: var(--c-text-muted);
 }
 
+/* ---- Project description popup -------------------------------------------- */
+
+.desc-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 420px;
+}
+
+.desc-dialog__lead {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--c-text-muted);
+}
+
+.desc-dialog__input {
+  width: 100%;
+  resize: vertical;
+  min-height: 96px;
+  padding: var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-input);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+}
+
+.desc-dialog__input:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.desc-dialog__count {
+  margin: 0;
+  align-self: flex-end;
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+/* ---- Projects summary export (filtered table) ----------------------------- */
+
+.ui-modal.projects-summary-modal {
+  max-width: 860px;
+}
+
+.proj-summary__title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.proj-summary__scope {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--c-text-muted);
+}
+
+.proj-summary {
+  overflow-x: auto;
+}
+
+/* Lens dropdown (left) + by-source switch (right). */
+.proj-summary__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.proj-summary__lens {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.proj-summary__lens-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.proj-summary__empty {
+  margin: var(--sp-5) 0;
+  text-align: center;
+  color: var(--c-text-muted);
+}
+
+.proj-summary__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.proj-summary__table th {
+  text-align: left;
+  padding: 0 var(--sp-3) var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+  border-bottom: 1px solid var(--c-border);
+  white-space: nowrap;
+}
+
+.proj-summary__table td {
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--c-border);
+  vertical-align: middle;
+  color: var(--c-text);
+}
+
+.proj-summary__name {
+  font-weight: 600;
+}
+
+/* Credit amounts (descoped, negative) read in the deficit tone; debits stay ink. */
+.proj-summary__amt--credit {
+  color: var(--c-deficit);
+}
+
+/* Carry-over caption under the amount, e.g. "incl. €12,000 from Q3.26". */
+.proj-summary__carry {
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
+.proj-summary__total {
+  font-weight: 700;
+  font-size: var(--fs-md);
+}
+
+.proj-summary__recon {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--c-text-muted);
+}
+
+.proj-summary__amt-col {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.proj-summary__amt--zero {
+  color: var(--c-text-faint);
+}
+
+.proj-summary__funding,
+.proj-summary__amounts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.proj-summary__funding {
+  align-items: flex-start;
+  min-width: 150px;
+}
+
+.proj-summary__amounts {
+  align-items: flex-end;
+}
+
+/* Match line-box heights so a dual-funded row's sources line up with its split
+   amounts, one-to-one, across the Funding and Not-yet-contracted columns. */
+.proj-summary__fund-chip,
+.proj-summary__amounts > span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+}
+
+.proj-summary__table tfoot td {
+  border-bottom: none;
+  border-top: 2px solid var(--c-border);
+  padding-top: var(--sp-3);
+  font-weight: 700;
+}
+
 /* ---- Combined-team popup -------------------------------------------------- */
 
 /* Wider than the default modal so the skill × month grid fits without
@@ -772,6 +964,12 @@
 .pc-icon-danger:hover {
   background: var(--c-deficit-weak);
   color: var(--c-deficit);
+}
+
+/* Description icon: tinted accent when the project already has a description,
+   so it's obvious at a glance which cards carry a note. */
+.pc-icon-note--set {
+  color: var(--c-accent);
 }
 
 .attr-bar__name {

@@ -23,6 +23,7 @@ import {
 } from '../../components/DataGrid';
 import { FteCell } from '../../components/cells/FteCell';
 import { Button } from '../../components/ui';
+import { ResourceNameCell } from './ResourceNameCell';
 
 export interface WeeklyCapacityGridProps {
   area: string;
@@ -82,7 +83,7 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
         width: '150px',
         render: (r) => (
           <div className="capacity-grid__resource">
-            <span className="capacity-grid__resource-name">{r.name}</span>
+            <ResourceNameCell id={r.id} name={r.name} />
             <Button
               variant="danger-ghost"
               size="sm"
