@@ -80,6 +80,17 @@ An older JSON store is deliberately **not** imported here. Migrating it is the
 browser's job ([`src/state/migrations.ts`](../src/state/migrations.ts)); load it
 through **Data → Import** and it will be migrated and then saved to the database.
 
+### Pointing the server at a different database
+
+`COCKPIT_DB` overrides the path (relative to the repo root, or absolute). The e2e
+suite uses it to run against a throwaway file, and CI needs it because a fresh
+checkout has no `data/` directory at all.
+
+Setting it also switches step 1 **off**: importing `data/cockpit-state.json` into a
+database that is deliberately somewhere else would copy the real dataset into a
+throwaway file, which is the opposite of what the override is for. `COCKPIT_LEGACY_JSON`
+turns it back on, explicitly.
+
 ## Why SQLite, and why `node:sqlite`
 
 `node:sqlite` ships inside Node (≥ 22.5): no native build, no `node-gyp`, no

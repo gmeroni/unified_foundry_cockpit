@@ -24,3 +24,9 @@ jobs:
       # changed the SQL without regenerating them.
       - run: npm run gen:check
       - run: npm test
+      # The browser net. Only Chromium is downloaded — playwright.config.ts
+      # declares one project — and `--with-deps` adds the shared libraries the
+      # runner image does not ship. The suite brings up its own dev server against
+      # a throwaway database seeded from db/seed.sql, so it needs no data/ here.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

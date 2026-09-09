@@ -6,6 +6,11 @@ coverage
 .vite
 *.log
 
+# Playwright's failure artefacts. The suite reports with `list` and captures no
+# screenshots, so these only appear when a run fails; neither belongs in git.
+test-results
+playwright-report
+
 # File-backed working data. `data/cockpit.db` is the store — real client projects
 # and real people's names — so the whole folder stays out of git; back it up with
 # Data & Settings → Export JSON. `data/README.md` documents the chain and IS

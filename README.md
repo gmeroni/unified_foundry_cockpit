@@ -64,6 +64,7 @@ real client projects and real people's names.
 npm install
 npm run dev            # Vite dev server + the /api/state database API
 npm test               # Vitest: engine math, state, the SQLite layer, the oracle
+npm run test:e2e       # Playwright: the five routes, in a real browser
 npm run typecheck      # tsc --noEmit (strict)
 npm run lint           # eslint
 npm run format         # prettier --write .
@@ -86,6 +87,26 @@ npm run oracle:live    # local-only before/after report over the live dataset
 `oracle:live` is the refactor safety net: run it before a change and after, and
 diff. It is deliberately outside `npm test` and CI, because the file it reads
 does not exist in a fresh checkout.
+
+`test:e2e` starts its own dev server on its own port against a throwaway database
+seeded from `db/seed.sql`, so it never touches `data/cockpit.db` and runs in CI
+unchanged — it checks the store's project ids before its first write and refuses
+to run against anything but the seed. `e2e/routes.ts` holds every URL the suite
+uses, view paths and `/api/state` alike, so the Next.js migration edits one file.
+
+Before reorganising stylesheets, prove the reorganisation lossless:
+
+```bash
+npm run build
+npm run css:parity -- --save data/css-baseline.css   # capture today's build
+#   ... reorganise, rebuild ...
+npm run css:parity -- data/css-baseline.css          # compare against the new one
+```
+
+It normalises each sheet to a multiset of `(at-rule context, selector, sorted
+declarations)` and separately checks declaration order and cascade order. Read the
+header of `scripts/css-parity.mjs` for what it does **not** catch. Baselines live
+under `data/`, which is gitignored — they are build output, not source.
 
 ## Architecture
 

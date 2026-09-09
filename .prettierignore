@@ -2,6 +2,11 @@ dist
 coverage
 node_modules
 package-lock.json
+# A second checkout of this repo, living inside it. Prettier does not read
+# .gitignore, so without this `format:check` walks the worktree and reports the
+# generated files below at a path the entries below do not match — a failure
+# about a branch you are not on.
+.claude/worktrees
 # Generated artefacts — regenerate them, don't reformat them.
 db/rows.generated.ts
 src/domain/generated.ts

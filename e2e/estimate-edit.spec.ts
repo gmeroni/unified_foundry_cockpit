@@ -1,0 +1,65 @@
+// One cell edited by hand, all the way to the database and back.
+//
+// This is the path that carries every euro in the app: an FteCell commits on
+// blur, the store notifies, autosave debounces 500ms, serializes once and PUTs
+// to /api/state, and the store writes ~660 rows in one transaction. Nothing
+// tested it end to end -- db/api.test.ts covers the server, src/state covers the
+// reducer, and between them sat the part a user touches.
+//
+// The FTE cells are `type="text"` with `inputMode="decimal"`, so their role is
+// textbox and their accessible name is `${roleLabel} — ${monthLabel}`. That name
+// is built from the project's own role label, which is user-editable data, so the
+// spec expands exactly ONE card and keeps the names unambiguous that way rather
+// than reaching for a positional selector.
+
+import { expect, gotoRoute, landmark, test, waitForStatePut } from './fixtures';
+import { routeUrl } from './routes';
+
+const PROJECT = 'RC Roles';
+const CELL = 'SME — Aug 26';
+
+/** The quarter roll-up before and after: proves the edit reached the cost engine, not just the input. */
+const ACTUAL_BEFORE = 'ACTUAL\n€643,594';
+const ACTUAL_AFTER = 'ACTUAL\n€669,834';
+
+test('an estimate edit reaches the database and survives a reload', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await gotoRoute(page, 'demand');
+  await page.getByRole('button', { name: `Expand ${PROJECT}` }).click();
+
+  const cell = page.getByRole('textbox', { name: CELL });
+  await expect(cell).toHaveValue('1');
+  const summary = page.getByRole('region', { name: /estimate summary/ });
+  expect(await summary.innerText()).toContain(ACTUAL_BEFORE);
+
+  const saved = waitForStatePut(page);
+  await cell.fill('2.5');
+  await cell.press('Enter'); // Enter commits and blurs; blur alone would do it too.
+  expect((await saved).status()).toBe(200);
+  expect(await summary.innerText()).toContain(ACTUAL_AFTER);
+
+  await page.reload();
+  await page.getByRole('button', { name: `Expand ${PROJECT}` }).click();
+  await expect(cell).toHaveValue('2.5');
+  expect(await summary.innerText()).toContain(ACTUAL_AFTER);
+
+  // A reload alone does NOT prove the database took it: persistence.ts writes
+  // localStorage on every save too, and a reload can be served from that cache.
+  // A second browser shares nothing with the first except /api/state, so if it
+  // sees 2.5 the write really did land in SQLite.
+  const other = await browser.newContext({ baseURL });
+  try {
+    // Its own page, so the `consoleErrors` fixture — which watches `page` — does
+    // not cover it. Waiting on the landmark is what stands in for that here.
+    const fresh = await other.newPage();
+    await fresh.goto(routeUrl('demand'));
+    await expect(landmark(fresh, 'demand')).toBeVisible();
+    await fresh.getByRole('button', { name: `Expand ${PROJECT}` }).click();
+    await expect(fresh.getByRole('textbox', { name: CELL })).toHaveValue('2.5');
+  } finally {
+    await other.close();
+  }
+});

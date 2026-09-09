@@ -46,7 +46,10 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: ['src/**/*.test.ts', 'db/**/*.test.ts'],
+          // scripts/ is in here for one file: the CSS parity harness the Next.js
+          // migration will be trusting. A checker nobody has watched fail is
+          // indistinguishable from `exit 0`.
+          include: ['src/**/*.test.ts', 'db/**/*.test.ts', 'scripts/**/*.test.mjs'],
         },
       },
       {

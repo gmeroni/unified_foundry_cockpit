@@ -1,11 +1,22 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  // The NODE project: db/**, the Vite plugin and the config files. No DOM lib,
-  // so `document`, `window` and `localStorage` are compile errors here — the
+  // The NODE project: db/**, e2e/**, the Vite plugin and the config files. No DOM
+  // lib, so `document`, `window` and `localStorage` are compile errors here — the
   // store used to autocomplete them, and db/ has to run under plain `node`.
   //
   // db/ imports TYPES from src/ (AppState and friends). Those are erased, so the
   // DOM-free lib is not a problem: type-only imports never reach runtime.
+  //
+  // e2e/ belongs here for the same reason: a Playwright spec is a Node program
+  // that DRIVES a browser, it does not run in one. The missing DOM lib is the
+  // guard rail — reaching for `document` in a spec is a mistake (the browser is
+  // on the other side of a locator), and it fails to compile here.
+  //
+  // The cost, so the next person does not read the rule as absolute: it also
+  // rules out `page.evaluate(() => getComputedStyle(…))`. If a spec ever needs to
+  // read computed styles — the one way to prove a surviving selector still
+  // matches the DOM after the CSS split — e2e/ needs its own project with the
+  // DOM lib, not a DOM lib added here, which would hand `document` back to db/.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022"],
@@ -13,7 +24,9 @@
   },
   "include": [
     "db",
+    "e2e",
     "alias.config.d.mts",
+    "playwright.config.ts",
     "vite.config.ts",
     "vite-plugin-state.ts",
     "vitest.setup.ts",
