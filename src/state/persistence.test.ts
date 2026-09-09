@@ -5,6 +5,7 @@ import {
   parseAndMigrate,
   saveToServer,
   SIGNED_OUT_MESSAGE,
+  STALE_CONFLICT_MESSAGE,
   type PersistenceEvent,
 } from './persistence';
 import { seedState } from './seed';
@@ -109,6 +110,65 @@ describe('saveToServer', () => {
     expect(useStore.getState().data.projects[0]!.name).toBe('ADOPTED-FROM-SERVER');
   });
 
+  it('says something in words when a conflict cannot read the winning snapshot', async () => {
+    // THE SILENT LOST EDIT. `adoptServerState` returns false WITHOUT emitting
+    // when its refetch fails, so this pair of answers -- PUT 409, GET dead --
+    // used to destroy the user's edit and emit no prose event of any kind. The
+    // save indicator did show "Edit lost", but that is ordinary text by design
+    // (SaveStatus.tsx), so the app's only live region said nothing whatsoever
+    // and a screen-reader user was told nothing at all.
+    const before = useStore.getState().data;
+    const events: PersistenceEvent[] = [];
+    const stop = onPersistenceEvent((event) => events.push(event));
+
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) =>
+      (init?.method ?? 'GET') === 'PUT'
+        ? Promise.resolve(respond(409, { error: 'stale' }))
+        : Promise.reject(new TypeError('Failed to fetch')),
+    );
+
+    try {
+      // Still `conflict`: this tab lost the race whether or not it could read
+      // who won, and the indicator's state follows the race, not the refetch.
+      expect(await saveToServer(before)).toBe('conflict');
+    } finally {
+      stop();
+    }
+
+    // The edit is still here, because the adoption that would have replaced it
+    // never happened -- which is exactly why the user has to be told.
+    expect(useStore.getState().data).toBe(before);
+    expect(events).toEqual([{ kind: 'save-failed', message: STALE_CONFLICT_MESSAGE }]);
+    // And it does NOT tell them to retry, which would 409 again forever: this
+    // tab's `revision` is still the stale one it arrived with.
+    expect(STALE_CONFLICT_MESSAGE).not.toMatch(/again|retry|reload/i);
+  });
+
+  it('stays quiet about it when the refetch DOES work', async () => {
+    // The counter-test, and the one that stops the message above from becoming
+    // noise on every ordinary conflict. Here the view really was refreshed with
+    // the winner's data, `adopted-remote` says so, and a second "not saved"
+    // message on top of it would contradict the toast beside it.
+    const events: PersistenceEvent[] = [];
+    const stop = onPersistenceEvent((event) => events.push(event));
+    vi.stubGlobal('fetch', serverAnswering(409));
+
+    try {
+      expect(await saveToServer(useStore.getState().data)).toBe('conflict');
+    } finally {
+      stop();
+    }
+
+    // `discarded: false` because no debounced burst was pending -- this test
+    // drives `saveToServer` directly. It is the flag <PersistenceStatus /> reads
+    // to choose between "Refreshed" and "re-apply your last edit", so it is
+    // asserted rather than waved through.
+    expect(events).toEqual([{ kind: 'adopted-remote', reason: 'conflict', discarded: false }]);
+    expect(events).not.toContainEqual(
+      expect.objectContaining({ kind: 'save-failed' } as Partial<PersistenceEvent>),
+    );
+  });
+
   it('writes nothing when the store has been EMPTIED underneath this tab', async () => {
     // THE SECOND SEEDING PATH, and the reason server/state.ts re-checks the seed
     // policy at BOOT and nowhere else. A configured database emptied mid-session
@@ -156,11 +216,19 @@ describe('saveToServer', () => {
     // gets a 401, and the user's next question is whether their afternoon's work
     // is gone.
     //
-    // It is not: the edit is in the store and in the localStorage mirror, and
-    // reloading re-authenticates and re-reads. So the message is an INSTRUCTION
-    // rather than the status code, and `saveToServer` still returns `failed`, so
-    // the snapshot is kept and re-sent on the next change. Without the branch
-    // this test covers, the toast read "server responded 401".
+    // It is not, PROVIDED THE TAB STAYS OPEN, and that proviso is the whole of
+    // the copy. This test used to assert the message contained "reload", because
+    // the message used to say reloading would save the edit. Phase 5 traced that
+    // instruction: reloading redirects to /login and comes back holding the
+    // SERVER's snapshot, which is by definition the one without this edit, and
+    // the localStorage mirror that also holds it is never read back. The old
+    // copy sent the user to do the one thing that loses the work.
+    //
+    // So the assertion is inverted below, and it is the stronger of the two --
+    // "says the word reload" was satisfiable by any sentence, while "does not
+    // send the user down the path that discards the edit" is the property. The
+    // recovery that does work is <SaveStatus />'s "Sign in", which opens /login
+    // in a new tab and re-sends this tab's snapshot afterwards.
     const before = useStore.getState().data;
     const events: PersistenceEvent[] = [];
     const stop = onPersistenceEvent((event) => events.push(event));
@@ -177,7 +245,11 @@ describe('saveToServer', () => {
     // would delete the only copy of this edit, exactly as with the 503 above.
     expect(useStore.getState().data).toBe(before);
     expect(events).toEqual([{ kind: 'save-failed', message: SIGNED_OUT_MESSAGE }]);
-    expect(SIGNED_OUT_MESSAGE).toContain('reload');
+    // An instruction, and specifically NOT the instruction to reload. Asserted
+    // positively: `not.toMatch(/reload the page/i)` passes "Reload to sign in
+    // again", so it encoded the property weakly.
+    expect(SIGNED_OUT_MESSAGE).toMatch(/sign in/i);
+    expect(SIGNED_OUT_MESSAGE).toMatch(/do not reload/i);
     // And it does not report the raw status, which is what it used to.
     expect(events[0]).not.toMatchObject({ message: 'server responded 401' });
   });

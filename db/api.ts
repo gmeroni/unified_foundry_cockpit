@@ -330,8 +330,19 @@ async function handle(
         //
         // `e.message` and nothing else. The driver's own error -- the real
         // SQLSTATE and, for a stall inside the write, the real relation name --
-        // is on `e.cause`, which stays server-side: it is what an operator wants
-        // and exactly what a client has no business seeing.
+        // is on `e.cause`, which is exactly what a client has no business
+        // seeing.
+        //
+        // AND WHICH NOTHING CURRENTLY READS, said plainly because the sentence
+        // above used to end "it is what an operator wants" and left the
+        // impression that an operator gets it. This branch returns from inside
+        // `handle`, above the only catch that logs, so the cause of a WRITE-path
+        // stall reaches neither the body nor the log. The OPEN-path lock in
+        // `handleStateRequest` does keep it -- db/api.test.ts pins that -- and
+        // the two are easy to conflate. Closing this one means a log line here;
+        // it is left as a known gap rather than fixed in passing, because a log
+        // on the write path is a behaviour change on the path a busy editor
+        // takes most often, and it belongs in a change whose subject it is.
         //
         // No `X-State-Revision`. Reading it would be another query on a path
         // that exists to fail FAST, and the client's non-2xx branch does not
@@ -499,14 +510,46 @@ export async function handleStateRequest(
     return await handle(await openStore(), request, mayAutoSeed);
   } catch (e) {
     const reference = failureReference();
-    console.error(`[state] ${request.method} ${ROUTE} failed (ref ${reference})`, e);
     if (isEmptyStoreError(e)) {
       // A name check rather than `instanceof`, for the fourth time in this layer
       // and for the fourth time for the same reason: Next reaches db/store.ts
       // through two module graphs, so there are two EmptyStoreError classes.
       // db/store.ts's guard carries the argument.
+      //
+      // CLASSIFIED BEFORE IT IS LOGGED, which is a fix and not a rearrangement.
+      // The log used to sit above this branch and print the error object for
+      // every failure alike. That is right for a failure nobody anticipated and
+      // wrong for this one: `refuseEmptyStore` above raises it from one line,
+      // `EmptyStoreError` is constructed with no arguments, and the stack
+      // therefore points at code the reader already has open. Since the refusal
+      // is re-checked PER REQUEST -- the whole point of the hoisted check above
+      // -- a deployment pointed at an empty database emitted a full stack for
+      // every GET, HEAD and PUT it answered, which is the state most likely to
+      // be under a poll. One line, still keyed by the reference.
+      //
+      // ONE PREDICATE, ASKED ONCE. The branch that decides the STATUS is the
+      // branch that decides the volume, so there is no second place to keep in
+      // step -- the same discipline `bootError` enforces for the page, arrived
+      // at differently because this catch has no separate classifier to consult.
+      // `EMPTY_STORE_REMEDY` is a constant that interpolates nothing, so logging
+      // it cannot name a host, a role or a path; it is already the BODY below.
+      console.error(
+        `[state] ${request.method} ${ROUTE} refused (ref ${reference}): ${EMPTY_STORE_REMEDY}`,
+      );
       return jsonResponse(503, { error: EMPTY_STORE_REMEDY, reference });
     }
+    // Everything past here is either unanticipated or carries a message worth
+    // reading in full, so it keeps the error object and its stack.
+    //
+    // INCLUDING THE LOCK 503 BELOW, which is the one that looks like it belongs
+    // above. It is anticipated too, and its message is already safe to send --
+    // so "hoist the quiet line over both 503s" reads as a tidy-up. It is not:
+    // `LockUnavailableError` carries the driver's real error on `cause`, and
+    // once the body has withheld the SQLSTATE that object is the only place a
+    // contended cold start leaves it. db/api.test.ts's MIGRATION-lock case
+    // asserts this line keeps it, because until it did every other assertion in
+    // that file stayed green through the edit.
+    console.error(`[state] ${request.method} ${ROUTE} failed (ref ${reference})`, e);
     if (isLockUnavailableError(e)) {
       // Built here rather than through `jsonResponse` for the same reason the
       // write path's 503 is: `Retry-After` is not the optional third argument,

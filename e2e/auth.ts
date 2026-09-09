@@ -87,7 +87,7 @@ export function storedSessionCookie(): string {
   };
   const cookie = state.cookies?.find((c) => c.name === SESSION_COOKIE);
   if (cookie === undefined) {
-    // Loud, and by name: the alternative is sixteen specs failing at a landmark
+    // Loud, and by name: the alternative is eighteen specs failing at a landmark
     // with a 401 three frames down the stack, which is what happened.
     throw new Error(
       `${STORAGE_STATE} holds no ${SESSION_COOKIE}. The setup project did not sign in.`,

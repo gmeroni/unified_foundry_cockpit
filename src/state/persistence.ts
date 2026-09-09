@@ -36,6 +36,31 @@ const CHANNEL_NAME = 'ufrm:state';
 const FETCH_TIMEOUT_MS = 4000;
 
 /**
+ * The PUT's own deadline, and it is not the read's.
+ *
+ * THE READ PATH WAS DEFENDED AND THE WRITE PATH WAS NOT, which stopped being
+ * survivable the moment an indicator started making claims about it. A proxy, a
+ * captive portal or a hung function can accept the connection and never answer;
+ * `navigator.onLine` stays true, `saveToServer` never returns, `queueSave`'s
+ * chain never settles, and <SaveStatus /> sits on "Saving…" for the rest of the
+ * session with no Retry offered — that control only renders for `offline` and
+ * `error`. Every later edit then queues behind a promise that will never
+ * resolve. An abort turns all of that into "Not saved", with a button.
+ *
+ * LONGER THAN THE READ, deliberately. A GET that times out costs a revalidation
+ * nobody asked for; a PUT that times out spuriously reports work as unsaved that
+ * the server may have committed. 4000ms is a reasonable bound on a read from a
+ * warm store and a bad one on a write that has to wake a scale-to-zero compute
+ * AND take a write lock. 15s is past any healthy round trip and well inside the
+ * "is this thing broken" span of attention.
+ *
+ * A save aborted after the server committed is self-correcting, not lost: this
+ * tab keeps its stale `revision`, so its next PUT 409s and adopts the snapshot —
+ * which, in that case, is the one holding the edit.
+ */
+const SAVE_TIMEOUT_MS = 15_000;
+
+/**
  * What the user is told when the session has expired mid-session.
  *
  * THE CASE THIS EXISTS FOR. The session cookie lasts eight hours
@@ -45,20 +70,55 @@ const FETCH_TIMEOUT_MS = 4000;
  * "server responded 401", and the user's next move is to wonder whether their
  * afternoon's work is gone.
  *
- * It is not: the edit is in the store and in the localStorage mirror, and
- * reloading re-authenticates and re-reads. So the message is an INSTRUCTION
- * rather than a status code. `saveToServer` still returns `failed`, so the
- * snapshot is kept and re-sent on the next change -- which is what makes
- * reloading after signing in the whole of the recovery.
+ * IT SAID "RELOAD THE PAGE TO SIGN IN AGAIN, AND IT WILL BE SAVED", AND THAT WAS
+ * FALSE. Phase 5 went to build the affordance the old version of this comment
+ * promised, and tracing the reload proved the instruction destroyed the very
+ * edit it was reassuring the user about. Reloading redirects to /login, and the
+ * snapshot that comes back afterwards is the SERVER's (app/boot-gate.tsx ->
+ * adoptBootSnapshot), which is by definition the one without this edit. The
+ * localStorage mirror does hold the text, and nothing reads it back -- the
+ * header at the top of this file says so in as many words. So the old copy sent
+ * the user to do the one thing that turns a recoverable state into a lost hour.
  *
- * NOT AN AUTOMATIC REDIRECT TO /login, deliberately. A `location.assign` here
- * would discard the unsaved edit this branch was reached while trying to save.
- * Telling the user and keeping their data is the conservative order; Phase 5's
- * save-status indicator is where a "sign in again" affordance belongs.
+ * The recovery that DOES work keeps this tab alive: sign in somewhere else (the
+ * indicator opens /login in a new tab), which re-establishes the cookie for the
+ * origin, then re-send this tab's snapshot -- `saveToServer` returned `failed`,
+ * so the store still holds it and `saveNow()` puts it straight back on the wire.
+ *
+ * NOT AN AUTOMATIC REDIRECT TO /login, for the same reason, only more so: a
+ * `location.assign` here would discard the unsaved edit this branch was reached
+ * while trying to save. Telling the user and keeping their data is the
+ * conservative order; <SaveStatus /> is where the "Sign in" affordance lives.
  */
 export const SIGNED_OUT_MESSAGE =
-  'Your session has expired. This edit is still here — reload the page to sign in again, ' +
-  'and it will be saved.';
+  'Your session has expired, so this edit is not saved yet. Use “Sign in” in the save ' +
+  'indicator at the top right — do not reload, that would discard it.';
+
+/**
+ * What the user is told when another window won the race AND this tab could not
+ * then read what they wrote.
+ *
+ * THE ORDINARY 409 DOES NOT NEED THIS. It ends in `adopted-remote`, whose toast
+ * can say "this view has been refreshed with the newer data" because it has
+ * been. This branch cannot say that: `adoptServerState` returns false without
+ * emitting anything when its refetch fails, so the view still shows THIS tab's
+ * edit, the edit is not stored, and the next successful revalidation will
+ * replace it with the other window's.
+ *
+ * It existed as a silent hole until Phase 5's review: <SaveStatus /> did show
+ * "Edit lost", but that is deliberately ordinary text (see the note in
+ * SaveStatus.tsx), so the only live region under the app shell said nothing at
+ * all and a screen-reader user was told nothing whatsoever about work that was
+ * gone.
+ *
+ * The copy therefore does the two things the ordinary conflict copy does not:
+ * warn that what is on screen is NOT what is stored, and name the action that
+ * keeps the work. NOT "retry" — every retry from here 409s again, because
+ * `revision` is still the stale one this tab arrived with.
+ */
+export const STALE_CONFLICT_MESSAGE =
+  'Another window saved first, and this view could not load their version. What you see here ' +
+  'is not saved — copy this change down before the view catches up.';
 
 // THERE IS NO `serverBacked` FLAG ANY MORE, and its absence is the point.
 //
@@ -81,10 +141,63 @@ export function currentRevision(): number {
 // turns the events into toasts. Writes used to fail in complete silence while
 // the UI kept claiming the data was saved.
 
+// The three original members are EDGES WITH PROSE: each one exists because the
+// user has to be told something in words, and each carries the words. They were
+// enough for a toast and they are not enough for an indicator, which has to be
+// able to say "nothing is wrong AND nothing is pending" — a claim no failure
+// event can make.
+//
+// So Phase 5 adds the two edges of the round trip itself. They are a PAIR on
+// purpose, and the pairing is the whole design:
+//
+//   * `save-started` alone would be a spinner with no off switch.
+//   * `save-settled` is emitted UNCONDITIONALLY for every outcome, including the
+//     two that already have prose events. That looks like redundancy and is not,
+//     because a prose event does not determine a STATE. The clearest case is the
+//     409 whose refetch also fails: its prose is a `save-failed`, which reads as
+//     "Not saved", while the outcome is `conflict`, which reads as "Edit lost" —
+//     and the second is the true one, because the other window has already won.
+//     Only the outcome knows that.
+//
+// The division of labour, then: prose events say what to TELL the user,
+// `save-settled` says what STATE to be in. <PersistenceStatus /> reads the
+// first, <SaveStatus /> reads both.
+//
+// EVERY `save-started` IS ANSWERED, and that invariant is the thing to preserve
+// when touching this file. THREE things end a burst:
+//
+//   * `queueSave`, holding an outcome from `saveToServer`;
+//   * `failWithoutSending`, for the one path that fails before there is
+//     anything to send;
+//   * `adopted-remote`, for a burst that a remote adoption cancelled — the edit
+//     is gone rather than saved, and `discarded` is how that is said.
+//
+// A fourth early return added between the start edge and one of those would
+// strand the indicator on "Saving…", which is worse than the silence this
+// replaced: silence at least did not make a claim. And a `save-started` that is
+// SUPPRESSED is the same bug wearing the other face — "Saved" over an edit that
+// is nowhere. autosave.test.tsx counts the pairs in both directions.
 export type PersistenceEvent =
+  | { kind: 'save-started' }
+  | { kind: 'save-settled'; outcome: SaveOutcome }
   | { kind: 'save-failed'; message: string }
   | { kind: 'save-recovered' }
-  | { kind: 'adopted-remote'; reason: 'conflict' | 'remote-change' };
+  | {
+      kind: 'adopted-remote';
+      reason: 'conflict' | 'remote-change';
+      /**
+       * An unsaved local edit was overwritten by the adoption.
+       *
+       * `reason` says why this tab pulled; this says what it cost. A
+       * `remote-change` that lands on an idle tab is housekeeping and gets a
+       * mild "Refreshed"; one that lands on a pending burst destroyed work the
+       * user can see on screen and has to re-enter, which is the same loss a 409
+       * is and needs the same words. Reporting both the mild way is how a lost
+       * edit came to be announced as "Refreshed — another window changed the
+       * data."
+       */
+      discarded: boolean;
+    };
 
 type Listener = (event: PersistenceEvent) => void;
 const listeners = new Set<Listener>();
@@ -181,6 +294,13 @@ let applyingRemote = false;
 async function adoptServerState(reason: 'conflict' | 'remote-change'): Promise<boolean> {
   const result = await fetchServerState();
   if (result.status !== 'data') return false;
+  // CAPTURED BEFORE `replaceAll`, because this is the last moment the answer
+  // exists: the autosave subscriber cancels the pending burst as the adoption
+  // lands. A debounce in flight means an edit the user made and nobody stored,
+  // and `replaceAll` is about to overwrite it — which is the difference between
+  // "another window changed the data" and "your last edit is gone". Both used to
+  // be reported with the same reassuring toast.
+  const discarded = debounceTimer !== null;
   revision = result.revision;
   applyingRemote = true;
   try {
@@ -188,7 +308,7 @@ async function adoptServerState(reason: 'conflict' | 'remote-change'): Promise<b
   } finally {
     applyingRemote = false;
   }
-  emit({ kind: 'adopted-remote', reason });
+  emit({ kind: 'adopted-remote', reason, discarded });
   return true;
 }
 
@@ -202,17 +322,33 @@ export type SaveOutcome = 'saved' | 'conflict' | 'failed';
  * serializing it twice per save is pure waste.
  */
 export async function saveToServer(data: AppState, serialized?: string): Promise<SaveOutcome> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS);
   try {
     const res = await fetch(STATE_URL, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'If-Match': String(revision) },
       body: serialized ?? JSON.stringify(data),
+      // The deadline that keeps a hung write from stranding the indicator and
+      // the save queue behind it — see SAVE_TIMEOUT_MS. The abort lands in the
+      // catch below, so it reports as any other network failure does.
+      signal: controller.signal,
     });
 
     if (res.status === 409) {
       // Someone else committed first. Take their snapshot rather than
       // overwriting it; this tab's pending edit is reported, not swallowed.
-      await adoptServerState('conflict');
+      //
+      // "REPORTED" HAD A HOLE IN IT, and the return value is what closes it.
+      // `adoptServerState` emits `adopted-remote` only when it succeeds, so a
+      // 409 whose refetch then fails used to produce a lost edit and no prose
+      // event of any kind — see STALE_CONFLICT_MESSAGE. The outcome is still
+      // `conflict` either way: the caller's job is the indicator's state, and
+      // this tab has lost the race regardless of whether it could read the
+      // winner.
+      if (!(await adoptServerState('conflict'))) {
+        emit({ kind: 'save-failed', message: STALE_CONFLICT_MESSAGE });
+      }
       return 'conflict';
     }
     if (!res.ok) {
@@ -226,7 +362,12 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
       // cannot see -- it only ever fetches STATE_URL, and nothing in db/api.ts
       // or the gate answers 403. The real source is the layer in FRONT of the
       // app: Vercel Authentication answers 403 to a request whose platform
-      // session has lapsed, and the remedy is the same reload.
+      // session has lapsed, and the remedy is the same one — sign in again in a
+      // NEW tab, which re-establishes the session for this origin without
+      // unloading the edit. This clause used to end "and the remedy is the same
+      // reload", which contradicted SIGNED_OUT_MESSAGE the moment Phase 5
+      // rewrote it to say reloading is the thing that destroys the edit. Both
+      // statuses lose the work on a reload and neither needs one.
       emit({
         kind: 'save-failed',
         message:
@@ -242,8 +383,20 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
     channel?.postMessage({ revision });
     return 'saved';
   } catch (e) {
-    emit({ kind: 'save-failed', message: e instanceof Error ? e.message : String(e) });
+    // The abort is separated out because the browser's own wording for it
+    // ("signal is aborted without reason", and it differs per engine) reads as a
+    // bug in the app rather than as a slow network. Everything else keeps the
+    // real message: `TypeError: Failed to fetch` is unhelpful too, but
+    // <SaveStatus /> maps a genuine offline to "Offline" before it is ever shown.
+    const message = controller.signal.aborted
+      ? `the project store did not answer within ${Math.round(SAVE_TIMEOUT_MS / 1000)} seconds`
+      : e instanceof Error
+        ? e.message
+        : String(e);
+    emit({ kind: 'save-failed', message });
     return 'failed';
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -339,6 +492,53 @@ function startSync(): void {
 
 // --- Autosave ----------------------------------------------------------------
 
+/**
+ * How long a burst of edits collects before it is written. 500ms until Phase 5.
+ *
+ * WHY THE OLD NUMBER STOPPED BEING RIGHT. 500ms was chosen when a save was
+ * `fs.writeFileSync` to a file on the same machine: the debounce existed to
+ * avoid thrashing a disk, the write itself cost microseconds, and being wrong
+ * about the number cost nothing. A save is now a PUT of the ~124 KB snapshot to
+ * a Vercel function, which takes a write lock in Neon and commits. The floor is
+ * a round trip; the ceiling includes a scale-to-zero wake. Every extra PUT is a
+ * real, serialized, contended piece of work, and `queueSave` runs them one at a
+ * time — so at 500ms a user tabbing across a row of a DataGrid could queue
+ * writes faster than they drain, and each one is a fresh 124 KB on the wire.
+ *
+ * WHY 1500 AND NOT MORE. The debounce is not free time: it is the window in
+ * which an edit exists in this tab's memory and NOWHERE else. The localStorage
+ * mirror is written on the same timer, so nothing at all is durable until it
+ * fires. Raising the debounce raises, one-for-one, how much work a crashed or
+ * closed tab loses. That is the term that caps this number — 5000ms would be
+ * kinder to Neon and would put five seconds of a user's work in a single point
+ * of failure. Tripling the exposure is a considered trade; multiplying it by ten
+ * is not.
+ *
+ * WHY 1500 AND NOT LESS, and the argument is the QUEUE rather than anything
+ * about how fast anyone types. `queueSave` runs writes one at a time, so the
+ * debounce is the inter-arrival time of a queue whose service time is a Neon
+ * round trip. Set it under that and the queue grows without bound: PUTs pile up
+ * behind each other, each carrying a snapshot older than the store, and
+ * "Saving…" stops meaning "this edit" and starts meaning "an edit from a while
+ * ago". 500ms sat under a WARM round trip, which is how the old number became
+ * wrong rather than merely generous; 1500ms sits above it with room for a cold
+ * one.
+ *
+ * An earlier draft argued this paragraph from how quickly a user tabs across a
+ * DataGrid row — "comfortably under a second for anyone who knows the grid".
+ * Nothing here measured that, and nothing can: autosave.test.tsx pins 500 and
+ * 1500 and a 600ms burst, none of which tells 1000 from 1500 apart. The queue
+ * is the part the code can be held to, so it is the part that is written down.
+ *
+ * AND THE INDICATOR IS WHAT MAKES THE NUMBER SAFE TO RAISE AT ALL. Three times
+ * the silence would have been strictly worse on its own; <SaveStatus /> shows
+ * "Saving…" from the first keystroke of the burst, so the window is visible
+ * rather than merely longer. The one case the indicator cannot cover is the tab
+ * closing mid-window, because the indicator goes with it — `flushMirror` below
+ * is that half of the trade.
+ */
+const AUTOSAVE_DEBOUNCE_MS = 1500;
+
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let unsubscribe: (() => void) | null = null;
 let saveInFlight: Promise<void> | null = null;
@@ -348,8 +548,13 @@ let saveFailing = false;
  * Run server saves one at a time. Without this, debounced PUTs could overlap and
  * land out of order — and each one carries a revision, so a late arrival would
  * now 409 rather than quietly winning.
+ *
+ * The terminal `save-settled` is emitted here rather than inside `saveToServer`
+ * because this is where an outcome is in hand for every path THROUGH the wire —
+ * `saveToServer` has three exits and two of them are mid-function. The one
+ * failure that never gets that far has its own emitter (`failWithoutSending`).
  */
-function queueSave(data: AppState, serialized: string): void {
+function queueSave(data: AppState, serialized?: string): void {
   const run = async () => {
     const outcome = await saveToServer(data, serialized);
     if (outcome === 'failed') {
@@ -358,10 +563,101 @@ function queueSave(data: AppState, serialized: string): void {
       saveFailing = false;
       emit({ kind: 'save-recovered' });
     }
+    // Last, so a listener that collapses everything to "the newest event wins"
+    // still ends on the outcome rather than on the recovery notice.
+    emit({ kind: 'save-settled', outcome });
   };
-  saveInFlight = (saveInFlight ?? Promise.resolve()).then(run, run).finally(() => {
-    saveInFlight = null;
-  });
+  // ONLY THE TAIL CLEARS THE LATCH, and getting this wrong made the function a
+  // no-op for the case it exists for. It used to be
+  //
+  //   saveInFlight = (saveInFlight ?? …).then(run, run).finally(() => {
+  //     saveInFlight = null;
+  //   });
+  //
+  // which puts a `.finally` on EVERY link of the chain, each nulling the one
+  // shared variable. The links settle in order, so the moment the FIRST save
+  // finished the latch went null while later links were still queued — and the
+  // next caller, seeing null, started a second chain in parallel. Two PUTs then
+  // went out carrying the same `If-Match`, the loser 409'd, and `adoptServerState`
+  // replaced the store with the winner: the tab destroyed its own newest edit
+  // and reported it as another window's conflict. Needs three overlapping saves
+  // to show up, which is why it survived.
+  const chain = (saveInFlight ?? Promise.resolve()).then(run, run);
+  saveInFlight = chain;
+  const clearIfTail = () => {
+    if (saveInFlight === chain) saveInFlight = null;
+  };
+  // `.then(f, f)` rather than `.finally(f)`: a listener that throws inside
+  // `emit` would reject this chain, and `.finally` re-raises what it is given.
+  void chain.then(clearIfTail, clearIfTail);
+}
+
+/**
+ * Report a save that never reached `saveToServer`, with the same two events
+ * every other failure produces.
+ *
+ * There is exactly one such path — a snapshot `JSON.stringify` refuses — and it
+ * used to `return` in silence. That was survivable while nothing was watching.
+ * It is not now: `save-started` has already been emitted by the time the timer
+ * body runs, so a bare `return` left <SaveStatus /> on "Saving…" for the rest of
+ * the session while neither the store of record nor the mirror held the edit.
+ * The exact failure the `save-started`/`save-settled` pair exists to delete,
+ * reached through the one door the pair did not cover.
+ */
+function failWithoutSending(message: string): void {
+  saveFailing = true;
+  emit({ kind: 'save-failed', message });
+  emit({ kind: 'save-settled', outcome: 'failed' });
+}
+
+/**
+ * Write the localStorage mirror for a burst that is still waiting, on the last
+ * two moments a page reliably gets.
+ *
+ * THE COST OF RAISING THE DEBOUNCE, paid rather than merely noted. The mirror is
+ * written on the same timer as the PUT, so tripling the debounce tripled the
+ * window in which a closed tab loses everything typed into it — and that is the
+ * one case <SaveStatus /> cannot help with, because the tab it is drawn in is
+ * the tab that is going away.
+ *
+ * NOT A PUT, and it cannot be one. A fetch started here does not outlive the
+ * unload, and `keepalive` — which would — caps the body at 64 KiB against a
+ * snapshot of about 124 KB. localStorage is synchronous and has no such limit,
+ * which is precisely why this is the mirror's job.
+ *
+ * WHAT IT DOES NOT BUY, stated so this cannot be read as durability: nothing
+ * reads the mirror back (see the header), so a burst rescued here is not
+ * recoverable BY THE APP. It is recoverable by hand, which is the difference
+ * between a support conversation and a shrug.
+ */
+function flushMirror(): void {
+  // `debounceTimer` means LOCAL work pending, which it did not while a remote
+  // adoption could arm it — a tab switch in that window stringified 124 KB to
+  // mirror a snapshot the server already had. See the subscriber's early return.
+  if (!debounceTimer) return; // nothing pending; the last burst is already out
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(useStore.getState().data));
+  } catch {
+    // Unserializable snapshot, quota, or no storage. There is no one left to
+    // tell — this runs as the page is being taken away.
+  }
+}
+
+/**
+ * Put the store's current snapshot on the wire now, skipping the debounce.
+ *
+ * The retry behind <SaveStatus />'s "Retry" and "Sign in" affordances. Autosave
+ * only ever fires on a store CHANGE, so after a failure the snapshot sits there
+ * until the user happens to edit something else — which meant the recovery for
+ * "your session expired" was "go and type something". This is the missing verb.
+ *
+ * Goes through `queueSave` rather than calling `saveToServer` directly so a
+ * retry cannot overtake a debounced write that is already in flight, and so it
+ * produces the same event pair as any other save.
+ */
+export function saveNow(): void {
+  emit({ kind: 'save-started' });
+  queueSave(useStore.getState().data);
 }
 
 /**
@@ -374,14 +670,47 @@ function queueSave(data: AppState, serialized: string): void {
  * StateProvider adopts the boot snapshot during render and calls this from an
  * effect, and a store that cannot be read never reaches this code.
  */
-export function initAutosave(delayMs = 500): () => void {
+export function initAutosave(delayMs = AUTOSAVE_DEBOUNCE_MS): () => void {
   if (unsubscribe) return unsubscribe;
   startSync();
 
   const stop = useStore.subscribe((state) => {
-    // Captured per notification: a snapshot we just pulled from the server must
-    // not be echoed straight back to it.
-    const fromRemote = applyingRemote;
+    // A REMOTE ADOPTION LEAVES BEFORE IT ARMS ANYTHING, and the early return is
+    // the whole of it. The first version of this let the notification fall
+    // through and arm the debounce with a `fromRemote` flag that the timer body
+    // then checked, which conflated two different questions in one variable and
+    // got both wrong:
+    //
+    //   * an adoption armed the timer, so the NEXT real edit found
+    //     `debounceTimer` already set and emitted no `save-started` — the
+    //     indicator read "Saved" for the whole 1500ms in which that edit existed
+    //     nowhere but memory. The one false claim this feature exists to delete,
+    //     reachable in any two-tab session, which is the documented case;
+    //   * an adoption landing ON a pending local burst re-armed with
+    //     `fromRemote` true, so the timer dropped the PUT and emitted nothing —
+    //     a `save-started` with no terminal event, papered over only because
+    //     `adopted-remote` happens to move the indicator too.
+    //
+    // Cancelling is right rather than merely convenient: `replaceAll` has
+    // already overwritten the pending edit, so there is no local work left to
+    // debounce, and mirroring the server's own snapshot buys nothing.
+    // `adopted-remote` is the terminal event for this notification, and it
+    // carries `discarded` so the report can tell the two cases apart.
+    if (applyingRemote) {
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+      return;
+    }
+    // ONCE PER BURST, on the idle -> pending edge, and the "once" is the point.
+    // The indicator needs to know that unsaved work exists from the first
+    // keystroke, not from the PUT a second and a half later — the debounce
+    // window is precisely the window in which the app looks saved and is not.
+    // Emitting on every notification instead would re-render the indicator once
+    // per character typed in a grid cell, which is the cost this codebase's 157
+    // memos exist to avoid.
+    if (!debounceTimer) emit({ kind: 'save-started' });
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
@@ -390,24 +719,47 @@ export function initAutosave(delayMs = 500): () => void {
       try {
         text = JSON.stringify(state.data);
       } catch {
-        return; // unserializable snapshot — neither the store nor the mirror can take it
+        // Unserializable snapshot — neither the store of record nor the mirror
+        // can take it, and the indicator must not be left mid-flight over it.
+        failWithoutSending('this change could not be prepared for sending');
+        return;
       }
       try {
         localStorage.setItem(LS_KEY, text);
       } catch {
         // Ignore write failures (quota exceeded, storage unavailable).
       }
-      if (!fromRemote) queueSave(state.data, text);
+      // Unconditional now. The `!fromRemote` guard that used to be here is the
+      // early return at the top of this subscriber: a remote notification never
+      // reaches the timer at all, so every burst that does get here is local
+      // work that belongs on the wire.
+      queueSave(state.data, text);
     }, delayMs);
   });
 
-  // Full teardown: drop the pending write, the store subscription and the
-  // cross-tab listeners, then clear the latch so autosave can be re-armed.
+  // BOTH EVENTS, because neither is enough on its own: `pagehide` is the one a
+  // closing tab and a bfcache entry both get, and `visibilitychange` is the one
+  // mobile Safari can be relied on for. They are registered here rather than in
+  // `startSync` because what they protect is the DEBOUNCE — see flushMirror.
+  const onPageHide = () => flushMirror();
+  const onVisibilityHidden = () => {
+    if (document.visibilityState === 'hidden') flushMirror();
+  };
+  window.addEventListener('pagehide', onPageHide);
+  document.addEventListener('visibilitychange', onVisibilityHidden);
+
+  // Full teardown: drop the pending write, the store subscription, the unload
+  // flush and the cross-tab listeners, then clear the latch so autosave can be
+  // re-armed. The flush runs one last time FIRST — the pending burst is about to
+  // have its timer cleared, and this is the same loss `pagehide` covers.
   unsubscribe = () => {
+    flushMirror();
     if (debounceTimer) {
       clearTimeout(debounceTimer);
       debounceTimer = null;
     }
+    window.removeEventListener('pagehide', onPageHide);
+    document.removeEventListener('visibilitychange', onVisibilityHidden);
     stop();
     teardownSync?.();
     unsubscribe = null;

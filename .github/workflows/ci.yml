@@ -3,6 +3,15 @@ name: CI
 on:
   push:
   pull_request:
+  # For the e2e-preview job below: a human who has just deployed a preview can
+  # run this against THAT deployment's URL instead of whatever `vars.COCKPIT_PREVIEW_URL`
+  # points at. See that job's header for why the distinction matters.
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: 'Deployed preview origin to test (overrides vars.COCKPIT_PREVIEW_URL)'
+        required: false
+        type: string
 
 jobs:
   test:
@@ -101,3 +110,176 @@ jobs:
       # a throwaway database seeded from db/seed.sql, so it needs no data/ here.
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  # ===========================================================================
+  # The same browser net, against the DEPLOYED PREVIEW.
+  # ===========================================================================
+  #
+  # Everything in `test` above runs against `next dev` and an in-memory PGlite
+  # database. This job runs a read-only subset against the real artefact: a Next
+  # production build, on Vercel's runtime, talking to Neon, behind the production
+  # Content-Security-Policy. Four different things, none of which had ever been
+  # opened by a test. `playwright.preview.config.ts` is the whole design; the
+  # notes here are only about CI.
+  #
+  # WHAT IT TESTS IS NOT THIS COMMIT, and nobody should read the tick as if it
+  # were. `vars.COCKPIT_PREVIEW_URL` is a fixed origin, so this job checks
+  # WHATEVER IS DEPLOYED THERE RIGHT NOW — which, on a push to a branch that has
+  # not been deployed, is somebody else's code. Fixing that properly means
+  # deploying from CI and testing the URL that came back, which this repository
+  # deliberately does not do (deploys are manual, and the store behind them is
+  # real client data). The `workflow_dispatch` input at the top of this file is
+  # the honest middle: deploy by hand, then run this against that URL.
+  #
+  # THIS JOB HAS NEVER RUN, and the next person should not read it as tested. At
+  # the commit that added it the repository had zero Actions variables and zero
+  # Actions secrets, so the first push will take the `configured=false` branch
+  # below: a warning, a NOT VERIFIED summary, and not one step of the run itself.
+  # The four branches of the `target` step were checked by executing that shell
+  # directly; the `npm run test:e2e:preview` step below has only ever been
+  # exercised against a local server, through a stand-in config of the same shape
+  # (same projects, same `grep`, same `storeIsDisposable: false`). What has NOT
+  # been exercised anywhere is the one thing this job exists for: the Vercel
+  # protection bypass. No deployment has been opened by a test yet.
+  #
+  # IT IS READ-ONLY BECAUSE THE STORE IS REAL — 23 client projects and 15 named
+  # people. Only `@preview`-tagged tests run, `storeIsDisposable: false` switches
+  # the local suite's store reset off and its write guards on, and the config
+  # refuses a `--grep` that would widen the selection. e2e/tags.ts and
+  # e2e/fixtures.ts carry that argument in full.
+  #
+  # TWO SECRETS, AND THE SECOND ONE IS A DECISION:
+  #
+  #   * `VERCEL_AUTOMATION_BYPASS_SECRET` — the project's Protection Bypass for
+  #     Automation secret, from Vercel → Project Settings → Deployment
+  #     Protection. Without it every request gets a 302 to vercel.com/sso-api.
+  #   * `COCKPIT_PREVIEW_PASSWORD` — the app's OWN login password, the plaintext
+  #     behind `AUTH_PASSWORD_HASH`. Setting it means this runner can read the
+  #     client's contract values. That is not a side effect of the design, it is
+  #     the price of the five signed-in landmark tests, and it should be set
+  #     deliberately or not at all. Leaving it unset is a supported state: this
+  #     job then reports that the preview was not verified rather than pretending.
+  #
+  # NO ARTEFACT UPLOAD, ON PURPOSE, AND THERE IS SOMETHING TO NOT UPLOAD. This
+  # paragraph used to say that `use.trace`, `video` and `screenshot` being off
+  # left "nothing to upload"; that was wrong. Playwright writes
+  # `error-context.md` beside every FAILING test, holding an ARIA snapshot of the
+  # whole page -- on this job's target, the client's projects and people -- and
+  # none of those three options controls it. `test-results/.auth/state.json`
+  # separately holds a live session cookie for the duration of the job.
+  #
+  # Both are now removed by e2e/preview-artefacts.ts as the run goes, whether it
+  # passed or failed. What survives is `test-results/.last-run.json` -- a status
+  # and a list of failed test IDs, 96 bytes, no page content -- because Playwright
+  # writes it after the last reporter hook. Measured, not assumed. That is the
+  # mechanism; this comment is not. If someone adds an upload step here, it is
+  # that file they have to read first, and the answer is still no.
+  #
+  # If this repository ever accepts pull requests from FORKS, the guard below
+  # needs a third branch: a fork PR gets no secrets, so it would take the "url is
+  # set, secrets are not" path and go red for a reason the contributor cannot fix.
+  e2e-preview:
+    name: e2e (deployed preview)
+    runs-on: ubuntu-latest
+    # Nothing is learned from pointing a browser at a deployment when the code in
+    # this commit does not typecheck, lint or pass its own tests.
+    #
+    # THE COST OF `needs`, so it is not discovered later: when `test` fails this
+    # job is SKIPPED, so the "NOT VERIFIED" summary below is not written either.
+    # The step-level gating further down exists precisely so that not-running
+    # still says something, and `needs` is the one path where it cannot. Accepted:
+    # a red `test` job is already the loudest thing on the page, and the summary
+    # is there for the case where everything else is green.
+    needs: test
+    # A wedged deployment would otherwise cost 19 tests x 3 attempts x 120s of
+    # timeout before anyone hears about it.
+    timeout-minutes: 20
+    steps:
+      # THE LOUD SKIP. This project has been burned by a green tick that meant
+      # "the step was skipped", so the two ways of not running are deliberately
+      # different:
+      #
+      #   * NO PREVIEW CONFIGURED (`vars.COCKPIT_PREVIEW_URL` unset, and no
+      #     dispatch input) — a `::warning::` annotation on the run and a job
+      #     summary that says NOT VERIFIED in as many words. Green, because there
+      #     is genuinely nothing to test and a permanently red repository trains
+      #     people to ignore red; but green with a sentence attached, on the
+      #     summary page, every run that reaches this job. (Not literally every
+      #     run: `needs: test` skips the whole job when the other one fails, and
+      #     that job's header says so.)
+      #   * CONFIGURED BUT UNUSABLE (a URL and no secrets) — a `::error::` and a
+      #     failed job. Here the repository has SAID it has a preview, so a
+      #     missing credential is a broken promise rather than an absent feature,
+      #     and that is exactly the state that must not be quiet.
+      #
+      # `secrets.* != ''` rather than `secrets.*`: the expression evaluates to
+      # `true`/`false`, so the secret itself never enters the environment of this
+      # step and cannot be echoed out of it by a shell mistake.
+      - id: target
+        name: Is a deployed preview configured?
+        env:
+          PREVIEW_URL: ${{ inputs.preview_url || vars.COCKPIT_PREVIEW_URL }}
+          HAS_BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET != '' }}
+          HAS_PASSWORD: ${{ secrets.COCKPIT_PREVIEW_PASSWORD != '' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PREVIEW_URL}" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=The deployed preview was NOT tested::No COCKPIT_PREVIEW_URL repository variable is set, so nothing in this run has touched the deployment. The other job's green tick covers next dev and PGlite only."
+            {
+              echo "### Deployed preview: **NOT VERIFIED**"
+              echo
+              echo 'No `COCKPIT_PREVIEW_URL` repository variable is set, so the deployed'
+              echo 'artefact was not opened by anything in this run. The `test` job'
+              echo 'covers `next dev` against an in-memory PGlite database only.'
+              echo
+              echo 'To turn this on: set the `COCKPIT_PREVIEW_URL` variable and the'
+              echo '`VERCEL_AUTOMATION_BYPASS_SECRET` and `COCKPIT_PREVIEW_PASSWORD`'
+              echo 'secrets. This job'"'"'s comment in `.github/workflows/ci.yml` explains'
+              echo 'what the second secret gives the runner access to.'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          missing=""
+          [ "${HAS_BYPASS}" = "true" ] || missing="${missing} VERCEL_AUTOMATION_BYPASS_SECRET"
+          [ "${HAS_PASSWORD}" = "true" ] || missing="${missing} COCKPIT_PREVIEW_PASSWORD"
+          if [ -n "${missing}" ]; then
+            echo "::error title=The deployed preview is configured but unreachable::COCKPIT_PREVIEW_URL is set, so this repository claims to have a preview to test, but these secrets are missing:${missing}. Set them, or clear COCKPIT_PREVIEW_URL to turn the job off honestly."
+            exit 1
+          fi
+
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      # Every step below is gated on the same output rather than the job being
+      # gated as a whole: a job skipped by an `if:` runs no steps, so it could not
+      # have written the summary above — and the summary is the point.
+      - if: steps.target.outputs.configured == 'true'
+        uses: actions/checkout@v4
+      - if: steps.target.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.target.outputs.configured == 'true'
+        run: npm ci
+      - if: steps.target.outputs.configured == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.target.outputs.configured == 'true'
+        name: Run the @preview subset against the deployment
+        # The only place the two secrets exist. Actions registers anything read
+        # from `secrets.*` for masking in log output; e2e/preview.ts explains why
+        # that is the last line of defence here rather than the first.
+        env:
+          COCKPIT_PREVIEW_URL: ${{ inputs.preview_url || vars.COCKPIT_PREVIEW_URL }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          COCKPIT_PREVIEW_PASSWORD: ${{ secrets.COCKPIT_PREVIEW_PASSWORD }}
+        run: npm run test:e2e:preview
+      - if: steps.target.outputs.configured == 'true'
+        name: Say what was verified
+        run: |
+          echo "### Deployed preview: **verified**" >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo 'The `@preview` subset passed against the deployed artefact.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Read-only: the specs that edit an estimate and force a 409 are' >> "$GITHUB_STEP_SUMMARY"
+          echo 'local-only, and the money pins are seed figures and stayed behind.' >> "$GITHUB_STEP_SUMMARY"

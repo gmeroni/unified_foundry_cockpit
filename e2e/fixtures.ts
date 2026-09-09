@@ -26,19 +26,37 @@
 // It also happens to be the CSP's only browser test. A blocked script, style or
 // connection logs a console error, so the Content-Security-Policy that Phase 3
 // added is exercised by every spec in this suite without any of them mentioning
-// it -- and a policy that broke the app would fail all sixteen rather than
+// it -- and a policy that broke the app would fail all eighteen rather than
 // silently degrade. That covers the DEVELOPMENT policy only, because this suite
 // runs `next dev`; the production one differs by three directives
 // (`server/auth/gate.ts` names them) and is verified by hand.
 //
 // AUTH. Every spec here runs signed in: `page` from `storageState` and `request`
 // from the fixture below. e2e/gate.spec.ts is the counter-project that runs with
-// no cookie at all, and it is what stops these sixteen from passing identically
+// no cookie at all, and it is what stops these eighteen from passing identically
 // with the gate switched off.
+//
+// AND THE OTHER TARGET. `playwright.preview.config.ts` points a `@preview`-tagged
+// SUBSET of this suite at the deployed preview, whose store is one Neon database
+// holding 23 real client projects and 15 real people. Everything above describes
+// the disposable local store and none of it is true there: nothing may be reset,
+// nothing may be written, and no figure in it may be pinned. That target sets
+// `storeIsDisposable: false` (e2e/options.ts), which switches `pristineStore`
+// off and `readOnlyStore` on -- prevention in the browser, detection over the
+// API. e2e/tags.ts is the rule about which tests are eligible at all; these two
+// fixtures are what a running test is CAPABLE of, which is the half that does
+// not depend on someone having remembered the rule.
+//
+// THAT HALF COVERS THE SPECS THAT IMPORT THIS MODULE, WHICH IS NOT ALL OF THEM.
+// e2e/gate.spec.ts imports `test` straight from `@playwright/test` -- the top of
+// this file says so about the store reset, and it is equally true of
+// `readOnlyStore` -- so ten of the nineteen tests the remote run selects have
+// neither fixture. e2e/tags.ts carries the argument for why that is safe rather
+// than an oversight. Believing otherwise is the specific mistake this note
+// exists to stop, because the sentence above reads as though it were universal.
 
 import {
   expect,
-  test as base,
   type APIRequestContext,
   type APIResponse,
   type Locator,
@@ -46,6 +64,7 @@ import {
   type Response,
 } from '@playwright/test';
 import { storedSessionCookie } from './auth';
+import { test as base } from './options';
 import { routeUrl, STATE_URL, type RouteName } from './routes';
 import type { AppState } from '../src/domain/types';
 
@@ -127,6 +146,22 @@ interface Fixtures {
   consoleErrors: ConsoleWatch;
   /** Nothing to use — its whole job is the reset it performs before the test runs. */
   pristineStore: void;
+  /** Nothing to use — its whole job is to make a write impossible, then prove none happened. */
+  readOnlyStore: void;
+}
+
+/**
+ * The store's current revision, without keeping any of the snapshot.
+ *
+ * `readState` parses the body and hands it back; this deliberately does not. The
+ * caller is `readOnlyStore`, which runs against a store of real client data and
+ * wants one integer out of it — holding the other ~660 rows in a variable would
+ * only create somewhere for them to be printed from.
+ */
+async function storeRevision(request: APIRequestContext): Promise<number> {
+  const res = await request.get(STATE_URL);
+  expect(res.status(), 'the store the read-only guard is watching').toBe(200);
+  return Number(res.headers()[REVISION_HEADER]);
 }
 
 export const test = base.extend<Fixtures>({
@@ -154,11 +189,31 @@ export const test = base.extend<Fixtures>({
   // non-component, and errors. Wrapping the function in a tuple means the rule
   // cannot infer a name for it. `{ scope: 'test' }` is the default and is
   // spelled out because the tuple needs a second element.
+  //
+  // `extraHTTPHeaders` IS SPREAD IN, and it is not decoration: without the spread
+  // this fixture would drop the `x-vercel-protection-bypass` header the preview
+  // config sets, and every /api/state call from it would get Vercel's 302 to
+  // vercel.com/sso-api instead of the app.
+  //
+  // THE REASON IS NOT "A FRESH CONTEXT INHERITS NOTHING", which is what this
+  // comment used to say and is the opposite of what happens. Playwright
+  // instruments `request.newContext` (`runBeforeCreateRequestContext` in
+  // playwright/lib/index.js) and copies every `use` option into the call's
+  // options -- but PER KEY, and only `if (!(key in options))`. So an option this
+  // fixture does not mention arrives on its own, and the one it DOES mention is
+  // suppressed entirely. Naming `extraHTTPHeaders` here to add the cookie is
+  // exactly what would lose the bypass header, and spreading the inherited value
+  // back in is the fix. The same rule is why `baseURL` above is harmless to pass
+  // and why the plain `request` in e2e/gate.spec.ts gets the bypass header
+  // without mentioning it.
+  //
+  // Reading the option rather than the environment keeps the config the only
+  // place the target is described.
   request: [
-    async ({ playwright, baseURL }, use) => {
+    async ({ playwright, baseURL, extraHTTPHeaders }, use) => {
       const context = await playwright.request.newContext({
         baseURL,
-        extraHTTPHeaders: { cookie: storedSessionCookie() },
+        extraHTTPHeaders: { ...extraHTTPHeaders, cookie: storedSessionCookie() },
       });
       await use(context);
       await context.dispose();
@@ -167,7 +222,14 @@ export const test = base.extend<Fixtures>({
   ],
 
   pristineStore: [
-    async ({ request }, use) => {
+    async ({ request, storeIsDisposable }, use) => {
+      // Against the deployment there is no pristine snapshot to put back and no
+      // right to try: the reset's first act is a PUT of ~660 rows. `readOnlyStore`
+      // takes over below.
+      if (!storeIsDisposable) {
+        await use();
+        return;
+      }
       if (pristine === null) {
         // Checked rather than assumed. A 204 means the store bootstrapped empty
         // (no db/seed.sql), and anything but the seed's own project ids means the
@@ -184,6 +246,75 @@ export const test = base.extend<Fixtures>({
       }
       expect((await writeState(request, pristine)).status()).toBe(200);
       await use();
+    },
+    { auto: true },
+  ],
+
+  /**
+   * The other half of `pristineStore`: what runs when the store is NOT ours.
+   *
+   * TWO MECHANISMS, because they cover different holes and neither covers both.
+   *
+   * PREVENTION, in the browser. Every non-GET the page sends to `/api/**` is
+   * ABORTED before it leaves, and recorded. This is the path a write would
+   * actually take: persistence.ts autosaves whenever the Zustand store changes,
+   * on a 500ms debounce, so a `@preview` test does not have to type into a cell
+   * to write -- anything that perturbs the store on the way to a landmark is
+   * enough, and against 23 real projects that is a corrupted dataset from a test
+   * whose author believed it only navigated. Aborting is also how such a test
+   * gets FOUND: the recorded list is asserted empty below, by name and method,
+   * rather than left as a console error nobody reads.
+   *
+   * DETECTION, over the API. The revision before and after must match. This
+   * catches what the route cannot see -- Playwright's `request` context is not
+   * the page and is not intercepted by `page.route`, and neither is a second
+   * browser context a spec opens for itself (e2e/estimate-edit.spec.ts opens
+   * one). It is a backstop, not the main defence: by the time it fails the write
+   * has happened. It is here because the alternative is trusting that nobody
+   * ever adds a `@preview` test that writes through `request`, and this project
+   * does not enforce anything by trust.
+   *
+   * THE REVISION CAN ALSO MOVE FOR AN INNOCENT REASON -- a real person editing
+   * the live cockpit while CI happens to be running. The message says so, because
+   * "the store moved" is worth a look either way and a failure that misdescribes
+   * itself gets dismissed.
+   *
+   * Locally this fixture does nothing at all. `storeIsDisposable` is true, the
+   * disposable store is meant to be written to, and two extra /api/state round
+   * trips per test would be pure cost.
+   */
+  readOnlyStore: [
+    async ({ page, request, storeIsDisposable }, use) => {
+      if (storeIsDisposable) {
+        await use();
+        return;
+      }
+
+      const blocked: string[] = [];
+      await page.route('**/api/**', async (route) => {
+        const method = route.request().method();
+        if (method === 'GET' || method === 'HEAD') {
+          await route.continue();
+          return;
+        }
+        // The pathname only. The bypass secret travels as a header rather than a
+        // query parameter (e2e/preview.ts says why), so a full URL would carry
+        // nothing secret -- but a failure message that is publishable by
+        // construction is worth more than one that is publishable today.
+        blocked.push(`${method} ${new URL(route.request().url()).pathname}`);
+        await route.abort('accessdenied');
+      });
+
+      const before = await storeRevision(request);
+      await use();
+      const after = await storeRevision(request);
+
+      expect(blocked, 'a @preview test tried to write to the deployment').toEqual([]);
+      expect(
+        after,
+        'the store moved during a read-only run — either a @preview test wrote to it, ' +
+          'or somebody was using the live cockpit while this ran',
+      ).toBe(before);
     },
     { auto: true },
   ],

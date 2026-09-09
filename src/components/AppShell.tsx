@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { GearIcon } from './ui';
 import { QuarterPicker } from './QuarterPicker';
+import { Announcer } from './Announcer';
+import { SaveStatus } from './SaveStatus';
+import { announce } from './announce';
 import { useSelectedQuarter } from '@/state/quarter';
 
 type Theme = 'light' | 'dark';
@@ -44,6 +47,23 @@ function isActive(pathname: string, item: { to: string; end?: boolean }): boolea
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
+/**
+ * 'Q3.26' -> 'Q3 2026', for saying out loud.
+ *
+ * The key is a storage format that happens to be legible. A screen reader reads
+ * it as "Q three point two six", which is a sequence of digits rather than a
+ * date, and the quarter announcement is the one place where the difference
+ * matters — a live region gets read once, in passing, with no chance to
+ * re-inspect it. Left as-is anywhere the user can go back and look.
+ *
+ * Co-located rather than shared: it has exactly one caller. Everything else in
+ * this file (initialTheme, applyTheme, isActive) is here on the same terms.
+ */
+function spokenQuarter(key: string): string {
+  const m = /^Q([1-4])\.(\d{2})$/.exec(key);
+  return m ? `Q${m[1]} 20${m[2]}` : key;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const { selectedQuarter, setSelectedQuarter, availableQuarters } = useSelectedQuarter();
@@ -75,11 +95,39 @@ export function AppShell({ children }: { children: ReactNode }) {
     mainRef.current?.focus();
   }, [pathname]);
 
+  // ANNOUNCING THE QUARTER, and announcing it from HERE rather than from inside
+  // QuarterPicker or the context. The picker knows the new key and nothing else;
+  // the context cannot see which view is mounted. This is the only layer that
+  // knows both, and "which view was just rewritten" is the whole content of the
+  // announcement — the quarter re-scopes every number on the page, and a screen
+  // reader is otherwise told nothing at all.
+  //
+  // Deliberately NOT an effect on `selectedQuarter`. The provider also resets
+  // the selection during render when the planning horizon shifts under it
+  // (state/quarter.tsx), and an effect would announce those too — a voice
+  // reading out a quarter the user did not choose, with no action of theirs to
+  // attach it to. Announcing from the handler means announcing exactly what the
+  // user did.
+  // `useCallback` because the prop it replaces was a stable `setSelectedQuarter`
+  // straight out of the context, and swapping a stable prop for a fresh closure
+  // is how a component that was cheap to re-render stops being. QuarterPicker is
+  // not memo()d today, so this changes nothing today — it keeps the option open,
+  // at the price the other thirty useCallbacks in this codebase already pay.
+  const handleQuarterChange = useCallback(
+    (q: string) => {
+      setSelectedQuarter(q);
+      const section = NAV.find((item) => isActive(pathname, item))?.label ?? 'This view';
+      announce(`${spokenQuarter(q)} selected. ${section} updated.`);
+    },
+    [pathname, setSelectedQuarter],
+  );
+
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
+      <Announcer />
 
       {/* One cohesive top bar: brand · sections · quarter · admin · theme. */}
       <header className="topnav glass">
@@ -104,10 +152,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="topnav__tools">
+          <SaveStatus />
           <QuarterPicker
             value={selectedQuarter}
             options={availableQuarters}
-            onChange={setSelectedQuarter}
+            onChange={handleQuarterChange}
             disabled={!quarterActive}
           />
           <Link

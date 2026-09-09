@@ -16,7 +16,7 @@
 
 import { expect, gotoRoute, readState, test, waitForStatePut, writeState } from './fixtures';
 
-const PROJECT = 'RC Roles';
+const PROJECT = 'Governance Roles';
 const CELL = 'SME — Aug 26';
 const MARKER = 'Renamed by the other window';
 
@@ -47,7 +47,23 @@ test('a stale write is refused, and the losing tab adopts the winner', async ({
   expect((await conflict).status()).toBe(409);
 
   // Told, not swallowed.
-  await expect(page.getByRole('status')).toContainText('Another window saved first');
+  //
+  // FILTERED, BECAUSE `status` IS NO LONGER UNIQUE. This read `getByRole('status')`
+  // until phase-5 merged: src/components/Announcer.tsx added a second polite live
+  // region for filter and quarter changes, deliberately matching Toast.tsx's role
+  // so a screen reader treats them alike. Two matches, and strict mode refuses an
+  // ambiguous locator -- a regression neither branch could produce alone, since
+  // the one that added the region never ran this spec and the one that owned this
+  // spec never saw the region.
+  //
+  // Filtering rather than reaching for `.ui-toast__region`: e2e selects by role
+  // and accessible name, never by CSS class, because the stylesheet gets
+  // reorganised and a class is not a contract. What this asserts is the thing
+  // that matters anyway -- a live region told the user -- and the Announcer never
+  // emits this string.
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Another window saved first' }),
+  ).toBeVisible();
   // The winner's snapshot is on screen: the rename arrived and the refused edit
   // is gone from the cell rather than lingering as a value the store never took.
   await expect(page.getByText(MARKER)).toBeVisible();

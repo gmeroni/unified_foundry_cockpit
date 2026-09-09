@@ -44,7 +44,7 @@
 // error contains (a Neon hostname, ENOTFOUND, a path) rather than one literal
 // string, because the point is the category.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   handleStateRequest,
   INTERNAL_ERROR,
@@ -65,6 +65,26 @@ import type { AppState } from '../src/domain/types';
 
 let store: StateStore;
 const url = `http://localhost${ROUTE}`;
+
+/**
+ * `handleStateRequest` logs every failure it answers, and a third of this file
+ * makes it fail on purpose.
+ *
+ * Silenced so a passing run is quiet -- it was printing a full stack per refusal
+ * into the suite's stderr -- and SPIED rather than merely silenced, because what
+ * the log says is itself a property here: an anticipated refusal gets one line
+ * and an unanticipated failure keeps its stack. server/state.test.ts makes the
+ * same trade for the boot page.
+ */
+let logged: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  logged.mockRestore();
+});
 
 /**
  * `mayAutoSeed` for every call in this file: this store is the embedded PGlite
@@ -549,6 +569,22 @@ describe('a store that cannot be OPENED', () => {
     expect(body.reference).toMatch(/^[0-9A-Z]+$/);
     // The driver's own error is the operator's, not the client's.
     expect(JSON.stringify(body)).not.toContain('55P03');
+
+    // AND THE OPERATOR'S HALF, which the line above only asserts the absence
+    // of. Until this assertion the log VOLUME of this branch was pinned
+    // nowhere, and the plausible next edit is the one that breaks it: the
+    // empty-store refusal below is deliberately logged as one quiet line, and
+    // "both are anticipated 503s, so hoist the quiet line above both branches"
+    // reads as a tidy-up. It is not. `EmptyStoreError` is constructed with no
+    // arguments; a `LockUnavailableError` carries the driver's real error on
+    // `cause`, and once the BODY has withheld the SQLSTATE that object is the
+    // only place a contended cold start leaves it. Suppressing it would delete
+    // the sole diagnostic for the failure this branch exists to answer -- with
+    // every other assertion in this file still green.
+    expect(logged).toHaveBeenCalledOnce();
+    expect(String(logged.mock.calls[0]?.[0])).toContain('failed');
+    expect(logged.mock.calls[0]?.[1]).toBe(contendedOpen);
+    expect((logged.mock.calls[0]?.[1] as Error).cause).toBe(contendedOpen.cause);
   });
 
   it('still answers 503 for a refusal raised through a DUPLICATED module', async () => {
@@ -754,6 +790,46 @@ describe('an empty CONFIGURED store answers the same however warm the process is
     expect(body.error).toBe(EMPTY_STORE_REMEDY);
     expect(body.error).toContain('npm run push:live');
     expect(body.reference).toMatch(/^[0-9A-Z]+$/);
+  });
+
+  it('logs ONE line per refusal, with no stack, on every method a tab uses', async () => {
+    // THE COST THAT SCALES WITH THE WRONG THING. The refusal is re-checked per
+    // request -- that is what closes the warm/cold split this describe is about
+    // -- so the fix for the inconsistency also made the log run per request. An
+    // `EmptyStoreError` is constructed with no arguments and raised from one line
+    // in `refuseEmptyStore`, so its stack points at code the reader already has
+    // open; printing it for every GET, HEAD and PUT buries the failures that
+    // genuinely need one. A polled deployment is the case, and it is the case
+    // most likely to be pointed at an empty database.
+    for (const method of ['GET', 'HEAD', 'PUT']) {
+      logged.mockClear();
+
+      await ask(method);
+
+      expect(logged).toHaveBeenCalledOnce();
+      const [line, ...rest] = logged.mock.calls[0] ?? [];
+      // The assertion that fails on the old code: the error object was passed as
+      // a second argument, and that is what printed the stack.
+      expect(rest).toEqual([]);
+      expect(String(line)).toContain(method);
+      expect(String(line)).toContain('npm run push:live');
+      expect(String(line)).not.toContain('EmptyStoreError');
+    }
+  });
+
+  it('keeps the stack for a failure nobody anticipated', async () => {
+    // THE BOUNDARY of the line above. A store that cannot be opened is the case
+    // a stack exists for: nobody has read its message, and the stack is the only
+    // thing that says where it came from. "Log less" must not spread from the
+    // refusal to it -- so this fails if the suppression is ever made
+    // unconditional, which is the plausible next edit.
+    const unopenable = () => Promise.reject(new Error('getaddrinfo ENOTFOUND ep-x.neon.tech'));
+
+    await handleStateRequest(unopenable, new Request(url), { mayAutoSeed: CONFIGURED });
+
+    expect(logged).toHaveBeenCalledOnce();
+    expect(String(logged.mock.calls[0]?.[0])).toContain('failed');
+    expect(logged.mock.calls[0]?.[1]).toBeInstanceOf(Error);
   });
 
   it('never reaches read() or write(), so the refusal is before the query', async () => {

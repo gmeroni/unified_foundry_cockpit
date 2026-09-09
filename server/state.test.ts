@@ -26,6 +26,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootError, bootSnapshot, type BootSnapshot, type BootStoreSurface } from './state.ts';
 import { EMPTY_STORE_REMEDY, EmptyStoreError, StateStore } from '../db/store.ts';
+import { LockUnavailableError } from '../db/locks.ts';
 import { seedState } from '../src/state/seed';
 
 // `bootSnapshot` logs every failure, which is half of the trade it makes. Silence
@@ -108,6 +109,61 @@ describe('bootSnapshot when the store cannot be opened', () => {
     expect(reference).toMatch(/^[0-9A-Z]+$/);
     expect(logged).toHaveBeenCalledOnce();
     expect(String(logged.mock.calls[0]?.[0])).toContain(reference);
+
+    // AND THE ERROR OBJECT ITSELF, which is what carries the stack. This is the
+    // boundary of the quiet line the seed refusal gets below: a failure nobody
+    // anticipated is the case the stack exists for, and "log less" must not
+    // spread to it. Fails if the suppression is ever applied unconditionally.
+    expect(logged.mock.calls[0]?.[1]).toBeInstanceOf(Error);
+    expect(String((logged.mock.calls[0]?.[1] as Error).stack)).toContain('Error');
+  });
+
+  // THE COUPLING THIS PINS, and why prose was not enough. `bootSnapshot` decides
+  // quiet-vs-loud by `failure.remedy === undefined`, which makes "may explain
+  // itself to the page" identical to "needs no stack in the log". Those are two
+  // properties, and the error that separates them already reaches this catch:
+  // the open is inside the try, so `openDb` taking MIGRATION_LOCK puts a
+  // `LockUnavailableError` here.
+  //
+  // It carries the driver's real error on `cause`, and the wire side withholds
+  // the SQLSTATE by design -- so on this path the log is the ONLY place that
+  // cause exists. It has no remedy today, so it correctly stays loud.
+  //
+  // WHAT TO DO WHEN THIS TEST FAILS, because the plausible cause is a FEATURE.
+  // A boot-page remedy for a contended lock is exactly the sentence this repo
+  // likes -- "the database is still migrating, reload in a few seconds", which
+  // the wire side already answers with `Retry-After` -- and writing one makes
+  // this branch quiet and deletes the diagnostic. The fix then is NOT to delete
+  // the assertion below: it is to stop `remedy` carrying two meanings, by having
+  // `bootError` return the volume as its own field. `remedy` is not forbidden
+  // here; being quiet is. `bootError`'s header warns about this in prose, and
+  // prose does not fail a build.
+  it('keeps the error object for a contended lock, whose cause has no other home', async () => {
+    const driver = new Error('canceling statement due to lock timeout');
+    const contended = new LockUnavailableError(3000, 42, driver);
+    const boot = await bootSnapshot(() => Promise.reject(contended), false);
+
+    expect(boot.status).toBe('error');
+    expect(logged).toHaveBeenCalledOnce();
+
+    // The assertion that matters, and the one to keep: the object reached the
+    // log, so the cause is reachable from it.
+    const [, second] = logged.mock.calls[0] ?? [];
+    expect(second).toBe(contended);
+    expect((second as Error).cause).toBe(driver);
+  });
+
+  // THE PRECONDITION THE QUIET LINE RESTS ON, asserted because the quiet branch
+  // drops `e` entirely. `isEmptyStoreError` matches on `name` alone, and the
+  // branch logs the module CONSTANT rather than `e.message` -- deliberately, so
+  // that an error arriving from the other module graph cannot write its own text
+  // into the log. The cost of that choice is that anything else the error
+  // carries goes with it. Today there is nothing: the class takes no constructor
+  // arguments. If it ever gains a `cause`, this fails here rather than silently
+  // becoming a confident "run npm run push:live" with no record of what
+  // happened.
+  it('has nothing on the refusal for the quiet line to lose', () => {
+    expect(new EmptyStoreError().cause).toBeUndefined();
   });
 });
 
@@ -181,6 +237,33 @@ describe('bootSnapshot when a CONFIGURED database is emptied AFTER it opened', (
     // the specific wrong answer: `adoptBootSnapshot` answers it by setting
     // `needsInitialSnapshot`, and `createInitialSnapshot` PUTs `seedState()`.
     expect(boot.status).not.toBe('empty');
+  });
+
+  it('logs the refusal as ONE line with no stack, and still names the reference', async () => {
+    // THE ANTICIPATED FAILURE IS NOT A SURPRISE, and logging it like one had a
+    // cost that grows with exactly the deployment it describes. A Server
+    // Component renders per request, so a deployment pointed at an empty
+    // database ran this catch on every request and emitted a full stack each
+    // time -- of an error constructed with no arguments, raised two lines up,
+    // whose message is a constant. The genuine failures went underneath it.
+    //
+    // WHAT MUST SURVIVE is the reference and the cause: this line is how an
+    // operator finds out why the deployment will not render, and the phase's
+    // whole thesis is that a boot failure is never silent on the server.
+    const boot = await bootSnapshot(() => Promise.resolve(store), false);
+
+    expect(boot.status === 'error' && boot.remedy).toBe(EMPTY_STORE_REMEDY);
+    expect(logged).toHaveBeenCalledOnce();
+
+    const [line, ...rest] = logged.mock.calls[0] ?? [];
+    // The assertion that fails on the old code: passing the Error as a second
+    // argument is precisely what printed the stack. There must not be one.
+    expect(rest).toEqual([]);
+    expect(String(line)).toContain(boot.status === 'error' ? boot.reference : 'no reference');
+    expect(String(line)).toContain('npm run push:live');
+    // The line reports a refusal, not an unexplained failure -- and carries no
+    // class name, because the reader needs the fix rather than the throw site.
+    expect(String(line)).not.toContain('EmptyStoreError');
   });
 
   it('still answers `empty` on the EMBEDDED store, which is allowed to be seeded', async () => {

@@ -12,6 +12,7 @@ import { useCost, useData, useKnownWoCodes } from '@/state/hooks';
 import { useSelectedQuarter } from '@/state/quarter';
 import { useStore } from '@/state/store';
 import { Button, DownloadIcon, EmptyState, Select } from '@/components/ui';
+import { announce } from '@/components/announce';
 import { ProjectCard } from './ProjectCard';
 import { DemandSummaryDrawer } from './DemandSummaryDrawer';
 import { CombinedTeamModal } from './CombinedTeamModal';
@@ -195,6 +196,32 @@ export function Demand() {
   if (filter !== FILTER_ALL && !filterOptions.some((o) => o.value === filter)) {
     setFilter(FILTER_ALL);
   }
+
+  // ANNOUNCE THE FILTER, because changing it silently rewrites the list of cards
+  // that exists — the whole page, as far as a screen reader is concerned — and
+  // the only thing that moves is a <select> the user is already standing on.
+  //
+  // AN EFFECT AND NOT THE onChange HANDLER, which is the opposite of the choice
+  // made for the quarter in AppShell, and the difference is the count. The
+  // useful sentence is "N of M", and N does not exist until `visibleProjects`
+  // has been recomputed for the new filter — the handler runs a render too
+  // early and would have to duplicate the whole predicate above to know it.
+  //
+  // Announcing the filter's PROGRAMMATIC changes as well is a feature here, not
+  // the accident it would have been for the quarter: `setFilter(FILTER_ALL)`
+  // above and in `handleAddProject` both change the visible list without the
+  // user touching the control, which is exactly the case that needs saying out
+  // loud. What must NOT announce is the count moving on its own — adding a
+  // project, editing an estimate into or out of the quarter — so the ref gates
+  // on the filter and the length is only ever read once that has changed.
+  const announcedFilter = useRef(filter);
+  useEffect(() => {
+    if (announcedFilter.current === filter) return;
+    announcedFilter.current = filter;
+    const label = filterOptions.find((o) => o.value === filter)?.label ?? 'All projects';
+    const n = visibleProjects.length;
+    announce(`${label}. Showing ${n} of ${data.projects.length} project${n === 1 ? '' : 's'}.`);
+  }, [filter, filterOptions, visibleProjects.length, data.projects.length]);
 
   // Add a project, then jump to it (newest-first, so it renders at the top) and
   // focus its name so it can be renamed straight away.

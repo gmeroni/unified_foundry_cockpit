@@ -79,12 +79,20 @@ export const PUBLIC_PATHS: readonly string[] = ['/login', '/api/login', '/robots
  * slice 2, harmless on a laptop, and readable without authenticating the moment
  * it shipped in a chunk behind an allowlisted prefix.
  *
- * It was scrubbed in `21126d0`, which is why this paragraph is in the past
- * tense: `git grep -i` for the client now returns nothing in tracked source.
- * What is left in the chunk is invented -- euro figures, project names, role
- * labels -- and the one residue is that `prj-01` is still called `RC Roles`,
- * the client's initials. Judged and left: the two e2e specs select on that name,
- * and initials without the programme are a long way from a name plus a sketch.
+ * The description was scrubbed in `21126d0` and the project renamed from the
+ * client's initials to `Governance Roles` in the phase-5 CI work, so what ships
+ * in the chunk is now invented throughout: euro figures, project names, role
+ * labels. Nothing in it identifies the engagement.
+ *
+ * THIS SENTENCE USED TO BE WRONG, AND HOW is the part worth keeping. It claimed
+ * `git grep -i` for the client returned nothing in tracked source -- while the
+ * line beneath it was the only counterexample, naming the initials to explain
+ * why they had been left in the seed. The verification behind the claim had been
+ * scoped to `db/`, `src/` and `e2e/`; this file is in `server/`. A grep is
+ * evidence for the paths you gave it and a claim about the tree is not the same
+ * thing. When the rename landed, both halves went stale at once: the residue was
+ * gone and the justification for it pointed at e2e selectors that no longer
+ * mention it.
  *
  * The reason this mattered enough to fix rather than accept: the bound was
  * Vercel Authentication, which gates static assets too, so the caller was

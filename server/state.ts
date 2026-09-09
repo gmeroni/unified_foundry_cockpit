@@ -175,6 +175,15 @@ export type BootSnapshot =
  * NO LOGGING HERE, on purpose: pure means a test can call it a hundred times
  * without a console to silence, and the caller is where the error and its
  * reference are still both in scope.
+ *
+ * ITS VERDICT ALSO SETS HOW LOUDLY THE CALLER LOGS, which is the one thing to
+ * know before adding a second `remedy`. `bootSnapshot`'s catch logs a stack for
+ * a failure with no remedy and a single line for one that has it, on the
+ * reasoning that authoring a sentence for a failure IS anticipating it. That
+ * makes the two properties one decision instead of two that must agree -- the
+ * point -- but it also means a `remedy` added to a failure whose message nobody
+ * has read would suppress the stack that would have explained it. A new remedy
+ * is a claim that the case is understood; add one only when it is.
  */
 export function bootError(
   e: unknown,
@@ -269,9 +278,40 @@ export async function bootSnapshot(
     // on the screen of whoever hit it: the phase whose whole thesis is "fail
     // loudly" was failing silently on the server. `bootError` above owns the
     // other half -- what the page is allowed to say.
+    //
+    // AT THE VOLUME THE CLASSIFICATION EARNS. An UNEXPECTED failure is worth a
+    // stack: nobody has read its message, and the stack is the only thing that
+    // says where it came from. The seed refusal is the opposite. On this path it
+    // has exactly two origins -- the `throw` in the `has()` branch above, and
+    // `StateStore.open` (db/store.ts) inside `openStore()` -- both of which mean
+    // the one thing, and `EmptyStoreError` is constructed with no arguments, so
+    // its stack points at code a reader already has open. Logging it in full
+    // meant a deployment pointed at an empty database emitted a stack on every
+    // boot read, which on a Server Component is every request, and the genuine
+    // failures went underneath it.
+    //
+    // ASKED OF `failure.remedy`, NOT OF `isEmptyStoreError(e)` AGAIN, and that is
+    // the part worth being careful about rather than the suppression itself.
+    // `bootError` is this module's one classifier; a second predicate here would
+    // be a second place deciding what a failure IS, and the two would have to
+    // stay in step by convention. This branch's own history has a Critical from
+    // exactly that shape. `remedy` is set for precisely the failures this repo
+    // authored a sentence for -- which is the same set as "anticipated", because
+    // authoring the sentence is what anticipating it consists of -- so reading
+    // the verdict costs nothing and cannot drift from it.
+    //
+    // The quiet line still carries the reference, so "fail loudly" survives; a
+    // reader gets the cause and the fix without the stack. Logging `remedy` is
+    // safe for the same reason RENDERING it is: a constant that interpolates
+    // nothing, which is the argument `bootError` above makes in full.
     const reference = failureReference();
-    console.error(`[state] boot read failed (ref ${reference})`, e);
-    return bootError(e, reference);
+    const failure = bootError(e, reference);
+    if (failure.remedy === undefined) {
+      console.error(`[state] boot read failed (ref ${reference})`, e);
+    } else {
+      console.error(`[state] boot read refused (ref ${reference}): ${failure.remedy}`);
+    }
+    return failure;
   }
 }
 

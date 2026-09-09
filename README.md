@@ -120,6 +120,38 @@ module-scope store on a server is shared by every request the process is
 handling). The snapshot still travels with the document, which is the part that
 made the old boot slow.
 
+## When a view throws
+
+Boot failing is one thing. A view throwing **after** the app is up used to be
+another: nothing sat above the five views, so React unmounted the tree and the
+browser showed its own blank page, with nothing written where a person would
+look for it. Seven boundaries now cover it.
+
+| Boundary                     | Catches                                                                                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------- |
+| one per cockpit route (five) | a throw inside that view                                                                                 |
+| `app/error.tsx`              | anything under the root layout with no closer one — the cockpit layout's own body, `/login`, `not-found` |
+| `app/global-error.tsx`       | the root layout itself                                                                                   |
+
+All seven render `app/route-error.tsx`, which **never renders `error.message`** —
+only a reference, either Next's `error.digest` (shape-checked before it is
+printed) or a locally minted twin of `db/reference.ts`. That is the same line
+`app/boot-gate.tsx` and `server/state.ts` already draw, for the same reason: a
+render throw can carry a driver string, and the panel is reachable on a
+deployment.
+
+**Only the five say your work is safe**, and the distinction is load-bearing
+rather than tonal. They are provably below `StateProvider`, so `reset()`
+re-renders the view and nothing else — the store is untouched and autosave stays
+armed. The other two sit above it and promise nothing about the store; the root
+one also catches `/login`, where nothing has booted and there is no store to
+promise anything about. Getting that wrong reassures someone whose edit is gone.
+
+`error.digest` is always `undefined` at the five, because `app/providers.tsx`
+loads the tree with `ssr: false` and those views therefore never render on a
+server. The reference they show is minted in the browser and exists nowhere else
+— which is why the copy does not claim a server log explains it.
+
 ## The password gate
 
 Every path is gated. `proxy.ts` runs before every request, verifies an
@@ -212,6 +244,7 @@ cp .env.example .env.local && npm run auth:hash   # ONCE: choose the password
 npm run dev            # Next dev server + the /api/state database API
 npm test               # Vitest: engine math, state, the storage layer, the oracle
 npm run test:e2e       # Playwright: the five routes, in a real browser
+npm run test:e2e:preview  # the read-only @preview subset, against a DEPLOYED preview
 npm run typecheck      # tsc over all three projects (strict, noEmit)
 npm run lint           # eslint
 npm run format         # prettier --write .
@@ -296,8 +329,41 @@ committed in `e2e/auth.ts`, and signs in once through the real form
 there must not be one: the gate is the thing under test, and a bypass is exactly
 the kind of code that survives into a deployment. A separate
 `chromium-unauthenticated` project runs `e2e/gate.spec.ts` with an explicitly
-empty cookie jar, which is what stops the other sixteen specs from passing
+empty cookie jar, which is what stops the other eighteen specs from passing
 identically with the gate switched off.
+
+### The same suite against a deployed preview
+
+Everything above runs against `next dev` and an in-memory database. `npm run
+test:e2e:preview` points a **read-only subset** at a deployed Vercel preview —
+a production build, on Vercel's runtime, talking to Neon, behind the production
+CSP. It needs three environment variables and refuses to start without them:
+
+| Variable                          | What it is                                                              |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| `COCKPIT_PREVIEW_URL`             | the deployment's bare https origin                                      |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | Vercel → Deployment Protection → Protection Bypass for Automation       |
+| `COCKPIT_PREVIEW_PASSWORD`        | the app's own login password, the plaintext behind `AUTH_PASSWORD_HASH` |
+
+Without the bypass secret every request — including `/api/state` and the static
+chunks — gets a 302 to `vercel.com/sso-api`, so the run would test that Vercel
+redirects rather than that the app works.
+
+**The store behind a preview is real client data**, so only tests tagged
+`@preview` run: `e2e/gate.spec.ts` entire (signed out), `e2e/smoke.spec.ts`
+entire, and one format test from `e2e/money.spec.ts`. The specs that edit an
+estimate and force a 409 are local-only, and the money **pins** are seed figures
+that would be wrong by construction against the real dataset — and would print
+the client's totals into a CI log. Four layers enforce that; `e2e/tags.ts` and
+`playwright.preview.config.ts` carry the argument, and `e2e/preview.ts` explains
+how the two credentials are kept out of every artefact the run can produce.
+
+In CI this is the `e2e-preview` job. It needs a `COCKPIT_PREVIEW_URL` repository
+**variable** and the two **secrets**; with none set it writes "NOT VERIFIED" to
+the run summary rather than passing quietly, and with a URL but no secrets it
+fails. Note that a fixed URL means the job tests **whatever is deployed there
+now**, not this commit — `workflow_dispatch` takes a URL for the honest version:
+deploy by hand, then run it against that deployment.
 
 ## Stylesheets
 

@@ -3,12 +3,37 @@
 One question this repo used to answer badly. The short version:
 
 ```
-db/schema.sql  ──►  Postgres  ──► GET /api/state ──► AppState ──► engine ──► views
-   (schema)         (the data)      (the wire)       (snapshot)
+read   db/schema.sql ──► Postgres ──► app/boot-gate.tsx ──► props ──► AppState ──► engine ──► views
+         (schema)       (the data)   (a Server Component)          (snapshot)
+
+write                    Postgres ◄── PUT /api/state ◄── autosave ◄── AppState ◄── an edit
 ```
 
 The **database** is the store. Everything else is either the schema that shapes
 it, a transport, or a cache.
+
+**The two directions do not share a transport, and that is the part most worth
+knowing.** The snapshot reaches the browser as Server Component **props** — it
+arrives inside the same HTTP response as the document — so there is no boot fetch
+to fail and no window in which the tab is running against nothing. Note that the
+**app tree's** markup is not server-rendered: `app/providers.tsx` loads it
+through `dynamic(…, { ssr: false })`, because the Zustand store is module scope
+and on a server one store would be shared by every concurrent request. The
+document, the theme script and the loading state are server-rendered; the views
+are not. The data travels with the document; the rendering happens in the
+browser.
+
+`/api/state` carries the write back, plus the cheap `HEAD` a tab polls on focus.
+A client `GET` is still served and still specified below — `adoptServerState` in
+[`src/state/persistence.ts`](../src/state/persistence.ts) issues one on every 409
+and on every remote change a `HEAD` poll notices — but no `GET` happens at
+_boot_, which is the window that used to fail. "Where the snapshot comes from at
+boot" has the whole of it.
+
+**And nothing on either arrow moves without a session cookie**, including the
+render: `app/(cockpit)/layout.tsx` checks the session _before_ it reaches the
+store. "The wire contract" below and README.md's "The password gate" are the two
+halves of that.
 
 ## Which Postgres
 
@@ -235,6 +260,34 @@ is the same one `server/state.ts` makes about the boot page.
 host, a role or a path, and it names the one command that fixes the problem. It
 carries no `Retry-After` — unlike the contended-lock 503, waiting does not help.
 
+**In the log it is one line, not a stack** — the only failure on either state
+path of which that is true. The refusal is re-checked per request, so a
+deployment pointed at an empty database hits it on every read, and the stack of
+an error raised from one line, constructed with no arguments, said nothing a
+reader did not already have. Every other failure those two _catches_ answer keeps
+the error object, because a failure nobody anticipated is what a stack is for —
+the contended-lock 503 included, whose `cause` carries the SQLSTATE its body
+deliberately withholds, and which `db/api.test.ts` and `server/state.test.ts`
+both pin for that reason.
+
+**Not every failure reaches a catch, and the ones that do not are logged nowhere
+at all.** The two 400s, the 409 and the write-path contended-lock 503 are
+answered inside `handle`, above the catch, and none of them writes a log line.
+That is deliberate and it is not an omission to correct: each of those four
+describes the client's own payload back to it in the response body, so the log
+would be a second copy of something nobody has to go looking for. Adding
+`console.error(msg, e)` to the 409 in particular would put a stack in the server
+log every time two tabs race — which is the cost this section exists to describe,
+reintroduced on the one path where the conflict is normal operation.
+(`server/auth/` logs its own refusals as one line too; README.md's "The password
+gate" is that story, and this section does not reach it.)
+
+`bootError` in [`server/state.ts`](../server/state.ts) is the single classifier on
+the page side, and the catch reads its verdict rather than re-deriving one; the
+`isEmptyStoreError` branch in [`db/api.ts`](../db/api.ts) is the single one on the
+wire side, deciding the status and the volume in the same breath. One verdict
+either way, on purpose: two predicates would be two things to keep in step.
+
 All three refusals are matched **by `name`, not `instanceof`** —
 `isStaleRevisionError` and `isEmptyStoreError` in [`db/store.ts`](../db/store.ts),
 `isLockUnavailableError` in [`db/locks.ts`](../db/locks.ts). Next compiles server
@@ -259,14 +312,38 @@ route for the sole purpose of reaching `db/api.ts` and getting one.
 
 ## Where the snapshot comes from at boot
 
-Not from a fetch. `app/layout.tsx` is a Server Component: it reads the store in
-the same request that serves the document and hands the snapshot to a client
-`StateProvider` as props, so the browser makes no `/api/state` call before its
-first render. The version before this awaited a `GET` with a four-second timeout
-before rendering anything, and fell back to `localStorage` — silently — on any
-answer it did not recognise. It now renders a blocking error instead, because on
-a shared store an editor that forks without saying so is worse than one that
-refuses to open.
+Not from a fetch. [`app/boot-gate.tsx`](../app/boot-gate.tsx) is an async Server
+Component: it reads the store in the same request that serves the document and
+hands the snapshot to a client `StateProvider` as props, so the browser makes no
+`/api/state` call before its first render. The version before this awaited a
+`GET` with a four-second timeout before rendering anything, and fell back to
+`localStorage` — silently — on any answer it did not recognise. It now renders a
+blocking error instead, because on a shared store an editor that forks without
+saying so is worse than one that refuses to open.
+
+**It hangs off the `(cockpit)` route group, not the root layout, and that is a
+fix rather than tidying.** The `<Suspense><BootGate>` pair used to live in
+`app/layout.tsx`, which wraps _every_ route — so once there was a login page,
+reaching the sign-in form would open the database, and an unreachable or empty
+store would take the login page down with it. That is precisely the deployment
+where someone needs to sign in and read "run `npm run push:live`". A gate must
+not depend on the thing it is gating, so the read now wraps the five cockpit
+views and nothing else.
+
+**The session is checked before the store is touched.**
+[`app/(cockpit)/layout.tsx`](<../app/(cockpit)/layout.tsx>) calls
+`hasValidSession` and redirects to `/login` above `<BootGate>`, so an
+unauthenticated request causes no database read on its way to being refused —
+and the ~124 KB of client data this render inlines into the RSC payload is the
+same payload `/api/state` returns, behind the same second check rather than
+behind `proxy.ts` alone.
+
+The `<Suspense>` boundary means the document shell flushes immediately and the
+app arrives when the store answers, so a slow database is a visible "loading"
+rather than a white screen. Not the chrome: there is none outside the boundary.
+`app/(cockpit)/layout.tsx` returns only the `<Suspense>`, and its fallback is
+`BootPending` — one centred line. The nav is inside the app tree and arrives
+with it.
 
 ## Two windows at once
 

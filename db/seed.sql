@@ -211,7 +211,7 @@ INSERT INTO sow (code, seq, label, override_value, ord) VALUES
 
 -- project (8)
 INSERT INTO project (id, seq, name, description, ord, created_at, funding_source, secondary_source, secondary_pct, descoped, client_estimate, credit_wo) VALUES
-  ('prj-01', 0, 'RC Roles', 'Core programme governance roles — Program Director, Change Manager and SME steering delivery.', 0, '2026-03-02T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
+  ('prj-01', 0, 'Governance Roles', 'Core programme governance roles — Program Director, Change Manager and SME steering delivery.', 0, '2026-03-02T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
   ('prj-02', 1, 'Warehouse Design', 'Functional and data design of the warehouse reporting layer, ahead of the build workstream.', 1, '2026-03-08T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
   ('prj-03', 2, 'Upload Hub', 'Web front-end for the data upload hub, letting business users load and validate source files.', 2, '2026-03-14T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
   ('prj-04', 3, 'Aurora R5 Scaling', 'Scaling the Aurora platform to Release 5 with added data-engineering and functional capacity.', 3, '2026-03-20T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),

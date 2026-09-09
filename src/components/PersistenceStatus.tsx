@@ -11,6 +11,17 @@ import { onPersistenceEvent } from '@/state/persistence';
  * as saved — and the next boot let the server copy win, discarding the newer
  * local one. Mount it inside ToastProvider.
  */
+/**
+ * Punctuate a message that may already be punctuated.
+ *
+ * The messages in persistence.ts are whole sentences, because <SaveStatus />
+ * renders them as prose. This component used to append a full stop to every one
+ * of them, which read "…that would discard it.. Your work is still…".
+ */
+function sentence(message: string): string {
+  return /[.!?]$/.test(message) ? message : `${message}.`;
+}
+
 export function PersistenceStatus() {
   const toast = useToast();
 
@@ -21,8 +32,8 @@ export function PersistenceStatus() {
           case 'save-failed':
             toast.show(
               <>
-                <strong>Not saved</strong> — {event.message}. Your work is still in this browser;
-                export a backup if it keeps failing.
+                <strong>Not saved</strong> — {sentence(event.message)} Your work is still in this
+                browser; export a backup if it keeps failing.
               </>,
               'error',
             );
@@ -31,8 +42,15 @@ export function PersistenceStatus() {
             toast.show('Saved — the connection to the project store is back.', 'success');
             break;
           case 'adopted-remote':
+            // `discarded` AND NOT JUST `reason`. A `remote-change` that lands on
+            // an idle tab is housekeeping; one that lands on a pending edit
+            // destroyed work the user is looking at, and this is the app's only
+            // LIVE region — so reporting that with the mild copy meant a
+            // screen-reader user heard "Refreshed" for a lost edit while the
+            // indicator beside it read "Edit lost". Same words as the 409 now,
+            // because it is the same loss.
             toast.show(
-              event.reason === 'conflict' ? (
+              event.reason === 'conflict' || event.discarded ? (
                 <>
                   <strong>Another window saved first</strong> — this one has been refreshed with the
                   newer data. Re-apply your last edit.

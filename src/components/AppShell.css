@@ -30,6 +30,35 @@
   }
 }
 
+/* Read, never seen. Two consumers, one rule:
+     .sr-live           the app's polite live region (components/Announcer.tsx)
+     .savestate__detail the save indicator's explanation (SaveStatus.tsx)
+
+   `clip-path` and a 1px box rather than `display:none`, `visibility:hidden` or
+   a zero size — each of those removes the node from the accessibility tree, so
+   the text would be silent, which is the one failure both consumers cannot
+   survive.
+
+   ONE RULE RATHER THAN A SHARED UTILITY CLASS because src/styles/recipes.css is
+   another teammate's file this week; a selector list here is the version of DRY
+   that does not cross a boundary. It replaced two identical copies of these
+   eight declarations, whose stated reason for existing separately — that a
+   second element carrying `.sr-live` would "read as a second live region" — was
+   simply wrong: a class carries no `role` and no `aria-live`, and region-ness
+   comes from the attributes in Announcer.tsx. */
+.sr-live,
+.savestate__detail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ---- Top navigator: a FLOATING pill bar (brand · sections · quarter · admin ·
    theme) that detaches from the edges and rides over the ambient mesh as you
    scroll. Centered to the content width; glass + soft elevation sell the float. */
@@ -117,6 +146,141 @@
   gap: var(--sp-3);
   flex: none;
 }
+
+/* ---- Save indicator (components/SaveStatus.tsx) ----------------------------
+   Built on the shared .chip vocabulary (styles/app.css): pill, hairline border,
+   optional leading dot. It is not given the .chip class in the markup because a
+   chip is a static label and this is a live control that sometimes contains a
+   button — but the geometry is copied on purpose so it reads as the same family
+   as every other badge.
+
+   TWO PROPERTIES PER STATE, --savestate-ink and --savestate-fill, and the pair
+   REPLACED a single tone plus a tint percentage. The tint was prettier and it
+   failed WCAG 1.4.3: `color-mix(tone 15%, surface)` lands lighter than the
+   `-weak` token the palette was actually built against, and at --fs-xs (11px,
+   600) the large-text exemption does not apply — needs >=18.66px bold. Measured
+   against the glass pill these sit on, five of the six states were under 4.5:1
+   in the light theme, `saved` worst at 3.15.
+
+   So each state now uses the palette's OWN designed pairing: the solid semantic
+   colour on its `-weak` companion, which tokens.css says in as many words is
+   "SOLID, WCAG-AA on their own -weak chip bg". The border keeps a mix of the ink
+   — it is not text, so 3:1 is the bar it has to clear.
+
+   TWO PAIRS MISS EVEN THAT, and the rule for them is the same both times: when
+   the semantic colour is not AA as TEXT on its own companion, it becomes the
+   fill and the dot, and the letters take --c-text. `--c-accent` on
+   --c-accent-weak measures 4.40:1 and `--c-deficit` on --c-deficit-weak 4.48:1
+   in the dark theme -- close enough to look fine and not close enough to be, and
+   the second one only surfaced because saveStatusContrast.test.ts computes the
+   numbers instead of trusting the palette's own comment. Nothing is lost: the
+   state was never carried by the text colour alone, which is what WCAG 1.4.1
+   asks anyway.
+
+   THE NUMBERS ARE NOT REPEATED HERE past the two that motivated a decision.
+   saveStatusContrast.test.ts holds every state in both themes and prints the
+   ratio when one drops below 4.5, which is the version of this comment that
+   cannot go stale. */
+.savestate {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+  color: var(--savestate-ink);
+  background: var(--savestate-fill);
+  border: 1px solid color-mix(in srgb, var(--savestate-ink) 22%, transparent);
+}
+
+.savestate__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--savestate-dot, currentColor);
+  flex: none;
+}
+
+.savestate--saving {
+  --savestate-ink: var(--c-text);
+  --savestate-fill: var(--c-accent-weak);
+  --savestate-dot: var(--c-accent);
+}
+.savestate--saved {
+  /* Muted, not green, and no fill. The steady state is on screen for hours: it
+     should be checkable, not announced. --c-text-muted is what .chip itself
+     uses, and it is the token that clears AA here; --c-text-faint did not. */
+  --savestate-ink: var(--c-text-muted);
+  --savestate-fill: transparent;
+  --savestate-dot: var(--c-surplus);
+  border-color: var(--c-border);
+}
+.savestate--conflict {
+  --savestate-ink: var(--c-warn);
+  --savestate-fill: var(--c-warn-weak);
+}
+.savestate--offline {
+  --savestate-ink: var(--c-neutral);
+  --savestate-fill: var(--c-neutral-weak);
+}
+.savestate--signed-out,
+.savestate--error,
+.savestate--conflict-stale {
+  --savestate-ink: var(--c-text);
+  --savestate-fill: var(--c-deficit-weak);
+  --savestate-dot: var(--c-deficit);
+}
+
+/* The in-flight dot breathes so "Saving…" is legible at a glance rather than
+   needing to be read. Opt-in under no-preference, matching the shell's own
+   entrance animation: this is more than an incidental transition, so it is
+   never declared for a user who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .savestate--saving .savestate__dot {
+    animation: savestate-pulse 1.1s ease-in-out infinite;
+  }
+}
+@keyframes savestate-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* .savestate__detail is hidden by the shared rule at the top of this file,
+   beside .sr-live. */
+
+/* "Retry" / "Sign in". Renders identically as <button> and <a> so the state
+   change from `offline` to `signed-out` does not shift the bar's geometry.
+   The ring comes from .focus-ring in recipes.css rather than a rule here: these
+   are the only controls in the nav that appear and disappear, so a bespoke ring
+   would be the one focus style in the app that nobody ever sees next to
+   another. */
+.savestate__action {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.savestate__action:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* NO NARROW-WIDTH VARIANT THAT DROPS THE LABEL, which was the first thing tried
+   here: the bar already wraps to two rows below 860px, so the room exists, and
+   a dot on its own leaves colour as the only carrier of the state — the exact
+   shape of WCAG 1.4.1. The words stay at every width. */
 
 .topnav__admin {
   display: inline-flex;

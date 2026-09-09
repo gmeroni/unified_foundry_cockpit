@@ -34,6 +34,12 @@
     "alias.config.d.mts",
     "next.config.ts",
     "playwright.config.ts",
+    // The deployed-preview variant. NAMED, like its sibling, because these two
+    // are root-level modules in no directory any other `include` entry covers --
+    // and this one reads three environment variables and decides whether a run
+    // may write to a store of real client data, so "not type-checked" is not an
+    // acceptable default for it.
+    "playwright.preview.config.ts",
     "vitest.config.ts",
     "vitest.setup.ts",
     "eslint.config.js"

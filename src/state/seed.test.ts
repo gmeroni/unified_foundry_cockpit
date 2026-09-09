@@ -129,7 +129,7 @@ describe('seedState — cost (whole-project, ordered, per-quarter)', () => {
   });
 
   it('baseline is filled in list order, hard cutoff at the fifth project', () => {
-    expect(tier('RC Roles')).toBe('baseline');
+    expect(tier('Governance Roles')).toBe('baseline');
     expect(tier('Warehouse Design')).toBe('baseline');
     expect(tier('Upload Hub')).toBe('baseline');
     expect(tier('Aurora R5 Scaling')).toBe('baseline');
@@ -145,7 +145,7 @@ describe('seedState — cost (whole-project, ordered, per-quarter)', () => {
   });
 
   it('effective SOW + contracted vs pipeline values', () => {
-    // WO06 = RC + Warehouse + Upload + Aurora R5 (baseline) + EOS Value (flex).
+    // WO06 = Governance + Warehouse + Upload + Aurora R5 (baseline) + EOS Value (flex).
     expect(Math.abs(sow('WO06') - 381150.3)).toBeLessThanOrEqual(2);
     // WO05 = Gateway (flex, 314.7 × 520).
     expect(Math.abs(sow('WO05') - 163644)).toBeLessThanOrEqual(2);

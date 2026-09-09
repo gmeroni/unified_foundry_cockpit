@@ -154,7 +154,7 @@ describe('oracle — computeCost: SOWs', () => {
 describe('oracle — computeCost: per project', () => {
   it('pins projectTierByQuarter for every project', () => {
     expect(byProject(cost.projectTierByQuarter, (m) => Object.fromEntries(m))).toEqual({
-      'RC Roles': { 'Q3.26': 'baseline' },
+      'Governance Roles': { 'Q3.26': 'baseline' },
       'Warehouse Design': { 'Q3.26': 'baseline' },
       'Upload Hub': { 'Q3.26': 'baseline' },
       'Aurora R5 Scaling': { 'Q3.26': 'baseline' },
@@ -167,7 +167,7 @@ describe('oracle — computeCost: per project', () => {
 
   it('pins projectCost for every project', () => {
     expect(byProject(cost.projectCost, money)).toEqual({
-      'RC Roles': 154438.2,
+      'Governance Roles': 154438.2,
       'Warehouse Design': 48147.4,
       'Upload Hub': 19159,
       'Aurora R5 Scaling': 90713.7,
@@ -180,7 +180,7 @@ describe('oracle — computeCost: per project', () => {
 
   it('pins projectMD for every project', () => {
     expect(byProject(cost.projectMD, money)).toEqual({
-      'RC Roles': 185.4,
+      'Governance Roles': 185.4,
       'Warehouse Design': 57.8,
       'Upload Hub': 23,
       'Aurora R5 Scaling': 108.9,
@@ -193,7 +193,7 @@ describe('oracle — computeCost: per project', () => {
 
   it('pins projectCostByQuarter for every project', () => {
     expect(byProject(cost.projectCostByQuarter, moneyRecord)).toEqual({
-      'RC Roles': { 'Q3.26': 154438.2 },
+      'Governance Roles': { 'Q3.26': 154438.2 },
       'Warehouse Design': { 'Q3.26': 48147.4 },
       'Upload Hub': { 'Q3.26': 19159 },
       'Aurora R5 Scaling': { 'Q3.26': 90713.7 },
@@ -285,7 +285,7 @@ describe('oracle — proratedEstimateByQuarter for every seed project', () => {
       );
     }
     expect(out).toEqual({
-      'RC Roles': {},
+      'Governance Roles': {},
       'Warehouse Design': {},
       'Upload Hub': {},
       'Aurora R5 Scaling': {},

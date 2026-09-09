@@ -16,7 +16,7 @@ import { STORAGE_STATE } from './auth';
 import { expect, gotoRoute, landmark, test, waitForStatePut } from './fixtures';
 import { routeUrl } from './routes';
 
-const PROJECT = 'RC Roles';
+const PROJECT = 'Governance Roles';
 const CELL = 'SME — Aug 26';
 
 /** The quarter roll-up before and after: proves the edit reached the cost engine, not just the input. */

@@ -103,7 +103,16 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
-          include: ['src/**/*.test.tsx'],
+          // `app/` IS IN HERE, and it was added because leaving it out made a
+          // whole test file inert. app/route-error.test.tsx sits beside the
+          // component it tests, under app/ rather than src/, because the App
+          // Router's error.tsx convention puts that component there. With
+          // `src/**` alone, `vitest run app/` matched nothing and exited 1 --
+          // "No test files found" -- so 96 lines about never rendering a
+          // redacted error message had never executed once. Same class of
+          // failure as the deleted root `setupFiles` in the note above: config
+          // that silently does nothing.
+          include: ['src/**/*.test.tsx', 'app/**/*.test.tsx'],
           // Here rather than at the root, because a project does not inherit the
           // root's `test` options -- see the note up there. This is what supplies
           // the jest-dom matchers (`toBeInTheDocument`) and the render cleanup

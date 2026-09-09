@@ -21,10 +21,27 @@
 // no request's answer may be reused for another's. It was on the root layout and
 // it belongs here, where the request-dependent read actually is.
 //
-// The `<Suspense>` still means the document and the chrome flush immediately and
-// the app arrives when the store answers, so a slow database is a visible
-// "loading" rather than a white screen. app/layout.tsx carries the rest of that
-// argument.
+// The `<Suspense>` still means the document shell flushes immediately and the
+// app arrives when the store answers, so a slow database is a visible "loading"
+// rather than a white screen.
+//
+// THE SHELL, AND NOT THE CHROME -- this said "the document and the chrome" until
+// a sibling branch checked it against the file. There is no chrome out here to
+// flush: the return below is the `<Suspense>` and nothing else. The top nav and
+// the `<main>` wrapper are in src/components/AppShell.tsx, which is INSIDE the
+// boundary and then inside app/providers.tsx's `ssr: false` dynamic import, so
+// they arrive two steps after the document, not with it. What actually paints
+// first is app/layout.tsx's `<html>`, the one stylesheet, the theme script, and
+// `BootPending` -- one centred line of text. Worth the correction because "the
+// chrome flushes" is a promise about perceived speed that nothing here keeps.
+//
+// The other half of the streaming argument -- what happens when the store
+// cannot be read AT ALL, and why this renders an error INSTEAD of the app
+// rather than falling back to a per-browser copy -- is in app/boot-gate.tsx's
+// header, with the four boot outcomes tabulated in README.md's "Boot" section.
+// This comment used to send the reader to app/layout.tsx for it; that file gave
+// the argument up in Phase 3 when the boot read moved down here, and now points
+// back at this layout, so the two of them pointed at each other and at nothing.
 
 import { Suspense } from 'react';
 import { headers } from 'next/headers';
