@@ -156,13 +156,15 @@ is also the only place it can be proven.
 
 ```
 GET  /api/state   200 + AppState JSON, X-State-Revision: <n>
-                  204 when nothing is stored yet
+                  204 nothing stored yet, and a client MAY seed it
 HEAD /api/state   200 (204 when empty) + X-State-Revision, no body
 PUT  /api/state   200 { ok, revision }        the body is a bare AppState
                   409 { revision, expected }  If-Match was stale
                   503 { error } + Retry-After the write lock was held; nothing was written
-                  400                         invalid JSON, or the schema refused it
-any  /api/state   503 { error, reference }    the store cannot be OPENED: it is
+                  400 { error, details }      the body is not a snapshot (db/wire.ts)
+                  400 { error }               a constraint the SCHEMA refused
+any  /api/state   401 { error }               no valid session cookie
+                  503 { error, reference }    the store cannot be OPENED, or it is
                                               configured and empty, or a
                                               migration lock never cleared
                   500 { error, reference }    anything else — message REDACTED
@@ -171,6 +173,39 @@ any  /api/state   503 { error, reference }    the store cannot be OPENED: it is
 The body is the same plain `AppState` the JSON file used to hold, which is why
 the engine and every view were untouched by both storage changes. The revision
 travels in headers.
+
+**Every one of those needs a session cookie first.** `proxy.ts` refuses this path
+without one, and `server/auth/require-session.ts` re-verifies it inside the route
+handler — independently, because this endpoint returns 23 client projects with
+euro contract values and 15 named people in a single response, and one routing
+file should not be all that stands in front of that. The 401 body is a fixed
+sentence: it says nothing about whether a cookie arrived, whether it was expired
+rather than forged, or whether the deployment has a password configured at all.
+README.md's "The password gate" section is the whole of it.
+
+**The 400 is two answers now.** `db/wire.ts` parses the body against an explicit
+schema _before_ the store sees it, so a malformed `PUT` comes back with a list of
+paths this repo wrote (`details`) and nothing was written — no transaction, no
+lock, no rows. What is left for the schema to catch is _relationships_: a
+dangling `rowId`, a duplicate key, a `creditWo` naming a SOW that is not there.
+Those are foreign keys and unique constraints, which Postgres checks with
+indexes and which a second implementation here would only have to agree with.
+Before this, `JSON.parse(body) as AppState` was the whole of the validation:
+`{"skillProfiles":null}` crashed the mapper and answered the redacted 500, a
+string where an integer belonged came back with the driver's sentence, and a
+snapshot missing `meta.appName` ran fourteen `DELETE`s and ~660 inserts before
+failing the last statement.
+
+**An empty configured store answers the same way however warm the process is.**
+`StateStore.open` refuses one, so a _cold_ invocation always got the 503 below —
+but the store is pinned for the life of the process, so a database emptied
+_after_ a successful open (a branch reset, a restore, a `TRUNCATE`) left `GET`
+answering 204. One database state, two answers, chosen by process age. Benign for
+this app's browser client — `adoptServerState` returns early on anything that is
+not `data` — and a hazard for anything else, because "204, the store is empty"
+reads as _seed me_. `handleStateRequest` takes `mayAutoSeed` and re-checks per
+request now, from the one constant `server/state.ts` exports and the boot page
+also reads, so the two cannot disagree.
 
 **409 and 503 are not interchangeable**, and the difference is a lost edit rather
 than a tidier status code. Both mean "your write did not land"; they tell the

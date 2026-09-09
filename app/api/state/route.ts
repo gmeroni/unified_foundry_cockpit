@@ -1,8 +1,26 @@
 // /api/state, mounted.
 //
-// Four exports over db/api.ts, which holds the contract. Everything that was true
-// of the Vite plugin's mount is still true: same path, same statuses, same
-// headers, same bodies (data/README.md is the spec).
+// Four exports over db/api.ts, which holds the contract, behind one auth check.
+// Everything that was true of the Vite plugin's mount is still true: same path,
+// same statuses, same headers, same bodies (data/README.md is the spec).
+//
+// THE AUTH CHECK IS THE SECOND ONE, and it is here rather than in db/api.ts on
+// purpose. `proxy.ts` already refuses this path without a session; this endpoint
+// re-verifies the cookie itself, because it returns 23 client projects with euro
+// contract values and 15 named people in one response, and a matcher or a
+// route-group refactor should not be all that stands in front of that. Next's
+// own proxy documentation says so in as many words. server/auth/require-session.ts
+// carries the argument, including why it shares only the VERIFIER with the gate
+// and imports nothing else from it.
+//
+// AND IT IS NOT IN db/api.ts, which stays framework-agnostic: a `Request` in, a
+// `Response` out, runs under bare `node db/api.ts`, and knows nothing about
+// cookies or environment variables. Auth is a property of the surface the
+// contract is mounted on, not of the contract.
+//
+// `?? ` AND NOT AN `if`. `requireSession` answers `null` for "proceed", so the
+// composition below is a single expression in which forgetting the guard is a
+// type error rather than a missing branch.
 //
 // HEAD is exported explicitly rather than left to Next's GET fallback. A tab asks
 // "has anyone written since revision N?" on every focus, and the fallback would
@@ -22,17 +40,27 @@
 // propagated to Next, which rethrows and answers its own opaque 500 -- no log
 // line, no `Retry-After`, no remedy, none of the contract db/api.ts documents.
 // Handing over the provider makes the open one of the failures that file's catch
-// covers, which is also why the fix is not a catch here: this module stays four
-// one-line exports over the contract rather than a shim with a redaction policy
-// in it that nothing tests.
+// covers, which is also why the fix is not a catch here: this module stays a
+// composition of two contracts rather than a shim with a redaction policy in it
+// that nothing tests.
+//
+// `mayAutoSeed` COMES FROM server/state.ts, not from a second read of
+// `DATABASE_URL`. It is the same constant `readBootSnapshot` passes to
+// `bootSnapshot`, so the page and this endpoint cannot disagree about whether an
+// empty store may be filled by a client -- which is exactly the disagreement
+// that let a warm process answer GET 204 where a cold one answered 503.
 
 import { handleStateRequest } from '../../../db/api.ts';
-import { stateStore } from '../../../server/state.ts';
+import { requireSession } from '../../../server/auth/require-session.ts';
+import { mayAutoSeed, stateStore } from '../../../server/state.ts';
 
 export const dynamic = 'force-dynamic';
 
 function serve(request: Request): Promise<Response> {
-  return handleStateRequest(stateStore, request);
+  const refusal = requireSession(request);
+  return refusal === null
+    ? handleStateRequest(stateStore, request, { mayAutoSeed })
+    : Promise.resolve(refusal);
 }
 
 export const GET = serve;

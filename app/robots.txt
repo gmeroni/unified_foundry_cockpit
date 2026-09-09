@@ -1,0 +1,20 @@
+# This deployment holds real client contract values and real people's names.
+# Nothing here is public and nothing here should be indexed.
+#
+# A STATIC FILE, not app/robots.ts. A generated robots route would be a route
+# handler -- one more thing that must be in the gate's allowlist, one more thing
+# that could render dynamically, one more thing to test. This cannot be any of
+# those: Next serves it verbatim.
+#
+# IT IS THE WEAKER HALF OF THE PAIR. A robots.txt is a request, honoured only by
+# crawlers that choose to; the instruction that binds is the `X-Robots-Tag:
+# noindex` header server/auth/gate.ts puts on every response, plus the `robots`
+# metadata in app/layout.tsx. Three mechanisms because they fail differently --
+# and because the gate refuses an unauthenticated crawler outright, so the only
+# thing any of them can index is the login page.
+#
+# `/robots.txt` is in the gate's PUBLIC_PATHS, which it has to be: a crawler
+# redirected to a login page never reads the rule telling it to go away.
+
+User-agent: *
+Disallow: /

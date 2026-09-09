@@ -5,7 +5,15 @@
 // A real path can say what happened, and silently swapping someone's mistyped or
 // stale URL for a different page is how a broken bookmark stays broken.
 //
-// Rendered inside the root layout, so it arrives with the app chrome around it.
+// Rendered inside the ROOT layout only, so it arrives with the document, the
+// stylesheet and the theme — and without the app chrome.
+//
+// It used to have the chrome, and losing it is a consequence of the
+// `app/(cockpit)/` route group rather than a design change: an unmatched URL
+// does not match a segment inside the group, so the group's layout — the one
+// that reads the store — never runs. That is the better outcome. A mistyped URL
+// is not a reason to open a database, and this page has nothing to say that
+// needs one.
 
 import Link from 'next/link';
 

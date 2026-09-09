@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createInitialSnapshot, parseAndMigrate, saveToServer } from './persistence';
+import {
+  createInitialSnapshot,
+  onPersistenceEvent,
+  parseAndMigrate,
+  saveToServer,
+  SIGNED_OUT_MESSAGE,
+  type PersistenceEvent,
+} from './persistence';
 import { seedState } from './seed';
 import { useStore } from './store';
 import type { AppState } from '@/domain/types';
@@ -140,5 +147,67 @@ describe('saveToServer', () => {
     // And the seed path stays disarmed. A no-op unless a boot said `empty`.
     await createInitialSnapshot();
     expect(puts).toHaveLength(1);
+  });
+
+  it('tells the user to sign in again when the session has expired', async () => {
+    // THE CASE PHASE 3 CREATED. The session cookie lasts eight hours
+    // (server/auth/session.ts). A tab left open past that keeps working -- every
+    // view is client-side and the store is in memory -- until the next autosave
+    // gets a 401, and the user's next question is whether their afternoon's work
+    // is gone.
+    //
+    // It is not: the edit is in the store and in the localStorage mirror, and
+    // reloading re-authenticates and re-reads. So the message is an INSTRUCTION
+    // rather than the status code, and `saveToServer` still returns `failed`, so
+    // the snapshot is kept and re-sent on the next change. Without the branch
+    // this test covers, the toast read "server responded 401".
+    const before = useStore.getState().data;
+    const events: PersistenceEvent[] = [];
+    const stop = onPersistenceEvent((event) => events.push(event));
+    vi.stubGlobal('fetch', serverAnswering(401));
+
+    try {
+      expect(await saveToServer(before)).toBe('failed');
+    } finally {
+      stop();
+    }
+
+    // Kept, by reference: nothing adopted and nothing discarded. Specifically
+    // NOT the 409 path -- a 401 means nobody committed anything, so adopting
+    // would delete the only copy of this edit, exactly as with the 503 above.
+    expect(useStore.getState().data).toBe(before);
+    expect(events).toEqual([{ kind: 'save-failed', message: SIGNED_OUT_MESSAGE }]);
+    expect(SIGNED_OUT_MESSAGE).toContain('reload');
+    // And it does not report the raw status, which is what it used to.
+    expect(events[0]).not.toMatchObject({ message: 'server responded 401' });
+  });
+
+  it('says the same thing for a 403 from the platform gate in front of the app', async () => {
+    const events: PersistenceEvent[] = [];
+    const stop = onPersistenceEvent((event) => events.push(event));
+    vi.stubGlobal('fetch', serverAnswering(403));
+
+    try {
+      expect(await saveToServer(useStore.getState().data)).toBe('failed');
+    } finally {
+      stop();
+    }
+    expect(events).toEqual([{ kind: 'save-failed', message: SIGNED_OUT_MESSAGE }]);
+  });
+
+  it('still reports the bare status for a failure signing in cannot fix', async () => {
+    // THE COUNTER-TEST. Without it the fix above could be "say `reload to sign
+    // in` for every non-2xx", which would send a user to the login page over a
+    // 500 that has nothing to do with their session.
+    const events: PersistenceEvent[] = [];
+    const stop = onPersistenceEvent((event) => events.push(event));
+    vi.stubGlobal('fetch', serverAnswering(500));
+
+    try {
+      expect(await saveToServer(useStore.getState().data)).toBe('failed');
+    } finally {
+      stop();
+    }
+    expect(events).toEqual([{ kind: 'save-failed', message: 'server responded 500' }]);
   });
 });

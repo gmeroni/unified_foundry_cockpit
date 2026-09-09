@@ -12,6 +12,7 @@
 // spec expands exactly ONE card and keeps the names unambiguous that way rather
 // than reaching for a positional selector.
 
+import { STORAGE_STATE } from './auth';
 import { expect, gotoRoute, landmark, test, waitForStatePut } from './fixtures';
 import { routeUrl } from './routes';
 
@@ -49,8 +50,22 @@ test('an estimate edit reaches the database and survives a reload', async ({
   // A reload alone does NOT prove the database took it: persistence.ts writes
   // localStorage on every save too, and a reload can be served from that cache.
   // A second browser shares nothing with the first except /api/state, so if it
-  // sees 2.5 the write really did land in SQLite.
-  const other = await browser.newContext({ baseURL });
+  // sees 2.5 the write really did land in the database.
+  //
+  // `storageState` IS PASSED EXPLICITLY, and it has to be. A fresh context has
+  // no cookies, so under the Phase 3 gate this second browser would be
+  // redirected to /login and the assertion below would fail on a locator that
+  // does not exist -- reporting "the write did not land" about a write that did.
+  // The file the setup project wrote is the same one the `chromium` project's
+  // `use` supplies; `browser.newContext` does not inherit it.
+  //
+  // SHARING THE COOKIE DOES NOT WEAKEN WHAT THIS TEST ASSERTS. The claim is that
+  // the two browsers share NO LOCAL STATE -- separate localStorage, separate
+  // BroadcastChannel, separate store -- so the only way the second can see 2.5
+  // is through /api/state. A session cookie is not local state about the
+  // snapshot; it is the credential that makes the request legal at all, which is
+  // exactly what a second real person opening the deployment would also have.
+  const other = await browser.newContext({ baseURL, storageState: STORAGE_STATE });
   try {
     // Its own page, so the `consoleErrors` fixture — which watches `page` — does
     // not cover it. Waiting on the landmark is what stands in for that here.

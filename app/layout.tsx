@@ -1,4 +1,4 @@
-// The document, and the boot sequence.
+// The document. Just the document.
 //
 // WHAT THIS REPLACES. src/main.tsx used to `await bootstrapPersistence()` -- a
 // GET /api/state with a 4s timeout -- BEFORE calling createRoot().render(). No
@@ -7,20 +7,24 @@
 // tab to per-browser localStorage and said nothing at all. On a shared
 // deployment that is two people editing divergent copies for an afternoon.
 //
-// Now the snapshot is read on the server, in this request, and handed to the
-// client as props. There is no boot fetch. `<Suspense>` means the document and
-// the chrome flush immediately and the app arrives when the store answers, so a
-// slow database is a visible "loading" rather than a white screen. And when the
-// store cannot be read at all, boot-gate.tsx renders an error INSTEAD of the app
-// -- there is no longer a fallback that keeps typing into a copy.
+// The snapshot is now read on the server, in the request, and handed to the
+// client as props -- but NOT HERE ANY MORE. That read moved down one level, to
+// app/(cockpit)/layout.tsx, when Phase 3 added a login page. This layout wraps
+// EVERY route including `/login`, and a login form that cannot render until the
+// database answers is a login form that is unreachable on precisely the
+// deployment where you need it. The route group is that boundary; its layout
+// carries the argument in full.
 //
-// `force-dynamic` because the store is the source of truth for a shared editor:
-// no request's answer may be reused for another's.
+// WHAT IS LEFT HERE is the three things every route shares: the document, the
+// one stylesheet, and the pre-paint theme script.
+//
+// `force-dynamic` because `headers()` below is a request-time read and every
+// response carries a fresh CSP nonce. A cached document would serve one
+// request's nonce to another's browser, which blocks every script on the page --
+// the failure is loud, and this is what stops it happening at all.
 
-import { Suspense } from 'react';
+import { headers } from 'next/headers';
 import type { Metadata, Viewport } from 'next';
-import { BootGate } from './boot-gate';
-import { BootPending } from '@/components/Boot';
 import { ThemeScript } from './theme-script';
 import './globals.css';
 
@@ -33,6 +37,11 @@ export const metadata: Metadata = {
   icons: {
     icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%235B5BD6'/%3E%3Ccircle cx='21' cy='11' r='6' fill='%2312A594'/%3E%3C/svg%3E",
   },
+  // The header half of this is on every response (server/auth/gate.ts) and there
+  // is a robots.txt disallow beside it. Three mechanisms, because they fail
+  // differently -- and because this deployment holds client contract values, so
+  // the cost of one of them not being read is not "poor SEO".
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
@@ -42,7 +51,26 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // THE CSP NONCE, and the reason this layout is async.
+  //
+  // server/auth/gate.ts mints one nonce per request, puts it in the
+  // `Content-Security-Policy` it sets on the RESPONSE, and repeats it on the
+  // REQUEST as `x-nonce`. Next reads the request's CSP header itself and
+  // attaches the nonce to the framework's own scripts
+  // (`getScriptNonceFromHeader`); `x-nonce` is how the one inline script THIS
+  // repo wrote gets it too.
+  //
+  // `?? undefined` rather than a fallback nonce, deliberately. If the header is
+  // missing, the theme script renders WITHOUT a nonce and the CSP blocks it --
+  // at which point tokens.css's `prefers-color-scheme` block is what sets the
+  // palette, correctly (it had drifted; fixed in 95125f1). So the failure
+  // degrades to "the OS preference wins and the saved preference is applied a
+  // frame later" rather than to an unstyled page. Inventing a nonce here would
+  // be worse: it would not match the policy, so the script would be blocked
+  // anyway, and the mismatch would be invisible.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
+
   // suppressHydrationWarning: ThemeScript writes data-theme onto <html> before
   // React sees the document, which is the entire point of it running pre-paint.
   //
@@ -56,10 +84,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>
-        <ThemeScript />
-        <Suspense fallback={<BootPending />}>
-          <BootGate>{children}</BootGate>
-        </Suspense>
+        <ThemeScript nonce={nonce} />
+        {children}
       </body>
     </html>
   );

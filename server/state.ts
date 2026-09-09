@@ -59,6 +59,24 @@ import type { AppState } from '../src/domain/types.ts';
 const databaseUrl = process.env.DATABASE_URL || undefined;
 const dataDirName = process.env.COCKPIT_PGDATA || undefined;
 
+/**
+ * MAY A CLIENT FILL THIS STORE IF IT IS EMPTY? One constant, read by both
+ * surfaces.
+ *
+ * `readBootSnapshot` passes it to `bootSnapshot`, and app/api/state/route.ts
+ * passes it to `handleStateRequest`. Both used to derive their own answer -- and
+ * until Phase 3 `/api/state` did not ask the question at all, which is what let
+ * an empty configured database answer GET 204 to a warm process and 503 to a
+ * cold one (db/api.ts's `refuseEmptyStore` has that chain). Deriving it twice
+ * would make agreement a convention; one exported constant makes it the only
+ * possible outcome.
+ *
+ * A module-scope constant rather than a function because `databaseUrl` above
+ * already is one: the process opens exactly one store, against exactly one
+ * database, and the policy is a property of that database.
+ */
+export const mayAutoSeed = shouldAutoSeed({ databaseUrl });
+
 interface StoreHolder {
   __ufrmStateStore?: Promise<StateStore>;
 }
@@ -269,8 +287,9 @@ export async function bootSnapshot(
  * The two arguments are this module's whole configuration: the process-wide
  * store, and the same `shouldAutoSeed` rule `StateStore.open` was given. Passing
  * the rule rather than re-deriving it is what makes "the boot page and the store
- * agree about which databases are precious" true by construction.
+ * agree about which databases are precious" true by construction -- and it is
+ * now literally one constant, `mayAutoSeed` above, which /api/state reads too.
  */
 export const readBootSnapshot = cache(
-  (): Promise<BootSnapshot> => bootSnapshot(stateStore, shouldAutoSeed({ databaseUrl })),
+  (): Promise<BootSnapshot> => bootSnapshot(stateStore, mayAutoSeed),
 );

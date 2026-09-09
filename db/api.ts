@@ -1,17 +1,32 @@
 // The /api/state HTTP surface, as a Web Fetch handler.
 //
 //   GET  /api/state   200 + AppState JSON, `X-State-Revision: <n>`
-//                     204 when the store is empty (nothing saved yet)
+//                     204 when the store is empty AND may be seeded by a client
 //   HEAD /api/state   200 (204 when empty) + `X-State-Revision`, no body
 //   PUT  /api/state   200 { ok, revision } + `X-State-Revision`
 //                     409 { error, revision, expected } when `If-Match` is stale
 //                     503 { error } + `Retry-After` when the write lock is held
-//                     400 on invalid JSON or a constraint violation
+//                     400 { error, details } when the body is not a snapshot
+//                     400 { error } for a constraint the SCHEMA refuses
 //   any  /api/state   503 { error, reference } when the store cannot be OPENED,
-//                     because it is a configured database and empty, or
+//                     when it is a configured database and empty, or
 //                     because a migration lock never cleared (+ `Retry-After`)
 //                     500 { error, reference } for anything else, with the
 //                     message REDACTED to the log -- see handleStateRequest
+//
+// THE 400 IS NOW TWO ANSWERS, AND THAT IS THE POINT. `db/wire.ts` parses the
+// body against an explicit schema BEFORE the store sees it, so a malformed PUT
+// is refused with a list of paths this repo wrote. What is left for the schema
+// to catch is relationships -- a dangling `rowId`, a duplicate key, a `creditWo`
+// naming a SOW that is not there -- which is what `isClientDataError` below
+// still narrows. That file's header has the split.
+//
+// AN EMPTY CONFIGURED DATABASE ANSWERS THE SAME WAY COLD AND WARM, which it did
+// not before this phase: `StateStore.open` refuses one, so a COLD invocation got
+// 503 + the remedy, while a WARM process whose database was emptied underneath it
+// answered GET 204. Same database, two answers, chosen by process age. `handle`
+// re-checks the policy per request now -- exactly as `bootSnapshot` in
+// server/state.ts already did for the page -- so the 503 is the only answer.
 //
 // The body contract is unchanged from the JSON-file era -- a bare AppState -- so
 // the client, engine and views did not have to learn anything new. The revision
@@ -32,9 +47,14 @@
 
 import { isLockUnavailableError } from './locks.ts';
 import { failureReference } from './reference.ts';
-import { EMPTY_STORE_REMEDY, isEmptyStoreError, isStaleRevisionError } from './store.ts';
+import {
+  EMPTY_STORE_REMEDY,
+  EmptyStoreError,
+  isEmptyStoreError,
+  isStaleRevisionError,
+} from './store.ts';
 import type { StateStore } from './store.ts';
-import type { AppState } from '../src/domain/types.ts';
+import { parseSnapshot } from './wire.ts';
 
 export const ROUTE = '/api/state';
 export const REVISION_HEADER = 'x-state-revision';
@@ -163,17 +183,83 @@ function isClientDataError(e: unknown): boolean {
 }
 
 /**
+ * What a 400 body says when the request is not a snapshot.
+ *
+ * The SENTENCE is fixed; `details` beside it is db/wire.ts's list of paths, which
+ * that file mints itself and which never quotes a submitted VALUE. So the
+ * category is safe to state in full -- unlike the 500, whose text nobody has
+ * read. "Nothing was written" is the part a client acts on: this refusal happens
+ * before the store is touched, so there is no rollback to wonder about.
+ */
+export const INVALID_SNAPSHOT =
+  'The request body is not a valid application snapshot. Nothing was written; ' +
+  '`details` lists what has to change.';
+
+/**
+ * THE SEED REFUSAL, RE-CHECKED PER REQUEST -- the same check, for the same
+ * reason, as the one in `bootSnapshot` (server/state.ts).
+ *
+ * `StateStore.open` refuses an empty CONFIGURED database, and that holds at
+ * open() TIME only. The store is pinned to globalThis for the life of the
+ * process, so a database emptied AFTER a successful open -- a Neon branch reset,
+ * a point-in-time restore, a TRUNCATE during a Phase 4 data load -- is a store
+ * that opened fine and now answers `has() === false`. Before this, the answer to
+ * that state depended on how old the serverless instance was: cold, the open
+ * threw and the request got 503 + the remedy; warm, GET answered 204. One
+ * database state, two answers, chosen by process age.
+ *
+ * 204 IS THE DANGEROUS ONE FOR A NON-BROWSER CONSUMER, which is the whole reason
+ * this is not merely untidy. `adoptServerState` in src/state/persistence.ts
+ * returns early on any answer that is not `data`, so a 204 makes THIS app keep
+ * its own snapshot and write nothing -- but the endpoint is on the internet now,
+ * and "204, the store is empty" reads to anything else as "seed me". Following
+ * that reading against a configured database is precisely what the seed policy
+ * exists to stop.
+ *
+ * Raised as an EmptyStoreError rather than answered here so that ONE place in
+ * this file decides what a failure may say: `handleStateRequest`'s catch already
+ * mints the reference, logs, and answers 503 with `EMPTY_STORE_REMEDY`, and the
+ * condition IS the one `open()` names, so it gets that error's name.
+ */
+function refuseEmptyStore(present: boolean, mayAutoSeed: boolean): void {
+  if (!present && !mayAutoSeed) throw new EmptyStoreError();
+}
+
+/**
  * The handler proper. Async because the store is: every method is a query
  * against a database that may be on the other side of a network. Nothing about
  * the contract changed when the store stopped being a local file, and nothing
  * changed when the transport stopped being connect.
+ *
+ * ONE `has()`, HOISTED, AND ONE POLICY CHECK. Every method needs the same
+ * question answered -- "is this store empty, and if so may a client fill it?" --
+ * so it is asked once, above the dispatch, and `refuseEmptyStore` is called from
+ * exactly one place. The alternative was a call per branch, which is four places
+ * to forget one; this repo has already lost a review to a check that held in
+ * three of the four places it was needed (`bootSnapshot`'s own header).
+ *
+ * AND IT KEEPS HEAD'S SINGLE ROUND TRIP, which the first draft gave up and then
+ * called an unavoidable price. It is not: `has()` and `revision()` are
+ * independent single-row reads on `meta`, and db/pg.ts opens a `Pool`, so
+ * `Promise.all` issues them on two connections and costs ONE hop rather than
+ * two. What it does cost is one extra `meta` read on the GET-with-data and PUT
+ * paths, issued alongside the one they already make, and those fire once per
+ * page load and once per save where HEAD fires on every focus. So: one
+ * enforcement point AND one round trip, which is what the honest version of that
+ * paragraph would have looked for before conceding.
  */
-async function handle(store: StateStoreSurface, request: Request): Promise<Response> {
+async function handle(
+  store: StateStoreSurface,
+  request: Request,
+  mayAutoSeed: boolean,
+): Promise<Response> {
+  const [present, revision] = await Promise.all([store.has(), store.revision()]);
+  refuseEmptyStore(present, mayAutoSeed);
+
   // HEAD is how a tab asks "has anyone written since revision N?" on every
   // focus. Answer from `meta` alone -- assembling the whole snapshot to throw
   // the body away would make the cheap poll the expensive one.
   if (request.method === 'HEAD') {
-    const [present, revision] = await Promise.all([store.has(), store.revision()]);
     return new Response(null, {
       status: present ? 200 : 204,
       headers: {
@@ -185,26 +271,37 @@ async function handle(store: StateStoreSurface, request: Request): Promise<Respo
   }
 
   if (request.method === 'GET') {
-    if (!(await store.has())) {
+    if (!present) {
       return new Response(null, {
         status: 204,
-        headers: { 'X-State-Revision': String(await store.revision()) },
+        headers: { 'X-State-Revision': String(revision) },
       });
     }
-    const { data, revision } = await store.read();
-    return jsonResponse(200, JSON.stringify(data), revision);
+    // The revision from the READ, not the one hoisted above it. They are the
+    // same value in the absence of a concurrent writer, and `assembleSnapshot`
+    // takes both in one batch -- so the snapshot and the revision the client is
+    // told to send back as `If-Match` are read together and cannot disagree.
+    // Using the hoisted one would introduce exactly the window the revision
+    // exists to close.
+    const { data, revision: current } = await store.read();
+    return jsonResponse(200, JSON.stringify(data), current);
   }
 
   if (request.method === 'PUT' || request.method === 'POST') {
-    const body = await readBody(request);
-    let parsed: AppState;
-    try {
-      parsed = JSON.parse(body) as AppState;
-    } catch {
-      return jsonResponse(400, { error: 'invalid JSON' }, await store.revision());
+    // PARSED, NOT CAST. This used to be `JSON.parse(body) as AppState` -- a
+    // promise to the compiler that nothing kept -- and the store found out what
+    // the body was by trying to write it. db/wire.ts's header has the three
+    // shapes that produced and why none of them is an acceptable answer to an
+    // internet-facing endpoint.
+    const parsed = parseSnapshot(await readBody(request));
+    if (!parsed.ok) {
+      // The hoisted revision, not a fresh read: nothing has been written, so it
+      // is still current, and this path exists to fail before touching the
+      // store again.
+      return jsonResponse(400, { error: INVALID_SNAPSHOT, details: parsed.errors }, revision);
     }
     try {
-      const revision = await store.write(parsed, ifMatch(request));
+      const revision = await store.write(parsed.data, ifMatch(request));
       return jsonResponse(200, { ok: true, revision }, revision);
     } catch (e) {
       // isStaleRevisionError, not `instanceof`: Next gives Server Components and
@@ -267,12 +364,15 @@ async function handle(store: StateStoreSurface, request: Request): Promise<Respo
           },
         );
       }
-      // A constraint violation lands here -- an unknown funding source, a
-      // negative FTE, an estimate pointing at a row that is not there -- and now
-      // ONLY a constraint violation does. The transaction has already rolled
-      // back, so the store is untouched, and the message is the client's own
-      // payload described back to it: it already has the data, and "which
-      // constraint" is the only thing that makes a 400 actionable.
+      // A constraint violation lands here, and now only a RELATIONAL one can.
+      // The unknown funding source and the negative FTE this comment used to
+      // name are refused by db/wire.ts before the store is opened for writing;
+      // what is left is what only the database can know -- an estimate pointing
+      // at a row that is not in the payload, a duplicate key, a `creditWo`
+      // naming a SOW that is not there. The transaction has already rolled back,
+      // so the store is untouched, and the message is the client's own payload
+      // described back to it: it already has the data, and "which constraint" is
+      // the only thing that makes a 400 actionable.
       if (isClientDataError(e)) {
         return jsonResponse(400, { error: (e as Error).message }, await store.revision());
       }
@@ -370,13 +470,33 @@ export const INTERNAL_ERROR =
  *     reference-only 500: unactionable, and contradicted by three comments
  *     (including app/api/state/route.ts's) that name it as a failure this catch
  *     now covers properly.
+ *
+ * `mayAutoSeed` IS THE SAME ARGUMENT `bootSnapshot` TAKES, spelled the same way
+ * and for the same reason. It is the answer to "may a client fill this store if
+ * it is empty?", and it must be the SAME answer the page gets or the two
+ * surfaces disagree about which databases are precious -- in exactly the
+ * dangerous case. server/state.ts exports one `mayAutoSeed` constant and both
+ * callers read it, so agreement is by construction rather than by convention.
+ *
+ * REQUIRED rather than defaulted, deliberately: a default would pick a side, and
+ * the safe side (`false`) would silently break every embedded caller while the
+ * convenient side (`true`) would silently reopen the hole. Every call site
+ * states it.
+ *
+ * AND IN AN OPTIONS OBJECT rather than as a third positional boolean. The
+ * evidence that the bare boolean was a trap is in the test file: db/api.test.ts
+ * had to mint `const EMBEDDED = true` and `const CONFIGURED = false` to make
+ * eleven call sites readable, which is a naming convention doing work the
+ * signature should do. `{ mayAutoSeed }` gets it at every call site, including
+ * the ones nobody has written yet.
  */
 export async function handleStateRequest(
   openStore: () => Promise<StateStoreSurface>,
   request: Request,
+  { mayAutoSeed }: { mayAutoSeed: boolean },
 ): Promise<Response> {
   try {
-    return await handle(await openStore(), request);
+    return await handle(await openStore(), request, mayAutoSeed);
   } catch (e) {
     const reference = failureReference();
     console.error(`[state] ${request.method} ${ROUTE} failed (ref ${reference})`, e);

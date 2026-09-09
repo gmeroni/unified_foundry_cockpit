@@ -35,6 +35,31 @@ const REVISION_HEADER = 'X-State-Revision';
 const CHANNEL_NAME = 'ufrm:state';
 const FETCH_TIMEOUT_MS = 4000;
 
+/**
+ * What the user is told when the session has expired mid-session.
+ *
+ * THE CASE THIS EXISTS FOR. The session cookie lasts eight hours
+ * (server/auth/session.ts). A tab left open past that keeps working perfectly --
+ * every view is client-side, the store is in memory -- until the next autosave,
+ * which gets a 401. Without this the `!res.ok` branch below reported
+ * "server responded 401", and the user's next move is to wonder whether their
+ * afternoon's work is gone.
+ *
+ * It is not: the edit is in the store and in the localStorage mirror, and
+ * reloading re-authenticates and re-reads. So the message is an INSTRUCTION
+ * rather than a status code. `saveToServer` still returns `failed`, so the
+ * snapshot is kept and re-sent on the next change -- which is what makes
+ * reloading after signing in the whole of the recovery.
+ *
+ * NOT AN AUTOMATIC REDIRECT TO /login, deliberately. A `location.assign` here
+ * would discard the unsaved edit this branch was reached while trying to save.
+ * Telling the user and keeping their data is the conservative order; Phase 5's
+ * save-status indicator is where a "sign in again" affordance belongs.
+ */
+export const SIGNED_OUT_MESSAGE =
+  'Your session has expired. This edit is still here — reload the page to sign in again, ' +
+  'and it will be saved.';
+
 // THERE IS NO `serverBacked` FLAG ANY MORE, and its absence is the point.
 //
 // It existed to answer "is the API live, or are we on localStorage?" — a
@@ -191,7 +216,24 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
       return 'conflict';
     }
     if (!res.ok) {
-      emit({ kind: 'save-failed', message: `server responded ${res.status}` });
+      // 401 is the one non-2xx with an action behind it, and it is separated out
+      // rather than folded into the status line for the reason SIGNED_OUT_MESSAGE
+      // gives: "server responded 401" is a fact, and "reload to sign in, your
+      // edit is safe" is what the user needs.
+      //
+      // 403 TOO, and the first version of this comment got the reason wrong: it
+      // said "the login endpoint's cross-origin refusal", which this function
+      // cannot see -- it only ever fetches STATE_URL, and nothing in db/api.ts
+      // or the gate answers 403. The real source is the layer in FRONT of the
+      // app: Vercel Authentication answers 403 to a request whose platform
+      // session has lapsed, and the remedy is the same reload.
+      emit({
+        kind: 'save-failed',
+        message:
+          res.status === 401 || res.status === 403
+            ? SIGNED_OUT_MESSAGE
+            : `server responded ${res.status}`,
+      });
       return 'failed';
     }
 

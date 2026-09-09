@@ -46,3 +46,17 @@ playwright-report
 
 # Names third-party vendor performance disputes and contract values.
 /docs/Foundry_Value_Story.md
+
+# Written by `vercel link`. project.json is only ids, but the CLI writes
+# .env.local beside it holding a VERCEL_OIDC_TOKEN — and after `vercel env pull`,
+# the live DATABASE_URL too. `.env*` is already covered at the top of this file;
+# the CLI appends its own copy on every link, so expect to delete it again.
+.vercel
+
+# Installed by `vercel install neon` alongside the database, not by this repo.
+# Vendor agent skills + their lockfile; re-created by the install, so ignoring
+# them beats committing somebody else's documentation (cf. AGENTS.md, which is
+# committed only because `next dev` rewrites it on every run).
+/.agents/
+/.claude/skills/
+/skills-lock.json

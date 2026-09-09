@@ -29,6 +29,13 @@
 //     revisions, and the conflict spec manufactures a 409 deliberately. Retries
 //     are off for the same reason: a retry would start from a store the failed
 //     attempt may have dirtied, so a green retry would be hiding, not fixing.
+//   * FIXED AUTH CREDENTIALS, and the real gate in front of every request.
+//     Phase 3 put a password on every path, so this suite has to sign in; the
+//     hash and secret come from e2e/auth.ts and are handed to the disposable
+//     server below. There is no test-mode bypass and there must not be one --
+//     the gate is the thing under test, and a bypass is exactly the kind of code
+//     that survives into a deployment. `setup` signs in once through the real
+//     form and every other project reuses the cookie; e2e/auth.setup.ts has why.
 //
 // NO SCREENSHOTS, NO VIDEO, NO TRACE. The UI is built on backdrop-filter glass
 // panels, which hang headless capture on this stack; a screenshot also only
@@ -36,6 +43,7 @@
 // accessible names and text, which is what the specs assert on anyway.
 
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_AUTH_SECRET, E2E_PASSWORD_HASH, STORAGE_STATE } from './e2e/auth';
 
 // Deliberately NOT package.json's `config.devPort`. That port is shared by
 // start-cockpit.cmd and scripts/dev.mjs so the launcher and the server cannot
@@ -49,6 +57,20 @@ const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 // MERGES `webServer.env` over process.env and an absent key would inherit.
 // db/pg.ts treats an empty DATABASE_URL as unset and opens PGlite in memory.
 const DISPOSABLE_STORE = { DATABASE_URL: '', COCKPIT_PGDATA: '' };
+
+/**
+ * The gate's configuration for the disposable server.
+ *
+ * NOT OPTIONAL, and there is no fallback: `server/auth/gate.ts` fails CLOSED, so
+ * without these the server refuses every request and the whole suite fails at
+ * the setup step. That is the correct behaviour and this is how the suite gets
+ * past it -- by configuring the gate, not by disabling it. e2e/auth.ts explains
+ * why committing a real hash for this server is safe.
+ */
+const DISPOSABLE_AUTH = {
+  AUTH_SECRET: E2E_AUTH_SECRET,
+  AUTH_PASSWORD_HASH: E2E_PASSWORD_HASH,
+};
 
 export default defineConfig({
   testDir: './e2e',
@@ -70,7 +92,38 @@ export default defineConfig({
     trace: 'off',
   },
 
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    // Signs in once, through the real form, and writes the cookie jar. Named
+    // `setup` and matched by filename rather than by directory so it sits beside
+    // the specs it serves.
+    { name: 'setup', testMatch: /auth\.setup\.ts$/, use: { ...devices['Desktop Chrome'] } },
+
+    // Everything else runs signed in. `storageState` reaches BOTH fixtures that
+    // need it: `page` gets the cookie in its browser context, and Playwright's
+    // `request` context is built from the same `use` options -- which is what
+    // makes `readState` / `writeState` in e2e/fixtures.ts work against a gated
+    // /api/state without any of the specs knowing about auth.
+    //
+    // `chromium-unauthenticated` below is the counter-project, and it is the
+    // reason this one cannot pass for the wrong reason: if `storageState` were
+    // ignored, that project's assertions would still pass while these ones
+    // failed, and if the GATE were off, that project would fail while these
+    // passed. Neither is quiet.
+    {
+      name: 'chromium',
+      dependencies: ['setup'],
+      testIgnore: /gate\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+
+    // No cookie, on purpose, and no dependency on `setup` -- so this project
+    // cannot accidentally inherit one. It runs the refusal spec.
+    {
+      name: 'chromium-unauthenticated',
+      testMatch: /gate\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], storageState: { cookies: [], origins: [] } },
+    },
+  ],
 
   webServer: {
     // -H 127.0.0.1 because Next binds `localhost` by default, and on a host that
@@ -86,6 +139,7 @@ export default defineConfig({
     env: {
       PORT: String(E2E_PORT),
       ...DISPOSABLE_STORE,
+      ...DISPOSABLE_AUTH,
     },
   },
 });

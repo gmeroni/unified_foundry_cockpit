@@ -48,6 +48,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   handleStateRequest,
   INTERNAL_ERROR,
+  INVALID_SNAPSHOT,
   RETRY_AFTER_SECONDS,
   ROUTE,
   type StateStoreSurface,
@@ -64,6 +65,18 @@ import type { AppState } from '../src/domain/types';
 
 let store: StateStore;
 const url = `http://localhost${ROUTE}`;
+
+/**
+ * `mayAutoSeed` for every call in this file: this store is the embedded PGlite
+ * one, which IS allowed to be filled by a client.
+ *
+ * Still named rather than inlined as `true`, even though the argument is an
+ * options object now and `{ mayAutoSeed: true }` would already read: this says
+ * WHICH DATABASE is open, which is the fact the policy is a property of. The
+ * configured case -- and the 503 it now produces where a warm process used to
+ * answer 204 -- has its own describe at the bottom.
+ */
+const EMBEDDED = true;
 
 beforeAll(async () => {
   store = await StateStore.open({ log: () => {} });
@@ -85,7 +98,8 @@ afterAll(async () => {
  */
 const opened = (s: StateStoreSurface) => () => Promise.resolve(s);
 
-const send = (init?: RequestInit) => handleStateRequest(opened(store), new Request(url, init));
+const send = (init?: RequestInit) =>
+  handleStateRequest(opened(store), new Request(url, init), { mayAutoSeed: EMBEDDED });
 const get = () => send();
 const put = (data: AppState | string, ifMatch?: number) =>
   send({
@@ -152,18 +166,82 @@ describe('PUT /api/state', () => {
     const res = await put('{ not json');
     expect(res.status).toBe(400);
     expect(await store.revision()).toBe(before);
+
+    // AND SAYS WHICH OF THE TWO 400s IT IS, which the first version of this
+    // assertion could not: it read `body.errors`, a field the response has never
+    // had under any implementation, so it passed unconditionally. The claim
+    // being made is that `db/wire.ts` mints this text and the PARSER's own
+    // message is not used -- `JSON.parse` quotes the offending fragment of the
+    // input, and this body goes back over the wire.
+    const body = (await res.json()) as { error: string; details: string[] };
+    expect(body.error).toBe(INVALID_SNAPSHOT);
+    expect(body.details).toEqual(['body is not valid JSON']);
+    // V8's message is `Unexpected token ... in JSON at position N`. None of it.
+    expect(JSON.stringify(body)).not.toContain('position');
+    expect(JSON.stringify(body)).not.toContain('Unexpected');
+    expect(JSON.stringify(body)).not.toContain('not json');
   });
 
-  it('rejects a snapshot that violates the schema, and rolls back', async () => {
+  it('rejects a snapshot the SCHEMA refuses, and rolls back', async () => {
+    // A DANGLING FOREIGN KEY, which is what still reaches the database now that
+    // db/wire.ts parses the body first. This test used to set a negative `fte`;
+    // that is a range check on a column and the wire schema catches it before the
+    // store is touched, so it stopped exercising the rollback its own name
+    // promises. A `rowId` pointing at an estimate row that is not in the payload
+    // is the case only Postgres can know about -- 23503 -- and it is what
+    // `isClientDataError` exists to let through.
     const before = await store.read();
     const bad = (await store.read()).data;
-    bad.estimates[0]!.fte = -1;
+    bad.estimates[0]!.rowId = 'no-such-estimate-row';
 
     const res = await put(bad, before.revision);
     expect(res.status).toBe(400);
-    expect((await res.json()) as { error: string }).toHaveProperty('error');
+    const body = (await res.json()) as { error: string };
+    // The driver's own sentence, which is allowed here and only here: SQLSTATE
+    // class 23 describes the client's own payload back to it.
+    expect(body.error).toContain('violates foreign key constraint');
     expect((await store.read()).revision).toBe(before.revision);
     expect((await store.read()).data).toEqual(before.data);
+  });
+
+  it('refuses a snapshot the WIRE SCHEMA rejects before the store is written to', async () => {
+    // THE COUNTER-TEST TO THE ONE ABOVE, and the point of db/wire.ts. A negative
+    // `fte` used to travel all the way to Postgres: fourteen DELETEs, ~660
+    // inserts, a check constraint, a rollback, and a 400 whose body was the
+    // driver's sentence about a column name the client has never heard of. It is
+    // now refused by a parse.
+    //
+    // A STORE THAT FAILS IF WRITTEN TO is how "before" is proved rather than
+    // asserted. Checking that the revision did not move would pass either way --
+    // the transaction rolls back -- so it would not distinguish the fix from the
+    // bug it replaces.
+    const refuses: StateStoreSurface = {
+      has: () => Promise.resolve(true),
+      read: () => Promise.resolve({ data: seedState(), revision: 2 }),
+      revision: () => Promise.resolve(2),
+      write: () => Promise.reject(new Error('write() must not be reached')),
+    };
+    const bad = seedState();
+    bad.estimates[0]!.fte = -1;
+
+    const res = await handleStateRequest(
+      opened(refuses),
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bad),
+      }),
+      { mayAutoSeed: EMBEDDED },
+    );
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string; details: string[] };
+    expect(body.error).toBe(INVALID_SNAPSHOT);
+    expect(body.details).toContain('estimates[0].fte must be a finite number >= 0');
+    // Not the redacted 500, which is what a TypeError from the mapper would have
+    // produced for a body malformed in a different way.
+    expect(body.error).not.toBe(INTERNAL_ERROR);
+    expect(res.headers.get('x-state-revision')).toBe('2');
   });
 
   it('round-trips a body of 40k multi-byte characters', async () => {
@@ -212,6 +290,7 @@ describe('PUT /api/state when the write lock is held', () => {
         },
         body: JSON.stringify(data),
       }),
+      { mayAutoSeed: EMBEDDED },
     );
 
   it('answers 503 with Retry-After, and never 409', async () => {
@@ -262,6 +341,7 @@ describe('PUT /api/state when the write lock is held', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify((await store.read()).data),
       }),
+      { mayAutoSeed: EMBEDDED },
     );
     expect(res.status).toBe(409);
     expect(res.headers.get('retry-after')).toBeNull();
@@ -309,6 +389,7 @@ describe('a stale-revision refusal raised through a DUPLICATED module', () => {
         headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
         body: JSON.stringify(seedState()),
       }),
+      { mayAutoSeed: EMBEDDED },
     );
     expect(res.status).toBe(409);
     expect(res.headers.get('x-state-revision')).toBe('2');
@@ -363,6 +444,7 @@ describe('a CONTENDED-LOCK refusal raised through a DUPLICATED module', () => {
         headers: { 'Content-Type': 'application/json', 'If-Match': '2' },
         body: JSON.stringify(seedState()),
       }),
+      { mayAutoSeed: EMBEDDED },
     );
     expect(res.status).toBe(503);
     expect(res.headers.get('retry-after')).toBe(String(RETRY_AFTER_SECONDS));
@@ -398,6 +480,7 @@ describe('a store that cannot be OPENED', () => {
         headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
         body: JSON.stringify(seedState()),
       }),
+      { mayAutoSeed: EMBEDDED },
     );
 
   it('answers 500 with a reference, and REPEATS NOTHING the driver said', async () => {
@@ -523,6 +606,7 @@ describe('a WRITE that fails for a reason the client did not cause', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(seedState()),
       }),
+      { mayAutoSeed: EMBEDDED },
     );
 
   it('redacts an infrastructure SQLSTATE instead of calling it a bad snapshot', async () => {
@@ -592,7 +676,9 @@ describe('a store that fails MID-REQUEST', () => {
   };
 
   it('answers 500 with a reference and no driver text', async () => {
-    const res = await handleStateRequest(() => Promise.resolve(droppedMidRead), new Request(url));
+    const res = await handleStateRequest(() => Promise.resolve(droppedMidRead), new Request(url), {
+      mayAutoSeed: EMBEDDED,
+    });
 
     expect(res.status).toBe(500);
     const body = (await res.json()) as { error: string; reference: string };
@@ -600,6 +686,118 @@ describe('a store that fails MID-REQUEST', () => {
     expect(body.reference).toMatch(/^[0-9A-Z]+$/);
     expect(JSON.stringify(body)).not.toContain('neon.tech');
     expect(JSON.stringify(body)).not.toContain('Connection terminated');
+  });
+});
+
+describe('an empty CONFIGURED store answers the same however warm the process is', () => {
+  // THE INHERITED INCONSISTENCY THIS PHASE CLOSES. `StateStore.open` refuses an
+  // empty configured database, so a COLD invocation propagated EmptyStoreError
+  // out of the open and got 503 + the remedy (the describe above pins that). A
+  // WARM process, whose database was emptied after it opened, answered GET 204:
+  // the store was there and `has()` was false, and nothing between the store and
+  // the wire asked the seed policy again.
+  //
+  // One database state, two answers, chosen by how old the serverless instance
+  // was. Benign for THIS app's browser client -- `adoptServerState` returns early
+  // on anything that is not `data` -- and a hazard the moment a non-browser
+  // consumer reads 204 as "seed me", which for an internet-facing endpoint is
+  // one integration away.
+  //
+  // The store here is emptied rather than unopenable, which is the whole point:
+  // a test that made `open()` throw would exercise the branch that already
+  // worked. `mayAutoSeed: false` is the configured policy, injected, so this runs
+  // wherever `npm test` does.
+  const emptied: StateStoreSurface = {
+    has: () => Promise.resolve(false),
+    revision: () => Promise.resolve(0),
+    read: () => Promise.reject(new Error('the refusal must land before read()')),
+    write: () => Promise.reject(new Error('the refusal must land before write()')),
+  };
+
+  const CONFIGURED = false;
+
+  const ask = (method: string) =>
+    handleStateRequest(
+      opened(emptied),
+      new Request(url, {
+        method,
+        ...(method === 'PUT'
+          ? {
+              headers: { 'Content-Type': 'application/json', 'If-Match': '0' },
+              body: JSON.stringify(seedState()),
+            }
+          : {}),
+      }),
+      { mayAutoSeed: CONFIGURED },
+    );
+
+  for (const method of ['GET', 'HEAD', 'PUT']) {
+    it(`answers ${method} with 503 and the remedy, never 204`, async () => {
+      const res = await ask(method);
+
+      expect(res.status).toBe(503);
+      // 204 is the specific wrong answer for GET and HEAD, and 200 for PUT --
+      // spelled out because those are what the code did before, and a status
+      // assertion alone would not say which regression it is guarding.
+      expect(res.status).not.toBe(204);
+      expect(res.status).not.toBe(200);
+      // No `Retry-After`: waiting does not load data, and a header promising
+      // otherwise would be a lie. Same reasoning as the cold-open 503 above.
+      expect(res.headers.get('retry-after')).toBeNull();
+    });
+  }
+
+  it('says how the data arrives, and nothing about the database', async () => {
+    const res = await ask('GET');
+    const body = (await res.json()) as { error: string; reference: string };
+
+    expect(body.error).toBe(EMPTY_STORE_REMEDY);
+    expect(body.error).toContain('npm run push:live');
+    expect(body.reference).toMatch(/^[0-9A-Z]+$/);
+  });
+
+  it('never reaches read() or write(), so the refusal is before the query', async () => {
+    // Both stubs reject with a distinguishable message, so a refusal that came
+    // from the wrong place would surface as the redacted 500 rather than as this
+    // 503 -- which is what makes "before" a property this test can see.
+    for (const method of ['GET', 'PUT']) {
+      const res = await ask(method);
+      expect(JSON.stringify(await res.json())).not.toContain('must land before');
+    }
+  });
+
+  it('still answers normally when the SAME configured store holds data', async () => {
+    // The counter-test, and the reason the check is `!present && !mayAutoSeed`
+    // rather than "a configured store is refused". Every production deployment is
+    // a configured store WITH data in it -- that is the entire point of Phase 4 --
+    // so a check that refused all of them would ship a deployment that never
+    // answers.
+    const populated: StateStoreSurface = {
+      has: () => Promise.resolve(true),
+      revision: () => Promise.resolve(7),
+      read: () => Promise.resolve({ data: seedState(), revision: 7 }),
+      write: () => Promise.resolve(8),
+    };
+
+    const res = await handleStateRequest(opened(populated), new Request(url), {
+      mayAutoSeed: CONFIGURED,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-state-revision')).toBe('7');
+  });
+
+  it('lets an EMBEDDED store answer 204, which is what the client seeds from', async () => {
+    // The other counter-test: an in-memory PGlite database with no db/seed.sql is
+    // SUPPOSED to let the browser write the first snapshot. That is README's boot
+    // table, third row, and collapsing it into the refusal would break `npm run
+    // dev` on a fresh machine.
+    const res = await handleStateRequest(opened(emptied), new Request(url), {
+      mayAutoSeed: EMBEDDED,
+    });
+
+    expect(res.status).toBe(204);
+    expect(res.headers.get('x-state-revision')).toBe('0');
   });
 });
 

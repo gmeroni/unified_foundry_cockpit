@@ -28,7 +28,14 @@
     "incremental": true,
     "plugins": [{ "name": "next" }]
   },
-  "include": ["next-env.d.ts", "app", "server", "src", ".next/types/**/*.ts"],
+  // `proxy.ts` is NAMED, not covered by a directory. It sits at the repo root by
+  // Next's file convention (16 renamed `middleware` to `proxy`), so no `include`
+  // entry here reached it -- and a root-level module in no project is a module
+  // `npm run typecheck` never looks at. For the file that gates every request to
+  // a deployment holding client contract values, "not type-checked" is not an
+  // acceptable default. It belongs to THIS project rather than to
+  // tsconfig.node.json because it imports `next/server`.
+  "include": ["next-env.d.ts", "app", "server", "src", "proxy.ts", ".next/types/**/*.ts"],
   // src/browser-env.d.ts declares the one Node global the browser bundle has.
   // This project has the real @types/node; two declarations of `process` collide.
   "exclude": ["node_modules", "src/browser-env.d.ts", "**/*.test.ts", "**/*.test.tsx"]

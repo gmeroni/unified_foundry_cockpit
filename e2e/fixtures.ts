@@ -22,6 +22,19 @@
 // CONSOLE. `consoleErrors` fails the test on any console error or uncaught
 // exception, in every spec, not only the ones that thought to check. "The route
 // rendered" is a weak claim if React threw on the way.
+//
+// It also happens to be the CSP's only browser test. A blocked script, style or
+// connection logs a console error, so the Content-Security-Policy that Phase 3
+// added is exercised by every spec in this suite without any of them mentioning
+// it -- and a policy that broke the app would fail all sixteen rather than
+// silently degrade. That covers the DEVELOPMENT policy only, because this suite
+// runs `next dev`; the production one differs by three directives
+// (`server/auth/gate.ts` names them) and is verified by hand.
+//
+// AUTH. Every spec here runs signed in: `page` from `storageState` and `request`
+// from the fixture below. e2e/gate.spec.ts is the counter-project that runs with
+// no cookie at all, and it is what stops these sixteen from passing identically
+// with the gate switched off.
 
 import {
   expect,
@@ -32,6 +45,7 @@ import {
   type Page,
   type Response,
 } from '@playwright/test';
+import { storedSessionCookie } from './auth';
 import { routeUrl, STATE_URL, type RouteName } from './routes';
 import type { AppState } from '../src/domain/types';
 
@@ -116,6 +130,42 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
+  /**
+   * The API client, signed in.
+   *
+   * OVERRIDES Playwright's built-in `request` fixture rather than relying on
+   * `storageState`, and `storedSessionCookie` in e2e/auth.ts carries the reason
+   * in full: the stored cookie is `Secure` (the `__Host-` prefix requires it),
+   * this server is plain http on loopback, and `APIRequestContext` -- unlike
+   * Chromium -- enforces `Secure` with no loopback exception. It holds the
+   * cookie and sends nothing, so every spec that touches /api/state through
+   * `request` got a 401.
+   *
+   * `page` is untouched: the browser sends the cookie itself, from
+   * `storageState` in playwright.config.ts, exactly as a user's browser does.
+   *
+   * `gate.spec.ts` does NOT use this module, so its `request` is the plain one
+   * with an empty jar -- which is what lets it assert the 401 this fixture
+   * exists to avoid.
+   */
+  // THE ARRAY FORM, like the two fixtures below it, and here it is also what
+  // keeps the lint at zero: `react-hooks/rules-of-hooks` reads a property named
+  // `request` whose value calls `use(...)` as a React hook called from a
+  // non-component, and errors. Wrapping the function in a tuple means the rule
+  // cannot infer a name for it. `{ scope: 'test' }` is the default and is
+  // spelled out because the tuple needs a second element.
+  request: [
+    async ({ playwright, baseURL }, use) => {
+      const context = await playwright.request.newContext({
+        baseURL,
+        extraHTTPHeaders: { cookie: storedSessionCookie() },
+      });
+      await use(context);
+      await context.dispose();
+    },
+    { scope: 'test' },
+  ],
+
   pristineStore: [
     async ({ request }, use) => {
       if (pristine === null) {

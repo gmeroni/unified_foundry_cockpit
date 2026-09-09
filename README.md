@@ -73,10 +73,18 @@ real client projects and real people's names, including the pre-Postgres
 
 ## Boot
 
-`app/layout.tsx` reads the snapshot **on the server**, in the same request, and
-hands it to a client `StateProvider` as initial state. The browser therefore
-makes no `/api/state` call before its first render, and there is no version of
-this app that renders the seed and then replaces it.
+`app/(cockpit)/layout.tsx` reads the snapshot **on the server**, in the same
+request, and hands it to a client `StateProvider` as initial state. The browser
+therefore makes no `/api/state` call before its first render, and there is no
+version of this app that renders the seed and then replaces it.
+
+That read lives in a **route group** rather than in the root layout, and the
+group is a boundary rather than a folder: the five views are inside it and
+`/login` is not, so reaching the sign-in form neither needs the database nor
+touches it. Before the password gate, an unreachable or empty store would have
+taken the login page down with it — which is exactly the deployment where
+someone needs to sign in and read the remedy. The parentheses mean the group
+contributes nothing to any URL.
 
 Four outcomes, and the last two are the ones that matter:
 
@@ -112,10 +120,95 @@ module-scope store on a server is shared by every request the process is
 handling). The snapshot still travels with the document, which is the part that
 made the old boot slow.
 
+## The password gate
+
+Every path is gated. `proxy.ts` runs before every request, verifies an
+HMAC-signed `__Host-` cookie, and sends anything without one to `/login` — or
+answers `401` if it was an API call.
+
+**Everything that carries the dataset is checked twice.** `/api/state` re-checks
+the cookie inside its route handler, and `app/(cockpit)/layout.tsx` re-checks it
+before reading the store — because those five pages render the same ~124 KB of
+client data into their document that the endpoint returns as a body. Both
+re-checks share one verifier and depend on nothing the proxy did, so a matcher
+or a route-group refactor cannot silently remove coverage. Next's own proxy
+documentation asks for exactly this.
+
+**You choose the password. Nobody else ever sees it.**
+
+```bash
+npm run auth:hash      # prompts twice, echoes nothing, prints one hash line
+```
+
+It reads the password from the terminal with echo off (or from stdin, for a
+script), refuses anything under **20 characters**, and prints two things: the
+`scrypt$…` hash to paste into `AUTH_PASSWORD_HASH`, and a freshly generated
+`AUTH_SECRET`. Only the hash goes to stdout, so `npm run auth:hash > hash.txt`
+captures exactly that. The plaintext is never echoed, never logged, never in an
+error message, never in a file, and there is deliberately no `--password` flag —
+that would put it in your shell history and in the process table.
+
+Put both values in **`.env.local`** for local dev and in **Vercel → Project
+Settings → Environment Variables** (encrypted) for the deployment.
+`.env.example` lists every name this app reads, with no values.
+
+**It fails closed.** Without `AUTH_SECRET` (or with one under 32 characters), or
+without a well-formed `AUTH_PASSWORD_HASH`, the app refuses **every** request
+_and_ every login. There is no bypass and no development mode that skips it —
+including in the Playwright suite, which configures the real gate and signs in
+through the real form. The reason for the refusal goes to the **server log**
+against a reference; the browser is told only "not signed in", because a page
+that distinguished "wrong password" from "no password configured" would tell an
+outsider which deployments are worth attacking.
+
+Changing `AUTH_PASSWORD_HASH` **signs everyone out immediately**: the
+cookie-signing key is derived from it, so every live session stops verifying.
+That is what makes rotating a leaked password actually close the window rather
+than leaving it open for the eight hours a session lasts.
+
+**Rate limiting, and what it is not.** `/api/login` holds every response —
+success and failure alike — to a fixed one-second floor. That removes the timing
+oracle (without it, "no password field" returns in microseconds while "wrong
+password" costs a full scrypt derivation, which is a measurement of whether a
+hash is configured at all). It does **not** cap throughput: a serverless instance
+serves requests concurrently. The per-attempt price is scrypt's ~32 MB and
+~150 ms, and the real defence against a distributed guess is the **length of the
+password** — which is why the 20-character floor is enforced rather than
+suggested. An in-process counter is not present and must not be added: on N
+instances it counts one Nth of the attempts. A Neon-backed counter was
+considered and rejected, because it would make signing in depend on the store
+opening — and an empty configured database deliberately refuses to open, so a
+fresh deployment would be unloggable-into exactly when someone needs to read the
+"run `npm run push:live`" page. The cross-instance limiter is a **Vercel Firewall
+rate-limit rule on `/api/login`**: a project setting, so a Phase 4 step rather
+than code. `server/auth/login.ts` carries the whole argument.
+
+**`npm run check:gate`, after `npm run build`**, is the one check the other
+suites cannot make. `proxy.ts` is a file **convention** — Next finds it by name,
+nothing imports it, so nothing can call it — and `next dev` and `next build`
+resolve it through different code paths. Everything else exercises the gate under
+dev. This starts `next start` against the built output and asks the five
+questions whose answers change if the proxy is not invoked. Watched to fail:
+delete `proxy.ts`, rebuild, and it reports a 307 where a 303 belonged and no
+security headers. The other three checks still pass in that case — which is the
+second check doing its job — and it exits non-zero anyway, because one of the two
+layers is gone.
+
+**A Content-Security-Policy** is set per request with a fresh nonce.
+`app/theme-script.tsx` — the inline script that sets `data-theme` before first
+paint — reads that nonce from `app/layout.tsx`, which reads it from the `x-nonce`
+header the gate sets. Next nonces its own scripts by parsing the CSP off the same
+request. Blocked, the theme script degrades to `tokens.css`'s
+`prefers-color-scheme` block rather than breaking, and that is not a reason to
+rely on it. `X-Robots-Tag: noindex`, `nosniff`, `no-referrer` and a
+`robots.txt` disallow are on every response the gate produces, including the
+redirect an unauthenticated crawler receives.
+
 ## Develop
 
 ```bash
 npm install
+cp .env.example .env.local && npm run auth:hash   # ONCE: choose the password
 npm run dev            # Next dev server + the /api/state database API
 npm test               # Vitest: engine math, state, the storage layer, the oracle
 npm run test:e2e       # Playwright: the five routes, in a real browser
@@ -123,6 +216,7 @@ npm run typecheck      # tsc over all three projects (strict, noEmit)
 npm run lint           # eslint
 npm run format         # prettier --write .
 npm run build          # typecheck + next build -> .next/
+npm run check:gate     # after a build: is the PRODUCTION build actually gated?
 npm start              # serve the production build
 ```
 
@@ -152,6 +246,7 @@ Generated artefacts are committed, so the browser build never needs the database
 npm run gen:types      # db/schema.sql -> db/rows.generated.ts, src/domain/generated.ts
 npm run gen:seed       # db/seed.sql   -> src/state/seed.generated.json
 npm run gen:check      # CI: fail if either is stale
+npm run auth:hash      # local-only: choose the app password, print its hash
 npm run report:projects  # projects / WOs / rates, read from the pre-Postgres store
 npm run oracle:live    # local-only before/after report over the live dataset
 npm run check:fidelity # local-only: does the live store survive SQLite -> Postgres?
@@ -194,6 +289,15 @@ and cannot reach a real one — and it checks the store's project ids before its
 first write and refuses to run against anything but the seed. `e2e/routes.ts`
 holds every URL the suite uses, view paths and `/api/state` alike; the Next.js
 migration edited that one function and not a single spec.
+
+It also configures the **real gate** for that server, from a password and hash
+committed in `e2e/auth.ts`, and signs in once through the real form
+(`e2e/auth.setup.ts`) before reusing the cookie. There is no test-mode bypass and
+there must not be one: the gate is the thing under test, and a bypass is exactly
+the kind of code that survives into a deployment. A separate
+`chromium-unauthenticated` project runs `e2e/gate.spec.ts` with an explicitly
+empty cookie jar, which is what stops the other sixteen specs from passing
+identically with the gate switched off.
 
 ## Stylesheets
 
@@ -247,18 +351,26 @@ and the normalised run for **order**.
 
 ## Architecture
 
-- **`app/`** — the Next.js App Router: the document and the boot sequence
-  (`layout.tsx`, `boot-gate.tsx`, `providers.tsx`, `app-tree.tsx`), the
-  pre-paint theme script, five route segments that each re-export a view, the
-  single stylesheet entry, and `/api/state`.
-- **`server/`** — the process-wide `StateStore` and the boot snapshot read.
-  Server-only, and what `vite-plugin-state.ts` used to be.
+- **`proxy.ts`** — the gate, three lines over `server/auth/gate.ts`. Next 16
+  renamed the `middleware` file convention to `proxy`; it exports **no**
+  `matcher`, deliberately, because a matcher is a list of paths that are _not_
+  gated.
+- **`app/`** — the Next.js App Router: the document and the pre-paint theme
+  script (`layout.tsx`), the `(cockpit)` route group that holds the boot
+  sequence (`boot-gate.tsx`, `providers.tsx`, `app-tree.tsx`) and the five route
+  segments, the login page, the single stylesheet entry, `/api/state` and
+  `/api/login`. The route group is the boundary between "needs a store" and
+  "must not need one".
+- **`server/`** — the process-wide `StateStore`, the boot snapshot read, and
+  `auth/`: the scrypt password check, the signed session cookie, the gate's
+  decision and `/api/state`'s independent re-check. Server-only.
 - **`db/`** — the schema of record, forward-only SQL migrations, the two
-  Postgres drivers behind one interface, the snapshot ⇄ rows mapping and the
-  `/api/state` handler (a `Request` in, a `Response` out — Node globals, so the
-  contract does not depend on the framework in front of it). Node-only; every
-  module runs under plain `node file.ts`, which `db/portability.test.ts`
-  enforces.
+  Postgres drivers behind one interface, the snapshot ⇄ rows mapping, the parsed
+  wire schema every `PUT` body must satisfy _before_ the database sees it
+  (`wire.ts`), and the `/api/state` handler (a `Request` in, a `Response` out —
+  Node globals, so the contract does not depend on the framework in front of it,
+  and it knows nothing about cookies). Node-only; every module runs under plain
+  `node file.ts`, which `db/portability.test.ts` enforces.
 - **`src/domain/`** — types, period/role constants, and the enums generated from
   the database schema. The floor of the dependency graph.
 - **`src/engine/`** — the pure calculation core: `time`, `capacity`, `demand`,
