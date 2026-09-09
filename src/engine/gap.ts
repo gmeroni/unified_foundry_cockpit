@@ -1,10 +1,16 @@
 // The hero roll-up: supply - demand per skill-month.
 // supply and demand cells are produced in the same skills x months order, so a
 // keyed join keeps them aligned even when either side is all zeros.
+//
+// The gap cannot be computed without supply AND demand, and the Cockpit needs
+// all three at once, so the primitive is skillMonthRollup(): one pass, all three
+// series. gapBySkillMonth / supplyBySkillMonth / demandBySkillMonth remain the
+// narrow views onto it.
 
-import type { AppState, ID, MonthKey } from '../domain/types';
-import { supplyBySkillMonth } from './capacity';
+import type { AppState, ID, MonthKey } from '@/domain/types';
+import { supplyBySkillMonth, type SkillMonthCell } from './capacity';
 import { demandBySkillMonth } from './demand';
+import { indexFteBySkillMonth, skillMonthKey } from './rollup';
 
 export interface GapCell {
   skillProfileId: ID;
@@ -14,16 +20,42 @@ export interface GapCell {
   gap: number; // supply - demand
 }
 
-export function gapBySkillMonth(
+/** Supply, demand and their gap over the same skills x months grid. */
+export interface SkillMonthRollup {
+  /** Skill-month supply FTE, in state.skillProfiles x months order. */
+  supply: SkillMonthCell[];
+  /** Skill-month demand FTE, same order. */
+  demand: SkillMonthCell[];
+  /** supply - demand, same order, carrying both sides for display. */
+  gap: GapCell[];
+}
+
+/**
+ * Memoized per (snapshot, months-array) identity. Both are immutable — the store
+ * replaces `data` wholesale on every mutation, and month arrays come from
+ * `useMemo`/`state.period.months` — so the roll-up for a given pair is constant.
+ * Nested WeakMaps mean nothing is retained past its snapshot.
+ */
+const rollupCache = new WeakMap<AppState, WeakMap<ReadonlyArray<MonthKey>, SkillMonthRollup>>();
+
+export function skillMonthRollup(
   state: AppState,
   months: MonthKey[] = state.period.months,
-): GapCell[] {
+): SkillMonthRollup {
+  let byMonths = rollupCache.get(state);
+  if (!byMonths) {
+    byMonths = new WeakMap<ReadonlyArray<MonthKey>, SkillMonthRollup>();
+    rollupCache.set(state, byMonths);
+  }
+  const cached = byMonths.get(months);
+  if (cached) return cached;
+
   const supply = supplyBySkillMonth(state, months);
   const demand = demandBySkillMonth(state, months);
-  const demandByKey = new Map(demand.map((c) => [`${c.skillProfileId}|${c.monthKey}`, c.fte]));
+  const demandByKey = indexFteBySkillMonth(demand);
 
-  return supply.map((s) => {
-    const demandFTE = demandByKey.get(`${s.skillProfileId}|${s.monthKey}`) ?? 0;
+  const gap = supply.map((s) => {
+    const demandFTE = demandByKey.get(skillMonthKey(s.skillProfileId, s.monthKey)) ?? 0;
     return {
       skillProfileId: s.skillProfileId,
       monthKey: s.monthKey,
@@ -32,6 +64,17 @@ export function gapBySkillMonth(
       gap: s.fte - demandFTE,
     };
   });
+
+  const rollup: SkillMonthRollup = { supply, demand, gap };
+  byMonths.set(months, rollup);
+  return rollup;
+}
+
+export function gapBySkillMonth(
+  state: AppState,
+  months: MonthKey[] = state.period.months,
+): GapCell[] {
+  return skillMonthRollup(state, months).gap;
 }
 
 export function gapTone(gap: number): 'deficit' | 'surplus' | 'neutral' {
@@ -48,22 +91,17 @@ export function maxAbsGap(cells: GapCell[]): number {
   return max;
 }
 
-/** 0..1 tint strength for heatmap shading. 0 when there is no gap to scale against. */
-export function tintIntensity(gap: number, maxAbs: number): number {
-  if (maxAbs <= 0) return 0;
-  return Math.min(1, Math.abs(gap) / maxAbs);
-}
-
 /**
- * Quantized tint (0..1) for the gap heatmap. A continuous ramp makes small gaps
- * near-invisible and mid-values hard to rank by eye; four discrete buckets read
- * far faster on a dense grid, and any non-zero gap lands in a visible bucket.
+ * The n most severe deficits (gap < 0), most negative first.
+ *
+ * Moved here from engine/kpis.ts, which is gone: `computeKpis` was reachable
+ * only through a hook nothing called, and KpiStrip documents deliberately not
+ * using it (it was pinned to the Q3 capacity quarter). This one function was the
+ * live part, and it belongs beside the gap cells it ranks.
  */
-export function tintBucket(gap: number, maxAbs: number): number {
-  if (maxAbs <= 0 || Math.abs(gap) < 1e-6) return 0;
-  const ratio = Math.min(1, Math.abs(gap) / maxAbs);
-  if (ratio <= 0.25) return 0.3;
-  if (ratio <= 0.5) return 0.5;
-  if (ratio <= 0.75) return 0.72;
-  return 1;
+export function biggestDeficits(cells: GapCell[], n: number): GapCell[] {
+  return cells
+    .filter((c) => c.gap < 0)
+    .sort((a, b) => a.gap - b.gap)
+    .slice(0, n);
 }

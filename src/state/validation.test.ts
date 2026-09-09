@@ -1,0 +1,395 @@
+// validation.ts had no test file. It is the gate every migrated / imported
+// payload passes through, so both what it CHECKS and what it lets through are
+// pinned — the gaps are labelled, not fixed.
+//
+// `validateFte` was dead code until slice 3 — exported, never called, while
+// validateAppState element-checked no allocation or estimate cell. It is now the
+// check behind both sparse collections; the tests below describe it and prove it
+// is wired in.
+
+import { describe, expect, it } from 'vitest';
+import { isRecord, validateAppState, validateFte, validateMoney } from './validation';
+import { seedState } from './seed';
+
+/** A plain-object clone of a valid seed, as if freshly JSON-parsed. */
+const rawSeed = (): Record<string, unknown> =>
+  JSON.parse(JSON.stringify(seedState())) as Record<string, unknown>;
+
+/** The single error string a targeted mutation is expected to produce. */
+const errs = (mutate: (raw: Record<string, unknown>) => void): string[] => {
+  const raw = rawSeed();
+  mutate(raw);
+  return validateAppState(raw).errors;
+};
+
+describe('isRecord', () => {
+  it('accepts plain objects only', () => {
+    expect(isRecord({})).toBe(true);
+    expect(isRecord({ a: 1 })).toBe(true);
+  });
+
+  it('rejects null, arrays and primitives', () => {
+    expect(isRecord(null)).toBe(false);
+    expect(isRecord([])).toBe(false);
+    expect(isRecord([1, 2])).toBe(false);
+    expect(isRecord('x')).toBe(false);
+    expect(isRecord(0)).toBe(false);
+    expect(isRecord(undefined)).toBe(false);
+    expect(isRecord(true)).toBe(false);
+  });
+
+  it('accepts non-plain objects too (known looseness)', () => {
+    // A Map / Date / class instance passes. Harmless for JSON-parsed input, which
+    // is the only thing that reaches it.
+    expect(isRecord(new Map())).toBe(true);
+    expect(isRecord(new Date())).toBe(true);
+  });
+});
+
+describe('validateFte — DEAD CODE, described not enforced', () => {
+  it('accepts a finite number >= 0, including fractional and zero', () => {
+    expect(validateFte(0)).toBe(true);
+    expect(validateFte(1)).toBe(true);
+    expect(validateFte(0.5)).toBe(true);
+    expect(validateFte(0.05)).toBe(true);
+    expect(validateFte(100)).toBe(true);
+  });
+
+  it('rejects negatives, non-finite values and non-numbers', () => {
+    expect(validateFte(-0.1)).toBe(false);
+    expect(validateFte(-1)).toBe(false);
+    expect(validateFte(NaN)).toBe(false);
+    expect(validateFte(Infinity)).toBe(false);
+    expect(validateFte(-Infinity)).toBe(false);
+    expect(validateFte('1')).toBe(false);
+    expect(validateFte(null)).toBe(false);
+    expect(validateFte(undefined)).toBe(false);
+    expect(validateFte({})).toBe(false);
+    expect(validateFte([1])).toBe(false);
+    expect(validateFte(true)).toBe(false);
+  });
+
+  it('accepts -0 (=== 0 in JS)', () => {
+    expect(validateFte(-0)).toBe(true);
+  });
+
+  it('IS wired into validateAppState: garbage FTE cells are rejected', () => {
+    // The gap validateFte was written for, now closed. Until slice 3 this
+    // payload validated clean and the engine silently produced NaN money.
+    const raw = rawSeed();
+    raw.allocations = [{ resourceId: 'r1', weekKey: '2026-07-W1', fte: -5 }];
+    raw.estimates = [{ rowId: 'row1', monthKey: '2026-07', fte: 'lots' }];
+    const result = validateAppState(raw);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([
+      'allocations[0].fte must be a finite number >= 0',
+      'estimates[0].fte must be a finite number >= 0',
+    ]);
+  });
+
+  it('rejects a cell whose key fields are the wrong type', () => {
+    expect(errs((raw) => (raw.estimates = [{ rowId: null, monthKey: '2026-07', fte: 1 }]))).toEqual(
+      ['estimates[0].rowId must be a string'],
+    );
+  });
+
+  it('still accepts a well-formed sparse cell', () => {
+    expect(
+      errs((raw) => (raw.estimates = [{ rowId: 'row1', monthKey: '2026-07', fte: 0.5 }])),
+    ).toEqual([]);
+  });
+});
+
+describe('validateMoney', () => {
+  it('accepts a finite number >= 0', () => {
+    expect(validateMoney(0)).toBe(true);
+    expect(validateMoney(833)).toBe(true);
+    expect(validateMoney(0.5)).toBe(true);
+  });
+
+  it('rejects negatives, non-finite values and non-numbers', () => {
+    expect(validateMoney(-1)).toBe(false);
+    expect(validateMoney(NaN)).toBe(false);
+    expect(validateMoney(Infinity)).toBe(false);
+    expect(validateMoney('833')).toBe(false);
+    expect(validateMoney(null)).toBe(false);
+    expect(validateMoney(undefined)).toBe(false);
+  });
+});
+
+describe('validateAppState — the happy path', () => {
+  it('accepts the seed with no errors', () => {
+    const result = validateAppState(seedState());
+    expect(result).toEqual({ ok: true, errors: [] });
+  });
+
+  it('accepts a JSON round-trip of the seed', () => {
+    expect(validateAppState(rawSeed())).toEqual({ ok: true, errors: [] });
+  });
+});
+
+describe('validateAppState — root and top-level shape', () => {
+  it('a non-object root short-circuits with exactly one error', () => {
+    for (const bad of [null, undefined, 'x', 42, true, []]) {
+      expect(validateAppState(bad)).toEqual({ ok: false, errors: ['root is not an object'] });
+    }
+  });
+
+  it('schemaVersion must be a finite number', () => {
+    expect(errs((r) => delete r.schemaVersion)).toContain('schemaVersion must be a number');
+    expect(errs((r) => (r.schemaVersion = '9'))).toContain('schemaVersion must be a number');
+    expect(errs((r) => (r.schemaVersion = NaN))).toContain('schemaVersion must be a number');
+  });
+
+  it('period.months must be a length-3 string array', () => {
+    const msg = 'period.months must be a length-3 string array';
+    expect(errs((r) => delete r.period)).toContain(msg);
+    expect(errs((r) => (r.period = {}))).toContain(msg);
+    expect(errs((r) => (r.period = { months: ['2026-07', '2026-08'] }))).toContain(msg);
+    expect(errs((r) => (r.period = { months: ['a', 'b', 'c', 'd'] }))).toContain(msg);
+    expect(errs((r) => (r.period = { months: ['2026-07', '2026-08', 9] }))).toContain(msg);
+    // Only length and element type are checked — 'nope' passes as a month key.
+    expect(errs((r) => (r.period = { months: ['nope', 'nope', 'nope'] }))).toEqual([]);
+  });
+
+  it('estimateMonths must be a non-empty string array', () => {
+    const msg = 'estimateMonths must be a non-empty string array';
+    expect(errs((r) => delete r.estimateMonths)).toContain(msg);
+    expect(errs((r) => (r.estimateMonths = []))).toContain(msg);
+    expect(errs((r) => (r.estimateMonths = ['2026-07', 7]))).toContain(msg);
+  });
+
+  it('each collection must be an array', () => {
+    for (const key of [
+      'skillProfiles',
+      'resources',
+      'allocations',
+      'projects',
+      'estimateRows',
+      'estimates',
+      'sows',
+      'businessDayOverrides',
+    ]) {
+      expect(errs((r) => delete r[key])).toContain(`${key} must be an array`);
+      expect(errs((r) => (r[key] = {}))).toContain(`${key} must be an array`);
+    }
+  });
+
+  it('an EMPTY collection is valid — emptiness is never an error', () => {
+    expect(
+      errs((r) => {
+        r.skillProfiles = [];
+        r.resources = [];
+        r.allocations = [];
+        r.projects = [];
+        r.estimateRows = [];
+        r.estimates = [];
+        r.sows = [];
+        r.businessDayOverrides = [];
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('validateAppState — rateConfig', () => {
+  it('must be an object', () => {
+    expect(errs((r) => delete r.rateConfig)).toEqual(['rateConfig must be an object']);
+  });
+
+  it('every rate must be a finite number', () => {
+    for (const key of [
+      'baselineThresholdMD',
+      'baselineRate',
+      'flexSimpleRate',
+      'flexPremiumRate',
+      'newFlexSimpleRate',
+      'newFlexPremiumRate',
+    ]) {
+      const msg = `rateConfig.${key} must be a finite number`;
+      expect(errs((r) => delete (r.rateConfig as Record<string, unknown>)[key])).toContain(msg);
+      expect(errs((r) => ((r.rateConfig as Record<string, unknown>)[key] = '833'))).toContain(msg);
+      expect(errs((r) => ((r.rateConfig as Record<string, unknown>)[key] = Infinity))).toContain(
+        msg,
+      );
+    }
+  });
+
+  it('currency must be a string', () => {
+    expect(errs((r) => delete (r.rateConfig as Record<string, unknown>).currency)).toContain(
+      'rateConfig.currency must be a string',
+    );
+  });
+
+  it('a NEGATIVE rate is accepted (known gap — validateMoney is not applied here)', () => {
+    expect(errs((r) => ((r.rateConfig as Record<string, unknown>).baselineRate = -833))).toEqual(
+      [],
+    );
+  });
+});
+
+describe('validateAppState — per project', () => {
+  const project = (raw: Record<string, unknown>) =>
+    (raw.projects as Array<Record<string, unknown>>)[0];
+
+  it('a non-object entry is reported by index and skips the rest of its checks', () => {
+    expect(errs((r) => (r.projects = ['nope']))).toEqual(['projects[0] must be an object']);
+  });
+
+  it('descoped must be a boolean and description a string', () => {
+    expect(errs((r) => (project(r).descoped = 'yes'))).toContain(
+      'projects[0].descoped must be a boolean',
+    );
+    expect(errs((r) => delete project(r).description)).toContain(
+      'projects[0].description must be a string',
+    );
+  });
+
+  it('woByQuarter must be an object of string -> string', () => {
+    const msg = 'projects[0].woByQuarter must be an object of string -> string';
+    expect(errs((r) => (project(r).woByQuarter = null))).toContain(msg);
+    expect(errs((r) => (project(r).woByQuarter = []))).toContain(msg);
+    expect(errs((r) => (project(r).woByQuarter = { 'Q3.26': 6 }))).toContain(msg);
+    expect(errs((r) => (project(r).woByQuarter = {}))).not.toContain(msg);
+  });
+
+  it('fundingSource must be one of the known sources', () => {
+    expect(errs((r) => (project(r).fundingSource = 'Magic Beans'))).toContain(
+      'projects[0].fundingSource is invalid: Magic Beans',
+    );
+    expect(errs((r) => delete project(r).fundingSource)).toContain(
+      'projects[0].fundingSource is invalid: undefined',
+    );
+    for (const src of ['EOS Core', 'EOS Growth', 'EOS Value', 'D&A']) {
+      expect(errs((r) => (project(r).fundingSource = src))).toEqual([]);
+    }
+  });
+
+  it('the per-project estimateMonths must be a non-empty string array', () => {
+    const msg = 'projects[0].estimateMonths must be a non-empty string array';
+    expect(errs((r) => (project(r).estimateMonths = []))).toContain(msg);
+    expect(errs((r) => delete project(r).estimateMonths)).toContain(msg);
+    expect(errs((r) => (project(r).estimateMonths = [2026]))).toContain(msg);
+  });
+
+  it('fundingSplit is null-or-object, with a known source and a pct in [0, 100]', () => {
+    expect(
+      errs((r) => (project(r).fundingSplit = { secondarySource: 'D&A', secondaryPct: 35 })),
+    ).toEqual([]);
+    expect(errs((r) => (project(r).fundingSplit = 'half'))).toContain(
+      'projects[0].fundingSplit must be null or an object',
+    );
+    expect(
+      errs((r) => (project(r).fundingSplit = { secondarySource: 'Nope', secondaryPct: 35 })),
+    ).toContain('projects[0].fundingSplit.secondarySource is invalid: Nope');
+    const pctMsg = 'projects[0].fundingSplit.secondaryPct must be a number in [0, 100]';
+    for (const pct of [-1, 101, '35', NaN, undefined]) {
+      expect(
+        errs((r) => (project(r).fundingSplit = { secondarySource: 'D&A', secondaryPct: pct })),
+      ).toContain(pctMsg);
+    }
+    for (const pct of [0, 100]) {
+      expect(
+        errs((r) => (project(r).fundingSplit = { secondarySource: 'D&A', secondaryPct: pct })),
+      ).toEqual([]);
+    }
+  });
+
+  it('accepts a split whose secondarySource EQUALS the primary (known gap)', () => {
+    // types.ts says the two "must differ"; validation does not enforce it, and the
+    // UI is what prevents it. A refactor is free to keep this permissive.
+    expect(
+      errs((r) => {
+        project(r).fundingSource = 'D&A';
+        project(r).fundingSplit = { secondarySource: 'D&A', secondaryPct: 50 };
+      }),
+    ).toEqual([]);
+  });
+
+  it('clientEstimate must be null or a finite number >= 0', () => {
+    const msg = 'projects[0].clientEstimate must be null or a finite number >= 0';
+    expect(errs((r) => (project(r).clientEstimate = null))).toEqual([]);
+    expect(errs((r) => (project(r).clientEstimate = 0))).toEqual([]);
+    expect(errs((r) => (project(r).clientEstimate = 100_000))).toEqual([]);
+    expect(errs((r) => (project(r).clientEstimate = -1))).toContain(msg);
+    expect(errs((r) => (project(r).clientEstimate = '100000'))).toContain(msg);
+    // undefined is NOT null, so a missing key is an error.
+    expect(errs((r) => delete project(r).clientEstimate)).toContain(msg);
+  });
+
+  it('creditWo must be null or a string, and is not checked against the WO list', () => {
+    const msg = 'projects[0].creditWo must be null or a string (WO code)';
+    expect(errs((r) => (project(r).creditWo = null))).toEqual([]);
+    expect(errs((r) => (project(r).creditWo = 'WOZZ'))).toEqual([]); // no such WO — allowed
+    expect(errs((r) => (project(r).creditWo = 6))).toContain(msg);
+    expect(errs((r) => delete project(r).creditWo)).toContain(msg);
+  });
+
+  it('reports EVERY bad project, by index, and accumulates all errors', () => {
+    const result = validateAppState(
+      (() => {
+        const raw = rawSeed();
+        const ps = raw.projects as Array<Record<string, unknown>>;
+        ps[0].descoped = 'yes';
+        ps[1].fundingSource = 'Nope';
+        ps[2].clientEstimate = -5;
+        return raw;
+      })(),
+    );
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([
+      'projects[0].descoped must be a boolean',
+      'projects[1].fundingSource is invalid: Nope',
+      'projects[2].clientEstimate must be null or a finite number >= 0',
+    ]);
+  });
+});
+
+describe('validateAppState — per estimate row', () => {
+  const row = (raw: Record<string, unknown>) =>
+    (raw.estimateRows as Array<Record<string, unknown>>)[0];
+
+  it('a non-object entry is reported by index', () => {
+    expect(errs((r) => (r.estimateRows = [42]))).toEqual(['estimateRows[0] must be an object']);
+  });
+
+  it('rateOverride must be null or a finite number >= 0', () => {
+    const msg = 'estimateRows[0].rateOverride must be null or a finite number >= 0';
+    expect(errs((r) => (row(r).rateOverride = null))).toEqual([]);
+    expect(errs((r) => (row(r).rateOverride = 0))).toEqual([]);
+    expect(errs((r) => (row(r).rateOverride = 950))).toEqual([]);
+    expect(errs((r) => (row(r).rateOverride = -1))).toContain(msg);
+    expect(errs((r) => (row(r).rateOverride = '950'))).toContain(msg);
+    expect(errs((r) => delete row(r).rateOverride)).toContain(msg);
+  });
+
+  it('does NOT check projectId / skillProfileId references (known gap)', () => {
+    // No referential integrity anywhere in validateAppState: a row can point at a
+    // project that does not exist, and an estimate at a row that does not exist.
+    expect(errs((r) => (row(r).projectId = 'does-not-exist'))).toEqual([]);
+    expect(errs((r) => (row(r).skillProfileId = 'does-not-exist'))).toEqual([]);
+  });
+});
+
+describe('validateAppState — never throws, whatever it is handed', () => {
+  it('survives hostile payloads', () => {
+    const hostile: unknown[] = [
+      { schemaVersion: 9 },
+      { schemaVersion: 9, projects: [null, undefined, 0, [], 'x'] },
+      { schemaVersion: 9, estimateRows: [null] },
+      { schemaVersion: 9, rateConfig: [] },
+      { schemaVersion: 9, period: { months: null } },
+      Object.create(null) as Record<string, unknown>,
+    ];
+    for (const payload of hostile) {
+      expect(() => validateAppState(payload)).not.toThrow();
+      expect(validateAppState(payload).ok).toBe(false);
+    }
+  });
+
+  it('ok is exactly "no errors"', () => {
+    const bad = validateAppState({ schemaVersion: 9 });
+    expect(bad.ok).toBe(false);
+    expect(bad.errors.length).toBeGreaterThan(0);
+    expect(validateAppState(seedState())).toEqual({ ok: true, errors: [] });
+  });
+});

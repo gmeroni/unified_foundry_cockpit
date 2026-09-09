@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import './ui.css';
+import { CloseIcon } from './icons';
 
 export type ToastTone = 'info' | 'success' | 'error';
 
@@ -48,7 +49,15 @@ function ToastIcon({ tone }: { tone: ToastTone }) {
       aria-hidden="true"
       focusable="false"
     >
-      <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.4" opacity="0.5" />
+      <circle
+        cx="8"
+        cy="8"
+        r="7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        opacity="0.5"
+      />
       <path
         d={TONE_PATHS[tone]}
         fill="none"
@@ -134,14 +143,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               aria-label="Dismiss notification"
               onClick={() => dismiss(t.id)}
             >
-              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                <path
-                  d="M4 4l8 8M12 4l-8 8"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <CloseIcon size={12} />
             </button>
           </div>
         ))}
@@ -150,6 +152,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/* eslint-disable-next-line react-refresh/only-export-components --
+   a context hook belongs beside its provider; splitting it into its own module
+   to satisfy Fast Refresh would scatter one concept across two files. */
 export function useToast(): ToastApi {
   const ctx = useContext(ToastContext);
   if (!ctx) {

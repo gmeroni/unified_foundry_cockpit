@@ -16,8 +16,8 @@ export function Data() {
       <header className="data-view__header">
         <h1>Data &amp; Settings</h1>
         <p className="data-view__hint">
-          Configure the skills, rate card, calendar, and contracts behind the
-          cockpit, or manage the underlying dataset.
+          Configure the skills, rate card, calendar, and contracts behind the cockpit, or manage the
+          underlying dataset.
         </p>
       </header>
       <div className="data-view__stack">

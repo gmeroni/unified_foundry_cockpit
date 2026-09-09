@@ -1,16 +1,18 @@
 // Public engine barrel. The engine is pure (no React) and returns raw floats;
 // rounding is a presentation concern, never done here.
+//
+// Only what a VIEW needs is re-exported. parseWeekKey, weeksOfMonth,
+// quarterWeeks and currentQuarterKey were public with no consumer outside
+// src/engine/ and its tests; import them from ./time if you need them.
 
 export {
   weekKey,
-  parseWeekKey,
-  weeksOfMonth,
-  quarterWeeks,
   monthLabel,
   weekLabel,
   businessDaysInMonth,
+  businessDaysInMonthIndexed,
+  indexBusinessDayOverrides,
   quarterKeyOf,
-  currentQuarterKey,
   defaultQuarter,
   quarterMonths,
   monthShiftToQuarter,
@@ -32,22 +34,23 @@ export {
 export { demandBySkillMonth, estimatedQuartersByProject } from './demand';
 
 export {
+  skillMonthRollup,
   gapBySkillMonth,
   gapTone,
   maxAbsGap,
-  tintIntensity,
-  tintBucket,
+  biggestDeficits,
   type GapCell,
+  type SkillMonthRollup,
 } from './gap';
 
 export {
   cellMD,
   computeCost,
+  resolveCellRate,
   resolveCreditWo,
+  type CellRateInput,
   type CostBreakdown,
   type ProjectTier,
   type QuarterCost,
   type SowEffective,
 } from './cost';
-
-export { computeKpis, biggestDeficits, type Kpis, type MonthFTE } from './kpis';

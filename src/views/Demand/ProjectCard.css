@@ -1,0 +1,209 @@
+/* ProjectCard — the collapsed and expanded project card shell, its stat
+   read-outs and its icon buttons. */
+
+/* ---- Project card -------------------------------------------------------- */
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  /* Keep the floating nav + pinned header clear when scrolled/focused into view. */
+  scroll-margin-top: calc(var(--nav-dock) + 96px);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+/* Descoped: keep full legibility (no grayscale/opacity dimming, which just
+   hurts reading). Signal it with a dashed edge + neutral wash, plus the
+   "Descoped" chip rendered in the card header. */
+.project-card--descoped {
+  border-style: dashed;
+  border-color: var(--c-border-strong);
+  background: color-mix(in srgb, var(--c-neutral) 5%, var(--glass-bg));
+}
+
+.project-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+/* Expanded: attributes sit inline with the name on one row; top-align so the
+   chevron + name line up with controls that stack (funding split / WO quarters). */
+.project-card:not(.project-card--collapsed) .project-card__header {
+  align-items: flex-start;
+}
+
+/* ---- Collapsed: a compact, read-only row --------------------------------- */
+
+.project-card--collapsed {
+  gap: 0;
+  padding: var(--sp-3) var(--sp-4);
+}
+
+/* Header laid out as a symmetric grid so Name | Value | Funding | Status | +
+   line up across every collapsed card (identical tracks on equal-width cards).
+   The trailing `auto` track holds the merge (+) toggle. */
+.project-card--collapsed .project-card__header {
+  display: grid;
+  grid-template-columns: var(--pc-cols);
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* Group separators: thin dividers before Estimate / Funding / By-quarter so the
+   collapsed row reads as distinct fields (mirrors the stat-strip dividers). The
+   value cell fills its track (not justify-end) so its divider sits at the column
+   edge, and its number stays right-aligned via text-align. */
+.pc-sum__value,
+.pc-sum__funding,
+.pc-sum__status {
+  border-left: 1px solid var(--c-border);
+  padding-left: var(--sp-3);
+}
+
+/* ---- Merge (+) toggle: pick collapsed cards into an on-the-fly team merge --- */
+
+/* `.card` sets `border` at equal specificity, so qualify with `.project-card`
+   to make the (soft, muted-accent) selected border actually win. */
+.project-card.project-card--merge-selected {
+  border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-border-strong));
+  background: color-mix(in srgb, var(--c-accent) 5%, var(--glass-bg));
+}
+
+.pc-merge {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+.pc-merge:hover {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+  transform: translateY(-1px);
+}
+
+.pc-merge[aria-pressed='true'] {
+  border-color: var(--c-accent);
+  background: var(--c-accent);
+  color: var(--c-accent-text);
+}
+
+.pc-merge__glyph {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.pc-sum__name {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--c-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pc-sum__value {
+  text-align: right;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+
+.pc-sum__funding,
+.pc-sum__status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* ---- Collapse / expand chevron -------------------------------------------- */
+
+.project-card__collapse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.project-card__collapse:hover {
+  border-color: var(--c-border-strong);
+  color: var(--c-text);
+}
+
+/* Chevron drawn from two borders (no icon font/lib): points down when
+   expanded, rotates to point right when collapsed. */
+.project-card__chevron {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translate(-1px, -1px);
+  transition: transform 160ms ease;
+}
+
+.project-card__collapse[aria-expanded='false'] .project-card__chevron {
+  transform: rotate(-45deg) translate(0, 0);
+}
+
+/* ---- Estimate grid body (rendered only when the card is expanded) --------- */
+.project-card__grid-inner {
+  min-width: 0;
+}
+
+/* Informational icon (created date on hover) — reads as a quiet caption, not a
+   button. */
+.pc-icon-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--c-text-faint);
+  cursor: default;
+}
+
+/* Remove icon: reveal danger intent only on hover, like the old ghost button. */
+.pc-icon-danger:hover {
+  background: var(--c-deficit-weak);
+  color: var(--c-deficit);
+}
+
+/* Description icon: tinted accent when the project already has a description,
+   so it's obvious at a glance which cards carry a note. */
+.pc-icon-note--set {
+  color: var(--c-accent);
+}

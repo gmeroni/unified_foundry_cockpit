@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import './ui.css';
+import { CloseIcon } from './icons';
 
 export interface ModalProps {
   open: boolean;
@@ -70,6 +71,9 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   return (
     <div
       className="ui-modal__backdrop"
+      // Click-outside-to-close DUPLICATES the Close button and Escape, so the
+      // backdrop itself is decorative as far as assistive tech is concerned.
+      role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -86,20 +90,8 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
           <div className="ui-modal__title" id={titleId}>
             {title}
           </div>
-          <button
-            type="button"
-            className="ui-modal__close"
-            aria-label="Close"
-            onClick={onClose}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-              <path
-                d="M4 4l8 8M12 4l-8 8"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-              />
-            </svg>
+          <button type="button" className="ui-modal__close" aria-label="Close" onClick={onClose}>
+            <CloseIcon />
           </button>
         </div>
         <div className="ui-modal__body">{children}</div>

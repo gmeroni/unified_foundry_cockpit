@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FocusEvent,
-  type KeyboardEvent,
-} from 'react';
+import { memo, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import './cells.css';
 
 export interface FteCellProps {
@@ -23,7 +17,7 @@ function format(n: number): string {
 
 /** Tight numeric input for FTE-style grid cells: select-all on focus, commits
  * on Enter/blur (clamped to `min`), reverts on Escape or invalid input. */
-export function FteCell({
+function FteCellImpl({
   value,
   onCommit,
   min = 0,
@@ -36,9 +30,15 @@ export function FteCell({
   const [pulse, setPulse] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    setDraft(format(value));
-  }, [value]);
+  // Re-sync when the value changes underneath us, DURING render rather than in
+  // an effect: React re-runs this component before touching the DOM, so the
+  // cell never paints the stale draft and there is no second commit.
+  const rendered = format(value);
+  const [lastRendered, setLastRendered] = useState(rendered);
+  if (rendered !== lastRendered) {
+    setLastRendered(rendered);
+    setDraft(rendered);
+  }
 
   // Clear the "just committed" pulse after it plays.
   useEffect(() => {
@@ -102,5 +102,16 @@ export function FteCell({
     />
   );
 }
+
+/**
+ * Memoized leaf cell: with a stable `onCommit` identity (see
+ * WeeklyCapacityGrid's per-cell commit cache) this lets React skip
+ * re-rendering a cell whose value/props didn't change on a grid-wide
+ * re-render. Callers that still pass a fresh `onCommit` closure every render
+ * (e.g. ProjectEstimateGrid) get no speed-up here, but no incorrect behavior
+ * either — the memo comparison just always finds a changed prop and falls
+ * through to a normal re-render, same as today.
+ */
+export const FteCell = memo(FteCellImpl);
 
 export default FteCell;

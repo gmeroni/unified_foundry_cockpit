@@ -33,21 +33,12 @@
   flex-shrink: 0;
 }
 
-.sow-fy-filter__label {
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--c-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
 /* ---- Grid cells ----------------------------------------------------------- */
 
 .sow-code-cell {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-0);
 }
 
 .sow-code-cell__code {
@@ -70,7 +61,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 1px;
+  gap: var(--sp-hair);
 }
 
 .sow-computed-cell__value {
@@ -95,7 +86,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 1px;
+  gap: var(--sp-hair);
 }
 
 .sow-effective {
@@ -105,12 +96,6 @@
 
 .sow-effective--overridden {
   color: var(--c-accent);
-}
-
-.sow-effective-cell__credit {
-  font-size: var(--fs-xs);
-  color: var(--c-deficit);
-  white-space: nowrap;
 }
 
 /* Data-integrity flag: money computed against a WO code no longer (or never)
@@ -130,11 +115,12 @@
    columns plus the FY sub-line read cleanly at ~520px without feeling cramped
    at full width either. ------------------------------------------------- */
 
-.sow-table .dg__table {
-  font-size: var(--fs-xs);
-}
-
-.sow-table .dg__row > .dg__cell,
-.sow-table .dg__colhead {
-  padding: var(--sp-2);
+/* Tune the grid through the variables it exposes, on the grid ROOT itself —
+   this file used to restyle .dg__table and .dg__cell directly. The variables
+   must land on .dg, which declares its own defaults, so an ancestor cannot
+   override them. */
+.sow-grid {
+  --dg-font-size: var(--fs-xs);
+  --dg-row-py: var(--sp-2);
+  --dg-row-px: var(--sp-2);
 }

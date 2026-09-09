@@ -6,7 +6,20 @@ coverage
 .vite
 *.log
 
-# File-backed working data (the folder-persistent store). Kept out of git so
-# personal planning data isn't versioned; back it up with Data & Settings →
-# Export JSON if you want a snapshot in the repo.
-/data/
+# File-backed working data. `data/cockpit.db` is the store — real client projects
+# and real people's names — so the whole folder stays out of git; back it up with
+# Data & Settings → Export JSON. `data/README.md` documents the chain and IS
+# tracked. See it for how the pieces fit together.
+#
+# `/data/*` and not `/data/` on purpose: git never descends into an excluded
+# DIRECTORY, so the negation below would be dead if the folder itself were the
+# pattern.
+/data/*
+!/data/README.md
+
+# Superseded by `npm run report:projects`, which reads the store directly.
+# A hand-transcribed copy of live client data; it had already drifted once.
+/docs/Projects_Estimates_Contracts.md
+
+# Names third-party vendor performance disputes and contract values.
+/docs/Foundry_Value_Story.md

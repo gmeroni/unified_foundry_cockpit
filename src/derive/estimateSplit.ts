@@ -1,4 +1,4 @@
-import { quarterMonths } from '../../engine/index';
+import { quarterMonths } from '@/engine';
 
 // clientEstimate is one manual € total per project — it has no native
 // per-quarter breakdown. Wherever the UI needs an Estimate figure "by quarter"
@@ -15,7 +15,8 @@ export function proratedEstimateByQuarter(
   const m = new Map<string, number>();
   if (clientEstimate == null || quarterKeys.length === 0) return m;
   for (const q of quarterKeys) {
-    const weight = actualTotal > 0 ? (actualByQuarter?.get(q) ?? 0) / actualTotal : 1 / quarterKeys.length;
+    const weight =
+      actualTotal > 0 ? (actualByQuarter?.get(q) ?? 0) / actualTotal : 1 / quarterKeys.length;
     m.set(q, clientEstimate * weight);
   }
   return m;

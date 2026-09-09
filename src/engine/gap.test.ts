@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { AppState } from '../domain/types';
+import type { AppState } from '@/domain/types';
 import type { GapCell } from './gap';
-import { gapBySkillMonth, gapTone, maxAbsGap, tintIntensity } from './gap';
+import { gapBySkillMonth, gapTone, maxAbsGap, skillMonthRollup } from './gap';
+import { supplyBySkillMonth } from './capacity';
+import { demandBySkillMonth } from './demand';
 
 function baseState(partial: Partial<AppState>): AppState {
   return {
@@ -12,9 +14,31 @@ function baseState(partial: Partial<AppState>): AppState {
     resources: [{ id: 'r1', name: 'r1', area: 'Execution', skillProfileId: 'A', order: 0 }],
     allocations: [],
     projects: [
-      { id: 'p1', name: 'p1', description: '', order: 0, createdAt: '2026-01-01T00:00:00.000Z', fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null, creditWo: null },
+      {
+        id: 'p1',
+        name: 'p1',
+        description: '',
+        order: 0,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        fundingSource: 'D&A',
+        fundingSplit: null,
+        estimateMonths: ['2026-07'],
+        woByQuarter: {},
+        descoped: false,
+        clientEstimate: null,
+        creditWo: null,
+      },
     ],
-    estimateRows: [{ id: 'row1', projectId: 'p1', roleLabel: 'x', skillProfileId: 'A', order: 0, rateOverride: null }],
+    estimateRows: [
+      {
+        id: 'row1',
+        projectId: 'p1',
+        roleLabel: 'x',
+        skillProfileId: 'A',
+        order: 0,
+        rateOverride: null,
+      },
+    ],
     estimates: [],
     sows: [],
     rateConfig: {
@@ -62,7 +86,7 @@ describe('gapTone', () => {
   });
 });
 
-describe('maxAbsGap / tintIntensity', () => {
+describe('maxAbsGap', () => {
   const cells: GapCell[] = [
     { skillProfileId: 'A', monthKey: '2026-07', supplyFTE: 0, demandFTE: 2, gap: -2 },
     { skillProfileId: 'B', monthKey: '2026-07', supplyFTE: 1, demandFTE: 0, gap: 1 },
@@ -72,10 +96,43 @@ describe('maxAbsGap / tintIntensity', () => {
     expect(maxAbsGap(cells)).toBe(2);
     expect(maxAbsGap([])).toBe(0);
   });
+});
 
-  it('tintIntensity scales 0..1 and is 0 when maxAbs is 0', () => {
-    expect(tintIntensity(-2, 2)).toBeCloseTo(1, 10);
-    expect(tintIntensity(1, 2)).toBeCloseTo(0.5, 10);
-    expect(tintIntensity(5, 0)).toBe(0);
+// --- Slice 1: the combined roll-up -------------------------------------------
+// gapBySkillMonth cannot be computed without supply AND demand, and the Cockpit
+// needs all three, so skillMonthRollup is the primitive. These pin that it says
+// exactly what the three separate functions said, and that it is memoized on
+// (snapshot, months) identity.
+describe('skillMonthRollup', () => {
+  const state = baseState({
+    allocations: [
+      { resourceId: 'r1', weekKey: '2026-07-W1', fte: 1 },
+      { resourceId: 'r1', weekKey: '2026-07-W2', fte: 1 },
+      { resourceId: 'r1', weekKey: '2026-07-W3', fte: 1 },
+      { resourceId: 'r1', weekKey: '2026-07-W4', fte: 1 },
+    ],
+    estimates: [{ rowId: 'row1', monthKey: '2026-07', fte: 1.5 }],
+  });
+
+  it('carries supply and demand alongside the gap, agreeing with the standalone roll-ups', () => {
+    const out = skillMonthRollup(state);
+    expect(out.supply).toEqual(supplyBySkillMonth(state));
+    expect(out.demand).toEqual(demandBySkillMonth(state));
+    expect(out.gap).toEqual(gapBySkillMonth(state));
+    expect(out.supply[0].fte).toBeCloseTo(1, 10);
+    expect(out.demand[0].fte).toBeCloseTo(1.5, 10);
+    expect(out.gap[0].gap).toBeCloseTo(-0.5, 10);
+  });
+
+  it('is memoized on (snapshot, months) identity', () => {
+    const months = ['2026-07'];
+    const first = skillMonthRollup(state, months);
+    expect(skillMonthRollup(state, months)).toBe(first);
+    // gapBySkillMonth is a view onto the same cached roll-up.
+    expect(gapBySkillMonth(state, months)).toBe(first.gap);
+    // A different months array (even the same content) recomputes...
+    expect(skillMonthRollup(state, ['2026-07'])).not.toBe(first);
+    // ...as does a different snapshot.
+    expect(skillMonthRollup(baseState({}), months)).not.toBe(first);
   });
 });

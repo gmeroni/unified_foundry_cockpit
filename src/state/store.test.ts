@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { computeCost, quarterKeyOf, quarterMonths } from '../engine/index';
+import { computeCost, quarterKeyOf, quarterMonths } from '@/engine';
 import { useStore } from './store';
 
 const s = () => useStore.getState();
@@ -10,10 +10,16 @@ beforeEach(() => {
 
 describe('setAllocation', () => {
   it('upserts a cell, then removes it when set to 0', () => {
-    const r = s().addResource({ name: 'temp', area: 'Execution', skillProfileId: s().data.skillProfiles[0].id });
+    const r = s().addResource({
+      name: 'temp',
+      area: 'Execution',
+      skillProfileId: s().data.skillProfiles[0].id,
+    });
 
     s().setAllocation(r.id, '2026-07-W1', 0.5);
-    let cell = s().data.allocations.find((a) => a.resourceId === r.id && a.weekKey === '2026-07-W1');
+    let cell = s().data.allocations.find(
+      (a) => a.resourceId === r.id && a.weekKey === '2026-07-W1',
+    );
     expect(cell?.fte).toBe(0.5);
 
     s().setAllocation(r.id, '2026-07-W1', 1);
@@ -22,16 +28,18 @@ describe('setAllocation', () => {
     expect(s().data.allocations.filter((a) => a.resourceId === r.id)).toHaveLength(1);
 
     s().setAllocation(r.id, '2026-07-W1', 0);
-    expect(s().data.allocations.find((a) => a.resourceId === r.id && a.weekKey === '2026-07-W1')).toBeUndefined();
+    expect(
+      s().data.allocations.find((a) => a.resourceId === r.id && a.weekKey === '2026-07-W1'),
+    ).toBeUndefined();
   });
 });
 
 describe('per-project estimate horizon', () => {
-  it('addProjectEstimateMonth appends the project’s next month; global union tracks it', () => {
+  it('extendProjectHorizon(end, 1) appends the project’s next month; global union tracks it', () => {
     const p = s().addProject('temp'); // starts on the capacity quarter (Q3)
     expect(p.estimateMonths).toEqual(['2026-07', '2026-08', '2026-09']);
 
-    const added = s().addProjectEstimateMonth(p.id);
+    const added = s().extendProjectHorizon(p.id, { edge: 'end', months: 1 });
     expect(added).toBe('2026-10');
 
     const updated = s().data.projects.find((x) => x.id === p.id)!;
@@ -40,9 +48,9 @@ describe('per-project estimate horizon', () => {
     expect(s().data.estimateMonths).toContain('2026-10');
   });
 
-  it('addProjectEstimateQuarter appends the next full calendar quarter (3 months)', () => {
+  it('extendProjectHorizon(end, 3) appends the next full calendar quarter (3 months)', () => {
     const p = s().addProject('temp');
-    const added = s().addProjectEstimateQuarter(p.id);
+    const added = s().extendProjectHorizon(p.id, { edge: 'end', months: 3 });
     expect(added).toBe('Q4.26');
     expect(s().data.projects.find((x) => x.id === p.id)!.estimateMonths).toEqual([
       '2026-07',
@@ -53,16 +61,18 @@ describe('per-project estimate horizon', () => {
       '2026-12',
     ]);
     // Chains forward across years.
-    expect(s().addProjectEstimateQuarter(p.id)).toBe('Q1.27');
+    expect(s().extendProjectHorizon(p.id, { edge: 'end', months: 3 })).toBe('Q1.27');
     expect(s().data.projects.find((x) => x.id === p.id)!.estimateMonths).toContain('2027-03');
   });
 
   it('removeProjectEstimateMonth pops the last month + its estimates; keeps at least one', () => {
     const p = s().addProject('temp');
-    s().addProjectEstimateMonth(p.id); // 2026-10
+    s().extendProjectHorizon(p.id, { edge: 'end', months: 1 }); // 2026-10
     const row = s().addEstimateRow(p.id, 'Data Engineers', s().data.skillProfiles[5].id);
     s().setEstimate(row.id, '2026-10', 2);
-    expect(s().data.estimates.some((e) => e.monthKey === '2026-10' && e.rowId === row.id)).toBe(true);
+    expect(s().data.estimates.some((e) => e.monthKey === '2026-10' && e.rowId === row.id)).toBe(
+      true,
+    );
 
     s().removeProjectEstimateMonth(p.id, '2026-10');
     expect(s().data.projects.find((x) => x.id === p.id)!.estimateMonths).toEqual([
@@ -70,12 +80,14 @@ describe('per-project estimate horizon', () => {
       '2026-08',
       '2026-09',
     ]);
-    expect(s().data.estimates.some((e) => e.monthKey === '2026-10' && e.rowId === row.id)).toBe(false);
+    expect(s().data.estimates.some((e) => e.monthKey === '2026-10' && e.rowId === row.id)).toBe(
+      false,
+    );
   });
 
-  it('addProjectEstimateMonthBefore prepends the previous month (extends earlier)', () => {
+  it('extendProjectHorizon(start, 1) prepends the previous month (extends earlier)', () => {
     const p = s().addProject('temp'); // Q3: Jul, Aug, Sep
-    const added = s().addProjectEstimateMonthBefore(p.id);
+    const added = s().extendProjectHorizon(p.id, { edge: 'start', months: 1 });
     expect(added).toBe('2026-06');
     expect(s().data.projects.find((x) => x.id === p.id)!.estimateMonths).toEqual([
       '2026-06',
@@ -84,12 +96,12 @@ describe('per-project estimate horizon', () => {
       '2026-09',
     ]);
     // Chains further back.
-    expect(s().addProjectEstimateMonthBefore(p.id)).toBe('2026-05');
+    expect(s().extendProjectHorizon(p.id, { edge: 'start', months: 1 })).toBe('2026-05');
   });
 
-  it('addProjectEstimateQuarterBefore prepends the whole previous quarter', () => {
+  it('extendProjectHorizon(start, 3) prepends the whole previous quarter', () => {
     const p = s().addProject('temp'); // Q3
-    const added = s().addProjectEstimateQuarterBefore(p.id);
+    const added = s().extendProjectHorizon(p.id, { edge: 'start', months: 3 });
     expect(added).toBe('Q2.26');
     expect(s().data.projects.find((x) => x.id === p.id)!.estimateMonths).toEqual([
       '2026-04',
@@ -104,7 +116,7 @@ describe('per-project estimate horizon', () => {
   it('projects hold independent horizons; the global union spans them all', () => {
     const a = s().addProject('A');
     const b = s().addProject('B');
-    s().addProjectEstimateQuarter(a.id); // A: Q3 + Q4
+    s().extendProjectHorizon(a.id, { edge: 'end', months: 3 }); // A: Q3 + Q4
     // B stays Q3-only.
     expect(s().data.projects.find((x) => x.id === b.id)!.estimateMonths).toEqual([
       '2026-07',
@@ -137,10 +149,14 @@ describe('setEstimate', () => {
     const row = s().addEstimateRow(p.id, 'Data Engineers', s().data.skillProfiles[5].id);
 
     s().setEstimate(row.id, '2026-08', 0.75);
-    expect(s().data.estimates.find((e) => e.rowId === row.id && e.monthKey === '2026-08')?.fte).toBe(0.75);
+    expect(
+      s().data.estimates.find((e) => e.rowId === row.id && e.monthKey === '2026-08')?.fte,
+    ).toBe(0.75);
 
     s().setEstimate(row.id, '2026-08', 0);
-    expect(s().data.estimates.find((e) => e.rowId === row.id && e.monthKey === '2026-08')).toBeUndefined();
+    expect(
+      s().data.estimates.find((e) => e.rowId === row.id && e.monthKey === '2026-08'),
+    ).toBeUndefined();
   });
 });
 
@@ -157,7 +173,9 @@ describe('cascading removals', () => {
 
   it('removeProject cascades its estimate rows and estimates', () => {
     const project = s().data.projects.find((p) => p.name === 'Gateway - Data Visualization')!;
-    const rowIds = s().data.estimateRows.filter((r) => r.projectId === project.id).map((r) => r.id);
+    const rowIds = s()
+      .data.estimateRows.filter((r) => r.projectId === project.id)
+      .map((r) => r.id);
     expect(rowIds.length).toBeGreaterThan(0);
 
     s().removeProject(project.id);
@@ -209,7 +227,7 @@ describe('updateProject', () => {
 
   it('descoping a project removes it from its WO contract value', () => {
     const gateway = s().data.projects.find((p) => p.name === 'Gateway - Data Visualization')!;
-    expect((computeCost(s().data).sowComputed.get('WO05') ?? 0)).toBeGreaterThan(0);
+    expect(computeCost(s().data).sowComputed.get('WO05') ?? 0).toBeGreaterThan(0);
 
     s().updateProject(gateway.id, { descoped: true });
 
@@ -284,7 +302,7 @@ describe('setProjectQuarterWO', () => {
   it('decontracts a quarter (sets null => deletes the key), dropping the WO contract value', () => {
     const gateway = s().data.projects.find((p) => p.name === 'Gateway - Data Visualization')!;
     expect(gateway.woByQuarter['Q3.26']).toBe('WO05');
-    expect((computeCost(s().data).sowComputed.get('WO05') ?? 0)).toBeGreaterThan(0);
+    expect(computeCost(s().data).sowComputed.get('WO05') ?? 0).toBeGreaterThan(0);
 
     s().setProjectQuarterWO(gateway.id, 'Q3.26', null);
 
@@ -340,5 +358,81 @@ describe('setRowRateOverride', () => {
     // 1 FTE x 23 business days (July) x 1000 = 23000 flat.
     expect(after.projectCost.get(p.id)).toBeCloseTo(23000, 6);
     expect(after.projectCost.get(p.id)).not.toBeCloseTo(autoCost, 0);
+  });
+});
+
+// --- Slice 1: no-op mutations keep the SAME snapshot -------------------------
+// A rebuilt array + bumped meta.updatedAt means a new `data` reference, which
+// re-renders every subscriber and triggers a full ~124 KB autosave. When a
+// mutator changes nothing, it must hand the untouched snapshot straight back.
+describe('no-op mutations do not produce a new snapshot', () => {
+  it('setEstimate: clearing an absent cell, or re-setting the same FTE', () => {
+    const p = s().addProject('noop');
+    const row = s().addEstimateRow(p.id, 'Data Engineers', s().data.skillProfiles[5].id);
+
+    const before = s().data;
+    s().setEstimate(row.id, '2026-08', 0); // no cell to clear
+    expect(s().data).toBe(before);
+
+    s().setEstimate(row.id, '2026-08', 0.75); // a real change
+    const set = s().data;
+    expect(set).not.toBe(before);
+
+    s().setEstimate(row.id, '2026-08', 0.75); // same value again
+    expect(s().data).toBe(set);
+
+    s().setEstimate(row.id, '2026-08', 0.5); // a different value
+    expect(s().data).not.toBe(set);
+    expect(s().data.estimates.find((e) => e.rowId === row.id)?.fte).toBe(0.5);
+  });
+
+  it('setAllocation: clearing an absent cell, or re-setting the same FTE', () => {
+    const r = s().addResource({
+      name: 'temp',
+      area: 'Execution',
+      skillProfileId: s().data.skillProfiles[0].id,
+    });
+
+    const before = s().data;
+    s().setAllocation(r.id, '2026-09-W1', 0);
+    expect(s().data).toBe(before);
+
+    s().setAllocation(r.id, '2026-09-W1', 1);
+    const set = s().data;
+    expect(set).not.toBe(before);
+    s().setAllocation(r.id, '2026-09-W1', 1);
+    expect(s().data).toBe(set);
+  });
+
+  it('setBusinessDayOverride: clearing an absent month, or re-setting the same count', () => {
+    const before = s().data;
+    s().setBusinessDayOverride('2026-11', null);
+    expect(s().data).toBe(before);
+
+    s().setBusinessDayOverride('2026-11', 19);
+    const set = s().data;
+    expect(set).not.toBe(before);
+    s().setBusinessDayOverride('2026-11', 19);
+    expect(s().data).toBe(set);
+
+    s().setBusinessDayOverride('2026-11', null); // a real removal
+    expect(s().data).not.toBe(set);
+    expect(s().data.businessDayOverrides.some((o) => o.monthKey === '2026-11')).toBe(false);
+  });
+
+  it('updateProject: a patch whose every field already holds that value, or an unknown id', () => {
+    const project = s().data.projects[0];
+    const before = s().data;
+
+    s().updateProject(project.id, { name: project.name, descoped: project.descoped });
+    expect(s().data).toBe(before);
+
+    s().updateProject('no-such-project', { name: 'x' });
+    expect(s().data).toBe(before);
+
+    const renamed = `${project.name} (renamed)`;
+    s().updateProject(project.id, { name: renamed }); // a real change
+    expect(s().data).not.toBe(before);
+    expect(s().data.projects.find((p) => p.id === project.id)!.name).toBe(renamed);
   });
 });

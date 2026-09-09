@@ -1,0 +1,146 @@
+/* KpiStrip — the headline tiles above the heatmap. */
+
+/* ---------------------------------------------------------------------- */
+/* KPI strip                                                               */
+/* ---------------------------------------------------------------------- */
+
+.kpi-strip {
+  display: grid;
+  /* 5 tracks: Supply, Demand, Net Gap (hero, spans 2), Deficit.
+     minmax(0, 1fr) so a long value can't force its track wider and squeeze the
+     hero — tracks stay equal fractions. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+.kpi-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-5);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.kpi-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-glass), var(--sh-2);
+}
+
+/* Net Gap — the money number. Spans two tracks and leads with an accent rule. */
+.kpi-tile--hero {
+  grid-column: span 2;
+  position: relative;
+  padding-left: calc(var(--sp-5) + 3px);
+}
+.kpi-tile--hero::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--sp-4);
+  bottom: var(--sp-4);
+  width: 3px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+}
+.kpi-tile--hero.kpi-tile--deficit::after {
+  background: var(--c-deficit);
+}
+.kpi-tile--hero.kpi-tile--surplus::after {
+  background: var(--c-surplus);
+}
+
+.kpi-tile__label {
+  color: var(--c-text-muted);
+}
+
+.kpi-tile__value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  color: var(--c-text);
+}
+
+.kpi-tile--hero .kpi-tile__value {
+  font-size: 34px;
+  letter-spacing: -0.01em;
+}
+
+/* Unit rides small + muted next to the number, so it never wraps to its own line. */
+.kpi-tile__unit {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-faint);
+}
+
+.kpi-tile__value--deficit {
+  color: var(--c-deficit);
+}
+
+.kpi-tile__value--surplus {
+  color: var(--c-surplus);
+}
+
+.kpi-tile__sub {
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+/* Delta vs previous quarter */
+.kpi-tile__delta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-faint);
+}
+.kpi-tile__delta svg {
+  display: block;
+}
+.kpi-tile__delta--pos {
+  color: var(--c-surplus);
+}
+.kpi-tile__delta--neg {
+  color: var(--c-deficit);
+}
+.kpi-tile__delta--plain {
+  color: var(--c-text-muted);
+}
+.kpi-tile__delta--flat {
+  color: var(--c-text-faint);
+}
+
+/* Demand-coverage bar on the hero tile */
+.kpi-tile__coverage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+}
+.kpi-tile__coverage-track {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--c-text) 10%, transparent);
+  overflow: hidden;
+}
+.kpi-tile__coverage-fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  transition: width 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.kpi-tile__coverage-fill--deficit {
+  background: var(--c-deficit);
+}
+.kpi-tile__coverage-fill--surplus {
+  background: var(--c-surplus);
+}
+.kpi-tile__coverage-label {
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}

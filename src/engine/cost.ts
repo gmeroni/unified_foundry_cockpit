@@ -29,11 +29,60 @@
 // the WO's effective/contracted value (attributed to the WO's billing quarter)
 // and drops out of pipeline. Total portfolio is unchanged either way.
 
-import type { AppState, BusinessDayOverride, ID, MonthKey, Project } from '../domain/types';
-import { usesNewRates } from '../domain/rates';
-import { businessDaysInMonth, orderedQuarters, quarterKeyOf } from './time';
+import type {
+  AppState,
+  BusinessDayOverride,
+  ID,
+  MonthKey,
+  Project,
+  RateConfig,
+} from '@/domain/types';
+import { usesNewRates } from '@/domain/rates';
+import {
+  businessDaysInMonth,
+  businessDaysInMonthIndexed,
+  indexBusinessDayOverrides,
+  orderedQuarters,
+  quarterKeyOf,
+} from './time';
 
 export type ProjectTier = 'baseline' | 'flex';
+
+/** Everything the rate model needs about one estimate cell. */
+export interface CellRateInput {
+  rateConfig: RateConfig;
+  /** The cell's project — decides legacy vs post-cutoff flex rates. Undefined => legacy. */
+  project: Pick<Project, 'createdAt'> | undefined;
+  /** The row's flat €/day override, or null for the auto tiered rate. */
+  rateOverride: number | null;
+  /** Whether the row's skill profile is premium-flex. */
+  premiumFlex: boolean;
+  /** The project's whole-project tier for the cell's calendar quarter. */
+  tier: ProjectTier;
+}
+
+/**
+ * The €/day one estimate cell bills at — the SINGLE source of the rate model,
+ * shared by this engine and the Demand grid's rate hints so the two can never
+ * drift:
+ *   • a row rate OVERRIDE bills flat, outside the baseline/flex tiers entirely;
+ *   • an AUTO cell bills at the €baseline rate when its project is baseline-tier
+ *     for that quarter, else at its skill's flex rate — project-aware, since
+ *     projects created on/after the rate cutoff use the corrected newFlex* rates.
+ */
+export function resolveCellRate({
+  rateConfig,
+  project,
+  rateOverride,
+  premiumFlex,
+  tier,
+}: CellRateInput): number {
+  if (rateOverride !== null) return rateOverride;
+  if (tier === 'baseline') return rateConfig.baselineRate;
+  const isNew = project ? usesNewRates(project) : false;
+  if (premiumFlex) return isNew ? rateConfig.newFlexPremiumRate : rateConfig.flexPremiumRate;
+  return isNew ? rateConfig.newFlexSimpleRate : rateConfig.flexSimpleRate;
+}
 
 /**
  * The WO a project's descoped estimate is CREDITED against, or null. It's a
@@ -97,39 +146,113 @@ export interface CostBreakdown {
 }
 
 /** Man-days for a cell = fte x business-days-in-month (override-aware). */
-export function cellMD(fte: number, month: MonthKey, overrides: BusinessDayOverride[]): number {
+export function cellMD(
+  fte: number,
+  month: MonthKey,
+  overrides: ReadonlyArray<BusinessDayOverride>,
+): number {
   return fte * businessDaysInMonth(month, overrides);
 }
 
+/**
+ * Memoized per snapshot identity. `computeCost` is pure and `state` is replaced
+ * wholesale by every store mutation, so the breakdown for a given snapshot is a
+ * constant — and it was being recomputed ~25x per committed edit (once per
+ * component instance holding a `useCost()`). A WeakMap retains nothing past the
+ * snapshot itself. NOTE: the returned breakdown is treated as read-only by every
+ * consumer; mutating it would now poison the cache.
+ */
+const costCache = new WeakMap<AppState, CostBreakdown>();
+
 export function computeCost(state: AppState): CostBreakdown {
-  const { rateConfig, businessDayOverrides } = state;
+  const cached = costCache.get(state);
+  if (cached) return cached;
+  const breakdown = computeCostUncached(state);
+  costCache.set(state, breakdown);
+  return breakdown;
+}
 
-  const projectById = new Map(state.projects.map((p) => [p.id, p]));
-  const rowById = new Map(state.estimateRows.map((r) => [r.id, r]));
-  const skillById = new Map(state.skillProfiles.map((s) => [s.id, s]));
+// ---------------------------------------------------------------------------
+// The pass, in named phases.
+//
+// This was one ~300-line function with 33 iteration constructs. Splitting it
+// changed no arithmetic and no iteration ORDER — float addition is not
+// associative, so re-ordering any accumulation would move a rendered euro. Each
+// phase reads the accumulators the previous one filled and adds its own.
+// ---------------------------------------------------------------------------
 
-  // Flex rate is project-aware: projects created on/after the rate cutoff bill at
-  // the corrected newFlex* rates; earlier projects keep the legacy flex* rates.
-  const flexRateFor = (premiumFlex: boolean, projectId: ID): number => {
-    const project = projectById.get(projectId);
-    const isNew = project ? usesNewRates(project) : false;
-    const simple = isNew ? rateConfig.newFlexSimpleRate : rateConfig.flexSimpleRate;
-    const premium = isNew ? rateConfig.newFlexPremiumRate : rateConfig.flexPremiumRate;
-    return premiumFlex ? premium : simple;
+/** Read-only indexes and derived orderings shared by every phase. */
+interface Pass {
+  state: AppState;
+  rateConfig: RateConfig;
+  projectById: Map<ID, Project>;
+  /** Quarters spanned by the horizon plus any quarter an estimate falls in. */
+  quarterKeys: string[];
+  /** Project ids in list order — the sequence the baseline budget fills in. */
+  orderedProjectIds: ID[];
+}
+
+/**
+ * Auto cells (contracted OR pipeline) are deferred to the pricing phase so each
+ * quarter's per-project tier can be decided against the FULL auto MD first.
+ * `woCode: null` = pipeline. Override cells are priced immediately (flat).
+ */
+interface AutoCell {
+  projectId: ID;
+  woCode: string | null;
+  md: number;
+  premiumFlex: boolean;
+}
+
+/** Everything the phases accumulate into. */
+interface Accumulators {
+  projectCost: Map<ID, number>;
+  projectMD: Map<ID, number>;
+  projectCostByQuarter: Map<ID, Map<string, number>>;
+  sowComputed: Map<string, number>;
+  sowByQuarter: Map<string, Map<string, number>>;
+  pipelineByQuarter: Map<string, number>;
+  contractedValueByQuarter: Map<string, number>;
+  /** Descoped projects: MD per quarter, to spread their client Estimate. */
+  descopedMDByProject: Map<ID, Map<string, number>>;
+  autoByQuarter: Map<string, AutoCell[]>;
+  /** quarter -> (projectId -> Σ auto MD) — drives the ordered budget allocation. */
+  autoMDByProjectQuarter: Map<string, Map<ID, number>>;
+}
+
+/**
+ * Fetch a bucket that the caller has already proved exists.
+ *
+ * Every per-quarter map is pre-filled from `quarterKeys`, which is built from
+ * the horizon UNION the quarter of every estimate — so a cell's quarter is
+ * always a key. The old code wrote `(autoByQuarter.get(q) ?? []).push(...)`,
+ * which on a miss pushed into a throwaway array: the cell's MD still counted
+ * but it was priced at €0, silently. If that invariant ever breaks, this
+ * surfaces it instead.
+ */
+function bucket<K, V>(map: Map<K, V>, key: K, what: string): V {
+  const value = map.get(key);
+  if (value === undefined) {
+    throw new Error(`computeCost: no ${what} bucket for '${String(key)}' — quarter keys are stale`);
+  }
+  return value;
+}
+
+function indexPass(state: AppState): Pass {
+  return {
+    state,
+    rateConfig: state.rateConfig,
+    projectById: new Map(state.projects.map((p) => [p.id, p])),
+    // Defensive against stray cells outside the horizon.
+    quarterKeys: orderedQuarters([
+      ...state.estimateMonths,
+      ...state.estimates.map((e) => e.monthKey),
+    ]),
+    orderedProjectIds: [...state.projects].sort((a, b) => a.order - b.order).map((p) => p.id),
   };
+}
 
-  // Quarters span the estimate horizon plus any quarter an estimate actually
-  // falls in (defensive against stray cells outside the horizon).
-  const quarterKeys = orderedQuarters([
-    ...state.estimateMonths,
-    ...state.estimates.map((e) => e.monthKey),
-  ]);
-
-  // Projects in list order — the sequence the baseline budget is filled in.
-  const orderedProjectIds = [...state.projects]
-    .sort((a, b) => a.order - b.order)
-    .map((p) => p.id);
-
+function emptyAccumulators({ state, quarterKeys }: Pass): Accumulators {
   // Every project gets 0-filled totals + per-quarter map, even with no cells.
   const projectCost = new Map<ID, number>();
   const projectMD = new Map<ID, number>();
@@ -140,55 +263,54 @@ export function computeCost(state: AppState): CostBreakdown {
     projectCostByQuarter.set(p.id, new Map(quarterKeys.map((q) => [q, 0])));
   }
 
-  const addProjectQuarter = (projectId: ID, quarter: string, amount: number) => {
-    projectCost.set(projectId, (projectCost.get(projectId) ?? 0) + amount);
-    const qm = projectCostByQuarter.get(projectId);
-    if (qm) qm.set(quarter, (qm.get(quarter) ?? 0) + amount);
+  return {
+    projectCost,
+    projectMD,
+    projectCostByQuarter,
+    sowComputed: new Map<string, number>(),
+    sowByQuarter: new Map(state.sows.map((s) => [s.code, new Map(quarterKeys.map((q) => [q, 0]))])),
+    pipelineByQuarter: new Map(quarterKeys.map((q) => [q, 0])),
+    contractedValueByQuarter: new Map(quarterKeys.map((q) => [q, 0])),
+    descopedMDByProject: new Map<ID, Map<string, number>>(),
+    autoByQuarter: new Map(quarterKeys.map((q) => [q, [] as AutoCell[]])),
+    autoMDByProjectQuarter: new Map(quarterKeys.map((q) => [q, new Map<ID, number>()])),
   };
+}
 
-  const sowComputed = new Map<string, number>();
-  const sowByQuarter = new Map<string, Map<string, number>>(
-    state.sows.map((s) => [s.code, new Map(quarterKeys.map((q) => [q, 0]))]),
-  );
-  const pipelineByQuarter = new Map<string, number>(quarterKeys.map((q) => [q, 0]));
-  const contractedValueByQuarter = new Map<string, number>(quarterKeys.map((q) => [q, 0]));
+/** Add `amount` to a project's total and to its per-quarter cell. */
+function addProjectQuarter(acc: Accumulators, projectId: ID, quarter: string, amount: number) {
+  acc.projectCost.set(projectId, (acc.projectCost.get(projectId) ?? 0) + amount);
+  const qm = acc.projectCostByQuarter.get(projectId);
+  if (qm) qm.set(quarter, (qm.get(quarter) ?? 0) + amount);
+}
 
-  // Descoped projects: MD per quarter, to spread their client Estimate by quarter.
-  const descopedMDByProject = new Map<ID, Map<string, number>>();
-
-  const addContracted = (woCode: string, quarter: string, amount: number) => {
-    sowComputed.set(woCode, (sowComputed.get(woCode) ?? 0) + amount);
-    const qm = sowByQuarter.get(woCode);
-    if (qm) qm.set(quarter, (qm.get(quarter) ?? 0) + amount);
-    contractedValueByQuarter.set(quarter, (contractedValueByQuarter.get(quarter) ?? 0) + amount);
-  };
-
-  const addPipeline = (quarter: string, amount: number) => {
-    pipelineByQuarter.set(quarter, (pipelineByQuarter.get(quarter) ?? 0) + amount);
-  };
-
-  const attribute = (woCode: string | null, quarter: string, cost: number) => {
-    if (woCode !== null) addContracted(woCode, quarter, cost);
-    else addPipeline(quarter, cost);
-  };
-
-  // Auto cells (contracted OR pipeline) are deferred to pass 2 so each quarter's
-  // per-project tier can be decided against the FULL auto MD first. `woCode: null`
-  // = pipeline. Override cells cost immediately (flat), outside the budget.
-  interface AutoCell {
-    projectId: ID;
-    woCode: string | null;
-    md: number;
-    premiumFlex: boolean;
+/** Route a cell's cost to its WO (contracted) or to pipeline. */
+function attribute(acc: Accumulators, woCode: string | null, quarter: string, cost: number): void {
+  if (woCode === null) {
+    acc.pipelineByQuarter.set(quarter, (acc.pipelineByQuarter.get(quarter) ?? 0) + cost);
+    return;
   }
-  const autoByQuarter = new Map<string, AutoCell[]>(quarterKeys.map((q) => [q, []]));
-  // quarter -> (projectId -> Σ auto MD) — drives the ordered budget allocation.
-  const autoMDByProjectQuarter = new Map<string, Map<ID, number>>(
-    quarterKeys.map((q) => [q, new Map<ID, number>()]),
+  acc.sowComputed.set(woCode, (acc.sowComputed.get(woCode) ?? 0) + cost);
+  const qm = acc.sowByQuarter.get(woCode);
+  if (qm) qm.set(quarter, (qm.get(quarter) ?? 0) + cost);
+  acc.contractedValueByQuarter.set(
+    quarter,
+    (acc.contractedValueByQuarter.get(quarter) ?? 0) + cost,
   );
+}
 
-  // Pass 1: accumulate MD for every project; classify each non-descoped cell.
-  // Override cells cost immediately (flat); auto cells are deferred to pass 2.
+/**
+ * PHASE 1 — classify. Accumulate MD for every project (descoped included, for
+ * display), price the flat-rate override cells straight away, and defer the auto
+ * cells with the per-project auto-MD tallies the tier phase needs.
+ */
+function classifyCells(pass: Pass, acc: Accumulators): void {
+  const { state, rateConfig, projectById } = pass;
+  const rowById = new Map(state.estimateRows.map((r) => [r.id, r]));
+  const skillById = new Map(state.skillProfiles.map((s) => [s.id, s]));
+  // One override index for the whole pass, instead of a linear scan per cell.
+  const overrideIndex = indexBusinessDayOverrides(state.businessDayOverrides);
+
   for (const est of state.estimates) {
     const row = rowById.get(est.rowId);
     if (!row) continue;
@@ -197,20 +319,16 @@ export function computeCost(state: AppState): CostBreakdown {
     const skill = skillById.get(row.skillProfileId);
     const premiumFlex = skill?.premiumFlex ?? false;
     const quarter = quarterKeyOf(est.monthKey);
-    const md = cellMD(est.fte, est.monthKey, businessDayOverrides);
+    const md = est.fte * businessDaysInMonthIndexed(est.monthKey, overrideIndex);
     const rateOverride = row.rateOverride;
 
-    // Every cell's MD counts toward its project (incl. descoped, for display).
-    projectMD.set(project.id, (projectMD.get(project.id) ?? 0) + md);
+    acc.projectMD.set(project.id, (acc.projectMD.get(project.id) ?? 0) + md);
 
-    // Descoped projects are excluded from cost, but we track their MD per quarter
-    // so their client Estimate can be attributed to the right quarter(s) below.
+    // Descoped projects are excluded from cost, but their MD per quarter decides
+    // which quarter(s) their client Estimate is attributed to (phase 4).
     if (project.descoped) {
-      let m = descopedMDByProject.get(project.id);
-      if (!m) {
-        m = new Map<string, number>();
-        descopedMDByProject.set(project.id, m);
-      }
+      let m = acc.descopedMDByProject.get(project.id);
+      if (!m) acc.descopedMDByProject.set(project.id, (m = new Map<string, number>()));
       m.set(quarter, (m.get(quarter) ?? 0) + md);
       continue;
     }
@@ -219,33 +337,41 @@ export function computeCost(state: AppState): CostBreakdown {
     const woCode = typeof woRaw === 'string' && woRaw.length > 0 ? woRaw : null;
 
     if (rateOverride === null) {
-      // Auto — deferred; also tally the project's auto MD for the budget order.
-      (autoByQuarter.get(quarter) ?? []).push({ projectId: project.id, woCode, md, premiumFlex });
-      const mdByProj = autoMDByProjectQuarter.get(quarter);
-      if (mdByProj) mdByProj.set(project.id, (mdByProj.get(project.id) ?? 0) + md);
+      bucket(acc.autoByQuarter, quarter, 'auto-cell').push({
+        projectId: project.id,
+        woCode,
+        md,
+        premiumFlex,
+      });
+      const mdByProj = bucket(acc.autoMDByProjectQuarter, quarter, 'auto-MD');
+      mdByProj.set(project.id, (mdByProj.get(project.id) ?? 0) + md);
       continue;
     }
 
     // Override => flat rate, outside the budget; attributed by WO / pipeline.
-    const cost = md * rateOverride;
-    addProjectQuarter(project.id, quarter, cost);
-    attribute(woCode, quarter, cost);
+    const cost =
+      md * resolveCellRate({ rateConfig, project, rateOverride, premiumFlex, tier: 'flex' });
+    addProjectQuarter(acc, project.id, quarter, cost);
+    attribute(acc, woCode, quarter, cost);
   }
+}
 
-  // Decide each project's tier per quarter: fill the baseline budget in project
-  // order, whole projects only, hard cutoff once the budget is crossed.
+/**
+ * PHASE 2 — assign tiers. Per quarter, fill the baseline budget in project
+ * order, whole projects only, hard cutoff once the budget is crossed.
+ */
+function assignTiers(pass: Pass, acc: Accumulators): Map<ID, Map<string, ProjectTier>> {
+  const { quarterKeys, orderedProjectIds, rateConfig } = pass;
   const projectTierByQuarter = new Map<ID, Map<string, ProjectTier>>();
+
   const setTier = (projectId: ID, quarter: string, tier: ProjectTier) => {
     let pm = projectTierByQuarter.get(projectId);
-    if (!pm) {
-      pm = new Map<string, ProjectTier>();
-      projectTierByQuarter.set(projectId, pm);
-    }
+    if (!pm) projectTierByQuarter.set(projectId, (pm = new Map<string, ProjectTier>()));
     pm.set(quarter, tier);
   };
 
   for (const quarter of quarterKeys) {
-    const mdByProj = autoMDByProjectQuarter.get(quarter) ?? new Map<ID, number>();
+    const mdByProj = bucket(acc.autoMDByProjectQuarter, quarter, 'auto-MD');
     let cumulative = 0;
     let cutoff = false;
     for (const projectId of orderedProjectIds) {
@@ -260,14 +386,22 @@ export function computeCost(state: AppState): CostBreakdown {
       }
     }
   }
+  return projectTierByQuarter;
+}
 
-  // Pass 2: price each auto cell at its project's whole-project tier for the quarter.
+/** PHASE 3 — price each auto cell at its project's whole-project tier. */
+function priceAutoCells(
+  pass: Pass,
+  acc: Accumulators,
+  projectTierByQuarter: Map<ID, Map<string, ProjectTier>>,
+): { quarters: QuarterCost[]; baselineValue: number; flexValue: number } {
+  const { quarterKeys, rateConfig, projectById } = pass;
   const quarters: QuarterCost[] = [];
   let baselineValue = 0;
   let flexValue = 0;
 
   for (const quarter of quarterKeys) {
-    const cells = autoByQuarter.get(quarter) ?? [];
+    const cells = bucket(acc.autoByQuarter, quarter, 'auto-cell');
     let pooledMD = 0;
     let baselineMD = 0;
     let qBaseline = 0;
@@ -276,17 +410,23 @@ export function computeCost(state: AppState): CostBreakdown {
     for (const c of cells) {
       pooledMD += c.md;
       const tier = projectTierByQuarter.get(c.projectId)?.get(quarter) ?? 'flex';
-      let cellCost: number;
+      const cellCost =
+        c.md *
+        resolveCellRate({
+          rateConfig,
+          project: projectById.get(c.projectId),
+          rateOverride: null,
+          premiumFlex: c.premiumFlex,
+          tier,
+        });
       if (tier === 'baseline') {
-        cellCost = c.md * rateConfig.baselineRate;
         qBaseline += cellCost;
         baselineMD += c.md;
       } else {
-        cellCost = c.md * flexRateFor(c.premiumFlex, c.projectId);
         qFlex += cellCost;
       }
-      addProjectQuarter(c.projectId, quarter, cellCost);
-      attribute(c.woCode, quarter, cellCost);
+      addProjectQuarter(acc, c.projectId, quarter, cellCost);
+      attribute(acc, c.woCode, quarter, cellCost);
     }
 
     baselineValue += qBaseline;
@@ -298,27 +438,40 @@ export function computeCost(state: AppState): CostBreakdown {
       baselineFraction: pooledMD > 0 ? baselineMD / pooledMD : 0,
       baselineValue: qBaseline,
       flexValue: qFlex,
-      contractedValue: contractedValueByQuarter.get(quarter) ?? 0,
-      pipelineValue: pipelineByQuarter.get(quarter) ?? 0,
+      contractedValue: acc.contractedValueByQuarter.get(quarter) ?? 0,
+      pipelineValue: acc.pipelineByQuarter.get(quarter) ?? 0,
     });
   }
 
-  let pipelineValue = 0;
-  for (const v of pipelineByQuarter.values()) pipelineValue += v;
+  return { quarters, baselineValue, flexValue };
+}
 
-  // Descoped client Estimate handling. Per descoped project with a positive
-  // clientEstimate, one of two paths:
-  //   - `creditWo` set to an EXISTING WO => a CREDIT against that WO: it reduces
-  //     the WO's effective value (and the contracted total), attributed to the
-  //     WO's billing quarter(s). It is NOT a pipeline reduction and does not
-  //     appear in descopedEstimateByQuarter.
-  //   - otherwise => removed opportunity: reduces NET pipeline, spread across
-  //     the quarters the project had effort in (fallbacks below).
+/**
+ * PHASE 4 — descoped client Estimates. Per descoped project with a positive
+ * clientEstimate, one of two paths:
+ *   - `creditWo` set to an EXISTING WO => a CREDIT against that WO: it reduces
+ *     the WO's effective value (and the contracted total), attributed to the
+ *     WO's billing quarter(s). NOT a pipeline reduction, and it does not appear
+ *     in descopedEstimateByQuarter.
+ *   - otherwise => removed opportunity: reduces NET pipeline, spread across the
+ *     quarters the project had effort in (fallbacks in `projectSpread`).
+ */
+function applyDescopedEstimates(
+  pass: Pass,
+  acc: Accumulators,
+  quarters: QuarterCost[],
+): {
+  descopedEstimateByQuarter: Map<string, number>;
+  descopedEstimateTotal: number;
+  sowCreditByCode: Map<string, number>;
+} {
+  const { state, quarterKeys } = pass;
   const knownWo = new Set(state.sows.map((s) => s.code));
   const descopedEstimateByQuarter = new Map<string, number>(quarterKeys.map((q) => [q, 0]));
-  let descopedEstimateTotal = 0;
   const sowCreditByCode = new Map<string, number>();
   const creditByQuarter = new Map<string, number>(quarterKeys.map((q) => [q, 0]));
+  let descopedEstimateTotal = 0;
+
   const addDescoped = (q: string, amount: number) =>
     descopedEstimateByQuarter.set(q, (descopedEstimateByQuarter.get(q) ?? 0) + amount);
   const addCredit = (q: string, amount: number) =>
@@ -327,8 +480,8 @@ export function computeCost(state: AppState): CostBreakdown {
   // The quarter(s) a descoped project's € spreads over, as [quarter, share]:
   // its own effort quarters (by MD share); else its WO quarters; else its
   // earliest estimate quarter; else the first quarter of the horizon.
-  const projectSpread = (p: (typeof state.projects)[number]): Array<[string, number]> => {
-    const mdByQ = descopedMDByProject.get(p.id);
+  const projectSpread = (p: Project): Array<[string, number]> => {
+    const mdByQ = acc.descopedMDByProject.get(p.id);
     const totalMD = mdByQ ? [...mdByQ.values()].reduce((a, b) => a + b, 0) : 0;
     if (mdByQ && totalMD > 0) return [...mdByQ].map(([q, md]) => [q, md / totalMD]);
     const woQuarters = Object.keys(p.woByQuarter).filter((q) => quarterKeys.includes(q));
@@ -337,7 +490,7 @@ export function computeCost(state: AppState): CostBreakdown {
       woQuarters.length > 0
         ? woQuarters
         : sortedMonths.length > 0
-          ? [quarterKeyOf(sortedMonths[0])]
+          ? [quarterKeyOf(sortedMonths[0]!)]
           : quarterKeys.slice(0, 1);
     const share = 1 / (targets.length || 1);
     return targets.map((q) => [q, share]);
@@ -352,7 +505,7 @@ export function computeCost(state: AppState): CostBreakdown {
       sowCreditByCode.set(creditWo, (sowCreditByCode.get(creditWo) ?? 0) + est);
       // Attribute to the WO's billing quarters (by value share); if it isn't
       // billing anywhere yet, fall back to the descoped project's own spread.
-      const byQ = sowByQuarter.get(creditWo);
+      const byQ = acc.sowByQuarter.get(creditWo);
       const billing = byQ ? [...byQ].filter(([, v]) => v > 0) : [];
       const billingTotal = billing.reduce((a, [, v]) => a + v, 0);
       if (billingTotal > 0) {
@@ -374,31 +527,56 @@ export function computeCost(state: AppState): CostBreakdown {
     if (credit !== 0) qc.contractedValue -= credit;
   }
 
-  // Per-WO effective value, now net of any credit; the contracted total sums it.
+  return { descopedEstimateByQuarter, descopedEstimateTotal, sowCreditByCode };
+}
+
+/** PHASE 5 — per-WO effective value, net of credits; the contracted total sums it. */
+function rollUpSows(
+  pass: Pass,
+  acc: Accumulators,
+  sowCreditByCode: Map<string, number>,
+): { sowEffective: SowEffective[]; contractedValue: number } {
   const sowEffective: SowEffective[] = [];
   let contractedValue = 0;
-  for (const sow of state.sows) {
-    const computed = sowComputed.get(sow.code) ?? 0;
+  for (const sow of pass.state.sows) {
+    const computed = acc.sowComputed.get(sow.code) ?? 0;
     const override = sow.overrideValue ?? null;
     const credit = sowCreditByCode.get(sow.code) ?? 0;
     const effective = (override ?? computed) - credit;
     sowEffective.push({ code: sow.code, computed, override, credit, effective });
     contractedValue += effective;
   }
+  return { sowEffective, contractedValue };
+}
+
+function computeCostUncached(state: AppState): CostBreakdown {
+  const pass = indexPass(state);
+  const acc = emptyAccumulators(pass);
+
+  classifyCells(pass, acc);
+  const projectTierByQuarter = assignTiers(pass, acc);
+  const { quarters, baselineValue, flexValue } = priceAutoCells(pass, acc, projectTierByQuarter);
+
+  let pipelineValue = 0;
+  for (const v of acc.pipelineByQuarter.values()) pipelineValue += v;
+
+  const { descopedEstimateByQuarter, descopedEstimateTotal, sowCreditByCode } =
+    applyDescopedEstimates(pass, acc, quarters);
+  const { sowEffective, contractedValue } = rollUpSows(pass, acc, sowCreditByCode);
 
   return {
     quarters,
     contractedValue,
     pipelineValue,
     totalContractValue: contractedValue,
-    projectCost,
-    projectMD,
-    projectCostByQuarter,
+    projectCost: acc.projectCost,
+    projectMD: acc.projectMD,
+    projectCostByQuarter: acc.projectCostByQuarter,
     projectTierByQuarter,
-    sowComputed,
-    sowByQuarter,
+    sowComputed: acc.sowComputed,
+    sowByQuarter: acc.sowByQuarter,
     sowEffective,
-    pipelineByQuarter,
+    pipelineByQuarter: acc.pipelineByQuarter,
     descopedEstimateByQuarter,
     descopedEstimateTotal,
     baselineValue,

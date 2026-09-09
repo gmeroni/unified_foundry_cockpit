@@ -6,23 +6,27 @@
 // that month's estimates for this project.
 
 import { useMemo } from 'react';
-import type { Project } from '../../domain/types';
-import { monthLabel, orderedQuarters, quarterKeyOf } from '../../engine/index';
-import { useStore } from '../../state/store';
-import { Button } from '../../components/ui';
+import type { Project } from '@/domain/types';
+import { monthLabel, orderedQuarters, quarterKeyOf } from '@/engine';
+import { useStore } from '@/state/store';
+import { Button } from '@/components/ui';
+import { CloseIcon } from '@/components/ui';
+import './ProjectHorizonBar.css';
+import { projectMonths } from '@/derive/project';
 
 export interface ProjectHorizonBarProps {
   project: Project;
 }
 
 export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
-  const addMonth = useStore((s) => s.addProjectEstimateMonth);
-  const addQuarter = useStore((s) => s.addProjectEstimateQuarter);
-  const addMonthBefore = useStore((s) => s.addProjectEstimateMonthBefore);
-  const addQuarterBefore = useStore((s) => s.addProjectEstimateQuarterBefore);
+  const extend = useStore((s) => s.extendProjectHorizon);
   const removeMonth = useStore((s) => s.removeProjectEstimateMonth);
+  const addMonth = (id: string) => extend(id, { edge: 'end', months: 1 });
+  const addQuarter = (id: string) => extend(id, { edge: 'end', months: 3 });
+  const addMonthBefore = (id: string) => extend(id, { edge: 'start', months: 1 });
+  const addQuarterBefore = (id: string) => extend(id, { edge: 'start', months: 3 });
 
-  const sortedMonths = useMemo(() => [...project.estimateMonths].sort(), [project.estimateMonths]);
+  const sortedMonths = useMemo(() => projectMonths(project), [project]);
   const canRemove = sortedMonths.length > 1;
 
   const quarterGroups = useMemo(
@@ -35,7 +39,11 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
   );
 
   return (
-    <div className="horizon horizon--project" role="group" aria-label={`${project.name} estimate horizon`}>
+    <div
+      className="horizon horizon--project"
+      role="group"
+      aria-label={`${project.name} estimate horizon`}
+    >
       <span className="horizon__label">Horizon</span>
 
       <div className="horizon__actions horizon__actions--before">
@@ -73,14 +81,7 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
                       title={`Remove ${monthLabel(month)}`}
                       onClick={() => removeMonth(project.id, month)}
                     >
-                      <svg width="9" height="9" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                        <path
-                          d="M4 4l8 8M12 4l-8 8"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                        />
-                      </svg>
+                      <CloseIcon size={9} />
                     </button>
                   )}
                 </span>

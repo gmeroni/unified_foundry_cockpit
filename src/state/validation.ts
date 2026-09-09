@@ -2,8 +2,9 @@
 // problems are accumulated as human-readable strings. This is the gate that
 // migrated / imported data must pass before it is accepted into the store.
 
-import type { FundingSource } from '../domain/types';
-import { FUNDING_SOURCES } from '../domain/period';
+import type { FundingSource } from '@/domain/types';
+import { FUNDING_SOURCES } from '@/domain/period';
+import { APP_STATE_COLLECTIONS, RATE_NUMERIC_KEYS } from '@/domain/generated';
 
 export function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -19,25 +20,62 @@ export function validateMoney(n: unknown): boolean {
   return typeof n === 'number' && Number.isFinite(n) && n >= 0;
 }
 
-const ARRAY_KEYS = [
-  'skillProfiles',
-  'resources',
-  'allocations',
-  'projects',
-  'estimateRows',
-  'estimates',
-  'sows',
-  'businessDayOverrides',
-] as const;
+// Both lists are GENERATED from db/schema.sql (scripts/gen-types.mjs). They used
+// to be hand-maintained here — and a third copy of the rate fields lived in
+// RateConfigPanel — so a new collection could reach the engine unvalidated.
 
-const RATE_NUMERIC_KEYS = [
-  'baselineThresholdMD',
-  'baselineRate',
-  'flexSimpleRate',
-  'flexPremiumRate',
-  'newFlexSimpleRate',
-  'newFlexPremiumRate',
-] as const;
+/**
+ * Per-element checks for the collections. Anything not listed is checked only
+ * for being an array; the two SPARSE cell collections are here because they are
+ * the ones that used to slip through: `{"rowId": null, "fte": "abc"}` passed
+ * validation and put NaN through every total downstream.
+ */
+const ELEMENT_CHECKS: Partial<
+  Record<
+    (typeof APP_STATE_COLLECTIONS)[number],
+    (v: Record<string, unknown>, i: number, push: (m: string) => void) => void
+  >
+> = {
+  allocations: (a, i, push) => {
+    if (typeof a.resourceId !== 'string') push(`allocations[${i}].resourceId must be a string`);
+    if (typeof a.weekKey !== 'string') push(`allocations[${i}].weekKey must be a string`);
+    if (!validateFte(a.fte)) push(`allocations[${i}].fte must be a finite number >= 0`);
+  },
+  estimates: (e, i, push) => {
+    if (typeof e.rowId !== 'string') push(`estimates[${i}].rowId must be a string`);
+    if (typeof e.monthKey !== 'string') push(`estimates[${i}].monthKey must be a string`);
+    if (!validateFte(e.fte)) push(`estimates[${i}].fte must be a finite number >= 0`);
+  },
+  skillProfiles: (s, i, push) => {
+    if (typeof s.id !== 'string') push(`skillProfiles[${i}].id must be a string`);
+    if (typeof s.name !== 'string') push(`skillProfiles[${i}].name must be a string`);
+    if (typeof s.premiumFlex !== 'boolean')
+      push(`skillProfiles[${i}].premiumFlex must be a boolean`);
+  },
+  resources: (r, i, push) => {
+    if (typeof r.id !== 'string') push(`resources[${i}].id must be a string`);
+    if (typeof r.name !== 'string') push(`resources[${i}].name must be a string`);
+    if (typeof r.skillProfileId !== 'string')
+      push(`resources[${i}].skillProfileId must be a string`);
+  },
+  sows: (s, i, push) => {
+    if (typeof s.code !== 'string') push(`sows[${i}].code must be a string`);
+    if (
+      s.overrideValue !== undefined &&
+      s.overrideValue !== null &&
+      !validateMoney(s.overrideValue)
+    ) {
+      push(`sows[${i}].overrideValue must be null or a finite number >= 0`);
+    }
+  },
+  businessDayOverrides: (b, i, push) => {
+    if (typeof b.monthKey !== 'string')
+      push(`businessDayOverrides[${i}].monthKey must be a string`);
+    if (!validateFte(b.businessDays)) {
+      push(`businessDayOverrides[${i}].businessDays must be a finite number >= 0`);
+    }
+  },
+};
 
 export function validateAppState(raw: unknown): { ok: boolean; errors: string[] } {
   const errors: string[] = [];
@@ -68,10 +106,21 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
     errors.push('estimateMonths must be a non-empty string array');
   }
 
-  for (const key of ARRAY_KEYS) {
-    if (!Array.isArray(raw[key])) {
+  for (const key of APP_STATE_COLLECTIONS) {
+    const value = raw[key];
+    if (!Array.isArray(value)) {
       errors.push(`${key} must be an array`);
+      continue;
     }
+    const check = ELEMENT_CHECKS[key];
+    if (!check) continue;
+    value.forEach((item: unknown, i: number) => {
+      if (!isRecord(item)) {
+        errors.push(`${key}[${i}] must be an object`);
+        return;
+      }
+      check(item, i, (m) => errors.push(m));
+    });
   }
 
   const rate = raw.rateConfig;
@@ -100,7 +149,10 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
       if (typeof p.description !== 'string') {
         errors.push(`projects[${i}].description must be a string`);
       }
-      if (!isRecord(p.woByQuarter) || !Object.values(p.woByQuarter).every((v) => typeof v === 'string')) {
+      if (
+        !isRecord(p.woByQuarter) ||
+        !Object.values(p.woByQuarter).every((v) => typeof v === 'string')
+      ) {
         errors.push(`projects[${i}].woByQuarter must be an object of string -> string`);
       }
       if (!FUNDING_SOURCES.includes(p.fundingSource as FundingSource)) {

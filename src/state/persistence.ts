@@ -1,33 +1,72 @@
 // Persistence + import/export.
 //
 // Two backends:
-//   1. FILE-BACKED (preferred) — when the dev/preview server exposes /api/state
-//      (see vite-plugin-state.ts), the AppState is stored as a JSON file in the
-//      project folder (data/cockpit-state.json). This is the ROBUST, shared
-//      source of truth: every browser on the dev server reads/writes the same
-//      file, and it survives clearing browser storage.
+//   1. DATABASE-BACKED (preferred) — when the dev/preview server exposes
+//      /api/state (see vite-plugin-state.ts), the AppState lives in SQLite at
+//      data/cockpit.db. This is the shared source of truth: every browser on the
+//      dev server reads and writes the same store, and it survives clearing
+//      browser storage. See data/README.md.
 //   2. localStorage — offline cache + the fallback for the production static
 //      build (which has no server). Always written too, so a backup exists.
 //
 // bootstrapPersistence() decides at startup which backend is live; initAutosave
-// then mirrors every change to localStorage and (when live) to the file.
+// then mirrors every change to localStorage and (when live) to the database.
 //
-// Everything entering the app funnels through parseAndMigrate (parse -> migrate
-// -> validate) so it is never trusted blindly.
+// CONCURRENCY. Every snapshot carries the store's `revision`. A PUT sends the
+// revision it was built on as `If-Match`; the server compares it inside the write
+// transaction and answers 409 rather than overwriting a newer snapshot. Tabs also
+// tell each other about their writes over a BroadcastChannel, and every tab
+// revalidates when it regains focus — so the usual case is that a tab has already
+// adopted the other's edit and the 409 never fires. Before this, two open tabs
+// silently destroyed each other's work.
+//
+// Everything entering the app funnels through parseAndMigrate (parse -> migrate,
+// which validates) so it is never trusted blindly.
 
-import type { AppState } from '../domain/types';
+import type { AppState } from '@/domain/types';
 import { migrate } from './migrations';
-import { validateAppState } from './validation';
 import { useStore } from './store';
 
 export const LS_KEY = 'ufrm:autosave';
 const STATE_URL = '/api/state';
+const REVISION_HEADER = 'X-State-Revision';
+const CHANNEL_NAME = 'ufrm:state';
 const FETCH_TIMEOUT_MS = 4000;
 
-/** Whether the file-backed server API is live (decided by bootstrapPersistence). */
+/** Whether the database-backed server API is live (decided by bootstrapPersistence). */
 let serverBacked = false;
 export function isServerBacked(): boolean {
   return serverBacked;
+}
+
+/** The store revision this tab's snapshot is built on. Sent as `If-Match`. */
+let revision = 0;
+export function currentRevision(): number {
+  return revision;
+}
+
+// --- Status events -----------------------------------------------------------
+//
+// persistence.ts is not a React component, so it cannot raise a toast itself.
+// It emits instead, and <PersistenceStatus /> (mounted inside ToastProvider)
+// turns the events into toasts. Writes used to fail in complete silence while
+// the UI kept claiming the data was saved.
+
+export type PersistenceEvent =
+  | { kind: 'save-failed'; message: string }
+  | { kind: 'save-recovered' }
+  | { kind: 'adopted-remote'; reason: 'conflict' | 'remote-change' };
+
+type Listener = (event: PersistenceEvent) => void;
+const listeners = new Set<Listener>();
+
+export function onPersistenceEvent(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function emit(event: PersistenceEvent): void {
+  for (const listener of listeners) listener(event);
 }
 
 export interface ParseResult {
@@ -36,7 +75,12 @@ export interface ParseResult {
   errors?: string[];
 }
 
-/** JSON.parse (guarded) -> migrate -> validate. Never throws. */
+/**
+ * JSON.parse (guarded) -> migrate. Never throws.
+ *
+ * `migrate` runs validateAppState on its result, so this does not validate a
+ * second time — it used to, on every load.
+ */
 export function parseAndMigrate(text: string): ParseResult {
   let parsed: unknown;
   try {
@@ -48,11 +92,6 @@ export function parseAndMigrate(text: string): ParseResult {
   const migrated = migrate(parsed);
   if (!migrated.ok || !migrated.data) {
     return { ok: false, errors: migrated.errors ?? ['migration failed'] };
-  }
-
-  const { ok, errors } = validateAppState(migrated.data);
-  if (!ok) {
-    return { ok: false, errors };
   }
   return { ok: true, data: migrated.data };
 }
@@ -70,12 +109,18 @@ export function loadFromLocalStorage(): AppState | null {
   }
 }
 
-// --- File-backed server API (dev/preview) ----------------------------------
+// --- Database-backed server API (dev/preview) --------------------------------
 
 type ServerFetch =
-  | { status: 'data'; data: AppState }
-  | { status: 'empty' }
+  | { status: 'data'; data: AppState; revision: number }
+  | { status: 'empty'; revision: number }
   | { status: 'unavailable' };
+
+function headerRevision(res: Response): number {
+  const raw = res.headers.get(REVISION_HEADER);
+  const n = raw === null ? Number.NaN : Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : 0;
+}
 
 /** GET /api/state. Distinguishes: has data, reachable-but-empty, or no API
  * (static build / server down / non-JSON response). Times out defensively. */
@@ -87,13 +132,15 @@ async function fetchServerState(): Promise<ServerFetch> {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
-    if (res.status === 204) return { status: 'empty' };
+    if (res.status === 204) return { status: 'empty', revision: headerRevision(res) };
     if (!res.ok) return { status: 'unavailable' };
     if (!(res.headers.get('content-type') ?? '').includes('application/json')) {
       return { status: 'unavailable' }; // static host served index.html, not our API
     }
     const parsed = parseAndMigrate(await res.text());
-    return parsed.ok && parsed.data ? { status: 'data', data: parsed.data } : { status: 'unavailable' };
+    return parsed.ok && parsed.data
+      ? { status: 'data', data: parsed.data, revision: headerRevision(res) }
+      : { status: 'unavailable' };
   } catch {
     return { status: 'unavailable' };
   } finally {
@@ -101,65 +148,213 @@ async function fetchServerState(): Promise<ServerFetch> {
   }
 }
 
-/** PUT the AppState to the file-backed API. Returns true on success. */
-export async function saveToServer(data: AppState): Promise<boolean> {
+/** The store's current revision, without transferring the snapshot. -1 if unknown. */
+async function fetchServerRevision(): Promise<number> {
+  try {
+    const res = await fetch(STATE_URL, { method: 'HEAD' });
+    return res.ok || res.status === 204 ? headerRevision(res) : -1;
+  } catch {
+    return -1;
+  }
+}
+
+/** True while a remote snapshot is being applied, so autosave does not echo it back. */
+let applyingRemote = false;
+
+/** Pull the server's snapshot into the store without triggering a write back. */
+async function adoptServerState(reason: 'conflict' | 'remote-change'): Promise<boolean> {
+  const result = await fetchServerState();
+  if (result.status !== 'data') return false;
+  revision = result.revision;
+  applyingRemote = true;
+  try {
+    useStore.getState().replaceAll(result.data);
+  } finally {
+    applyingRemote = false;
+  }
+  emit({ kind: 'adopted-remote', reason });
+  return true;
+}
+
+export type SaveOutcome = 'saved' | 'conflict' | 'failed';
+
+/**
+ * PUT the AppState to the database-backed API.
+ *
+ * Pass `serialized` when the caller has already stringified the same snapshot
+ * (the autosave writes localStorage first) — the state is ~124 KB and
+ * serializing it twice per save is pure waste.
+ */
+export async function saveToServer(data: AppState, serialized?: string): Promise<SaveOutcome> {
   try {
     const res = await fetch(STATE_URL, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
+      headers: { 'Content-Type': 'application/json', 'If-Match': String(revision) },
+      body: serialized ?? JSON.stringify(data),
     });
-    return res.ok;
-  } catch {
-    return false;
+
+    if (res.status === 409) {
+      // Someone else committed first. Take their snapshot rather than
+      // overwriting it; this tab's pending edit is reported, not swallowed.
+      await adoptServerState('conflict');
+      return 'conflict';
+    }
+    if (!res.ok) {
+      emit({ kind: 'save-failed', message: `server responded ${res.status}` });
+      return 'failed';
+    }
+
+    const body = (await res.json()) as { revision?: number };
+    if (typeof body.revision === 'number') revision = body.revision;
+    channel?.postMessage({ revision });
+    return 'saved';
+  } catch (e) {
+    emit({ kind: 'save-failed', message: e instanceof Error ? e.message : String(e) });
+    return 'failed';
   }
 }
 
 /**
  * Decide the live backend and align the store with it. Call once at startup,
  * BEFORE initAutosave:
- *   - file has data  -> load it into the store (the file wins over localStorage).
- *   - file is empty  -> seed it from the current store (localStorage or seed).
- *   - no API         -> stay in localStorage mode.
+ *   - store has data  -> load it (the database wins over localStorage).
+ *   - store is empty  -> seed it from the current store (localStorage or seed).
+ *   - no API          -> stay in localStorage mode.
  */
 export async function bootstrapPersistence(): Promise<void> {
   const result = await fetchServerState();
   if (result.status === 'data') {
     serverBacked = true;
+    revision = result.revision;
     useStore.getState().replaceAll(result.data);
   } else if (result.status === 'empty') {
     serverBacked = true;
-    await saveToServer(useStore.getState().data); // create the file from current data
+    revision = result.revision;
+    await saveToServer(useStore.getState().data); // create the snapshot from current data
   } else {
     serverBacked = false;
   }
+}
+
+// --- Cross-tab / cross-browser sync ------------------------------------------
+
+let channel: BroadcastChannel | null = null;
+let teardownSync: (() => void) | null = null;
+
+/**
+ * Keep this tab current with writes made elsewhere:
+ *   * same-origin tabs announce each committed revision on a BroadcastChannel,
+ *     so the other tab adopts it within milliseconds and its NEXT edit is built
+ *     on top rather than on a stale base;
+ *   * a separate browser has no channel, so every tab also revalidates when it
+ *     regains focus.
+ * The 409 in saveToServer is the backstop for a genuine simultaneous write.
+ */
+function startSync(): void {
+  if (teardownSync) return;
+
+  const pullIfBehind = () => {
+    void (async () => {
+      const remote = await fetchServerRevision();
+      if (remote > revision) await adoptServerState('remote-change');
+    })();
+  };
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    channel = new BroadcastChannel(CHANNEL_NAME);
+    channel.onmessage = (event: MessageEvent<{ revision?: number }>) => {
+      if (typeof event.data?.revision === 'number' && event.data.revision > revision) {
+        void adoptServerState('remote-change');
+      }
+    };
+  }
+
+  const onFocus = () => pullIfBehind();
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') pullIfBehind();
+  };
+  window.addEventListener('focus', onFocus);
+  document.addEventListener('visibilitychange', onVisibility);
+
+  teardownSync = () => {
+    window.removeEventListener('focus', onFocus);
+    document.removeEventListener('visibilitychange', onVisibility);
+    channel?.close();
+    channel = null;
+    teardownSync = null;
+  };
 }
 
 // --- Autosave ----------------------------------------------------------------
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let unsubscribe: (() => void) | null = null;
+let saveInFlight: Promise<void> | null = null;
+let saveFailing = false;
+
+/**
+ * Run server saves one at a time. Without this, debounced PUTs could overlap and
+ * land out of order — and each one carries a revision, so a late arrival would
+ * now 409 rather than quietly winning.
+ */
+function queueSave(data: AppState, serialized: string): void {
+  const run = async () => {
+    const outcome = await saveToServer(data, serialized);
+    if (outcome === 'failed') {
+      saveFailing = true;
+    } else if (saveFailing) {
+      saveFailing = false;
+      emit({ kind: 'save-recovered' });
+    }
+  };
+  saveInFlight = (saveInFlight ?? Promise.resolve()).then(run, run).finally(() => {
+    saveInFlight = null;
+  });
+}
 
 /**
  * Subscribe to the store and persist `data`, debounced. Always writes the
- * localStorage cache; also PUTs to the file-backed API when it is live.
- * Idempotent: repeated calls return the existing unsubscribe fn.
+ * localStorage cache; also PUTs to the database-backed API when it is live.
+ * Idempotent: repeated calls return the existing teardown fn.
  */
 export function initAutosave(delayMs = 500): () => void {
   if (unsubscribe) return unsubscribe;
+  if (serverBacked) startSync();
 
-  unsubscribe = useStore.subscribe((state) => {
+  const stop = useStore.subscribe((state) => {
+    // Captured per notification: a snapshot we just pulled from the server must
+    // not be echoed straight back to it.
+    const fromRemote = applyingRemote;
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      // Serialize ONCE and share the string with both backends.
+      let text: string;
       try {
-        localStorage.setItem(LS_KEY, JSON.stringify(state.data));
+        text = JSON.stringify(state.data);
+      } catch {
+        return; // unserializable snapshot — neither backend can take it
+      }
+      try {
+        localStorage.setItem(LS_KEY, text);
       } catch {
         // Ignore write failures (quota exceeded, storage unavailable).
       }
-      if (serverBacked) void saveToServer(state.data);
+      if (serverBacked && !fromRemote) queueSave(state.data, text);
     }, delayMs);
   });
 
+  // Full teardown: drop the pending write, the store subscription and the
+  // cross-tab listeners, then clear the latch so autosave can be re-armed.
+  unsubscribe = () => {
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    stop();
+    teardownSync?.();
+    unsubscribe = null;
+  };
   return unsubscribe;
 }
 

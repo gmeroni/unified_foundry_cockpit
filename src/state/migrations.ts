@@ -2,12 +2,15 @@
 // the current schema version, backfilling `meta` when absent, then hands the
 // result to validateAppState. Unknown / future versions are rejected, never guessed.
 
-import type { AppState } from '../domain/types';
-import { APP_NAME } from '../domain/period';
-import { orderedQuarters } from '../engine/index';
+import type { AppState } from '@/domain/types';
+import { APP_NAME } from '@/domain/period';
+import { orderedQuarters } from '@/engine';
 import { isRecord, validateAppState } from './validation';
 
-export const CURRENT_SCHEMA_VERSION = 9;
+// Defined in domain/ so the Node-side store can read it without pulling in the
+// browser migration chain. Re-exported here because every caller imports it here.
+export { CURRENT_SCHEMA_VERSION } from '@/domain/schemaVersion';
+import { CURRENT_SCHEMA_VERSION } from '@/domain/schemaVersion';
 
 export interface MigrateResult {
   ok: boolean;
@@ -239,18 +242,29 @@ function migrateV8toV9(s: RawState): RawState {
 }
 
 /**
- * Ordered, idempotent migration chain. Each step upgrades a state object toward
- * the current schema version and is safe to re-run on already-current data.
+ * The ordered migration chain, each step tagged with the version it produces.
+ *
+ * Every step is also individually idempotent, and until now the chain relied on
+ * that alone: all eight ran on every payload, so a current v9 file was upgraded
+ * eight times and only survived because each step happened to be defensive. The
+ * `to` gate below makes that a property of the runner rather than a lucky
+ * property of all eight steps — and one that stays true as steps are added.
  */
-const MIGRATIONS: ReadonlyArray<(s: RawState) => RawState> = [
-  migrateV1toV2,
-  migrateV2toV3,
-  migrateV3toV4,
-  migrateV4toV5,
-  migrateV5toV6,
-  migrateV6toV7,
-  migrateV7toV8,
-  migrateV8toV9,
+interface MigrationStep {
+  /** The schema version this step produces. */
+  to: number;
+  apply: (s: RawState) => RawState;
+}
+
+const MIGRATIONS: ReadonlyArray<MigrationStep> = [
+  { to: 2, apply: migrateV1toV2 },
+  { to: 3, apply: migrateV2toV3 },
+  { to: 4, apply: migrateV3toV4 },
+  { to: 5, apply: migrateV4toV5 },
+  { to: 6, apply: migrateV5toV6 },
+  { to: 7, apply: migrateV6toV7 },
+  { to: 8, apply: migrateV7toV8 },
+  { to: 9, apply: migrateV8toV9 },
 ];
 
 export function migrate(raw: unknown): MigrateResult {
@@ -278,9 +292,10 @@ export function migrate(raw: unknown): MigrateResult {
     working.meta = { appName: APP_NAME, createdAt: now, updatedAt: now };
   }
 
-  // Run the (currently empty) ordered migration chain.
+  // Run only the steps that actually move this payload forward.
   for (const step of MIGRATIONS) {
-    working = step(working);
+    if (version >= step.to) continue;
+    working = step.apply(working);
   }
   working.schemaVersion = CURRENT_SCHEMA_VERSION;
 

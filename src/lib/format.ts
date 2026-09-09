@@ -10,16 +10,31 @@ export function formatFte(n: number): string {
   return n.toFixed(2).replace(/\.?0+$/, '') || '0';
 }
 
+// Intl formatters are ~100x more expensive to CONSTRUCT than to use, and these
+// run on every cell of every grid. Build one per currency, lazily (so the first
+// call still resolves the ambient locale/timezone the way a fresh construction
+// would), then reuse it. An unsupported currency code still throws from the
+// constructor, exactly as before — nothing is cached until construction wins.
+const moneyFormatters = new Map<string, Intl.NumberFormat>();
+
+function moneyFormatter(currency: string): Intl.NumberFormat {
+  const cached = moneyFormatters.get(currency);
+  if (cached) return cached;
+  const formatter = new Intl.NumberFormat('en-IE', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 0,
+  });
+  moneyFormatters.set(currency, formatter);
+  return formatter;
+}
+
 /**
  * Formats a monetary amount using Intl, whole-currency-unit precision.
  * Example: formatMoney(381700) -> '€381,700'.
  */
 export function formatMoney(n: number, currency = 'EUR'): string {
-  return new Intl.NumberFormat('en-IE', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(n);
+  return moneyFormatter(currency).format(n);
 }
 
 /**
@@ -53,20 +68,61 @@ export function formatMD(n: number): string {
 export function formatDate(iso: string): string {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return '—';
-  return new Intl.DateTimeFormat('en-GB', {
+  return dateFormatter().format(new Date(t));
+}
+
+// Same hoisting as formatMoney: one lazily-built instance, reused. Lazy rather
+// than module-scope so the LOCAL timezone is still resolved at first format —
+// formatDate renders in local time and the pinned cases depend on it.
+let dateFormatterInstance: Intl.DateTimeFormat | null = null;
+
+function dateFormatter(): Intl.DateTimeFormat {
+  dateFormatterInstance ??= new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).format(new Date(t));
+  });
+  return dateFormatterInstance;
 }
 
 /**
- * Formats a ratio (0..1 or already a percent value depending on caller
- * convention) as a percentage string with no decimals, e.g. 0.873 -> '87%'.
- * If the input already looks like a percent (magnitude > 1), it is treated
- * as already-scaled and only rounded, e.g. 87.3 -> '87%'.
+ * Formats a RATIO (0..1) as a percentage, to at most one decimal with a trailing
+ * zero trimmed: 0.873 -> '87.3%', 0.5 -> '50%'.
+ *
+ * The `formatPct` this replaces GUESSED its unit — `Math.abs(n) <= 1` meant a
+ * ratio, anything larger meant an already-scaled percent — so 1.5 read as '2%'
+ * rather than '150%'. Meanwhile Demand carried its own 0-100 helper at one
+ * decimal, so the same funding split rendered '33.3%' there and '33%' in
+ * Contract. One rule now, and the unit is the caller's to state.
  */
-export function formatPct(n: number): string {
-  const pct = Math.abs(n) <= 1 ? n * 100 : n;
-  return `${Math.round(pct)}%`;
+export function formatPercent(ratio: number): string {
+  return `${Number((ratio * 100).toFixed(1))}%`;
+}
+
+/** The same rule for a value already expressed as 0..100. */
+export function formatPercentOf100(pct: number): string {
+  return formatPercent(pct / 100);
+}
+
+// --- Signed variants ---------------------------------------------------------
+//
+// Seven near-identical copies of these lived across Cockpit and Demand, plus
+// four inline `n >= 0 ? '+' : ''` sites. They agreed on the negative (whatever
+// the base formatter emits — an ASCII hyphen) but not on the boundary: the FTE
+// copies used `n > 0` so a zero gap rendered bare, the money copies used
+// `n >= 0` so a zero variance rendered '+€0'. Both behaviours are preserved
+// below, deliberately, because they are the right call in each context: a
+// balanced gap is not "+0", but a variance of zero is on the positive side of
+// the ledger.
+
+/** Signed FTE. Zero renders bare — a balanced gap is not a surplus. */
+export function formatSignedFte(n: number): string {
+  const formatted = formatFte(n);
+  return n > 0 ? `+${formatted}` : formatted;
+}
+
+/** Signed money. Zero renders as '+', sitting on the positive side of the ledger. */
+export function formatSignedMoney(n: number, currency = 'EUR'): string {
+  const formatted = formatMoney(n, currency);
+  return n >= 0 ? `+${formatted}` : formatted;
 }

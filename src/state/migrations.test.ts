@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { APP_NAME } from '../domain/period';
-import { migrate } from './migrations';
+import { APP_NAME } from '@/domain/period';
+import type { AppState } from '@/domain/types';
+import { CURRENT_SCHEMA_VERSION, migrate } from './migrations';
 import { seedState } from './seed';
 
 /** A plain-object clone of a valid seed (as if freshly JSON-parsed). */
 const rawSeed = (): Record<string, unknown> =>
   JSON.parse(JSON.stringify(seedState())) as Record<string, unknown>;
+
+/**
+ * A genuine CURRENT-version payload: the seed run through `migrate` once, then
+ * JSON round-tripped so it is indistinguishable from a v9 file on disk.
+ * (`seedState()` itself still declares schemaVersion 4.)
+ */
+const rawCurrent = (): Record<string, unknown> => {
+  const result = migrate(rawSeed());
+  if (!result.ok || !result.data) throw new Error(`seed did not migrate: ${result.errors?.join()}`);
+  return JSON.parse(JSON.stringify(result.data)) as Record<string, unknown>;
+};
 
 describe('migrate', () => {
   it('backfills meta when it is absent', () => {
@@ -203,5 +215,141 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// IDEMPOTENCY AT THE CURRENT VERSION.
+//
+// `migrate` has NO version gate: the loop over MIGRATIONS runs all 8 steps on
+// every payload, whatever its schemaVersion. That only works because each step
+// independently no-ops on data that already carries its target fields — and
+// nothing asserted it. These tests are the precondition for gating the chain in
+// a later slice: gate it, and these must still pass unchanged.
+// ---------------------------------------------------------------------------
+
+/** A maximal v9 payload: every optional field POPULATED, not left at its default. */
+function maximalCurrent(): Record<string, unknown> {
+  const raw = rawCurrent();
+  const projects = raw.projects as Array<Record<string, unknown>>;
+  // Synthetic values only — no client data.
+  projects[0].fundingSplit = { secondarySource: 'D&A', secondaryPct: 35 };
+  projects[0].clientEstimate = 250_000;
+  projects[0].description = 'a description that must survive the chain';
+  projects[1].descoped = true;
+  projects[1].clientEstimate = 40_000;
+  projects[1].creditWo = 'WO06';
+  projects[2].createdAt = '2026-09-15T08:30:00.000Z'; // post rate-cutoff
+  projects[2].woByQuarter = { 'Q3.26': 'WO05', 'Q4.26': 'WO06' };
+  projects[2].estimateMonths = ['2026-07', '2026-08', '2026-09', '2026-10'];
+  (raw.estimateMonths as string[]).push('2026-10');
+  (raw.sows as Array<Record<string, unknown>>)[0].overrideValue = 512_000;
+  (raw.sows as Array<Record<string, unknown>>)[0].label = 'Work Order 5';
+  (raw.estimateRows as Array<Record<string, unknown>>)[0].rateOverride = 950;
+  return raw;
+}
+
+describe('migrate — idempotency on a CURRENT-version (v9) payload', () => {
+  it('a v9 payload round-trips deep-equal, meta included', () => {
+    const before = rawCurrent();
+    const snapshot = structuredClone(before);
+
+    const result = migrate(before);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(result.data).toEqual(snapshot);
+    // `migrate` does not stamp meta at all when meta is already present — the
+    // store owns updatedAt. Pinned explicitly because it is easy to "helpfully"
+    // add a timestamp during a refactor and silently dirty every import.
+    expect(result.data!.meta).toEqual(snapshot.meta as AppState['meta']);
+  });
+
+  it('never mutates the input object', () => {
+    const before = rawCurrent();
+    const snapshot = structuredClone(before);
+
+    migrate(before);
+
+    expect(before).toEqual(snapshot);
+  });
+
+  it('a MAXIMAL v9 payload round-trips deep-equal (no step clobbers a set value)', () => {
+    // The seed leaves every optional field at its default, so the seed alone
+    // cannot prove the steps are non-destructive. This payload populates
+    // fundingSplit, clientEstimate, creditWo, descoped, a multi-quarter
+    // woByQuarter, a widened per-project horizon, a post-cutoff createdAt, a WO
+    // override + label, and a row rateOverride.
+    const before = maximalCurrent();
+    const snapshot = structuredClone(before);
+
+    const result = migrate(before);
+
+    expect(result.ok).toBe(true);
+    expect(result.data).toEqual(snapshot);
+  });
+
+  it('migrating twice equals migrating once (true idempotence)', () => {
+    const once = migrate(maximalCurrent());
+    expect(once.ok).toBe(true);
+    const twice = migrate(JSON.parse(JSON.stringify(once.data)) as Record<string, unknown>);
+    expect(twice.ok).toBe(true);
+    expect(twice.data).toEqual(once.data);
+  });
+
+  it('a stray LEGACY field on a v9 payload is never acted on', () => {
+    // The hazard the version gate removes: if v1->v2 re-derived `pricing` and
+    // v3->v4 then re-derived `descoped`/`woByQuarter` from it, a v9 file
+    // carrying junk would be silently rewritten. Since slice 3 no step runs at
+    // all for a v9 payload, so the current fields simply stand.
+    //
+    // The legacy keys now pass THROUGH rather than being deleted — the ungated
+    // chain used to strip them as a side effect. They are inert: nothing reads
+    // them, and the SQLite store has no column for them, so they are dropped on
+    // the next save.
+    const before = rawCurrent();
+    const expected = structuredClone(before);
+    const projects = before.projects as Array<Record<string, unknown>>;
+    projects[0].pricing = 'Descoped'; // would mean descoped: true, pre-v4
+    projects[0].status = 'Removed';
+    projects[0].priced = true;
+    projects[1].sowCode = 'WOZZ'; // would mean "contract every quarter to WOZZ"
+
+    const result = migrate(before);
+    const expectedProjects = expected.projects as Array<Record<string, unknown>>;
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.projects[0].descoped).toBe(false); // NOT flipped by 'Descoped'
+    expect(result.data!.projects[1].woByQuarter).toEqual(expectedProjects[1].woByQuarter);
+    // Every field the app actually reads is byte-for-byte what went in.
+    const legacyKeys = new Set(['pricing', 'status', 'priced', 'sowCode']);
+    expect(
+      result.data!.projects.map((p) =>
+        Object.fromEntries(Object.entries(p).filter(([key]) => !legacyKeys.has(key))),
+      ),
+    ).toEqual(expectedProjects);
+  });
+
+  it('runs NO step when the payload is already current', () => {
+    // The gate itself. Before it, all eight steps ran on every payload and a v9
+    // file survived only because each step happened to be defensive.
+    const before = rawCurrent();
+    const result = migrate(structuredClone(before));
+    expect(result.ok).toBe(true);
+    expect(result.data).toEqual(before);
+  });
+
+  it('every intermediate version also lands on the same v9 payload', () => {
+    // A v9 payload relabelled as v1..v9 must migrate to the identical result:
+    // the steps are driven by field presence, never by the declared version.
+    const base = rawCurrent();
+    const expected = migrate(structuredClone(base)).data;
+    for (let version = 1; version <= CURRENT_SCHEMA_VERSION; version++) {
+      const raw = structuredClone(base);
+      raw.schemaVersion = version;
+      const result = migrate(raw);
+      expect(result.ok, `v${version} failed: ${result.errors?.join()}`).toBe(true);
+      expect(result.data, `v${version} diverged`).toEqual(expected);
+    }
   });
 });

@@ -134,9 +134,21 @@ body::before {
   pointer-events: none;
   background-color: var(--c-bg);
   background-image:
-    radial-gradient(760px 520px at 12% -8%, color-mix(in srgb, var(--c-accent) 16%, transparent), transparent 60%),
-    radial-gradient(680px 560px at 108% 12%, color-mix(in srgb, var(--c-surplus) 12%, transparent), transparent 65%),
-    radial-gradient(900px 700px at 50% 118%, color-mix(in srgb, var(--c-accent) 8%, transparent), transparent 70%);
+    radial-gradient(
+      760px 520px at 12% -8%,
+      color-mix(in srgb, var(--c-accent) 16%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      680px 560px at 108% 12%,
+      color-mix(in srgb, var(--c-surplus) 12%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(
+      900px 700px at 50% 118%,
+      color-mix(in srgb, var(--c-accent) 8%, transparent),
+      transparent 70%
+    );
   background-repeat: no-repeat;
 }
 
@@ -222,25 +234,16 @@ html[data-theme='dark'] body::after {
  * one family. Text uses the solid token (AA on the weak tint per the palette
  * contract); border is a low-alpha mix of the same hue.
  */
-.chip--core {
-  color: var(--c-fund-core);
-  background: color-mix(in srgb, var(--c-fund-core) 13%, var(--c-surface));
-  border-color: color-mix(in srgb, var(--c-fund-core) 32%, transparent);
-}
-.chip--growth {
-  color: var(--c-fund-growth);
-  background: color-mix(in srgb, var(--c-fund-growth) 13%, var(--c-surface));
-  border-color: color-mix(in srgb, var(--c-fund-growth) 32%, transparent);
-}
-.chip--value {
-  color: var(--c-fund-value);
-  background: color-mix(in srgb, var(--c-fund-value) 13%, var(--c-surface));
-  border-color: color-mix(in srgb, var(--c-fund-value) 32%, transparent);
-}
+/* The four-way source -> colour mapping lives ONCE, in styles/recipes.css,
+   which sets --fund. This rule consumes it, and lives here rather than there
+   because recipes.css loads first — the .chip base above would otherwise win. */
+.chip--core,
+.chip--growth,
+.chip--value,
 .chip--da {
-  color: var(--c-fund-da);
-  background: color-mix(in srgb, var(--c-fund-da) 13%, var(--c-surface));
-  border-color: color-mix(in srgb, var(--c-fund-da) 32%, transparent);
+  color: var(--fund);
+  background: color-mix(in srgb, var(--fund) 13%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--fund) 32%, transparent);
 }
 .chip--contracted {
   color: var(--c-accent);

@@ -3,9 +3,10 @@
 // the store (updateProject) only on Save, so Cancel/Escape discards edits.
 
 import { useEffect, useRef, useState } from 'react';
-import type { Project } from '../../domain/types';
-import { Button, Modal } from '../../components/ui';
-import { useStore } from '../../state/store';
+import type { Project } from '@/domain/types';
+import { Button, Modal } from '@/components/ui';
+import { useStore } from '@/state/store';
+import './ProjectDescriptionDialog.css';
 
 export interface ProjectDescriptionDialogProps {
   project: Project;
@@ -15,15 +16,19 @@ export interface ProjectDescriptionDialogProps {
 
 const MAX_LEN = 600;
 
-export function ProjectDescriptionDialog({ project, open, onClose }: ProjectDescriptionDialogProps) {
+export function ProjectDescriptionDialog({
+  project,
+  open,
+  onClose,
+}: ProjectDescriptionDialogProps) {
   const updateProject = useStore((s) => s.updateProject);
   const [draft, setDraft] = useState(project.description);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Reseed the draft from the project each time the popup opens, then focus.
+  // The draft starts from the project because the parent mounts this dialog
+  // only while it is open. This effect now does one job: move focus.
   useEffect(() => {
     if (!open) return;
-    setDraft(project.description);
     const id = requestAnimationFrame(() => {
       const el = textareaRef.current;
       if (!el) return;

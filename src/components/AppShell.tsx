@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { GearIcon } from './ui';
 import { QuarterPicker } from './QuarterPicker';
-import { useSelectedQuarter } from '../state/quarter';
+import { useSelectedQuarter } from '@/state/quarter';
 import './AppShell.css';
 
 type Theme = 'light' | 'dark';

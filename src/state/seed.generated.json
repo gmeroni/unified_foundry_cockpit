@@ -1,0 +1,1617 @@
+{
+  "schemaVersion": 9,
+  "period": {
+    "label": "Q3.26",
+    "months": [
+      "2026-07",
+      "2026-08",
+      "2026-09"
+    ]
+  },
+  "estimateMonths": [
+    "2026-07",
+    "2026-08",
+    "2026-09"
+  ],
+  "skillProfiles": [
+    {
+      "id": "sk-01",
+      "name": "Delivery Lead",
+      "premiumFlex": false,
+      "order": 0
+    },
+    {
+      "id": "sk-02",
+      "name": "Program Director",
+      "premiumFlex": false,
+      "order": 1
+    },
+    {
+      "id": "sk-03",
+      "name": "Change Manager",
+      "premiumFlex": true,
+      "order": 2
+    },
+    {
+      "id": "sk-04",
+      "name": "SME",
+      "premiumFlex": true,
+      "order": 3
+    },
+    {
+      "id": "sk-05",
+      "name": "Functional",
+      "premiumFlex": false,
+      "order": 4
+    },
+    {
+      "id": "sk-06",
+      "name": "Data Eng",
+      "premiumFlex": false,
+      "order": 5
+    },
+    {
+      "id": "sk-07",
+      "name": "Data Viz",
+      "premiumFlex": false,
+      "order": 6
+    },
+    {
+      "id": "sk-08",
+      "name": "Web App",
+      "premiumFlex": false,
+      "order": 7
+    },
+    {
+      "id": "sk-09",
+      "name": "Architect",
+      "premiumFlex": true,
+      "order": 8
+    }
+  ],
+  "resources": [
+    {
+      "id": "res-01",
+      "name": "gianmarco.meroni",
+      "area": "Governance",
+      "skillProfileId": "sk-01",
+      "order": 0
+    },
+    {
+      "id": "res-02",
+      "name": "jacopo.beltramo",
+      "area": "Governance",
+      "skillProfileId": "sk-02",
+      "order": 1
+    },
+    {
+      "id": "res-03",
+      "name": "lodovida.di.battista",
+      "area": "Governance",
+      "skillProfileId": "sk-03",
+      "order": 2
+    },
+    {
+      "id": "res-04",
+      "name": "davide.minneci",
+      "area": "Execution",
+      "skillProfileId": "sk-04",
+      "order": 3
+    },
+    {
+      "id": "res-05",
+      "name": "enrica.porcari",
+      "area": "Execution",
+      "skillProfileId": "sk-05",
+      "order": 4
+    },
+    {
+      "id": "res-06",
+      "name": "venkataramana.teegapuram",
+      "area": "Execution",
+      "skillProfileId": "sk-06",
+      "order": 5
+    },
+    {
+      "id": "res-07",
+      "name": "francesco.nasello",
+      "area": "Execution",
+      "skillProfileId": "sk-05",
+      "order": 6
+    },
+    {
+      "id": "res-08",
+      "name": "raghav.b.singh",
+      "area": "Execution",
+      "skillProfileId": "sk-06",
+      "order": 7
+    },
+    {
+      "id": "res-09",
+      "name": "abharna.balakrishnan",
+      "area": "Execution",
+      "skillProfileId": "sk-06",
+      "order": 8
+    },
+    {
+      "id": "res-10",
+      "name": "umberto.di.canito",
+      "area": "Execution",
+      "skillProfileId": "sk-07",
+      "order": 9
+    },
+    {
+      "id": "res-11",
+      "name": "francesco.mariniello",
+      "area": "Execution",
+      "skillProfileId": "sk-07",
+      "order": 10
+    },
+    {
+      "id": "res-12",
+      "name": "abdul",
+      "area": "Execution",
+      "skillProfileId": "sk-08",
+      "order": 11
+    }
+  ],
+  "allocations": [
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-01",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-07-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-02",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-07-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-03",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-07-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-04",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-07-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-05",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-06",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-07-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-07",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-07-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-08",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-07-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-09",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-07-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-10",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-07-W1",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-07-W2",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-07-W3",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-07-W4",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-08-W1",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-08-W2",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-08-W3",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-08-W4",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-09-W1",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-09-W2",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-09-W3",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-11",
+      "weekKey": "2026-09-W4",
+      "fte": 0.5
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-07-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-07-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-07-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-07-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-08-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-08-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-08-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-08-W4",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-09-W1",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-09-W2",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-09-W3",
+      "fte": 1
+    },
+    {
+      "resourceId": "res-12",
+      "weekKey": "2026-09-W4",
+      "fte": 1
+    }
+  ],
+  "projects": [
+    {
+      "id": "prj-01",
+      "name": "RC Roles",
+      "description": "Core Royal Canin governance roles — Program Director, Change Manager and SME steering the Unified Foundry program.",
+      "order": 0,
+      "createdAt": "2026-03-02T09:00:00.000Z",
+      "fundingSource": "EOS Core",
+      "fundingSplit": null,
+      "estimateMonths": [
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "woByQuarter": {
+        "Q3.26": "WO06"
+      },
+      "descoped": false,
+      "clientEstimate": null,
+      "creditWo": null
+    },
+    {
+      "id": "prj-02",
+      "name": "Warehouse Design",
+      "description": "Functional and data design of the warehouse reporting layer, ahead of the build workstream.",
+      "order": 1,
+      "createdAt": "2026-03-08T09:00:00.000Z",
+      "fundingSource": "EOS Core",
+      "fundingSplit": null,
+      "estimateMonths": [
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "woByQuarter": {
+        "Q3.26": "WO06"
+      },
+      "descoped": false,
+      "clientEstimate": null,
+      "creditWo": null
+    },
+    {
+      "id": "prj-03",
+      "name": "Upload Hub",
+      "description": "Web front-end for the data upload hub, letting business users load and validate source files.",
+      "order": 2,
+      "createdAt": "2026-03-14T09:00:00.000Z",
+      "fundingSource": "EOS Core",
+      "fundingSplit": null,
+      "estimateMonths": [
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "woByQuarter": {
+        "Q3.26": "WO06"
+      },
+      "descoped": false,
+      "clientEstimate": null,
+      "creditWo": null
+    },
+    {
+      "id": "prj-04",
+      "name": "Aurora R5 Scaling",
+      "description": "Scaling the Aurora platform to Release 5 with added data-engineering and functional capacity.",
+      "order": 3,
+      "createdAt": "2026-03-20T09:00:00.000Z",
+      "fundingSource": "EOS Core",
+      "fundingSplit": null,
+      "estimateMonths": [
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "woByQuarter": {
+        "Q3.26": "WO06"
+      },
+      "descoped": false,
+      "clientEstimate": null,
+      "creditWo": null
+    },
+    {
+      "id": "prj-05",
+      "name": "EOS Value Dashboard",
+      "description": "Executive dashboard surfacing EOS value, adoption and outcome metrics for leadership.",
+      "order": 4,
+      "createdAt": "2026-03-26T09:00:00.000Z",
+      "fundingSource": "EOS Value",
+      "fundingSplit": null,
+      "estimateMonths": [
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "woByQuarter": {
+        "Q3.26": "WO06"
+      },
+      "descoped": false,
+      "clientEstimate": null,
+      "creditWo": null
+    },
+    {
+      "id": "prj-06",
+      "name": "Aurora Clinical Alliance",
+      "description": "Aurora extension scoped for the clinical-alliance workstream; still in the pipeline.",
+      "order": 5,
+      "createdAt": "2026-04-01T09:00:00.000Z",
+      "fundingSource": "EOS Growth",
+      "fundingSplit": null,
+      "estimateMonths": [
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "woByQuarter": {},
+      "descoped": false,
+      "clientEstimate": null,
+      "creditWo": null
+    },
+    {
+      "id": "prj-07",
+      "name": "CEE Portfolio",
+      "description": "Central & Eastern Europe portfolio reporting and data-visualization buildout.",
+      "order": 6,
+      "createdAt": "2026-04-07T09:00:00.000Z",
+      "fundingSource": "EOS Growth",
+      "fundingSplit": null,
+      "estimateMonths": [
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "woByQuarter": {},
+      "descoped": false,
+      "clientEstimate": null,
+      "creditWo": null
+    },
+    {
+      "id": "prj-08",
+      "name": "Gateway - Data Visualization",
+      "description": "Gateway analytics layer delivering the client-facing data-visualization suite.",
+      "order": 7,
+      "createdAt": "2026-04-13T09:00:00.000Z",
+      "fundingSource": "D&A",
+      "fundingSplit": null,
+      "estimateMonths": [
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "woByQuarter": {
+        "Q3.26": "WO05"
+      },
+      "descoped": false,
+      "clientEstimate": null,
+      "creditWo": null
+    }
+  ],
+  "estimateRows": [
+    {
+      "id": "row-01",
+      "projectId": "prj-01",
+      "roleLabel": "Program Director",
+      "skillProfileId": "sk-02",
+      "order": 0,
+      "rateOverride": null
+    },
+    {
+      "id": "row-02",
+      "projectId": "prj-01",
+      "roleLabel": "Change Manager",
+      "skillProfileId": "sk-03",
+      "order": 1,
+      "rateOverride": null
+    },
+    {
+      "id": "row-03",
+      "projectId": "prj-01",
+      "roleLabel": "SME",
+      "skillProfileId": "sk-04",
+      "order": 2,
+      "rateOverride": null
+    },
+    {
+      "id": "row-04",
+      "projectId": "prj-02",
+      "roleLabel": "Delivery Lead",
+      "skillProfileId": "sk-01",
+      "order": 0,
+      "rateOverride": null
+    },
+    {
+      "id": "row-05",
+      "projectId": "prj-02",
+      "roleLabel": "Functional Analyst",
+      "skillProfileId": "sk-05",
+      "order": 1,
+      "rateOverride": null
+    },
+    {
+      "id": "row-06",
+      "projectId": "prj-02",
+      "roleLabel": "Data Visualization Experts",
+      "skillProfileId": "sk-07",
+      "order": 2,
+      "rateOverride": null
+    },
+    {
+      "id": "row-07",
+      "projectId": "prj-02",
+      "roleLabel": "Data Engineers",
+      "skillProfileId": "sk-06",
+      "order": 3,
+      "rateOverride": null
+    },
+    {
+      "id": "row-08",
+      "projectId": "prj-03",
+      "roleLabel": "Delivery Lead",
+      "skillProfileId": "sk-01",
+      "order": 0,
+      "rateOverride": null
+    },
+    {
+      "id": "row-09",
+      "projectId": "prj-03",
+      "roleLabel": "Web Developer",
+      "skillProfileId": "sk-08",
+      "order": 1,
+      "rateOverride": null
+    },
+    {
+      "id": "row-10",
+      "projectId": "prj-04",
+      "roleLabel": "Delivery Lead",
+      "skillProfileId": "sk-01",
+      "order": 0,
+      "rateOverride": null
+    },
+    {
+      "id": "row-11",
+      "projectId": "prj-04",
+      "roleLabel": "Functional Analyst",
+      "skillProfileId": "sk-05",
+      "order": 1,
+      "rateOverride": null
+    },
+    {
+      "id": "row-12",
+      "projectId": "prj-04",
+      "roleLabel": "Data Visualization Experts",
+      "skillProfileId": "sk-07",
+      "order": 2,
+      "rateOverride": null
+    },
+    {
+      "id": "row-13",
+      "projectId": "prj-04",
+      "roleLabel": "Data Engineers",
+      "skillProfileId": "sk-06",
+      "order": 3,
+      "rateOverride": null
+    },
+    {
+      "id": "row-14",
+      "projectId": "prj-05",
+      "roleLabel": "Delivery Lead",
+      "skillProfileId": "sk-01",
+      "order": 0,
+      "rateOverride": null
+    },
+    {
+      "id": "row-15",
+      "projectId": "prj-05",
+      "roleLabel": "Functional Consultants",
+      "skillProfileId": "sk-05",
+      "order": 1,
+      "rateOverride": null
+    },
+    {
+      "id": "row-16",
+      "projectId": "prj-05",
+      "roleLabel": "Data Visualization Experts",
+      "skillProfileId": "sk-07",
+      "order": 2,
+      "rateOverride": null
+    },
+    {
+      "id": "row-17",
+      "projectId": "prj-05",
+      "roleLabel": "Data Engineers",
+      "skillProfileId": "sk-06",
+      "order": 3,
+      "rateOverride": null
+    },
+    {
+      "id": "row-18",
+      "projectId": "prj-06",
+      "roleLabel": "Delivery Lead",
+      "skillProfileId": "sk-01",
+      "order": 0,
+      "rateOverride": null
+    },
+    {
+      "id": "row-19",
+      "projectId": "prj-06",
+      "roleLabel": "Functional Analyst",
+      "skillProfileId": "sk-05",
+      "order": 1,
+      "rateOverride": null
+    },
+    {
+      "id": "row-20",
+      "projectId": "prj-06",
+      "roleLabel": "Data Visualization Experts",
+      "skillProfileId": "sk-07",
+      "order": 2,
+      "rateOverride": null
+    },
+    {
+      "id": "row-21",
+      "projectId": "prj-06",
+      "roleLabel": "Data Engineers",
+      "skillProfileId": "sk-06",
+      "order": 3,
+      "rateOverride": null
+    },
+    {
+      "id": "row-22",
+      "projectId": "prj-07",
+      "roleLabel": "Delivery Lead",
+      "skillProfileId": "sk-01",
+      "order": 0,
+      "rateOverride": null
+    },
+    {
+      "id": "row-23",
+      "projectId": "prj-07",
+      "roleLabel": "Functional Analyst",
+      "skillProfileId": "sk-05",
+      "order": 1,
+      "rateOverride": null
+    },
+    {
+      "id": "row-24",
+      "projectId": "prj-07",
+      "roleLabel": "Data Visualization Experts",
+      "skillProfileId": "sk-07",
+      "order": 2,
+      "rateOverride": null
+    },
+    {
+      "id": "row-25",
+      "projectId": "prj-07",
+      "roleLabel": "Data Engineers",
+      "skillProfileId": "sk-06",
+      "order": 3,
+      "rateOverride": null
+    },
+    {
+      "id": "row-26",
+      "projectId": "prj-08",
+      "roleLabel": "Delivery Lead",
+      "skillProfileId": "sk-01",
+      "order": 0,
+      "rateOverride": null
+    },
+    {
+      "id": "row-27",
+      "projectId": "prj-08",
+      "roleLabel": "Functional Analyst",
+      "skillProfileId": "sk-05",
+      "order": 1,
+      "rateOverride": null
+    },
+    {
+      "id": "row-28",
+      "projectId": "prj-08",
+      "roleLabel": "Data Visualization Experts",
+      "skillProfileId": "sk-07",
+      "order": 2,
+      "rateOverride": null
+    },
+    {
+      "id": "row-29",
+      "projectId": "prj-08",
+      "roleLabel": "Data Engineers",
+      "skillProfileId": "sk-06",
+      "order": 3,
+      "rateOverride": null
+    }
+  ],
+  "estimates": [
+    {
+      "rowId": "row-01",
+      "monthKey": "2026-07",
+      "fte": 1
+    },
+    {
+      "rowId": "row-01",
+      "monthKey": "2026-08",
+      "fte": 0.7
+    },
+    {
+      "rowId": "row-01",
+      "monthKey": "2026-09",
+      "fte": 1
+    },
+    {
+      "rowId": "row-02",
+      "monthKey": "2026-07",
+      "fte": 1
+    },
+    {
+      "rowId": "row-02",
+      "monthKey": "2026-08",
+      "fte": 0.7
+    },
+    {
+      "rowId": "row-02",
+      "monthKey": "2026-09",
+      "fte": 1
+    },
+    {
+      "rowId": "row-03",
+      "monthKey": "2026-07",
+      "fte": 1
+    },
+    {
+      "rowId": "row-03",
+      "monthKey": "2026-08",
+      "fte": 1
+    },
+    {
+      "rowId": "row-03",
+      "monthKey": "2026-09",
+      "fte": 1
+    },
+    {
+      "rowId": "row-04",
+      "monthKey": "2026-07",
+      "fte": 0.05
+    },
+    {
+      "rowId": "row-04",
+      "monthKey": "2026-08",
+      "fte": 0.05
+    },
+    {
+      "rowId": "row-04",
+      "monthKey": "2026-09",
+      "fte": 0.05
+    },
+    {
+      "rowId": "row-05",
+      "monthKey": "2026-07",
+      "fte": 0.5
+    },
+    {
+      "rowId": "row-05",
+      "monthKey": "2026-08",
+      "fte": 1
+    },
+    {
+      "rowId": "row-05",
+      "monthKey": "2026-09",
+      "fte": 1
+    },
+    {
+      "rowId": "row-09",
+      "monthKey": "2026-07",
+      "fte": 1
+    },
+    {
+      "rowId": "row-10",
+      "monthKey": "2026-07",
+      "fte": 0.15
+    },
+    {
+      "rowId": "row-10",
+      "monthKey": "2026-08",
+      "fte": 0.15
+    },
+    {
+      "rowId": "row-10",
+      "monthKey": "2026-09",
+      "fte": 0.15
+    },
+    {
+      "rowId": "row-11",
+      "monthKey": "2026-07",
+      "fte": 0.5
+    },
+    {
+      "rowId": "row-11",
+      "monthKey": "2026-08",
+      "fte": 0.5
+    },
+    {
+      "rowId": "row-11",
+      "monthKey": "2026-09",
+      "fte": 0.5
+    },
+    {
+      "rowId": "row-13",
+      "monthKey": "2026-07",
+      "fte": 1
+    },
+    {
+      "rowId": "row-13",
+      "monthKey": "2026-08",
+      "fte": 1
+    },
+    {
+      "rowId": "row-13",
+      "monthKey": "2026-09",
+      "fte": 1
+    },
+    {
+      "rowId": "row-14",
+      "monthKey": "2026-07",
+      "fte": 0.05
+    },
+    {
+      "rowId": "row-14",
+      "monthKey": "2026-08",
+      "fte": 0.05
+    },
+    {
+      "rowId": "row-14",
+      "monthKey": "2026-09",
+      "fte": 0.05
+    },
+    {
+      "rowId": "row-15",
+      "monthKey": "2026-07",
+      "fte": 0.5
+    },
+    {
+      "rowId": "row-15",
+      "monthKey": "2026-08",
+      "fte": 0.5
+    },
+    {
+      "rowId": "row-15",
+      "monthKey": "2026-09",
+      "fte": 0.5
+    },
+    {
+      "rowId": "row-16",
+      "monthKey": "2026-08",
+      "fte": 1
+    },
+    {
+      "rowId": "row-16",
+      "monthKey": "2026-09",
+      "fte": 1
+    },
+    {
+      "rowId": "row-17",
+      "monthKey": "2026-07",
+      "fte": 0.8
+    },
+    {
+      "rowId": "row-17",
+      "monthKey": "2026-08",
+      "fte": 0.8
+    },
+    {
+      "rowId": "row-17",
+      "monthKey": "2026-09",
+      "fte": 0.8
+    },
+    {
+      "rowId": "row-18",
+      "monthKey": "2026-07",
+      "fte": 0.15
+    },
+    {
+      "rowId": "row-18",
+      "monthKey": "2026-08",
+      "fte": 0.15
+    },
+    {
+      "rowId": "row-18",
+      "monthKey": "2026-09",
+      "fte": 0.15
+    },
+    {
+      "rowId": "row-19",
+      "monthKey": "2026-07",
+      "fte": 1
+    },
+    {
+      "rowId": "row-19",
+      "monthKey": "2026-08",
+      "fte": 1
+    },
+    {
+      "rowId": "row-19",
+      "monthKey": "2026-09",
+      "fte": 1
+    },
+    {
+      "rowId": "row-21",
+      "monthKey": "2026-07",
+      "fte": 0.5
+    },
+    {
+      "rowId": "row-21",
+      "monthKey": "2026-08",
+      "fte": 0.5
+    },
+    {
+      "rowId": "row-21",
+      "monthKey": "2026-09",
+      "fte": 0.5
+    },
+    {
+      "rowId": "row-22",
+      "monthKey": "2026-07",
+      "fte": 0.1
+    },
+    {
+      "rowId": "row-22",
+      "monthKey": "2026-08",
+      "fte": 0.1
+    },
+    {
+      "rowId": "row-22",
+      "monthKey": "2026-09",
+      "fte": 0.1
+    },
+    {
+      "rowId": "row-24",
+      "monthKey": "2026-07",
+      "fte": 1.2
+    },
+    {
+      "rowId": "row-24",
+      "monthKey": "2026-08",
+      "fte": 1.5
+    },
+    {
+      "rowId": "row-24",
+      "monthKey": "2026-09",
+      "fte": 0.7
+    },
+    {
+      "rowId": "row-26",
+      "monthKey": "2026-07",
+      "fte": 0.15
+    },
+    {
+      "rowId": "row-26",
+      "monthKey": "2026-08",
+      "fte": 0.15
+    },
+    {
+      "rowId": "row-26",
+      "monthKey": "2026-09",
+      "fte": 0.15
+    },
+    {
+      "rowId": "row-27",
+      "monthKey": "2026-07",
+      "fte": 1
+    },
+    {
+      "rowId": "row-27",
+      "monthKey": "2026-08",
+      "fte": 1
+    },
+    {
+      "rowId": "row-27",
+      "monthKey": "2026-09",
+      "fte": 1
+    },
+    {
+      "rowId": "row-28",
+      "monthKey": "2026-07",
+      "fte": 2
+    },
+    {
+      "rowId": "row-28",
+      "monthKey": "2026-08",
+      "fte": 1
+    },
+    {
+      "rowId": "row-28",
+      "monthKey": "2026-09",
+      "fte": 2
+    },
+    {
+      "rowId": "row-29",
+      "monthKey": "2026-07",
+      "fte": 2
+    },
+    {
+      "rowId": "row-29",
+      "monthKey": "2026-08",
+      "fte": 1.8
+    },
+    {
+      "rowId": "row-29",
+      "monthKey": "2026-09",
+      "fte": 2
+    }
+  ],
+  "sows": [
+    {
+      "code": "WO05",
+      "order": 0
+    },
+    {
+      "code": "WO06",
+      "order": 1
+    }
+  ],
+  "rateConfig": {
+    "currency": "EUR",
+    "baselineThresholdMD": 420,
+    "baselineRate": 833,
+    "flexSimpleRate": 520,
+    "flexPremiumRate": 1120,
+    "newFlexSimpleRate": 395,
+    "newFlexPremiumRate": 840
+  },
+  "businessDayOverrides": [
+    {
+      "monthKey": "2026-07",
+      "businessDays": 23
+    },
+    {
+      "monthKey": "2026-08",
+      "businessDays": 21
+    },
+    {
+      "monthKey": "2026-09",
+      "businessDays": 22
+    }
+  ],
+  "meta": {
+    "appName": "Unified Foundry Resource & Contract Cockpit",
+    "createdAt": "2026-07-07T00:00:00.000Z",
+    "updatedAt": "2026-07-07T00:00:00.000Z"
+  }
+}

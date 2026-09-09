@@ -9,26 +9,41 @@
 // excluded by the roll-up. Only skills with >0 FTE across the set are shown so
 // the table reads as a team composition, not a full skill matrix.
 
-import { useMemo } from 'react';
-import type { SkillProfile } from '../../domain/types';
-import { monthLabel, orderedQuarters, quarterKeyOf, quarterMonths } from '../../engine/index';
-import { formatFte } from '../../lib/format';
+import { useCallback, useMemo } from 'react';
+import type { SkillProfile } from '@/domain/types';
+import { monthLabel, orderedQuarters, quarterKeyOf, quarterMonths } from '@/engine';
+import { formatFte } from '@/lib/format';
 import {
   DataGrid,
   type DataGridColumn,
   type DataGridFooterCell,
   type DataGridGroup,
-} from '../../components/DataGrid';
-import { Modal } from '../../components/ui';
-import { useData, useDemandBySkillMonth, useOrderedSkills } from '../../state/hooks';
-import { useSelectedQuarter } from '../../state/quarter';
-import { heatmapTintStyle } from './heatmapTint';
+} from '@/components/DataGrid';
+import { Modal } from '@/components/ui';
+import { useData, useDemandBySkillMonth, useOrderedSkills } from '@/state/hooks';
+import { useSelectedQuarter } from '@/state/quarter';
+import { sequentialTintStyle } from '@/lib/tint';
+import { indexFteBySkillMonth, skillMonthKey } from '@/engine/rollup';
+import './CombinedTeamModal.css';
+import { bandGroups } from '@/components/bandGroups';
+import { averageOverMonths } from '@/engine/rollup';
 
 export interface CombinedTeamModalProps {
   open: boolean;
   onClose: () => void;
   /** Projects to merge. Stable reference recommended (memoized in the parent). */
   projectIds: ReadonlyArray<string>;
+}
+
+// Module-level (not a per-render closure): a stable header renderer for the
+// per-quarter/overall Avg columns so it never invalidates the `columns` memo.
+function avgHead(label: string) {
+  return (
+    <span className="demand-rollup__avg-head">
+      Avg
+      <span className="demand-rollup__avg-q num">{label}</span>
+    </span>
+  );
 }
 
 export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamModalProps) {
@@ -55,15 +70,12 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
 
   const demand = useDemandBySkillMonth(months, projectIds);
 
-  const demandByKey = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const cell of demand) map.set(`${cell.skillProfileId}|${cell.monthKey}`, cell.fte);
-    return map;
-  }, [demand]);
+  const demandByKey = useMemo(() => indexFteBySkillMonth(demand), [demand]);
 
   // Only skills the merged team actually needs (any FTE across the horizon).
   const teamSkills = useMemo(
-    () => skills.filter((s) => months.some((m) => (demandByKey.get(`${s.id}|${m}`) ?? 0) > 0)),
+    () =>
+      skills.filter((s) => months.some((m) => (demandByKey.get(skillMonthKey(s.id, m)) ?? 0) > 0)),
     [skills, months, demandByKey],
   );
 
@@ -74,7 +86,11 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
   const quarters = useMemo(() => orderedQuarters(months), [months]);
   const monthsByQuarter = useMemo(() => {
     const m = new Map<string, string[]>();
-    for (const q of quarters) m.set(q, months.filter((mo) => quarterKeyOf(mo) === q));
+    for (const q of quarters)
+      m.set(
+        q,
+        months.filter((mo) => quarterKeyOf(mo) === q),
+      );
     return m;
   }, [quarters, months]);
 
@@ -84,18 +100,29 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
     const m = new Map<string, number>();
     for (const mo of months) {
       let sum = 0;
-      for (const sk of teamSkills) sum += demandByKey.get(`${sk.id}|${mo}`) ?? 0;
+      for (const sk of teamSkills) sum += demandByKey.get(skillMonthKey(sk.id, mo)) ?? 0;
       m.set(mo, sum);
     }
     return m;
   }, [months, teamSkills, demandByKey]);
 
   // A headcount averages over months (never sums): avg monthly FTE over a span.
-  const skillAvg = (skillId: string, ms: string[]): number =>
-    ms.length ? ms.reduce((s, mo) => s + (demandByKey.get(`${skillId}|${mo}`) ?? 0), 0) / ms.length : 0;
-  const teamMonthTotal = (mo: string): number => teamTotalByMonth.get(mo) ?? 0;
-  const teamAvg = (ms: string[]): number =>
-    ms.length ? ms.reduce((s, mo) => s + teamMonthTotal(mo), 0) / ms.length : 0;
+  // useCallback'd (not plain closures) so `columns`/`footer` below can depend
+  // on them and only recompute when the underlying maps actually change,
+  // rather than on every render.
+  const skillAvg = useCallback(
+    (skillId: string, ms: string[]): number =>
+      averageOverMonths(ms, (mo) => demandByKey.get(skillMonthKey(skillId, mo)) ?? 0),
+    [demandByKey],
+  );
+  const teamMonthTotal = useCallback(
+    (mo: string): number => teamTotalByMonth.get(mo) ?? 0,
+    [teamTotalByMonth],
+  );
+  const teamAvg = useCallback(
+    (ms: string[]): number => averageOverMonths(ms, teamMonthTotal),
+    [teamMonthTotal],
+  );
 
   // Header teaser: combined avg monthly team size, scoped to the selected
   // quarter's months present in the horizon (matches the Demand rollup).
@@ -105,85 +132,92 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
   );
   const combinedAvg = teamAvg(avgMonths);
 
-  const avgHead = (label: string) => (
-    <span className="demand-rollup__avg-head">
-      Avg
-      <span className="demand-rollup__avg-q num">{label}</span>
-    </span>
-  );
-
   // Columns: Skill, then each quarter's months followed by that quarter's Avg
-  // subtotal, then an Overall Avg across the whole horizon.
-  const columns: DataGridColumn<SkillProfile>[] = [
-    {
-      key: 'skill',
-      header: 'Skill',
-      sticky: true,
-      width: '180px',
-      render: (skill) => skill.name,
-    },
-  ];
-  for (const q of quarters) {
-    for (const month of monthsByQuarter.get(q) ?? []) {
-      columns.push({
-        key: month,
-        header: monthLabel(month),
+  // subtotal, then an Overall Avg across the whole horizon. Memoized so the
+  // identity is stable across renders that don't touch these deps (lets
+  // DataGrid's own per-column memos — sticky offsets, base cell style — hit).
+  const columns = useMemo<DataGridColumn<SkillProfile>[]>(() => {
+    const cols: DataGridColumn<SkillProfile>[] = [
+      {
+        key: 'skill',
+        header: 'Skill',
+        sticky: true,
+        width: '180px',
+        render: (skill) => skill.name,
+      },
+    ];
+    for (const q of quarters) {
+      for (const month of monthsByQuarter.get(q) ?? []) {
+        cols.push({
+          key: month,
+          header: monthLabel(month),
+          align: 'right',
+          cellStyle: (skill) =>
+            sequentialTintStyle(demandByKey.get(skillMonthKey(skill.id, month)) ?? 0, maxCell),
+          render: (skill) => (
+            <span className="num">
+              {formatFte(demandByKey.get(skillMonthKey(skill.id, month)) ?? 0)}
+            </span>
+          ),
+        });
+      }
+      cols.push({
+        key: `avg-${q}`,
+        header: avgHead(q),
         align: 'right',
-        cellStyle: (skill) => heatmapTintStyle(demandByKey.get(`${skill.id}|${month}`) ?? 0, maxCell),
+        className: 'dg-col--summary',
         render: (skill) => (
-          <span className="num">{formatFte(demandByKey.get(`${skill.id}|${month}`) ?? 0)}</span>
+          <span className="num">{formatFte(skillAvg(skill.id, monthsByQuarter.get(q) ?? []))}</span>
         ),
       });
     }
-    columns.push({
-      key: `avg-${q}`,
-      header: avgHead(q),
+    cols.push({
+      key: 'avg-overall',
+      header: avgHead('Overall'),
       align: 'right',
       className: 'dg-col--summary',
-      render: (skill) => <span className="num">{formatFte(skillAvg(skill.id, monthsByQuarter.get(q) ?? []))}</span>,
+      render: (skill) => <span className="num">{formatFte(skillAvg(skill.id, months))}</span>,
     });
-  }
-  columns.push({
-    key: 'avg-overall',
-    header: avgHead('Overall'),
-    align: 'right',
-    className: 'dg-col--summary',
-    render: (skill) => <span className="num">{formatFte(skillAvg(skill.id, months))}</span>,
-  });
+    return cols;
+  }, [quarters, monthsByQuarter, demandByKey, maxCell, months, skillAvg]);
 
   // Footer: per-month team totals, each quarter's Avg subtotal, then Overall Avg.
-  const footer: DataGridFooterCell[] = [
-    { key: 'label', content: 'Total team', sticky: true, align: 'left' },
-  ];
-  for (const q of quarters) {
-    for (const m of monthsByQuarter.get(q) ?? []) {
-      footer.push({ key: `t-${m}`, content: formatFte(teamMonthTotal(m)), align: 'right' });
+  const footer = useMemo<DataGridFooterCell[]>(() => {
+    const cells: DataGridFooterCell[] = [
+      { key: 'label', content: 'Total team', sticky: true, align: 'left' },
+    ];
+    for (const q of quarters) {
+      for (const m of monthsByQuarter.get(q) ?? []) {
+        cells.push({ key: `t-${m}`, content: formatFte(teamMonthTotal(m)), align: 'right' });
+      }
+      cells.push({
+        key: `favg-${q}`,
+        content: formatFte(teamAvg(monthsByQuarter.get(q) ?? [])),
+        align: 'right',
+        className: 'dg-col--summary',
+      });
     }
-    footer.push({
-      key: `favg-${q}`,
-      content: formatFte(teamAvg(monthsByQuarter.get(q) ?? [])),
+    cells.push({
+      key: 'favg-overall',
+      content: formatFte(teamAvg(months)),
       align: 'right',
       className: 'dg-col--summary',
     });
-  }
-  footer.push({
-    key: 'favg-overall',
-    content: formatFte(teamAvg(months)),
-    align: 'right',
-    className: 'dg-col--summary',
-  });
+    return cells;
+  }, [quarters, monthsByQuarter, teamMonthTotal, teamAvg, months]);
 
   // Group bands: Skill (blank), each quarter spanning its months + its Avg col,
   // then a blank band over the Overall Avg.
-  const groups: DataGridGroup[] = [{ label: '', span: 1 }];
-  for (const q of quarters) {
-    groups.push({
-      label: q,
-      span: (monthsByQuarter.get(q)?.length ?? 0) + 1,
-      className: q === selectedQuarter ? 'dg__group--focus' : undefined,
+  const groups = useMemo<DataGridGroup[]>(() => {
+    return bandGroups({
+      keys: quarters,
+      // +1 for the quarter's own average column, which sits inside its band.
+      span: (q) => (monthsByQuarter.get(q)?.length ?? 0) + 1,
+      className: (q) => (q === selectedQuarter ? 'dg__group--focus' : undefined),
+      leading: 1, // the skill column
+      trailing: 1, // the overall-average column
     });
-  }
-  groups.push({ label: '', span: 1 });
+  }, [quarters, monthsByQuarter, selectedQuarter]);
 
   return (
     <Modal

@@ -14,22 +14,17 @@
 // list view) to collapse — one source open at a time.
 
 import { Fragment, useMemo, useState } from 'react';
-import { FUNDING_SOURCES } from '../../domain/period';
-import type { FundingSource } from '../../domain/types';
-import { orderedQuarters } from '../../engine/index';
-import { formatMoney, formatPct } from '../../lib/format';
-import { Select, Toggle } from '../../components/ui';
-import { useCost, useData } from '../../state/hooks';
+import { FUNDING_SOURCES } from '@/domain/period';
+import type { FundingSource } from '@/domain/types';
+import { orderedQuarters } from '@/engine';
+import { formatMoney, formatPercent } from '@/lib/format';
+import { Select, Toggle } from '@/components/ui';
+import { useCost, useData } from '@/state/hooks';
 import './FundingBreakdown.css';
+import { FUND_MOD } from '@/domain/funding';
+import { fundingShares, woFor } from '@/derive/project';
 
 type Scope = 'all' | 'pipeline';
-
-const FUND_MOD: Record<FundingSource, string> = {
-  'EOS Core': 'core',
-  'EOS Growth': 'growth',
-  'EOS Value': 'value',
-  'D&A': 'da',
-};
 
 interface SourceAgg {
   total: number;
@@ -64,7 +59,7 @@ export function FundingBreakdown() {
       let total = 0;
       if (scope === 'pipeline') {
         for (const q of quarters) {
-          if (p.woByQuarter[q]) continue; // contracted quarter — skip
+          if (woFor(p, q) !== null) continue; // contracted quarter — skip
           const value = qmap?.get(q) ?? 0;
           if (value === 0) continue;
           perQuarter.set(q, value);
@@ -80,12 +75,7 @@ export function FundingBreakdown() {
         }
       }
       if (total <= 0) continue;
-      const contributions = p.fundingSplit
-        ? [
-            { src: p.fundingSource, share: 1 - p.fundingSplit.secondaryPct / 100 },
-            { src: p.fundingSplit.secondarySource, share: p.fundingSplit.secondaryPct / 100 },
-          ]
-        : [{ src: p.fundingSource, share: 1 }];
+      const contributions = fundingShares(p).map((f) => ({ src: f.source, share: f.share }));
       for (const { src, share } of contributions) {
         const bucket = map.get(src);
         if (!bucket) continue;
@@ -182,9 +172,7 @@ export function FundingBreakdown() {
                           aria-expanded={isOpen}
                           aria-controls={detailId}
                           aria-label={
-                            isOpen
-                              ? `Collapse ${source} projects`
-                              : `Expand ${source} projects`
+                            isOpen ? `Collapse ${source} projects` : `Expand ${source} projects`
                           }
                           onClick={() => toggleSource(source)}
                         >
@@ -235,7 +223,7 @@ export function FundingBreakdown() {
                   key={source}
                   className={`funding-stack__seg funding-stack__seg--${FUND_MOD[source]}`}
                   style={{ width: `${pct * 100}%` }}
-                  title={`${source} · ${formatPct(pct)}`}
+                  title={`${source} · ${formatPercent(pct)}`}
                 />
               );
             })}
@@ -266,7 +254,7 @@ export function FundingBreakdown() {
                       {source}
                     </span>
                     <span className="funding-row__amount num">{formatMoney(amount)}</span>
-                    <span className="funding-row__pct num">{formatPct(pct)}</span>
+                    <span className="funding-row__pct num">{formatPercent(pct)}</span>
                   </button>
                   {isOpen && (
                     <div id={detailId} className="funding-row__panel">

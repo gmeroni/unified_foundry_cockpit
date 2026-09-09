@@ -81,15 +81,6 @@
   white-space: nowrap;
 }
 
-.summary-drawer__teaser-label {
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--c-text-faint);
-}
-
 .summary-drawer__handle svg {
   flex: none;
   color: var(--c-accent);

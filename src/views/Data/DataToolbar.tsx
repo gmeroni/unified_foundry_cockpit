@@ -2,10 +2,10 @@
 // exported (or hand-authored) file, or reset back to the seed dataset.
 
 import { useRef, useState, type ChangeEvent } from 'react';
-import { useData } from '../../state/hooks';
-import { useStore } from '../../state/store';
-import { exportJson, importJsonFile, isServerBacked } from '../../state/persistence';
-import { Button, ConfirmDialog, useToast } from '../../components/ui';
+import { useData } from '@/state/hooks';
+import { useStore } from '@/state/store';
+import { exportJson, importJsonFile, isServerBacked } from '@/state/persistence';
+import { Button, ConfirmDialog, useToast } from '@/components/ui';
 
 export function DataToolbar() {
   const data = useData();
@@ -48,15 +48,18 @@ export function DataToolbar() {
     <section className="card glass data-panel">
       <h2 className="data-panel__heading">Dataset</h2>
       <p className="data-panel__hint">
-        Export a backup, import a previously exported file, or reset
-        everything to the seed dataset.
+        Export a backup, import a previously exported file, or reset everything to the seed dataset.
       </p>
       <p className="data-panel__hint data-storage">
-        <span className={'data-storage__dot' + (serverBacked ? ' data-storage__dot--file' : '')} aria-hidden="true" />
+        <span
+          className={'data-storage__dot' + (serverBacked ? ' data-storage__dot--file' : '')}
+          aria-hidden="true"
+        />
         {serverBacked ? (
           <>
-            <strong>Saved to the project folder</strong> — <code>data/cockpit-state.json</code>.
-            Shared across every browser on this dev server; survives clearing browser data.
+            <strong>Saved to the project database</strong> — <code>data/cockpit.db</code>. Shared
+            across every browser on this dev server, safe to edit from two windows at once, and
+            survives clearing browser data.
           </>
         ) : (
           <>

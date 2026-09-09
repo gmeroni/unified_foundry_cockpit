@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AppState } from '../domain/types';
-import {
-  indexAllocations,
-  resourceMonthlyFTE,
-  supplyBySkillMonth,
-} from './capacity';
+import type { AppState } from '@/domain/types';
+import { indexAllocations, resourceMonthlyFTE, supplyBySkillMonth } from './capacity';
 
 function baseState(partial: Partial<AppState>): AppState {
   return {

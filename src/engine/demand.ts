@@ -4,7 +4,7 @@
 // (pipeline is a prospective staffing need). Iterates skills x the passed months
 // (defaults to the capacity quarter; zero cells included).
 
-import type { AppState, Estimate, EstimateRow, ID, MonthKey } from '../domain/types';
+import type { AppState, Estimate, EstimateRow, ID, MonthKey } from '@/domain/types';
 import type { SkillMonthCell } from './capacity';
 import { quarterKeyOf } from './time';
 

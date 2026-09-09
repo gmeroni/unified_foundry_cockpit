@@ -5,12 +5,13 @@
 // roll-up up.
 
 import { useMemo } from 'react';
-import { SummaryDrawer } from '../../components/SummaryDrawer';
-import { quarterMonths } from '../../engine/index';
-import { formatFte } from '../../lib/format';
-import { useDemandBySkillMonth } from '../../state/hooks';
-import { useSelectedQuarter } from '../../state/quarter';
+import { SummaryDrawer } from '@/components/SummaryDrawer';
+import { quarterMonths } from '@/engine';
+import { formatFte } from '@/lib/format';
+import { useDemandBySkillMonth } from '@/state/hooks';
+import { useSelectedQuarter } from '@/state/quarter';
 import { DemandRollup } from './DemandRollup';
+import { averageMonthlyTotal } from '@/engine/rollup';
 
 export function DemandSummaryDrawer({ projectIds }: { projectIds?: ReadonlyArray<string> }) {
   const { selectedQuarter } = useSelectedQuarter();
@@ -18,10 +19,7 @@ export function DemandSummaryDrawer({ projectIds }: { projectIds?: ReadonlyArray
   const demand = useDemandBySkillMonth(months, projectIds);
   // Σ(all cells this quarter) / months in the quarter = the average monthly team
   // demand for the selected quarter.
-  const avgMonthly = useMemo(
-    () => demand.reduce((sum, c) => sum + c.fte, 0) / (months.length || 1),
-    [demand, months.length],
-  );
+  const avgMonthly = useMemo(() => averageMonthlyTotal(demand, months), [demand, months]);
 
   return (
     <SummaryDrawer

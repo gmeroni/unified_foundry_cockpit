@@ -6,28 +6,20 @@
 // total (this quarter vs carried from earlier). "Download image" renders the same
 // data to a PNG (projectsSummaryImage.ts).
 
-import { useEffect, useMemo, useState } from 'react';
-import type { FundingSource, Project, Sow } from '../../domain/types';
-import { orderedQuarters, resolveCreditWo } from '../../engine/index';
-import { formatMoney } from '../../lib/format';
-import { useCost } from '../../state/hooks';
-import { Button, DownloadIcon, Modal, Select, Toggle } from '../../components/ui';
-import { lensBreakdown, proratedEstimateByQuarter, type AmountLens } from './estimateSplit';
-import {
-  exportProjectsSummaryImage,
-  type FundMod,
-  type SummaryProjectRow,
-  type SummarySourceRow,
-} from './projectsSummaryImage';
+import { useMemo, useState } from 'react';
+import type { Project, Sow } from '@/domain/types';
 
-const signedMoney = (n: number): string => (n >= 0 ? '+' : '') + formatMoney(n);
-
-const FUND_MOD: Record<FundingSource, FundMod> = {
-  'EOS Core': 'core',
-  'EOS Growth': 'growth',
-  'EOS Value': 'value',
-  'D&A': 'da',
-};
+import { formatMoney, formatSignedMoney } from '@/lib/format';
+import { useCost, useKnownWoCodes } from '@/state/hooks';
+import { useSelectedQuarter } from '@/state/quarter';
+import { Button, DownloadIcon, Modal, Select, Toggle } from '@/components/ui';
+import { lensBreakdown, type AmountLens } from '@/derive/estimateSplit';
+// Types only — the 336 lines of canvas drawing behind them are loaded on the
+// export CLICK (see onClick below), not with the Demand view.
+import type { SummaryProjectRow, SummarySourceRow } from './projectsSummaryImage';
+import { FUND_MOD } from '@/domain/funding';
+import { fundingShares, projectEstimateSplit, reducesNetPipeline, woLabel } from '@/derive/project';
+import './ProjectsSummaryDialog.css';
 
 const lensToValue = (lens: AmountLens): string =>
   lens.kind === 'pipeline' ? 'pipeline' : `wo:${lens.code}`;
@@ -43,7 +35,6 @@ export interface ProjectsSummaryDialogProps {
   sows: Sow[];
   /** Lens to open on (defaults from the page filter). */
   initialLens: AmountLens;
-  selectedQuarter: string;
 }
 
 export function ProjectsSummaryDialog({
@@ -52,25 +43,25 @@ export function ProjectsSummaryDialog({
   projects,
   sows,
   initialLens,
-  selectedQuarter,
 }: ProjectsSummaryDialogProps) {
+  // C15: read the quarter here rather than take it as a prop. This was the only
+  // place `selectedQuarter` was drilled — every other consumer already calls
+  // the hook itself.
+  const { selectedQuarter } = useSelectedQuarter();
   const cost = useCost();
+  // Both start fresh on every open: the parent mounts this dialog only while
+  // it is open, so initialLens is already the page filter at that moment.
   const [lens, setLens] = useState<AmountLens>(initialLens);
   const [bySource, setBySource] = useState(false);
 
-  // Re-sync the lens to the page filter each time the modal opens.
-  useEffect(() => {
-    if (open) setLens(initialLens);
-  }, [open, initialLens]);
-
-  const knownWo = useMemo(() => new Set(sows.map((s) => s.code)), [sows]);
+  const knownWo = useKnownWoCodes();
 
   const lensOptions = useMemo(
     () => [
       { value: 'pipeline', label: 'Pipeline (not yet contracted)' },
       ...[...sows]
         .sort((a, b) => a.order - b.order)
-        .map((s) => ({ value: `wo:${s.code}`, label: s.label ? `${s.code} — ${s.label}` : s.code })),
+        .map((s) => ({ value: `wo:${s.code}`, label: woLabel(s.code, s.label) })),
     ],
     [sows],
   );
@@ -81,29 +72,26 @@ export function ProjectsSummaryDialog({
       // Descoped: excluded from a WO lens entirely, and from pipeline once its
       // estimate has been credited to a WO (it's no longer removed opportunity).
       if (lens.kind === 'wo' && p.descoped) continue;
-      if (lens.kind === 'pipeline' && p.descoped && resolveCreditWo(p, knownWo)) continue;
+      if (lens.kind === 'pipeline' && p.descoped && !reducesNetPipeline(p, knownWo)) continue;
 
-      const quarterKeys = orderedQuarters(p.estimateMonths);
-      const actual = cost.projectCost.get(p.id) ?? 0;
-      const actualByQuarter = cost.projectCostByQuarter.get(p.id);
-      const estByQuarter = proratedEstimateByQuarter(p.clientEstimate, quarterKeys, actualByQuarter, actual);
+      const { estimateByQuarter: estByQuarter } = projectEstimateSplit(p, cost);
       const bd = lensBreakdown(estByQuarter, p.woByQuarter, selectedQuarter, p.descoped, lens);
       if (Math.abs(bd.total) < 1) continue; // no amount for this lens
 
-      const secShare = p.fundingSplit ? p.fundingSplit.secondaryPct / 100 : 0;
-      const funding = p.fundingSplit
-        ? [
-            { label: p.fundingSource, amount: bd.total * (1 - secShare), color: FUND_MOD[p.fundingSource] },
-            { label: p.fundingSplit.secondarySource, amount: bd.total * secShare, color: FUND_MOD[p.fundingSplit.secondarySource] },
-          ]
-        : [{ label: p.fundingSource, amount: bd.total, color: FUND_MOD[p.fundingSource] }];
+      const funding = fundingShares(p).map((f) => ({
+        label: f.source,
+        amount: bd.total * f.share,
+        color: FUND_MOD[f.source],
+      }));
 
       const current = bd.total - bd.earlier;
       let carryNote: string | undefined;
       if (bd.earlier !== 0 && bd.earlierQuarters.length > 0) {
         const qs = bd.earlierQuarters.join(', ');
         carryNote =
-          Math.abs(current) < 1 ? `carried from ${qs}` : `incl. ${formatMoney(bd.earlier)} from ${qs}`;
+          Math.abs(current) < 1
+            ? `carried from ${qs}`
+            : `incl. ${formatMoney(bd.earlier)} from ${qs}`;
       }
 
       out.push({
@@ -150,7 +138,7 @@ export function ProjectsSummaryDialog({
   const reconNote = (
     <span className="proj-summary__recon">
       In {selectedQuarter}: <span className="num">{formatMoney(current)}</span> · carried from
-      earlier quarters: <span className="num">{signedMoney(earlier)}</span>
+      earlier quarters: <span className="num">{formatSignedMoney(earlier)}</span>
       {hasCredit ? ' · net of descoped credits' : ''}
     </span>
   );
@@ -186,17 +174,20 @@ export function ProjectsSummaryDialog({
           <Button
             size="sm"
             disabled={rows.length === 0}
-            onClick={() =>
-              void exportProjectsSummaryImage({
-                rows,
-                sourceRows,
-                bySource,
-                filterLabel: lensLabel,
-                amountHeader,
-                totalLabel,
-                selectedQuarter,
-              })
-            }
+            onClick={() => {
+              void (async () => {
+                const { exportProjectsSummaryImage } = await import('./projectsSummaryImage');
+                await exportProjectsSummaryImage({
+                  rows,
+                  sourceRows,
+                  bySource,
+                  filterLabel: lensLabel,
+                  amountHeader,
+                  totalLabel,
+                  selectedQuarter,
+                });
+              })();
+            }}
           >
             <DownloadIcon /> Download image
           </Button>
@@ -205,7 +196,7 @@ export function ProjectsSummaryDialog({
     >
       <div className="proj-summary">
         <div className="proj-summary__toolbar">
-          <label className="proj-summary__lens">
+          <div className="proj-summary__lens">
             <span className="proj-summary__lens-label">Show</span>
             <Select
               size="sm"
@@ -214,7 +205,7 @@ export function ProjectsSummaryDialog({
               options={lensOptions}
               ariaLabel="Amounts to show"
             />
-          </label>
+          </div>
           <Toggle checked={bySource} onChange={setBySource} label="Group by funding source" />
         </div>
 
@@ -242,7 +233,8 @@ export function ProjectsSummaryDialog({
                   </td>
                   <td
                     className={
-                      'proj-summary__amt-col num' + (s.amount < 0 ? ' proj-summary__amt--credit' : '')
+                      'proj-summary__amt-col num' +
+                      (s.amount < 0 ? ' proj-summary__amt--credit' : '')
                     }
                   >
                     {formatMoney(s.amount)}

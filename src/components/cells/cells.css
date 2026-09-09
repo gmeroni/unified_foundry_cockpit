@@ -29,13 +29,6 @@ input.cell-fte:hover {
   border-color: var(--c-border);
 }
 
-input.cell-fte:focus-visible {
-  outline: none;
-  border-color: var(--c-accent);
-  background: var(--c-surface);
-  box-shadow: 0 0 0 2px var(--c-accent-weak);
-}
-
 input.cell-fte::placeholder {
   color: var(--c-text-faint);
 }
@@ -66,4 +59,10 @@ input.cell-fte--pulse {
   input.cell-fte--pulse {
     animation: none;
   }
+}
+
+/* Component-specific: the field is transparent until focused. The RING itself
+   comes from the shared rule in styles/recipes.css. */
+input.cell-fte:focus-visible {
+  background: var(--c-surface);
 }

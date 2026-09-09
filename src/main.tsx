@@ -1,9 +1,16 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
+// The NORMAL weight axis only. The package's index.css also pulls in the italic
+// face of every subset, and nothing in src/**/*.css sets font-style: italic —
+// that is ten woff2 files emitted into dist/ that no page can ever request.
+// (The remaining cyrillic/vietnamese subsets stay: each @font-face carries a
+// unicode-range, so a browser never DOWNLOADS them for an en-IE/en-GB app. They
+// cost build output, not transfer.)
+import '@fontsource-variable/geist/wght.css';
+import '@fontsource-variable/geist-mono/wght.css';
 import './styles/tokens.css';
 import './styles/glass.css';
+import './styles/recipes.css';
 import './styles/app.css';
 import App from './App';
 import { bootstrapPersistence, initAutosave } from './state/persistence';

@@ -3,8 +3,8 @@
 // number for easy editing. Commits on blur/Enter (separators stripped), reverts
 // on Escape. `clearable` lets an empty field commit null (e.g. clear an override).
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { formatMoney } from '../../lib/format';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { formatMoney } from '@/lib/format';
 
 export interface MoneyInputProps {
   value: number | null;
@@ -34,11 +34,15 @@ export function MoneyInput({
   const [draft, setDraft] = useState(() => toRaw(value));
   const ref = useRef<HTMLInputElement>(null);
 
-  // Keep the raw draft in sync when the value changes from outside and we're
-  // not mid-edit (import, reset, recompute).
-  useEffect(() => {
-    if (!focused) setDraft(toRaw(value));
-  }, [value, focused]);
+  // Keep the raw draft in sync when the value changes from outside and we are
+  // not mid-edit (import, reset, recompute). Adjusted during render, not in an
+  // effect — the field would otherwise paint the old amount for one frame.
+  const rendered = toRaw(value);
+  const [lastRendered, setLastRendered] = useState(rendered);
+  if (!focused && rendered !== lastRendered) {
+    setLastRendered(rendered);
+    setDraft(rendered);
+  }
 
   const commit = () => {
     const trimmed = draft.trim();

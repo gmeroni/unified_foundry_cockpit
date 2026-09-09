@@ -16,25 +16,21 @@
 // / off-horizon WOs have no quarter home, surfaced as a footnote; pipeline +
 // portfolio DO foot. Descoped is the engine's (already Estimate-based) spread.
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   DataGrid,
   type DataGridColumn,
   type DataGridFooterCell,
   type DataGridGroup,
-} from '../../components/DataGrid';
-import type { Project } from '../../domain/types';
-import {
-  fiscalYearLabel,
-  fiscalYearOf,
-  orderedFiscalYears,
-  orderedQuarters,
-  resolveCreditWo,
-} from '../../engine/index';
-import { formatMoney, formatMoneyK } from '../../lib/format';
-import { useData } from '../../state/hooks';
-import { useOfficialContract } from './contractOfficial';
+} from '@/components/DataGrid';
+import type { Project } from '@/domain/types';
+import { fiscalYearLabel, fiscalYearOf, orderedFiscalYears } from '@/engine';
+import { formatMoney, formatMoneyK } from '@/lib/format';
+import { useData, useKnownWoCodes } from '@/state/hooks';
+import { useOfficialContract } from '@/derive/contractOfficial';
 import './PipelineBreakdown.css';
+import { bandGroups } from '@/components/bandGroups';
+import { projectQuarters, reducesNetPipeline, woFor } from '@/derive/project';
 
 const LABEL_W = '176px';
 const TOTAL_W = '112px';
@@ -95,8 +91,14 @@ export function PipelineBreakdown() {
   const quarterKeys = official.quarterKeys;
   const fiscalYears = useMemo(() => orderedFiscalYears(quarterKeys), [quarterKeys]);
 
-  const contractedOf = (qk: string) => official.contractedByQuarter.get(qk) ?? 0;
-  const netOf = (qk: string) => official.netPipelineByQuarter.get(qk) ?? 0;
+  // useCallback, not plain functions: three memos below call these, and a
+  // fresh identity each render meant their dependency arrays could never be
+  // honest about what they read.
+  const contractedOf = useCallback(
+    (qk: string) => official.contractedByQuarter.get(qk) ?? 0,
+    [official],
+  );
+  const netOf = useCallback((qk: string) => official.netPipelineByQuarter.get(qk) ?? 0, [official]);
 
   const netPipeline = official.netPipelineTotal;
   const portfolio = official.contractedTotal + netPipeline;
@@ -104,13 +106,14 @@ export function PipelineBreakdown() {
 
   // FY column bands, shared by both grids: [label col][FY…][total col].
   const groups = useMemo<DataGridGroup[]>(() => {
-    const g: DataGridGroup[] = [{ label: '', span: 1 }];
-    for (const fy of fiscalYears) {
-      const span = quarterKeys.filter((q) => fiscalYearOf(q) === fy).length;
-      if (span > 0) g.push({ label: fiscalYearLabel(fy), span, className: 'pb-fyband' });
-    }
-    g.push({ label: '', span: 1 });
-    return g;
+    return bandGroups({
+      keys: fiscalYears,
+      span: (fy) => quarterKeys.filter((q) => fiscalYearOf(q) === fy).length,
+      label: fiscalYearLabel,
+      className: () => 'pb-fyband',
+      leading: 1, // the row-label column
+      trailing: 1, // the total column
+    });
   }, [fiscalYears, quarterKeys]);
 
   /* ---- Block 1 rows ---- */
@@ -124,7 +127,13 @@ export function PipelineBreakdown() {
         cell: contractedOf,
         total: official.contractedTotal,
       },
-      { key: 'pipeline', kind: 'pipeline', label: 'Pipeline — net', cell: netOf, total: netPipeline },
+      {
+        key: 'pipeline',
+        kind: 'pipeline',
+        label: 'Pipeline — net',
+        cell: netOf,
+        total: netPipeline,
+      },
       {
         key: 'portfolio',
         kind: 'portfolio',
@@ -133,7 +142,7 @@ export function PipelineBreakdown() {
         total: portfolio,
       },
     ],
-    [official, netPipeline, portfolio],
+    [official, netPipeline, portfolio, contractedOf, netOf],
   );
 
   const summaryColumns = useMemo<DataGridColumn<SummaryRow>[]>(() => {
@@ -181,10 +190,10 @@ export function PipelineBreakdown() {
         ),
     });
     return cols;
-  }, [quarterKeys, official, netPipeline]);
+  }, [quarterKeys, official, netPipeline, contractedOf, netOf]);
 
   /* ---- Block 2 rows ---- */
-  const knownWo = useMemo(() => new Set(data.sows.map((s) => s.code)), [data.sows]);
+  const knownWo = useKnownWoCodes();
 
   const activeRows = useMemo<ActiveRow[]>(() => {
     const out: ActiveRow[] = [];
@@ -195,9 +204,8 @@ export function PipelineBreakdown() {
       const parts = new Map<string, QuarterPart>();
       let hasContracted = false;
       let value = 0;
-      for (const qk of orderedQuarters(project.estimateMonths)) {
-        const woRaw = project.woByQuarter[qk];
-        const wo = typeof woRaw === 'string' && woRaw.length > 0 ? woRaw : null;
+      for (const qk of projectQuarters(project)) {
+        const wo = woFor(project, qk);
         if (wo !== null) {
           parts.set(qk, { wo, value: 0 });
           hasContracted = true;
@@ -216,12 +224,12 @@ export function PipelineBreakdown() {
   const descopedRows = useMemo<DescopedRow[]>(
     () =>
       data.projects
-        .filter((p) => p.descoped && (p.clientEstimate ?? 0) > 0 && !resolveCreditWo(p, knownWo))
+        .filter((p) => reducesNetPipeline(p, knownWo))
         .sort((a, b) => a.order - b.order)
         .map((project) => ({
           kind: 'descoped' as const,
           project,
-          quarters: new Set(orderedQuarters(project.estimateMonths)),
+          quarters: new Set(projectQuarters(project)),
           value: -(project.clientEstimate ?? 0),
         })),
     [data.projects, knownWo],
@@ -247,7 +255,10 @@ export function PipelineBreakdown() {
           <span className="pb-proj">
             <span className="pb-proj__name">{row.project.name}</span>
             {row.kind === 'active' && row.crossing && (
-              <span className="pb-proj__tag" title="Crosses quarters: part contracted, part pipeline">
+              <span
+                className="pb-proj__tag"
+                title="Crosses quarters: part contracted, part pipeline"
+              >
                 split
               </span>
             )}
@@ -301,7 +312,7 @@ export function PipelineBreakdown() {
       cellStyle: descopedTint,
       render: (row) =>
         row.kind === 'descoped' ? (
-          <span className="num pb-total pb-total--neg">−{formatMoney(-row.value)}</span>
+          <span className="num pb-total pb-total--neg">{formatMoney(-row.value)}</span>
         ) : (
           <span className="num pb-total pb-cell-pipe">{formatMoney(row.value)}</span>
         ),
@@ -327,7 +338,12 @@ export function PipelineBreakdown() {
         align: 'right' as const,
         className: 'pb-foot-net',
       })),
-      { key: 't', content: formatMoney(netPipeline), align: 'right' as const, className: 'pb-foot-net' },
+      {
+        key: 't',
+        content: formatMoney(netPipeline),
+        align: 'right' as const,
+        className: 'pb-foot-net',
+      },
     ];
     if (official.descopedTotal > 0) {
       const descoped: DataGridFooterCell[] = [
@@ -336,14 +352,14 @@ export function PipelineBreakdown() {
           const d = official.descopedByQuarter.get(qk) ?? 0;
           return {
             key: qk,
-            content: d > 0 ? `−${formatMoneyK(d)}` : '—',
+            content: d > 0 ? `-${formatMoneyK(d)}` : '—',
             align: 'right' as const,
             className: 'pb-foot-neg',
           };
         }),
         {
           key: 't',
-          content: `−${formatMoney(official.descopedTotal)}`,
+          content: `-${formatMoney(official.descopedTotal)}`,
           align: 'right' as const,
           className: 'pb-foot-neg',
         },
@@ -351,7 +367,7 @@ export function PipelineBreakdown() {
       return [gross, descoped, net];
     }
     return [gross, net];
-  }, [quarterKeys, official, netPipeline]);
+  }, [quarterKeys, official, netPipeline, netOf]);
 
   return (
     <div className="pipeline-breakdown">

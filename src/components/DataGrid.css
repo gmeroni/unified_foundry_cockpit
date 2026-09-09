@@ -1,8 +1,11 @@
 /* DataGrid — opaque, high-contrast, keyboard-navigable table primitive. */
 
+/* Consumers tune the grid through THESE variables, not by reaching into
+   .dg__* internals from their own stylesheet. */
 .dg {
   --dg-row-py: var(--sp-2);
   --dg-row-px: var(--sp-3);
+  --dg-font-size: var(--fs-sm);
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--r-card);
@@ -28,7 +31,7 @@
   background: var(--c-surface);
   color: var(--c-text);
   font-family: var(--font-sans);
-  font-size: var(--fs-sm);
+  font-size: var(--dg-font-size);
 }
 
 /* -- fit mode: compress every column into view, no horizontal scroll -------- */
@@ -93,10 +96,6 @@ thead .dg__cell--sticky {
   top: 0;
   z-index: 3;
   text-align: center;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: var(--fs-xs);
-  color: var(--c-text-muted);
   border-left: 1px solid var(--c-border);
 }
 
@@ -146,10 +145,6 @@ thead .dg__cell--sticky {
   background: var(--c-accent-weak);
   color: var(--c-text);
   font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   text-align: left;
   padding: var(--sp-1) var(--dg-row-px);
   border-bottom: 1px solid var(--c-border);
@@ -217,10 +212,6 @@ tfoot .dg__foot {
 tfoot .dg__foot.dg__cell--sticky {
   z-index: 1;
   font-family: var(--font-sans);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: var(--fs-xs);
-  color: var(--c-text-muted);
 }
 
 /* Divider between month totals so the footer reads as banded like the header. */
@@ -228,19 +219,13 @@ tfoot .dg__foot + .dg__foot {
   border-left: 1px solid var(--c-border);
 }
 
-/* Secondary footer row (e.g. the € run rate): a lighter divider from the
-   primary totals row above it, and slightly de-emphasised so totals stay first. */
-tfoot .dg__foot.dg-foot-runrate {
-  border-top: 1px solid var(--c-border);
-  background: color-mix(in srgb, var(--c-accent) 5%, var(--c-surface-2));
-  font-weight: 600;
-  color: var(--c-text-muted);
-}
-
 /* -- focus ----------------------------------------------------------------- */
 
-.dg__cell :focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: -2px;
-  border-radius: var(--r-sm);
+/* A column band the consumer marks as in focus (e.g. the selected quarter).
+   The modifier is the grid's, so its styling lives here — it used to be defined
+   in demand.css, scoped to two Demand components. */
+.dg__group--focus {
+  background: var(--c-accent-weak);
+  color: var(--c-accent);
+  box-shadow: inset 0 -2px 0 var(--c-accent);
 }

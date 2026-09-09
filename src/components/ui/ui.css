@@ -35,11 +35,6 @@
   pointer-events: none;
 }
 
-.ui-btn:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: 2px;
-}
-
 .ui-btn--sm {
   padding: var(--sp-1) var(--sp-3);
   font-size: var(--fs-xs);
@@ -236,11 +231,6 @@
   color: var(--c-text);
 }
 
-.ui-modal__close:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: 1px;
-}
-
 .ui-modal__body {
   padding: var(--sp-5);
   overflow-y: auto;
@@ -275,7 +265,8 @@
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
   cursor: pointer;
-  background-image: linear-gradient(45deg, transparent 50%, var(--c-text-muted) 50%),
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--c-text-muted) 50%),
     linear-gradient(135deg, var(--c-text-muted) 50%, transparent 50%);
   background-position:
     calc(100% - var(--sp-4)) center,
@@ -291,14 +282,9 @@
 
 .ui-select:hover {
   border-color: var(--c-border-strong);
-  background-image: linear-gradient(45deg, transparent 50%, var(--c-text) 50%),
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--c-text) 50%),
     linear-gradient(135deg, var(--c-text) 50%, transparent 50%);
-}
-
-.ui-select:focus-visible {
-  outline: none;
-  border-color: var(--c-accent);
-  box-shadow: 0 0 0 2px var(--c-accent-weak);
 }
 
 .ui-select:disabled {
@@ -362,11 +348,6 @@
 
 .ui-toggle--on .ui-toggle__thumb {
   transform: translateX(16px);
-}
-
-.ui-toggle:focus-visible .ui-toggle__track {
-  outline: 2px solid var(--c-accent);
-  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -456,7 +437,7 @@
 
 .ui-toast__icon {
   flex: none;
-  margin-top: 1px;
+  margin-top: var(--sp-hair);
 }
 
 .ui-toast__msg {
@@ -478,17 +459,14 @@
   background: transparent;
   color: var(--c-text-faint);
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 .ui-toast__close:hover {
   background: color-mix(in srgb, var(--c-text) 8%, transparent);
   color: var(--c-text);
 }
-.ui-toast__close:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: 1px;
-}
-
 .ui-toast--info {
   border-left-color: var(--c-accent);
   background: color-mix(in srgb, var(--c-accent) 8%, var(--glass-bg));

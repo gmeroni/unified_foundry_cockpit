@@ -108,36 +108,17 @@
 
 /* One 100% stacked proportion bar — the authoritative budget-split visual;
    the list below reads as its legend. */
+/* Track + segment recipe: styles/recipes.css (.segbar .segbar--framed
+   .segbar--divided). */
 .funding-stack {
-  display: flex;
-  height: 12px;
-  border-radius: var(--r-pill);
-  overflow: hidden;
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
+  --segbar-h: 12px;
 }
 
+/* The only real difference from the recipe: this bar animates as the split
+   changes, and its segments never collapse below a visible sliver. */
 .funding-stack__seg {
-  height: 100%;
   min-width: 3px;
   transition: width 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.funding-stack__seg + .funding-stack__seg {
-  border-left: 1px solid var(--c-surface);
-}
-
-.funding-stack__seg--core {
-  background: var(--c-fund-core);
-}
-.funding-stack__seg--growth {
-  background: var(--c-fund-growth);
-}
-.funding-stack__seg--value {
-  background: var(--c-fund-value);
-}
-.funding-stack__seg--da {
-  background: var(--c-fund-da);
 }
 
 .funding-breakdown__list {
@@ -172,11 +153,6 @@
 
 .funding-toggle:hover .chip {
   filter: brightness(1.04);
-}
-
-.funding-toggle:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: 2px;
 }
 
 .funding-toggle__chevron {
@@ -227,7 +203,7 @@
 .funding-detail__list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-0);
 }
 
 .funding-detail__row {
@@ -236,7 +212,7 @@
   justify-content: space-between;
   gap: var(--sp-4);
   font-size: var(--fs-sm);
-  padding: 2px 0;
+  padding: var(--sp-0) 0;
 }
 
 .funding-detail__row + .funding-detail__row {

@@ -82,7 +82,7 @@
 .topnav__nav {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--sp-0);
   flex: 1 1 auto;
   min-width: 0;
   flex-wrap: wrap;
@@ -96,7 +96,9 @@
   font-size: var(--fs-sm);
   font-weight: 500;
   white-space: nowrap;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 .topnav__link:hover {
   background: var(--c-surface-2);
@@ -127,7 +129,10 @@
   background: var(--c-surface);
   color: var(--c-text-muted);
   text-decoration: none;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 .topnav__admin:hover {
   background: var(--c-surface-2);
@@ -151,7 +156,9 @@
   padding: var(--sp-1) var(--sp-3);
   border-radius: var(--r-pill);
   cursor: pointer;
-  transition: transform 0.1s ease, background-color 0.15s ease;
+  transition:
+    transform 0.1s ease,
+    background-color 0.15s ease;
 }
 .topnav__theme:hover {
   background: var(--c-surface-2);

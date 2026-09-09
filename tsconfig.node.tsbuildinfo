@@ -1,0 +1,1 @@
+{"root":["./db/api.test.ts","./db/api.ts","./db/portability.test.ts","./db/rows.generated.ts","./db/schemaparity.test.ts","./db/seed.test.ts","./db/snapshot.test.ts","./db/snapshot.ts","./db/sqlite.ts","./db/store.test.ts","./db/store.ts","./alias.config.d.mts","./vite.config.ts","./vite-plugin-state.ts","./vitest.setup.ts"],"version":"5.9.3"}

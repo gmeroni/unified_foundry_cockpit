@@ -5,18 +5,27 @@
 // a guarded remove action.
 
 import { useMemo, useState } from 'react';
-import type { FundingSource, Project } from '../../domain/types';
-import { orderedQuarters } from '../../engine/index';
-import { formatDate, formatMD, formatMoney, formatMoneyK } from '../../lib/format';
-import { useCost, useData } from '../../state/hooks';
-import { useStore } from '../../state/store';
-import { Button, CalendarIcon, ConfirmDialog, CopyIcon, MoneyInput, NoteIcon, TrashIcon } from '../../components/ui';
-import { ProjectAttributeBar, DESCOPED_CARD_CLASS, isDescopedProject } from './ProjectAttributeBar';
+import type { Project } from '@/domain/types';
+import { formatDate, formatMD, formatMoney, formatMoneyK, formatSignedMoney } from '@/lib/format';
+import { useCost, useData } from '@/state/hooks';
+import { useStore } from '@/state/store';
+import {
+  Button,
+  CalendarIcon,
+  ConfirmDialog,
+  CopyIcon,
+  MoneyInput,
+  NoteIcon,
+  TrashIcon,
+} from '@/components/ui';
+import { ProjectAttributeBar } from './ProjectAttributeBar';
 import { ProjectEstimateGrid } from './ProjectEstimateGrid';
 import { FundingSplitBreakdown } from './FundingSplitBreakdown';
 import { DuplicateProjectDialog } from './DuplicateProjectDialog';
 import { ProjectDescriptionDialog } from './ProjectDescriptionDialog';
-import { proratedEstimateByQuarter } from './estimateSplit';
+import { FUND_MOD } from '@/domain/funding';
+import { fundingShares, projectEstimateSplit, woFor, woLabeller } from '@/derive/project';
+import './ProjectCard.css';
 
 export interface ProjectCardProps {
   project: Project;
@@ -28,18 +37,7 @@ export interface ProjectCardProps {
   onToggleMerge?: () => void;
 }
 
-function signedMoney(n: number): string {
-  return n >= 0 ? `+${formatMoney(n)}` : formatMoney(n);
-}
-
 /** Funding source -> shared chip-tone modifier. */
-const FUND_MOD: Record<FundingSource, 'core' | 'growth' | 'value' | 'da'> = {
-  'EOS Core': 'core',
-  'EOS Growth': 'growth',
-  'EOS Value': 'value',
-  'D&A': 'da',
-};
-
 export function ProjectCard({
   project,
   collapsed,
@@ -56,41 +54,32 @@ export function ProjectCard({
   const [descriptionOpen, setDescriptionOpen] = useState(false);
 
   // WO code -> "code — label" for the collapsed status-chip tooltip.
-  const woTitle = useMemo(() => {
-    const byCode = new Map(data.sows.map((s) => [s.code, s.label]));
-    return (code: string) => {
-      const label = byCode.get(code);
-      return label ? `${code} — ${label}` : code;
-    };
-  }, [data.sows]);
+  const woTitle = useMemo(() => woLabeller(data.sows), [data.sows]);
 
   const actual = cost.projectCost.get(project.id) ?? 0;
   // Collapsed card's funding chips: the project's Actual apportioned by the
   // secondary %. (The expanded FundingSplitBreakdown below splits the
   // Estimate instead — see estimateSplit.ts.)
-  const splitSecShare = project.fundingSplit ? project.fundingSplit.secondaryPct / 100 : 0;
-  const splitPrimaryAmount = actual * (1 - splitSecShare);
-  const splitSecondaryAmount = actual * splitSecShare;
-  const actualByQuarter = cost.projectCostByQuarter.get(project.id);
+  const [primaryFunding, secondaryFunding] = fundingShares(project);
+  const splitPrimaryAmount = actual * primaryFunding.share;
+  const splitSecondaryAmount = actual * (secondaryFunding?.share ?? 0);
   // The Estimate/Actual breakdowns follow THIS project's own spanned quarters.
-  const quarterKeys = useMemo(() => orderedQuarters(project.estimateMonths), [project.estimateMonths]);
+  const { quarters: quarterKeys, estimateByQuarter } = useMemo(
+    () => projectEstimateSplit(project, cost),
+    [project, cost],
+  );
   const projectMD = cost.projectMD.get(project.id) ?? 0;
   const hasEstimate = project.clientEstimate != null;
   const variance = hasEstimate ? (project.clientEstimate as number) - actual : 0;
 
-  const estimateByQuarter = useMemo(
-    () => proratedEstimateByQuarter(project.clientEstimate, quarterKeys, actualByQuarter, actual),
-    [project.clientEstimate, quarterKeys, actualByQuarter, actual],
-  );
-
   const hasDescription = project.description.trim().length > 0;
-  const descoped = isDescopedProject(project);
+  const descoped = project.descoped;
   const className = [
     'card',
     'project-card',
     collapsed ? 'project-card--collapsed' : '',
     collapsed && mergeSelected ? 'project-card--merge-selected' : '',
-    descoped ? DESCOPED_CARD_CLASS : '',
+    descoped ? 'project-card--descoped' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -148,15 +137,19 @@ export function ProjectCard({
             </span>
             <span className="pc-sum__status">
               {quarterKeys.map((quarterKey) => {
-                const wo = project.woByQuarter[quarterKey];
-                const contracted = typeof wo === 'string' && wo.length > 0;
+                const wo = woFor(project, quarterKey);
+                const contracted = wo !== null;
                 const qEstimate = estimateByQuarter.get(quarterKey);
                 const woLabel = contracted ? woTitle(wo) : 'Pipeline — not yet on a Work Order';
                 return (
                   <span
                     key={quarterKey}
                     className={`chip chip--${contracted ? 'contracted' : 'pipeline'}`}
-                    title={qEstimate != null ? `${woLabel} · Estimate ${formatMoney(qEstimate)} (prorated)` : woLabel}
+                    title={
+                      qEstimate != null
+                        ? `${woLabel} · Estimate ${formatMoney(qEstimate)} (prorated)`
+                        : woLabel
+                    }
                   >
                     {quarterKey} · {contracted ? wo : 'Pipeline'}
                     {qEstimate != null && (
@@ -177,7 +170,9 @@ export function ProjectCard({
                     ? `Remove ${project.name} from combined team`
                     : `Add ${project.name} to combined team`
                 }
-                title={mergeSelected ? 'In combined team — click to remove' : 'Add to combined team'}
+                title={
+                  mergeSelected ? 'In combined team — click to remove' : 'Add to combined team'
+                }
                 onClick={onToggleMerge}
               >
                 <span className="pc-merge__glyph" aria-hidden="true">
@@ -203,7 +198,9 @@ export function ProjectCard({
                   size="sm"
                   className={hasDescription ? 'pc-icon-note pc-icon-note--set' : 'pc-icon-note'}
                   title={hasDescription ? project.description : 'Add a description'}
-                  aria-label={hasDescription ? 'Edit project description' : 'Add project description'}
+                  aria-label={
+                    hasDescription ? 'Edit project description' : 'Add project description'
+                  }
                   onClick={() => setDescriptionOpen(true)}
                 >
                   <NoteIcon filled={hasDescription} />
@@ -250,8 +247,8 @@ export function ProjectCard({
               </span>
               <span className="stat-strip__breakdown num">
                 {quarterKeys.map((quarterKey, i) => {
-                  const wo = project.woByQuarter[quarterKey];
-                  const contracted = typeof wo === 'string' && wo.length > 0;
+                  const wo = woFor(project, quarterKey);
+                  const contracted = wo !== null;
                   return (
                     <span key={quarterKey} className="stat-strip__breakdown-item">
                       {i > 0 && <span aria-hidden="true"> · </span>}
@@ -285,7 +282,7 @@ export function ProjectCard({
                     : ' stat-strip__value--muted')
                 }
               >
-                {hasEstimate ? signedMoney(variance) : '—'}
+                {hasEstimate ? formatSignedMoney(variance) : '—'}
               </span>
             </div>
 
@@ -322,17 +319,19 @@ export function ProjectCard({
         onCancel={() => setConfirmOpen(false)}
       />
 
-      <DuplicateProjectDialog
-        project={project}
-        open={duplicateOpen}
-        onClose={() => setDuplicateOpen(false)}
-      />
+      {/* Mounted only while open, so each opening starts from fresh state
+          instead of an effect reseeding it after the first paint. */}
+      {duplicateOpen && (
+        <DuplicateProjectDialog project={project} open onClose={() => setDuplicateOpen(false)} />
+      )}
 
-      <ProjectDescriptionDialog
-        project={project}
-        open={descriptionOpen}
-        onClose={() => setDescriptionOpen(false)}
-      />
+      {descriptionOpen && (
+        <ProjectDescriptionDialog
+          project={project}
+          open
+          onClose={() => setDescriptionOpen(false)}
+        />
+      )}
     </section>
   );
 }

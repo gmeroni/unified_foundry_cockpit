@@ -4,14 +4,14 @@ Each item is self-contained: problem, acceptance test, affected files. Work one 
 
 ## Deferred from v1 (explicitly cut to stay lean)
 
-- **CSV / Excel export** — export the weekly grid, demand grid, and quarter financial summary. *Accept:* a button produces a CSV whose totals match the on-screen totals. *Files:* a new `src/lib/exportCsv.ts` + buttons in the relevant views.
-- **What-if scenario compare** — duplicate a quarter's plan as a scenario and view side by side. *Accept:* editing a scenario doesn't mutate the base; a diff view shows €/FTE deltas. *Files:* `AppState` gains a `scenarios` slice (schema bump + migration); new `src/views/Scenarios/`.
-- **Print / PDF one-pager** — print stylesheet for Quarter Financials + Cross-Reference. *Accept:* `@media print` renders a clean one-page summary. *Files:* `src/styles/print.css`, a Print action.
-- **Per-project supply assignment** — split a resource's weekly % across projects so the cross-reference can say "Project X is short a Data Eng". *Accept:* allocations carry an optional `projectId`; cross-reference can group by project. *Files:* `Allocation` type (schema bump), Team Management grid, capacity engine.
-- **Baseline/Flex split in the cross-reference** — show gap separately for Baseline vs Flex demand/supply. *Files:* `capacity.ts` (new variant), Cross-Reference toggle.
-- **Multi-engagement support** — manage more than one engagement file. *Files:* persistence layer, a workspace switcher.
-- **Undo / redo** — history stack over store mutations. *Files:* `src/state/history.ts`.
-- **Charts** — capacity trend and burn-vs-commitment over quarters. *Files:* a small chart component (no heavy dep); Quarter Financials + Cross-Reference.
+- **CSV / Excel export** — export the weekly grid, demand grid, and quarter financial summary. _Accept:_ a button produces a CSV whose totals match the on-screen totals. _Files:_ a new `src/lib/exportCsv.ts` + buttons in the relevant views.
+- **What-if scenario compare** — duplicate a quarter's plan as a scenario and view side by side. _Accept:_ editing a scenario doesn't mutate the base; a diff view shows €/FTE deltas. _Files:_ `AppState` gains a `scenarios` slice (schema bump + migration); new `src/views/Scenarios/`.
+- **Print / PDF one-pager** — print stylesheet for Quarter Financials + Cross-Reference. _Accept:_ `@media print` renders a clean one-page summary. _Files:_ `src/styles/print.css`, a Print action.
+- **Per-project supply assignment** — split a resource's weekly % across projects so the cross-reference can say "Project X is short a Data Eng". _Accept:_ allocations carry an optional `projectId`; cross-reference can group by project. _Files:_ `Allocation` type (schema bump), Team Management grid, capacity engine.
+- **Baseline/Flex split in the cross-reference** — show gap separately for Baseline vs Flex demand/supply. _Files:_ `capacity.ts` (new variant), Cross-Reference toggle.
+- **Multi-engagement support** — manage more than one engagement file. _Files:_ persistence layer, a workspace switcher.
+- **Undo / redo** — history stack over store mutations. _Files:_ `src/state/history.ts`.
+- **Charts** — capacity trend and burn-vs-commitment over quarters. _Files:_ a small chart component (no heavy dep); Quarter Financials + Cross-Reference.
 
 ## The loop
 

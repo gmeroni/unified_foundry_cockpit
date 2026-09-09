@@ -1,0 +1,83 @@
+/* ProjectHorizonBar — per-project estimate horizon: add/remove months and
+   quarters at either end. */
+
+/* ---- Estimate horizon control ---------------------------------------------
+ * Per-project control (each project owns its own months): the project's months
+ * grouped by calendar quarter, with "+ month" / "+ quarter" actions. Horizons
+ * stay contiguous, so only the last month chip is removable.
+ */
+.horizon {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+  padding: var(--sp-2) var(--sp-1);
+}
+
+/* Sits at the top of a project's estimate grid; a hairline separates it from
+   the month columns below. */
+.horizon--project {
+  padding: var(--sp-1) var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-1);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.horizon__actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.horizon__quarters {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.horizon__quarter {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.horizon__quarter-key {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--c-text-muted);
+}
+
+.horizon__chips {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+}
+
+.horizon__chip {
+  color: var(--c-text-muted);
+}
+
+.horizon__chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin: -2px -4px -2px 2px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.horizon__chip-remove:hover {
+  background: var(--c-deficit-weak);
+  color: var(--c-deficit);
+}

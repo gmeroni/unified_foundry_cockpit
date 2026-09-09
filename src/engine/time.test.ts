@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { Q3_26, planningQuarters } from '../domain/period';
+import { Q3_26, planningQuarters } from '@/domain/period';
 import {
   businessDaysInMonth,
+  businessDaysInMonthIndexed,
   currentQuarterKey,
   defaultQuarter,
   fiscalYearLabel,
   fiscalYearOf,
+  indexBusinessDayOverrides,
   monthLabel,
   nextMonth,
   orderedFiscalYears,
@@ -199,5 +201,48 @@ describe('businessDaysInMonth', () => {
 
   it('ignores an override for a different month', () => {
     expect(businessDaysInMonth('2026-08', [{ monthKey: '2026-07', businessDays: 20 }])).toBe(21);
+  });
+});
+
+// --- Slice 1: the business-day caches ----------------------------------------
+// A month's Mon–Fri count is immutable, so it is memoized; the override scan is
+// hoisted into a reusable index for hot loops. Both must agree with the original
+// single-shot form for every month of a multi-year span, overrides or not.
+describe('business-day caching', () => {
+  const months: string[] = [];
+  for (let y = 2025; y <= 2028; y++) {
+    for (let m = 1; m <= 12; m++) months.push(`${y}-${String(m).padStart(2, '0')}`);
+  }
+
+  it('is stable across repeated calls (memoized, not drifting)', () => {
+    for (const m of months) {
+      expect(businessDaysInMonth(m, [])).toBe(businessDaysInMonth(m, []));
+    }
+    // A known figure still holds after the cache is warm.
+    expect(businessDaysInMonth('2026-08', [])).toBe(21);
+  });
+
+  it('indexBusinessDayOverrides + businessDaysInMonthIndexed match the linear form', () => {
+    const overrides = [
+      { monthKey: '2026-07', businessDays: 20 },
+      { monthKey: '2027-02', businessDays: 15 },
+    ];
+    const index = indexBusinessDayOverrides(overrides);
+    for (const m of months) {
+      expect(businessDaysInMonthIndexed(m, index)).toBe(businessDaysInMonth(m, overrides));
+    }
+    expect(businessDaysInMonthIndexed('2026-07', index)).toBe(20);
+    expect(businessDaysInMonthIndexed('2027-02', index)).toBe(15);
+  });
+
+  it('the index is FIRST-wins on a duplicated month, like overrides.find()', () => {
+    const dupes = [
+      { monthKey: '2026-07', businessDays: 20 },
+      { monthKey: '2026-07', businessDays: 5 },
+    ];
+    expect(indexBusinessDayOverrides(dupes).get('2026-07')).toBe(20);
+    expect(businessDaysInMonthIndexed('2026-07', indexBusinessDayOverrides(dupes))).toBe(
+      businessDaysInMonth('2026-07', dupes),
+    );
   });
 });

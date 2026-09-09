@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Node 22 is the floor and it is load-bearing: the store runs on node:sqlite,
+          # which does not exist on Node 20 (and needs >= 22.5). Keep it when upgrading.
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      # db/rows.generated.ts, src/domain/generated.ts and src/state/seed.generated.json
+      # are committed artefacts of db/schema.sql and db/seed.sql. Fail if someone
+      # changed the SQL without regenerating them.
+      - run: npm run gen:check
+      - run: npm test

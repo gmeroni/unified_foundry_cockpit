@@ -1,0 +1,45 @@
+/* DemandRollup — demand by skill and month, under the project list. */
+
+/* ---- Demand roll-up (inside the summary drawer) --------------------------- */
+
+.demand-rollup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.demand-rollup__legend {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}
+
+.demand-rollup__ramp {
+  flex: 1;
+  max-width: 160px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--c-border);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--c-accent) 4%, var(--c-surface)),
+    var(--c-accent)
+  );
+}
+
+/* "Avg · Q3.26" header: stacks the label over the quarter it's scoped to, so
+   the summary column can't be mistaken for a full-horizon average. */
+.demand-rollup__avg-head {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+}
+
+.demand-rollup__avg-q {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--c-accent);
+}

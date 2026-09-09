@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { AppState, EstimateRow, Project } from '../domain/types';
-import { cellMD, computeCost } from './cost';
+import type { AppState, EstimateRow, Project } from '@/domain/types';
+import { cellMD, computeCost, resolveCellRate } from './cost';
+import { quarterKeyOf } from './time';
 
 // Fixture rates: baselineThresholdMD 10, baselineRate 100, LEGACY flexSimple 50,
 // flexPremium 200; NEW (post-cutoff) flexSimple 30, flexPremium 120; July forced
@@ -134,7 +135,11 @@ describe('computeCost — flex rate era by project createdAt (rate cutoff)', () 
       costState({
         skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
         projects: [proj('p1', 'WO06', 0), projNew('p2', 'WO06', 1), proj('p3', 'WO06', 2)],
-        estimateRows: [rowAuto('r1', 'p1', 'A'), rowAuto('r2', 'p2', 'A'), rowAuto('r3', 'p3', 'A')],
+        estimateRows: [
+          rowAuto('r1', 'p1', 'A'),
+          rowAuto('r2', 'p2', 'A'),
+          rowAuto('r3', 'p3', 'A'),
+        ],
         estimates: [
           { rowId: 'r1', monthKey: '2026-07', fte: 0.3 }, // 6 MD => baseline
           { rowId: 'r2', monthKey: '2026-07', fte: 1 }, // 20 MD => flex (new)
@@ -153,7 +158,12 @@ describe('computeCost — ordered budget fill with hard cutoff', () => {
   // Four projects in list order; per-project auto MD 6, 3, 5, 1; threshold 10.
   const state = costState({
     skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
-    projects: [proj('p1', 'WO06', 0), proj('p2', 'WO06', 1), proj('p3', 'WO06', 2), proj('p4', 'WO06', 3)],
+    projects: [
+      proj('p1', 'WO06', 0),
+      proj('p2', 'WO06', 1),
+      proj('p3', 'WO06', 2),
+      proj('p4', 'WO06', 3),
+    ],
     estimateRows: [
       rowAuto('r1', 'p1', 'A'),
       rowAuto('r2', 'p2', 'A'),
@@ -224,7 +234,14 @@ describe('computeCost — rate override bills flat, outside the budget', () => {
     skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
     projects: [proj('p1', 'WO06', 0), proj('p2', 'WO06', 1)],
     estimateRows: [
-      { id: 'r1', projectId: 'p1', roleLabel: 'A', skillProfileId: 'A', order: 0, rateOverride: 80 },
+      {
+        id: 'r1',
+        projectId: 'p1',
+        roleLabel: 'A',
+        skillProfileId: 'A',
+        order: 0,
+        rateOverride: 80,
+      },
       rowAuto('r2', 'p2', 'A'),
     ],
     estimates: [
@@ -361,7 +378,10 @@ describe('computeCost — descoped credit against a WO', () => {
     expect(wo07?.effective).toBeCloseTo(-30000, 6);
     expect(r.contractedValue).toBeCloseTo(-30000, 6);
     expect(r.descopedEstimateTotal).toBe(0);
-    expect(r.quarters.find((q) => q.quarterKey === 'Q3.26')?.contractedValue).toBeCloseTo(-30000, 6);
+    expect(r.quarters.find((q) => q.quarterKey === 'Q3.26')?.contractedValue).toBeCloseTo(
+      -30000,
+      6,
+    );
   });
 
   it('an unknown creditWo falls back to a pipeline reduction (unchanged behaviour)', () => {
@@ -379,5 +399,119 @@ describe('computeCost — descoped credit against a WO', () => {
     expect(r.descopedEstimateTotal).toBe(30000);
     expect(r.descopedEstimateByQuarter.get('Q3.26')).toBeCloseTo(30000, 6);
     expect(r.sowEffective.find((s) => s.code === 'WO06')?.credit).toBe(0);
+  });
+});
+
+// --- Slice 1: snapshot memoization -------------------------------------------
+// computeCost is pure and the store replaces `data` wholesale on every mutation,
+// so the breakdown is cached on the snapshot's identity. These pin the contract
+// the cache relies on: same reference in => same reference out; a different
+// object (even a structurally identical one) => a freshly computed breakdown.
+describe('computeCost — memoized on snapshot identity', () => {
+  it('returns the IDENTICAL breakdown for the same snapshot reference', () => {
+    const state = costState();
+    const first = computeCost(state);
+    const second = computeCost(state);
+    expect(second).toBe(first);
+    // The inner collections are shared too — that referential stability is what
+    // keeps downstream useMemos from invalidating.
+    expect(second.projectCost).toBe(first.projectCost);
+    expect(second.quarters).toBe(first.quarters);
+  });
+
+  it('recomputes for a NEW snapshot, even a structurally identical one', () => {
+    const a = costState();
+    const b = costState();
+    const first = computeCost(a);
+    const second = computeCost(b);
+    expect(second).not.toBe(first);
+    // ...and agrees to the last digit.
+    expect(second.contractedValue).toBe(first.contractedValue);
+    expect(second.pipelineValue).toBe(first.pipelineValue);
+    expect(second.baselineValue).toBe(first.baselineValue);
+    expect(second.flexValue).toBe(first.flexValue);
+    expect([...second.projectCost]).toEqual([...first.projectCost]);
+  });
+
+  it('a mutated snapshot gets its own, different breakdown', () => {
+    const before = costState();
+    const after = costState({
+      estimates: [{ rowId: 'rowA', monthKey: '2026-07', fte: 2 }],
+    });
+    expect(computeCost(after)).not.toBe(computeCost(before));
+    expect(computeCost(after).projectMD.get('p1')).not.toBe(
+      computeCost(before).projectMD.get('p1'),
+    );
+  });
+});
+
+describe('resolveCellRate — the one rate model', () => {
+  const rateConfig = costState().rateConfig;
+  const legacy = proj('p1', 'WO06');
+  const post = { ...legacy, createdAt: '2026-09-01T00:00:00.000Z' };
+
+  it('a row override bills flat, whatever the tier or skill', () => {
+    for (const tier of ['baseline', 'flex'] as const) {
+      for (const premiumFlex of [false, true]) {
+        expect(
+          resolveCellRate({ rateConfig, project: legacy, rateOverride: 777, premiumFlex, tier }),
+        ).toBe(777);
+      }
+    }
+  });
+
+  it('baseline tier bills the baseline rate for every skill and vintage', () => {
+    for (const project of [legacy, post]) {
+      for (const premiumFlex of [false, true]) {
+        expect(
+          resolveCellRate({
+            rateConfig,
+            project,
+            rateOverride: null,
+            premiumFlex,
+            tier: 'baseline',
+          }),
+        ).toBe(rateConfig.baselineRate);
+      }
+    }
+  });
+
+  it('flex tier is skill- AND vintage-aware', () => {
+    const flex = (project: Project | undefined, premiumFlex: boolean) =>
+      resolveCellRate({ rateConfig, project, rateOverride: null, premiumFlex, tier: 'flex' });
+    expect(flex(legacy, false)).toBe(rateConfig.flexSimpleRate);
+    expect(flex(legacy, true)).toBe(rateConfig.flexPremiumRate);
+    expect(flex(post, false)).toBe(rateConfig.newFlexSimpleRate);
+    expect(flex(post, true)).toBe(rateConfig.newFlexPremiumRate);
+    // A missing project falls back to the LEGACY rates (the safe default).
+    expect(flex(undefined, false)).toBe(rateConfig.flexSimpleRate);
+    expect(flex(undefined, true)).toBe(rateConfig.flexPremiumRate);
+  });
+
+  it('reproduces the engine’s own per-project total (grid ≡ engine)', () => {
+    // The Demand grid prices its cells with resolveCellRate + cellMD; summing
+    // that way must land on the engine's projectCost to the last digit.
+    const state = costState();
+    const cost = computeCost(state);
+    const rowById = new Map(state.estimateRows.map((r) => [r.id, r]));
+    const skillById = new Map(state.skillProfiles.map((s) => [s.id, s]));
+    const project = state.projects[0];
+    const tiers = cost.projectTierByQuarter.get(project.id);
+
+    let total = 0;
+    for (const est of state.estimates) {
+      const row = rowById.get(est.rowId)!;
+      if (row.projectId !== project.id) continue;
+      total +=
+        cellMD(est.fte, est.monthKey, state.businessDayOverrides) *
+        resolveCellRate({
+          rateConfig: state.rateConfig,
+          project,
+          rateOverride: row.rateOverride,
+          premiumFlex: skillById.get(row.skillProfileId)?.premiumFlex ?? false,
+          tier: tiers?.get(quarterKeyOf(est.monthKey)) ?? 'flex',
+        });
+    }
+    expect(total).toBe(cost.projectCost.get(project.id));
   });
 });

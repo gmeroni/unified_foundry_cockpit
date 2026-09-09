@@ -3,18 +3,26 @@
 // ProjectEstimateGrid, DemandRollup, demand.css.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { estimatedQuartersByProject, orderedQuarters, resolveCreditWo } from '../../engine/index';
-import { formatMoney } from '../../lib/format';
-import { useCost, useData } from '../../state/hooks';
-import { useSelectedQuarter } from '../../state/quarter';
-import { useStore } from '../../state/store';
-import { Button, DownloadIcon, EmptyState, Select } from '../../components/ui';
+import type { Project } from '@/domain/types';
+import { estimatedQuartersByProject } from '@/engine';
+import { formatMoney, formatSignedMoney } from '@/lib/format';
+import { useCost, useData, useKnownWoCodes } from '@/state/hooks';
+import { useSelectedQuarter } from '@/state/quarter';
+import { useStore } from '@/state/store';
+import { Button, DownloadIcon, EmptyState, Select } from '@/components/ui';
 import { ProjectCard } from './ProjectCard';
 import { DemandSummaryDrawer } from './DemandSummaryDrawer';
 import { CombinedTeamModal } from './CombinedTeamModal';
 import { ProjectsSummaryDialog } from './ProjectsSummaryDialog';
-import { proratedEstimateByQuarter, type AmountLens } from './estimateSplit';
+import type { AmountLens } from '@/derive/estimateSplit';
 import './demand.css';
+import {
+  isContractedIn,
+  projectEstimateSplit,
+  reducesNetPipeline,
+  woFor,
+  woLabel,
+} from '@/derive/project';
 
 const FILTER_ALL = 'all';
 
@@ -85,7 +93,7 @@ export function Demand() {
       { value: 'descoped', label: 'Descoped' },
       ...data.sows.map((s) => ({
         value: `wo:${s.code}`,
-        label: s.label ? `${s.code} - ${s.label}` : s.code,
+        label: woLabel(s.code, s.label),
       })),
     ],
     [data.sows],
@@ -119,11 +127,11 @@ export function Demand() {
   // Known WO codes — used to tell a "credited to a WO" descoped project (its
   // estimate lands on that WO's contracted value) from an uncredited one (still
   // a net-pipeline reduction, so it belongs under the Pipeline filter).
-  const knownWo = useMemo(() => new Set(data.sows.map((s) => s.code)), [data.sows]);
+  const knownWo = useKnownWoCodes();
 
   const visibleProjects = useMemo(() => {
     // Newest first: sort by creation date desc, breaking ties on order desc.
-    const byNewest = (a: (typeof data.projects)[number], b: typeof a) =>
+    const byNewest = (a: Project, b: Project) =>
       Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.order - a.order;
     return data.projects
       .filter((p) => {
@@ -134,51 +142,45 @@ export function Demand() {
           // A descoped project not yet credited to a WO still reduces net
           // pipeline (removed opportunity), so it shows under Pipeline; credited
           // ones (their € lands on a WO) and the Contracted / WO views exclude it.
-          return filter === 'pipeline' && !resolveCreditWo(p, knownWo) && (p.clientEstimate ?? 0) > 0;
+          return filter === 'pipeline' && reducesNetPipeline(p, knownWo);
         }
         // The page is scoped to the selected quarter, so the status filters
         // describe THAT quarter's state — not the project's other quarters. A
         // project contracted for the selected quarter but with an uncontracted
         // tail in a later quarter is "contracted" here, not "pipeline".
-        if (filter === 'contracted') return !!p.woByQuarter[selectedQuarter];
+        if (filter === 'contracted') return isContractedIn(p, selectedQuarter);
         if (filter === 'pipeline') {
           const qs = estimatedByProject.get(p.id);
-          return !!qs && qs.has(selectedQuarter) && !p.woByQuarter[selectedQuarter];
+          return !!qs && qs.has(selectedQuarter) && !isContractedIn(p, selectedQuarter);
         }
         if (filter.startsWith('wo:')) {
-          return p.woByQuarter[selectedQuarter] === filter.slice(3);
+          return woFor(p, selectedQuarter) === filter.slice(3);
         }
         return true;
       })
       .sort(byNewest);
   }, [data.projects, estimatedByProject, inSelectedQuarter, filter, knownWo, selectedQuarter]);
 
-  // Keep the merge selection scoped to what's currently on screen: drop any
-  // picked project that the active filter / quarter now hides (or that was
-  // removed). Prevents an invisible, un-deselectable selection.
-  useEffect(() => {
-    setMergeIds((prev) => {
-      if (prev.size === 0) return prev;
-      const visibleIds = new Set(visibleProjects.map((p) => p.id));
-      let changed = false;
-      const next = new Set<string>();
-      for (const id of prev) {
-        if (visibleIds.has(id)) next.add(id);
-        else changed = true;
-      }
-      return changed ? next : prev;
-    });
-  }, [visibleProjects]);
+  // The merge selection is scoped to what is on screen: a project the active
+  // filter or quarter now hides drops out of it. DERIVED rather than pruned in
+  // an effect — the effect version left one render where a hidden project still
+  // counted toward "can combine", and `mergeIds` itself can keep the raw picks
+  // so re-widening the filter brings them back.
+  const visibleMergeIds = useMemo(() => {
+    if (mergeIds.size === 0) return mergeIds;
+    const visible = new Set(visibleProjects.map((p) => p.id));
+    const next = new Set<string>();
+    for (const id of mergeIds) if (visible.has(id)) next.add(id);
+    return next.size === mergeIds.size ? mergeIds : next;
+  }, [mergeIds, visibleProjects]);
 
   // Stable array for the modal / demand hook (identity changes only on toggle).
-  const mergeIdList = useMemo(() => [...mergeIds], [mergeIds]);
+  const mergeIdList = useMemo(() => [...visibleMergeIds], [visibleMergeIds]);
   const canCombine = mergeIdList.length >= 2;
 
   // If the picked set drops below 2 while the popup is open (cleared, filtered
   // away), close it — there's nothing left to merge.
-  useEffect(() => {
-    if (mergeOpen && !canCombine) setMergeOpen(false);
-  }, [mergeOpen, canCombine]);
+  if (mergeOpen && !canCombine) setMergeOpen(false);
 
   // How many projects the quarter scope hides (for the header note).
   const hiddenByQuarter = useMemo(
@@ -187,12 +189,11 @@ export function Demand() {
   );
 
   // Reset a stale filter (e.g. its Work Order was deleted) so the Select never
-  // shows a value that's no longer an option.
-  useEffect(() => {
-    if (filter !== FILTER_ALL && !filterOptions.some((o) => o.value === filter)) {
-      setFilter(FILTER_ALL);
-    }
-  }, [filter, filterOptions]);
+  // shows a value that's no longer an option. During render: an effect would
+  // let the list paint once filtered by a WO that no longer exists.
+  if (filter !== FILTER_ALL && !filterOptions.some((o) => o.value === filter)) {
+    setFilter(FILTER_ALL);
+  }
 
   // Add a project, then jump to it (newest-first, so it renders at the top) and
   // focus its name so it can be renamed straight away.
@@ -218,6 +219,9 @@ export function Demand() {
       name?.focus({ preventScroll: true });
       name?.select();
     }
+    // Clearing the trigger here is the point of the effect: it fires once per
+    // add, does a DOM scroll+focus, then disarms itself.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot trigger, see above
     setPendingScrollId(null);
   }, [pendingScrollId]);
 
@@ -241,14 +245,7 @@ export function Demand() {
       actual += byQuarter?.get(selectedQuarter) ?? 0;
       if (p.clientEstimate != null) {
         withEstimate += 1;
-        const projActual = cost.projectCost.get(p.id) ?? 0;
-        const est = proratedEstimateByQuarter(
-          p.clientEstimate,
-          orderedQuarters(p.estimateMonths),
-          byQuarter,
-          projActual,
-        );
-        estimate += est.get(selectedQuarter) ?? 0;
+        estimate += projectEstimateSplit(p, cost).estimateByQuarter.get(selectedQuarter) ?? 0;
       }
     }
     return { estimate, actual, variance: estimate - actual, withEstimate };
@@ -324,13 +321,17 @@ export function Demand() {
           <div className="quarter-estimate__lead">
             <span className="quarter-estimate__q num">{selectedQuarter}</span>
             <span className="quarter-estimate__caption">
-              across {visibleProjects.length} project{visibleProjects.length === 1 ? '' : 's'} in view
+              across {visibleProjects.length} project{visibleProjects.length === 1 ? '' : 's'} in
+              view
             </span>
           </div>
           <div className="quarter-estimate__figs">
             <div className="qe-fig qe-fig--primary">
               <span className="qe-fig__label">Estimate</span>
-              <span className="qe-fig__value num" title="Sum of each project's estimate share for this quarter (matches the per-quarter chips).">
+              <span
+                className="qe-fig__value num"
+                title="Sum of each project's estimate share for this quarter (matches the per-quarter chips)."
+              >
                 {formatMoney(quarterTotals.estimate)}
               </span>
             </div>
@@ -343,11 +344,12 @@ export function Demand() {
               <span
                 className={
                   'qe-fig__value num' +
-                  (quarterTotals.variance >= 0 ? ' qe-fig__value--surplus' : ' qe-fig__value--deficit')
+                  (quarterTotals.variance >= 0
+                    ? ' qe-fig__value--surplus'
+                    : ' qe-fig__value--deficit')
                 }
               >
-                {quarterTotals.variance >= 0 ? '+' : ''}
-                {formatMoney(quarterTotals.variance)}
+                {formatSignedMoney(quarterTotals.variance)}
               </span>
             </div>
           </div>
@@ -418,14 +420,17 @@ export function Demand() {
         <CombinedTeamModal open onClose={() => setMergeOpen(false)} projectIds={mergeIdList} />
       )}
 
-      <ProjectsSummaryDialog
-        open={summaryOpen}
-        onClose={() => setSummaryOpen(false)}
-        projects={data.projects}
-        sows={data.sows}
-        initialLens={initialLens}
-        selectedQuarter={selectedQuarter}
-      />
+      {/* Mounted only while open — the lens then starts from the page filter
+          by construction, rather than being reseeded by an effect. */}
+      {summaryOpen && (
+        <ProjectsSummaryDialog
+          open
+          onClose={() => setSummaryOpen(false)}
+          projects={data.projects}
+          sows={data.sows}
+          initialLens={initialLens}
+        />
+      )}
     </div>
   );
 }

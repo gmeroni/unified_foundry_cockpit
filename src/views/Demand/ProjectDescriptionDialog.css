@@ -1,0 +1,44 @@
+/* ProjectDescriptionDialog — the free-text scope note editor. */
+
+/* ---- Project description popup -------------------------------------------- */
+
+.desc-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 420px;
+}
+
+.desc-dialog__lead {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--c-text-muted);
+}
+
+.desc-dialog__input {
+  width: 100%;
+  resize: vertical;
+  min-height: 96px;
+  padding: var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-input);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+}
+
+/* The ring comes from styles/recipes.css (the text-field variant, listed there).
+   This textarea additionally drops its resting border, which the ring replaces. */
+.desc-dialog__input:focus-visible {
+  border-color: transparent;
+}
+
+.desc-dialog__count {
+  margin: 0;
+  align-self: flex-end;
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}

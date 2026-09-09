@@ -19,7 +19,7 @@
 .pb-block__head {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-0);
 }
 
 .pb-block__title {
@@ -41,14 +41,6 @@
   margin: 0;
   font-size: var(--fs-xs);
   color: var(--c-text-muted);
-}
-
-/* FY band header cell in the DataGrid group row. */
-.pb-fyband {
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--c-text-faint);
 }
 
 /* ---- Block 1 summary ---- */
@@ -105,23 +97,14 @@
 }
 
 /* Proportional split bar (contracted | pipeline). */
+/* Track + segment recipe: styles/recipes.css (.segbar). Only the height is
+   this component's own. */
 .pb-bar {
-  display: flex;
-  width: 100%;
-  height: 8px;
-  border-radius: var(--r-pill);
-  overflow: hidden;
-  background: color-mix(in srgb, var(--c-text) 8%, transparent);
+  --segbar-h: 8px;
 }
 
 .pb-bar--empty {
   opacity: 0.4;
-}
-
-.pb-bar__seg {
-  display: block;
-  height: 100%;
-  min-width: 2px;
 }
 
 .pb-bar__seg--contracted {

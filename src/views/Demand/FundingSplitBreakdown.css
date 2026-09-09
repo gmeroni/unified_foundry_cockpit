@@ -1,0 +1,97 @@
+/* FundingSplitBreakdown — the dual-funding read-out under an expanded card.
+   NOTE the prefix: `fund-split` is this component; `attr-split` (in
+   ProjectAttributeBar.css) is the split CONTROL. They used to be `fund-split`
+   and `funding-split`, one character apart in the same file. */
+
+.fund-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 0;
+}
+
+.fund-split__title {
+  white-space: nowrap;
+}
+
+/* Holds the bar + sources + split marker in one positioned box so the dashed
+   marker can span from the bar down through the sources. */
+.fund-split__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* Track + segment recipe: styles/recipes.css (.segbar .segbar--framed
+   .segbar--divided). The stacking context is this component's own — the dashed
+   split marker below sits behind the bar. */
+.fund-split__bar {
+  --segbar-h: 8px;
+  position: relative;
+  z-index: 1;
+}
+
+/* Dashed vertical guide at the split ratio (left set inline to primary %). Sits
+   behind the bar + source text. */
+.fund-split__marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  border-left: 1px dashed var(--c-border-strong);
+}
+
+.fund-split__seg {
+  min-width: 3px;
+}
+
+/* The two sources ALWAYS sit side by side (two columns), so both tags stay on
+   one line; per-source detail wraps within its own column. Above the marker. */
+.fund-split__sources {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-1) var(--sp-5);
+}
+
+.fund-split__src {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0);
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+
+.fund-split__src-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.fund-split__src-quarters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  min-width: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.fund-split__src-q {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.fund-split__src-qk {
+  color: var(--c-text-faint);
+  font-weight: 600;
+}
+
+.fund-split__src-total {
+  font-weight: 700;
+  color: var(--c-text);
+  white-space: nowrap;
+}

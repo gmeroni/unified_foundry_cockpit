@@ -1,19 +1,17 @@
 // Rate Card admin panel: edit currency + the rate-card numbers that feed
 // cost.ts (baseline pool threshold/rate, legacy + new flex simple/premium rates).
 
-import { useEffect, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import type { RateConfig } from '../../domain/types';
-import { MoneyInput } from '../../components/ui';
-import { useData } from '../../state/hooks';
-import { useStore } from '../../state/store';
+import type { RateConfig } from '@/domain/types';
+import { useCommittedDraft } from '@/lib/useCommittedDraft';
+import type { RateNumericKey } from '@/domain/generated';
+import { MoneyInput } from '@/components/ui';
+import { useData } from '@/state/hooks';
+import { useStore } from '@/state/store';
 
-type NumericKey =
-  | 'baselineThresholdMD'
-  | 'baselineRate'
-  | 'flexSimpleRate'
-  | 'flexPremiumRate'
-  | 'newFlexSimpleRate'
-  | 'newFlexPremiumRate';
+// The key set comes from db/schema.sql via the generated module, so adding a
+// rate column cannot leave this panel (or validation) quietly behind. Only the
+// labels and grouping are this file's business.
+type NumericKey = RateNumericKey;
 
 type RateField = { key: NumericKey; label: string; unit: string; money?: boolean };
 
@@ -45,23 +43,15 @@ interface NumberFieldProps {
 }
 
 function NumberField({ label, unit, value, money, onCommit }: NumberFieldProps) {
-  const [draft, setDraft] = useState(String(value));
-
-  // Re-sync when the underlying value changes from outside (import, reset).
-  useEffect(() => setDraft(String(value)), [value]);
-
-  const commit = () => {
-    const parsed = Number(draft);
-    if (Number.isFinite(parsed) && parsed >= 0) {
-      onCommit(parsed);
-    } else {
-      setDraft(String(value));
-    }
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') e.currentTarget.blur();
-  };
+  const { inputProps } = useCommittedDraft<number>({
+    value,
+    toDraft: String,
+    parse: (d) => {
+      const parsed = Number(d);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+    },
+    onCommit,
+  });
 
   return (
     <label className="data-field rate-field">
@@ -77,15 +67,7 @@ function NumberField({ label, unit, value, money, onCommit }: NumberFieldProps) 
             className="data-input rate-input num"
           />
         ) : (
-          <input
-            className="data-input rate-input num"
-            type="number"
-            min={0}
-            value={draft}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={handleKeyDown}
-          />
+          <input className="data-input rate-input num" type="number" min={0} {...inputProps} />
         )}
         <span className="rate-field__unit">{unit}</span>
       </span>
@@ -96,38 +78,27 @@ function NumberField({ label, unit, value, money, onCommit }: NumberFieldProps) 
 export function RateConfigPanel() {
   const rateConfig = useData().rateConfig;
   const updateRateConfig = useStore((s) => s.updateRateConfig);
-  const [currencyDraft, setCurrencyDraft] = useState(rateConfig.currency);
-
-  useEffect(() => setCurrencyDraft(rateConfig.currency), [rateConfig.currency]);
-
-  const commitCurrency = () => {
-    const trimmed = currencyDraft.trim();
-    if (trimmed.length > 0 && trimmed !== rateConfig.currency) {
-      updateRateConfig({ currency: trimmed });
-    } else {
-      setCurrencyDraft(rateConfig.currency);
-    }
-  };
+  const currency = useCommittedDraft<string>({
+    value: rateConfig.currency,
+    toDraft: (v) => v,
+    parse: (d) => {
+      const trimmed = d.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    },
+    onCommit: (next) => updateRateConfig({ currency: next }),
+  });
 
   return (
     <section className="card glass data-panel">
       <h2 className="data-panel__heading">Rate Card</h2>
       <p className="data-panel__hint">
-        Man-days within the baseline threshold bill at the baseline rate; the
-        remainder bills at each skill&apos;s flex tier (simple or premium).
+        Man-days within the baseline threshold bill at the baseline rate; the remainder bills at
+        each skill&apos;s flex tier (simple or premium).
       </p>
       <div className="rate-card">
         <label className="data-field rate-field rate-field--currency">
           <span className="data-field__label">Currency</span>
-          <input
-            className="data-input rate-input"
-            value={currencyDraft}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setCurrencyDraft(e.target.value)}
-            onBlur={commitCurrency}
-            onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-              if (e.key === 'Enter') e.currentTarget.blur();
-            }}
-          />
+          <input className="data-input rate-input" {...currency.inputProps} />
         </label>
 
         <div className="rate-group">

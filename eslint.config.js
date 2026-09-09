@@ -1,9 +1,22 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactRefresh from 'eslint-plugin-react-refresh';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
+import importPlugin from 'eslint-plugin-import';
+import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'node_modules'] },
+  {
+    ignores: [
+      'dist',
+      'coverage',
+      'node_modules',
+      '**/*.generated.ts',
+      'src/state/seed.generated.json',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -12,8 +25,111 @@ export default tseslint.config(
       ecmaVersion: 2022,
       globals: { ...globals.browser, ...globals.node },
     },
+    plugins: {
+      'react-hooks': reactHooks,
+      'react-refresh': reactRefresh,
+      'jsx-a11y': jsxA11y,
+      import: importPlugin,
+    },
+    settings: {
+      'import/resolver': {
+        typescript: { project: './tsconfig.json' },
+        node: { extensions: ['.js', '.ts', '.tsx'] },
+      },
+    },
     rules: {
-      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+
+      // A stale dependency here does not crash — it serves the WRONG euro, which
+      // is why this matters in a costing app. 129 hook sites went unchecked.
+      ...reactHooks.configs.recommended.rules,
+      // exhaustive-deps is an ERROR here, not the default warning: a stale
+      // dependency does not crash, it serves the WRONG euro.
+      'react-hooks/exhaustive-deps': 'error',
+
+      // Was WARN while finding C14 was outstanding — ~13 components mirrored a
+      // prop into state and re-synced it in an effect. They are all converted
+      // now (render-time adjustment, mount-on-open dialogs, or a derived value),
+      // so this is back to an error and stays that way.
+
+      // Fast Refresh only works when a module's exports are all components.
+      'react-refresh/only-export-components': ['error', { allowConstantExport: true }],
+
+      // Visible a11y effort across the views, previously unenforced.
+      ...jsxA11y.flatConfigs.recommended.rules,
+
+      // Cycles, and the layering rule slice 3 established: a view may not reach
+      // into another view. Shared derivations live in src/derive/.
+      'import/no-cycle': ['error', { maxDepth: 6 }],
+      'import/no-restricted-paths': [
+        'error',
+        {
+          zones: [
+            {
+              target: './src/views/Cockpit',
+              from: [
+                './src/views/Capacity',
+                './src/views/Contract',
+                './src/views/Data',
+                './src/views/Demand',
+              ],
+              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
+            },
+            {
+              target: './src/views/Capacity',
+              from: [
+                './src/views/Cockpit',
+                './src/views/Contract',
+                './src/views/Data',
+                './src/views/Demand',
+              ],
+              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
+            },
+            {
+              target: './src/views/Contract',
+              from: [
+                './src/views/Capacity',
+                './src/views/Cockpit',
+                './src/views/Data',
+                './src/views/Demand',
+              ],
+              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
+            },
+            {
+              target: './src/views/Demand',
+              from: [
+                './src/views/Capacity',
+                './src/views/Cockpit',
+                './src/views/Contract',
+                './src/views/Data',
+              ],
+              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
+            },
+            {
+              // The engine and the domain are the floor: they must not depend up.
+              // Tests are exempt — the oracle is BUILT on the seed by design.
+              target: './src/engine/!(*.test).ts',
+              from: ['./src/views', './src/components', './src/state'],
+              message: 'The engine is pure and must not depend on React or the views.',
+            },
+            {
+              target: './src/domain',
+              from: ['./src/views', './src/components', './src/state', './src/engine'],
+              message: 'domain/ is the floor of the dependency graph.',
+            },
+          ],
+        },
+      ],
     },
   },
+  // Local tooling scripts (scripts/*.mjs) — plain ESM running under Node only.
+  {
+    files: ['**/*.mjs'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: { ...globals.node },
+    },
+  },
+  // Formatting is Prettier's job; keep ESLint out of it. MUST stay last.
+  prettier,
 );

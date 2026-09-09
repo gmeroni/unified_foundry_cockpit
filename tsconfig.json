@@ -1,22 +1,8 @@
 {
-  "compilerOptions": {
-    "target": "ES2022",
-    "useDefineForClassFields": true,
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "skipLibCheck": true,
-    "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "moduleDetection": "force",
-    "noEmit": true,
-    "jsx": "react-jsx",
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true,
-    "types": ["node", "vitest/globals", "@testing-library/jest-dom"]
-  },
-  "include": ["src", "vite.config.ts", "vite-plugin-state.ts", "vitest.setup.ts", "eslint.config.js"]
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // Two projects, because this repo has two runtimes and they need different
+  // globals. `npm run typecheck` builds both; see tsconfig.app.json (browser)
+  // and tsconfig.node.json (db/, the Vite plugin, the config files).
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
 }

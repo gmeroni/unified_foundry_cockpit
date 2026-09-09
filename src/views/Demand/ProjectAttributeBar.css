@@ -1,0 +1,212 @@
+/* ProjectAttributeBar — the expanded card's header row: project name, funding
+   (source + optional split), per-quarter WO selects, and the descoped toggle. */
+
+/* ---- Attribute bar -------------------------------------------------------- */
+
+/* Expanded header body: name + attribute blocks (Funding · Contracting ·
+   Status) inline on one row, each separated by a vertical divider like the
+   collapsed row. Blocks STRETCH to a common height so the dividers are uniform;
+   the name + actions stay top-aligned with the chevron. */
+.attr-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-3);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Vertical divider + inset before each attribute block (Funding / Contracting /
+   Status), mirroring the collapsed row's field separators. Content sits at the
+   top of the stretched block so it lines up with the title. */
+.attr-block {
+  border-left: 1px solid var(--c-border);
+  padding-left: var(--sp-3);
+  justify-content: flex-start;
+}
+
+.attr-bar__name {
+  align-self: flex-start;
+}
+
+/* Icon actions (created · duplicate · remove), top-right in the header. */
+.attr-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin-left: auto;
+}
+
+.attr-bar__name {
+  flex: 0 1 auto;
+  min-width: 140px;
+  border: 1px solid transparent;
+  border-radius: var(--r-input);
+  background: transparent;
+  padding: var(--sp-1) var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--c-text);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.attr-bar__name:hover {
+  border-color: var(--c-border);
+}
+
+/* One control per attribute: tone lives on the control itself via a colored
+   left edge, set through the --chip-tone custom property (see FUND_TOKEN in
+   ProjectAttributeBar.tsx). Unset --chip-tone (e.g. the WO select) falls
+   back to a neutral border so every attribute reads as part of one family. */
+.attr-select {
+  display: inline-flex;
+  align-items: center;
+  border-left: 3px solid var(--chip-tone, var(--c-border-strong));
+  border-radius: var(--r-sm);
+  padding-left: var(--sp-1);
+}
+
+.attr-select select {
+  border-color: color-mix(in srgb, var(--chip-tone, var(--c-border-strong)) 45%, var(--c-border));
+  background-color: color-mix(
+    in srgb,
+    var(--chip-tone, var(--c-border-strong)) 10%,
+    var(--c-surface)
+  );
+  color: var(--chip-tone, var(--c-text));
+  font-weight: 600;
+}
+
+/* ---- Funding control (primary + optional split) ----------------------------
+ * The primary source select, a "Split" toggle, and — when split — the secondary
+ * source + its % all inline on one line. */
+.funding-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* Second funding source, inline after the toggle, set off by a dashed divider. */
+.attr-split {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-left: var(--sp-1);
+  border-left: 1px dashed var(--c-border);
+}
+
+.attr-split__pct {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--c-text-muted);
+}
+
+.attr-split__arrow {
+  color: var(--c-text-faint);
+}
+
+.attr-split__input-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-hair);
+}
+
+.attr-split__input {
+  width: 5.5ch;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-input);
+  background: var(--c-surface);
+  padding: 2px var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--c-text);
+  text-align: right;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.attr-split__input:hover {
+  border-color: var(--c-border-strong);
+}
+
+.attr-split__pct-sign {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-faint);
+}
+
+/* ---- Per-quarter WO assignment --------------------------------------------
+ * One compact Select per quarter the estimate horizon spans. Tone (contracted
+ * vs pipeline) is carried the same way as .attr-select: a colored left edge
+ * driven by --chip-tone, set per quarter in ProjectAttributeBar.tsx. */
+
+/* One WO Select per spanned quarter, inline on one line. */
+.attr-quarters {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.attr-quarter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  border-left: 3px solid var(--chip-tone, var(--c-border-strong));
+  border-radius: var(--r-sm);
+  padding-left: var(--sp-1);
+}
+
+/* Status block: the Descoped toggle + (when descoped) the "Credit to" picker. */
+.attr-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.attr-quarter__label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--chip-tone, var(--c-text-muted));
+  white-space: nowrap;
+}
+
+.attr-quarter select {
+  border-color: color-mix(in srgb, var(--chip-tone, var(--c-border-strong)) 45%, var(--c-border));
+  background-color: color-mix(
+    in srgb,
+    var(--chip-tone, var(--c-border-strong)) 10%,
+    var(--c-surface)
+  );
+  color: var(--chip-tone, var(--c-text));
+  font-weight: 600;
+}
+
+/* Descoped-only "Credit to" WO picker: where the descoped estimate is
+   accounted — a WO credit (contracted) vs the default pipeline reduction. */
+.attr-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.attr-credit__label {
+  white-space: nowrap;
+}
+
+/* Component-specific: the field is transparent until focused. The RING itself
+   comes from the shared rule in styles/recipes.css. */
+.attr-bar__name:focus-visible {
+  background: var(--c-surface);
+}

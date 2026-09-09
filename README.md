@@ -1,59 +1,110 @@
-# Resource & Budget Cockpit
+# Unified Foundry — Resource & Contract Cockpit
 
-A local-first web app for a delivery lead to reconcile **staffing**, **project demand**, and **quarter finances** in one place — replacing the spreadsheet tangle.
+A web app for a delivery lead to reconcile **staffing**, **project demand** and
+**contract value** in one place, instead of across a spreadsheet tangle.
 
 It answers two questions at a glance:
 
-- **"Do I need more or fewer people in a given month?"** — by cross-referencing the team you've staffed (weekly %) against what your projects demand (monthly FTE by skill).
-- **"Are we still inside the SOW this quarter?"** — by computing each quarter's actual contract value from project demand and comparing it to your committed figure, carrying credit/debit forward.
+- **"Do I need more or fewer people in a given month?"** — cross-referencing the
+  team you have staffed (weekly FTE) against what your projects demand (monthly
+  FTE by skill).
+- **"What is this portfolio worth, and how much of it is actually contracted?"**
+  — computing each project's cost from its estimate, attributing it to a Work
+  Order per quarter, and showing contracted against net pipeline.
 
-## The six surfaces
+## The five views
 
-| View | What it does |
-|---|---|
-| **Team Management** | Weekly allocation grid (resources × ISO weeks, 0–100%) per quarter — the supply you've staffed. |
-| **Project Estimation** | Per-project demand grid (skill × month, FTE) with live €. Each line is Baseline or Flex. |
-| **Cross-Reference** | Supply-vs-demand gap heatmap by skill × period. Red = need more, teal = need fewer. |
-| **Projects & SOW** | Project register: SOW link, priced/unpriced flag, dates, computed total €. |
-| **Quarter Financials** | Committed vs actual, variance, and credit/debit carryover across quarters. |
-| **Admin** | Skill profiles (+ premium-flex flag), rate card, fiscal-year config, business-day overrides, data import/export. |
+| View                               | What it does                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Cockpit** (`#/`)                 | Supply/demand KPI tiles, the skill × month gap heatmap, and the biggest deficits.                                                    |
+| **Team Capacity** (`#/capacity`)   | Weekly FTE per resource per area (4 weeks × 3 months), rolled up to supply by skill and month.                                       |
+| **Project Estimates** (`#/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. Plus demand by skill. |
+| **Contract & SOW** (`#/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                       |
+| **Data & Settings** (`#/data`)     | Skill profiles, rate card, SOW registry, business-day overrides, import/export/reset.                                                |
 
 ## The money model
 
-- Each **demand line** (project × skill × month) is tagged **Baseline** or **Flex** and valued `FTE × business-days-in-month × rate`.
-- Rates (€/day, editable in Admin): **Baseline 833**. Flex rates depend on when the project was created — projects created before the rate cutoff (2026-08-31) bill the legacy **Flex 520 / Flex premium 1120**; projects created on/after it bill the corrected **Flex 395 / Flex premium 840** (from the USD→EUR conversion of the $450 / $960 source rates). Premium applies to skill profiles flagged premium — seeded as SME, Change Manager, Architect.
-- A quarter's **actual** = Σ demand-line cost. **Variance** = your committed figure − actual. The running **carry-out** threads through quarters: positive = credit (headroom), negative = debit (scoped beyond the SOW).
-- Capacity (the cross-reference) reconciles weekly supply % (rolled up business-day-weighted into monthly FTE by skill) against monthly demand FTE.
+- A **cell** (role × month) costs `FTE × business-days-in-month × rate`.
+- Per quarter, projects are walked in list order and their AUTO man-days
+  accumulate against a **baseline budget** (420 MD). While the running total
+  including a project stays inside the budget, that whole project bills at the
+  **baseline rate (€833/day)**. The first project that would push it over — and
+  every project after it that quarter — bills entirely at **flex**. It is a hard
+  cutoff, and a project is baseline-or-flex as a whole; its man-days are never
+  split.
+- Flex rates depend on when the project was created. Before the cutoff
+  (2026-08-31) a project bills the legacy **520 / 1120 premium**; on or after it,
+  the FX-corrected **395 / 840** (from $450 / $960). Premium applies to skill
+  profiles flagged `premiumFlex`.
+- A per-row **rate override** bills flat, outside the budget entirely: it neither
+  consumes the baseline pool nor takes the baseline discount.
+- A quarter PRESENT in a project's `woByQuarter` is **contracted** to that WO;
+  absent means **pipeline**. A **descoped** project costs nothing but its client
+  estimate is a negative adjustment — either a credit against a named WO, or a
+  reduction of net pipeline.
 
-## Data & persistence
+`src/engine/cost.ts` is the authority on all of the above; the header comment
+there is the specification.
 
-Local-first, single source of truth is a JSON file you control:
+## Where the data lives
 
-- **Autosave** to the browser (`localStorage`) on every change.
-- **Save / Open** a real `.json` file via the File System Access API (Chrome/Edge on `https`/`localhost`).
-- **Export / Import** JSON everywhere as a universal fallback. State is schema-versioned with a migration framework.
+**`data/cockpit.db`** — SQLite, shaped by `db/schema.sql`. Read
+[`data/README.md`](data/README.md) for the whole chain: schema → store → the
+`/api/state` wire contract → `AppState` → engine → views, plus how two open tabs
+stay out of each other's way.
 
-No backend, no accounts, no data leaves your machine.
+Short version: the dev/preview server serves the database over `/api/state`, so
+every browser on it shares one store. The production static build has no server
+and falls back to `localStorage`, read-mostly. `/data/` is gitignored — it holds
+real client projects and real people's names.
 
 ## Develop
 
 ```bash
 npm install
-npm run dev        # Vite dev server (http://localhost:5173)
-npm test           # Vitest — engine math, state, and view tests
-npm run typecheck  # tsc --noEmit (strict)
-npm run lint       # eslint
-npm run build      # tsc + vite build -> dist/
+npm run dev            # Vite dev server + the /api/state database API
+npm test               # Vitest: engine math, state, the SQLite layer, the oracle
+npm run typecheck      # tsc --noEmit (strict)
+npm run lint           # eslint
+npm run format         # prettier --write .
+npm run build          # tsc + vite build -> dist/
 ```
 
-In dev, the browser console exposes `loadSampleData()` (seeds a realistic engagement) and `cockpit` (the Zustand store) for manual QA.
+Node **22.5+** is required and load-bearing: the store runs on `node:sqlite`,
+which does not exist before it. See `.nvmrc`.
+
+Generated artefacts are committed, so the browser build never needs the database:
+
+```bash
+npm run gen:types      # db/schema.sql -> db/rows.generated.ts, src/domain/generated.ts
+npm run gen:seed       # db/seed.sql   -> src/state/seed.generated.json
+npm run gen:check      # CI: fail if either is stale
+npm run report:projects  # projects / WOs / rates, read from the live store
+npm run oracle:live    # local-only before/after report over the live dataset
+```
+
+`oracle:live` is the refactor safety net: run it before a change and after, and
+diff. It is deliberately outside `npm test` and CI, because the file it reads
+does not exist in a fresh checkout.
 
 ## Architecture
 
-- **`src/engine/`** — pure, fully unit-tested calculation core: `time` (fiscal/quarter/ISO-week math), `rates`, `money` (cost + carryover), `capacity` (supply/demand/gap). No React.
-- **`src/state/`** — one Zustand store + selector hooks, validation, persistence, migrations.
-- **`src/components/`** — app shell, a reusable keyboard-navigable `DataGrid`, editable cells, UI primitives.
-- **`src/views/`** — the six surfaces, each a thin layer over the store + engine.
-- **`src/domain/`** — types and seed data.
+- **`db/`** — the schema of record, forward-only SQL migrations, the
+  snapshot ⇄ rows mapping and the `/api/state` middleware. Node-only; every
+  module runs under plain `node file.ts`.
+- **`src/domain/`** — types, period/role constants, and the enums generated from
+  the database schema. The floor of the dependency graph.
+- **`src/engine/`** — the pure calculation core: `time`, `capacity`, `demand`,
+  `gap`, `cost`. No React, raw floats, rounding is the view's problem.
+- **`src/derive/`** — derivations shared by more than one view
+  (`contractOfficial`, `estimateSplit`, `project`). Display-only; never feeds the
+  engine.
+- **`src/state/`** — one Zustand store assembled from per-domain slices, plus
+  selector hooks, validation, the JSON import migration chain and persistence.
+- **`src/components/`** — the app shell, the keyboard-navigable `DataGrid`,
+  editable cells and UI primitives.
+- **`src/views/`** — the five surfaces, each a thin layer over the store and the
+  engine, with co-located per-component CSS.
 
-Deployed as a static bundle to GitHub Pages (`.github/workflows/deploy.yml`).
+ESLint enforces the layering: a view may not import from another view, and
+neither `engine/` nor `domain/` may depend upward.

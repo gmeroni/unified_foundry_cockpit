@@ -7,33 +7,24 @@
 // SINGLE control (no select+chip duplication): funding and WO selects carry
 // their own tone via a colored left border.
 
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import type { FundingSource, Project } from '../../domain/types';
-import { FUNDING_SOURCES } from '../../domain/period';
-import { orderedQuarters } from '../../engine/index';
-import { Select, Toggle } from '../../components/ui';
-import { useData } from '../../state/hooks';
-import { useStore } from '../../state/store';
+import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import type { FundingSource, Project } from '@/domain/types';
+import { FUNDING_SOURCES } from '@/domain/period';
+
+import { Select, Toggle } from '@/components/ui';
+import { useData } from '@/state/hooks';
+import { useStore } from '@/state/store';
+import { useCommittedDraft } from '@/lib/useCommittedDraft';
+import { projectQuarters, woFor, woLabel } from '@/derive/project';
+import { formatPercentOf100 } from '@/lib/format';
+import { fundingColorVar } from '@/domain/funding';
+import './ProjectAttributeBar.css';
 
 export interface ProjectAttributeBarProps {
   project: Project;
   /** Right-aligned actions for the top row (created date, Duplicate, Remove). */
   actions?: ReactNode;
 }
-
-/** Class ProjectCard applies to its own root when the project is Descoped. */
-export const DESCOPED_CARD_CLASS = 'project-card--descoped';
-
-export function isDescopedProject(project: Project): boolean {
-  return project.descoped;
-}
-
-const FUND_TOKEN: Record<FundingSource, string> = {
-  'EOS Core': 'var(--c-fund-core)',
-  'EOS Growth': 'var(--c-fund-growth)',
-  'EOS Value': 'var(--c-fund-value)',
-  'D&A': 'var(--c-fund-da)',
-};
 
 /** Per-quarter WO select tone: contracted (has a WO) vs pipeline (none). */
 const CONTRACTED_TOKEN = 'var(--c-fund-core)';
@@ -65,10 +56,14 @@ function FundingControl({ project }: { project: Project }) {
   const setProjectFundingSplit = useStore((s) => s.setProjectFundingSplit);
   const split = project.fundingSplit;
 
-  const [pctDraft, setPctDraft] = useState(() => (split ? String(split.secondaryPct) : '50'));
-  useEffect(() => {
-    if (split) setPctDraft(String(split.secondaryPct));
-  }, [project.id, split]);
+  const pctField = useCommittedDraft<number>({
+    value: split?.secondaryPct ?? 50,
+    toDraft: String,
+    parse: parsePct,
+    onCommit: (next) => {
+      if (split) setProjectFundingSplit(project.id, { ...split, secondaryPct: next });
+    },
+  });
 
   const fundingOptions = FUNDING_SOURCES.map((f) => ({ value: f, label: f }));
   // Secondary can't be the primary source.
@@ -92,22 +87,8 @@ function FundingControl({ project }: { project: Project }) {
         secondarySource: firstOtherSource(project.fundingSource),
         secondaryPct: 50,
       });
-      setPctDraft('50');
     } else {
       setProjectFundingSplit(project.id, null);
-    }
-  };
-
-  const commitPct = () => {
-    if (!split) return;
-    const parsed = parsePct(pctDraft);
-    if (parsed === null) {
-      setPctDraft(String(split.secondaryPct));
-      return;
-    }
-    setPctDraft(String(parsed));
-    if (parsed !== split.secondaryPct) {
-      setProjectFundingSplit(project.id, { ...split, secondaryPct: parsed });
     }
   };
 
@@ -115,7 +96,7 @@ function FundingControl({ project }: { project: Project }) {
 
   return (
     <div className="attr-block funding-control" role="group" aria-label="Funding">
-      <div className="attr-select" style={toneStyle(FUND_TOKEN[project.fundingSource])}>
+      <div className="attr-select" style={toneStyle(fundingColorVar(project.fundingSource))}>
         <Select
           size="sm"
           value={project.fundingSource}
@@ -128,44 +109,34 @@ function FundingControl({ project }: { project: Project }) {
       <Toggle checked={split !== null} onChange={onToggleSplit} label="Split" />
 
       {split && (
-        <div className="funding-split">
-          <span className="funding-split__pct num">{primaryPct}%</span>
-          <span className="funding-split__arrow" aria-hidden="true">
+        <div className="attr-split">
+          <span className="attr-split__pct num">{formatPercentOf100(primaryPct)}</span>
+          <span className="attr-split__arrow" aria-hidden="true">
             ·
           </span>
-          <div className="attr-select" style={toneStyle(FUND_TOKEN[split.secondarySource])}>
+          <div className="attr-select" style={toneStyle(fundingColorVar(split.secondarySource))}>
             <Select
               size="sm"
               value={split.secondarySource}
               onChange={(v) =>
-                setProjectFundingSplit(project.id, { ...split, secondarySource: v as FundingSource })
+                setProjectFundingSplit(project.id, {
+                  ...split,
+                  secondarySource: v as FundingSource,
+                })
               }
               options={secondaryOptions}
               ariaLabel="Secondary funding source"
             />
           </div>
-          <span className="funding-split__input-wrap">
+          <span className="attr-split__input-wrap">
             <input
-              className="funding-split__input num"
+              className="attr-split__input num"
               type="text"
               inputMode="decimal"
-              value={pctDraft}
               aria-label={`Percent of cost to ${split.secondarySource}`}
-              onChange={(e) => setPctDraft(e.target.value)}
-              onBlur={commitPct}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  commitPct();
-                  e.currentTarget.blur();
-                } else if (e.key === 'Escape') {
-                  e.preventDefault();
-                  setPctDraft(String(split.secondaryPct));
-                  e.currentTarget.blur();
-                }
-              }}
+              {...pctField.inputProps}
             />
-            <span className="funding-split__pct-sign" aria-hidden="true">
+            <span className="attr-split__pct-sign" aria-hidden="true">
               %
             </span>
           </span>
@@ -180,17 +151,15 @@ export function ProjectAttributeBar({ project, actions }: ProjectAttributeBarPro
   const updateProject = useStore((s) => s.updateProject);
   const setProjectQuarterWO = useStore((s) => s.setProjectQuarterWO);
 
-  const [name, setName] = useState(project.name);
-  useEffect(() => setName(project.name), [project.id, project.name]);
-
-  const commitName = () => {
-    const trimmed = name.trim();
-    if (trimmed && trimmed !== project.name) {
-      updateProject(project.id, { name: trimmed });
-    } else {
-      setName(project.name);
-    }
-  };
+  const nameField = useCommittedDraft<string>({
+    value: project.name,
+    toDraft: (v) => v,
+    parse: (d) => {
+      const trimmed = d.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    },
+    onCommit: (next) => updateProject(project.id, { name: next }),
+  });
 
   // Options show the WO CODE only; the full label rides in a hover tooltip
   // (on the option and, once selected, on the control itself).
@@ -200,7 +169,7 @@ export function ProjectAttributeBar({ project, actions }: ProjectAttributeBarPro
       ...data.sows.map((s) => ({
         value: s.code,
         label: s.code,
-        title: s.label ? `${s.code} — ${s.label}` : s.code,
+        title: woLabel(s.code, s.label),
       })),
     ],
     [data.sows],
@@ -214,30 +183,24 @@ export function ProjectAttributeBar({ project, actions }: ProjectAttributeBarPro
       ...data.sows.map((s) => ({
         value: s.code,
         label: s.code,
-        title: s.label ? `Credit against ${s.code} — ${s.label}` : `Credit against ${s.code}`,
+        title: `Credit against ${woLabel(s.code, s.label)}`,
       })),
     ],
     [data.sows],
   );
 
   // WO assignment spans exactly the quarters THIS project's horizon covers.
-  const quarters = useMemo(() => orderedQuarters(project.estimateMonths), [project.estimateMonths]);
+  const quarters = useMemo(() => projectQuarters(project), [project]);
 
   return (
     <div className="attr-bar">
-      <input
-        className="attr-bar__name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={commitName}
-        aria-label="Project name"
-      />
+      <input className="attr-bar__name" aria-label="Project name" {...nameField.inputProps} />
 
       <FundingControl project={project} />
 
       <div className="attr-block attr-quarters" role="group" aria-label="Work order by quarter">
         {quarters.map((q) => {
-          const wo = project.woByQuarter[q] ?? '';
+          const wo = woFor(project, q) ?? '';
           const contracted = wo !== '';
           return (
             <div
@@ -266,7 +229,11 @@ export function ProjectAttributeBar({ project, actions }: ProjectAttributeBarPro
         />
 
         {project.descoped && (
-          <div className="attr-credit" role="group" aria-label="Where the descoped credit is accounted">
+          <div
+            className="attr-credit"
+            role="group"
+            aria-label="Where the descoped credit is accounted"
+          >
             <span className="attr-credit__label">Credit to</span>
             <div
               className="attr-select"

@@ -184,14 +184,6 @@
   gap: var(--sp-3);
 }
 
-.rate-group__title {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--c-text-faint);
-}
-
 .rate-field {
   gap: var(--sp-2);
 }
@@ -252,12 +244,6 @@
 
 .data-input:hover {
   border-color: var(--c-border-strong);
-}
-
-.data-input:focus-visible {
-  outline: none;
-  border-color: var(--c-accent);
-  box-shadow: 0 0 0 2px var(--c-accent-weak);
 }
 
 .data-input--inline {

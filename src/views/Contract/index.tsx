@@ -16,8 +16,8 @@ export function Contract() {
       <header className="contract-view__header">
         <h1>Contract &amp; SOW</h1>
         <p className="contract-view__caption">
-          Contracted = quarters covered by a Work Order; pipeline = priced but not yet on one, net of
-          descoped scope. Expand the card to drill in.
+          Contracted = quarters covered by a Work Order; pipeline = priced but not yet on one, net
+          of descoped scope. Expand the card to drill in.
         </p>
       </header>
 

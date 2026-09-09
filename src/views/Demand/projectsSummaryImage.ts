@@ -6,9 +6,10 @@
 // net total into the selected quarter vs amounts carried from earlier quarters.
 // Drawn on an offscreen canvas so the export is theme-independent (light palette).
 
-import { formatMoney } from '../../lib/format';
+import { formatMoney, formatSignedMoney } from '@/lib/format';
+import { fundModColorLiteral, type FundMod } from '@/domain/funding';
 
-export type FundMod = 'core' | 'growth' | 'value' | 'da';
+export type { FundMod };
 
 export interface SummaryFundingRow {
   label: string;
@@ -54,13 +55,6 @@ export interface ProjectsSummaryParams {
 }
 
 // Light-theme funding palette (mirrors --c-fund-* in styles/tokens.css).
-const FUND_COLOR: Record<FundMod, string> = {
-  core: '#3B5BDB',
-  growth: '#0D7D6F',
-  value: '#9A5B00',
-  da: '#7A4FB5',
-};
-
 const INK = '#161629';
 const MUTED = '#6B7280';
 const FAINT = '#9CA3AF';
@@ -84,11 +78,6 @@ const COL_AMOUNT_W = 170;
 const COL_FUND_X = PAD + 400;
 const COL_FUND_W = COL_AMOUNT_RIGHT - COL_AMOUNT_W - 24 - COL_FUND_X;
 const COL_NAME_W = COL_FUND_X - COL_NAME_X - 20;
-
-function signedMoney(n: number): string {
-  // formatMoney already prefixes '-' for negatives; add '+' for positives.
-  return (n >= 0 ? '+' : '') + formatMoney(n);
-}
 
 function roundRect(
   ctx: CanvasRenderingContext2D,
@@ -181,7 +170,7 @@ export async function exportProjectsSummaryImage(params: ProjectsSummaryParams):
   ctx.save();
   roundRect(ctx, 12, 12, W - 24, h - 24, 18);
   ctx.clip();
-  ctx.fillStyle = FUND_COLOR.core;
+  ctx.fillStyle = fundModColorLiteral('core');
   ctx.fillRect(12, 12, W - 24, 5);
   ctx.restore();
 
@@ -228,14 +217,18 @@ export async function exportProjectsSummaryImage(params: ProjectsSummaryParams):
     // Body: one row per funding source (dot + label · aggregated signed amount).
     for (const src of sourceRows) {
       const mid = y + SRC_ROW_H / 2;
-      ctx.fillStyle = FUND_COLOR[src.color];
+      ctx.fillStyle = fundModColorLiteral(src.color);
       ctx.beginPath();
       ctx.arc(COL_NAME_X + 5, mid + 1, 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.font = `500 16px ${FONT}`;
       ctx.fillStyle = INK;
       ctx.textAlign = 'left';
-      ctx.fillText(clip(ctx, src.label, COL_AMOUNT_RIGHT - COL_AMOUNT_W - (COL_NAME_X + 18)), COL_NAME_X + 18, mid + 5);
+      ctx.fillText(
+        clip(ctx, src.label, COL_AMOUNT_RIGHT - COL_AMOUNT_W - (COL_NAME_X + 18)),
+        COL_NAME_X + 18,
+        mid + 5,
+      );
       ctx.font = `600 16px ${MONO}`;
       ctx.fillStyle = src.amount < 0 ? CREDIT : INK;
       ctx.textAlign = 'right';
@@ -266,7 +259,7 @@ export async function exportProjectsSummaryImage(params: ProjectsSummaryParams):
       const lineGap = row.funding.length > 1 ? 20 : 0;
       let fy = mid + 5 - ((row.funding.length - 1) * lineGap) / 2;
       for (const f of row.funding) {
-        ctx.fillStyle = FUND_COLOR[f.color];
+        ctx.fillStyle = fundModColorLiteral(f.color);
         ctx.beginPath();
         ctx.arc(COL_FUND_X + 4, fy - 4, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -318,12 +311,12 @@ export async function exportProjectsSummaryImage(params: ProjectsSummaryParams):
   ctx.fillStyle = MUTED;
   const recon =
     `In ${selectedQuarter}: ${formatMoney(current)}` +
-    `   ·   carried from earlier quarters: ${signedMoney(earlier)}` +
+    `   ·   carried from earlier quarters: ${formatSignedMoney(earlier)}` +
     (hasCredit ? '   ·   net of descoped credits' : '');
   ctx.fillText(recon, COL_NAME_X, y + 48);
 
   ctx.font = `700 24px ${MONO}`;
-  ctx.fillStyle = net < 0 ? CREDIT : FUND_COLOR.core;
+  ctx.fillStyle = net < 0 ? CREDIT : fundModColorLiteral('core');
   ctx.textAlign = 'right';
   ctx.fillText(formatMoney(net), COL_AMOUNT_RIGHT, y + 32);
   ctx.textAlign = 'left';

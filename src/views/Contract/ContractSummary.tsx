@@ -14,10 +14,10 @@ import './ContractSummary.css';
 
 import { Fragment, useId, useState } from 'react';
 
-import { fiscalYearLabel, fiscalYearOf, orderedFiscalYears } from '../../engine';
-import { formatMoney, formatMoneyK } from '../../lib/format';
+import { fiscalYearLabel, fiscalYearOf, orderedFiscalYears } from '@/engine';
+import { formatMoney, formatMoneyK } from '@/lib/format';
 import { ContractDetailPanel, type ContractDetailView } from './ContractDetailPanel';
-import { useOfficialContract } from './contractOfficial';
+import { useOfficialContract } from '@/derive/contractOfficial';
 
 /** Proportional two-segment bar. Decorative — the split is announced via aria-label. */
 function SplitBar({
@@ -102,7 +102,9 @@ export function ContractSummary() {
           >
             <span className="contract-hero__part-label">Contracted</span>
             <span className="contract-hero__part-value num">{formatMoney(contracted)}</span>
-            <span className="contract-hero__part-sub">Cumulative value across all Work Orders.</span>
+            <span className="contract-hero__part-sub">
+              Cumulative value across all Work Orders.
+            </span>
             <span className="contract-hero__cue" aria-hidden="true">
               View Work Orders
               <i className="contract-hero__chev" />

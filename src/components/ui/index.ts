@@ -21,6 +21,7 @@ export type { ToastApi, ToastItem, ToastTone } from './Toast';
 
 export {
   ChevronIcon,
+  CloseIcon,
   GearIcon,
   CalendarIcon,
   CopyIcon,

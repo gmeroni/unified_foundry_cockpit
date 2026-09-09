@@ -2,11 +2,12 @@
 // add, and guarded-remove skill profiles (removal is blocked in the store
 // when the skill is still referenced by resources or estimate rows).
 
-import { useEffect, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import type { SkillProfile } from '../../domain/types';
-import { useOrderedSkills } from '../../state/hooks';
-import { useStore } from '../../state/store';
-import { Button, ChevronIcon, Toggle, useToast } from '../../components/ui';
+import { useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import type { SkillProfile } from '@/domain/types';
+import { useOrderedSkills } from '@/state/hooks';
+import { useStore } from '@/state/store';
+import { useCommittedDraft } from '@/lib/useCommittedDraft';
+import { Button, ChevronIcon, Toggle, useToast } from '@/components/ui';
 
 interface SkillRowProps {
   skill: SkillProfile;
@@ -19,29 +20,15 @@ function SkillRow({ skill, isFirst, isLast, onMove }: SkillRowProps) {
   const updateSkillProfile = useStore((s) => s.updateSkillProfile);
   const removeSkillProfile = useStore((s) => s.removeSkillProfile);
   const toast = useToast();
-  const [draft, setDraft] = useState(skill.name);
-
-  // Keep the draft in sync when the name changes from outside this row
-  // (import, reset-to-seed) without clobbering an in-progress edit.
-  useEffect(() => setDraft(skill.name), [skill.name]);
-
-  const commitName = () => {
-    const trimmed = draft.trim();
-    if (trimmed.length > 0 && trimmed !== skill.name) {
-      updateSkillProfile(skill.id, { name: trimmed });
-    } else {
-      setDraft(skill.name);
-    }
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.currentTarget.blur();
-    } else if (e.key === 'Escape') {
-      setDraft(skill.name);
-      e.currentTarget.blur();
-    }
-  };
+  const { inputProps } = useCommittedDraft<string>({
+    value: skill.name,
+    toDraft: (v) => v,
+    parse: (d) => {
+      const trimmed = d.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    },
+    onCommit: (next) => updateSkillProfile(skill.id, { name: next }),
+  });
 
   const handleRemove = () => {
     const result = removeSkillProfile(skill.id);
@@ -57,10 +44,7 @@ function SkillRow({ skill, isFirst, isLast, onMove }: SkillRowProps) {
     <li className="data-row">
       <input
         className="data-input data-input--inline data-row__name"
-        value={draft}
-        onChange={(e: ChangeEvent<HTMLInputElement>) => setDraft(e.target.value)}
-        onBlur={commitName}
-        onKeyDown={handleKeyDown}
+        {...inputProps}
         aria-label={`Skill name for ${skill.name}`}
       />
       <Toggle
@@ -119,8 +103,8 @@ export function SkillProfilesPanel() {
     <section className="card glass data-panel">
       <h2 className="data-panel__heading">Skill Profiles</h2>
       <p className="data-panel__hint">
-        Skills drive the capacity/demand heatmap and the rate card. Premium-flex
-        skills bill the premium flex rate once work exceeds the baseline pool.
+        Skills drive the capacity/demand heatmap and the rate card. Premium-flex skills bill the
+        premium flex rate once work exceeds the baseline pool.
       </p>
       <ul className="data-list">
         {skills.map((skill, i) => (

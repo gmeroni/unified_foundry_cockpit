@@ -4,19 +4,14 @@
 // and every quarter as pipeline (no WO). On confirm it jumps the view to the
 // target quarter so the freshly-created copy is visible.
 
-import { useEffect, useMemo, useState } from 'react';
-import type { Project } from '../../domain/types';
-import {
-  monthLabel,
-  monthShiftToQuarter,
-  orderedQuarters,
-  quarterKeyOf,
-  quarterMonths,
-  nextMonth,
-} from '../../engine/index';
-import { Button, Modal, Select } from '../../components/ui';
-import { useStore } from '../../state/store';
-import { useSelectedQuarter } from '../../state/quarter';
+import { useMemo, useState } from 'react';
+import type { Project } from '@/domain/types';
+import { monthLabel, monthShiftToQuarter, quarterKeyOf, quarterMonths, nextMonth } from '@/engine';
+import { Button, Modal, Select } from '@/components/ui';
+import { useStore } from '@/state/store';
+import { useSelectedQuarter } from '@/state/quarter';
+import './DuplicateProjectDialog.css';
+import { projectMonths, projectQuarters } from '@/derive/project';
 
 export interface DuplicateProjectDialogProps {
   project: Project;
@@ -28,10 +23,7 @@ export function DuplicateProjectDialog({ project, open, onClose }: DuplicateProj
   const duplicateProject = useStore((s) => s.duplicateProject);
   const { availableQuarters, setSelectedQuarter } = useSelectedQuarter();
 
-  const sourceQuarters = useMemo(
-    () => orderedQuarters(project.estimateMonths),
-    [project.estimateMonths],
-  );
+  const sourceQuarters = useMemo(() => projectQuarters(project), [project]);
 
   // Default target = the quarter right after the source's last quarter (so the
   // copy naturally follows the original), clamped to the offered list.
@@ -46,11 +38,8 @@ export function DuplicateProjectDialog({ project, open, onClose }: DuplicateProj
     return availableQuarters[0] ?? first ?? 'Q3.26';
   }, [sourceQuarters, availableQuarters]);
 
+  // Fresh on every open: the parent mounts this dialog only while it is open.
   const [target, setTarget] = useState(defaultTarget);
-  // Reset to the computed default each time the tile opens.
-  useEffect(() => {
-    if (open) setTarget(defaultTarget);
-  }, [open, defaultTarget]);
 
   const options = useMemo(
     () => availableQuarters.map((q) => ({ value: q, label: q })),
@@ -62,8 +51,8 @@ export function DuplicateProjectDialog({ project, open, onClose }: DuplicateProj
   const previewMonths = useMemo(() => {
     if (project.estimateMonths.length === 0) return [];
     const shiftMonth = monthShiftToQuarter(project.estimateMonths, target);
-    return [...project.estimateMonths].sort().map(shiftMonth);
-  }, [project.estimateMonths, target]);
+    return projectMonths(project).map(shiftMonth);
+  }, [project, target]);
 
   const previewLabel =
     previewMonths.length > 0
@@ -94,10 +83,11 @@ export function DuplicateProjectDialog({ project, open, onClose }: DuplicateProj
     >
       <div className="dup-dialog">
         <p className="dup-dialog__lead">
-          Copy <strong>{project.name}</strong> — its roles and monthly effort — into another quarter.
+          Copy <strong>{project.name}</strong> — its roles and monthly effort — into another
+          quarter.
         </p>
 
-        <label className="dup-dialog__field">
+        <div className="dup-dialog__field">
           <span className="dup-dialog__label">Copy into quarter</span>
           <Select
             value={target}
@@ -105,7 +95,7 @@ export function DuplicateProjectDialog({ project, open, onClose }: DuplicateProj
             options={options}
             ariaLabel="Target quarter for the duplicate"
           />
-        </label>
+        </div>
 
         <p className="dup-dialog__preview num">
           New horizon: <strong>{previewLabel}</strong>

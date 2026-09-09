@@ -1,12 +1,13 @@
 // Cockpit — the hero, read-only surface. KPI strip, the supply/demand gap
 // heatmap, then the five sharpest shortfalls. Nothing here mutates state.
 
-import { useMemo, useState, type CSSProperties } from 'react';
-import { useGapBySkillMonth, useOrderedSkills } from '../../state/hooks';
-import { useSelectedQuarter } from '../../state/quarter';
-import { biggestDeficits, gapTone, maxAbsGap, monthLabel, quarterMonths, tintIntensity } from '../../engine';
-import { formatFte } from '../../lib/format';
-import { EmptyState } from '../../components/ui';
+import { useMemo, useState } from 'react';
+import { useOrderedSkills, useSkillMonthRollup } from '@/state/hooks';
+import { useSelectedQuarter } from '@/state/quarter';
+import { divergingTint, divergingTintStyle } from '@/lib/tint';
+import { biggestDeficits, gapTone, maxAbsGap, monthLabel, quarterMonths } from '@/engine';
+import { formatSignedFte } from '@/lib/format';
+import { EmptyState } from '@/components/ui';
 import { KpiStrip } from './KpiStrip';
 import { GapHeatmap } from './GapHeatmap';
 import type { HeatMode } from './HeatCell';
@@ -17,11 +18,6 @@ const HEAT_MODES: { value: HeatMode; label: string }[] = [
   { value: 'demand', label: 'Demand' },
 ];
 
-function signedFte(n: number): string {
-  const formatted = formatFte(n);
-  return n > 0 ? `+${formatted}` : formatted;
-}
-
 export function Cockpit() {
   const { selectedQuarter, availableQuarters } = useSelectedQuarter();
   const [mode, setMode] = useState<HeatMode>('gap');
@@ -30,7 +26,8 @@ export function Cockpit() {
     const i = availableQuarters.indexOf(selectedQuarter);
     return i > 0 ? quarterMonths(availableQuarters[i - 1]) : [];
   }, [availableQuarters, selectedQuarter]);
-  const gapCells = useGapBySkillMonth(months);
+  // Same (snapshot, months) roll-up the KPI strip and heatmap read — one pass.
+  const { gap: gapCells } = useSkillMonthRollup(months);
   const skills = useOrderedSkills();
 
   const skillName = useMemo(() => {
@@ -96,8 +93,10 @@ export function Cockpit() {
           <ol className="deficit-list">
             {deficits.map((c, i) => {
               const tone = gapTone(c.gap);
-              const intensity = tintIntensity(c.gap, maxAbs);
-              const style = { '--tint': String(intensity) } as CSSProperties;
+              // The SAME quantised scale as the heatmap above it — this list
+              // used a continuous ramp, so the two disagreed on the same gap.
+              const intensity = divergingTint(c.gap, maxAbs);
+              const style = divergingTintStyle(c.gap, maxAbs);
               return (
                 <li
                   key={`${c.skillProfileId}|${c.monthKey}`}
@@ -112,9 +111,12 @@ export function Cockpit() {
                   </span>
                   <span className="deficit-row__month">{monthLabel(c.monthKey)}</span>
                   <span className="deficit-row__bar" aria-hidden="true">
-                    <span className="deficit-row__bar-fill" style={{ width: `${Math.round(intensity * 100)}%` }} />
+                    <span
+                      className="deficit-row__bar-fill"
+                      style={{ width: `${Math.round(intensity * 100)}%` }}
+                    />
                   </span>
-                  <span className="deficit-row__gap num">{signedFte(c.gap)} FTE</span>
+                  <span className="deficit-row__gap num">{formatSignedFte(c.gap)} FTE</span>
                 </li>
               );
             })}

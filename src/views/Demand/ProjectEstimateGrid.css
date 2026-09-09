@@ -1,0 +1,145 @@
+/* ProjectEstimateGrid — the T4 editable role × month FTE grid, its rate column
+   and its two footer rows. */
+
+/* ---- Estimate grid: the card's focal element ------------------------------- */
+
+.estimate-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.estimate-role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-hair);
+}
+
+.estimate-role__main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.estimate-role__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-input);
+  background: transparent;
+  padding: var(--sp-1) var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.estimate-role__label:hover {
+  border-color: var(--c-border);
+}
+
+.estimate-role__remove {
+  flex: 0 0 auto;
+  opacity: 0.6;
+  transition: opacity 120ms ease;
+}
+
+.estimate-role__remove:hover {
+  opacity: 1;
+}
+
+/* Skill mapping — secondary caption by default, becomes a real select once
+   hovered/focused so it never competes visually with the role label but
+   stays fully editable. */
+.estimate-role__skill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-0);
+  padding-left: var(--sp-2);
+}
+
+.estimate-role__skill-arrow {
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+.estimate-role__skill select {
+  border-color: transparent;
+  background-color: transparent;
+  background-image: none;
+  color: var(--c-text-faint);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  padding: 1px var(--sp-1);
+}
+
+.estimate-role__skill select:hover,
+.estimate-role__skill select:focus-visible {
+  border-color: var(--c-border);
+  background-color: var(--c-surface);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--c-text-muted) 50%),
+    linear-gradient(135deg, var(--c-text-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - var(--sp-3)) center,
+    calc(100% - var(--sp-2)) center;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  padding-right: var(--sp-4);
+  color: var(--c-text);
+  box-shadow: 0 0 0 2px var(--c-accent-weak);
+}
+
+/* Rate column: an editable Select (Auto / baseline / flex-simple /
+   flex-premium) plus a muted "auto €520" hint shown only while Auto is in
+   effect — once overridden the Select's own selected value is the answer,
+   emphasized via the accent color (mirrors .sow-effective--overridden). */
+.estimate-rate-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-0);
+}
+
+.estimate-rate-cell__hint {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--c-flex);
+}
+
+.estimate-grid__add {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.estimate-grid__add-label {
+  flex: 1 1 160px;
+  min-width: 120px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-input);
+  background: var(--c-surface);
+  padding: var(--sp-1) var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--c-text);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.estimate-grid__add-label:hover {
+  border-color: var(--c-border-strong);
+}
+
+/* Component-specific: the field is transparent until focused. The RING itself
+   comes from the shared rule in styles/recipes.css. */
+.estimate-role__label:focus-visible {
+  background: var(--c-surface);
+}

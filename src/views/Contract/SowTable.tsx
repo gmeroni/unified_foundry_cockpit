@@ -6,18 +6,13 @@
 // (clearing it reverts to the estimate).
 
 import { useMemo, useState } from 'react';
-import { DataGrid, type DataGridColumn } from '../../components/DataGrid';
-import {
-  fiscalYearLabel,
-  fiscalYearOf,
-  orderedFiscalYears,
-  orderedQuarters,
-} from '../../engine/index';
-import { formatMoney } from '../../lib/format';
-import { MoneyInput, Select } from '../../components/ui';
-import { useCost, useData } from '../../state/hooks';
-import { useStore } from '../../state/store';
-import { useOfficialContract, type OfficialSow } from './contractOfficial';
+import { DataGrid, type DataGridColumn } from '@/components/DataGrid';
+import { fiscalYearLabel, fiscalYearOf, orderedFiscalYears, orderedQuarters } from '@/engine';
+import { formatMoney } from '@/lib/format';
+import { MoneyInput, Select } from '@/components/ui';
+import { useCost, useData, useKnownWoCodes } from '@/state/hooks';
+import { useStore } from '@/state/store';
+import { useOfficialContract, type OfficialSow } from '@/derive/contractOfficial';
 import './SowTable.css';
 
 const FY_ALL = 'all';
@@ -52,14 +47,14 @@ export function SowTable() {
   // isn't in state.sows. The engine still tallies that (Actual) money in
   // sowComputed, but it's invisible in the official rows (which iterate
   // state.sows) — worth flagging rather than letting it silently vanish.
+  const known = useKnownWoCodes();
   const orphanWos = useMemo(() => {
-    const known = new Set(data.sows.map((s) => s.code));
     const out: { code: string; amount: number }[] = [];
     for (const [code, amount] of cost.sowComputed) {
       if (!known.has(code) && amount !== 0) out.push({ code, amount });
     }
     return out;
-  }, [data.sows, cost.sowComputed]);
+  }, [known, cost.sowComputed]);
   const orphanTotal = useMemo(() => orphanWos.reduce((sum, o) => sum + o.amount, 0), [orphanWos]);
 
   // Fiscal-Year filter: FY == calendar year, derived from the estimate horizon.
@@ -145,7 +140,7 @@ export function SowTable() {
                 className="sow-computed-cell__fy num"
                 title="Credit applied from a descoped project's client Estimate"
               >
-                incl. −{formatMoney(row.credit)} credit
+                incl. -{formatMoney(row.credit)} credit
               </span>
             )}
           </span>
@@ -172,7 +167,8 @@ export function SowTable() {
       align: 'right',
       width: '120px',
       render: (row) => {
-        const overridden = row.override !== null && row.override !== row.estimateComputed - row.credit;
+        const overridden =
+          row.override !== null && row.override !== row.estimateComputed - row.credit;
         return (
           <span className="sow-effective-cell">
             <span className={'sow-effective' + (overridden ? ' sow-effective--overridden' : '')}>
@@ -200,6 +196,7 @@ export function SowTable() {
         </div>
       </div>
       <DataGrid<OfficialSow>
+        className="sow-grid"
         columns={columns}
         rows={visibleRows}
         rowKey={(row) => row.code}
@@ -209,8 +206,8 @@ export function SowTable() {
       />
       {orphanWos.length > 0 && (
         <p className="sow-orphan-note">
-          <strong>{orphanWos.length}</strong> WO code{orphanWos.length === 1 ? '' : 's'} referenced by a
-          project but not in the WO list (
+          <strong>{orphanWos.length}</strong> WO code{orphanWos.length === 1 ? '' : 's'} referenced
+          by a project but not in the WO list (
           <span className="num">{orphanWos.map((o) => o.code).join(', ')}</span>) —{' '}
           <span className="num">{formatMoney(orphanTotal)}</span> excluded from Contracted above.
         </p>

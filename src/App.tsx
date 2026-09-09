@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from './components/ui';
 import { SelectedQuarterProvider } from './state/quarter';
 import { AppShell } from './components/AppShell';
+import { PersistenceStatus } from './components/PersistenceStatus';
 import Cockpit from './views/Cockpit';
 import Capacity from './views/Capacity';
 import Demand from './views/Demand';
@@ -11,6 +12,7 @@ import Data from './views/Data';
 export default function App() {
   return (
     <ToastProvider>
+      <PersistenceStatus />
       <SelectedQuarterProvider>
         <HashRouter>
           <Routes>

@@ -1,8 +1,8 @@
 // Time & calendar helpers. Week keys are month-relative (W1..W4), NOT ISO weeks.
 // Business-day math is computed in UTC to stay timezone-agnostic.
 
-import type { BusinessDayOverride, MonthKey, Period, WeekIndex, WeekKey } from '../domain/types';
-import { WEEK_INDICES } from '../domain/period';
+import type { BusinessDayOverride, MonthKey, Period, WeekIndex, WeekKey } from '@/domain/types';
+import { WEEK_INDICES } from '@/domain/period';
 
 const MONTH_ABBR = [
   'Jan',
@@ -90,18 +90,27 @@ export function quarterKeyOf(month: MonthKey): string {
   return `Q${q}.${String(year).slice(2)}`;
 }
 
+/** Exactly three months — a TUPLE, so `quarterMonths(q)[0]` is provably defined. */
+export type QuarterMonths = [MonthKey, MonthKey, MonthKey];
+
 /**
  * The 3 calendar months of a quarter key, in order.
  *   'Q3.26' => ['2026-07','2026-08','2026-09'], 'Q4.26' => ['2026-10','2026-11','2026-12'].
  * Parses `Q([1-4])\.(\d{2})` (year = 2000 + yy, startMonth = (q-1)*3+1).
+ *
+ * The tuple return is what lets `estimateSplit`'s `quarterMonths(q)[0]` stand
+ * undefended: it was correct only by luck of the operator, and would be an
+ * `undefined` comparison under noUncheckedIndexedAccess. Now the type carries
+ * the guarantee the implementation already provided.
  */
-export function quarterMonths(quarterKey: string): MonthKey[] {
+export function quarterMonths(quarterKey: string): QuarterMonths {
   const match = /^Q([1-4])\.(\d{2})$/.exec(quarterKey);
   if (!match) throw new Error(`invalid quarter key: ${quarterKey}`);
   const q = Number(match[1]);
   const year = 2000 + Number(match[2]);
-  const startMonth = (q - 1) * 3 + 1;
-  return [0, 1, 2].map((offset) => `${year}-${String(startMonth + offset).padStart(2, '0')}`);
+  const start = (q - 1) * 3 + 1;
+  const month = (offset: number): MonthKey => `${year}-${String(start + offset).padStart(2, '0')}`;
+  return [month(0), month(1), month(2)];
 }
 
 /** Absolute month index for 'YYYY-MM' math (year*12 + month-1); inverse below. */
@@ -126,7 +135,8 @@ export function monthShiftToQuarter(
 ): (mk: MonthKey) => MonthKey {
   const sorted = [...sourceMonths].sort();
   const anchorQuarter = sorted.length > 0 ? quarterKeyOf(sorted[0]) : targetQuarterKey;
-  const shift = monthIndex(quarterMonths(targetQuarterKey)[0]) - monthIndex(quarterMonths(anchorQuarter)[0]);
+  const shift =
+    monthIndex(quarterMonths(targetQuarterKey)[0]) - monthIndex(quarterMonths(anchorQuarter)[0]);
   return (mk) => monthFromIndex(monthIndex(mk) + shift);
 }
 
@@ -190,12 +200,16 @@ export function orderedQuarters(months: MonthKey[]): string[] {
 }
 
 /**
- * Real Mon–Fri count for the calendar month. If an override exists for that
- * monthKey it wins. All Date math is done in UTC to avoid local-timezone drift.
+ * A calendar month's Mon–Fri count is a mathematical constant, and the raw
+ * computation allocates up to 31 Dates. It is called once per estimate cell
+ * (hundreds of times per cost pass), so memoize it for the process lifetime.
  */
-export function businessDaysInMonth(month: MonthKey, overrides: BusinessDayOverride[]): number {
-  const override = overrides.find((o) => o.monthKey === month);
-  if (override) return override.businessDays;
+const calendarBusinessDays = new Map<MonthKey, number>();
+
+/** Real Mon–Fri count for the calendar month, ignoring overrides. Memoized. */
+function countBusinessDays(month: MonthKey): number {
+  const cached = calendarBusinessDays.get(month);
+  if (cached !== undefined) return cached;
 
   const [year, mm] = month.split('-').map(Number);
   // Day 0 of the next (1-based) month index = the last day of THIS month.
@@ -205,5 +219,47 @@ export function businessDaysInMonth(month: MonthKey, overrides: BusinessDayOverr
     const dow = new Date(Date.UTC(year, mm - 1, day)).getUTCDay();
     if (dow !== 0 && dow !== 6) count++;
   }
+  calendarBusinessDays.set(month, count);
   return count;
+}
+
+/**
+ * monthKey -> overridden business days, for O(1) lookup in hot loops. FIRST
+ * entry wins on a duplicated monthKey, matching the `overrides.find()` the
+ * single-shot {@link businessDaysInMonth} does.
+ */
+export function indexBusinessDayOverrides(
+  overrides: ReadonlyArray<BusinessDayOverride>,
+): Map<MonthKey, number> {
+  const idx = new Map<MonthKey, number>();
+  for (const o of overrides) {
+    if (!idx.has(o.monthKey)) idx.set(o.monthKey, o.businessDays);
+  }
+  return idx;
+}
+
+/**
+ * Real Mon–Fri count for the calendar month against a PRE-BUILT override index
+ * (see {@link indexBusinessDayOverrides}) — the form to use when resolving many
+ * months against the same overrides.
+ */
+export function businessDaysInMonthIndexed(
+  month: MonthKey,
+  overrideIndex: ReadonlyMap<MonthKey, number>,
+): number {
+  const override = overrideIndex.get(month);
+  return override !== undefined ? override : countBusinessDays(month);
+}
+
+/**
+ * Real Mon–Fri count for the calendar month. If an override exists for that
+ * monthKey it wins. All Date math is done in UTC to avoid local-timezone drift.
+ */
+export function businessDaysInMonth(
+  month: MonthKey,
+  overrides: ReadonlyArray<BusinessDayOverride>,
+): number {
+  const override = overrides.find((o) => o.monthKey === month);
+  if (override) return override.businessDays;
+  return countBusinessDays(month);
 }

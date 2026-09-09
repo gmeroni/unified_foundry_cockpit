@@ -34,10 +34,6 @@
 }
 
 .capacity__stat-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   color: var(--c-text-muted);
 }
 
@@ -91,11 +87,6 @@
 }
 
 .capacity__add-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--c-text-muted);
   padding-left: var(--sp-1);
 }
 
@@ -116,12 +107,6 @@
 
 .capacity__add-input:hover {
   border-color: var(--c-border-strong);
-}
-
-.capacity__add-input:focus-visible {
-  outline: none;
-  border-color: var(--c-accent);
-  box-shadow: 0 0 0 2px var(--c-accent-weak);
 }
 
 @media (prefers-reduced-motion: reduce) {

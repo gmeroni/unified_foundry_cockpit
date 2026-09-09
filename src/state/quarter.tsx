@@ -8,9 +8,9 @@
 // calendar quarter, but only when it actually carries data (defaultQuarter),
 // so the hero view never opens on an empty runway quarter.
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { planningQuarters } from '../domain/period';
-import { defaultQuarter, orderedQuarters } from '../engine/index';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { planningQuarters } from '@/domain/period';
+import { defaultQuarter, orderedQuarters } from '@/engine';
 import { useData } from './hooks';
 
 interface QuarterContext {
@@ -32,11 +32,11 @@ export function SelectedQuarterProvider({ children }: { children: ReactNode }) {
   );
 
   // Keep the selection valid if the planning horizon changes underneath us.
-  useEffect(() => {
-    if (availableQuarters.length > 0 && !availableQuarters.includes(selectedQuarter)) {
-      setSelectedQuarter(defaultQuarter(availableQuarters, dataQuarters));
-    }
-  }, [availableQuarters, dataQuarters, selectedQuarter]);
+  // Adjusted during render: an effect would let one frame paint with a quarter
+  // that is no longer offered, and every view derives its months from it.
+  if (availableQuarters.length > 0 && !availableQuarters.includes(selectedQuarter)) {
+    setSelectedQuarter(defaultQuarter(availableQuarters, dataQuarters));
+  }
 
   const value = useMemo(
     () => ({ selectedQuarter, setSelectedQuarter, availableQuarters }),
@@ -46,6 +46,8 @@ export function SelectedQuarterProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+/* eslint-disable-next-line react-refresh/only-export-components --
+   a context hook belongs beside its provider; see the note in ui/Toast.tsx. */
 export function useSelectedQuarter(): QuarterContext {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error('useSelectedQuarter must be used within SelectedQuarterProvider');

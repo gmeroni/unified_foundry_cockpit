@@ -1,0 +1,9 @@
+dist
+coverage
+node_modules
+package-lock.json
+# Generated artefacts — regenerate them, don't reformat them.
+db/rows.generated.ts
+src/domain/generated.ts
+src/state/seed.generated.json
+db/seed.sql

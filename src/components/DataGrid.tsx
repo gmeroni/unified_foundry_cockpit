@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { EmptyState } from './ui';
+import { assertBandGroups } from './bandGroups';
 import './DataGrid.css';
 
 export interface DataGridGroup {
@@ -65,6 +66,10 @@ export interface DataGridProps<T> {
   /** Supporting hint shown under the empty-state title. */
   emptyHint?: string;
   dense?: boolean;
+  /** Extra class on the grid ROOT. Consumers tune the grid by setting its
+   * --dg-* custom properties on this class, instead of reaching into .dg__*
+   * internals from their own stylesheet. */
+  className?: string;
   /** Fit all columns within the container (no horizontal scroll): fixed table
    * layout at width:100%. Columns with an explicit `width` keep it; the rest
    * share the remaining space equally. */
@@ -87,6 +92,21 @@ function findFocusable(cell: HTMLElement | null | undefined): HTMLElement | null
 /** Style with support for the component-local CSS custom property below. */
 type StickyStyle = CSSProperties & { '--dg-left'?: string; '--dg-top'?: string };
 
+/**
+ * Merge a memoized per-column base style with an optional per-row/per-cell
+ * override, without allocating when there's nothing to merge — the common
+ * case for columns that don't tint by value. `extra` always wins (matches the
+ * original `{ ...base, ...extra }` spread order).
+ */
+function mergeCellStyle(
+  base: StickyStyle | undefined,
+  extra: CSSProperties | undefined,
+): CSSProperties | undefined {
+  if (!extra) return base;
+  if (!base) return extra;
+  return { ...base, ...extra };
+}
+
 export function DataGrid<T>({
   columns,
   groups,
@@ -99,6 +119,7 @@ export function DataGrid<T>({
   emptyHint,
   dense = false,
   fit = false,
+  className,
   rowGroupLabel,
 }: DataGridProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -110,22 +131,45 @@ export function DataGrid<T>({
   const colCount = columns.length;
   const rowCount = rows.length;
 
-  useLayoutEffect(() => {
-    if (groups && groups.length > 0 && groupRowRef.current) {
-      setGroupRowHeight(groupRowRef.current.getBoundingClientRect().height);
-    } else {
-      setGroupRowHeight(0);
-    }
-  }, [groups, dense, colCount]);
+  // `groups` is typically a fresh array identity every render (callers build it
+  // inline), which would otherwise re-run this effect — and its forced
+  // `getBoundingClientRect()` layout read — on every commit. Fingerprint the
+  // content actually rendered in the group row instead: a plain string
+  // compares by value, so the effect only re-fires when the band labels/spans
+  // could plausibly have changed the row's height, not on every render.
+  const groupsKey =
+    groups && groups.length > 0
+      ? groups.map((g) => `${g.label}|${g.span}|${g.className ?? ''}`).join('||')
+      : '';
 
-  const setCellRef = useCallback(
-    (r: number, c: number) => (el: HTMLTableCellElement | null) => {
-      const key = `${r}-${c}`;
-      if (el) cellRefs.current.set(key, el);
-      else cellRefs.current.delete(key);
-    },
-    [],
-  );
+  // The bands must cover every column exactly once. Callers used to assert this
+  // in a comment; a miscount shifts every header after it, which reads as a
+  // rendering glitch rather than an off-by-one in the caller. Dev-only.
+  if (groups && groups.length > 0) assertBandGroups(groups, colCount);
+
+  useLayoutEffect(() => {
+    if (groupsKey && groupRowRef.current) {
+      const next = groupRowRef.current.getBoundingClientRect().height;
+      setGroupRowHeight((prev) => (prev === next ? prev : next));
+    } else {
+      setGroupRowHeight((prev) => (prev === 0 ? prev : 0));
+    }
+  }, [groupsKey, dense, colCount]);
+
+  // A single stable ref callback shared by every cell (identity never changes
+  // across renders), so React never has to detach+reattach ~rowCount*colCount
+  // refs on a commit that didn't actually add/remove cells. React 19 lets a
+  // ref callback return a cleanup closure that runs on detach — that closure
+  // captures the coordinates read from the cell's own data attributes at
+  // attach time, so no per-(r,c) closure allocation is needed either.
+  const setCellRef = useCallback((el: HTMLTableCellElement | null) => {
+    if (!el) return;
+    const key = `${el.dataset.dgR}-${el.dataset.dgC}`;
+    cellRefs.current.set(key, el);
+    return () => {
+      cellRefs.current.delete(key);
+    };
+  }, []);
 
   const applyRoving = useCallback((r: number, c: number) => {
     const activeKey = `${r}-${c}`;
@@ -278,21 +322,41 @@ export function DataGrid<T>({
     return idx;
   }, [columns]);
 
-  const cellStyle = (colIndex: number, width?: string): StickyStyle | undefined => {
-    const left = stickyLeft[colIndex];
-    if (left === undefined && !width) return undefined;
-    const style: StickyStyle = {};
-    if (width) style.width = width;
-    if (left !== undefined) style['--dg-left'] = `${left}px`;
-    return style;
-  };
+  // The width/sticky-offset half of a cell's style depends only on its column
+  // (via `stickyLeft`), never on the row — precompute one style object per
+  // column instead of building a fresh one for every cell on every render.
+  // Safe to share the same object across cells/renders because nothing here
+  // ever mutates it (see `mergeCellStyle`, which always allocates a NEW object
+  // when there's a per-row style to merge in, rather than writing into this).
+  const baseCellStyles = useMemo<(StickyStyle | undefined)[]>(
+    () =>
+      columns.map((col, i) => {
+        const left = stickyLeft[i];
+        if (left === undefined && !col.width) return undefined;
+        const style: StickyStyle = {};
+        if (col.width) style.width = col.width;
+        if (left !== undefined) style['--dg-left'] = `${left}px`;
+        return style;
+      }),
+    [columns, stickyLeft],
+  );
 
   let lastBandLabel: string | null = null;
 
+  // The container is not itself interactive: it never takes focus and has no
+  // click behaviour. onKeyDown/onFocusCapture DELEGATE arrow-key roving between
+  // the cells' own focusable controls, which is why there is no role or
+  // tabIndex — either would put a phantom stop in the tab order.
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard delegation, see above
     <div
       ref={containerRef}
-      className={'dg' + (dense ? ' dg--dense' : '') + (fit ? ' dg--fit' : '')}
+      className={
+        'dg' +
+        (dense ? ' dg--dense' : '') +
+        (fit ? ' dg--fit' : '') +
+        (className ? ' ' + className : '')
+      }
       onKeyDown={handleKeyDown}
       onFocusCapture={handleFocusCapture}
     >
@@ -333,12 +397,11 @@ export function DataGrid<T>({
                     (col.align ? ` dg__cell--${col.align}` : '') +
                     (col.className ? ` ${col.className}` : '')
                   }
-                  style={{
-                    ...cellStyle(c, col.width),
-                    ...(groupRowHeight
-                      ? ({ '--dg-top': `${groupRowHeight}px` } as StickyStyle)
-                      : undefined),
-                  }}
+                  style={
+                    groupRowHeight
+                      ? { ...baseCellStyles[c], '--dg-top': `${groupRowHeight}px` }
+                      : baseCellStyles[c]
+                  }
                 >
                   {col.header}
                 </th>
@@ -376,7 +439,7 @@ export function DataGrid<T>({
                       {columns.map((col, c) => (
                         <td
                           key={col.key}
-                          ref={setCellRef(r, c)}
+                          ref={setCellRef}
                           role="gridcell"
                           data-dg-r={r}
                           data-dg-c={c}
@@ -387,7 +450,7 @@ export function DataGrid<T>({
                             (col.align ? ` dg__cell--${col.align}` : ' dg__cell--left') +
                             (col.className ? ` ${col.className}` : '')
                           }
-                          style={{ ...cellStyle(c, col.width), ...col.cellStyle?.(row, r) }}
+                          style={mergeCellStyle(baseCellStyles[c], col.cellStyle?.(row, r))}
                         >
                           {col.render(row, r)}
                         </td>

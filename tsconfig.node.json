@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // The NODE project: db/**, the Vite plugin and the config files. No DOM lib,
+  // so `document`, `window` and `localStorage` are compile errors here — the
+  // store used to autocomplete them, and db/ has to run under plain `node`.
+  //
+  // db/ imports TYPES from src/ (AppState and friends). Those are erased, so the
+  // DOM-free lib is not a problem: type-only imports never reach runtime.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["node", "vitest/globals"]
+  },
+  "include": [
+    "db",
+    "alias.config.d.mts",
+    "vite.config.ts",
+    "vite-plugin-state.ts",
+    "vitest.setup.ts",
+    "eslint.config.js"
+  ]
+}

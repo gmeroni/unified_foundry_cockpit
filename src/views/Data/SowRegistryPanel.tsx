@@ -1,11 +1,12 @@
 // SOW Registry admin panel: rename labels, reorder, add, and remove (with
 // confirmation) Statements of Work. Codes are immutable once created.
 
-import { useEffect, useMemo, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import type { Sow } from '../../domain/types';
-import { useData } from '../../state/hooks';
-import { useStore } from '../../state/store';
-import { Button, ChevronIcon, ConfirmDialog } from '../../components/ui';
+import { useMemo, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import type { Sow } from '@/domain/types';
+import { useData } from '@/state/hooks';
+import { useStore } from '@/state/store';
+import { useCommittedDraft } from '@/lib/useCommittedDraft';
+import { Button, ChevronIcon, ConfirmDialog } from '@/components/ui';
 
 interface SowRowProps {
   sow: Sow;
@@ -17,20 +18,12 @@ interface SowRowProps {
 
 function SowRow({ sow, isFirst, isLast, onMove, onRequestRemove }: SowRowProps) {
   const updateSow = useStore((s) => s.updateSow);
-  const [draft, setDraft] = useState(sow.label ?? '');
-
-  useEffect(() => setDraft(sow.label ?? ''), [sow.label]);
-
-  const commit = () => {
-    const trimmed = draft.trim();
-    if (trimmed !== (sow.label ?? '')) {
-      updateSow(sow.code, { label: trimmed.length > 0 ? trimmed : undefined });
-    }
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') e.currentTarget.blur();
-  };
+  const { inputProps } = useCommittedDraft<string>({
+    value: sow.label ?? '',
+    toDraft: (v) => v,
+    parse: (d) => d.trim(),
+    onCommit: (next) => updateSow(sow.code, { label: next.length > 0 ? next : undefined }),
+  });
 
   return (
     <li className="data-row">
@@ -38,10 +31,7 @@ function SowRow({ sow, isFirst, isLast, onMove, onRequestRemove }: SowRowProps) 
       <input
         className="data-input data-input--inline data-row__name"
         placeholder="Label"
-        value={draft}
-        onChange={(e: ChangeEvent<HTMLInputElement>) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={handleKeyDown}
+        {...inputProps}
         aria-label={`Label for ${sow.code}`}
       />
       <div className="data-row__actions">
@@ -107,8 +97,8 @@ export function SowRegistryPanel() {
     <section className="card glass data-panel">
       <h2 className="data-panel__heading">SOW Registry</h2>
       <p className="data-panel__hint">
-        Statements of Work group projects for contract-value roll-ups. A
-        SOW&apos;s value is the sum of its priced projects unless overridden.
+        Statements of Work group projects for contract-value roll-ups. A SOW&apos;s value is the sum
+        of its priced projects unless overridden.
       </p>
       <ul className="data-list">
         {ordered.map((sow, i) => (

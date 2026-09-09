@@ -2,54 +2,45 @@
 // Reads as plain text until focused/hovered; commits on blur or Enter (Escape
 // reverts). Empty / whitespace names are rejected so a row can't lose its label.
 
-import { useEffect, useRef, useState } from 'react';
-import type { ID } from '../../domain/types';
-import { useStore } from '../../state/store';
+import { memo } from 'react';
+import type { ID } from '@/domain/types';
+import { useStore } from '@/state/store';
+import { useCommittedDraft } from '@/lib/useCommittedDraft';
 
 export interface ResourceNameCellProps {
   id: ID;
   name: string;
 }
 
-export function ResourceNameCell({ id, name }: ResourceNameCellProps) {
+function ResourceNameCellImpl({ id, name }: ResourceNameCellProps) {
   const updateResource = useStore((s) => s.updateResource);
-  const [draft, setDraft] = useState(name);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  // Keep the field in sync when the underlying name changes (e.g. undo, import).
-  useEffect(() => setDraft(name), [id, name]);
-
-  const commit = () => {
-    const trimmed = draft.trim();
-    if (trimmed && trimmed !== name) {
-      updateResource(id, { name: trimmed });
-    } else {
-      setDraft(name); // reject empties / no-ops, snap back to the stored name
-    }
-  };
+  // Rejecting an empty name by returning null snaps the field back to the
+  // stored one — the same guard the hand-rolled version had.
+  const { inputProps } = useCommittedDraft<string>({
+    value: name,
+    toDraft: (v) => v,
+    parse: (d) => {
+      const trimmed = d.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    },
+    onCommit: (next) => updateResource(id, { name: next }),
+  });
 
   return (
     <input
-      ref={inputRef}
       className="capacity-grid__resource-name"
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          inputRef.current?.blur();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          setDraft(name);
-          inputRef.current?.blur();
-        }
-      }}
+      {...inputProps}
       aria-label={`Rename ${name}`}
       title="Click to rename"
       spellCheck={false}
     />
   );
 }
+
+/**
+ * Memoized on the two primitives it renders from, so editing one resource's
+ * name doesn't re-render every other row's cell.
+ */
+export const ResourceNameCell = memo(ResourceNameCellImpl);
 
 export default ResourceNameCell;

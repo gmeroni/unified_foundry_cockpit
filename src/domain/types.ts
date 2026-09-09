@@ -8,7 +8,11 @@ export type WeekIndex = 1 | 2 | 3 | 4; // month-relative week, NOT ISO
 export type WeekKey = string; // `${MonthKey}-W${WeekIndex}`, e.g. '2026-07-W3'
 export type Area = string; // 'Governance' | 'Execution' (open for growth; see period.ts AREAS)
 
-export type FundingSource = 'EOS Core' | 'EOS Growth' | 'EOS Value' | 'D&A';
+// Generated from the funding_source lookup table in db/schema.sql, where the
+// foreign key on project.funding_source enforces the same set. See
+// scripts/gen-types.mjs. Re-exported here because this is where callers expect it.
+import type { FundingSource } from './generated';
+export type { FundingSource };
 
 /**
  * Advanced (opt-in) dual-funding split. When present on a project, its cost is
@@ -150,7 +154,7 @@ export interface BusinessDayOverride {
 }
 
 export interface AppState {
-  schemaVersion: number; // current = 8
+  schemaVersion: number; // current = CURRENT_SCHEMA_VERSION (domain/schemaVersion.ts)
   period: Period; // capacity quarter (weeks + supply/demand/gap) — stays Q3
   /** Global estimate horizon: the union of every project's own `estimateMonths`
    * (floored to `period.months` when there are no projects). Chronological,

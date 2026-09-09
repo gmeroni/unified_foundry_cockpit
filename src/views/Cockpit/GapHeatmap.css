@@ -1,0 +1,219 @@
+/* GapHeatmap — the skill x month grid, its gap/demand mode switch, and the
+   tint legend. */
+
+/* ---- Segmented switch: Gap / Demand -------------------------------------- */
+.heat-switch {
+  display: inline-flex;
+  gap: var(--sp-0);
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  flex: none;
+}
+
+.heat-switch__opt {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: var(--sp-1) var(--sp-4);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.heat-switch__opt:hover {
+  color: var(--c-text);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Heatmap — bespoke opaque rounded-tile grid (gap | demand)               */
+/* ---------------------------------------------------------------------- */
+
+.heatmap-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.heatmap-scroll {
+  overflow-x: auto;
+  /* room so tile hover/focus rings + shadows aren't clipped by the scroller */
+  margin: calc(var(--sp-1) * -1);
+  padding: var(--sp-1);
+}
+
+.heatmap {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 520px;
+}
+
+.heatmap__row {
+  display: contents;
+}
+
+/* Column + row headers: quiet labels, not tiles. Sticky so they hold while the
+   grid scrolls horizontally on narrow viewports. */
+.heatmap__corner,
+.heatmap__col-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--sp-2) var(--sp-1);
+}
+
+.heatmap__col-head {
+  justify-content: center;
+}
+
+.heatmap__col-head--summary {
+  color: var(--c-text-muted);
+}
+
+.heatmap__corner {
+  left: 0;
+  z-index: 3;
+  justify-content: flex-start;
+}
+
+.heatmap__row-head {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding-right: var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text);
+  background: var(--c-surface);
+}
+
+.heatmap__cell {
+  display: flex;
+}
+
+/* ---- per-skill quarter-average summary tile (trailing column) ---- */
+.heatmap__summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 76px;
+  padding: var(--sp-2);
+  border-radius: var(--r-sm);
+  border: 1px dashed var(--c-border-strong);
+  background: color-mix(in srgb, var(--c-surface-2) 60%, transparent);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.heatmap__summary--deficit {
+  color: var(--c-deficit);
+}
+
+.heatmap__summary--surplus {
+  color: var(--c-surplus);
+}
+
+/* ---- totals row ---- */
+.heatmap__foot-label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: var(--sp-2) var(--sp-2) 0;
+  background: var(--c-surface);
+}
+
+.heatmap__foot-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-2);
+  margin-top: var(--sp-1);
+  border-top: 2px solid var(--c-border-strong);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.heatmap__foot-cell--deficit {
+  color: var(--c-deficit);
+}
+
+.heatmap__foot-cell--surplus {
+  color: var(--c-surplus);
+}
+
+.heatmap__foot-cell--summary {
+  color: var(--c-accent);
+}
+
+/* ---- legend ---- */
+
+.heatmap-legend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  max-width: 440px;
+}
+
+.heatmap-legend__ramp {
+  height: 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--c-border);
+}
+
+.heatmap-legend__ramp--diverging {
+  background: linear-gradient(
+    90deg,
+    var(--c-deficit),
+    var(--c-deficit-weak) 32%,
+    var(--c-surface) 50%,
+    var(--c-surplus-weak) 68%,
+    var(--c-surplus)
+  );
+}
+
+.heatmap-legend__ramp--sequential {
+  background: linear-gradient(
+    90deg,
+    var(--c-surface-2),
+    color-mix(in srgb, var(--c-accent) 45%, var(--c-surface)) 55%,
+    var(--c-accent)
+  );
+}
+
+.heatmap-legend__ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}
+
+.heatmap-wrap--gap .heatmap-legend__ticks span:first-child {
+  color: var(--c-deficit);
+  font-weight: 600;
+}
+
+.heatmap-wrap--gap .heatmap-legend__ticks span:last-child {
+  color: var(--c-surplus);
+  font-weight: 600;
+}
+
+.heatmap-wrap--demand .heatmap-legend__ticks span:last-child {
+  color: var(--c-accent);
+  font-weight: 600;
+}

@@ -7,15 +7,11 @@
 // columns, leads with an accent rule, and shows demand coverage as a bar.
 
 import { useMemo } from 'react';
-import type { MonthKey } from '../../domain/types';
-import { useDemandBySkillMonth, useGapBySkillMonth, useSupplyBySkillMonth } from '../../state/hooks';
-import { gapTone } from '../../engine';
-import { formatFte } from '../../lib/format';
-
-function signedFte(n: number): string {
-  const formatted = formatFte(n);
-  return n > 0 ? `+${formatted}` : formatted;
-}
+import type { MonthKey } from '@/domain/types';
+import { useSkillMonthRollup } from '@/state/hooks';
+import { gapTone } from '@/engine';
+import { formatFte, formatSignedFte } from '@/lib/format';
+import './KpiStrip.css';
 
 /** Direction arrow + magnitude. `kind` decides whether direction is coloured. */
 function DeltaBadge({ delta, kind }: { delta: number; kind: 'gap' | 'plain' }) {
@@ -28,7 +24,11 @@ function DeltaBadge({ delta, kind }: { delta: number; kind: 'gap' | 'plain' }) {
   return (
     <span className={`kpi-tile__delta kpi-tile__delta--${tone}`}>
       <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
-        {up ? <path d="M5 1l4 7H1z" fill="currentColor" /> : <path d="M5 9L1 2h8z" fill="currentColor" />}
+        {up ? (
+          <path d="M5 1l4 7H1z" fill="currentColor" />
+        ) : (
+          <path d="M5 9L1 2h8z" fill="currentColor" />
+        )}
       </svg>
       {formatFte(Math.abs(rounded))} vs prev Q
     </span>
@@ -42,14 +42,16 @@ export interface KpiStripProps {
   prevMonths?: MonthKey[];
 }
 
-export function KpiStrip({ months, prevMonths = [] }: KpiStripProps) {
-  const supply = useSupplyBySkillMonth(months);
-  const demand = useDemandBySkillMonth(months);
-  const gapCells = useGapBySkillMonth(months);
+/** Stable identity for "no previous quarter" — a `[]` default would be a new
+ * array every render, invalidating the roll-up memo on every paint. */
+const NO_MONTHS: MonthKey[] = [];
 
-  // Prior-quarter figures for deltas. Hooks accept [] safely (→ empty → 0).
-  const supplyPrev = useSupplyBySkillMonth(prevMonths);
-  const demandPrev = useDemandBySkillMonth(prevMonths);
+export function KpiStrip({ months, prevMonths = NO_MONTHS }: KpiStripProps) {
+  // ONE engine pass for supply + demand + gap (it used to be three, and the
+  // heatmap next door asked for the same numbers again).
+  const rollup = useSkillMonthRollup(months);
+  // Prior-quarter figures for deltas. Accepts [] safely (→ empty → 0).
+  const prev = useSkillMonthRollup(prevMonths);
   const hasPrev = prevMonths.length > 0;
 
   const model = useMemo(() => {
@@ -58,14 +60,14 @@ export function KpiStrip({ months, prevMonths = [] }: KpiStripProps) {
     // it does not sum. (Within a month it's already summed across skills.)
     const m = months.length || 1;
     const prevM = prevMonths.length || 1;
-    const avgSupply = sum(supply) / m;
-    const avgDemand = sum(demand) / m;
+    const avgSupply = sum(rollup.supply) / m;
+    const avgDemand = sum(rollup.demand) / m;
     const netGap = avgSupply - avgDemand;
-    const totalCells = gapCells.length;
-    const deficitCells = gapCells.filter((c) => gapTone(c.gap) === 'deficit').length;
+    const totalCells = rollup.gap.length;
+    const deficitCells = rollup.gap.filter((c) => gapTone(c.gap) === 'deficit').length;
 
-    const prevAvgSupply = sum(supplyPrev) / prevM;
-    const prevAvgDemand = sum(demandPrev) / prevM;
+    const prevAvgSupply = sum(prev.supply) / prevM;
+    const prevAvgDemand = sum(prev.demand) / prevM;
     const prevNetGap = prevAvgSupply - prevAvgDemand;
 
     const coverage = avgDemand > 0 ? avgSupply / avgDemand : 1;
@@ -82,7 +84,7 @@ export function KpiStrip({ months, prevMonths = [] }: KpiStripProps) {
       dNetGap: netGap - prevNetGap,
       coverage,
     };
-  }, [supply, demand, gapCells, supplyPrev, demandPrev, months.length, prevMonths.length]);
+  }, [rollup, prev, months.length, prevMonths.length]);
 
   const coveragePct = Math.min(100, Math.round(model.coverage * 100));
 
@@ -114,10 +116,13 @@ export function KpiStrip({ months, prevMonths = [] }: KpiStripProps) {
             (model.netTone !== 'neutral' ? ` kpi-tile__value--${model.netTone}` : '')
           }
         >
-          {signedFte(model.netGap)}
+          {formatSignedFte(model.netGap)}
           <span className="kpi-tile__unit">FTE/mo</span>
         </span>
-        <div className="kpi-tile__coverage" title={`Staffed supply covers ${coveragePct}% of demand`}>
+        <div
+          className="kpi-tile__coverage"
+          title={`Staffed supply covers ${coveragePct}% of demand`}
+        >
           <div className="kpi-tile__coverage-track">
             <div
               className={`kpi-tile__coverage-fill kpi-tile__coverage-fill--${

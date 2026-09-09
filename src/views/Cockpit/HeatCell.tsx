@@ -7,8 +7,10 @@
 //    busiest cell. The FTE is the hero figure.
 
 import type { CSSProperties } from 'react';
-import { gapTone, tintBucket } from '../../engine';
-import { formatFte } from '../../lib/format';
+import { gapTone } from '@/engine';
+import { divergingTint } from '@/lib/tint';
+import { formatFte, formatSignedFte } from '@/lib/format';
+import './HeatCell.css';
 
 export type HeatMode = 'gap' | 'demand';
 
@@ -21,12 +23,6 @@ export interface HeatCellProps {
   maxAbs: number;
   /** Sequential scale reference (busiest demand cell), used in demand mode. */
   maxDemand: number;
-}
-
-/** Explicit +/- sign; formatFte already carries the '-' for negatives. */
-function signed(n: number): string {
-  const formatted = formatFte(n);
-  return n > 0 ? `+${formatted}` : formatted;
 }
 
 /** At or above this intensity the fill is saturated enough that on-surface text
@@ -61,7 +57,7 @@ export function HeatCell({ mode, supplyFTE, demandFTE, gap, maxAbs, maxDemand }:
 
   // gap mode
   const tone = gapTone(gap);
-  const intensity = tintBucket(gap, maxAbs);
+  const intensity = divergingTint(gap, maxAbs);
   const strong = tone !== 'neutral' && intensity >= STRONG_TINT_THRESHOLD;
   const style = { '--tint': String(intensity) } as CSSProperties;
   const classes = ['heat-cell', `heat-cell--${tone}`, strong ? 'heat-cell--strong' : '']
@@ -72,9 +68,9 @@ export function HeatCell({ mode, supplyFTE, demandFTE, gap, maxAbs, maxDemand }:
     <div
       className={classes}
       style={style}
-      title={`supply ${formatFte(supplyFTE)} · demand ${formatFte(demandFTE)} · gap ${signed(gap)}`}
+      title={`supply ${formatFte(supplyFTE)} · demand ${formatFte(demandFTE)} · gap ${formatSignedFte(gap)}`}
     >
-      <span className="heat-cell__figure num">{signed(gap)}</span>
+      <span className="heat-cell__figure num">{formatSignedFte(gap)}</span>
       <span className="heat-cell__sd num">
         <span className="heat-cell__sd-tag">S</span>
         {formatFte(supplyFTE)}

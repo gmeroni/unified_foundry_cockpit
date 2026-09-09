@@ -31,9 +31,7 @@ describe('uncontractedThroughQuarter', () => {
 
   it('excludes already-contracted quarters entirely', () => {
     // Both contracted => nothing uncontracted.
-    expect(
-      uncontractedThroughQuarter(est, { 'Q3.26': 'WO07', 'Q4.26': 'WO08' }, 'Q4.26'),
-    ).toBe(0);
+    expect(uncontractedThroughQuarter(est, { 'Q3.26': 'WO07', 'Q4.26': 'WO08' }, 'Q4.26')).toBe(0);
   });
 
   it('is zero when the project has no priced estimate', () => {

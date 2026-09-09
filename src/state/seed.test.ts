@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { SkillMonthCell } from '../engine/index';
-import { computeCost, demandBySkillMonth, gapBySkillMonth, maxAbsGap, supplyBySkillMonth } from '../engine/index';
-import type { SkillProfile } from '../domain/types';
+import type { SkillMonthCell } from '@/engine';
+import {
+  computeCost,
+  demandBySkillMonth,
+  gapBySkillMonth,
+  maxAbsGap,
+  supplyBySkillMonth,
+} from '@/engine';
+import type { SkillProfile } from '@/domain/types';
 import { seedState } from './seed';
 import { validateAppState } from './validation';
 
@@ -34,7 +40,10 @@ describe('seedState — shape', () => {
     expect(seed.projects.some((p) => p.descoped)).toBe(false);
     expect(seed.projects.every((p) => p.clientEstimate === null)).toBe(true);
     // The 2 pipeline projects are the prospective ones.
-    expect(pipeline.map((p) => p.name).sort()).toEqual(['Aurora Clinical Alliance', 'CEE Portfolio']);
+    expect(pipeline.map((p) => p.name).sort()).toEqual([
+      'Aurora Clinical Alliance',
+      'CEE Portfolio',
+    ]);
     // Contracted split: 5 to WO06, Gateway to WO05.
     expect(seed.projects.filter((p) => p.woByQuarter['Q3.26'] === 'WO06')).toHaveLength(5);
     expect(seed.projects.filter((p) => p.woByQuarter['Q3.26'] === 'WO05')).toHaveLength(1);
@@ -81,7 +90,12 @@ describe('seedState — demand', () => {
 
 describe('seedState — gap', () => {
   const gaps = gapBySkillMonth(seed);
-  const g = (name: string) => series(gaps.map((c) => ({ skillProfileId: c.skillProfileId, monthKey: c.monthKey, fte: c.gap })), seed.skillProfiles, name);
+  const g = (name: string) =>
+    series(
+      gaps.map((c) => ({ skillProfileId: c.skillProfileId, monthKey: c.monthKey, fte: c.gap })),
+      seed.skillProfiles,
+      name,
+    );
 
   it('matches the sheet', () => {
     g('Functional').forEach((v, i) => expect(v).toBeCloseTo([-1.5, -2, -2][i], 6));

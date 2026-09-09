@@ -29,7 +29,13 @@ export function ChevronIcon({ dir, size = 14 }: { dir: ChevronDir; size?: number
 export function CalendarIcon({ size = 15 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <rect x="2.4" y="3.2" width="11.2" height="10.4" rx="2" />
         <path d="M2.4 6.2h11.2M5.4 1.8v2.6M10.6 1.8v2.6" />
       </g>
@@ -73,7 +79,13 @@ export function NoteIcon({ size = 15, filled = false }: { size?: number; filled?
 export function DownloadIcon({ size = 15 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M8 2.4v6.9" />
         <path d="M5.2 6.8L8 9.6l2.8-2.8" />
         <path d="M2.8 11.2v1.2a1.2 1.2 0 0 0 1.2 1.2h8a1.2 1.2 0 0 0 1.2-1.2v-1.2" />
@@ -86,7 +98,13 @@ export function DownloadIcon({ size = 15 }: { size?: number }) {
 export function TrashIcon({ size = 15 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M2.8 4.3h10.4" />
         <path d="M6.3 4.3V3.1a1 1 0 0 1 1-1h1.4a1 1 0 0 1 1 1v1.2" />
         <path d="M4.2 4.3l.55 8.1a1.4 1.4 0 0 0 1.4 1.3h3.7a1.4 1.4 0 0 0 1.4-1.3l.55-8.1" />
@@ -107,6 +125,25 @@ export function GearIcon({ size = 16 }: { size?: number }) {
         <circle cx="8" cy="8" r="1.8" />
         <path d="M12.9 8h1.5M1.6 8h1.5M8 12.9v1.5M8 1.6v1.5M11.46 11.46l1.06 1.06M3.48 3.48l1.06 1.06M4.54 11.46l-1.06 1.06M12.52 3.48l-1.06 1.06" />
       </g>
+    </svg>
+  );
+}
+
+/**
+ * Dismiss / close. One rendition replacing five: the same `M4 4l8 8M12 4l-8 8`
+ * path was inlined in Modal, Toast, WeeklyCapacityGrid and ProjectHorizonBar at
+ * three different stroke weights, plus a literal `✕` in ProjectEstimateGrid.
+ * `strokeWidth` scales with `size` so small buttons keep their optical weight.
+ */
+export function CloseIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M4 4l8 8M12 4l-8 8"
+        stroke="currentColor"
+        strokeWidth={size <= 10 ? 2 : 1.75}
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

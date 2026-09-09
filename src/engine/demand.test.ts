@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AppState } from '../domain/types';
+import type { AppState } from '@/domain/types';
 import { demandBySkillMonth, estimatedQuartersByProject } from './demand';
 
 function baseState(partial: Partial<AppState>): AppState {
@@ -33,12 +33,52 @@ describe('demandBySkillMonth', () => {
   it('sums estimate cells by skill x month; includes pipeline, excludes descoped', () => {
     const state = baseState({
       projects: [
-        { id: 'p1', name: 'pipeline', description: '', order: 0, createdAt: '2026-01-01T00:00:00.000Z', fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null, creditWo: null },
-        { id: 'p2', name: 'descoped', description: '', order: 1, createdAt: '2026-01-01T00:00:00.000Z', fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: true, clientEstimate: null, creditWo: null },
+        {
+          id: 'p1',
+          name: 'pipeline',
+          description: '',
+          order: 0,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          fundingSource: 'D&A',
+          fundingSplit: null,
+          estimateMonths: ['2026-07'],
+          woByQuarter: {},
+          descoped: false,
+          clientEstimate: null,
+          creditWo: null,
+        },
+        {
+          id: 'p2',
+          name: 'descoped',
+          description: '',
+          order: 1,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          fundingSource: 'D&A',
+          fundingSplit: null,
+          estimateMonths: ['2026-07'],
+          woByQuarter: {},
+          descoped: true,
+          clientEstimate: null,
+          creditWo: null,
+        },
       ],
       estimateRows: [
-        { id: 'row1', projectId: 'p1', roleLabel: 'x', skillProfileId: 'A', order: 0, rateOverride: null },
-        { id: 'row2', projectId: 'p2', roleLabel: 'y', skillProfileId: 'A', order: 1, rateOverride: null },
+        {
+          id: 'row1',
+          projectId: 'p1',
+          roleLabel: 'x',
+          skillProfileId: 'A',
+          order: 0,
+          rateOverride: null,
+        },
+        {
+          id: 'row2',
+          projectId: 'p2',
+          roleLabel: 'y',
+          skillProfileId: 'A',
+          order: 1,
+          rateOverride: null,
+        },
       ],
       estimates: [
         { rowId: 'row1', monthKey: '2026-07', fte: 2 }, // pipeline => counts (prospective need)
@@ -53,10 +93,30 @@ describe('demandBySkillMonth', () => {
   it('honours a passed month list (Q4 months with no cells => zero)', () => {
     const state = baseState({
       projects: [
-        { id: 'p1', name: 'pipeline', description: '', order: 0, createdAt: '2026-01-01T00:00:00.000Z', fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null, creditWo: null },
+        {
+          id: 'p1',
+          name: 'pipeline',
+          description: '',
+          order: 0,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          fundingSource: 'D&A',
+          fundingSplit: null,
+          estimateMonths: ['2026-07'],
+          woByQuarter: {},
+          descoped: false,
+          clientEstimate: null,
+          creditWo: null,
+        },
       ],
       estimateRows: [
-        { id: 'row1', projectId: 'p1', roleLabel: 'x', skillProfileId: 'A', order: 0, rateOverride: null },
+        {
+          id: 'row1',
+          projectId: 'p1',
+          roleLabel: 'x',
+          skillProfileId: 'A',
+          order: 0,
+          rateOverride: null,
+        },
       ],
       estimates: [{ rowId: 'row1', monthKey: '2026-07', fte: 2 }],
     });
@@ -72,12 +132,52 @@ describe('demandBySkillMonth', () => {
   it('scopes to a project subset when projectIds is passed', () => {
     const state = baseState({
       projects: [
-        { id: 'p1', name: 'a', description: '', order: 0, createdAt: '2026-01-01T00:00:00.000Z', fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null, creditWo: null },
-        { id: 'p2', name: 'b', description: '', order: 1, createdAt: '2026-01-01T00:00:00.000Z', fundingSource: 'D&A', fundingSplit: null, estimateMonths: ['2026-07'], woByQuarter: {}, descoped: false, clientEstimate: null, creditWo: null },
+        {
+          id: 'p1',
+          name: 'a',
+          description: '',
+          order: 0,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          fundingSource: 'D&A',
+          fundingSplit: null,
+          estimateMonths: ['2026-07'],
+          woByQuarter: {},
+          descoped: false,
+          clientEstimate: null,
+          creditWo: null,
+        },
+        {
+          id: 'p2',
+          name: 'b',
+          description: '',
+          order: 1,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          fundingSource: 'D&A',
+          fundingSplit: null,
+          estimateMonths: ['2026-07'],
+          woByQuarter: {},
+          descoped: false,
+          clientEstimate: null,
+          creditWo: null,
+        },
       ],
       estimateRows: [
-        { id: 'row1', projectId: 'p1', roleLabel: 'x', skillProfileId: 'A', order: 0, rateOverride: null },
-        { id: 'row2', projectId: 'p2', roleLabel: 'y', skillProfileId: 'A', order: 1, rateOverride: null },
+        {
+          id: 'row1',
+          projectId: 'p1',
+          roleLabel: 'x',
+          skillProfileId: 'A',
+          order: 0,
+          rateOverride: null,
+        },
+        {
+          id: 'row2',
+          projectId: 'p2',
+          roleLabel: 'y',
+          skillProfileId: 'A',
+          order: 1,
+          rateOverride: null,
+        },
       ],
       estimates: [
         { rowId: 'row1', monthKey: '2026-07', fte: 2 },
@@ -92,8 +192,22 @@ describe('demandBySkillMonth', () => {
 
 describe('estimatedQuartersByProject', () => {
   const rows = [
-    { id: 'row1', projectId: 'p1', roleLabel: 'x', skillProfileId: 'A', order: 0, rateOverride: null },
-    { id: 'row2', projectId: 'p2', roleLabel: 'y', skillProfileId: 'A', order: 1, rateOverride: null },
+    {
+      id: 'row1',
+      projectId: 'p1',
+      roleLabel: 'x',
+      skillProfileId: 'A',
+      order: 0,
+      rateOverride: null,
+    },
+    {
+      id: 'row2',
+      projectId: 'p2',
+      roleLabel: 'y',
+      skillProfileId: 'A',
+      order: 1,
+      rateOverride: null,
+    },
   ];
 
   it('maps each project to the quarters it has priced (fte>0) cells in', () => {

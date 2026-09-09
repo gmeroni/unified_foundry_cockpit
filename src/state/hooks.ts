@@ -3,18 +3,17 @@
 // they recompute only when a mutation replaces `data`, not on unrelated renders.
 
 import { useMemo } from 'react';
-import type { AppState, ID, MonthKey, SkillProfile } from '../domain/types';
+import type { AppState, ID, MonthKey, SkillProfile } from '@/domain/types';
 import {
   computeCost,
-  computeKpis,
   demandBySkillMonth,
-  gapBySkillMonth,
+  skillMonthRollup,
   supplyBySkillMonth,
   type CostBreakdown,
   type GapCell,
-  type Kpis,
   type SkillMonthCell,
-} from '../engine/index';
+  type SkillMonthRollup,
+} from '@/engine';
 import { useStore } from './store';
 
 export function useData(): AppState {
@@ -23,25 +22,41 @@ export function useData(): AppState {
 
 // The month-scoped hooks default to the capacity quarter (period.months) but
 // accept an explicit month set so a quarter selector can drive them.
+
+/**
+ * Supply, demand and gap over one skills x months grid, in a single engine pass.
+ * The engine memoizes on (snapshot, months) identity, so several components
+ * asking for the same quarter share one computation.
+ */
+export function useSkillMonthRollup(months?: MonthKey[]): SkillMonthRollup {
+  const data = useData();
+  const ms = months ?? data.period.months;
+  return useMemo(() => skillMonthRollup(data, ms), [data, ms]);
+}
+
+/** Supply only — for views that never ask for demand (Capacity). */
 export function useSupplyBySkillMonth(months?: MonthKey[]): SkillMonthCell[] {
   const data = useData();
   const ms = months ?? data.period.months;
   return useMemo(() => supplyBySkillMonth(data, ms), [data, ms]);
 }
 
+/** Demand only. The unfiltered case reuses the shared roll-up's demand series. */
 export function useDemandBySkillMonth(
   months?: MonthKey[],
   projectIds?: ReadonlyArray<ID>,
 ): SkillMonthCell[] {
   const data = useData();
   const ms = months ?? data.period.months;
-  return useMemo(() => demandBySkillMonth(data, ms, projectIds), [data, ms, projectIds]);
+  return useMemo(
+    () =>
+      projectIds ? demandBySkillMonth(data, ms, projectIds) : skillMonthRollup(data, ms).demand,
+    [data, ms, projectIds],
+  );
 }
 
 export function useGapBySkillMonth(months?: MonthKey[]): GapCell[] {
-  const data = useData();
-  const ms = months ?? data.period.months;
-  return useMemo(() => gapBySkillMonth(data, ms), [data, ms]);
+  return useSkillMonthRollup(months).gap;
 }
 
 export function useCost(): CostBreakdown {
@@ -49,16 +64,24 @@ export function useCost(): CostBreakdown {
   return useMemo(() => computeCost(data), [data]);
 }
 
-export function useKpis(): Kpis {
-  const data = useData();
-  return useMemo(() => computeKpis(data), [data]);
+/**
+ * Skill profiles sorted by their display order. Keyed on `data.skillProfiles`,
+ * NOT `data` — otherwise every unrelated mutation returns a new array identity
+ * and invalidates the downstream memos in all eight consumers.
+ */
+export function useOrderedSkills(): SkillProfile[] {
+  const skillProfiles = useStore((s) => s.data.skillProfiles);
+  return useMemo(() => [...skillProfiles].sort((a, b) => a.order - b.order), [skillProfiles]);
 }
 
-/** Skill profiles sorted by their display order. */
-export function useOrderedSkills(): SkillProfile[] {
-  const data = useData();
-  return useMemo(
-    () => [...data.skillProfiles].sort((a, b) => a.order - b.order),
-    [data],
-  );
+/**
+ * The set of Work Order codes that exist. Four views built this by hand.
+ *
+ * Used to tell a "credited to a WO" descoped project from an uncredited one —
+ * `resolveCreditWo` only treats `creditWo` as a credit when the WO is real.
+ * Keyed on `data.sows` so an unrelated mutation doesn't invalidate it.
+ */
+export function useKnownWoCodes(): ReadonlySet<string> {
+  const sows = useStore((s) => s.data.sows);
+  return useMemo(() => new Set(sows.map((s) => s.code)), [sows]);
 }
