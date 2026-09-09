@@ -1,13 +1,17 @@
-import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+'use client';
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { GearIcon } from './ui';
 import { QuarterPicker } from './QuarterPicker';
 import { useSelectedQuarter } from '@/state/quarter';
-import './AppShell.css';
 
 type Theme = 'light' | 'dark';
 const THEME_KEY = 'ufrm:theme';
 
+// The same rule app/theme-script.tsx applies before first paint, so mounting
+// never changes the palette — it only tells React which label the toggle wants.
 function initialTheme(): Theme {
   const stored = localStorage.getItem(THEME_KEY);
   if (stored === 'light' || stored === 'dark') return stored;
@@ -31,16 +35,45 @@ const NAV: { to: string; label: string; end?: boolean }[] = [
 // non-interactive indicator (Contract shows every quarter; Data has no quarter).
 const QUARTER_DRIVEN = new Set(['/', '/capacity', '/demand']);
 
-export function AppShell() {
+// react-router's NavLink computed this for us. `end` meant "exact match"; the
+// others matched a prefix, which matters the day one of these grows a child
+// route. Cockpit is the only one that needs it today, since every path is a
+// prefix of nothing but itself and '/' is a prefix of all of them.
+function isActive(pathname: string, item: { to: string; end?: boolean }): boolean {
+  if (item.end) return pathname === item.to;
+  return pathname === item.to || pathname.startsWith(`${item.to}/`);
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const { selectedQuarter, setSelectedQuarter, availableQuarters } = useSelectedQuarter();
-  const { pathname } = useLocation();
+  const pathname = usePathname();
   const quarterActive = QUARTER_DRIVEN.has(pathname);
 
   useEffect(() => {
     applyTheme(theme);
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
+
+  // FOCUS ON NAVIGATION. Under the HashRouter these were not navigations at all,
+  // so nothing had to move; they are real ones now, and a router that swaps the
+  // whole page while focus stays on the link the user just left is how a
+  // keyboard or screen-reader user loses their place. Moving it to <main> is
+  // also what makes the skip-link above work: `href="#main"` scrolled to the
+  // heading and left focus behind, because the target was not focusable.
+  // Keyed on the PATH, not on a "first render" flag. React 19 mounts every
+  // component twice in development, so a boolean latch gets flipped by the first
+  // mount and then focuses on the second — which moves focus into <main> on a
+  // plain page load, and from there Tab skips the whole top nav. Comparing paths
+  // is idempotent: the ref starts at the path this shell mounted on, so the only
+  // thing that can move focus is the path actually changing.
+  const mainRef = useRef<HTMLElement>(null);
+  const focusedPath = useRef(pathname);
+  useEffect(() => {
+    if (focusedPath.current === pathname) return;
+    focusedPath.current = pathname;
+    mainRef.current?.focus();
+  }, [pathname]);
 
   return (
     <div className="shell">
@@ -60,14 +93,13 @@ export function AppShell() {
 
         <nav className="topnav__nav" aria-label="Sections">
           {NAV.map((item) => (
-            <NavLink
+            <Link
               key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `topnav__link${isActive ? ' is-active' : ''}`}
+              href={item.to}
+              className={`topnav__link${isActive(pathname, item) ? ' is-active' : ''}`}
             >
               {item.label}
-            </NavLink>
+            </Link>
           ))}
         </nav>
 
@@ -78,14 +110,14 @@ export function AppShell() {
             onChange={setSelectedQuarter}
             disabled={!quarterActive}
           />
-          <NavLink
-            to="/data"
-            className={({ isActive }) => `topnav__admin${isActive ? ' is-active' : ''}`}
+          <Link
+            href="/data"
+            className={`topnav__admin${pathname === '/data' ? ' is-active' : ''}`}
             aria-label="Data & Settings"
             title="Data &amp; Settings"
           >
             <GearIcon />
-          </NavLink>
+          </Link>
           <button
             type="button"
             className="topnav__theme"
@@ -98,8 +130,8 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="shell__content" id="main">
-        <Outlet />
+      <main className="shell__content" id="main" ref={mainRef} tabIndex={-1}>
+        {children}
       </main>
     </div>
   );

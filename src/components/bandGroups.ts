@@ -59,7 +59,11 @@ export function bandGroups<K>({
  * caller bug, not a reason to blank the grid for a user.
  */
 export function assertBandGroups(groups: ReadonlyArray<DataGridGroup>, colCount: number): void {
-  if (!import.meta.env.DEV) return;
+  // Next inlines this literal at build time, so production ships `if (false)`
+  // and the bundler drops the body. It was `import.meta.env.DEV`, which is a
+  // Vite-ism: under Turbopack `import.meta.env` is undefined, and reading `.DEV`
+  // off it throws rather than reading as false. See src/browser-env.d.ts.
+  if (process.env.NODE_ENV === 'production') return;
   const total = groups.reduce((sum, g) => sum + g.span, 0);
   if (total !== colCount) {
     throw new Error(

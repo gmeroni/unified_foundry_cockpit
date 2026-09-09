@@ -3,13 +3,18 @@
 //   npm run css:parity -- <baseline.css> <candidate.css>
 //   npm run css:parity -- --save data/css-baseline.css   capture today's build
 //
-// The problem it exists for. Thirty-three stylesheets load in one specific order
-// today -- four base sheets imported by src/main.tsx (tokens, glass, recipes,
-// app, in that order) and twenty-nine component sheets pulled in by co-located
-// `import './X.css'`. Next.js chunks CSS per route and its own documentation
-// warns that the order follows import order and can differ between dev and
-// build. So the migration's largest silent risk is not a rule going missing; it
-// is the same rules landing in a different order.
+// The problem it existed for. Thirty-three stylesheets used to load in an order
+// nobody had written down -- four base sheets imported by src/main.tsx (tokens,
+// glass, recipes, app, in that order) and twenty-nine component sheets pulled in
+// by co-located `import './X.css'`, so the cascade was a side effect of the
+// module graph. Next.js chunks CSS per route and its own documentation warns
+// that the order follows import order and can differ between dev and build. So
+// the migration's largest silent risk was not a rule going missing; it was the
+// same rules landing in a different order.
+//
+// That order is now stated in app/globals.css, which is the only stylesheet any
+// module imports. This file is what proved the two equal, and what will prove
+// the next reorganisation the same way.
 //
 // The technique is the one that proved the slice-4 CSS split lossless (see commit
 // e59c7e1): normalise each sheet to a multiset of (at-rule context, selector,
@@ -61,6 +66,26 @@
 //   * Values that differ in text but not in effect (`0` vs `0px`, `white` vs
 //     `#fff`, a different vendor's minifier). Those are reported as differences.
 //     That is the safe direction -- a false alarm, never a miss.
+//   * A DIFFERENT CSS COMPILER on the two sides. Learned in Phase 2, and worth
+//     stating because it makes the tool look broken: Vite compiled with
+//     postcss + esbuild, Next compiles with Lightning CSS, and Lightning
+//     re-serialises declarations in its own canonical order, prefixes to its own
+//     browser targets, and writes `@media (width <= 860px)` where postcss wrote
+//     `max-width`. Handed one sheet from each, this reports ~350 identity and
+//     ~290 declaration-order findings for a stylesheet whose source did not
+//     change by a byte. Normalise BOTH sides through the same compiler first --
+//     `lightningcss.transform({ minify: false })` over each file -- and the
+//     residue is the real difference. Do not normalise only the baseline: the
+//     point is symmetry, not a second dialect.
+//     AND KNOW WHAT THAT COSTS. Normalising both sides also hides anything the
+//     shared normaliser does to BOTH, and one of those is a real regression this
+//     harness would otherwise have caught: Lightning treats a prefixed and an
+//     unprefixed property as one, and keeps the LAST authored. Seven rules in
+//     this repo said `backdrop-filter` then `-webkit-backdrop-filter`, so the
+//     compiled sheet shipped only `-webkit-` and the frost vanished in Firefox.
+//     The unnormalised run reported it (buried in 350 findings); the normalised
+//     run reported nothing, because it had done the same thing to the baseline.
+//     So: read the noisy run for property SETS, the normalised run for ORDER.
 //   * CSS NESTING is refused rather than mishandled. Resolving `&` is a feature,
 //     not a normalisation, and quietly dropping a nested block would be the worst
 //     kind of miss -- so a nested rule throws. Today's 33 sheets contain none;
@@ -80,7 +105,18 @@ import { fileURLToPath } from 'node:url';
 import postcss from 'postcss';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DIST_ASSETS = path.join(ROOT, 'dist', 'assets');
+// Where the build leaves its stylesheet. `dist/assets` was Vite's; Phase 2 moved
+// the app to Next, whose production CSS lands in .next/static/chunks alongside
+// the JS. Both are checked, Next first, so a baseline captured before the
+// migration and a candidate captured after go to the same command.
+//
+// NOT .next/dev/static/chunks, which is where a running dev server writes ONE
+// FILE PER SHEET — 35 of them, unbundled. Pointing this at those would compare a
+// fragment and call it the stylesheet.
+const BUILT_CSS_DIRS = [
+  path.join(ROOT, '.next', 'static', 'chunks'),
+  path.join(ROOT, 'dist', 'assets'),
+];
 
 // ---------------------------------------------------------------------------
 // Normalisation
@@ -605,24 +641,41 @@ function report(lines, label) {
   if (lines.length > LIMIT) console.error(`  ... and ${lines.length - LIMIT} more`);
 }
 
-/** The single stylesheet a Vite build emits. */
+/**
+ * The single stylesheet the build emits.
+ *
+ * One is not an accident: app/globals.css is the only stylesheet any module
+ * imports, so there is one CSS module in the graph and one chunk out of it. If
+ * this ever finds two, a component has grown an `import './X.css'` back and the
+ * cascade is a function of the module graph again -- which is the thing
+ * app/globals.css exists to prevent. Failing here is the alarm.
+ */
 function builtStylesheet() {
-  let files;
-  try {
-    files = readdirSync(DIST_ASSETS).filter((f) => f.endsWith('.css'));
-  } catch {
-    console.error('no dist/assets -- run `npm run build` first');
+  const found = BUILT_CSS_DIRS.map((dir) => {
+    try {
+      return { dir, files: readdirSync(dir).filter((f) => f.endsWith('.css')) };
+    } catch {
+      return { dir, files: [] };
+    }
+  }).find((entry) => entry.files.length > 0);
+
+  if (!found) {
+    console.error(
+      'no built stylesheet in ' +
+        BUILT_CSS_DIRS.map((d) => path.relative(ROOT, d)).join(' or ') +
+        ' -- run `npm run build` first',
+    );
     process.exit(1);
   }
-  if (files.length !== 1) {
+  if (found.files.length !== 1) {
     console.error(
-      `expected exactly one stylesheet in dist/assets, found ${files.length}. ` +
+      `expected exactly one stylesheet in ${path.relative(ROOT, found.dir)}, found ${found.files.length}. ` +
         `A build that splits CSS has to be compared chunk by chunk, in the order the ` +
         `page loads them -- pass the files explicitly.`,
     );
     process.exit(1);
   }
-  return path.join(DIST_ASSETS, files[0]);
+  return path.join(found.dir, found.files[0]);
 }
 
 function main(argv) {

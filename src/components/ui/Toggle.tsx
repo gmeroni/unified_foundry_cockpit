@@ -1,5 +1,4 @@
 import type { KeyboardEvent, ReactNode } from 'react';
-import './ui.css';
 
 export interface ToggleProps {
   checked: boolean;

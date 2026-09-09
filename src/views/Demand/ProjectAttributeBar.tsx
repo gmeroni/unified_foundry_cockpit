@@ -18,7 +18,6 @@ import { useCommittedDraft } from '@/lib/useCommittedDraft';
 import { projectQuarters, woFor, woLabel } from '@/derive/project';
 import { formatPercentOf100 } from '@/lib/format';
 import { fundingColorVar } from '@/domain/funding';
-import './ProjectAttributeBar.css';
 
 export interface ProjectAttributeBarProps {
   project: Project;

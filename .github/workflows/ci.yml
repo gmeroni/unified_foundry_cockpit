@@ -26,6 +26,12 @@ jobs:
       # changed the SQL without regenerating them.
       - run: npm run gen:check
       - run: npm test
+      # The production build, and not only because a broken build should be red.
+      # Next compiles the app twice by two different paths -- the dev server and
+      # the build -- and its own documentation warns that CSS import order can
+      # differ between them. The e2e suite below runs against the dev server, so
+      # this is the only step that would notice the build diverging.
+      - run: npm run build
       # The browser net. Only Chromium is downloaded — playwright.config.ts
       # declares one project — and `--with-deps` adds the shared libraries the
       # runner image does not ship. The suite brings up its own dev server against

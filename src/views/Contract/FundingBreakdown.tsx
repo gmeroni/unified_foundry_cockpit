@@ -20,7 +20,6 @@ import { orderedQuarters } from '@/engine';
 import { formatMoney, formatPercent } from '@/lib/format';
 import { Select, Toggle } from '@/components/ui';
 import { useCost, useData } from '@/state/hooks';
-import './FundingBreakdown.css';
 import { FUND_MOD } from '@/domain/funding';
 import { fundingShares, woFor } from '@/derive/project';
 

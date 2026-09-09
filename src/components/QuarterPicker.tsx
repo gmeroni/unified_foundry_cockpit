@@ -5,7 +5,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarIcon, ChevronIcon } from './ui';
-import './QuarterPicker.css';
 
 export interface QuarterPickerProps {
   value: string;

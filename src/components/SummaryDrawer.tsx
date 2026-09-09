@@ -6,7 +6,6 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronIcon } from './ui';
-import './SummaryDrawer.css';
 
 export interface SummaryDrawerProps {
   title: string;

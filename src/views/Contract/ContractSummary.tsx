@@ -10,8 +10,6 @@
 // by-quarter grid + WO/pipeline detail live in the inline panel
 // (ContractDetailPanel / PipelineBreakdown / SowTable).
 
-import './ContractSummary.css';
-
 import { Fragment, useId, useState } from 'react';
 
 import { fiscalYearLabel, fiscalYearOf, orderedFiscalYears } from '@/engine';

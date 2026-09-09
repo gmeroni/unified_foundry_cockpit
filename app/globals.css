@@ -1,0 +1,86 @@
+/*
+ * The stylesheet. All 35 sheets, in one file, in one explicit order.
+ *
+ * WHY THIS FILE EXISTS. Until now the order was implicit: src/main.tsx imported
+ * the four base sheets, and the other twenty-nine arrived through co-located
+ * `import './X.css'` lines, so the cascade was a side effect of the module
+ * graph's depth-first evaluation order. Vite is deterministic about that. Next
+ * chunks CSS per route, and its own documentation warns that the order follows
+ * import order and can differ between development and a build. A cascade that
+ * only holds in one of the two is not a cascade.
+ *
+ * So the co-located imports are gone and the order is written down. It is
+ * EXACTLY the order Vite emitted (verified against the built bundle byte
+ * offsets, then proved with `npm run css:parity` against dist/assets/*.css from
+ * the last Vite build) — this file changed where the order is decided, not what
+ * it is. Moving a line here moves a rule in the cascade; that is the point.
+ *
+ * The two font sheets are first because they were: @font-face descriptors do not
+ * cascade, but the parity harness compares position, so they stay put.
+ *
+ * ONE DIFFERENCE FROM THE VITE BUNDLE, and it is the compiler's, not this file's.
+ * glass.css and app.css carry `@import` lines of their own. postcss-import
+ * inlined them per parent, so the Vite bundle held THREE copies of tokens.css
+ * and TWO of glass.css — 40 KB of repetition. Turbopack resolves each module
+ * once, so each appears here exactly once, at its first position. The imports
+ * stay in those two files: they are true statements about what those sheets need,
+ * and a bundler that honours them once is the bundler behaving.
+ *
+ * That collapse moves `.glass` from after recipes.css to before it, which is the
+ * only cascade change in the whole migration. It is inert, and checked rather
+ * than assumed: recipes.css is the only sheet whose position relative to `.glass`
+ * changed, and no element in the app carries `glass` (or `glass--strong`)
+ * together with any selector recipes.css defines — every co-occurrence is with
+ * ui.css, AppShell.css, KpiStrip.css, capacity.css, app.css or a Contract sheet,
+ * all of which sit after both copies either way.
+ */
+
+@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/geist-mono/wght.css';
+
+/* ---- Base: tokens, the glass primitive, shared recipes, reset + layout ---- */
+@import '../src/styles/tokens.css';
+@import '../src/styles/glass.css';
+@import '../src/styles/recipes.css';
+@import '../src/styles/app.css';
+
+/* ---- Shell and shared components ---- */
+@import '../src/components/ui/ui.css';
+@import '../src/components/QuarterPicker.css';
+@import '../src/components/AppShell.css';
+
+/* ---- Cockpit ---- */
+@import '../src/views/Cockpit/KpiStrip.css';
+@import '../src/views/Cockpit/HeatCell.css';
+@import '../src/views/Cockpit/GapHeatmap.css';
+@import '../src/views/Cockpit/cockpit.css';
+
+/* ---- Capacity, and the grid primitives it pulls in first ---- */
+@import '../src/components/SummaryDrawer.css';
+@import '../src/components/DataGrid.css';
+@import '../src/components/cells/cells.css';
+@import '../src/views/Capacity/capacity.css';
+
+/* ---- Demand ---- */
+@import '../src/views/Demand/ProjectAttributeBar.css';
+@import '../src/views/Demand/ProjectHorizonBar.css';
+@import '../src/views/Demand/ProjectEstimateGrid.css';
+@import '../src/views/Demand/FundingSplitBreakdown.css';
+@import '../src/views/Demand/DuplicateProjectDialog.css';
+@import '../src/views/Demand/ProjectDescriptionDialog.css';
+@import '../src/views/Demand/ProjectCard.css';
+@import '../src/views/Demand/DemandRollup.css';
+@import '../src/views/Demand/CombinedTeamModal.css';
+@import '../src/views/Demand/ProjectsSummaryDialog.css';
+@import '../src/views/Demand/demand.css';
+
+/* ---- Contract ---- */
+@import '../src/views/Contract/contract.css';
+@import '../src/views/Contract/ContractSummary.css';
+@import '../src/views/Contract/PipelineBreakdown.css';
+@import '../src/views/Contract/SowTable.css';
+@import '../src/views/Contract/ContractDetailPanel.css';
+@import '../src/views/Contract/FundingBreakdown.css';
+
+/* ---- Data & Settings ---- */
+@import '../src/views/Data/data.css';

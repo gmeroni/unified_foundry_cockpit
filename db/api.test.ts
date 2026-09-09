@@ -1,48 +1,54 @@
-// The /api/state wire contract, exercised over a real HTTP server.
+// The /api/state wire contract.
 //
-// The body shape is unchanged from the JSON-file era, so these also guard
-// against breaking the client without touching it: a bare AppState in, a bare
-// AppState out, with the revision in headers.
+// The body shape is unchanged from the JSON-file era, so these also guard against
+// breaking the client without touching it: a bare AppState in, a bare AppState
+// out, with the revision in headers.
+//
+// Called DIRECTLY, not over an HTTP server. `handleStateRequest` takes a Request
+// and returns a Response, which is exactly what app/api/state/route.ts hands it
+// and hands back -- so this exercises the production path rather than a test
+// harness's impression of it. The version before Phase 2 stood a node:http
+// server up in front of a connect middleware because that was the production
+// path then.
+//
+// Two tests went with the middleware and are named here so their absence is a
+// decision rather than an omission:
+//   * "passes other paths through to the next handler" -- there is no `next` any
+//     more. Next.js routes by file path, and app/api/state/route.ts is the only
+//     thing mounted at this one.
+//   * the chunk-boundary decode test is now a plain large-body round trip.
+//     `readBody` used to concatenate stream chunks by hand, and decoding them
+//     one at a time turned any multi-byte character straddling a boundary into
+//     two U+FFFD. `Request.text()` owns that now; the body is still 40k
+//     multi-byte characters, because the store has to survive one either way.
 
-import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createStateMiddleware } from './api.ts';
+import { handleStateRequest, ROUTE } from './api.ts';
 import { StateStore } from './store.ts';
 import { seedState } from '../src/state/seed';
 import type { AppState } from '../src/domain/types';
 
-let server: Server;
 let store: StateStore;
-let base: string;
+const url = `http://localhost${ROUTE}`;
 
 beforeAll(async () => {
   store = await StateStore.open({ log: () => {} });
-  const middleware = createStateMiddleware(store);
-  server = createServer((req, res) =>
-    middleware(req, res, () => {
-      res.statusCode = 404;
-      res.end();
-    }),
-  );
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  base = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
 });
 
 afterAll(async () => {
-  await new Promise<void>((resolve) => server.close(() => resolve()));
   await store.close();
 });
 
-const get = () => fetch(`${base}/api/state`);
-const put = (data: AppState, ifMatch?: number) =>
-  fetch(`${base}/api/state`, {
+const send = (init?: RequestInit) => handleStateRequest(store, new Request(url, init));
+const get = () => send();
+const put = (data: AppState | string, ifMatch?: number) =>
+  send({
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
       ...(ifMatch === undefined ? {} : { 'If-Match': String(ifMatch) }),
     },
-    body: JSON.stringify(data),
+    body: typeof data === 'string' ? data : JSON.stringify(data),
   });
 
 describe('GET /api/state', () => {
@@ -56,7 +62,7 @@ describe('GET /api/state', () => {
   });
 
   it('answers HEAD with the revision and no body', async () => {
-    const res = await fetch(`${base}/api/state`, { method: 'HEAD' });
+    const res = await send({ method: 'HEAD' });
     expect(res.status).toBe(200);
     expect(Number(res.headers.get('x-state-revision'))).toBe(await store.revision());
     expect(await res.text()).toBe('');
@@ -97,11 +103,7 @@ describe('PUT /api/state', () => {
 
   it('rejects invalid JSON without touching the store', async () => {
     const before = await store.revision();
-    const res = await fetch(`${base}/api/state`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{ not json',
-    });
+    const res = await put('{ not json');
     expect(res.status).toBe(400);
     expect(await store.revision()).toBe(before);
   });
@@ -118,10 +120,7 @@ describe('PUT /api/state', () => {
     expect((await store.read()).data).toEqual(before.data);
   });
 
-  it('survives a body split across chunk boundaries mid-character', async () => {
-    // The old file API decoded each chunk separately, so any multi-byte
-    // character straddling a boundary became two U+FFFD. The live store is
-    // 62 KB and holds non-ASCII, well past the single-chunk regime.
+  it('round-trips a body of 40k multi-byte characters', async () => {
     const data = (await store.read()).data;
     data.projects[0]!.description = `Réunion — ${'ü'.repeat(40000)} €`;
     const res = await put(data);
@@ -130,13 +129,63 @@ describe('PUT /api/state', () => {
   });
 });
 
-describe('routing', () => {
-  it('passes other paths through to the next handler', async () => {
-    expect((await fetch(`${base}/anything-else`)).status).toBe(404);
-  });
+describe('a stale-revision refusal raised through a DUPLICATED module', () => {
+  // The bug this pins cost an afternoon and only the browser suite saw it. Next
+  // compiles server code into two module graphs, one for Server Components and
+  // one for Route Handlers; db/store.ts is reached through both, so there are two
+  // StaleRevisionError classes. The store instance is shared, so a 409 raised
+  // through one copy failed `instanceof` against the other and fell through to
+  // the 400 branch: the losing tab was told its snapshot was invalid instead of
+  // being told someone else had committed, and adopted nothing.
+  //
+  // Everything else in this file runs under one module instance, which is
+  // exactly why nothing else here could have caught it. The foreign error is
+  // therefore built by hand — and as a real Error SUBCLASS, not a plain object,
+  // because that is what the other module graph actually throws: a class that
+  // extends Error, carries the same `name` and the same two fields, and fails
+  // `instanceof` only because it came from a different copy of the module.
+  class ForeignStaleRevisionError extends Error {
+    readonly expected = 1;
+    readonly actual = 2;
+    constructor() {
+      super('stale revision: client had 1, store is at 2');
+      this.name = 'StaleRevisionError';
+    }
+  }
+  const foreignStale = new ForeignStaleRevisionError();
 
-  it('rejects methods it does not implement', async () => {
-    const res = await fetch(`${base}/api/state`, { method: 'DELETE' });
+  const storeThatRefuses = {
+    has: () => Promise.resolve(true),
+    revision: () => Promise.resolve(2),
+    read: () => Promise.resolve({ data: seedState(), revision: 2 }),
+    write: () => Promise.reject(foreignStale),
+  } as unknown as StateStore;
+
+  it('is still a 409, and still reports where the store is', async () => {
+    const res = await handleStateRequest(
+      storeThatRefuses,
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
+        body: JSON.stringify(seedState()),
+      }),
+    );
+    expect(res.status).toBe(409);
+    expect(res.headers.get('x-state-revision')).toBe('2');
+    expect(await res.json()).toEqual({
+      error: foreignStale.message,
+      revision: 2,
+      expected: 1,
+    });
+  });
+});
+
+describe('methods it does not implement', () => {
+  // Next answers 405 itself for a verb route.ts does not export, and without an
+  // `Allow` header. DELETE and PATCH are exported there and land here for that
+  // reason: the header is part of the contract, so something has to send it.
+  it('answers 405 and says what is allowed', async () => {
+    const res = await send({ method: 'DELETE' });
     expect(res.status).toBe(405);
     expect(res.headers.get('allow')).toContain('PUT');
   });

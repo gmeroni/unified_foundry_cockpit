@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // The BROWSER project: src/**. No `node` types, so `process`, `Buffer` and
+  // `require` are compile errors here -- a single config offering them to every
+  // component is how a Node-only import reaches a bundle.
+  //
+  // The root tsconfig.json (the one Next reads) has to allow both runtimes,
+  // because app/ holds server and client modules side by side. So src/ is
+  // checked TWICE: once permissively there, once strictly here. This project is
+  // the guard rail, and `npm run typecheck` is where it fires.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["vitest/globals", "@testing-library/jest-dom"]
+  },
+  "include": ["src"]
+}

@@ -1,9 +1,10 @@
+'use client';
+
 // Data & Settings view: the admin surface for the Q3.26 cockpit — skill
 // profiles, the rate card, business-day overrides, the SOW registry, and
 // whole-dataset import/export/reset. Each section is a self-contained
 // `.card.glass` panel; this file only composes them in a single stack.
 
-import './data.css';
 import { SkillProfilesPanel } from './SkillProfilesPanel';
 import { RateConfigPanel } from './RateConfigPanel';
 import { BusinessDaysPanel } from './BusinessDaysPanel';

@@ -1,160 +1,159 @@
-// The /api/state HTTP surface, as a plain connect middleware.
+// The /api/state HTTP surface, as a Web Fetch handler.
 //
 //   GET  /api/state   200 + AppState JSON, `X-State-Revision: <n>`
 //                     204 when the store is empty (nothing saved yet)
+//   HEAD /api/state   200 (204 when empty) + `X-State-Revision`, no body
 //   PUT  /api/state   200 { ok, revision } + `X-State-Revision`
-//                     409 { error, revision } when `If-Match` is stale
+//                     409 { error, revision, expected } when `If-Match` is stale
 //                     400 on invalid JSON or a constraint violation
 //
 // The body contract is unchanged from the JSON-file era -- a bare AppState -- so
 // the client, engine and views did not have to learn anything new. The revision
 // travels in headers instead, which is what lets a stale write be refused
-// without changing the snapshot's shape.
+// without changing the snapshot's shape. data/README.md documents it.
+//
+// WHY FETCH AND NOT CONNECT. Until Phase 2 this was a `(req, res, next)`
+// middleware, because a Vite plugin was the only place it could mount. Vercel
+// runs no Vite plugin, and an App Router route handler is handed a `Request` and
+// answers with a `Response`. Both are Node globals from 18 on, not a Next.js
+// invention -- so db/ stays framework-agnostic, still runs under bare
+// `node db/api.ts`, and app/api/state/route.ts is four one-line exports over
+// this file rather than a shim anyone has to trust separately.
 
-import type { IncomingMessage, ServerResponse } from 'node:http';
-import { StaleRevisionError, type StateStore } from './store.ts';
+import { isStaleRevisionError, type StateStore } from './store.ts';
 import type { AppState } from '../src/domain/types.ts';
 
 export const ROUTE = '/api/state';
 export const REVISION_HEADER = 'x-state-revision';
 const MAX_BODY = 25 * 1024 * 1024; // 25 MB guard against runaway bodies
 
-/**
- * Collect the request body as UTF-8.
- *
- * Concatenates the BUFFERS and decodes once at the end. Decoding each chunk
- * separately (the previous implementation) turns any multi-byte character that
- * straddles a chunk boundary into two U+FFFD replacements -- and the live store
- * is 62 KB of non-ASCII-bearing JSON, well past the single-chunk regime.
- */
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on('data', (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > MAX_BODY) {
-        reject(new Error('request body too large'));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
+function jsonResponse(status: number, body: unknown, revision?: number): Response {
+  const headers = new Headers({
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
   });
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown, revision?: number): void {
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
-  if (revision !== undefined) res.setHeader('X-State-Revision', String(revision));
-  res.statusCode = status;
-  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+  if (revision !== undefined) headers.set('X-State-Revision', String(revision));
+  return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers });
 }
 
 /** `If-Match: 12` -> 12. Absent or unparseable -> undefined (an unconditional write). */
-function ifMatch(req: IncomingMessage): number | undefined {
-  const raw = req.headers['if-match'];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  if (value === undefined || value === '*') return undefined;
+function ifMatch(request: Request): number | undefined {
+  const value = request.headers.get('if-match');
+  if (value === null || value === '*') return undefined;
   const n = Number(value.replace(/"/g, ''));
   return Number.isInteger(n) && n >= 0 ? n : undefined;
 }
 
 /**
- * The handler proper. Async because the store is: every method is a query
- * against a database that may be on the other side of a network. Nothing else
- * about the contract changed -- the same statuses, headers and bodies as when
- * the store was a local file.
+ * The request body as UTF-8, with the same size guard the stream reader had.
+ *
+ * `Content-Length` is the only cheap way to refuse an oversized body before
+ * buffering it; a chunked request has none, and then the platform's own limit is
+ * what stops it. Throwing rather than answering 413 keeps the outcome identical
+ * to the connect version, which let the error reach the one catch below.
  */
-async function handle(store: StateStore, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function readBody(request: Request): Promise<string> {
+  const declared = Number(request.headers.get('content-length') ?? Number.NaN);
+  if (Number.isFinite(declared) && declared > MAX_BODY) throw new Error('request body too large');
+  return request.text();
+}
+
+/**
+ * The handler proper. Async because the store is: every method is a query
+ * against a database that may be on the other side of a network. Nothing about
+ * the contract changed when the store stopped being a local file, and nothing
+ * changed when the transport stopped being connect.
+ */
+async function handle(store: StateStore, request: Request): Promise<Response> {
   // HEAD is how a tab asks "has anyone written since revision N?" on every
   // focus. Answer from `meta` alone -- assembling the whole snapshot to throw
   // the body away would make the cheap poll the expensive one.
-  if (req.method === 'HEAD') {
+  if (request.method === 'HEAD') {
     const [present, revision] = await Promise.all([store.has(), store.revision()]);
-    res.setHeader('Content-Type', 'application/json');
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-State-Revision', String(revision));
-    res.statusCode = present ? 200 : 204;
-    res.end();
-    return;
+    return new Response(null, {
+      status: present ? 200 : 204,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+        'X-State-Revision': String(revision),
+      },
+    });
   }
 
-  if (req.method === 'GET') {
+  if (request.method === 'GET') {
     if (!(await store.has())) {
-      res.setHeader('X-State-Revision', String(await store.revision()));
-      res.statusCode = 204;
-      res.end();
-      return;
+      return new Response(null, {
+        status: 204,
+        headers: { 'X-State-Revision': String(await store.revision()) },
+      });
     }
     const { data, revision } = await store.read();
-    sendJson(res, 200, JSON.stringify(data), revision);
-    return;
+    return jsonResponse(200, JSON.stringify(data), revision);
   }
 
-  if (req.method === 'PUT' || req.method === 'POST') {
-    const body = await readBody(req);
+  if (request.method === 'PUT' || request.method === 'POST') {
+    const body = await readBody(request);
     let parsed: AppState;
     try {
       parsed = JSON.parse(body) as AppState;
     } catch {
-      sendJson(res, 400, { error: 'invalid JSON' }, await store.revision());
-      return;
+      return jsonResponse(400, { error: 'invalid JSON' }, await store.revision());
     }
     try {
-      const revision = await store.write(parsed, ifMatch(req));
-      sendJson(res, 200, { ok: true, revision }, revision);
+      const revision = await store.write(parsed, ifMatch(request));
+      return jsonResponse(200, { ok: true, revision }, revision);
     } catch (e) {
-      if (e instanceof StaleRevisionError) {
+      // isStaleRevisionError, not `instanceof`: Next gives Server Components and
+      // Route Handlers separate module graphs, so db/store.ts exists twice and
+      // an error raised through one copy is not an instance of the other's
+      // class. See the note on the guard in db/store.ts.
+      if (isStaleRevisionError(e)) {
         // Another tab (or browser) committed first. The client refetches
         // and re-applies rather than clobbering that write.
-        sendJson(
-          res,
+        return jsonResponse(
           409,
           { error: e.message, revision: e.actual, expected: e.expected },
           e.actual,
         );
-        return;
       }
       // A constraint violation lands here: an unknown funding source, a
       // negative FTE, an estimate pointing at a row that is not there.
       // The transaction has already rolled back -- the store is untouched.
-      sendJson(
-        res,
+      return jsonResponse(
         400,
         { error: e instanceof Error ? e.message : String(e) },
         await store.revision(),
       );
     }
-    return;
   }
 
-  res.statusCode = 405;
-  res.setHeader('Allow', 'GET, HEAD, PUT, POST');
-  res.end();
+  // Reached for DELETE and PATCH, which app/api/state/route.ts exports for this
+  // one purpose: Next's own 405 carries no `Allow` header, and the header is
+  // part of the contract.
+  return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD, PUT, POST' } });
 }
 
-export function createStateMiddleware(store: StateStore) {
-  return function stateMiddleware(
-    req: IncomingMessage,
-    res: ServerResponse,
-    next: () => void,
-  ): void {
-    if ((req.url ?? '').split('?')[0] !== ROUTE) {
-      next();
-      return;
-    }
-    // One catch for the whole handler. `headersSent` is the guard that matters:
-    // a failure AFTER the response started cannot be turned into a 500, and
-    // trying throws a second error on top of the first.
-    handle(store, req, res).catch((e: unknown) => {
-      if (res.headersSent) {
-        res.end();
-        return;
-      }
-      sendJson(res, 500, { error: e instanceof Error ? e.message : String(e) });
-    });
-  };
+/**
+ * One catch for the whole handler, so a failure anywhere becomes a 500 with a
+ * message rather than an unhandled rejection the framework renders its own way.
+ *
+ * It now LOGS as well as answering. A 500 here is by definition something the
+ * handler did not anticipate, and until this line the only record of one was the
+ * response body — which is fine on localhost and useless once the server is
+ * somewhere you cannot attach a debugger to.
+ *
+ * The body still carries the message. It is deliberately NOT redacted the way
+ * the boot error is: that one renders into a page body, this one answers a fetch
+ * the app makes about a write it just attempted, and the 400 beside it returns
+ * constraint text by design because the client's own payload caused it. Whether
+ * an internet-facing 500 should say this much is Phase 3's question — it owns
+ * the API edge and gets the security review.
+ */
+export async function handleStateRequest(store: StateStore, request: Request): Promise<Response> {
+  try {
+    return await handle(store, request);
+  } catch (e) {
+    console.error(`[state] ${request.method} ${ROUTE} failed`, e);
+    return jsonResponse(500, { error: e instanceof Error ? e.message : String(e) });
+  }
 }

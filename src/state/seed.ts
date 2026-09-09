@@ -1,7 +1,7 @@
 // The demo dataset the app starts from, and what "Reset to seed" restores.
 //
-// THE DATA LIVES IN SQL. db/seed.sql is the source of record; it is what a new
-// data/cockpit.db is populated with, using the same schema the live store uses.
+// THE DATA LIVES IN SQL. db/seed.sql is the source of record; it is what an
+// empty store is bootstrapped from, using the same schema the live store uses.
 // The browser cannot execute SQL, so `npm run gen:seed` renders that file into
 // the committed fixture imported below. db/seed.test.ts fails if the two ever
 // disagree, and data/README.md walks the whole chain.

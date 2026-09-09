@@ -42,22 +42,24 @@ use a given `COCKPIT_PGDATA`.
 
 ## The chain, one link at a time
 
-| Link             | File                                                                                                             | What it is                                                                                                 |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Schema of record | [`db/schema.sql`](../db/schema.sql)                                                                              | The tables, constraints and the `funding_source` enum. SQL owns the shape; TypeScript follows it.          |
-| Migrations       | [`db/migrations/`](../db/migrations)                                                                             | Forward-only `NNNN_*.sql`, applied on server start inside a transaction, recorded in `schema_migrations`.  |
-| Drivers          | [`db/pg.ts`](../db/pg.ts)                                                                                        | PGlite and `@neondatabase/serverless` behind one `Queryable`. The SQL is identical; only the transport is. |
-| Seed             | [`db/seed.sql`](../db/seed.sql)                                                                                  | The demo dataset a brand-new database starts from.                                                         |
-| Server           | [`vite-plugin-state.ts`](../vite-plugin-state.ts) → [`db/store.ts`](../db/store.ts), [`db/api.ts`](../db/api.ts) | Mounts `/api/state` on the dev and preview servers.                                                        |
-| Mapping          | [`db/snapshot.ts`](../db/snapshot.ts)                                                                            | Rows ⇄ `AppState`. The only module that knows both shapes.                                                 |
-| Client           | [`src/state/persistence.ts`](../src/state/persistence.ts)                                                        | Fetches the snapshot at boot, autosaves it back, keeps tabs in sync.                                       |
-| Cache            | `localStorage['ufrm:autosave']`                                                                                  | A mirror, and the only backend in the static build. Never authoritative when the server is up.             |
+| Link             | File                                                                                                          | What it is                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Schema of record | [`db/schema.sql`](../db/schema.sql)                                                                           | The tables, constraints and the `funding_source` enum. SQL owns the shape; TypeScript follows it.          |
+| Migrations       | [`db/migrations/`](../db/migrations)                                                                          | Forward-only `NNNN_*.sql`, applied on server start inside a transaction, recorded in `schema_migrations`.  |
+| Drivers          | [`db/pg.ts`](../db/pg.ts)                                                                                     | PGlite and `@neondatabase/serverless` behind one `Queryable`. The SQL is identical; only the transport is. |
+| Seed             | [`db/seed.sql`](../db/seed.sql)                                                                               | The demo dataset a brand-new database starts from.                                                         |
+| Server           | [`server/state.ts`](../server/state.ts) → [`db/store.ts`](../db/store.ts), [`db/api.ts`](../db/api.ts)        | One store per process; [`app/api/state/route.ts`](../app/api/state/route.ts) mounts it.                    |
+| Mapping          | [`db/snapshot.ts`](../db/snapshot.ts)                                                                         | Rows ⇄ `AppState`. The only module that knows both shapes.                                                 |
+| Boot             | [`app/boot-gate.tsx`](../app/boot-gate.tsx) → [`src/state/StateProvider.tsx`](../src/state/StateProvider.tsx) | Reads the snapshot server-side and hands it to the client as initial state.                                |
+| Client           | [`src/state/persistence.ts`](../src/state/persistence.ts)                                                     | Autosaves the snapshot back, keeps tabs in sync, adopts a remote write.                                    |
+| Mirror           | `localStorage['ufrm:autosave']`                                                                               | Written on every autosave so a failed write leaves the work somewhere. Never read.                         |
 
 ## The wire contract
 
 ```
 GET  /api/state   200 + AppState JSON, X-State-Revision: <n>
                   204 when nothing is stored yet
+HEAD /api/state   200 (204 when empty) + X-State-Revision, no body
 PUT  /api/state   200 { ok, revision }        the body is a bare AppState
                   409 { revision, expected }  If-Match was stale
                   400                         invalid JSON, or the schema refused it
@@ -66,6 +68,24 @@ PUT  /api/state   200 { ok, revision }        the body is a bare AppState
 The body is the same plain `AppState` the JSON file used to hold, which is why
 the engine and every view were untouched by both storage changes. The revision
 travels in headers.
+
+Unchanged by the move from a Vite plugin to an App Router route handler —
+`db/api.ts` answers a `Request` with a `Response`, both of which are Node
+globals, so the contract does not know which framework is in front of it. The one
+difference: a verb nobody implements is answered by Next, not by us, and Next's
+405 carries no `Allow` header — so `DELETE` and `PATCH` are exported from the
+route for the sole purpose of reaching `db/api.ts` and getting one.
+
+## Where the snapshot comes from at boot
+
+Not from a fetch. `app/layout.tsx` is a Server Component: it reads the store in
+the same request that serves the document and hands the snapshot to a client
+`StateProvider` as props, so the browser makes no `/api/state` call before its
+first render. The version before this awaited a `GET` with a four-second timeout
+before rendering anything, and fell back to `localStorage` — silently — on any
+answer it did not recognise. It now renders a blocking error instead, because on
+a shared store an editor that forks without saying so is worse than one that
+refuses to open.
 
 ## Two windows at once
 

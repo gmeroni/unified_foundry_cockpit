@@ -25,7 +25,6 @@ import { DuplicateProjectDialog } from './DuplicateProjectDialog';
 import { ProjectDescriptionDialog } from './ProjectDescriptionDialog';
 import { FUND_MOD } from '@/domain/funding';
 import { fundingShares, projectEstimateSplit, woFor, woLabeller } from '@/derive/project';
-import './ProjectCard.css';
 
 export interface ProjectCardProps {
   project: Project;

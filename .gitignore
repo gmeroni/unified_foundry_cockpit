@@ -1,10 +1,28 @@
 node_modules
 dist
+.next
+# Next rewrites this on every dev/build, and the path inside it differs between
+# the two, so it is churn in every diff. Nothing depends on it: TypeScript does
+# not check side-effect imports by default, so the root layout's CSS import needs
+# no declaration, and `npm run typecheck` passes on a checkout that has never
+# run a build. `next dev` recreates it.
+next-env.d.ts
 coverage
 *.local
 .DS_Store
 .vite
 *.log
+
+# Environment. `DATABASE_URL` already belongs here, and Phase 4 adds AUTH_SECRET
+# and AUTH_PASSWORD_HASH — a hash of a password chosen for real client data. One
+# committed .env is the whole gate. `.env.example` is the exception, because a
+# list of the NAMES is documentation.
+.env*
+!.env.example
+
+# tsc --build writes one per project. Build output, and one of them changes on
+# every typecheck, so they are noise in every diff.
+*.tsbuildinfo
 
 # Playwright's failure artefacts. The suite reports with `list` and captures no
 # screenshots, so these only appear when a run fails; neither belongs in git.

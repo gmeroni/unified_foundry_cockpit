@@ -15,7 +15,6 @@ import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
 import { ROLE_LABELS, ROLE_SKILL } from '@/domain/roles';
 import { ProjectHorizonBar } from './ProjectHorizonBar';
-import './ProjectEstimateGrid.css';
 import { bandGroups } from '@/components/bandGroups';
 import { projectMonths } from '@/derive/project';
 import { averageOverMonths } from '@/engine/rollup';

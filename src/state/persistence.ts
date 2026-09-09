@@ -1,16 +1,18 @@
 // Persistence + import/export.
 //
-// Two backends:
-//   1. DATABASE-BACKED (preferred) — when the dev/preview server exposes
-//      /api/state (see vite-plugin-state.ts), the AppState lives in SQLite at
-//      data/cockpit.db. This is the shared source of truth: every browser on the
-//      dev server reads and writes the same store, and it survives clearing
-//      browser storage. See data/README.md.
-//   2. localStorage — offline cache + the fallback for the production static
-//      build (which has no server). Always written too, so a backup exists.
+// ONE backend: the database behind /api/state (app/api/state/route.ts over
+// db/api.ts). It is the shared source of truth — every browser reads and writes
+// the same store, and it survives clearing browser storage. See data/README.md.
 //
-// bootstrapPersistence() decides at startup which backend is live; initAutosave
-// then mirrors every change to localStorage and (when live) to the database.
+// localStorage is a MIRROR, not a backend. Every autosave writes it so a failed
+// server write leaves the work somewhere retrievable; nothing reads it back.
+// It used to be read at boot, as the fallback when /api/state did not answer,
+// and that was the worst bug in this file: a tab that failed to reach the store
+// carried on against a per-browser copy, looked saved, and was invisible to
+// everyone else. On a deployment holding real client data, an editor that
+// silently forks is more dangerous than one that refuses to open. So the boot
+// snapshot now arrives from the server as props (app/boot-gate.tsx), and a store
+// that cannot be read renders an error INSTEAD of the app.
 //
 // CONCURRENCY. Every snapshot carries the store's `revision`. A PUT sends the
 // revision it was built on as `If-Match`; the server compares it inside the write
@@ -33,11 +35,13 @@ const REVISION_HEADER = 'X-State-Revision';
 const CHANNEL_NAME = 'ufrm:state';
 const FETCH_TIMEOUT_MS = 4000;
 
-/** Whether the database-backed server API is live (decided by bootstrapPersistence). */
-let serverBacked = false;
-export function isServerBacked(): boolean {
-  return serverBacked;
-}
+// THERE IS NO `serverBacked` FLAG ANY MORE, and its absence is the point.
+//
+// It existed to answer "is the API live, or are we on localStorage?" — a
+// question with two answers, which is what let a tab fork silently. It has one
+// answer now: the store is reachable or there is no app (app/boot-gate.tsx). A
+// flag that is constant-true is not a flag, it is a claim that the other branch
+// still exists, and the header above says it does not.
 
 /** The store revision this tab's snapshot is built on. Sent as `If-Match`. */
 let revision = 0;
@@ -96,20 +100,7 @@ export function parseAndMigrate(text: string): ParseResult {
   return { ok: true, data: migrated.data };
 }
 
-/** Read + migrate the autosaved snapshot. Returns null on absence or any failure. */
-export function loadFromLocalStorage(): AppState | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    const text = localStorage.getItem(LS_KEY);
-    if (!text) return null;
-    const result = parseAndMigrate(text);
-    return result.ok && result.data ? result.data : null;
-  } catch {
-    return null;
-  }
-}
-
-// --- Database-backed server API (dev/preview) --------------------------------
+// --- Database-backed server API ----------------------------------------------
 
 type ServerFetch =
   | { status: 'data'; data: AppState; revision: number }
@@ -215,25 +206,44 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
 }
 
 /**
- * Decide the live backend and align the store with it. Call once at startup,
- * BEFORE initAutosave:
- *   - store has data  -> load it (the database wins over localStorage).
- *   - store is empty  -> seed it from the current store (localStorage or seed).
- *   - no API          -> stay in localStorage mode.
+ * Adopt the snapshot the server read for this request, synchronously.
+ *
+ * Called from StateProvider's render, before any child has subscribed, so the
+ * first thing the views ever see is the store's data — there is no seed frame,
+ * no fetch, and no await between the document arriving and the app being right.
+ * The `unavailable` case that used to live here does not exist any more: without
+ * a readable store there is no app to align (app/boot-gate.tsx).
  */
-export async function bootstrapPersistence(): Promise<void> {
-  const result = await fetchServerState();
-  if (result.status === 'data') {
-    serverBacked = true;
-    revision = result.revision;
-    useStore.getState().replaceAll(result.data);
-  } else if (result.status === 'empty') {
-    serverBacked = true;
-    revision = result.revision;
-    await saveToServer(useStore.getState().data); // create the snapshot from current data
+export function adoptBootSnapshot(boot: LoadedSnapshot): void {
+  revision = boot.revision;
+  if (boot.status === 'data') {
+    useStore.getState().replaceAll(boot.data);
   } else {
-    serverBacked = false;
+    // Reachable and empty — db/seed.sql was missing when the store bootstrapped.
+    // The browser's own seed becomes the first snapshot, as it always has; the
+    // PUT is deferred to createInitialSnapshot so nothing fetches during render.
+    needsInitialSnapshot = true;
   }
+}
+
+/**
+ * What the server found. `server/state.ts` declares the same two shapes plus an
+ * `error` one, rather than importing this: that module is checked with no DOM
+ * lib (tsconfig.node.json), and pulling this file into its program would put
+ * `localStorage` and `BroadcastChannel` in front of a compiler that has never
+ * heard of them.
+ */
+export type LoadedSnapshot =
+  | { status: 'data'; data: AppState; revision: number }
+  | { status: 'empty'; revision: number };
+
+let needsInitialSnapshot = false;
+
+/** Create the store's first snapshot from the client's seed. No-op otherwise. */
+export async function createInitialSnapshot(): Promise<void> {
+  if (!needsInitialSnapshot) return;
+  needsInitialSnapshot = false;
+  await saveToServer(useStore.getState().data);
 }
 
 // --- Cross-tab / cross-browser sync ------------------------------------------
@@ -313,13 +323,18 @@ function queueSave(data: AppState, serialized: string): void {
 }
 
 /**
- * Subscribe to the store and persist `data`, debounced. Always writes the
- * localStorage cache; also PUTs to the database-backed API when it is live.
+ * Subscribe to the store and persist `data`, debounced: the localStorage cache
+ * every time, and a PUT to /api/state unless the snapshot came FROM the server.
  * Idempotent: repeated calls return the existing teardown fn.
+ *
+ * Neither write is conditional any more. Both used to be gated on the
+ * `serverBacked` flag, which by the time anything read it was always true —
+ * StateProvider adopts the boot snapshot during render and calls this from an
+ * effect, and a store that cannot be read never reaches this code.
  */
 export function initAutosave(delayMs = 500): () => void {
   if (unsubscribe) return unsubscribe;
-  if (serverBacked) startSync();
+  startSync();
 
   const stop = useStore.subscribe((state) => {
     // Captured per notification: a snapshot we just pulled from the server must
@@ -328,19 +343,19 @@ export function initAutosave(delayMs = 500): () => void {
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
-      // Serialize ONCE and share the string with both backends.
+      // Serialize ONCE and share the string with the store and the mirror.
       let text: string;
       try {
         text = JSON.stringify(state.data);
       } catch {
-        return; // unserializable snapshot — neither backend can take it
+        return; // unserializable snapshot — neither the store nor the mirror can take it
       }
       try {
         localStorage.setItem(LS_KEY, text);
       } catch {
         // Ignore write failures (quota exceeded, storage unavailable).
       }
-      if (serverBacked && !fromRemote) queueSave(state.data, text);
+      if (!fromRemote) queueSave(state.data, text);
     }, delayMs);
   });
 

@@ -24,7 +24,6 @@ import { useData, useDemandBySkillMonth, useOrderedSkills } from '@/state/hooks'
 import { useSelectedQuarter } from '@/state/quarter';
 import { sequentialTintStyle } from '@/lib/tint';
 import { indexFteBySkillMonth, skillMonthKey } from '@/engine/rollup';
-import './CombinedTeamModal.css';
 import { bandGroups } from '@/components/bandGroups';
 import { averageOverMonths } from '@/engine/rollup';
 

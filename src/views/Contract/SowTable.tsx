@@ -13,7 +13,6 @@ import { MoneyInput, Select } from '@/components/ui';
 import { useCost, useData, useKnownWoCodes } from '@/state/hooks';
 import { useStore } from '@/state/store';
 import { useOfficialContract, type OfficialSow } from '@/derive/contractOfficial';
-import './SowTable.css';
 
 const FY_ALL = 'all';
 

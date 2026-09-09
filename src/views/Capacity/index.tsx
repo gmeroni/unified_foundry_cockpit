@@ -1,3 +1,5 @@
+'use client';
+
 // Team Capacity view (T1 weekly capacity + T2 supply roll-up). Add resources,
 // edit their weekly FTE per area, and read the resulting skill × month supply.
 
@@ -13,7 +15,6 @@ import { Button, Select } from '@/components/ui';
 import { SummaryDrawer } from '@/components/SummaryDrawer';
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { SupplyRollup } from './SupplyRollup';
-import './capacity.css';
 import { averageMonthlyTotal } from '@/engine/rollup';
 
 export function Capacity() {

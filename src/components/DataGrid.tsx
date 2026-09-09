@@ -12,7 +12,6 @@ import {
 } from 'react';
 import { EmptyState } from './ui';
 import { assertBandGroups } from './bandGroups';
-import './DataGrid.css';
 
 export interface DataGridGroup {
   /** Text rendered in the spanning group header cell. */

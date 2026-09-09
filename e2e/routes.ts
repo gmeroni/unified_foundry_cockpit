@@ -1,10 +1,11 @@
 // Every URL this suite visits, behind one function.
 //
-// Routing is the one thing about these tests the Next.js migration invalidates.
-// Today src/App.tsx mounts a HashRouter, so Team Capacity lives at `#/capacity`;
-// under the App Router it lives at `/capacity`. Keeping URL construction here
-// means that migration edits `routeUrl` and nothing else -- no spec builds a URL
-// of its own, and none of them has to be re-read to find out whether it does.
+// Routing was the one thing about these tests the Next.js migration invalidated.
+// src/App.tsx mounted a HashRouter, so Team Capacity lived at `#/capacity`; under
+// the App Router it lives at `/capacity`. Keeping URL construction here meant
+// that migration edited `routeUrl` and nothing else -- no spec builds a URL of
+// its own, and none of them had to be re-read to find out whether it did. It
+// held: Phase 2 changed the two lines below and no spec at all.
 //
 // Where a test can reach a view by clicking the app's own top-nav instead, it
 // does: a link the user can actually follow is a stronger claim than a string
@@ -19,9 +20,10 @@ export type RouteName = (typeof ROUTE_NAMES)[number];
  * The persistence endpoint, same path the app's own persistence.ts uses.
  *
  * Here rather than in a spec because "every URL this suite uses lives in one
- * file" is only a useful promise if it is true of all of them. It survives the
- * migration as a path (`app/api/state/route.ts` answers the same one), but the
- * specs were spelling it out in three places, which is how a seam stops holding.
+ * file" is only a useful promise if it is true of all of them. It survived the
+ * migration unchanged -- `app/api/state/route.ts` answers the same path the Vite
+ * plugin did -- but the specs had been spelling it out in three places, which is
+ * how a seam stops holding.
  */
 export const STATE_URL = '/api/state';
 
@@ -37,10 +39,11 @@ const PATHS: Record<RouteName, string> = {
 /**
  * A URL for `page.goto`, relative to Playwright's `baseURL`.
  *
- * HashRouter today. After Phase 2 this whole body becomes `return PATHS[name]`.
+ * App Router segments, so the path IS the URL. Under the HashRouter this was
+ * `/#${PATHS[name]}` and every one of these was the same document.
  */
 export function routeUrl(name: RouteName): string {
-  return `/#${PATHS[name]}`;
+  return PATHS[name];
 }
 
 /**

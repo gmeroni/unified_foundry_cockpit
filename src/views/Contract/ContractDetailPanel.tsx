@@ -6,7 +6,6 @@
 
 import { PipelineBreakdown } from './PipelineBreakdown';
 import { SowTable } from './SowTable';
-import './ContractDetailPanel.css';
 
 export type ContractDetailView = 'contracted' | 'pipeline';
 

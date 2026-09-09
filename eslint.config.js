@@ -11,6 +11,8 @@ export default tseslint.config(
   {
     ignores: [
       'dist',
+      '.next', // Next's build output, including the route types it generates
+      'next-env.d.ts',
       'coverage',
       'node_modules',
       '**/*.generated.ts',
@@ -117,6 +119,36 @@ export default tseslint.config(
               from: ['./src/views', './src/components', './src/state', './src/engine'],
               message: 'domain/ is the floor of the dependency graph.',
             },
+          ],
+        },
+      ],
+    },
+  },
+  // app/ — the App Router's file conventions. A layout or page module exports
+  // `metadata`, `viewport` and route-segment config ALONGSIDE its component,
+  // because that is the framework's interface, so only-export-components has to
+  // know the list rather than be switched off. Everything else about the rule
+  // still applies: a helper exported from a page is still a Fast Refresh bug.
+  {
+    files: ['app/**/*.tsx', 'app/**/*.ts'],
+    rules: {
+      'react-refresh/only-export-components': [
+        'error',
+        {
+          allowConstantExport: true,
+          allowExportNames: [
+            'dynamic',
+            'dynamicParams',
+            'revalidate',
+            'fetchCache',
+            'runtime',
+            'preferredRegion',
+            'maxDuration',
+            'metadata',
+            'generateMetadata',
+            'viewport',
+            'generateViewport',
+            'generateStaticParams',
           ],
         },
       ],

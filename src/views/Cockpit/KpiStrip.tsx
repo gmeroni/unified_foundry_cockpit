@@ -11,7 +11,6 @@ import type { MonthKey } from '@/domain/types';
 import { useSkillMonthRollup } from '@/state/hooks';
 import { gapTone } from '@/engine';
 import { formatFte, formatSignedFte } from '@/lib/format';
-import './KpiStrip.css';
 
 /** Direction arrow + magnitude. `kind` decides whether direction is coloured. */
 function DeltaBadge({ delta, kind }: { delta: number; kind: 'gap' | 'plain' }) {

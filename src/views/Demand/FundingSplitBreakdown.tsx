@@ -12,7 +12,6 @@ import { formatMoney, formatPercentOf100 } from '@/lib/format';
 import { useCost } from '@/state/hooks';
 import { FUND_MOD } from '@/domain/funding';
 import { fundingShares, projectEstimateSplit, projectQuarters } from '@/derive/project';
-import './FundingSplitBreakdown.css';
 
 export function FundingSplitBreakdown({ project }: { project: Project }) {
   const cost = useCost();

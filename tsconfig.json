@@ -1,8 +1,35 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  // Two projects, because this repo has two runtimes and they need different
-  // globals. `npm run typecheck` builds both; see tsconfig.app.json (browser)
-  // and tsconfig.node.json (db/, the Vite plugin, the config files).
-  "files": [],
-  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+  // THE NEXT.JS PROJECT, and the one Next itself reads. app/ mixes the two
+  // runtimes by design -- a layout that awaits a database read and a shell that
+  // renders JSX are the same file's neighbours -- so this is the permissive
+  // config: DOM and `node` types both.
+  //
+  // The strictness that used to live here has not gone anywhere; it moved down.
+  // tsconfig.browser.json checks src/ again with NO node types, so `Buffer`,
+  // `require` and `node:fs` are still compile errors in a component, and
+  // tsconfig.node.json checks db/, e2e/, server/ and the configs with NO DOM lib,
+  // so `document` is still a compile error in the store. `npm run typecheck`
+  // runs all three; `next build` reads only this one, which is why the guard
+  // rails live in the other two and not here.
+  //
+  // NOT project references, and this is the reason: `tsc --build` requires every
+  // file to belong to exactly one project, and src/ deliberately belongs to two.
+  // Three plain `tsc -p` passes instead — see package.json `typecheck`.
+  //
+  // Tests are excluded: they need `vitest/globals`, they are not part of any
+  // build, and the other two projects already cover them.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "preserve",
+    "types": ["node"],
+    "esModuleInterop": true,
+    "incremental": true,
+    "plugins": [{ "name": "next" }]
+  },
+  "include": ["next-env.d.ts", "app", "server", "src", ".next/types/**/*.ts"],
+  // src/browser-env.d.ts declares the one Node global the browser bundle has.
+  // This project has the real @types/node; two declarations of `process` collide.
+  "exclude": ["node_modules", "src/browser-env.d.ts", "**/*.test.ts", "**/*.test.tsx"]
 }

@@ -1,5 +1,4 @@
 import { memo, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
-import './cells.css';
 
 export interface FteCellProps {
   value: number;

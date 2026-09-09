@@ -10,7 +10,6 @@ import type { CSSProperties } from 'react';
 import { gapTone } from '@/engine';
 import { divergingTint } from '@/lib/tint';
 import { formatFte, formatSignedFte } from '@/lib/format';
-import './HeatCell.css';
 
 export type HeatMode = 'gap' | 'demand';
 

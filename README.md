@@ -14,13 +14,13 @@ It answers two questions at a glance:
 
 ## The five views
 
-| View                               | What it does                                                                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **Cockpit** (`#/`)                 | Supply/demand KPI tiles, the skill × month gap heatmap, and the biggest deficits.                                                    |
-| **Team Capacity** (`#/capacity`)   | Weekly FTE per resource per area (4 weeks × 3 months), rolled up to supply by skill and month.                                       |
-| **Project Estimates** (`#/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. Plus demand by skill. |
-| **Contract & SOW** (`#/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                       |
-| **Data & Settings** (`#/data`)     | Skill profiles, rate card, SOW registry, business-day overrides, import/export/reset.                                                |
+| View                              | What it does                                                                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Cockpit** (`/`)                 | Supply/demand KPI tiles, the skill × month gap heatmap, and the biggest deficits.                                                    |
+| **Team Capacity** (`/capacity`)   | Weekly FTE per resource per area (4 weeks × 3 months), rolled up to supply by skill and month.                                       |
+| **Project Estimates** (`/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. Plus demand by skill. |
+| **Contract & SOW** (`/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                       |
+| **Data & Settings** (`/data`)     | Skill profiles, rate card, SOW registry, business-day overrides, import/export/reset.                                                |
 
 ## The money model
 
@@ -55,25 +55,72 @@ service and no account. Read [`data/README.md`](data/README.md) for the whole
 chain: schema → store → the `/api/state` wire contract → `AppState` → engine →
 views, plus how two open tabs stay out of each other's way.
 
-Short version: the dev/preview server serves the database over `/api/state`, so
-every browser on it shares one store, and writers serialise on a locked `meta`
-row rather than overwriting each other. The production static build has no server
-and falls back to `localStorage`, read-mostly. `/data/` is gitignored — it holds
+Short version: the server serves the database over `/api/state`
+(`app/api/state/route.ts`), so every browser on it shares one store, and writers
+serialise on a transaction-scoped lock rather than overwriting each other. There
+is no build any more that has no server — that was the whole reason for the
+Next.js migration. `localStorage` is a write-only mirror: every autosave writes
+it so a failed server write leaves the work somewhere retrievable, and nothing
+reads it back, because a tab that quietly continues on a private copy of shared
+data is worse than one that refuses to open. `/data/` is gitignored — it holds
 real client projects and real people's names, including the pre-Postgres
 `data/cockpit.db` that `npm run push:live` exists to move.
+
+## Boot
+
+`app/layout.tsx` reads the snapshot **on the server**, in the same request, and
+hands it to a client `StateProvider` as initial state. The browser therefore
+makes no `/api/state` call before its first render, and there is no version of
+this app that renders the seed and then replaces it.
+
+Three outcomes, and the third is the one that matters:
+
+| The store        | What you see                                                         |
+| ---------------- | -------------------------------------------------------------------- |
+| holds a snapshot | the app, already populated                                           |
+| is empty         | the app on its bundled seed; the first autosave creates the snapshot |
+| cannot be read   | a blocking error, and no app at all                                  |
+
+The version before this awaited a `GET /api/state` with a four-second timeout
+before it called `render()` — no spinner, no skeleton, so a slow store was a
+blank white page — and on any unexpected answer it switched to per-browser
+`localStorage` and said nothing.
+
+The interactive tree is deliberately **not** server-rendered
+(`app/providers.tsx` explains why: the Zustand store is module scope, and a
+module-scope store on a server is shared by every request the process is
+handling). The snapshot still travels with the document, which is the part that
+made the old boot slow.
 
 ## Develop
 
 ```bash
 npm install
-npm run dev            # Vite dev server + the /api/state database API
+npm run dev            # Next dev server + the /api/state database API
 npm test               # Vitest: engine math, state, the storage layer, the oracle
 npm run test:e2e       # Playwright: the five routes, in a real browser
-npm run typecheck      # tsc --noEmit (strict)
+npm run typecheck      # tsc over all three projects (strict, noEmit)
 npm run lint           # eslint
 npm run format         # prettier --write .
-npm run build          # tsc + vite build -> dist/
+npm run build          # typecheck + next build -> .next/
+npm start              # serve the production build
 ```
+
+`npm run dev` serves on `config.devPort` in package.json — the same field
+`start-cockpit.cmd` reads, so the launcher and the server cannot disagree. `PORT`
+overrides it.
+
+**Three tsconfigs, on purpose.** `tsconfig.json` is the one Next reads and the
+permissive one: `app/` holds a layout that awaits a database read next to a shell
+that renders JSX, so it needs the DOM lib and `@types/node` together. The
+strictness lives in the other two, and `npm run typecheck` runs all three:
+`tsconfig.browser.json` re-checks `src/` with **no** node types, so `Buffer`,
+`require` and `node:fs` are still compile errors in a component;
+`tsconfig.node.json` checks `db/`, `server/`, `e2e/` and the configs with **no**
+DOM lib, so `document` is still a compile error in the store. They are three
+plain `tsc -p` passes rather than project references, because `tsc --build`
+requires each file to belong to exactly one project and `src/` deliberately
+belongs to two.
 
 Node **22.5+** is required and load-bearing: `node:sqlite` reads the
 pre-Postgres store (`db/sqliteSource.ts`, and the two scripts that move it), and
@@ -102,10 +149,20 @@ in a fresh checkout.
 `db/seed.sql` that lives and dies with the run. It therefore runs in CI unchanged
 and cannot reach a real one — and it checks the store's project ids before its
 first write and refuses to run against anything but the seed. `e2e/routes.ts`
-holds every URL the suite uses, view paths and `/api/state` alike, so the Next.js
-migration edits one file.
+holds every URL the suite uses, view paths and `/api/state` alike; the Next.js
+migration edited that one function and not a single spec.
 
-Before reorganising stylesheets, prove the reorganisation lossless:
+## Stylesheets
+
+All 35 sheets are `@import`ed by **`app/globals.css`**, in one explicit order,
+and nothing else imports CSS. Before Phase 2 the order was implicit — four base
+sheets from `src/main.tsx` and twenty-nine co-located `import './X.css'` lines —
+so the cascade was a side effect of the module graph. Next chunks CSS per route
+and warns that import order can differ between dev and a build, which makes an
+implicit cascade a cascade that holds in one of them. Move a line in that file
+and you move a rule; that is the point.
+
+Before reorganising, prove the reorganisation lossless:
 
 ```bash
 npm run build
@@ -119,12 +176,46 @@ declarations)` and separately checks declaration order and cascade order. Read t
 header of `scripts/css-parity.mjs` for what it does **not** catch. Baselines live
 under `data/`, which is gitignored — they are build output, not source.
 
+**If your baseline predates the Next.js migration**, it was compiled by postcss
+and the candidate by Lightning CSS, and the harness will report hundreds of
+findings for a stylesheet whose source did not change by a byte — different
+canonical declaration order, different prefix set, `@media (width <= 860px)`
+where postcss wrote `max-width`. Serialise both sides with the same compiler
+first:
+
+```bash
+npm i --no-save lightningcss   # not a dependency; a normaliser for this one job
+node scripts/css-normalise.mjs data/css-baseline.css data/a.css
+node scripts/css-normalise.mjs --built data/b.css
+npm run css:parity -- data/a.css data/b.css
+```
+
+The helper takes a file or `--built` (whichever stylesheet the last build left)
+and writes the Lightning-serialised copy. No shell globbing, no `/tmp` — this
+repo is driven from Windows as often as not.
+
+And know what that costs, because it is how a real regression nearly shipped:
+the shared normaliser also hides anything it does to **both** sides. Lightning
+treats a prefixed and an unprefixed property as one and keeps the last authored,
+so seven rules that said `backdrop-filter` then `-webkit-backdrop-filter` lost
+the standard property and the frost vanished in Firefox. The normalised run said
+nothing; the noisy one had it, buried. Read the noisy run for property **sets**
+and the normalised run for **order**.
+
 ## Architecture
 
+- **`app/`** — the Next.js App Router: the document and the boot sequence
+  (`layout.tsx`, `boot-gate.tsx`, `providers.tsx`, `app-tree.tsx`), the
+  pre-paint theme script, five route segments that each re-export a view, the
+  single stylesheet entry, and `/api/state`.
+- **`server/`** — the process-wide `StateStore` and the boot snapshot read.
+  Server-only, and what `vite-plugin-state.ts` used to be.
 - **`db/`** — the schema of record, forward-only SQL migrations, the two
   Postgres drivers behind one interface, the snapshot ⇄ rows mapping and the
-  `/api/state` middleware. Node-only; every module runs under plain
-  `node file.ts`, which `db/portability.test.ts` enforces.
+  `/api/state` handler (a `Request` in, a `Response` out — Node globals, so the
+  contract does not depend on the framework in front of it). Node-only; every
+  module runs under plain `node file.ts`, which `db/portability.test.ts`
+  enforces.
 - **`src/domain/`** — types, period/role constants, and the enums generated from
   the database schema. The floor of the dependency graph.
 - **`src/engine/`** — the pure calculation core: `time`, `capacity`, `demand`,
@@ -137,7 +228,8 @@ under `data/`, which is gitignored — they are build output, not source.
 - **`src/components/`** — the app shell, the keyboard-navigable `DataGrid`,
   editable cells and UI primitives.
 - **`src/views/`** — the five surfaces, each a thin layer over the store and the
-  engine, with co-located per-component CSS.
+  engine, with co-located per-component CSS. Each `index.tsx` carries
+  `'use client'`: that is the boundary, and everything below it follows.
 
 ESLint enforces the layering: a view may not import from another view, and
 neither `engine/` nor `domain/` may depend upward.

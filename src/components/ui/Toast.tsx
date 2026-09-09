@@ -8,7 +8,6 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import './ui.css';
 import { CloseIcon } from './icons';
 
 export type ToastTone = 'info' | 'success' | 'error';

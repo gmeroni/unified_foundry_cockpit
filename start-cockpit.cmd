@@ -3,7 +3,7 @@ REM ============================================================================
 REM  Unified Foundry - Resource & Contract Cockpit : one-click launcher
 REM
 REM  Double-click this file to:
-REM    1. start the Vite dev server (in its own window), and
+REM    1. start the Next.js dev server (in its own window), and
 REM    2. open Microsoft Edge at the app once the server is ready.
 REM
 REM  The dev server also serves the DATABASE at /api/state, so every browser
@@ -63,7 +63,7 @@ if not exist "node_modules" (
 )
 
 echo Starting the cockpit dev server on port %PORT% ...
-REM vite.config.ts reads the same package.json field, so no --port is needed.
+REM scripts/dev.mjs reads the same package.json field, and PORT (set above) wins.
 start "Unified Foundry - dev server" cmd /k "npm run dev"
 
 echo Waiting for %URL% to come up ...

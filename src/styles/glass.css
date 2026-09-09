@@ -8,6 +8,24 @@
  * SCOPE: chrome only — sidebar, topbar, KPI tiles, cards, modals, dropdowns,
  * toasts. Data grids and heatmap cells must stay OPAQUE/high-contrast and
  * must NOT use .glass (a different teammate owns those components).
+ *
+ * PREFIX ORDER IS LOAD-BEARING: -webkit-backdrop-filter FIRST, backdrop-filter
+ * LAST, here and in the three other sheets that use it (app.css, ui.css,
+ * demand.css). Lightning CSS, which compiles this project's CSS since the
+ * Next.js migration, treats a prefixed and an unprefixed property as ONE and
+ * keeps the last one authored, then re-prefixes from that. Written the other way
+ * round — the order this file had — it DELETES the standard property and ships
+ * only `-webkit-`, so the frost silently disappears in Firefox, which supports
+ * `backdrop-filter` and has never supported the `-webkit-` alias. Chrome and
+ * Safari take the prefixed form, so nothing on this machine would have shown it.
+ *
+ * The `-webkit-mask` below was checked against the same rule and is fine:
+ * Lightning EXPANDS that shorthand into longhands and keeps every part
+ * (`-webkit-mask-image/position/size/repeat/clip/origin`, and the `xor`
+ * composite), so the inner highlight survives the build. What it has never had
+ * is an unprefixed `mask` companion, so Firefox has never drawn the highlight —
+ * true before this migration and after it, and a deliberate non-change here
+ * because adding one changes what Firefox renders.
  */
 
 @import './tokens.css';
@@ -17,8 +35,8 @@
   border: 1px solid var(--glass-border);
   border-radius: var(--r-card);
   box-shadow: var(--sh-glass);
-  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   position: relative;
 }
 
@@ -42,8 +60,8 @@
 /* Stronger frost: modals, popovers over busy content — needs more separation */
 .glass--strong {
   background: var(--glass-bg);
-  backdrop-filter: blur(calc(var(--glass-blur) * 1.4)) saturate(180%);
   -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.4)) saturate(180%);
+  backdrop-filter: blur(calc(var(--glass-blur) * 1.4)) saturate(180%);
   box-shadow: var(--sh-glass), var(--sh-2);
 }
 
@@ -52,7 +70,7 @@
   .glass,
   .glass--strong {
     background: var(--c-surface);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }

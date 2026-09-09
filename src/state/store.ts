@@ -11,7 +11,6 @@
 
 import { create } from 'zustand';
 import { seedState } from './seed';
-import { loadFromLocalStorage } from './persistence';
 import { createCapacitySlice } from './slices/capacity';
 import { createContractSlice } from './slices/contract';
 import { createEstimatesSlice } from './slices/estimates';
@@ -23,8 +22,14 @@ export type { CockpitStore } from './slices/types';
 export type { RemoveSkillResult } from './slices/capacity';
 export type { HorizonExtension } from './slices/projects';
 
+// `seedState()` and not the browser's localStorage cache: the real snapshot
+// arrives from the server as props and StateProvider writes it in before the
+// first render (src/state/StateProvider.tsx). Reading localStorage here was the
+// old boot's fallback, and it is what let a tab that could not reach the store
+// carry on against a private copy of the data. The seed is the placeholder for
+// the microseconds between this module evaluating and that adoption.
 export const useStore = create<CockpitStore>()((...args) => ({
-  data: loadFromLocalStorage() ?? seedState(),
+  data: seedState(),
   ...createCapacitySlice(...args),
   ...createProjectsSlice(...args),
   ...createEstimatesSlice(...args),

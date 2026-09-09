@@ -28,7 +28,6 @@ import { fiscalYearLabel, fiscalYearOf, orderedFiscalYears } from '@/engine';
 import { formatMoney, formatMoneyK } from '@/lib/format';
 import { useData, useKnownWoCodes } from '@/state/hooks';
 import { useOfficialContract } from '@/derive/contractOfficial';
-import './PipelineBreakdown.css';
 import { bandGroups } from '@/components/bandGroups';
 import { projectQuarters, reducesNetPipeline, woFor } from '@/derive/project';
 

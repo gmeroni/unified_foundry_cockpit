@@ -20,7 +20,6 @@ import { useSelectedQuarter } from '@/state/quarter';
 import { sequentialTintStyle } from '@/lib/tint';
 import { indexFteBySkillMonth, skillMonthKey } from '@/engine/rollup';
 import { averageOverMonths } from '@/engine/rollup';
-import './DemandRollup.css';
 import { bandGroups } from '@/components/bandGroups';
 
 export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string> }) {

@@ -1,3 +1,5 @@
+'use client';
+
 // Demand view — T4 project estimates (editable) + attributes, and the T3
 // demand-by-skill rollup. Owns: this file, ProjectCard, ProjectAttributeBar,
 // ProjectEstimateGrid, DemandRollup, demand.css.
@@ -15,7 +17,6 @@ import { DemandSummaryDrawer } from './DemandSummaryDrawer';
 import { CombinedTeamModal } from './CombinedTeamModal';
 import { ProjectsSummaryDialog } from './ProjectsSummaryDialog';
 import type { AmountLens } from '@/derive/estimateSplit';
-import './demand.css';
 import {
   isContractedIn,
   projectEstimateSplit,

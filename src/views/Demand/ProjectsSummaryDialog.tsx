@@ -19,7 +19,6 @@ import { lensBreakdown, type AmountLens } from '@/derive/estimateSplit';
 import type { SummaryProjectRow, SummarySourceRow } from './projectsSummaryImage';
 import { FUND_MOD } from '@/domain/funding';
 import { fundingShares, projectEstimateSplit, reducesNetPipeline, woLabel } from '@/derive/project';
-import './ProjectsSummaryDialog.css';
 
 const lensToValue = (lens: AmountLens): string =>
   lens.kind === 'pipeline' ? 'pipeline' : `wo:${lens.code}`;

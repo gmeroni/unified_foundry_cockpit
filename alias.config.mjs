@@ -1,9 +1,11 @@
 // The `@/*` -> `src/*` alias, in ONE place.
 //
 // Three consumers need it and none of them can see the others' config:
-// vite.config.ts (app + Vitest projects), scripts/oracle-live.mjs and
-// scripts/gen-seed.mjs (both spin up their own `configFile: false` Vite server
-// to load TypeScript modules). tsconfig.json's `paths` mirrors it for tsc.
+// vitest.config.ts (once at the root and again per project — projects do not
+// inherit the root `resolve`), scripts/oracle-live.mjs and scripts/gen-seed.mjs
+// (both spin up their own `configFile: false` Vite server to load TypeScript
+// modules). tsconfig.base.json's `paths` mirrors it for tsc, and Next resolves
+// it from there.
 //
 // Kept as .mjs so plain Node scripts can import it without a build step.
 

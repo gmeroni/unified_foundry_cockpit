@@ -96,7 +96,9 @@ try {
 // ---------------------------------------------------------------------------
 // load the app's own TS modules through vite's SSR pipeline, so this report is
 // computed by the real engine rather than a re-implementation that could drift.
-// `configFile: false` keeps it decoupled from vite.config.ts.
+// `configFile: false` because there is no Vite config to read any more — the app
+// is a Next.js app; `vite` stays a devDependency for exactly this, and the alias
+// comes from alias.config.mjs.
 // ---------------------------------------------------------------------------
 const server = await createServer({
   root: ROOT,

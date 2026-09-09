@@ -149,3 +149,32 @@ export class StaleRevisionError extends Error {
     this.actual = actual;
   }
 }
+
+/**
+ * Recognise a stale-revision refusal WITHOUT `instanceof`, and this is not
+ * defensive style — `instanceof` is wrong here and the browser tests proved it.
+ *
+ * Next compiles server code into two module graphs, one for Server Components
+ * and one for Route Handlers. app/boot-gate.tsx reaches this file through the
+ * first and app/api/state/route.ts through the second, so there are two copies
+ * of the module and therefore two distinct StaleRevisionError classes. The store
+ * instance is shared (server/state.ts pins it to globalThis), so a 409 raised by
+ * the Server Component's copy was tested against the Route Handler's class,
+ * failed, and fell through to the 400 branch. The losing tab then got
+ * "invalid snapshot" instead of "someone else committed first", and reloaded
+ * nothing.
+ *
+ * `name` is the identity that survives a duplicated module — the same reason
+ * Node ships `util.types.isNativeError` rather than telling callers to use
+ * `instanceof` across realms.
+ */
+export function isStaleRevisionError(e: unknown): e is StaleRevisionError {
+  if (e instanceof StaleRevisionError) return true;
+  return (
+    typeof e === 'object' &&
+    e !== null &&
+    (e as { name?: unknown }).name === 'StaleRevisionError' &&
+    typeof (e as { expected?: unknown }).expected === 'number' &&
+    typeof (e as { actual?: unknown }).actual === 'number'
+  );
+}

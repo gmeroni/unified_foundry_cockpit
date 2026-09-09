@@ -1,3 +1,5 @@
+'use client';
+
 // Cockpit — the hero, read-only surface. KPI strip, the supply/demand gap
 // heatmap, then the five sharpest shortfalls. Nothing here mutates state.
 
@@ -11,7 +13,6 @@ import { EmptyState } from '@/components/ui';
 import { KpiStrip } from './KpiStrip';
 import { GapHeatmap } from './GapHeatmap';
 import type { HeatMode } from './HeatCell';
-import './cockpit.css';
 
 const HEAT_MODES: { value: HeatMode; label: string }[] = [
   { value: 'gap', label: 'Gap' },

@@ -1,3 +1,5 @@
+'use client';
+
 // Contract & SOW view: the contract-value roll-up. Mostly read-only —
 // the only mutation surface is the WO override input inside SowTable.
 //
@@ -6,7 +8,6 @@
 // by-quarter breakdown), the by-quarter strip, then the funding breakdown.
 // The expand control + hero splits live in ContractSummary.
 
-import './contract.css';
 import { ContractSummary } from './ContractSummary';
 import { FundingBreakdown } from './FundingBreakdown';
 

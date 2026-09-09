@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { Project } from '@/domain/types';
 import { Button, Modal } from '@/components/ui';
 import { useStore } from '@/state/store';
-import './ProjectDescriptionDialog.css';
 
 export interface ProjectDescriptionDialogProps {
   project: Project;

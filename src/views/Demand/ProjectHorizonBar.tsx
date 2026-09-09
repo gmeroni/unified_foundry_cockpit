@@ -11,7 +11,6 @@ import { monthLabel, orderedQuarters, quarterKeyOf } from '@/engine';
 import { useStore } from '@/state/store';
 import { Button } from '@/components/ui';
 import { CloseIcon } from '@/components/ui';
-import './ProjectHorizonBar.css';
 import { projectMonths } from '@/derive/project';
 
 export interface ProjectHorizonBarProps {

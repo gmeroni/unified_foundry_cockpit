@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import './ui.css';
 import { CloseIcon } from './icons';
 
 export interface ModalProps {

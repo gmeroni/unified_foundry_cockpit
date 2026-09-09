@@ -12,7 +12,6 @@ import { formatFte, formatSignedFte } from '@/lib/format';
 import { EmptyState } from '@/components/ui';
 import { HeatCell, type HeatMode } from './HeatCell';
 import { indexBySkillMonth, skillMonthKey } from '@/engine/rollup';
-import './GapHeatmap.css';
 
 export interface GapHeatmapProps {
   /** The 3 calendar months of the selected quarter. */

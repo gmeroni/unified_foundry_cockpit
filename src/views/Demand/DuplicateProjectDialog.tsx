@@ -10,7 +10,6 @@ import { monthLabel, monthShiftToQuarter, quarterKeyOf, quarterMonths, nextMonth
 import { Button, Modal, Select } from '@/components/ui';
 import { useStore } from '@/state/store';
 import { useSelectedQuarter } from '@/state/quarter';
-import './DuplicateProjectDialog.css';
 import { projectMonths, projectQuarters } from '@/derive/project';
 
 export interface DuplicateProjectDialogProps {

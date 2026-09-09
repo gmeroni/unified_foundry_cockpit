@@ -1,5 +1,4 @@
 import type { ChangeEvent } from 'react';
-import './ui.css';
 
 export interface SelectOption {
   value: string;

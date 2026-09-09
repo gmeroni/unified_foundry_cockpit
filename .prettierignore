@@ -12,3 +12,6 @@ db/rows.generated.ts
 src/domain/generated.ts
 src/state/seed.generated.json
 db/seed.sql
+# Next generates this on every dev/build and owns its formatting.
+next-env.d.ts
+.next
