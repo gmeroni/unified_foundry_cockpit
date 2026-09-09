@@ -26,6 +26,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  isLockUnavailableError,
+  MIGRATION_LOCK,
+  STARTUP_LOCK_TIMEOUT_MS,
+  withAdvisoryLock,
+} from './locks.ts';
 
 export const DB_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const MIGRATIONS_DIR = path.join(DB_DIR, 'migrations');
@@ -94,13 +100,6 @@ export function migrationFiles(dir: string = MIGRATIONS_DIR): Array<{ id: string
 }
 
 /**
- * The advisory-lock key the migration runner serialises on. Deliberately not the
- * one db/snapshot.ts uses for writes: a migration and a write are different
- * queues.
- */
-const MIGRATION_LOCK = 8_723_642;
-
-/**
  * Apply every migration the database has not seen yet, each inside its own
  * transaction, recording it in `schema_migrations`. Forward-only by design:
  * there is no down-migration, because a Neon branch is a snapshot you can fork.
@@ -116,37 +115,57 @@ const MIGRATION_LOCK = 8_723_642;
  * error on pg_type) and both try to apply 0001. The lock is a number rather than
  * a row, so it exists before the bookkeeping table does, and it is
  * transaction-scoped so it survives a pooler and cannot leak.
+ *
+ * The wait for it is BOUNDED (STARTUP_LOCK_TIMEOUT_MS) rather than forever, and
+ * generously so: what sits behind this lock is the whole schema on a database
+ * that may be cold. A bound long enough not to fail a healthy cold start, short
+ * enough that a wedged one says LockUnavailableError instead of hanging until
+ * the platform kills it without a reason. db/locks.ts argues the numbers.
  */
 export async function applyMigrations(
   db: PgDatabase,
   dir: string = MIGRATIONS_DIR,
 ): Promise<string[]> {
-  await db.transact(async (tx) => {
-    await tx.query('SELECT pg_advisory_xact_lock($1)', [MIGRATION_LOCK]);
-    await tx.script(
-      'CREATE TABLE IF NOT EXISTS schema_migrations (id text PRIMARY KEY, applied_at text NOT NULL)',
-    );
-  });
+  await db.transact((tx) =>
+    withAdvisoryLock(tx, MIGRATION_LOCK, STARTUP_LOCK_TIMEOUT_MS, () =>
+      tx.script(
+        'CREATE TABLE IF NOT EXISTS schema_migrations (id text PRIMARY KEY, applied_at text NOT NULL)',
+      ),
+    ),
+  );
 
   const applied: string[] = [];
   for (const { id, file } of migrationFiles(dir)) {
     const sql = readFileSync(file, 'utf8');
     let didApply: boolean;
     try {
-      didApply = await db.transact(async (tx) => {
-        await tx.query('SELECT pg_advisory_xact_lock($1)', [MIGRATION_LOCK]);
-        // Re-read INSIDE the lock rather than from a list taken before it:
-        // another process may have applied this one while we were waiting.
-        const done = await tx.query('SELECT id FROM schema_migrations WHERE id = $1', [id]);
-        if (done.length > 0) return false;
-        await tx.script(sql);
-        await tx.query('INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2)', [
-          id,
-          new Date().toISOString(),
-        ]);
-        return true;
-      });
+      didApply = await db.transact((tx) =>
+        withAdvisoryLock(tx, MIGRATION_LOCK, STARTUP_LOCK_TIMEOUT_MS, async () => {
+          // Re-read INSIDE the lock rather than from a list taken before it:
+          // another process may have applied this one while we were waiting.
+          const done = await tx.query('SELECT id FROM schema_migrations WHERE id = $1', [id]);
+          if (done.length > 0) return false;
+          await tx.script(sql);
+          await tx.query('INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2)', [
+            id,
+            new Date().toISOString(),
+          ]);
+          return true;
+        }),
+      );
     } catch (e) {
+      // A lock we never got is not a broken migration, and flattening it into
+      // this message would lose that: the caller can retry a contended start and
+      // must not retry bad SQL. Keep the named error.
+      //
+      // Through the guard rather than `instanceof`, which here is uniformity
+      // rather than necessity: the throw is in the copy of db/locks.ts THIS
+      // module imported, so the two cannot be different classes today. The rule
+      // "never `instanceof` these two error types" is worth being able to grep
+      // for and audit in one pass -- db/locks.ts explains what Next's duplicated
+      // module graphs do to the alternative -- and the day this call moves
+      // behind another layer the guard is already right.
+      if (isLockUnavailableError(e)) throw e;
       throw new Error(`migration ${id} failed: ${e instanceof Error ? e.message : String(e)}`);
     }
     if (didApply) applied.push(id);
@@ -177,6 +196,44 @@ async function assertExactFloatOutput(db: PgDatabase): Promise<void> {
       `this Postgres has extra_float_digits = ${row?.extra_float_digits ?? 'unknown'}; ` +
         `it must be >= 1 or stored doubles are re-rounded on the way out ` +
         `(833.0000000000001 reads back as 833). Fix the role or database default.`,
+    );
+  }
+}
+
+/**
+ * Refuse a server whose transactions would not see a concurrent commit.
+ *
+ * THREE PLACES IN THIS LAYER TAKE A LOCK AND THEN RE-READ UNDER IT, and all
+ * three are correct only under READ COMMITTED, where each statement takes a
+ * fresh snapshot: `applyMigrations` re-reading `schema_migrations`,
+ * `StateStore.bootstrap` re-reading `hasSnapshot`, and `lockRevision` re-reading
+ * `meta`. Under REPEATABLE READ the transaction's snapshot is fixed at its FIRST
+ * statement -- which is `SELECT set_config(...)`, before the lock is even
+ * requested -- so the re-read would look straight past the winner's committed
+ * row and every one of those double-checks would quietly stop working. Bootstrap
+ * would collide on `meta`'s primary key again; a writer would read revision 0
+ * and overwrite a newer snapshot.
+ *
+ * READ COMMITTED is Postgres's default, so nothing has to be set. But
+ * `default_transaction_isolation` is settable per role and per database -- one
+ * `ALTER ROLE app SET default_transaction_isolation = 'repeatable read'` on a
+ * Neon branch would re-break all three, silently, with every test still green
+ * (PGlite would keep the default, and CI runs there for everything but
+ * db/concurrency.test.ts). So it is asserted once, at open, where a bad value is
+ * a startup error rather than a lost write. Exactly the reasoning, and exactly
+ * the shape, of the float check above.
+ */
+async function assertReadCommitted(db: PgDatabase): Promise<void> {
+  const [row] = await db.query<{ default_transaction_isolation: string }>(
+    'SHOW default_transaction_isolation',
+  );
+  const level = row?.default_transaction_isolation;
+  if (level !== 'read committed') {
+    throw new Error(
+      `this Postgres defaults transactions to '${level ?? 'unknown'}'; this store ` +
+        `needs 'read committed', because every lock it takes is followed by a ` +
+        `re-read that a fixed transaction snapshot would look straight past ` +
+        `(see db/locks.ts). Fix the role or database default.`,
     );
   }
 }
@@ -296,19 +353,28 @@ function neonConnection(client: Pick<PgClient, 'query'>): PgConnection {
 /**
  * Connect to Neon over WebSockets.
  *
- * NOT VERIFIED AGAINST A REAL NEON DATABASE YET -- Phase 1 was built and tested
- * entirely on PGlite because there were no credentials to point at. Phase 4 is
- * where this path first runs; everything above it is driver-agnostic, so what it
- * exercises is this function and nothing else. What Phase 4 has to check, in
- * order of how expensive it is to get wrong:
+ * NOT VERIFIED AGAINST A REAL NEON DATABASE YET -- there are still no
+ * credentials to point at. It IS exercised against a real Postgres now:
+ * db/concurrency.test.ts drives this function, its pool and its transaction
+ * handling through a wsproxy sidecar in CI, because the driver speaks only
+ * WebSocket and cannot dial a plain container. So what remains unproven is
+ * Neon specifically -- its transport and its pooler -- not this code. What
+ * Phase 4 still has to check, in order of how expensive it is to get wrong:
  *
- *   1. `SHOW extra_float_digits` >= 1 on the deployed role -- openDb asserts it,
- *      so a bad value is a startup error, but confirm it is not bad;
- *   2. two tabs saving from the same revision: one 200, one 409, and the
- *      revision counter never goes backwards. This is the race PGlite's single
- *      connection cannot reproduce;
- *   3. a multi-statement `batch()` against the POOLED endpoint (PgBouncer), not
+ *   1. `SHOW extra_float_digits` >= 1 and `SHOW default_transaction_isolation` =
+ *      'read committed' on the deployed role -- openDb asserts both, so a bad
+ *      value is a startup error, but confirm neither is bad. While there, set
+ *      the two bounds this code cannot: `lock_timeout` as a connection default
+ *      (so autocommit READS are bounded too, not just the locking paths) and
+ *      `idle_in_transaction_session_timeout` (so a stalled lock HOLDER is
+ *      eventually reaped rather than blocking the queue forever). db/locks.ts
+ *      explains why neither belongs in a `SET LOCAL`;
+ *   2. a multi-statement `batch()` against the POOLED endpoint (PgBouncer), not
  *      just the direct one;
+ *   3. that `pg_advisory_xact_lock` still serialises writers THROUGH that
+ *      pooler. Transaction-scoped is the right choice for PgBouncer and the
+ *      race is covered on a direct connection, but point db/concurrency.test.ts
+ *      at the pooled endpoint and watch it stay green;
  *   4. that the pool's 'error' listener below is reached rather than the process
  *      dying on an idle-connection drop.
  *
@@ -382,11 +448,12 @@ export function connect(options: OpenOptions = {}): Promise<PgDatabase> {
   return options.databaseUrl ? openNeon(options.databaseUrl) : openPglite(options.dataDir);
 }
 
-/** Open (creating if needed), check the float contract, and migrate the store. */
+/** Open (creating if needed), check the two server contracts, and migrate the store. */
 export async function openDb(options: OpenOptions = {}): Promise<PgDatabase> {
   const db = await connect(options);
   try {
     await assertExactFloatOutput(db);
+    await assertReadCommitted(db);
     await applyMigrations(db);
   } catch (e) {
     await db.close();

@@ -7,14 +7,65 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      # A REAL Postgres, for one file: db/concurrency.test.ts. The rest of the
+      # suite runs on PGlite, which is Postgres in WASM behind a SINGLE
+      # connection — it cannot hold two transactions open at once, so it cannot
+      # produce the two-writer race that `lockRevision` in db/snapshot.ts exists
+      # to stop, and every test of that lock passed for the wrong reason. This
+      # container is what makes those tests capable of failing.
+      #
+      # Throwaway: created empty, seeded from db/seed.sql, and rewritten top to
+      # bottom by the tests. No data/ near it.
+      #
+      # The seed takes an EXPLICIT opt-in now (`openSeedable` in
+      # db/concurrency.test.ts passes `autoSeed: true`), because the store refuses
+      # to fill an empty CONFIGURED database from the demo dataset — that is the
+      # policy this container also exists to prove. Nothing ambient grants the
+      # exemption: it is an argument in one test file, and the suite still refuses
+      # any target that is not the committed seed.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: cockpit
+          POSTGRES_PASSWORD: cockpit
+          POSTGRES_DB: cockpit_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      # @neondatabase/serverless is the driver the deployed app uses, and it
+      # speaks ONLY WebSocket — there is no node:net in it — so it cannot dial
+      # the container above, service or not. wsproxy bridges the two, which is
+      # what lets the proof run through the REAL driver instead of a stand-in.
+      #
+      # ALLOW_ADDR_REGEX has to be set: the default only permits *.neon.tech.
+      # APPEND_PORT is deliberately absent — wsproxy does a bare `addr +=
+      # APPEND_PORT`, with no separator and BEFORE the regex check, so any value
+      # corrupts an address that already carries its port. The compose snippet
+      # everyone copies sets it, because it pairs with a client that sends no
+      # `?address=`; this one sends the address explicitly instead.
+      #
+      # PINNED BY DIGEST, unlike postgres:17 and actions/*@v4 above. Those are an
+      # official image and a first-party action with a stability policy; this is
+      # a small community image rebuilt from a branch, and the test credentials
+      # cross it in the clear. `latest` here would be someone else's push landing
+      # in this repo's proof. Digest is `latest` as of 2026-09-07.
+      wsproxy:
+        image: ghcr.io/neondatabase/wsproxy@sha256:7f2e2149aa6a57ba382a140102fba44f5053f3e44389ccc18adcecf896054efb
+        env:
+          ALLOW_ADDR_REGEX: '^postgres:5432$'
+        ports:
+          - 5433:80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           # Node 22 is the floor and it is load-bearing: db/sqliteSource.ts reads the
           # pre-Postgres store through node:sqlite, which does not exist on Node 20 (and
-          # needs >= 22.5). Keep it when upgrading. The Postgres store itself is PGlite
-          # here — embedded, so CI needs no database service and no credentials.
+          # needs >= 22.5). Keep it when upgrading. It is also what supplies the global
+          # WebSocket the Neon driver reaches for when nothing configures one.
           node-version: 22
           cache: npm
       - run: npm ci
@@ -26,6 +77,18 @@ jobs:
       # changed the SQL without regenerating them.
       - run: npm run gen:check
       - run: npm test
+        env:
+          # Deliberately NOT `DATABASE_URL`: that name would also repoint the dev
+          # server the e2e suite starts below, AND — since the integration branch —
+          # it is the flag that tells StateStore.bootstrap it is looking at a real
+          # database and must refuse to seed it. Only db/concurrency.test.ts reads
+          # this one, and it FAILS rather than skips when CI does not set it.
+          #
+          # The `postgres` host is resolved by wsproxy on the services network,
+          # never by the runner — which is why the database itself publishes no
+          # port. The password is the container's own throwaway, not a secret.
+          TEST_DATABASE_URL: postgres://cockpit:cockpit@postgres:5432/cockpit_test
+          TEST_DATABASE_WS_PROXY: localhost:5433/v1
       # The production build, and not only because a broken build should be red.
       # Next compiles the app twice by two different paths -- the dev server and
       # the build -- and its own documentation warns that CSS import order can

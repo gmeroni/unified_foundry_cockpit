@@ -54,9 +54,10 @@ CREATE TABLE meta (
   updated_at     text    NOT NULL,
   period_label   text    NOT NULL,
   -- Bumped on every committed write. A PUT carrying a stale revision is
-  -- rejected with 409 instead of silently overwriting another tab's work. The
-  -- write path locks THIS row (SELECT ... FOR UPDATE) before it compares, so
-  -- two writers serialise rather than interleave.
+  -- rejected with 409 instead of silently overwriting another tab's work. Two
+  -- writers serialise rather than interleave -- on an advisory lock rather than
+  -- on THIS row, because the write path deletes and re-inserts it. See
+  -- lockRevision in db/snapshot.ts for why that distinction matters.
   revision       integer NOT NULL DEFAULT 0 CHECK (revision >= 0)
 );
 

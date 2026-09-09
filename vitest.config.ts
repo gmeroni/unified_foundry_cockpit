@@ -12,20 +12,38 @@ import { resolveAlias } from './alias.config.mjs';
 // which is the most expensive place to find out.
 const resolve = resolveAlias;
 
+// `esbuild` DOES NOT INHERIT EITHER, and that was found the hard way: the root
+// `esbuild` block below was added so the first `src/**/*.test.tsx` would not fail
+// for a reason unrelated to the test, and when that test finally arrived it
+// failed with `ReferenceError: React is not defined` anyway. Projects override
+// rather than merge, exactly as with `resolve`.
+//
+// The setting is needed because the root tsconfig.json says `jsx: preserve` —
+// which is what Next wants — and esbuild reads it and hands Vitest classic-runtime
+// JSX, which needs a `React` in scope that a React 19 component does not import.
+// `automatic` is the `react-jsx` transform: the runtime is imported for you.
+const jsx = { jsx: 'automatic' } as const;
+
 export default defineConfig({
   resolve,
-  // The root tsconfig.json says `jsx: preserve` because that is what Next wants;
-  // esbuild reads it and would hand Vitest untransformed JSX. Nothing under
-  // src/**/*.test.tsx exists yet, so this is the setting that stops the first one
-  // failing for a reason that has nothing to do with the test.
-  esbuild: { jsx: 'automatic' },
+  // Kept at the root as well as on each project, for anything that reads the
+  // config without going through `projects` (`vitest --config` one-offs, and the
+  // IDE integrations). It is the projects' copies that actually do the work.
+  esbuild: jsx,
   // Vitest 3 projects: default node environment for pure logic, jsdom only for
   // component tests. A parallel agent may add component tests under
   // src/views/**/*.test.tsx; the jsdom project catches those. Node 22 is the
   // minimum (node:sqlite reads the pre-Postgres store).
   test: {
+    // `globals` and `coverage` belong here. `setupFiles` USED TO, and that was
+    // the third thing the first component test found: a root `test.setupFiles`
+    // does not reach a project either, so `vitest.setup.ts` -- which registers
+    // the jest-dom matchers -- had never run in this repo's whole life. Nothing
+    // noticed, because until now no test used a jest-dom matcher and every test
+    // imports `describe`/`expect`/`it` explicitly rather than leaning on
+    // `globals`. It now sits on the jsdom project, which is the only one that
+    // wants it.
     globals: true,
-    setupFiles: ['./vitest.setup.ts'],
     coverage: {
       provider: 'v8',
       include: [
@@ -41,6 +59,7 @@ export default defineConfig({
     projects: [
       {
         resolve,
+        esbuild: jsx,
         test: {
           name: 'node',
           environment: 'node',
@@ -69,10 +88,20 @@ export default defineConfig({
       },
       {
         resolve,
+        esbuild: jsx,
         test: {
           name: 'jsdom',
           environment: 'jsdom',
           include: ['src/**/*.test.tsx'],
+          // Here rather than at the root, because a project does not inherit the
+          // root's `test` options -- see the note up there. This is what supplies
+          // the jest-dom matchers (`toBeInTheDocument`) and the render cleanup
+          // between tests; without it the first component test fails with
+          // "Invalid Chai property: toBeInTheDocument" and then with "Found
+          // multiple elements with the role alert", neither of which is about the
+          // component.
+          setupFiles: ['./vitest.setup.ts'],
+          globals: true,
         },
       },
     ],

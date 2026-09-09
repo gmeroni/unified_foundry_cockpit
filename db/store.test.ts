@@ -13,7 +13,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { StaleRevisionError, StateStore } from './store.ts';
+import {
+  EMPTY_STORE_REMEDY,
+  EmptyStoreError,
+  isEmptyStoreError,
+  shouldAutoSeed,
+  StaleRevisionError,
+  StateStore,
+} from './store.ts';
 import { seedState } from '../src/state/seed';
 
 const newStore = (): Promise<StateStore> => StateStore.open({ log: () => {} });
@@ -48,6 +55,125 @@ describe('bootstrap', () => {
       rmSync(dataDir, { recursive: true, force: true });
     }
   }, 60_000);
+});
+
+// ---------------------------------------------------------------------------
+// The seed POLICY: who is allowed to fill an empty store
+// ---------------------------------------------------------------------------
+//
+// `bootstrap` used to fill ANY empty store from db/seed.sql. That is right for
+// the embedded database every test above uses, and wrong for a configured one:
+// a production Neon branch that happened to be empty acquired the eight-project
+// DEMO dataset without anyone asking, and eight projects with plausible euro
+// figures render exactly like a working deployment. The rule is now
+// `shouldAutoSeed` -- embedded yes, configured no.
+//
+// TWO KINDS OF TEST, and both are needed. The rule itself is a pure function and
+// is tested as one, exhaustively, below. But a pure test of a policy proves
+// nothing about whether the code CONSULTS it -- that is the shape of guard that
+// passes before and after its own fix. So the store is driven through both
+// branches for real: the refusal here, and the seed by every `newStore()` above.
+//
+// THE DEFAULT FOR A `databaseUrl` IS NOT TESTED HERE, on purpose. Reaching it
+// needs a real Postgres, and this file has none by design. db/concurrency.test.ts
+// covers it against the CI service container, and its tripwire fails if that is
+// skipped. `autoSeed: false` is how the refusal becomes reachable from a test
+// that runs on a plane: same code path, same error, only the source of the
+// boolean differs.
+describe('the seed policy', () => {
+  it('refuses an empty store it is not allowed to seed, and says how data arrives', async () => {
+    await expect(StateStore.open({ autoSeed: false, log: () => {} })).rejects.toThrow(
+      EmptyStoreError,
+    );
+  });
+
+  it('names npm run push:live, because a refusal nobody can act on is just a wall', async () => {
+    // The refusal's whole second job. `EMPTY_STORE_REMEDY` is also the one piece
+    // of a boot failure src/components/Boot.tsx renders instead of hiding behind
+    // a reference, so this text is what a human actually reads.
+    const error = await StateStore.open({ autoSeed: false, log: () => {} }).then(
+      (store) => store.close().then(() => undefined),
+      (e: unknown) => e,
+    );
+    expect(isEmptyStoreError(error)).toBe(true);
+    expect((error as Error).message).toContain('npm run push:live');
+    expect((error as Error).message).toBe(EMPTY_STORE_REMEDY);
+  });
+
+  it('leaves the database untouched when it refuses', async () => {
+    // NOT the same assertion as "open() threw", and this is the one that matters:
+    // a refusal that had already run half of db/seed.sql would be worse than no
+    // refusal at all. Checked through a store that IS allowed to open the same
+    // directory afterwards, because a refused `open()` hands back nothing to ask.
+    const dataDir = mkdtempSync(path.join(tmpdir(), 'ufrm-pg-refuse-'));
+    try {
+      await expect(StateStore.open({ dataDir, autoSeed: false, log: () => {} })).rejects.toThrow(
+        EmptyStoreError,
+      );
+
+      const reopened = await StateStore.open({ dataDir, autoSeed: false, log: () => {} }).then(
+        () => 'opened',
+        (e: unknown) => e,
+      );
+      // Still empty, so still refused: had the first attempt seeded anything,
+      // `has()` would now be true and this second open would succeed.
+      expect(isEmptyStoreError(reopened)).toBe(true);
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it('opens normally once the store holds a snapshot, even with autoSeed off', async () => {
+    // The counter-test, and the reason the rule is `autoSeed` rather than
+    // `readOnly`: the refusal is about FILLING an empty store, not about opening a
+    // populated one. A production server must start against a database that has
+    // data -- that is the entire point of Phase 4 -- so a rule that refused any
+    // store it may not seed would have shipped a deployment that never boots.
+    const dataDir = mkdtempSync(path.join(tmpdir(), 'ufrm-pg-seeded-'));
+    try {
+      const seeded = await StateStore.open({ dataDir, log: () => {} });
+      expect(await seeded.has()).toBe(true);
+      await seeded.close();
+
+      const strict = await StateStore.open({ dataDir, autoSeed: false, log: () => {} });
+      expect(await strict.has()).toBe(true);
+      expect((await strict.read()).data.projects.length).toBe(seedState().projects.length);
+      await strict.close();
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  describe('shouldAutoSeed, as a rule', () => {
+    // Exhaustive over the option shapes that reach it, because the DEFAULT is
+    // the whole safety property and a default is exactly what nobody writes a
+    // test for.
+    it('says yes to the embedded store, in memory or on disk', () => {
+      expect(shouldAutoSeed({})).toBe(true);
+      expect(shouldAutoSeed({ dataDir: '/tmp/anything' })).toBe(true);
+    });
+
+    it('says NO to any configured database, which is the point', () => {
+      expect(shouldAutoSeed({ databaseUrl: 'postgres://u:p@example.invalid/db' })).toBe(false);
+      // Including one that also names a dataDir. db/pg.ts ignores `dataDir` when
+      // `databaseUrl` is set, so a rule that looked at `dataDir` first would seed
+      // the Postgres it is connected to.
+      expect(
+        shouldAutoSeed({ databaseUrl: 'postgres://u:p@example.invalid/db', dataDir: '/tmp/x' }),
+      ).toBe(false);
+    });
+
+    it('takes an explicit answer over the default, in both directions', () => {
+      // `true` has one caller -- db/concurrency.test.ts, whose subject is the
+      // seed path itself. `false` has one -- this file. Both are arguments in
+      // test files, which is why no env var and no deployment setting can grant
+      // the exemption.
+      expect(
+        shouldAutoSeed({ databaseUrl: 'postgres://u:p@example.invalid/db', autoSeed: true }),
+      ).toBe(true);
+      expect(shouldAutoSeed({ autoSeed: false })).toBe(false);
+    });
+  });
 });
 
 describe('revision checking', () => {
@@ -124,8 +250,10 @@ describe('revision checking', () => {
     // A WEAKER TEST THAN IT LOOKS, and worth being honest about: PGlite has ONE
     // connection, so these two transactions are queued by the driver and never
     // actually overlap inside Postgres. It pins the API contract; it does not
-    // exercise the lock. See lockRevision's header -- proving that needs a real
-    // Postgres, which Phase 4 has.
+    // exercise the lock. db/concurrency.test.ts is the one that does, against a
+    // real Postgres, and it is the only place a broken lock can turn something
+    // red -- note that it has to assert MORE than this test does, because a
+    // refusal alone happens with or without the fix.
     const { data, revision } = await store.read();
     const results = await Promise.allSettled([
       store.write({ ...data, meta: { ...data.meta, updatedAt: 'writer-one' } }, revision),

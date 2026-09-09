@@ -57,12 +57,17 @@ views, plus how two open tabs stay out of each other's way.
 
 Short version: the server serves the database over `/api/state`
 (`app/api/state/route.ts`), so every browser on it shares one store, and writers
-serialise on a transaction-scoped lock rather than overwriting each other. There
-is no build any more that has no server — that was the whole reason for the
-Next.js migration. `localStorage` is a write-only mirror: every autosave writes
-it so a failed server write leaves the work somewhere retrievable, and nothing
-reads it back, because a tab that quietly continues on a private copy of shared
-data is worse than one that refuses to open. `/data/` is gitignored — it holds
+serialise on a transaction-scoped **advisory** lock rather than overwriting each
+other — not on the `meta` row itself, which the write path deletes and
+re-inserts. `lockRevision` in `db/snapshot.ts` explains why that distinction is
+the difference between a 409 and a silently lost save. The wait for that lock is
+bounded, so one stalled writer costs one request a retryable 503 instead of
+queueing everybody behind it. There is no build any more that has no server —
+that was the whole reason for the Next.js migration. `localStorage` is a
+write-only mirror: every autosave writes it so a failed server write leaves the
+work somewhere retrievable, and nothing reads it back, because a tab that quietly
+continues on a private copy of shared data is worse than one that refuses to
+open. `/data/` is gitignored — it holds
 real client projects and real people's names, including the pre-Postgres
 `data/cockpit.db` that `npm run push:live` exists to move.
 
@@ -75,11 +80,19 @@ this app that renders the seed and then replaces it.
 
 Three outcomes, and the third is the one that matters:
 
-| The store        | What you see                                                         |
-| ---------------- | -------------------------------------------------------------------- |
-| holds a snapshot | the app, already populated                                           |
-| is empty         | the app on its bundled seed; the first autosave creates the snapshot |
-| cannot be read   | a blocking error, and no app at all                                  |
+| The store                     | What you see                                                         |
+| ----------------------------- | -------------------------------------------------------------------- |
+| holds a snapshot              | the app, already populated                                           |
+| is empty (embedded PGlite)    | the app on its bundled seed; the first autosave creates the snapshot |
+| is empty (a set DATABASE_URL) | a blocking error naming `npm run push:live`, and no app at all       |
+| cannot be read                | a blocking error, and no app at all                                  |
+
+The fourth row is the same argument as the third, one step earlier. A configured
+database that happens to be empty used to fill itself with the eight-project
+**demo** dataset, and eight projects with plausible euro figures look exactly
+like a working deployment — so the deployment that had loaded no data was the one
+that looked fine. `data/README.md` has the rule and why it keys on
+`DATABASE_URL` rather than on `VERCEL_ENV`.
 
 The version before this awaited a `GET /api/state` with a four-second timeout
 before it called `render()` — no spinner, no skeleton, so a slow store was a
@@ -143,6 +156,29 @@ diff. `check:fidelity` is the storage counterpart — the oracle proves the engi
 unchanged, this proves the live rows round-trip, floats bit for bit. Both are
 deliberately outside `npm test` and CI, because the files they read do not exist
 in a fresh checkout.
+
+One file needs more than PGlite can give it. `db/concurrency.test.ts` proves that
+two writers serialise, and PGlite has a single connection — it cannot hold two
+transactions at once, so it cannot produce the race at all. Those tests **skip**
+unless `TEST_DATABASE_URL` points at a real Postgres, and say so loudly rather
+than passing:
+
+```bash
+# CI does this with a postgres:17 service container. Locally, a DISPOSABLE one:
+TEST_DATABASE_URL=postgres://user:pass@host:5432/db npm test
+```
+
+**That database gets rewritten from the top, repeatedly** — the tests manufacture
+write conflicts, so destroying the contents is the point. Like the e2e suite, it
+refuses to start unless the store holds the committed seed's project ids, so a
+real URL pasted in by mistake fails on the first read rather than the first
+write. Never point it at the live store; `npm run push:live` is the only thing
+that should ever see that URL.
+
+Add `TEST_DATABASE_WS_PROXY=host:port/v1` when that Postgres is **not** Neon:
+`@neondatabase/serverless` speaks only WebSocket, so a plain server needs a
+[wsproxy](https://github.com/neondatabase/wsproxy) in front of it. Set
+`TEST_CONCURRENCY_ROUNDS` higher to soak the race.
 
 `test:e2e` starts its own dev server on its own port with `DATABASE_URL` and
 `COCKPIT_PGDATA` blanked, so its store is an in-memory database seeded from

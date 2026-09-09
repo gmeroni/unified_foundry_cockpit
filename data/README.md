@@ -20,6 +20,22 @@ One rule: **`DATABASE_URL` if it is set, otherwise an embedded PGlite database.*
 | unset          | unset            | PGlite **in memory**. Fresh from `db/seed.sql` on every server start. |
 | unset          | a directory      | PGlite persisted there, so your edits survive a restart.              |
 
+**The same variable decides whether an empty store may be seeded, and the answer
+for a configured one is no.** `db/seed.sql` is the eight-project _demo_ dataset;
+it is loaded automatically into an embedded PGlite store and never into a
+Postgres you pointed at. An empty `DATABASE_URL` store is an error — the server
+does not start, and the page says to run `npm run push:live`.
+
+That is not a tidier rule than "seed unless this is production", it is a safer
+one. `VERCEL_ENV` is opt-in per project, so an unticked checkbox (or any run
+that is not a Vercel deployment: a script, a CI job, a local server with real
+credentials exported) makes a `VERCEL_ENV !== 'production'` test _true_ and
+seeds the real database. And the case that rule exists to allow turns out to be
+empty: a Neon preview branch is copy-on-write from its parent, so it arrives
+holding the parent's data and is never empty in the first place. The only empty
+preview branch is one whose parent is empty. `shouldAutoSeed` in
+[`db/store.ts`](../db/store.ts) carries the full argument.
+
 [PGlite](https://pglite.dev) is Postgres compiled to WebAssembly and running
 inside the Node process: the same SQL, the same constraints, the same
 `double precision` arithmetic, with no service to install, no account and no
@@ -37,8 +53,31 @@ COCKPIT_PGDATA=data/pgdata npm run dev
 npm run push:live -- --to pglite:data/pgdata --confirm   # nothing leaves the machine
 ```
 
-PGlite takes an exclusive lock on its directory, so only one server at a time can
-use a given `COCKPIT_PGDATA`.
+### Two servers, one directory
+
+This document used to say "PGlite takes an exclusive lock on its directory, so
+only one server at a time can use a given `COCKPIT_PGDATA`." **That is not true**
+— measured on PGlite 0.5.8, and the real behaviour is worse than a refusal:
+
+- **two opens in one process** both succeed and produce **two independent
+  databases**. Each seeds itself, neither sees the other's writes, and whichever
+  flushes last wins the directory — a committed write through the first store was
+  gone after a reopen, with no error anywhere;
+- **two opens in two processes** race the same files and one of them dies inside
+  the migration with `unexpected data beyond EOF in block N of relation ...`.
+  Corruption, not a lock.
+
+So the rule stands as advice and not as a guarantee: **run one server per
+`COCKPIT_PGDATA`.** Nothing enforces it yet, and nothing detects it. It has not
+bitten in practice because the paths that matter avoid it by other means —
+`server/state.ts` pins one store per process to `globalThis`, and
+`playwright.config.ts` blanks `COCKPIT_PGDATA` so the e2e server is in memory.
+
+It also settles what the advisory lock in `StateStore.bootstrap` protects:
+nothing, on this path. Two PGlite openers are never the same database, so they
+cannot collide on `meta`'s primary key. The lock is load-bearing only for a
+caller allowed to seed a real Postgres — today `db/concurrency.test.ts`, which is
+also the only place it can be proven.
 
 ## The chain, one link at a time
 
@@ -62,12 +101,32 @@ GET  /api/state   200 + AppState JSON, X-State-Revision: <n>
 HEAD /api/state   200 (204 when empty) + X-State-Revision, no body
 PUT  /api/state   200 { ok, revision }        the body is a bare AppState
                   409 { revision, expected }  If-Match was stale
+                  503 { error } + Retry-After the write lock was held; nothing was written
                   400                         invalid JSON, or the schema refused it
 ```
 
 The body is the same plain `AppState` the JSON file used to hold, which is why
 the engine and every view were untouched by both storage changes. The revision
 travels in headers.
+
+**409 and 503 are not interchangeable**, and the difference is a lost edit rather
+than a tidier status code. Both mean "your write did not land"; they tell the
+client opposite things about its own data. A 409 means someone else committed
+newer work, so `saveToServer` adopts the server's snapshot and this tab's copy
+goes. A 503 means **nobody committed anything** — the write never got the lock —
+so the only copy of that edit is the one in this tab, and adopting would delete
+it. 503 therefore carries no `X-State-Revision`: there is nothing newer to adopt.
+`db/api.ts` and `db/locks.ts` carry the reasoning; `db/concurrency.test.ts` and
+`src/state/persistence.test.ts` hold the proofs on each side.
+
+Both refusals are matched **by `name`, not `instanceof`** — `isStaleRevisionError`
+in [`db/store.ts`](../db/store.ts) and `isLockUnavailableError` in
+[`db/locks.ts`](../db/locks.ts). Next compiles server code into two module
+graphs, one for Server Components and one for Route Handlers, and both reach
+`db/`; the store instance is shared but the error classes are not, so an
+`instanceof` here silently answers 400 to a refusal raised through the other
+graph. That cost an afternoon once for the 409 and was fixed for the 503 before
+it could cost a second one.
 
 Unchanged by the move from a Vite plugin to an App Router route handler —
 `db/api.ts` answers a `Request` with a `Response`, both of which are Node
@@ -102,6 +161,12 @@ erased the other. Now:
   write path deletes and re-inserts that row; `lockRevision` in
   [`db/snapshot.ts`](../db/snapshot.ts) explains what goes wrong if you lock a
   row your own transaction is about to delete;
+- that queue is **bounded**. A writer waits a few seconds for the lock and then
+  gives up with a 503 rather than queueing forever, because one stalled writer
+  used to park every writer behind it — each holding a pooled connection — until
+  the pool ran out and the route stopped answering at all.
+  [`db/locks.ts`](../db/locks.ts) owns the bound, and says plainly what it does
+  not fix: a stalled lock _holder_ still holds, and reads still take no bound;
 - tabs announce their commits on a `BroadcastChannel`, so the other tab adopts the
   new snapshot within milliseconds and its next edit builds on top of it;
 - a tab also revalidates when it regains focus, which covers a second _browser_
@@ -116,16 +181,44 @@ network hop. Both directions are shaped for that:
 
 - **read** — the 14 `SELECT`s that make a snapshot go out as one batch: **1 round
   trip**;
-- **write** — `BEGIN`, the two revision locks, one batch of 14 `DELETE`s, one
-  `INSERT` per non-empty table (`unnest` of column arrays, so 812 rows are 14
-  statements rather than 812), `COMMIT`: **19 round trips at the outside**,
-  measured against the live snapshot rather than counted by eye.
+- **write** — `BEGIN`, the three revision-lock statements (the `lock_timeout` the
+  bound needs, the advisory lock, the `FOR UPDATE` read), one batch of 14
+  `DELETE`s, one `INSERT` per non-empty table (`unnest` of column arrays, so 812
+  rows are 14 statements rather than 812), `COMMIT`: **20 round trips at the
+  outside**, measured against the live snapshot rather than counted by eye. The
+  extra hop over the old 19 is the `lock_timeout`, and it is a separate statement
+  on purpose — Postgres does not promise left-to-right evaluation of a select
+  list, so folding it in with the lock would leave it a coin flip whether the
+  bound applied at all.
 
 ## Startup
 
-On the first run against an empty database, [`db/store.ts`](../db/store.ts)
+On the first run against an empty **embedded** database, [`db/store.ts`](../db/store.ts)
 loads `db/seed.sql`. If that file is missing the store stays empty, `GET` answers
 204, and the browser seeds it on the first write.
+
+An empty **configured** database is not seeded, it is refused — see "Which
+Postgres" above. That refusal happens before `db/seed.sql` is even read, so the
+outcome does not depend on whether the seed file made it into the deployment
+bundle, and it is raised by `open()`, so the process does not come up holding a
+store it should not serve. `app/boot-gate.tsx` renders it as the boot error with
+the one command that fixes it.
+
+That load takes the **same lock writers use**, and re-reads "is it seeded?"
+_inside_ the lock. On a serverless deployment "one process starts up" is really
+"several invocations start up at once": two of them against a database nobody has
+seeded both saw an empty store, both ran `db/seed.sql`, and the loser died on
+`meta`'s primary key — which means the server did not start. Migrations were
+already hardened this way; the seed was not. Same key as writers rather than one
+of its own, because seeding inserts the `meta` row a write also replaces.
+
+**That lock is now unreachable on the path that remains**, and it is worth
+knowing rather than assuming otherwise: the only openers that still seed are
+PGlite ones, and two PGlite openers are never one database ("Two servers, one
+directory"). It stays because it is what makes the seed correct for a caller that
+_is_ allowed to fill a real Postgres — `db/concurrency.test.ts` passes
+`autoSeed: true` for exactly that, and is the only place the race can be
+reproduced at all.
 
 There is no filesystem bootstrap any more. `data/cockpit-state.json` (the
 pre-SQLite JSON store) is no longer imported: that import existed to carry one

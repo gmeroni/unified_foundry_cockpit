@@ -31,6 +31,7 @@
 // next move -- foreign keys survive it, because their triggers fire at the end
 // of the enclosing statement, by which time every CTE has inserted.
 
+import { withAdvisoryLock, WRITE_LOCK, WRITE_LOCK_TIMEOUT_MS } from './locks.ts';
 import type { PgConnection, Queryable } from './pg.ts';
 import type {
   DbAllocation,
@@ -110,12 +111,6 @@ export async function readRevision(db: Queryable): Promise<number> {
 }
 
 /**
- * The advisory-lock key every writer serialises on. An arbitrary constant; its
- * only requirement is that both writers pick the same one.
- */
-const WRITE_LOCK = 8_723_641;
-
-/**
  * The same read, under the lock that makes the optimistic-concurrency check
  * airtight rather than merely likely. Only legal inside a transaction.
  *
@@ -141,15 +136,36 @@ const WRITE_LOCK = 8_723_641;
  * takes the advisory lock first, and it is the guard rail for the day one does
  * not -- a granular write path, say, that updates `meta` without replacing it.
  *
- * NOT VERIFIABLE HERE: PGlite cannot open two connections, so no test in this
- * repo can produce the race. Phase 4 has to prove it against a real Postgres.
+ * THE WAIT IS BOUNDED. `pg_advisory_xact_lock` on its own waits forever, so one
+ * writer stalled mid-transaction queued every other writer behind it until the
+ * connection pool ran out and the route stopped answering at all. It now gives
+ * up after WRITE_LOCK_TIMEOUT_MS and throws LockUnavailableError, which db/api.ts
+ * answers 503 + `Retry-After` -- a retryable failure for ONE request instead of a
+ * hang for all of them. db/locks.ts carries the argument for that bound and for
+ * `lock_timeout` over a `pg_try_advisory_xact_lock` retry loop.
+ *
+ * The `FOR UPDATE` read runs under the same bound, and reports the same error if
+ * it is the thing that stalls. Both mean "nothing was written, come back", which
+ * is the only distinction the caller acts on.
+ *
+ * PROVEN, NOT ARGUED: db/concurrency.test.ts runs this race against a real
+ * Postgres (a service container in CI), forcing both writers to be parked inside
+ * the server at once and checking the lock table to confirm it. Those tests fail
+ * against the `FOR UPDATE`-only version -- the forced-write case writes revision
+ * 1 over revision N+1, and the conditional case reports 0 as the store's
+ * revision. The same file parks a writer behind a lock nobody will release and
+ * asserts it comes back bounded and named, which is what proves `lock_timeout`
+ * reaches an ADVISORY lock rather than only the tables and rows the manual names.
+ * PGlite still cannot reproduce any of it: one connection, so no two
+ * transactions, which is why every other test in db/ passed either way.
  */
-export async function lockRevision(tx: PgConnection): Promise<number> {
-  await tx.query('SELECT pg_advisory_xact_lock($1)', [WRITE_LOCK]);
-  const rows = await tx.query<{ revision: number }>(
-    'SELECT revision FROM meta WHERE id = 1 FOR UPDATE',
-  );
-  return rows[0]?.revision ?? 0;
+export function lockRevision(tx: PgConnection): Promise<number> {
+  return withAdvisoryLock(tx, WRITE_LOCK, WRITE_LOCK_TIMEOUT_MS, async () => {
+    const rows = await tx.query<{ revision: number }>(
+      'SELECT revision FROM meta WHERE id = 1 FOR UPDATE',
+    );
+    return rows[0]?.revision ?? 0;
+  });
 }
 
 /**

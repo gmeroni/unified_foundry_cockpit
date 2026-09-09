@@ -10,6 +10,14 @@
 // and was invisible to everyone else. On a shared deployment holding real client
 // data that is the worst possible failure mode, because nothing about it looks
 // like a failure. So: no store, no app.
+//
+// AN EMPTY CONFIGURED DATABASE LANDS IN THAT SAME BRANCH, which is the second
+// version of the same argument. A deployment whose Neon branch holds nothing
+// used to render the eight-project DEMO dataset -- also plausible-looking, also
+// nothing like a failure, and this time on a URL other people can see. It now
+// refuses too, and `remedy` is what makes the refusal actionable rather than
+// merely honest: `npm run push:live` is how the data arrives. server/state.ts
+// decides which failures get one.
 
 import type { ReactNode } from 'react';
 import { readBootSnapshot } from '../server/state.ts';
@@ -18,6 +26,7 @@ import { AppProviders } from './providers';
 
 export async function BootGate({ children }: { children: ReactNode }) {
   const boot = await readBootSnapshot();
-  if (boot.status === 'error') return <BootFailed reference={boot.reference} />;
+  if (boot.status === 'error')
+    return <BootFailed reference={boot.reference} remedy={boot.remedy} />;
   return <AppProviders boot={boot}>{children}</AppProviders>;
 }
