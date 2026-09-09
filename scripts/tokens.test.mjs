@@ -1,0 +1,129 @@
+// The dark palette is written twice in tokens.css. This is the test that keeps
+// the two copies honest.
+//
+// WHY THERE ARE TWO. `[data-theme='dark']` covers the explicit opt-in;
+// `@media (prefers-color-scheme: dark) { :root:not([data-theme='light']):not([data-theme='dark']) }`
+// covers system dark when nothing set an explicit theme. They are mutually
+// exclusive by construction, and they cannot be merged into one selector list --
+// hoisting the second selector out of its media query would make it match every
+// un-themed page, and dark would become the default. app/theme-script.tsx sets an
+// explicit theme pre-paint, which makes the media block LOOK dead; it is the
+// fallback for JS-off and for an inline script refused by a CSP with no nonce.
+//
+// WHY IT NEEDS A TEST. The duplication had already drifted. `--c-pipeline` and
+// `--c-pipeline-weak` were added to the explicit block in edcde1c and missed in
+// the media block, so an un-themed page under system dark inherited the LIGHT
+// pipeline colours -- a #d6f3f9 chip background, near white, on a #0f1016
+// surface. Verified in a browser: removing `data-theme` under emulated system
+// dark resolved --c-pipeline to #0e7490 instead of #38bdf8.
+//
+// This is deliberately a source test, not a built-stylesheet test.
+// scripts/css-parity.mjs is the built-stylesheet tool and it says outright that
+// it never compares rules across two different at-rule contexts that can both be
+// true at once -- which is exactly what these two blocks are. So the harness
+// reports this file as clean whether or not it is, and the check has to happen
+// here, on the text.
+//
+// It lives in scripts/ rather than beside tokens.css because `src/**` is
+// typechecked with no Node types, and this reads a file. Same reason
+// css-parity.test.mjs is here.
+
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+
+// Comments are stripped BEFORE anything is searched for, and this is not
+// housekeeping -- it is the bug this test shipped with for one commit. The header
+// of tokens.css names both dark selectors in prose to explain why there are two
+// of them, so a plain indexOf found `[data-theme='dark']` (four occurrences) and
+// `:root:not(...)` inside that comment, walked to the next `{`, and read the
+// WRONG block. Both selectors resolved to the same rule, every comparison passed
+// trivially, and re-introducing the real --c-pipeline drift did not fail the
+// suite. A guard that cannot fail is `exit 0` with extra steps.
+const CSS = readFileSync(join(ROOT, 'src/styles/tokens.css'), 'utf8').replace(
+  /\/\*[\s\S]*?\*\//g,
+  '',
+);
+
+const EXPLICIT_DARK = "[data-theme='dark']";
+const SYSTEM_DARK = ":root:not([data-theme='light']):not([data-theme='dark'])";
+
+/**
+ * The custom properties declared in the block opened by `selector`, in source
+ * order. Brace-counted from the selector to its matching `}`, so a nested at-rule
+ * or a comment containing a brace cannot end the block early.
+ */
+function customProps(selector) {
+  // Anchored: the selector must START a line and be followed only by whitespace
+  // and `{`. Without the anchor, `[data-theme='dark']` also matches inside
+  // `:not([data-theme='dark'])` in the system-dark selector, and the two blocks
+  // become each other.
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rule = new RegExp(`^[ \\t]*${escaped}[ \\t]*\\{`, 'm');
+  const found = rule.exec(CSS);
+  if (!found) throw new Error(`selector does not open a rule in tokens.css: ${selector}`);
+
+  const open = CSS.indexOf('{', found.index);
+  if (open === -1) throw new Error(`no block opens after: ${selector}`);
+
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < CSS.length; i++) {
+    if (CSS[i] === '{') depth++;
+    else if (CSS[i] === '}' && --depth === 0) {
+      close = i;
+      break;
+    }
+  }
+  if (close === -1) throw new Error(`unbalanced braces after: ${selector}`);
+
+  const props = new Map();
+  for (const line of CSS.slice(open + 1, close).split('\n')) {
+    const m = line.match(/^\s*(--[\w-]+)\s*:\s*([^;]+);/);
+    if (m) props.set(m[1], m[2].trim());
+  }
+  return props;
+}
+
+describe('tokens.css: the two dark blocks', () => {
+  const explicit = customProps(EXPLICIT_DARK);
+  const system = customProps(SYSTEM_DARK);
+  const light = customProps(':root');
+
+  it('both blocks were actually found and are not empty', () => {
+    // Guards the test itself: a refactor that renames a selector would otherwise
+    // make every assertion below vacuously true.
+    expect(explicit.size).toBeGreaterThan(20);
+    expect(system.size).toBeGreaterThan(20);
+  });
+
+  it('declares exactly the same properties in both', () => {
+    const onlyExplicit = [...explicit.keys()].filter((k) => !system.has(k));
+    const onlySystem = [...system.keys()].filter((k) => !explicit.has(k));
+
+    // Named in the message because the failure is always "you edited one block":
+    // the reader needs to know WHICH token and WHICH block, not just a count.
+    expect(
+      { missingFromSystemDark: onlyExplicit, missingFromExplicitDark: onlySystem },
+      'a dark token was added to one block and not the other',
+    ).toEqual({ missingFromSystemDark: [], missingFromExplicitDark: [] });
+  });
+
+  it('gives every shared property the same value in both', () => {
+    const differing = [...explicit.keys()]
+      .filter((k) => system.has(k) && system.get(k) !== explicit.get(k))
+      .map((k) => `${k}: ${explicit.get(k)} (explicit) vs ${system.get(k)} (system)`);
+
+    expect(differing, 'the two dark blocks disagree on a value').toEqual([]);
+  });
+
+  it('declares no dark token that light has no default for', () => {
+    // A dark-only token falls back to nothing in light mode, which renders as an
+    // invalid value rather than a wrong colour -- harder to spot, so pin it.
+    const orphans = [...explicit.keys()].filter((k) => !light.has(k));
+    expect(orphans, 'dark declares a token :root never defines').toEqual([]);
+  });
+});

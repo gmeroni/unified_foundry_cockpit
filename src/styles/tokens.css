@@ -5,6 +5,28 @@
  * [data-theme="dark"], and system dark is honored via
  * prefers-color-scheme when no explicit data-theme is set on <html>.
  *
+ * THE DARK PALETTE IS WRITTEN TWICE, ON PURPOSE, AND A TEST ENFORCES IT.
+ * The two dark selectors are mutually exclusive by construction -- the media
+ * block excludes [data-theme='dark'] -- so they never compete and their
+ * specificity never arbitrates ((0,1,0) against (0,3,0), if you were wondering).
+ * They cannot be merged into one selector list either: hoisting
+ * `:root:not([data-theme='light']):not([data-theme='dark'])` out of the media
+ * query would make it match every un-themed page and dark would become the
+ * default.
+ *
+ * app/theme-script.tsx sets an explicit data-theme before first paint, so the
+ * media block looks like dead code. It is not. It is the fallback for every case
+ * where that script does not run: JavaScript off, or an inline script refused by
+ * a Content-Security-Policy that forgot to nonce it. Delete it and system-dark
+ * users land on the light palette with nothing behind them.
+ *
+ * The cost of that safety is drift, and the drift was real: --c-pipeline and
+ * --c-pipeline-weak were added to the explicit block in edcde1c and missed here,
+ * so an un-themed dark page rendered a near-white pipeline chip on a #0f1016
+ * surface. scripts/tokens.test.mjs now fails if the blocks ever declare different
+ * property sets. Add a dark token to one block and the suite tells you about the
+ * other -- do not rely on noticing.
+ *
  * RULE OF THE DECK: frost on the chrome, crisp on the data. These tokens
  * feed BOTH the glass shell (sidebar/topbar/KPI tiles/cards/modals) AND the
  * opaque data grids/heatmap. --c-deficit/--c-surplus/--c-neutral/--c-warn
@@ -191,6 +213,9 @@
     --c-neutral-weak: #262838;
     --c-warn: #e0a542;
     --c-warn-weak: #3a2e14;
+
+    --c-pipeline: #38bdf8;
+    --c-pipeline-weak: #0b3a47;
 
     --c-baseline: #7b8ae8;
     --c-flex: #9a9cb2;

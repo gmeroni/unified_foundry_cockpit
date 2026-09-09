@@ -60,14 +60,14 @@ export function DataToolbar() {
         of both, and the reader is a delivery lead, not the person who chose the
         vendor.
 
-        `--file` is a vestigial name — the base class is amber for the arm that no
-        longer exists and this modifier turns it green. Both classes stay so the
-        dot renders exactly as it does today: this phase has to prove the
-        stylesheet came through unchanged, and that proof is worth more than the
-        name. Fold it into the next stylesheet change.
+        The dot used to carry a `--file` modifier that turned the amber base
+        green, amber being the colour of that second arm. Phase 2 kept both on
+        purpose — it had a stylesheet-parity proof to defend and a class name is
+        worth less than that — and asked the next CSS change to fold them. This is
+        that change: the base rule is green and the modifier is gone.
       */}
       <p className="data-panel__hint data-storage">
-        <span className="data-storage__dot data-storage__dot--file" aria-hidden="true" />
+        <span className="data-storage__dot" aria-hidden="true" />
         <strong>Saved to the shared project store</strong> — not to this browser. Every window sees
         the same numbers, two people editing at once cannot overwrite each other, and clearing
         browser data loses nothing.

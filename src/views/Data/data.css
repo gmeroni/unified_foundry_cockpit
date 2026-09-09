@@ -48,7 +48,7 @@
   max-width: 62ch;
 }
 
-/* Storage-mode line: dot reads green when file-backed, amber when browser-only. */
+/* Storage-mode line. One state now: there is only ever the database. */
 .data-storage {
   display: flex;
   align-items: baseline;
@@ -68,12 +68,12 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--c-warn);
-  transform: translateY(-1px);
-}
-
-.data-storage__dot--file {
+  /* One state, so one colour. The amber this defaulted to belonged to the
+     localStorage-only arm that can no longer render; the --file modifier that
+     overrode it went with the name. Phase 2 left both in place on purpose, to
+     keep its stylesheet proof exact, and asked the next CSS change to fold them. */
   background: var(--c-surplus);
+  transform: translateY(-1px);
 }
 
 /* ---- Row list (skills, SOWs, business days) ---- */
