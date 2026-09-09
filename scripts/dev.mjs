@@ -20,6 +20,21 @@
 //    three-minute silent hang; the e2e port is also deliberately one nothing else
 //    uses (see playwright.config.ts).
 //
+// NOT A THIRD JOB: `COCKPIT_PGDATA` already in use. It is the same shape of
+// problem — one resource, one server, and a second one that must not start — and
+// it is deliberately not checked here. The port needs this file because a taken
+// port makes `next dev` SUCCEED AT THE WRONG THING: it walks to the next free
+// one and says so in a line nobody reads, so there is no error to surface and
+// this has to manufacture one. A taken store directory already fails, by name,
+// from db/pg.ts, which is the only place that can take the lock and therefore
+// the only place that can report it honestly. A probe here would be a second
+// implementation of a mutual-exclusion rule that has to agree with the first,
+// and would still be a check rather than a claim — the lock is taken later, in
+// the server, by a different process. It surfaces one request later than this
+// would say it, in the same place every other store-open failure already does
+// (empty store, wrong `extra_float_digits`, wrong isolation level). See
+// data/README.md, "Two servers, one directory".
+//
 // Everything after `--` is passed through: `npm run dev -- -H 127.0.0.1`.
 
 import { spawn } from 'node:child_process';

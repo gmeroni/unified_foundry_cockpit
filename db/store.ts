@@ -75,7 +75,11 @@ export interface StoreOptions {
    * PGlite database, which is what `npm test`, CI and offline dev use.
    */
   databaseUrl?: string;
-  /** PGlite storage directory. Absent => in memory. Ignored when `databaseUrl` is set. */
+  /**
+   * PGlite storage directory. Absent => in memory. Ignored when `databaseUrl` is
+   * set. EXCLUSIVE while open -- a second `open()` on the same directory rejects
+   * with db/pg.ts's DataDirLockedError instead of quietly forking the database.
+   */
   dataDir?: string;
   /** Where to report what bootstrap did. Defaults to console.log. */
   log?: (message: string) => void;
@@ -270,10 +274,14 @@ export class StateStore {
    * better than leaving the next reader to assume it is load-bearing. The race it
    * exists for is two openers of ONE database both seeing `has() === false`.
    * After this rule, the only openers that seed are PGlite ones, and two PGlite
-   * openers are never one database: in-memory stores are per module instance, and
-   * two opens of a single `dataDir` produce two independent databases that
-   * silently diverge (measured, on PGlite 0.5.8; data/README.md's "Two servers,
-   * one directory" records it). So the lock cannot fire.
+   * openers are never one database -- for two different reasons now, and the
+   * second one is the stronger. In-memory stores are per module instance, so
+   * there is nothing to share. And a `dataDir` is EXCLUSIVE: db/pg.ts takes a
+   * lockfile before PGlite opens the directory, so the second opener is refused
+   * with DataDirLockedError and never reaches this method at all. Until this
+   * branch it was refused by nothing -- two opens produced two independent
+   * databases that silently diverged, which is what data/README.md's "Two
+   * servers, one directory" measured. Either way the lock cannot fire here.
    *
    * It stays for two reasons, neither of them sentiment. It is the only thing
    * making the primitive correct for a caller that IS allowed to seed a real

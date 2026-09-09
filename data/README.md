@@ -18,7 +18,7 @@ One rule: **`DATABASE_URL` if it is set, otherwise an embedded PGlite database.*
 | -------------- | ---------------- | --------------------------------------------------------------------- |
 | set            | ignored          | Neon (or any Postgres). The deployed configuration.                   |
 | unset          | unset            | PGlite **in memory**. Fresh from `db/seed.sql` on every server start. |
-| unset          | a directory      | PGlite persisted there, so your edits survive a restart.              |
+| unset          | a directory      | PGlite persisted there — one server at a time, enforced.              |
 
 **The same variable decides whether an empty store may be seeded, and the answer
 for a configured one is no.** `db/seed.sql` is the eight-project _demo_ dataset;
@@ -53,31 +53,90 @@ COCKPIT_PGDATA=data/pgdata npm run dev
 npm run push:live -- --to pglite:data/pgdata --confirm   # nothing leaves the machine
 ```
 
+Those two are one directory, so **stop the dev server before you push into it** —
+the push is refused while the server holds it, by name and by pid. "Two servers,
+one directory" below is why that refusal exists and what it cost to find out.
+
 ### Two servers, one directory
 
-This document used to say "PGlite takes an exclusive lock on its directory, so
-only one server at a time can use a given `COCKPIT_PGDATA`." **That is not true**
-— measured on PGlite 0.5.8, and the real behaviour is worse than a refusal:
+**One opener per `COCKPIT_PGDATA`, and this is now enforced rather than
+requested.** A second one gets `DataDirLockedError` and the server does not
+start.
 
-- **two opens in one process** both succeed and produce **two independent
-  databases**. Each seeds itself, neither sees the other's writes, and whichever
-  flushes last wins the directory — a committed write through the first store was
-  gone after a reopen, with no error anywhere;
-- **two opens in two processes** race the same files and one of them dies inside
-  the migration with `unexpected data beyond EOF in block N of relation ...`.
+This document used to say "PGlite takes an exclusive lock on its directory, so
+only one server at a time can use a given `COCKPIT_PGDATA`." **PGlite does not** —
+measured on 0.5.8 — and the real behaviour was worse than a refusal:
+
+- **two opens in one process** both succeeded and produced **two independent
+  databases**. Each seeded itself, neither saw the other's writes, and a
+  committed write through the first was gone after a reopen — on the run that
+  started this, the reopen did not even get that far: PGlite aborted the WASM
+  runtime. No error anywhere before that;
+- **two opens in two processes** raced the same files and one died inside the
+  migration with `unexpected data beyond EOF in block N of relation ...`.
   Corruption, not a lock.
 
-So the rule stands as advice and not as a guarantee: **run one server per
-`COCKPIT_PGDATA`.** Nothing enforces it yet, and nothing detects it. It has not
-bitten in practice because the paths that matter avoid it by other means —
-`server/state.ts` pins one store per process to `globalThis`, and
-`playwright.config.ts` blanks `COCKPIT_PGDATA` so the e2e server is in memory.
+The first is the one that mattered. A write that returned a new revision and
+then was not there is the failure this whole migration exists to remove, and it
+is the same rule "Where the snapshot comes from at boot" states below: an editor
+that silently forks is more dangerous than one that refuses to open.
+
+So [`db/pg.ts`](../db/pg.ts) takes the lock PGlite does not: a `.ufrm-lock` file
+inside the directory, created with `fs.openSync(…, 'wx')` — an atomic
+create-or-fail — before PGlite touches anything, and removed by `close()`. It
+holds the pid, the hostname and a timestamp. Taken in the **driver**, not in the
+store, because `npm run push:live -- --to pglite:<dir>` reaches a directory
+straight through `openDb`: a check one layer up would have left the one command
+that writes the real dataset able to write it into a directory a dev server was
+serving from.
+
+**A lock whose owner is gone is taken over, with a line saying so.** It has to
+be: `exit` handlers do not run when a process is stopped by a signal, and
+nothing on the server path closes the store, so Ctrl-C on a `COCKPIT_PGDATA` dev
+server always leaves the file behind. A guard that refused every second
+`npm run dev` would be deleted within a week — and its remedy trains the one
+habit it cannot survive, which is typing `rm` at a lockfile.
+
+Taken over only on evidence of death, then: `process.kill(pid, 0)` answering
+`ESRCH`, where **every other answer means alive** so that an outcome nobody
+anticipated refuses instead of reclaiming. And only when the recorded hostname
+_and_ platform match this process, because a pid is evidence only in the
+namespace that issued it — pid 4242 on the machine holding a lock over a network
+share, a synced folder or a bind mount has nothing to do with pid 4242 here, and
+`data/pgdata` sits inside a synced tree on at least one machine. An unreadable or
+half-written lockfile is refused on the same principle: nothing can be proven, so
+nothing is assumed.
+
+**That narrows the dangerous misread; it does not close it.** Two fields are a
+heuristic for a pid namespace, not an identity — WSL2 defaults its hostname to
+the Windows machine name (which is why `platform` is recorded at all), and two
+containers from one image with a fixed `--hostname` on a shared volume agree on
+both. So: **`COCKPIT_PGDATA` belongs on the machine running the server.** That
+was already what the table above meant; it is now also the boundary of what the
+lock can check.
+
+What is still open, because a lock that oversells itself is worse than none: two
+processes starting in the same instant against a directory whose owner **just
+died** can both decide the lock is stale and both take it. Reclaiming is a
+read-then-unlink-then-create and `node:fs` has no atomic "replace only if still
+stale"; closing that needs a second lock, whose own staleness needs a third.
+`db/pg.ts` argues it and `db/pg.test.ts` records why that race is not in the
+suite — a test whose subject is an admitted window is a test written to be
+flaky. Every other shape is asserted there.
+
+**`npm run dev` does not pre-check this**, unlike the port it probes in
+`scripts/dev.mjs`. A taken port makes `next dev` succeed at the wrong thing
+silently — it walks to another port and Playwright then waits three minutes on
+an address nothing answers — so that check has to manufacture an error that does
+not otherwise exist. This one already exists, named, from the only place that
+can take the lock correctly. A second copy in the launcher would be a second
+implementation of a mutual-exclusion rule that has to agree with the first.
 
 It also settles what the advisory lock in `StateStore.bootstrap` protects:
-nothing, on this path. Two PGlite openers are never the same database, so they
-cannot collide on `meta`'s primary key. The lock is load-bearing only for a
-caller allowed to seed a real Postgres — today `db/concurrency.test.ts`, which is
-also the only place it can be proven.
+nothing, on this path. Two PGlite openers were never the same database, and now
+the second one never gets as far as bootstrap. The lock is load-bearing only for
+a caller allowed to seed a real Postgres — today `db/concurrency.test.ts`, which
+is also the only place it can be proven.
 
 ## The chain, one link at a time
 

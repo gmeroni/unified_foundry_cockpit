@@ -17,13 +17,29 @@
 // the point -- Phase 4 exercises the Neon path by setting DATABASE_URL, with no
 // code change to reach it.
 //
+// A PGLITE DIRECTORY IS EXCLUSIVE, and this file is what makes that true.
+// PGlite does not lock its own storage directory: two openers of one
+// `COCKPIT_PGDATA` became two independent databases that lost each other's
+// writes, in the same process, with nothing logged. "One opener per PGlite
+// directory" below owns the measurement, the lockfile and the argument for
+// reclaiming a dead owner rather than refusing one.
+//
 // WHY NOT node:sqlite ANY MORE. Slice 2 chose it for three properties of one
 // laptop: no native build, no node-gyp, no Python. None of them apply on Vercel,
 // whose filesystem is ephemeral and per-invocation, and the app is becoming
 // multi-user -- which SQLite serves with a single writer behind a busy-timeout
 // and Postgres serves with real locking. See data/README.md.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeSync,
+} from 'node:fs';
+import { hostname } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -83,6 +99,10 @@ export interface OpenOptions {
   /**
    * PGlite storage directory. Absent => in memory, which is what tests want.
    * Ignored when `databaseUrl` is set.
+   *
+   * EXCLUSIVE while it is open. A second opener gets DataDirLockedError rather
+   * than a second database -- "One opener per PGlite directory" below is why
+   * that has to be enforced here instead of asked for in a README.
    */
   dataDir?: string;
 }
@@ -239,6 +259,450 @@ async function assertReadCommitted(db: PgDatabase): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// One opener per PGlite directory
+// ---------------------------------------------------------------------------
+//
+// PGlite DOES NOT LOCK ITS OWN DIRECTORY, and data/README.md said for two phases
+// that it did. Measured on @electric-sql/pglite 0.5.8, Node 24, Windows:
+//
+//   * TWO OPENS IN ONE PROCESS both succeed and become TWO INDEPENDENT
+//     DATABASES. Both run db/seed.sql. Neither sees the other's writes -- a
+//     `write()` through the first returns a new revision while the second still
+//     reads the old one -- and reopening the directory after both close does not
+//     find the committed write at all. On the measurement that opened this
+//     branch the reopen did not merely lose it: PGlite aborted the WASM runtime
+//     (`RuntimeError: Aborted()`). No error at any earlier point.
+//   * TWO OPENS IN TWO PROCESSES race the same files and one dies inside
+//     `applyMigrations` with `unexpected data beyond EOF in block N of relation
+//     "base/5/1249"`. Corruption, not a refusal.
+//
+// The first is the worse one, and it is the reason this section exists rather
+// than another paragraph of advice. A write that returned a new revision and
+// then was not there is the exact failure this whole migration was started to
+// remove, and app/boot-gate.tsx already states the principle it breaks: an
+// editor that silently forks is more dangerous than one that refuses to open.
+//
+// SO THE DIRECTORY GETS A REAL LOCK, taken before PGlite touches the files and
+// released by `close()`. `fs.openSync(file, 'wx')` is the whole mechanism: an
+// atomic create-or-fail, which is the one mutual-exclusion primitive Node
+// exposes on a plain filesystem. There is no `flock` in `node:fs`.
+//
+// WHAT THIS CLOSES COMPLETELY, and it is the part that matters:
+//   * two opens in ONE process. `openSync` is synchronous, so the loser cannot
+//     interleave inside the winner's create-write-close, and it then reads a
+//     pid that is its own. Deterministic, and db/store.test.ts reproduces it.
+//   * two opens in two processes where THE FIRST IS STILL RUNNING -- the second
+//     server, the `npm run push:live` into a directory a dev server holds. This
+//     is the case that actually happens, and the create is atomic against it.
+//
+// WHAT IT DOES NOT CLOSE, stated here rather than left to be discovered. Two
+// processes that start within the same instant, against a directory whose owner
+// DIED, can both conclude the lock is stale and both reclaim it. Reclaiming is a
+// read-then-unlink-then-create, and there is no atomic "replace only if still
+// stale" in `node:fs` -- closing that window needs a second lock guarding the
+// first, whose own staleness then needs a third. The window is the microseconds
+// between one reclaimer's read and another's unlink, it needs a crashed owner to
+// open at all, and what it degrades to is the behaviour of every version before
+// this one. Against that: the status quo has no window, because it always
+// forks. A second lock is the obvious next move and is deliberately not made,
+// for the reason db/locks.ts declines to bound a stalled lock HOLDER -- it wants
+// a measured failure first, and there is not one.
+//
+// STALE LOCKS ARE RECLAIMED RATHER THAN REFUSED, which is the one place this
+// design accepts a window instead of a wall, so here is the argument. `exit`
+// handlers DO NOT RUN when a process is stopped by a signal -- measured, both
+// SIGINT and SIGTERM -- and nothing in this repo closes the store on the server
+// path anyway (server/state.ts pins it to globalThis and never lets go). So
+// Ctrl-C on `COCKPIT_PGDATA=data/pgdata npm run dev`, which is HOW A DEV SERVER
+// IS STOPPED, always leaves the lockfile behind. A guard that refuses every
+// second `npm run dev` is a guard that gets deleted from the repo within a week,
+// and then the silent fork is back with nothing watching for it. Reclaiming a
+// provably-dead owner keeps the guard where the developer will tolerate it.
+//
+// A FALSE "DEAD" IS THE ONLY DANGEROUS MISREAD, and pid reuse is not it. A
+// recycled pid makes a dead owner look ALIVE, so it refuses when it could have
+// opened -- annoying, and the message says which file to remove. A false "dead"
+// needs the pid to belong to a DIFFERENT PID NAMESPACE, which is exactly what a
+// network share, a synced folder or a bind mount gives you: pid 4242 on the
+// machine holding the lock has nothing to do with pid 4242 here, and this repo's
+// own advice (`COCKPIT_PGDATA=data/pgdata`) puts the directory inside a
+// OneDrive-synced tree. That case corrupts the store the way two processes
+// already do. So the record carries the hostname AND the platform, and a foreign
+// pair is refused without probing at all -- a pid is evidence only where it was
+// issued. `process.kill` is read the same way round: everything that is not
+// ESRCH means alive, so an outcome nobody anticipated refuses.
+//
+// NARROWED, NOT CLOSED, and this is the sentence to read sceptically because it
+// is the one carrying the whole case for reclaiming rather than refusing. Two
+// fields are a heuristic for a pid namespace, not an identity. WSL2 defaults its
+// hostname to the WINDOWS machine name, which is why `platform` is in there at
+// all; two containers from one image with a fixed `--hostname` on a shared
+// volume match on both and are still separate namespaces. What is left is:
+// reclaiming from a live owner in another namespace that agrees with this one on
+// hostname and platform. If you are pointing COCKPIT_PGDATA at shared storage,
+// that is the risk, and the answer is not to -- "Which Postgres" in
+// data/README.md means a directory on the machine running the server.
+
+/**
+ * The lockfile, INSIDE the directory it locks.
+ *
+ * Inside rather than beside, for three reasons. Two paths to one directory (a
+ * symlink, `data/pgdata` against its resolved absolute form) are one lockfile
+ * with no path canonicalisation on our side, which is one class of bug that
+ * cannot happen. It is deleted, moved and copied WITH the store, so `rm -rf` on
+ * a directory cannot leave a lock behind naming something that no longer exists.
+ * And it needs write permission nowhere the caller has not already asked us to
+ * write a database.
+ *
+ * A PGDATA tolerates the stranger: Postgres does not enumerate its own top level
+ * looking for files it did not create, and PGlite 0.5.8 was measured accepting a
+ * directory holding this file before `initdb`, after `initdb`, and on reopen.
+ *
+ * Exported for db/store.test.ts, which has to plant one naming a dead process.
+ */
+export const DATA_DIR_LOCK_FILE = '.ufrm-lock';
+
+/** What the lockfile says. Read defensively -- a human may have edited it. */
+interface DataDirLockRecord {
+  pid: number;
+  /**
+   * `os.hostname()`. NOT for display -- see `DataDirLockedError`, which says
+   * "a different machine" and never repeats this value. It is here so the pid
+   * above can be known to be meaningless rather than assumed meaningful.
+   */
+  host: string;
+  /**
+   * `process.platform`, and it is here because the hostname ALONE is not a pid
+   * namespace. WSL2 takes the Windows machine name as its default hostname, so a
+   * dev server inside WSL holding `/mnt/c/.../data/pgdata` and an opener on the
+   * Windows side agree on `host` and share nothing else -- the WSL owner's live
+   * pid, probed from Windows, is a pid nobody has, which is the false "dead"
+   * that reclaims a directory somebody is writing to. `win32` against `linux`
+   * separates that pair for the cost of one field. (Documented WSL behaviour;
+   * NOT measured here, because this machine has no WSL installed.)
+   *
+   * It does not close the general case and the header says so: two containers
+   * from one image with a fixed `--hostname` on a shared volume match on both
+   * fields. Narrower, not closed.
+   */
+  platform: string;
+  takenAt: string;
+}
+
+/** Who holds the lock, as far as this machine can prove. */
+type LockHolder =
+  /** This very process. Reclaiming would be reclaiming from ourselves. */
+  | { kind: 'self'; pid: number }
+  /** A live process here. The common case, and the one the lock is for. */
+  | { kind: 'live'; pid: number }
+  /** A process here that is gone. The only holder that is reclaimed. */
+  | { kind: 'dead'; pid: number }
+  /** Another machine's pid. Unknowable from here, so never reclaimed. */
+  | { kind: 'elsewhere' }
+  /** No record we can read. Unknowable, so never reclaimed. */
+  | { kind: 'unreadable'; why: string }
+  /** Someone took it in the instant we were looking. Retrying is the answer. */
+  | { kind: 'contended' };
+
+/**
+ * Is `pid` a process on this machine?
+ *
+ * Signal 0 performs the permission and existence check and delivers nothing.
+ * ONLY ESRCH IS EVIDENCE OF ABSENCE, and the test is written that way round on
+ * purpose: every other outcome answers "alive", so an answer nobody anticipated
+ * refuses rather than reclaims.
+ *
+ * That is not defensive padding, it is a bug this had. `code === 'EPERM'` reads
+ * identically until you find a third code, and there is one: a pid past int32
+ * (`3000000000`) makes `process.kill` throw ERR_INVALID_ARG_TYPE -- a TypeError,
+ * not an errno -- and the old test called that dead and took the lock over.
+ * Measured, and the `!= 'ESRCH'` form cannot go wrong the same way again.
+ *
+ * EPERM is the answer that matters most and the one this must not get wrong: a
+ * process that EXISTS and that we may not signal -- another user, a higher
+ * integrity level -- and on Windows that is the routine answer rather than the
+ * exotic one (`process.kill(4, 0)`, the System process, gives EPERM here).
+ *
+ * The caller has already rejected a non-positive pid, and must: on POSIX
+ * `process.kill(0, 0)` addresses the whole process GROUP and a negative pid
+ * addresses another one, so an unvalidated number out of a file someone could
+ * have edited is not a thing to hand to `kill`.
+ */
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as { code?: unknown }).code !== 'ESRCH';
+  }
+}
+
+/** Read the lockfile and say what can be PROVEN about its owner. */
+function lockHolder(lockFile: string): LockHolder {
+  let raw: string;
+  try {
+    raw = readFileSync(lockFile, 'utf8');
+  } catch (e) {
+    // Gone between the create that failed and this read, so the owner released
+    // it in that instant and the directory is free. Reported as contention
+    // rather than opened, because opening from here would mean a second claim
+    // path with a second set of races in it; "start again" costs one command
+    // and this cannot happen twice in a row unless something else is churning
+    // the lock, which is itself the thing worth reporting.
+    return (e as { code?: unknown }).code === 'ENOENT'
+      ? { kind: 'contended' }
+      : { kind: 'unreadable', why: `it could not be read (${(e as Error).message})` };
+  }
+  let record: Partial<DataDirLockRecord>;
+  try {
+    record = JSON.parse(raw) as Partial<DataDirLockRecord>;
+  } catch {
+    // Also the torn-write case -- the file exists and is empty because its owner
+    // is between `openSync` and `writeSync`. Which is a HELD lock, and refusing
+    // is right. (It cannot happen within one process: the create, the write and
+    // the close below are one synchronous run with no await to yield at.)
+    return { kind: 'unreadable', why: 'it does not hold a lock record' };
+  }
+  const { pid, host, platform } = record;
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) {
+    return { kind: 'unreadable', why: 'it names no process' };
+  }
+  // Before the liveness probe, never after: in another pid namespace the probe
+  // does not return a wrong answer so much as an unrelated one. Both fields,
+  // because `host` alone matches across the WSL boundary -- see the record.
+  if (host !== hostname() || platform !== process.platform) return { kind: 'elsewhere' };
+  if (pid === process.pid) return { kind: 'self', pid };
+  return isProcessAlive(pid) ? { kind: 'live', pid } : { kind: 'dead', pid };
+}
+
+/** The one instruction that clears a lock nothing is using. */
+const removeIt = (lockFile: string): string => `remove it and start again: rm "${lockFile}"`;
+
+/**
+ * A PGlite directory that is already open. Raised by `connect()`, so
+ * `StateStore.open` never reaches bootstrap and the server does not start.
+ *
+ * NAMES THE DIRECTORY, and that is a deliberate exception to how db/store.ts's
+ * EMPTY_STORE_REMEDY is built rather than an oversight. That constant
+ * interpolates nothing because server/state.ts RENDERS it into a page body, and
+ * a driver's message names the endpoint or the role it could not reach. A local
+ * directory path is not a credential -- and this error is unreachable on a
+ * deployment, which has a `DATABASE_URL` and never opens a directory at all.
+ * Nothing renders this one: server/state.ts's default branch logs it to the
+ * server and gives the page a bare reference, which for a failure that only
+ * happens on a developer's own machine puts the message exactly where that
+ * developer already is. Widening the render rule to interpolated strings, to
+ * save one glance at a terminal, would be the wrong trade.
+ *
+ * NO `isDataDirLockedError` GUARD, unlike the three other named errors in this
+ * layer, and the omission is the point: each of those exists because something
+ * BRANCHES on the error across Next's two module graphs and got the branch
+ * wrong. Nothing branches on this one -- it has to be read, not handled -- so a
+ * fourth guard would be a pattern followed rather than a bug prevented. The day
+ * a caller needs to distinguish it, the guard goes in for their reasons.
+ *
+ * Plain fields rather than TypeScript parameter properties, the same as
+ * StaleRevisionError, LockUnavailableError and EmptyStoreError: everything under
+ * `db/` has to run under bare `node file.ts` (type stripping only, no build
+ * step), and stripping cannot rewrite `constructor(readonly x: string)`.
+ * db/portability.test.ts enforces it.
+ */
+export class DataDirLockedError extends Error {
+  readonly dataDir: string;
+  readonly lockFile: string;
+
+  constructor(dataDir: string, lockFile: string, holder: LockHolder) {
+    super(`${dataDir} is not available: ${DataDirLockedError.explain(lockFile, holder)}`);
+    this.name = 'DataDirLockedError';
+    this.dataDir = dataDir;
+    this.lockFile = lockFile;
+  }
+
+  /**
+   * One sentence about the owner, then one instruction. Kept together so the
+   * five of them can be read against each other -- they differ in exactly one
+   * thing, which is what the reader should do next, and that is the whole value
+   * of a named error over a stack trace.
+   */
+  private static explain(lockFile: string, holder: LockHolder): string {
+    switch (holder.kind) {
+      case 'self':
+        return (
+          `this process already has it open. Close the first store before ` +
+          `opening a second -- two opens of one PGlite directory are two ` +
+          `independent databases, and the first one's committed writes are lost. ` +
+          `Do NOT remove ${lockFile} while that store is open; it is using it. ` +
+          // The one way this arrives with no store behind it: a `close()` whose
+          // `pg.close()` rejected keeps the lock deliberately (see `openPglite`),
+          // and server/state.ts then retries the open on every request and gets
+          // this message for ever. Saying so is the difference between a
+          // dead end and a restart.
+          `If the store that took it has already failed to close, only restarting ` +
+          `this process releases it.`
+        );
+      case 'live':
+        return (
+          `pid ${holder.pid} has it open. Run one server per COCKPIT_PGDATA: a ` +
+          `second opener does not queue, it forks the database and loses writes. ` +
+          `Stop that process, or point COCKPIT_PGDATA somewhere else.`
+        );
+      case 'dead':
+        // Not thrown today -- a dead owner is reclaimed. Written because the
+        // `switch` is exhaustive by design (a new LockHolder must not compile
+        // until it has a sentence), and because refusing here is one edit away
+        // if the reclaim window above ever turns out to matter.
+        return (
+          `the process that had it open is gone, but the lock is still here. ` +
+          `Nothing is using the directory, so ${removeIt(lockFile)}`
+        );
+      case 'elsewhere':
+        return (
+          `a process on a different machine has it open, and nothing here can ` +
+          `tell whether that process is still running -- this directory is on ` +
+          `shared storage (a network share, a synced folder, a bind mount). Keep ` +
+          `COCKPIT_PGDATA on the machine running the server. If you are certain ` +
+          `nothing is using it, ${removeIt(lockFile)}`
+        );
+      case 'unreadable':
+        return (
+          `${lockFile} says it is locked but not by whom -- ${holder.why}. That ` +
+          `proves nothing about the owner, so this refuses rather than guesses. ` +
+          `If no server is using this directory, ${removeIt(lockFile)}`
+        );
+      case 'contended':
+        // TWO PRODUCERS, one sentence, and the sentence has to cover both or it
+        // describes the wrong event half the time. The lock was RELEASED in the
+        // instant between the failed create and the read (so the next attempt
+        // just succeeds), or another opener claimed it in that instant (so the
+        // next attempt says who by pid). Either way nothing was opened here and
+        // the action is the same.
+        return (
+          `it was released or claimed by someone else in the instant between ` +
+          `finding it and reading it, so nothing was opened here. Start again -- ` +
+          `the next attempt sees a settled directory and will say what it found.`
+        );
+    }
+  }
+}
+
+/** `openSync(..., 'wx')`: create, or fail because it is there. Nothing between. */
+function claimLockFile(lockFile: string): boolean {
+  let fd: number;
+  try {
+    fd = openSync(lockFile, 'wx');
+  } catch (e) {
+    if ((e as { code?: unknown }).code === 'EEXIST') return false;
+    throw e;
+  }
+  // Written and closed with no `await` anywhere, so no second opener in this
+  // process can observe the file between its creation and its contents. A
+  // second PROCESS can, and `lockHolder` refuses an empty file for that reason.
+  try {
+    const record: DataDirLockRecord = {
+      pid: process.pid,
+      host: hostname(),
+      platform: process.platform,
+      takenAt: new Date().toISOString(),
+    };
+    // A SHORT WRITE FAILS SAFE and is therefore not looped over: a truncated
+    // record does not parse, so the next opener reads `unreadable` and refuses.
+    // A write that THROWS does not, which is what the catch below is for.
+    writeSync(fd, `${JSON.stringify(record)}\n`);
+  } catch (e) {
+    // An empty lockfile refuses every future opener, for ever, because nothing
+    // can be proven about it -- so a claim that fails halfway must not leave one
+    // behind. ENOSPC at exactly this moment would otherwise brick the directory
+    // in precisely the way the reclaim design refuses to allow.
+    closeSync(fd);
+    rmSync(lockFile, { force: true });
+    throw e;
+  }
+  closeSync(fd);
+  return true;
+}
+
+/**
+ * Take the directory, or throw DataDirLockedError. Returns the release, which is
+ * idempotent and is what `close()` calls.
+ *
+ * `mkdirSync` first because the lockfile has to go INSIDE a directory that may
+ * not exist yet, and taking the lock before `PGlite.create` is the entire point
+ * -- the cross-process corruption above surfaced inside `applyMigrations`, long
+ * after both openers had already begun writing files.
+ */
+function acquireDataDirLock(dataDir: string): () => void {
+  const lockFile = path.join(dataDir, DATA_DIR_LOCK_FILE);
+  mkdirSync(dataDir, { recursive: true });
+
+  if (!claimLockFile(lockFile)) {
+    const holder = lockHolder(lockFile);
+    if (holder.kind !== 'dead') throw new DataDirLockedError(dataDir, lockFile, holder);
+    rmSync(lockFile, { force: true });
+    // Once, and never in a loop. Losing this create means another opener
+    // reclaimed the same stale lock in the same instant -- the window this
+    // section documents -- and the honest answer is to report contention rather
+    // than to keep unlinking whatever is there until we win, which is how a
+    // reclaim turns into a way to steal a LIVE lock.
+    if (!claimLockFile(lockFile)) {
+      throw new DataDirLockedError(dataDir, lockFile, { kind: 'contended' });
+    }
+    // AFTER the claim, not before it: printed on the way past a `throw`, this
+    // line would report a takeover that did not happen. One line, and neutrally
+    // worded, because after every Ctrl-C this is the NORMAL path and a warning
+    // nobody can act on is a warning people learn to skip. It is still worth
+    // printing -- if you did not stop a server, this is how you find out one
+    // died.
+    //
+    // `console.warn` AND NOT `StoreOptions.log`, which is where every other
+    // store-lifecycle message goes and is why db/pg.test.ts has to spy on the
+    // console. There is no logger at this layer to inject: the lock is taken
+    // inside the driver, below the store that owns that option, and threading one
+    // down for a single line would put a store concern into `openPglite`.
+    // `openNeon`'s idle-client handler below writes straight to the console for
+    // the same reason.
+    console.warn(
+      `[state] took over ${lockFile} from pid ${holder.pid}, which is no longer running`,
+    );
+  }
+
+  let released = false;
+  return () => {
+    // Idempotent, and not merely for tidiness: a second release would unlink
+    // whatever is at that path, which after the first release may be a lock a
+    // DIFFERENT process now holds. That would silently re-open the hazard this
+    // whole section exists to close, from the code that closes it.
+    if (released) return;
+    released = true;
+    // AND THE SAME ARGUMENT APPLIES TO THE FIRST RELEASE, which is what the
+    // idempotence flag alone missed. The file at this path may not be the one we
+    // created: someone follows the `rm "<lockFile>"` three of the messages above
+    // print while this store is open, or the reclaim race this section documents
+    // ran and both openers claimed. Then `rmSync` here deletes a LIVE owner's
+    // lock, and the resulting state is worse than the unlocked directory this
+    // branch started from -- held, but advertising itself as free, with every
+    // opener downstream believing the advertisement.
+    //
+    // Checked rather than assumed, and not atomic either: `readFileSync` then
+    // `rmSync` has its own window. What it buys is the size of that window --
+    // microseconds instead of the whole lifetime of the store -- and a failure
+    // direction, because the unchecked version deletes a stranger's lock while
+    // this one leaves it alone.
+    const holder = lockHolder(lockFile);
+    if (holder.kind !== 'self') {
+      // Not silent. Reaching here means the lock we took was taken from us, and
+      // whoever holds the directory now does not know they are sharing it.
+      console.warn(
+        `[state] ${lockFile} is no longer this process's lock, so it was left alone. ` +
+          `Something removed it while the store was open -- do not remove a lockfile ` +
+          `a running server is holding.`,
+      );
+      return;
+    }
+    rmSync(lockFile, { force: true });
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Driver: PGlite (tests, CI, offline dev)
 // ---------------------------------------------------------------------------
 
@@ -285,7 +749,28 @@ async function openPglite(dataDir?: string): Promise<PgDatabase> {
   const { PGlite } = (await import('@electric-sql/pglite')) as unknown as {
     PGlite: { create(dataDir?: string): Promise<PgliteInstance> };
   };
-  const pg = await PGlite.create(dataDir);
+  // NO DIRECTORY, NO LOCK, and that is the path almost everything takes. An
+  // in-memory PGlite database IS its instance: it cannot be shared, so there is
+  // nothing to exclude and nothing to refuse. `npm test`, `npm run gen:check`
+  // and the e2e server all run here -- playwright.config.ts blanks
+  // COCKPIT_PGDATA to `''` for exactly that reason -- so none of them pays for
+  // the lock or can be turned red by it.
+  //
+  // Truthiness rather than `!== undefined`, to agree with server/state.ts's
+  // `process.env.COCKPIT_PGDATA || undefined`: a blanked variable means "in
+  // memory" everywhere, and a `dataDir: ''` reaching here must not create a
+  // lockfile in the working directory.
+  const releaseLock = dataDir ? acquireDataDirLock(dataDir) : (): void => {};
+  let pg: PgliteInstance;
+  try {
+    pg = await PGlite.create(dataDir);
+  } catch (e) {
+    // The one place the lock has to be handed back by hand: there is no
+    // instance, so there is no `close()` for the caller to reach. `openDb`
+    // closes on a failed assertion or migration, and that path releases it.
+    releaseLock();
+    throw e;
+  }
   const connection = pgliteConnection(pg);
   return {
     ...connection,
@@ -296,8 +781,16 @@ async function openPglite(dataDir?: string): Promise<PgDatabase> {
     transact<T>(fn: (tx: PgConnection) => Promise<T>): Promise<T> {
       return pg.transaction(async (tx) => fn(pgliteConnection(tx))) as Promise<T>;
     },
-    close(): Promise<void> {
-      return pg.close();
+    // AFTER the instance has shut down, and NOT in a `finally`. A `pg.close()`
+    // that rejects leaves an instance whose state is unknown and whose files may
+    // still be open, and releasing the directory at that moment would hand it to
+    // a second opener -- which is the corruption at the top of this file, caused
+    // by the code written to prevent it. So a failed close deliberately keeps
+    // the lock: the refusal that follows names a pid that really is alive and
+    // really is holding the directory, which is the truth.
+    async close(): Promise<void> {
+      await pg.close();
+      releaseLock();
     },
   };
 }
@@ -442,7 +935,16 @@ async function openNeon(databaseUrl: string): Promise<PgDatabase> {
  * Connect, WITHOUT migrating. Only two callers want this: `openDb` below, and
  * db/schemaParity.test.ts, whose whole job is to compare a database built from
  * schema.sql against one built by the migration chain -- which needs a blank one
- * of each.
+ * of each. (Both of that test's databases are in memory, so neither takes the
+ * directory lock and the two cannot refuse each other.)
+ *
+ * Rejects with DataDirLockedError when `dataDir` names a directory something
+ * else already has open. THE LOCK IS TAKEN HERE, not in `StateStore.open`,
+ * because a directory is a PGlite property rather than a store property:
+ * scripts/push-live-data.mjs reaches a `pglite:<dir>` target straight through
+ * `openDb`, and a check living one layer up would have left the one command in
+ * this repo that writes the real dataset able to write it into a directory a dev
+ * server was already serving from.
  */
 export function connect(options: OpenOptions = {}): Promise<PgDatabase> {
   return options.databaseUrl ? openNeon(options.databaseUrl) : openPglite(options.dataDir);

@@ -13,6 +13,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DataDirLockedError } from './pg.ts';
 import {
   EMPTY_STORE_REMEDY,
   EmptyStoreError,
@@ -55,6 +56,62 @@ describe('bootstrap', () => {
       rmSync(dataDir, { recursive: true, force: true });
     }
   }, 60_000);
+
+  // THE MEASUREMENT THIS BRANCH EXISTS FOR, run forwards. data/README.md claimed
+  // for two phases that PGlite locks its own directory; it does not. Two
+  // concurrent opens of one dataDir both succeeded, both ran db/seed.sql, and
+  // became TWO INDEPENDENT DATABASES: `a.write()` returned a new revision that
+  // `b.read()` could not see, and reopening the directory afterwards did not
+  // find the committed write at all -- on the run that opened this branch, the
+  // reopen did not even get that far, it aborted the WASM runtime with
+  // `RuntimeError: Aborted()`. Nothing was logged at any point.
+  //
+  // The refusal is only half of what this asserts. A guard that refused BOTH
+  // openers, or that left the winner's database damaged, would pass a test that
+  // only checked for the error -- so the surviving store is made to commit a
+  // write, and the write is read back through a THIRD open after everything has
+  // closed. That last read is the assertion the old behaviour could not
+  // survive.
+  //
+  // DETERMINISTIC, despite being a race. Which opener wins is arbitrary; that
+  // exactly one does is not -- the claim is `fs.openSync(file, 'wx')`, which is
+  // synchronous, so the loser cannot interleave inside the winner's create.
+  it('refuses a second opener of one directory, and the first keeps its writes', async () => {
+    const dataDir = mkdtempSync(path.join(tmpdir(), 'ufrm-pg-solo-'));
+    try {
+      const opens = await Promise.allSettled([
+        StateStore.open({ dataDir, log: () => {} }),
+        StateStore.open({ dataDir, log: () => {} }),
+      ]);
+      const winners = opens.filter((r) => r.status === 'fulfilled');
+      expect(winners).toHaveLength(1);
+      const refusal = opens.find((r) => r.status === 'rejected')?.reason;
+      expect(refusal).toBeInstanceOf(DataDirLockedError);
+      // AND IT SAYS THE RIGHT THING, which is not a stylistic extra here. Both
+      // openers are this process, so the generic "pid N has it open, stop that
+      // process" would be naming US -- and the removal command that goes with it
+      // would tell the reader to delete a lockfile the surviving store is
+      // holding, which re-opens the hazard by hand. The one branch that knows it
+      // is looking at its own pid is the one branch that can say so.
+      expect((refusal as Error).message).toContain('this process already has it open');
+      expect((refusal as Error).message).toContain('Do NOT remove');
+
+      const survivor = winners[0]!.value;
+      const edited = (await survivor.read()).data;
+      edited.projects[0]!.name = 'Written by the store that held the lock';
+      const revision = await survivor.write(edited);
+      await survivor.close();
+
+      const reopened = await StateStore.open({ dataDir, log: () => {} });
+      expect(await reopened.revision()).toBe(revision);
+      expect((await reopened.read()).data.projects[0]!.name).toBe(
+        'Written by the store that held the lock',
+      );
+      await reopened.close();
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  }, 120_000);
 });
 
 // ---------------------------------------------------------------------------

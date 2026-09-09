@@ -164,9 +164,29 @@ if (!confirmed) {
 // ---------------------------------------------------------------------------
 // Write. One transaction; verified before it reports success.
 // ---------------------------------------------------------------------------
-const db = await openDb(
-  target.kind === 'pglite' ? { dataDir: target.dataDir } : { databaseUrl: target.databaseUrl },
-);
+// A `pglite:<dir>` target is EXCLUSIVE, so this is where a push meets a dev
+// server already serving from that directory. db/pg.ts refuses it with a
+// sentence naming the directory and the pid, and an unhandled rejection would
+// bury that under a stack trace — every other refusal in this file exits with
+// the message and 1.
+//
+// ONLY THE LOCAL TARGET'S FAILURE IS PRINTED, and the discriminator is the
+// target rather than the error class on purpose. A `postgres://` failure names
+// the endpoint or the role it could not reach, and this file redacts URLs
+// everywhere else (`redactUrl`); those rethrow and land exactly as they always
+// have. Asking "is there a URL in play?" is also the question that actually
+// decides it, which asking "which error is this?" is not — and it keeps db/pg.ts
+// free of the error guard it argues against having.
+let db;
+try {
+  db = await openDb(
+    target.kind === 'pglite' ? { dataDir: target.dataDir } : { databaseUrl: target.databaseUrl },
+  );
+} catch (e) {
+  if (target.kind !== 'pglite') throw e;
+  console.error(e instanceof Error ? e.message : String(e));
+  process.exit(1);
+}
 
 // Collected rather than exited on, so the connection is closed either way:
 // `process.exit` inside the try would skip the `finally` and leave the pool open.
