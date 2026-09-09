@@ -29,17 +29,36 @@
 // gap the connect-era version of this file named and deferred until the route
 // handler landed.
 //
-// TWO REFUSALS, MATCHED BY NAME. A stale write is 409 and a contended lock is
-// 503, and both are recognised through a `name` guard rather than `instanceof`,
-// because Next reaches db/ through two module graphs. Each has a
-// DUPLICATED-module test near the bottom; those are the only tests here that can
-// fail when the guard regresses to `instanceof`, and the 503 one is the whole
-// reason this integration branch is not a fast-forward.
+// THREE REFUSALS, MATCHED BY NAME. A stale write is 409, a contended lock is 503
+// and an empty configured database is 503, and all three are recognised through
+// a `name` guard rather than `instanceof`, because Next reaches db/ through two
+// module graphs. Each has a DUPLICATED-module test near the bottom; those are the
+// only tests here that can fail when a guard regresses to `instanceof`, and the
+// contended-lock one is the whole reason this integration branch is not a
+// fast-forward.
+//
+// AND WHAT A FAILURE IS ALLOWED TO SAY. The last two describes are about
+// redaction rather than status codes: a 500 body carries a fixed sentence and a
+// reference, never the driver's message, for the same reason the boot page does
+// -- see `handleStateRequest`. Those tests assert against the SHAPES a driver
+// error contains (a Neon hostname, ENOTFOUND, a path) rather than one literal
+// string, because the point is the category.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { handleStateRequest, RETRY_AFTER_SECONDS, ROUTE, type StateStoreSurface } from './api.ts';
-import { LockUnavailableError, WRITE_LOCK_TIMEOUT_MS } from './locks.ts';
-import { StaleRevisionError, StateStore } from './store.ts';
+import {
+  handleStateRequest,
+  INTERNAL_ERROR,
+  RETRY_AFTER_SECONDS,
+  ROUTE,
+  type StateStoreSurface,
+} from './api.ts';
+import {
+  LockUnavailableError,
+  MIGRATION_LOCK,
+  STARTUP_LOCK_TIMEOUT_MS,
+  WRITE_LOCK_TIMEOUT_MS,
+} from './locks.ts';
+import { EMPTY_STORE_REMEDY, EmptyStoreError, StaleRevisionError, StateStore } from './store.ts';
 import { seedState } from '../src/state/seed';
 import type { AppState } from '../src/domain/types';
 
@@ -54,7 +73,19 @@ afterAll(async () => {
   await store.close();
 });
 
-const send = (init?: RequestInit) => handleStateRequest(store, new Request(url, init));
+/**
+ * The provider `handleStateRequest` takes, wrapped around a store that is
+ * already open.
+ *
+ * It takes a provider rather than a store so that the OPEN is inside its catch
+ * too -- app/api/state/route.ts used to await it outside, and every open failure
+ * bypassed the whole contract this file tests. Most tests here have nothing to
+ * say about the open, so they say it succeeded and move on; the ones at the
+ * bottom are the ones that make it fail.
+ */
+const opened = (s: StateStoreSurface) => () => Promise.resolve(s);
+
+const send = (init?: RequestInit) => handleStateRequest(opened(store), new Request(url, init));
 const get = () => send();
 const put = (data: AppState | string, ifMatch?: number) =>
   send({
@@ -172,7 +203,7 @@ describe('PUT /api/state when the write lock is held', () => {
 
   const putLocked = (data: AppState, ifMatch?: number) =>
     handleStateRequest(
-      contended,
+      opened(contended),
       new Request(url, {
         method: 'PUT',
         headers: {
@@ -225,7 +256,7 @@ describe('PUT /api/state when the write lock is held', () => {
     };
 
     const res = await handleStateRequest(
-      stale,
+      opened(stale),
       new Request(url, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -272,7 +303,7 @@ describe('a stale-revision refusal raised through a DUPLICATED module', () => {
 
   it('is still a 409, and still reports where the store is', async () => {
     const res = await handleStateRequest(
-      storeThatRefuses,
+      opened(storeThatRefuses),
       new Request(url, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
@@ -326,7 +357,7 @@ describe('a CONTENDED-LOCK refusal raised through a DUPLICATED module', () => {
 
   it('is still a 503, with Retry-After and no revision', async () => {
     const res = await handleStateRequest(
-      storeThatIsContended,
+      opened(storeThatIsContended),
       new Request(url, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'If-Match': '2' },
@@ -343,6 +374,232 @@ describe('a CONTENDED-LOCK refusal raised through a DUPLICATED module', () => {
       error: foreignLocked.message,
       retryAfterSeconds: RETRY_AFTER_SECONDS,
     });
+  });
+});
+
+describe('a store that cannot be OPENED', () => {
+  // THE FAILURE THE CONTRACT MISSED ENTIRELY, and the most likely one of the lot.
+  // app/api/state/route.ts read `handleStateRequest(await stateStore(), request)`,
+  // which put the open outside this handler's only catch: an unreachable host, a
+  // bad connection option, a contended MIGRATION_LOCK and the empty-database
+  // refusal all propagated to Next, which rethrows and renders its own opaque
+  // 500. No log line of ours, no `Retry-After`, no remedy, and no way to tell the
+  // seed refusal apart from a dead endpoint. `handleStateRequest` takes the
+  // provider now, so the open is one of the things the catch covers -- and these
+  // are the tests that hold that.
+
+  const failsToOpen = (e: unknown) => () => Promise.reject(e);
+
+  const attempt = (e: unknown) =>
+    handleStateRequest(
+      failsToOpen(e),
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
+        body: JSON.stringify(seedState()),
+      }),
+    );
+
+  it('answers 500 with a reference, and REPEATS NOTHING the driver said', async () => {
+    // The assertion Phase 2 deferred, whose deferral did not survive review: the
+    // boot page redacts this exact text on this exact deployment with this exact
+    // absence of auth in front of it, and a fetch response is one devtools pane
+    // away from the same screenshot.
+    const driver = new Error('getaddrinfo ENOTFOUND ep-cool-name-123.eu-central-1.aws.neon.tech');
+    const res = await attempt(driver);
+
+    expect(res.status).toBe(500);
+    const body = (await res.json()) as { error: string; reference: string };
+    expect(body.error).toBe(INTERNAL_ERROR);
+    // Present and quotable. The trade only works if the page's half of it exists.
+    expect(body.reference).toMatch(/^[0-9A-Z]+$/);
+
+    // Against the whole serialised body, not just `error`: a leak through a
+    // second field would be the same leak.
+    const sent = JSON.stringify(body);
+    expect(sent).not.toContain(driver.message);
+    expect(sent).not.toContain('neon.tech');
+    expect(sent).not.toContain('ENOTFOUND');
+  });
+
+  it('answers 503 and the remedy when the database is configured and empty', async () => {
+    // NOT the 500, because this one is anticipated and has an answer. And not
+    // the contended-lock 503 either: no `Retry-After`, because retrying does not
+    // help -- a human has to load the data.
+    const res = await attempt(new EmptyStoreError());
+
+    expect(res.status).toBe(503);
+    expect(res.headers.get('retry-after')).toBeNull();
+    const body = (await res.json()) as { error: string; reference: string };
+    expect(body.error).toBe(EMPTY_STORE_REMEDY);
+    expect(body.error).toContain('npm run push:live');
+    expect(body.reference).toMatch(/^[0-9A-Z]+$/);
+  });
+
+  it('answers 503 with Retry-After when a MIGRATION lock never cleared', async () => {
+    // The retryable open failure, and the one three comments promised before
+    // this branch existed -- app/api/state/route.ts's included. `openDb` takes
+    // MIGRATION_LOCK, so two concurrent cold starts against an unmigrated
+    // database put one of them here; come back in RETRY_AFTER_SECONDS and the
+    // winner has committed. Without this branch it got the reference-only 500,
+    // which is the one answer that is both true and useless.
+    //
+    // The message is safe to send for the same reason EMPTY_STORE_REMEDY is: it
+    // interpolates a wait in milliseconds and a numeric lock key, and the
+    // driver's real error stays on `e.cause`.
+    const contendedOpen = new LockUnavailableError(
+      STARTUP_LOCK_TIMEOUT_MS,
+      MIGRATION_LOCK,
+      new Error('55P03'),
+    );
+    const res = await attempt(contendedOpen);
+
+    expect(res.status).toBe(503);
+    expect(res.headers.get('retry-after')).toBe(String(RETRY_AFTER_SECONDS));
+    const body = (await res.json()) as {
+      error: string;
+      retryAfterSeconds: number;
+      reference: string;
+    };
+    expect(body.error).toBe(contendedOpen.message);
+    expect(body.retryAfterSeconds).toBe(RETRY_AFTER_SECONDS);
+    expect(body.reference).toMatch(/^[0-9A-Z]+$/);
+    // The driver's own error is the operator's, not the client's.
+    expect(JSON.stringify(body)).not.toContain('55P03');
+  });
+
+  it('still answers 503 for a refusal raised through a DUPLICATED module', async () => {
+    // Same construction as the 409 and the contended-lock tests above, and the
+    // same reason: db/store.ts is compiled twice, so there are two
+    // EmptyStoreError classes and `instanceof` matches only one of them. A
+    // regression here would answer the reference-only 500 instead -- the
+    // deployment that has loaded no data would say "quote this number" rather
+    // than "run npm run push:live", which is the one boot failure where the
+    // reader and the fixer are the same person.
+    class ForeignEmptyStoreError extends Error {
+      constructor() {
+        super(EMPTY_STORE_REMEDY);
+        this.name = 'EmptyStoreError';
+      }
+    }
+    const res = await attempt(new ForeignEmptyStoreError());
+
+    expect(res.status).toBe(503);
+    expect(res.status).not.toBe(500);
+    expect(((await res.json()) as { error: string }).error).toBe(EMPTY_STORE_REMEDY);
+  });
+});
+
+describe('a WRITE that fails for a reason the client did not cause', () => {
+  // THE LEAK THE 500 FIX DID NOT CLOSE, found by review and reproduced before it
+  // was fixed. The 400 at the bottom of the PUT catch was the CATCH-ALL, not the
+  // constraint branch its comment described, so a Neon compute suspending
+  // mid-transaction or a pooler dropping the connection was answered
+  // `400 {"error":"Connection terminated unexpectedly (ep-....aws.neon.tech)"}`
+  // -- the endpoint hostname, in an HTTP body, on the same unauthenticated
+  // preview URL the 500 beside it redacts for. `store.revision()` on the next
+  // line is a fresh query and succeeds after the driver reconnects, so nothing
+  // pushed it onto the redacted path.
+  //
+  // Wrong status as well as wrong body: 400 tells the client its snapshot
+  // violates the schema, about data that is fine, which is verbatim the argument
+  // db/locks.ts already makes for why 55P03 needed its own translation.
+  //
+  // `isClientDataError` in db/api.ts is the fix, and these are the two halves of
+  // it: an infrastructure SQLSTATE is redacted, and a constraint SQLSTATE still
+  // says which constraint.
+  const failingWrite = (e: unknown): StateStoreSurface => ({
+    has: () => Promise.resolve(true),
+    read: () => Promise.resolve({ data: seedState(), revision: 2 }),
+    revision: () => Promise.resolve(2),
+    write: () => Promise.reject(e),
+  });
+
+  const putThrough = (store: StateStoreSurface) =>
+    handleStateRequest(
+      opened(store),
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(seedState()),
+      }),
+    );
+
+  it('redacts an infrastructure SQLSTATE instead of calling it a bad snapshot', async () => {
+    // 57P01, `admin_shutdown`: what Neon raises when it suspends a compute under
+    // an open transaction. A real Postgres error object, `code` and all -- which
+    // is what makes it a fair test of a check that keys on `code`.
+    const suspended = Object.assign(
+      new Error('terminating connection due to administrator command'),
+      { code: '57P01' },
+    );
+    const res = await putThrough(failingWrite(suspended));
+
+    expect(res.status).toBe(500);
+    expect(res.status).not.toBe(400);
+    const body = (await res.json()) as { error: string; reference: string };
+    expect(body.error).toBe(INTERNAL_ERROR);
+    expect(body.reference).toMatch(/^[0-9A-Z]+$/);
+    expect(JSON.stringify(body)).not.toContain(suspended.message);
+  });
+
+  it('redacts a driver error that carries no SQLSTATE at all', async () => {
+    // FAILS CLOSED, which is the whole reason there is no message fallback. The
+    // exact shape the review reproduced: a bare Error naming the endpoint.
+    const dropped = new Error(
+      'Connection terminated unexpectedly (ep-cool-name-123.eu-central-1.aws.neon.tech)',
+    );
+    const res = await putThrough(failingWrite(dropped));
+
+    expect(res.status).toBe(500);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe(INTERNAL_ERROR);
+    expect(JSON.stringify(body)).not.toContain('neon.tech');
+    expect(JSON.stringify(body)).not.toContain('Connection terminated');
+  });
+
+  it('still answers 400 and names the constraint for bad data the client sent', async () => {
+    // THE COUNTER-TEST, and without it the fix above could be "redact
+    // everything", which would take the one useful 400 in the contract with it.
+    // 23514 is what a negative FTE actually raises -- measured on PGlite, and
+    // asserted end to end by "rejects a snapshot that violates the schema" above.
+    const violated = Object.assign(
+      new Error('new row for relation "estimate" violates check constraint "estimate_fte_check"'),
+      { code: '23514' },
+    );
+    const res = await putThrough(failingWrite(violated));
+
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe(violated.message);
+    expect(res.headers.get('x-state-revision')).toBe('2');
+  });
+});
+
+describe('a store that fails MID-REQUEST', () => {
+  // The other half of the redaction, and the case that makes it non-theoretical:
+  // a Neon socket dropped between the open and the read. The store opened fine,
+  // so the provider resolves; `has()` is where it dies. Same catch, same
+  // redaction -- and the 400 and 409 paths beside it still say everything,
+  // because those describe the client's own payload back to it.
+  const droppedMidRead: StateStoreSurface = {
+    has: () =>
+      Promise.reject(
+        new Error('Connection terminated unexpectedly (ep-cool-name-123.aws.neon.tech)'),
+      ),
+    read: () => Promise.resolve({ data: seedState(), revision: 2 }),
+    revision: () => Promise.resolve(2),
+    write: () => Promise.resolve(3),
+  };
+
+  it('answers 500 with a reference and no driver text', async () => {
+    const res = await handleStateRequest(() => Promise.resolve(droppedMidRead), new Request(url));
+
+    expect(res.status).toBe(500);
+    const body = (await res.json()) as { error: string; reference: string };
+    expect(body.error).toBe(INTERNAL_ERROR);
+    expect(body.reference).toMatch(/^[0-9A-Z]+$/);
+    expect(JSON.stringify(body)).not.toContain('neon.tech');
+    expect(JSON.stringify(body)).not.toContain('Connection terminated');
   });
 });
 

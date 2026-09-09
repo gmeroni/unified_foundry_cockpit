@@ -35,15 +35,25 @@ export default defineConfig({
   // src/views/**/*.test.tsx; the jsdom project catches those. Node 22 is the
   // minimum (node:sqlite reads the pre-Postgres store).
   test: {
-    // `globals` and `coverage` belong here. `setupFiles` USED TO, and that was
-    // the third thing the first component test found: a root `test.setupFiles`
-    // does not reach a project either, so `vitest.setup.ts` -- which registers
-    // the jest-dom matchers -- had never run in this repo's whole life. Nothing
-    // noticed, because until now no test used a jest-dom matcher and every test
-    // imports `describe`/`expect`/`it` explicitly rather than leaning on
-    // `globals`. It now sits on the jsdom project, which is the only one that
-    // wants it.
-    globals: true,
+    // `coverage` is the ONLY option that belongs here: it is root-only and reads
+    // the whole run.
+    //
+    // TWO THINGS HAVE BEEN DELETED FROM THIS BLOCK, both for the same reason, and
+    // the reason is worth stating once so nothing drifts back in: a root `test`
+    // option does NOT reach a `projects` entry. Every run goes through the
+    // projects below -- `vitest --config` one-offs and the IDE integrations
+    // included -- so anything here that is not root-only silently does nothing.
+    //
+    //   * `setupFiles`, which was the third bug the first component test found.
+    //     `vitest.setup.ts` registers the jest-dom matchers and had never run in
+    //     this repo's whole life. Nothing noticed, because until then no test used
+    //     a jest-dom matcher. It sits on the jsdom project now.
+    //   * `globals: true`, which the comment here used to claim belonged at the
+    //     root. It did not; it was inert, and documenting an inert line is weaker
+    //     than removing it. The jsdom project sets it, which is the only place it
+    //     takes effect. The node project deliberately does not: every test under
+    //     it imports `describe`/`expect`/`it` explicitly, which is why nothing
+    //     ever noticed this either.
     coverage: {
       provider: 'v8',
       include: [
@@ -66,10 +76,11 @@ export default defineConfig({
           // scripts/ is in here for one file: the CSS parity harness the Next.js
           // migration trusted. A checker nobody has watched fail is
           // indistinguishable from `exit 0`.
-          // server/ is in here with nothing to match yet, on purpose: it holds
-          // the globalThis store latch and the rejected-promise retry, and a
-          // `server/state.test.ts` that silently never ran would be the worst
-          // possible outcome for either.
+          // server/ was declared here with nothing to match, on purpose, against
+          // the day something needed it. `server/state.test.ts` is that day: it
+          // holds the redaction decision and the seed re-check, and a file about
+          // redaction that silently never ran would be the worst possible
+          // outcome. Count the `node` project's files if this is ever in doubt.
           include: [
             'src/**/*.test.ts',
             'db/**/*.test.ts',

@@ -7,6 +7,11 @@
 //                     409 { error, revision, expected } when `If-Match` is stale
 //                     503 { error } + `Retry-After` when the write lock is held
 //                     400 on invalid JSON or a constraint violation
+//   any  /api/state   503 { error, reference } when the store cannot be OPENED,
+//                     because it is a configured database and empty, or
+//                     because a migration lock never cleared (+ `Retry-After`)
+//                     500 { error, reference } for anything else, with the
+//                     message REDACTED to the log -- see handleStateRequest
 //
 // The body contract is unchanged from the JSON-file era -- a bare AppState -- so
 // the client, engine and views did not have to learn anything new. The revision
@@ -26,7 +31,9 @@
 // this file rather than a shim anyone has to trust separately.
 
 import { isLockUnavailableError } from './locks.ts';
-import { isStaleRevisionError, type StateStore } from './store.ts';
+import { failureReference } from './reference.ts';
+import { EMPTY_STORE_REMEDY, isEmptyStoreError, isStaleRevisionError } from './store.ts';
+import type { StateStore } from './store.ts';
 import type { AppState } from '../src/domain/types.ts';
 
 export const ROUTE = '/api/state';
@@ -106,6 +113,53 @@ async function readBody(request: Request): Promise<string> {
   const declared = Number(request.headers.get('content-length') ?? Number.NaN);
   if (Number.isFinite(declared) && declared > MAX_BODY) throw new Error('request body too large');
   return request.text();
+}
+
+/**
+ * SQLSTATE classes whose message describes THE CLIENT'S OWN PAYLOAD.
+ *
+ *   * `23` integrity_constraint_violation -- not-null, foreign key, unique,
+ *     check, exclusion. Every constraint in db/schema.sql is one of these: the
+ *     enumerations are lookup TABLES rather than PG enum types, so an unknown
+ *     funding source is 23503 and a negative FTE is 23514 (measured, on PGlite).
+ *   * `22` data_exception -- `numeric_value_out_of_range`,
+ *     `invalid_text_representation`. Reachable because the columns are
+ *     `double precision` and a client can send text where a float is expected.
+ *
+ * AND NOTHING ELSE, which is the point of the list existing. It replaces a
+ * catch-all `return 400 { error: e.message }` that was documented as "a
+ * constraint violation lands here" and was in fact where EVERY write failure
+ * landed -- so a Neon compute suspending mid-transaction (57P01), a pooler
+ * dropping the connection, or a PGlite VFS error put the endpoint hostname or a
+ * local filesystem path in a 400 body, on the same unauthenticated preview URL
+ * that `handleStateRequest` redacts a 500 for. Measured, not hypothesised: the
+ * body was `{"error":"Connection terminated unexpectedly (ep-….aws.neon.tech)"}`.
+ * db/locks.ts already named half of this defect -- "db/api.ts would answer 400:
+ * 'your snapshot violates the schema', about data that is perfectly fine" -- and
+ * fixed it for 55P03 alone by translating that one code. This is the rest of it.
+ *
+ * FAILS CLOSED. An error with no recognisable `code` is answered by the redacted
+ * 500, not by this 400, so the worst a missing SQLSTATE costs is a constraint
+ * message an operator has to read in the log instead of the response. Both
+ * drivers do carry it -- node-postgres (which `@neondatabase/serverless`
+ * re-implements) is contractual about `.code`, and PGlite surfaces the server's
+ * error object intact -- so the degraded case is theoretical and the leak it
+ * replaces was not.
+ *
+ * No message fallback, deliberately, and this is where it differs from
+ * `isLockTimeout` in db/locks.ts. That one adds a wording check because failing
+ * to recognise a lock timeout means answering 400 to an infrastructure failure --
+ * it fails OPEN, so it wants a second chance. This one fails closed, and a
+ * substring match on a driver's message is exactly the kind of guess that would
+ * hand back the text it exists to withhold.
+ */
+const CLIENT_DATA_SQLSTATE = ['22', '23'];
+
+/** Is this a Postgres error about the submitted snapshot rather than about the server? */
+function isClientDataError(e: unknown): boolean {
+  if (typeof e !== 'object' || e === null) return false;
+  const code = (e as { code?: unknown }).code;
+  return typeof code === 'string' && CLIENT_DATA_SQLSTATE.includes(code.slice(0, 2));
 }
 
 /**
@@ -213,14 +267,27 @@ async function handle(store: StateStoreSurface, request: Request): Promise<Respo
           },
         );
       }
-      // A constraint violation lands here: an unknown funding source, a
-      // negative FTE, an estimate pointing at a row that is not there.
-      // The transaction has already rolled back -- the store is untouched.
-      return jsonResponse(
-        400,
-        { error: e instanceof Error ? e.message : String(e) },
-        await store.revision(),
-      );
+      // A constraint violation lands here -- an unknown funding source, a
+      // negative FTE, an estimate pointing at a row that is not there -- and now
+      // ONLY a constraint violation does. The transaction has already rolled
+      // back, so the store is untouched, and the message is the client's own
+      // payload described back to it: it already has the data, and "which
+      // constraint" is the only thing that makes a 400 actionable.
+      if (isClientDataError(e)) {
+        return jsonResponse(400, { error: (e as Error).message }, await store.revision());
+      }
+      // EVERYTHING ELSE IS RETHROWN, which is the fix rather than a tidy-up.
+      // This branch used to be the catch-all, so a dropped connection was
+      // answered "your snapshot violates the schema" WITH the driver's message
+      // in the body -- wrong status, wrong story, and the endpoint hostname on an
+      // unauthenticated URL. `isClientDataError` above has the measurement.
+      //
+      // Rethrown rather than answered here so that one place decides what a
+      // failure nobody anticipated may say. `handleStateRequest`'s catch logs it
+      // against a reference and answers the redacted 500 -- and the
+      // `await store.revision()` above, which is another query on a connection
+      // that may have just died, is not on that path at all.
+      throw e;
     }
   }
 
@@ -231,29 +298,112 @@ async function handle(store: StateStoreSurface, request: Request): Promise<Respo
 }
 
 /**
- * One catch for the whole handler, so a failure anywhere becomes a 500 with a
- * message rather than an unhandled rejection the framework renders its own way.
+ * What a 500 body says instead of the message.
  *
- * It now LOGS as well as answering. A 500 here is by definition something the
- * handler did not anticipate, and until this line the only record of one was the
- * response body — which is fine on localhost and useless once the server is
- * somewhere you cannot attach a debugger to.
+ * Fixed text, so there is nothing to interpolate and therefore nothing to leak.
+ * The reference beside it is what turns "something failed" into something an
+ * operator can act on -- db/reference.ts carries that argument.
+ */
+export const INTERNAL_ERROR =
+  'The server could not complete this request. Nothing about your data has changed; ' +
+  'quote the reference below and the server log says why.';
+
+/**
+ * The handler, plus the store it runs against, plus the one catch that has to
+ * cover BOTH.
  *
- * The body still carries the message. It is deliberately NOT redacted the way
- * the boot error is: that one renders into a page body, this one answers a fetch
- * the app makes about a write it just attempted, and the 400 beside it returns
- * constraint text by design because the client's own payload caused it. Whether
- * an internet-facing 500 should say this much is Phase 3's question — it owns
- * the API edge and gets the security review.
+ * A PROVIDER AND NOT A STORE, and that parameter is a bug fix rather than a
+ * style. app/api/state/route.ts used to call `handleStateRequest(await
+ * stateStore(), request)`, which puts the OPEN outside this try: an unreachable
+ * host, a bad connection option, a contended MIGRATION_LOCK or the seed refusal
+ * propagated to Next, which rethrows and answers its own opaque 500 -- no log
+ * line of ours, no reference to quote, and for the seed refusal no way at all to
+ * tell "this database has no data in it" from "this database is not there". The
+ * most likely failure of the lot was the one failure this file's contract did not
+ * reach. Taking the provider is what makes the open one of the things the catch
+ * covers; the alternative was a second catch in route.ts, which would make that
+ * file a shim with a redaction policy in it rather than four one-line exports.
+ *
+ * It does NOT make the open part of `handle`, and so it does not change which
+ * status an unopenable store answers a DELETE with -- that was a 500 before and
+ * is a 500 now. What changed is that the 500 is ours: logged, referenced, and
+ * redacted on purpose rather than by whatever the framework happens to render.
+ *
+ * THE BODY NO LONGER CARRIES `e.message`, and the deferral that let it is over.
+ * The previous version argued that the boot page redacts because it renders into
+ * markup while this answers a fetch, and left the question to Phase 3. The
+ * argument does not survive the case: `store.read()` failing on a dropped Neon
+ * socket mid-request produces the same `getaddrinfo ENOTFOUND
+ * ep-….aws.neon.tech` the page refuses to show, on the same preview URL, with
+ * the same absence of auth in front of it -- and a fetch response is one
+ * devtools pane away from the same screenshot. So a 500 says INTERNAL_ERROR and
+ * a reference, and the real message goes to the log keyed by it.
+ *
+ * THE 400 AND 409 BESIDE IT STILL SAY EVERYTHING, and that is not an
+ * inconsistency -- but it only became TRUE when `isClientDataError` landed. Those
+ * two describe the CLIENT'S OWN PAYLOAD back to it: a named constraint, a stale
+ * revision, both about data the client already holds. The 400 used to be the
+ * catch-all for every write failure and therefore said no such thing; the first
+ * draft of this paragraph asserted the safe version of it and was wrong, which
+ * is how the leak survived a review. A 500 is by definition something this
+ * handler did not anticipate, which is exactly the class whose text nobody has
+ * read and nobody can vouch for.
+ *
+ * TWO CONDITIONS GET SOMETHING BETTER THAN THE 500, because they are
+ * anticipated and each has an answer:
+ *
+ *   * THE SEED REFUSAL -- 503 + EMPTY_STORE_REMEDY. Same reasoning as the boot
+ *     page's `remedy`: that string is a constant that interpolates nothing, so it
+ *     cannot name a host, a role or a path, and it names the one command that
+ *     fixes the problem. No `Retry-After`, because waiting does not help -- a
+ *     human has to load the data, and a header promising otherwise would be a
+ *     lie. (`saveToServer` ignores the header today either way; see
+ *     RETRY_AFTER_SECONDS.)
+ *   * A LOCK NOBODY LET GO OF -- 503 + `Retry-After`, exactly as the write path
+ *     answers one. The open takes MIGRATION_LOCK (db/pg.ts), so two concurrent
+ *     cold starts against an unmigrated database put one of them here, and it IS
+ *     the retryable case: come back in RETRY_AFTER_SECONDS and the migration has
+ *     committed. LockUnavailableError's message interpolates a wait in
+ *     milliseconds and a numeric lock key and nothing else -- the driver's real
+ *     error, with its SQLSTATE and relation name, stays on `e.cause`, which stays
+ *     server-side. Without this branch a contended cold start got the
+ *     reference-only 500: unactionable, and contradicted by three comments
+ *     (including app/api/state/route.ts's) that name it as a failure this catch
+ *     now covers properly.
  */
 export async function handleStateRequest(
-  store: StateStoreSurface,
+  openStore: () => Promise<StateStoreSurface>,
   request: Request,
 ): Promise<Response> {
   try {
-    return await handle(store, request);
+    return await handle(await openStore(), request);
   } catch (e) {
-    console.error(`[state] ${request.method} ${ROUTE} failed`, e);
-    return jsonResponse(500, { error: e instanceof Error ? e.message : String(e) });
+    const reference = failureReference();
+    console.error(`[state] ${request.method} ${ROUTE} failed (ref ${reference})`, e);
+    if (isEmptyStoreError(e)) {
+      // A name check rather than `instanceof`, for the fourth time in this layer
+      // and for the fourth time for the same reason: Next reaches db/store.ts
+      // through two module graphs, so there are two EmptyStoreError classes.
+      // db/store.ts's guard carries the argument.
+      return jsonResponse(503, { error: EMPTY_STORE_REMEDY, reference });
+    }
+    if (isLockUnavailableError(e)) {
+      // Built here rather than through `jsonResponse` for the same reason the
+      // write path's 503 is: `Retry-After` is not the optional third argument,
+      // and widening that argument for one more caller would make two response
+      // shapes read as one.
+      return new Response(
+        JSON.stringify({ error: e.message, retryAfterSeconds: RETRY_AFTER_SECONDS, reference }),
+        {
+          status: 503,
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+            'Retry-After': String(RETRY_AFTER_SECONDS),
+          },
+        },
+      );
+    }
+    return jsonResponse(500, { error: INTERNAL_ERROR, reference });
   }
 }

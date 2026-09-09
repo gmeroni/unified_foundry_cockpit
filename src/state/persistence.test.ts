@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseAndMigrate, saveToServer } from './persistence';
+import { createInitialSnapshot, parseAndMigrate, saveToServer } from './persistence';
 import { seedState } from './seed';
 import { useStore } from './store';
 import type { AppState } from '@/domain/types';
@@ -100,5 +100,45 @@ describe('saveToServer', () => {
     expect(await saveToServer(before)).toBe('conflict');
     expect(useStore.getState().data).not.toBe(before);
     expect(useStore.getState().data.projects[0]!.name).toBe('ADOPTED-FROM-SERVER');
+  });
+
+  it('writes nothing when the store has been EMPTIED underneath this tab', async () => {
+    // THE SECOND SEEDING PATH, and the reason server/state.ts re-checks the seed
+    // policy at BOOT and nowhere else. A configured database emptied mid-session
+    // -- a Neon branch reset, a restore, a TRUNCATE -- answers `GET /api/state`
+    // 204 and refuses this tab's PUT with 409, because `meta` is gone and
+    // `lockRevision` reads 0. If the client answered that the way it answers an
+    // `empty` BOOT verdict, it would PUT its own bundled seed and the demo
+    // dataset would land in the real database through the route instead of
+    // through the layout, with the boot-time refusal beside the point.
+    //
+    // It does not, and this is the assertion that says so rather than a comment
+    // claiming it: `fetchServerState` maps 204 to `empty`, `adoptServerState`
+    // returns early on anything that is not `data`, and `needsInitialSnapshot`
+    // -- the one flag that turns "empty" into a write -- is armed by
+    // `adoptBootSnapshot` alone. Wire the API's own "empty" into that flag and
+    // the second `puts` check goes red.
+    const puts: string[] = [];
+    const before = useStore.getState().data;
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'PUT') {
+        puts.push(String(init?.body ?? ''));
+        return Promise.resolve(respond(409, { error: 'stale', revision: 0, expected: 3 }));
+      }
+      // 204 and no body, exactly as db/api.ts answers an empty store.
+      return Promise.resolve(
+        new Response(null, { status: 204, headers: { 'X-State-Revision': '0' } }),
+      );
+    });
+
+    expect(await saveToServer(before)).toBe('conflict');
+    // Nothing adopted. Reference identity, the same strongest-form check the 503
+    // test uses: every mutator in this store produces a fresh object.
+    expect(useStore.getState().data).toBe(before);
+    expect(puts).toHaveLength(1);
+
+    // And the seed path stays disarmed. A no-op unless a boot said `empty`.
+    await createInitialSnapshot();
+    expect(puts).toHaveLength(1);
   });
 });

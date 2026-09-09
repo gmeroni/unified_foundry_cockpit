@@ -14,14 +14,25 @@
 //
 // Relative imports, not `@/`: that alias means `src/`, and neither db/ nor
 // server/ is part of the browser tree.
+//
+// `stateStore` IS PASSED, NOT AWAITED, and that one character is a bug fix. This
+// used to read `handleStateRequest(await stateStore(), request)`, which put the
+// open OUTSIDE the handler's only catch: an unreachable host, a bad connection
+// option, a contended MIGRATION_LOCK or the empty-configured-database refusal
+// propagated to Next, which rethrows and answers its own opaque 500 -- no log
+// line, no `Retry-After`, no remedy, none of the contract db/api.ts documents.
+// Handing over the provider makes the open one of the failures that file's catch
+// covers, which is also why the fix is not a catch here: this module stays four
+// one-line exports over the contract rather than a shim with a redaction policy
+// in it that nothing tests.
 
 import { handleStateRequest } from '../../../db/api.ts';
 import { stateStore } from '../../../server/state.ts';
 
 export const dynamic = 'force-dynamic';
 
-async function serve(request: Request): Promise<Response> {
-  return handleStateRequest(await stateStore(), request);
+function serve(request: Request): Promise<Response> {
+  return handleStateRequest(stateStore, request);
 }
 
 export const GET = serve;

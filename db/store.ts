@@ -172,8 +172,16 @@ export function shouldAutoSeed(options: StoreOptions): boolean {
 }
 
 /**
- * The store is empty and this process may not fill it. Raised by `open()`, so
- * the server does not start.
+ * The store is empty and this process may not fill it.
+ *
+ * TWO RAISE SITES, one condition. `open()` raises it when the database is
+ * already empty as the process starts, so the server does not start. And
+ * `bootSnapshot` in server/state.ts raises it when a database that opened fine
+ * is empty by the time a request reads it -- a Neon branch reset, a
+ * point-in-time restore, a TRUNCATE. The store is pinned for the life of the
+ * process, so the second is not covered by the first; that module's comment has
+ * the chain. Same error because it is the same fact about the same database, and
+ * the same remedy fixes it.
  *
  * CARRIES NOTHING FROM THE OPTIONS. No URL, no host, no role, no path -- the
  * message is `EMPTY_STORE_REMEDY` and nothing else, which is what lets
@@ -267,12 +275,18 @@ export class StateStore {
    * silently diverge (measured, on PGlite 0.5.8; data/README.md's "Two servers,
    * one directory" records it). So the lock cannot fire.
    *
-   * It stays for three reasons, none of them sentiment. It is the only thing
+   * It stays for two reasons, neither of them sentiment. It is the only thing
    * making the primitive correct for a caller that IS allowed to seed a real
-   * Postgres -- db/concurrency.test.ts is that caller today and Phase 4's data
-   * load is the next one. Removing it would delete the only test in the repo
-   * that can prove the seed path is race-safe. And it costs one advisory lock on
-   * a path that runs once per process.
+   * Postgres, which db/concurrency.test.ts is; and removing it would delete the
+   * only test in the repo that can prove the seed path is race-safe. It costs
+   * one advisory lock on a path that runs once per process.
+   *
+   * IT USED TO CLAIM A THIRD REASON -- "Phase 4's data load is the next one" --
+   * and that caller does not exist. scripts/push-live-data.mjs never touches
+   * `StateStore`: it calls `openDb` and `writeSnapshot` directly and takes no
+   * advisory lock at all. Corrected rather than deleted, because a comment
+   * naming a caller that is not there is the same defect as an `instanceof` that
+   * cannot match, and this file argues against that one three times.
    *
    * LOCKED, AND RE-CHECKED INSIDE THE LOCK, for the reason `applyMigrations`
    * already is: on a serverless deployment "one process starts up" is really

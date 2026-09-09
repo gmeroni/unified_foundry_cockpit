@@ -846,11 +846,18 @@ describe.skipIf(!DATABASE_URL)(BOOTSTRAP_SUITE, () => {
           // page body by src/components/Boot.tsx. Asserted against the URL's own
           // parts rather than a fixed string, so it stays a real check wherever
           // this file is pointed.
+          //
+          // GUARDED, BECAUSE `'abc'.includes('')` IS TRUE. `url.username` and
+          // `url.password` are `''` for a TEST_DATABASE_URL with trust auth or
+          // no role in it, and an unguarded `not.toContain('')` fails
+          // unconditionally -- a red build about a leak that cannot happen,
+          // whose cause is invisible in the diff of the file under test. Only
+          // `hostname` is always present.
           const url = new URL(raceUrl);
           const message = (result.reason as Error).message;
           expect(message).not.toContain(url.hostname);
-          expect(message).not.toContain(url.username);
-          expect(message).not.toContain(url.password);
+          if (url.username) expect(message).not.toContain(url.username);
+          if (url.password) expect(message).not.toContain(url.password);
           expect(message).not.toContain(raceName);
         }
       } finally {

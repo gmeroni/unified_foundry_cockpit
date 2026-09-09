@@ -100,7 +100,12 @@ describe('the seed policy', () => {
     expect((error as Error).message).toBe(EMPTY_STORE_REMEDY);
   });
 
-  it('leaves the database untouched when it refuses', async () => {
+  it('leaves the database EMPTY when it refuses', async () => {
+    // "Empty", not "untouched", which the title used to say and the body never
+    // claimed: `openDb` runs the migrations BEFORE `bootstrap` is reached, so a
+    // refused open leaves a fully migrated schema behind. That is fine and is not
+    // what the refusal is about.
+    //
     // NOT the same assertion as "open() threw", and this is the one that matters:
     // a refusal that had already run half of db/seed.sql would be worse than no
     // refusal at all. Checked through a store that IS allowed to open the same

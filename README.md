@@ -78,7 +78,7 @@ hands it to a client `StateProvider` as initial state. The browser therefore
 makes no `/api/state` call before its first render, and there is no version of
 this app that renders the seed and then replaces it.
 
-Three outcomes, and the third is the one that matters:
+Four outcomes, and the last two are the ones that matter:
 
 | The store                     | What you see                                                         |
 | ----------------------------- | -------------------------------------------------------------------- |
@@ -87,12 +87,19 @@ Three outcomes, and the third is the one that matters:
 | is empty (a set DATABASE_URL) | a blocking error naming `npm run push:live`, and no app at all       |
 | cannot be read                | a blocking error, and no app at all                                  |
 
-The fourth row is the same argument as the third, one step earlier. A configured
+The third row is the same argument as the fourth, one step earlier. A configured
 database that happens to be empty used to fill itself with the eight-project
 **demo** dataset, and eight projects with plausible euro figures look exactly
 like a working deployment — so the deployment that had loaded no data was the one
 that looked fine. `data/README.md` has the rule and why it keys on
 `DATABASE_URL` rather than on `VERCEL_ENV`.
+
+That rule is checked **twice** — once when the store opens, and again on every
+boot read. The store is opened once per server process and kept, so a configured
+database emptied _after_ a successful open (a Neon branch reset, a restore, a
+`TRUNCATE`) would otherwise land in the second row and let the browser write its
+own bundled seed into the real database. `bootSnapshot` in `server/state.ts` has
+the chain, and `server/state.test.ts` reproduces it.
 
 The version before this awaited a `GET /api/state` with a four-second timeout
 before it called `render()` — no spinner, no skeleton, so a slow store was a

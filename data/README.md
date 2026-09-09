@@ -103,6 +103,10 @@ PUT  /api/state   200 { ok, revision }        the body is a bare AppState
                   409 { revision, expected }  If-Match was stale
                   503 { error } + Retry-After the write lock was held; nothing was written
                   400                         invalid JSON, or the schema refused it
+any  /api/state   503 { error, reference }    the store cannot be OPENED: it is
+                                              configured and empty, or a
+                                              migration lock never cleared
+                  500 { error, reference }    anything else — message REDACTED
 ```
 
 The body is the same plain `AppState` the JSON file used to hold, which is why
@@ -113,20 +117,44 @@ travels in headers.
 than a tidier status code. Both mean "your write did not land"; they tell the
 client opposite things about its own data. A 409 means someone else committed
 newer work, so `saveToServer` adopts the server's snapshot and this tab's copy
-goes. A 503 means **nobody committed anything** — the write never got the lock —
-so the only copy of that edit is the one in this tab, and adopting would delete
-it. 503 therefore carries no `X-State-Revision`: there is nothing newer to adopt.
+goes. The contended-lock 503 means **nobody committed anything** — the write
+never got the lock — so the only copy of that edit is the one in this tab, and
+adopting would delete it. It therefore carries no `X-State-Revision`: there is
+nothing newer to adopt. (The other 503, two paragraphs down, is a different
+condition with the same "your edit is still yours" consequence.)
 `db/api.ts` and `db/locks.ts` carry the reasoning; `db/concurrency.test.ts` and
 `src/state/persistence.test.ts` hold the proofs on each side.
 
-Both refusals are matched **by `name`, not `instanceof`** — `isStaleRevisionError`
-in [`db/store.ts`](../db/store.ts) and `isLockUnavailableError` in
-[`db/locks.ts`](../db/locks.ts). Next compiles server code into two module
-graphs, one for Server Components and one for Route Handlers, and both reach
-`db/`; the store instance is shared but the error classes are not, so an
-`instanceof` here silently answers 400 to a refusal raised through the other
-graph. That cost an afternoon once for the 409 and was fixed for the 503 before
-it could cost a second one.
+**A 500 says nothing about why**, and that is the one place this contract is
+deliberately less helpful than it could be. The body is a fixed sentence plus a
+short reference, and the driver's message goes to the server log keyed by that
+reference. A 500 is by definition something the handler did not anticipate — a
+dropped Neon socket mid-read produces `getaddrinfo ENOTFOUND
+ep-….aws.neon.tech`, which names the endpoint — and an HTTP body is one devtools
+pane away from a screenshot on a preview URL that has no auth in front of it yet.
+The 400 and 409 beside it still say everything, because those describe the
+client's _own payload_ back to it. `db/reference.ts` carries the argument, which
+is the same one `server/state.ts` makes about the boot page.
+
+**An empty configured store is a 503 with the remedy in it**, not a redacted 500:
+`EMPTY_STORE_REMEDY` is a constant that interpolates nothing, so it cannot name a
+host, a role or a path, and it names the one command that fixes the problem. It
+carries no `Retry-After` — unlike the contended-lock 503, waiting does not help.
+
+All three refusals are matched **by `name`, not `instanceof`** —
+`isStaleRevisionError` and `isEmptyStoreError` in [`db/store.ts`](../db/store.ts),
+`isLockUnavailableError` in [`db/locks.ts`](../db/locks.ts). Next compiles server
+code into two module graphs, one for Server Components and one for Route
+Handlers, and both reach `db/`; the store instance is shared but the error
+classes are not, so an `instanceof` here silently answers 400 to a refusal raised
+through the other graph. That cost an afternoon once for the 409 and was fixed for
+the 503 before it could cost a second one.
+
+**The store is opened by the handler, not before it.** `app/api/state/route.ts`
+hands `handleStateRequest` the store _provider_; awaiting it at the call site put
+every open failure — unreachable host, bad connection option, contended migration
+lock, the empty-database refusal — outside the handler's only catch, and Next
+answered its own opaque 500 with none of the above.
 
 Unchanged by the move from a Vite plugin to an App Router route handler —
 `db/api.ts` answers a `Request` with a `Response`, both of which are Node
