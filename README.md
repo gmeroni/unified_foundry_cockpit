@@ -48,22 +48,26 @@ there is the specification.
 
 ## Where the data lives
 
-**`data/cockpit.db`** — SQLite, shaped by `db/schema.sql`. Read
-[`data/README.md`](data/README.md) for the whole chain: schema → store → the
-`/api/state` wire contract → `AppState` → engine → views, plus how two open tabs
-stay out of each other's way.
+**Postgres**, shaped by `db/schema.sql`. `DATABASE_URL` if it is set (Neon, in
+production), otherwise an embedded [PGlite](https://pglite.dev) database — the
+same Postgres compiled to WebAssembly, so tests, CI and offline dev need no
+service and no account. Read [`data/README.md`](data/README.md) for the whole
+chain: schema → store → the `/api/state` wire contract → `AppState` → engine →
+views, plus how two open tabs stay out of each other's way.
 
 Short version: the dev/preview server serves the database over `/api/state`, so
-every browser on it shares one store. The production static build has no server
+every browser on it shares one store, and writers serialise on a locked `meta`
+row rather than overwriting each other. The production static build has no server
 and falls back to `localStorage`, read-mostly. `/data/` is gitignored — it holds
-real client projects and real people's names.
+real client projects and real people's names, including the pre-Postgres
+`data/cockpit.db` that `npm run push:live` exists to move.
 
 ## Develop
 
 ```bash
 npm install
 npm run dev            # Vite dev server + the /api/state database API
-npm test               # Vitest: engine math, state, the SQLite layer, the oracle
+npm test               # Vitest: engine math, state, the storage layer, the oracle
 npm run test:e2e       # Playwright: the five routes, in a real browser
 npm run typecheck      # tsc --noEmit (strict)
 npm run lint           # eslint
@@ -71,8 +75,9 @@ npm run format         # prettier --write .
 npm run build          # tsc + vite build -> dist/
 ```
 
-Node **22.5+** is required and load-bearing: the store runs on `node:sqlite`,
-which does not exist before it. See `.nvmrc`.
+Node **22.5+** is required and load-bearing: `node:sqlite` reads the
+pre-Postgres store (`db/sqliteSource.ts`, and the two scripts that move it), and
+it does not exist before 22.5. See `.nvmrc`.
 
 Generated artefacts are committed, so the browser build never needs the database:
 
@@ -80,19 +85,25 @@ Generated artefacts are committed, so the browser build never needs the database
 npm run gen:types      # db/schema.sql -> db/rows.generated.ts, src/domain/generated.ts
 npm run gen:seed       # db/seed.sql   -> src/state/seed.generated.json
 npm run gen:check      # CI: fail if either is stale
-npm run report:projects  # projects / WOs / rates, read from the live store
+npm run report:projects  # projects / WOs / rates, read from the pre-Postgres store
 npm run oracle:live    # local-only before/after report over the live dataset
+npm run check:fidelity # local-only: does the live store survive SQLite -> Postgres?
+npm run push:live      # local-only: DRY RUN unless --confirm. Moves the real dataset.
 ```
 
 `oracle:live` is the refactor safety net: run it before a change and after, and
-diff. It is deliberately outside `npm test` and CI, because the file it reads
-does not exist in a fresh checkout.
+diff. `check:fidelity` is the storage counterpart — the oracle proves the engine
+unchanged, this proves the live rows round-trip, floats bit for bit. Both are
+deliberately outside `npm test` and CI, because the files they read do not exist
+in a fresh checkout.
 
-`test:e2e` starts its own dev server on its own port against a throwaway database
-seeded from `db/seed.sql`, so it never touches `data/cockpit.db` and runs in CI
-unchanged — it checks the store's project ids before its first write and refuses
-to run against anything but the seed. `e2e/routes.ts` holds every URL the suite
-uses, view paths and `/api/state` alike, so the Next.js migration edits one file.
+`test:e2e` starts its own dev server on its own port with `DATABASE_URL` and
+`COCKPIT_PGDATA` blanked, so its store is an in-memory database seeded from
+`db/seed.sql` that lives and dies with the run. It therefore runs in CI unchanged
+and cannot reach a real one — and it checks the store's project ids before its
+first write and refuses to run against anything but the seed. `e2e/routes.ts`
+holds every URL the suite uses, view paths and `/api/state` alike, so the Next.js
+migration edits one file.
 
 Before reorganising stylesheets, prove the reorganisation lossless:
 
@@ -110,9 +121,10 @@ under `data/`, which is gitignored — they are build output, not source.
 
 ## Architecture
 
-- **`db/`** — the schema of record, forward-only SQL migrations, the
-  snapshot ⇄ rows mapping and the `/api/state` middleware. Node-only; every
-  module runs under plain `node file.ts`.
+- **`db/`** — the schema of record, forward-only SQL migrations, the two
+  Postgres drivers behind one interface, the snapshot ⇄ rows mapping and the
+  `/api/state` middleware. Node-only; every module runs under plain
+  `node file.ts`, which `db/portability.test.ts` enforces.
 - **`src/domain/`** — types, period/role constants, and the enums generated from
   the database schema. The floor of the dependency graph.
 - **`src/engine/`** — the pure calculation core: `time`, `capacity`, `demand`,

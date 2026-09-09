@@ -15,6 +15,13 @@
 // sources and role labels; projects are anonymised as P01..Pnn in project order,
 // and resources are never named. Keep it that way — /data/ is gitignored on
 // purpose and this output is meant to be safe to paste into a PR.
+//
+// STILL READS THE SQLITE FILE. The app's store is Postgres from Phase 1 onward,
+// but the real dataset is in data/cockpit.db until it is deliberately pushed
+// (scripts/push-live-data.mjs), so this points where the data actually is. It
+// reads through db/sqliteSource.ts, which presents the file to the SAME mapper
+// the Postgres store uses — so the numbers here are the numbers the app would
+// compute, not a second interpretation of the same rows.
 
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -26,17 +33,20 @@ const DB_FILE = path.join(ROOT, 'data', 'cockpit.db');
 if (!existsSync(DB_FILE)) {
   console.error(
     `no store at data/cockpit.db.\n` +
-      `It is gitignored on purpose — start the app (npm run dev) once and it will be created.`,
+      `It is gitignored on purpose, and Phase 1 moved the app off it — this report ` +
+      `reads the pre-Postgres file, which only exists on a machine that ran the app before.`,
   );
   process.exit(1);
 }
 
-const { openDb } = await import(pathToFileURL(path.join(ROOT, 'db', 'sqlite.ts')).href);
+const { openSqliteSource } = await import(
+  pathToFileURL(path.join(ROOT, 'db', 'sqliteSource.ts')).href
+);
 const { assembleSnapshot } = await import(pathToFileURL(path.join(ROOT, 'db', 'snapshot.ts')).href);
 
-const db = openDb(DB_FILE);
-const { data, revision } = assembleSnapshot(db);
-db.close();
+const source = openSqliteSource(DB_FILE);
+const { data, revision } = await assembleSnapshot(source);
+source.close();
 
 const euro = (n) =>
   n === null || n === undefined ? '—' : `€${Math.round(n).toLocaleString('en-IE')}`;

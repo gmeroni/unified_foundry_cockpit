@@ -34,15 +34,15 @@ INSERT INTO estimate_month (seq, month_key) VALUES
 
 -- skill_profile (9)
 INSERT INTO skill_profile (id, seq, name, premium_flex, ord) VALUES
-  ('sk-01', 0, 'Delivery Lead', 0, 0),
-  ('sk-02', 1, 'Program Director', 0, 1),
-  ('sk-03', 2, 'Change Manager', 1, 2),
-  ('sk-04', 3, 'SME', 1, 3),
-  ('sk-05', 4, 'Functional', 0, 4),
-  ('sk-06', 5, 'Data Eng', 0, 5),
-  ('sk-07', 6, 'Data Viz', 0, 6),
-  ('sk-08', 7, 'Web App', 0, 7),
-  ('sk-09', 8, 'Architect', 1, 8);
+  ('sk-01', 0, 'Delivery Lead', false, 0),
+  ('sk-02', 1, 'Program Director', false, 1),
+  ('sk-03', 2, 'Change Manager', true, 2),
+  ('sk-04', 3, 'SME', true, 3),
+  ('sk-05', 4, 'Functional', false, 4),
+  ('sk-06', 5, 'Data Eng', false, 5),
+  ('sk-07', 6, 'Data Viz', false, 6),
+  ('sk-08', 7, 'Web App', false, 7),
+  ('sk-09', 8, 'Architect', true, 8);
 
 -- resource (12)
 INSERT INTO resource (id, seq, name, area, skill_profile_id, ord) VALUES
@@ -211,14 +211,14 @@ INSERT INTO sow (code, seq, label, override_value, ord) VALUES
 
 -- project (8)
 INSERT INTO project (id, seq, name, description, ord, created_at, funding_source, secondary_source, secondary_pct, descoped, client_estimate, credit_wo) VALUES
-  ('prj-01', 0, 'RC Roles', 'Core Royal Canin governance roles — Program Director, Change Manager and SME steering the Unified Foundry program.', 0, '2026-03-02T09:00:00.000Z', 'EOS Core', NULL, NULL, 0, NULL, NULL),
-  ('prj-02', 1, 'Warehouse Design', 'Functional and data design of the warehouse reporting layer, ahead of the build workstream.', 1, '2026-03-08T09:00:00.000Z', 'EOS Core', NULL, NULL, 0, NULL, NULL),
-  ('prj-03', 2, 'Upload Hub', 'Web front-end for the data upload hub, letting business users load and validate source files.', 2, '2026-03-14T09:00:00.000Z', 'EOS Core', NULL, NULL, 0, NULL, NULL),
-  ('prj-04', 3, 'Aurora R5 Scaling', 'Scaling the Aurora platform to Release 5 with added data-engineering and functional capacity.', 3, '2026-03-20T09:00:00.000Z', 'EOS Core', NULL, NULL, 0, NULL, NULL),
-  ('prj-05', 4, 'EOS Value Dashboard', 'Executive dashboard surfacing EOS value, adoption and outcome metrics for leadership.', 4, '2026-03-26T09:00:00.000Z', 'EOS Value', NULL, NULL, 0, NULL, NULL),
-  ('prj-06', 5, 'Aurora Clinical Alliance', 'Aurora extension scoped for the clinical-alliance workstream; still in the pipeline.', 5, '2026-04-01T09:00:00.000Z', 'EOS Growth', NULL, NULL, 0, NULL, NULL),
-  ('prj-07', 6, 'CEE Portfolio', 'Central & Eastern Europe portfolio reporting and data-visualization buildout.', 6, '2026-04-07T09:00:00.000Z', 'EOS Growth', NULL, NULL, 0, NULL, NULL),
-  ('prj-08', 7, 'Gateway - Data Visualization', 'Gateway analytics layer delivering the client-facing data-visualization suite.', 7, '2026-04-13T09:00:00.000Z', 'D&A', NULL, NULL, 0, NULL, NULL);
+  ('prj-01', 0, 'RC Roles', 'Core Royal Canin governance roles — Program Director, Change Manager and SME steering the Unified Foundry program.', 0, '2026-03-02T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
+  ('prj-02', 1, 'Warehouse Design', 'Functional and data design of the warehouse reporting layer, ahead of the build workstream.', 1, '2026-03-08T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
+  ('prj-03', 2, 'Upload Hub', 'Web front-end for the data upload hub, letting business users load and validate source files.', 2, '2026-03-14T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
+  ('prj-04', 3, 'Aurora R5 Scaling', 'Scaling the Aurora platform to Release 5 with added data-engineering and functional capacity.', 3, '2026-03-20T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
+  ('prj-05', 4, 'EOS Value Dashboard', 'Executive dashboard surfacing EOS value, adoption and outcome metrics for leadership.', 4, '2026-03-26T09:00:00.000Z', 'EOS Value', NULL, NULL, false, NULL, NULL),
+  ('prj-06', 5, 'Aurora Clinical Alliance', 'Aurora extension scoped for the clinical-alliance workstream; still in the pipeline.', 5, '2026-04-01T09:00:00.000Z', 'EOS Growth', NULL, NULL, false, NULL, NULL),
+  ('prj-07', 6, 'CEE Portfolio', 'Central & Eastern Europe portfolio reporting and data-visualization buildout.', 6, '2026-04-07T09:00:00.000Z', 'EOS Growth', NULL, NULL, false, NULL, NULL),
+  ('prj-08', 7, 'Gateway - Data Visualization', 'Gateway analytics layer delivering the client-facing data-visualization suite.', 7, '2026-04-13T09:00:00.000Z', 'D&A', NULL, NULL, false, NULL, NULL);
 
 -- project_estimate_month (24)
 INSERT INTO project_estimate_month (project_id, seq, month_key) VALUES

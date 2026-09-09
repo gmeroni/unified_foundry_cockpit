@@ -80,8 +80,9 @@ function die(message, hint) {
 if (!existsSync(STATE_PATH)) {
   die(
     `no dataset at ${displayPath(STATE_PATH)}`,
-    'data/cockpit-state.json is gitignored on purpose. Start the app (npm run dev) to ' +
-      'create it, or pass a path to an exported JSON: npm run oracle:live -- ./export.json',
+    'data/cockpit-state.json is gitignored on purpose, and nothing writes it any more ' +
+      '(the store is Postgres). Pass a path to an exported JSON instead: ' +
+      'npm run oracle:live -- ./export.json',
   );
 }
 

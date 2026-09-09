@@ -25,7 +25,7 @@ export default defineConfig({
   },
   // Vitest 3 projects: default node environment for pure logic, jsdom only for component tests.
   // A parallel agent may add component tests under src/views/**/*.test.tsx; the jsdom project
-  // catches those. Node 22 is the minimum (required for node:sqlite in a later slice).
+  // catches those. Node 22 is the minimum (node:sqlite reads the pre-Postgres store).
   test: {
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
@@ -50,6 +50,14 @@ export default defineConfig({
           // migration will be trusting. A checker nobody has watched fail is
           // indistinguishable from `exit 0`.
           include: ['src/**/*.test.ts', 'db/**/*.test.ts', 'scripts/**/*.test.mjs'],
+          // Vitest's 5s default is sized for pure functions, and most of this
+          // project is. db/ is not: booting the embedded Postgres these tests run
+          // on takes about a second idle and comfortably over five under parallel
+          // load, so the default turns a busy CI runner into a red build for a
+          // reason that has nothing to do with the code. The files share instances
+          // where they can; this is the headroom for the boots that remain.
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
       {

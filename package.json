@@ -23,11 +23,14 @@
     "gen:check": "node scripts/gen-types.mjs --check && node scripts/gen-seed.mjs --check",
     "css:parity": "node scripts/css-parity.mjs",
     "report:projects": "node scripts/report-projects.mjs",
-    "oracle:live": "node scripts/oracle-live.mjs"
+    "oracle:live": "node scripts/oracle-live.mjs",
+    "check:fidelity": "node scripts/check-live-fidelity.mjs",
+    "push:live": "node scripts/push-live-data.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.9",
     "@fontsource-variable/geist-mono": "^5.2.8",
+    "@neondatabase/serverless": "1.1.0",
     "nanoid": "^5.0.9",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -35,6 +38,7 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.8",
     "@eslint/js": "^9.17.0",
     "@playwright/test": "^1.63.0",
     "@testing-library/jest-dom": "^6.6.3",

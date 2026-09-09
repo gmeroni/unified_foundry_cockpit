@@ -1,6 +1,6 @@
 // AppState <-> rows. The only place that knows both shapes.
 //
-// The engine, the store and every view are untouched by the move to SQLite:
+// The engine, the store and every view are untouched by the move to Postgres:
 // they still receive exactly the AppState snapshot the JSON file used to hold.
 //
 // ORDER IS LOAD-BEARING. Floating-point addition is not associative, so summing
@@ -8,8 +8,30 @@
 // move a rendered euro. Every collection therefore carries the array position it
 // had in the snapshot (`seq`) and every read is `ORDER BY seq`, reproducing the
 // arrays element for element rather than merely set-equal.
+//
+// Values are reproduced to the bit with ONE exception: -0 becomes 0, because a
+// bound parameter is serialised with String() and String(-0) is "0". No column
+// here can carry a meaningful -0 (every float is a rate, an FTE or a percentage,
+// all bounded >= 0), and the live store holds none -- scripts/check-live-fidelity.mjs
+// compares with Object.is, which distinguishes them, and reports zero differences.
+//
+// ROUND TRIPS ARE THE NEW COST. Against a local SQLite file a statement was
+// microseconds; against Neon it is a network hop, so both directions are shaped
+// to send as few as possible:
+//
+//   read   ONE batch of 14 parameterless SELECTs -> 1 round trip.
+//   write  BEGIN, the two revision locks, ONE batch of 14 DELETEs, then ONE
+//          INSERT per non-empty table (`unnest` of column arrays, so 812 rows
+//          arrive as 14 statements rather than 812), then COMMIT. 19 at the
+//          outside, measured rather than counted by eye.
+//
+// The inserts are not folded further into a single data-modifying CTE chain: it
+// would save 13 more hops and cost the reader the ability to see, per table,
+// exactly what is written. If a write ever becomes the bottleneck, that is the
+// next move -- foreign keys survive it, because their triggers fire at the end
+// of the enclosing statement, by which time every CTE has inserted.
 
-import type { DatabaseSync } from 'node:sqlite';
+import type { PgConnection, Queryable } from './pg.ts';
 import type {
   DbAllocation,
   DbBusinessDayOverride,
@@ -46,84 +68,144 @@ export interface RevisionedSnapshot {
   revision: number;
 }
 
-const all = <T>(db: DatabaseSync, sql: string): T[] => db.prepare(sql).all() as T[];
-
 // ---------------------------------------------------------------------------
 // Read: rows -> AppState
 // ---------------------------------------------------------------------------
 
+/**
+ * Every read the assembler needs, in one list so it can go out as one batch.
+ * The order here IS the result order -- keep the two in step.
+ */
+const READ_STATEMENTS = [
+  'SELECT * FROM meta WHERE id = 1',
+  'SELECT * FROM rate_config WHERE id = 1',
+  'SELECT * FROM period_month ORDER BY seq',
+  'SELECT * FROM estimate_month ORDER BY seq',
+  'SELECT * FROM skill_profile ORDER BY seq',
+  'SELECT * FROM resource ORDER BY seq',
+  'SELECT * FROM allocation ORDER BY seq',
+  'SELECT * FROM project_estimate_month ORDER BY project_id, seq',
+  'SELECT * FROM project_wo ORDER BY project_id, seq',
+  'SELECT * FROM project ORDER BY seq',
+  'SELECT * FROM estimate_row ORDER BY seq',
+  'SELECT * FROM estimate ORDER BY seq',
+  'SELECT * FROM sow ORDER BY seq',
+  'SELECT * FROM business_day_override ORDER BY seq',
+] as const;
+
 /** True when the store holds a snapshot (a `meta` row). A migrated-but-empty DB does not. */
-export function hasSnapshot(db: DatabaseSync): boolean {
-  return (db.prepare('SELECT COUNT(*) AS n FROM meta').get() as { n: number }).n > 0;
+export async function hasSnapshot(db: Queryable): Promise<boolean> {
+  // EXISTS rather than COUNT(*): count is bigint, which Postgres drivers hand
+  // back as a STRING to avoid silently truncating past 2^53. `> 0` on a string
+  // is a comparison nobody meant to write.
+  const rows = await db.query<{ present: boolean }>(
+    'SELECT EXISTS (SELECT 1 FROM meta) AS present',
+  );
+  return rows[0]?.present === true;
 }
 
-export function readRevision(db: DatabaseSync): number {
-  const row = db.prepare('SELECT revision FROM meta WHERE id = 1').get() as
-    | { revision: number }
-    | undefined;
-  return row?.revision ?? 0;
+export async function readRevision(db: Queryable): Promise<number> {
+  const rows = await db.query<{ revision: number }>('SELECT revision FROM meta WHERE id = 1');
+  return rows[0]?.revision ?? 0;
 }
 
 /**
- * Assemble the whole AppState. One query per collection, then a single indexing
- * pass for the two per-project child tables -- no N+1.
+ * The advisory-lock key every writer serialises on. An arbitrary constant; its
+ * only requirement is that both writers pick the same one.
  */
-export function assembleSnapshot(db: DatabaseSync): RevisionedSnapshot {
-  const meta = db.prepare('SELECT * FROM meta WHERE id = 1').get() as DbMeta | undefined;
+const WRITE_LOCK = 8_723_641;
+
+/**
+ * The same read, under the lock that makes the optimistic-concurrency check
+ * airtight rather than merely likely. Only legal inside a transaction.
+ *
+ * WHY THE ROW LOCK IS NOT ENOUGH ON ITS OWN, which is subtle and cost a review
+ * to find. `writeSnapshot` clears `meta` and re-inserts it, so the row that
+ * `FOR UPDATE` locks is DELETED by the transaction holding the lock. Under READ
+ * COMMITTED -- what a bare BEGIN gives -- a second writer that blocks on that
+ * lock and then sees the row deleted does not retry: the locking clause skips
+ * it and the SELECT returns NOTHING. `lockRevision` would fall through to 0, and
+ * a client that sent `If-Match: 0` (which the empty-store bootstrap path does)
+ * or no If-Match at all would then pass the comparison, delete the winner's
+ * `meta` row and write revision 1 over it. A lost update, answered with a 200,
+ * and invisible to PGlite because PGlite has a single connection and therefore
+ * cannot have two transactions at once.
+ *
+ * `pg_advisory_xact_lock` locks a NUMBER, which no statement can delete, so
+ * writers queue on it whatever the write path does to the rows -- including on
+ * a completely empty store, where there is no row to lock at all. It is
+ * transaction-scoped, so it is released by COMMIT or ROLLBACK and is safe behind
+ * a transaction-mode pooler (Neon's pooled endpoint is PgBouncer).
+ *
+ * `FOR UPDATE` stays on the read below. It is redundant while every writer
+ * takes the advisory lock first, and it is the guard rail for the day one does
+ * not -- a granular write path, say, that updates `meta` without replacing it.
+ *
+ * NOT VERIFIABLE HERE: PGlite cannot open two connections, so no test in this
+ * repo can produce the race. Phase 4 has to prove it against a real Postgres.
+ */
+export async function lockRevision(tx: PgConnection): Promise<number> {
+  await tx.query('SELECT pg_advisory_xact_lock($1)', [WRITE_LOCK]);
+  const rows = await tx.query<{ revision: number }>(
+    'SELECT revision FROM meta WHERE id = 1 FOR UPDATE',
+  );
+  return rows[0]?.revision ?? 0;
+}
+
+/**
+ * Assemble the whole AppState. One batched read, then a single indexing pass for
+ * the two per-project child tables -- no N+1.
+ */
+export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapshot> {
+  const results = await db.batch(READ_STATEMENTS);
+  const at = <T>(index: number): T[] => results[index] as T[];
+
+  const meta = at<DbMeta>(0)[0];
   if (!meta) throw new Error('assembleSnapshot: the database holds no snapshot (empty `meta`)');
-  const rate = db.prepare('SELECT * FROM rate_config WHERE id = 1').get() as
-    | DbRateConfig
-    | undefined;
+  const rate = at<DbRateConfig>(1)[0];
   if (!rate) throw new Error('assembleSnapshot: `rate_config` is empty');
 
-  const periodMonths = all<DbPeriodMonth>(db, 'SELECT * FROM period_month ORDER BY seq');
-  const estimateMonths = all<DbEstimateMonth>(db, 'SELECT * FROM estimate_month ORDER BY seq');
+  const periodMonths = at<DbPeriodMonth>(2);
+  const estimateMonths = at<DbEstimateMonth>(3);
 
-  const skillProfiles: SkillProfile[] = all<DbSkillProfile>(
-    db,
-    'SELECT * FROM skill_profile ORDER BY seq',
-  ).map((r) => ({
+  const skillProfiles: SkillProfile[] = at<DbSkillProfile>(4).map((r) => ({
     id: r.id,
     name: r.name,
-    premiumFlex: r.premium_flex === 1,
+    premiumFlex: r.premium_flex,
     order: r.ord,
   }));
 
-  const resources: Resource[] = all<DbResource>(db, 'SELECT * FROM resource ORDER BY seq').map(
-    (r) => ({
-      id: r.id,
-      name: r.name,
-      area: r.area,
-      skillProfileId: r.skill_profile_id,
-      order: r.ord,
-    }),
-  );
+  const resources: Resource[] = at<DbResource>(5).map((r) => ({
+    id: r.id,
+    name: r.name,
+    area: r.area,
+    skillProfileId: r.skill_profile_id,
+    order: r.ord,
+  }));
 
-  const allocations: Allocation[] = all<DbAllocation>(
-    db,
-    'SELECT * FROM allocation ORDER BY seq',
-  ).map((r) => ({ resourceId: r.resource_id, weekKey: r.week_key, fte: r.fte }));
+  const allocations: Allocation[] = at<DbAllocation>(6).map((r) => ({
+    resourceId: r.resource_id,
+    weekKey: r.week_key,
+    fte: r.fte,
+  }));
 
   // Child rows for every project, indexed once. Ordered by seq so each project's
   // horizon and WO map keep the order they were authored in.
   const monthsByProject = new Map<string, string[]>();
-  for (const r of all<DbProjectEstimateMonth>(
-    db,
-    'SELECT * FROM project_estimate_month ORDER BY project_id, seq',
-  )) {
+  for (const r of at<DbProjectEstimateMonth>(7)) {
     let list = monthsByProject.get(r.project_id);
     if (!list) monthsByProject.set(r.project_id, (list = []));
     list.push(r.month_key);
   }
 
   const woByProject = new Map<string, Record<string, string>>();
-  for (const r of all<DbProjectWo>(db, 'SELECT * FROM project_wo ORDER BY project_id, seq')) {
+  for (const r of at<DbProjectWo>(8)) {
     let map = woByProject.get(r.project_id);
     if (!map) woByProject.set(r.project_id, (map = {}));
     map[r.quarter_key] = r.sow_code;
   }
 
-  const projects: Project[] = all<DbProject>(db, 'SELECT * FROM project ORDER BY seq').map((r) => ({
+  const projects: Project[] = at<DbProject>(9).map((r) => ({
     id: r.id,
     name: r.name,
     description: r.description,
@@ -136,15 +218,12 @@ export function assembleSnapshot(db: DatabaseSync): RevisionedSnapshot {
         : { secondarySource: r.secondary_source as FundingSource, secondaryPct: r.secondary_pct },
     estimateMonths: monthsByProject.get(r.id) ?? [],
     woByQuarter: woByProject.get(r.id) ?? {},
-    descoped: r.descoped === 1,
+    descoped: r.descoped,
     clientEstimate: r.client_estimate,
     creditWo: r.credit_wo,
   }));
 
-  const estimateRows: EstimateRow[] = all<DbEstimateRow>(
-    db,
-    'SELECT * FROM estimate_row ORDER BY seq',
-  ).map((r) => ({
+  const estimateRows: EstimateRow[] = at<DbEstimateRow>(10).map((r) => ({
     id: r.id,
     projectId: r.project_id,
     roleLabel: r.role_label,
@@ -153,24 +232,26 @@ export function assembleSnapshot(db: DatabaseSync): RevisionedSnapshot {
     rateOverride: r.rate_override,
   }));
 
-  const estimates: Estimate[] = all<DbEstimate>(db, 'SELECT * FROM estimate ORDER BY seq').map(
-    (r) => ({ rowId: r.row_id, monthKey: r.month_key, fte: r.fte }),
-  );
+  const estimates: Estimate[] = at<DbEstimate>(11).map((r) => ({
+    rowId: r.row_id,
+    monthKey: r.month_key,
+    fte: r.fte,
+  }));
 
   // `label` and `overrideValue` are optional on Sow. Absent and null read the
   // same to every consumer (`?? null`), but omitting reproduces the snapshot the
   // JSON store held, so an export diff stays clean.
-  const sows: Sow[] = all<DbSow>(db, 'SELECT * FROM sow ORDER BY seq').map((r) => {
+  const sows: Sow[] = at<DbSow>(12).map((r) => {
     const sow: Sow = { code: r.code, order: r.ord };
     if (r.label !== null) sow.label = r.label;
     if (r.override_value !== null) sow.overrideValue = r.override_value;
     return sow;
   });
 
-  const businessDayOverrides: BusinessDayOverride[] = all<DbBusinessDayOverride>(
-    db,
-    'SELECT * FROM business_day_override ORDER BY seq',
-  ).map((r) => ({ monthKey: r.month_key, businessDays: r.business_days }));
+  const businessDayOverrides: BusinessDayOverride[] = at<DbBusinessDayOverride>(13).map((r) => ({
+    monthKey: r.month_key,
+    businessDays: r.business_days,
+  }));
 
   const rateConfig: RateConfig = {
     currency: rate.currency,
@@ -227,64 +308,135 @@ const CLEAR_ORDER = [
   'meta',
 ] as const;
 
-const bool = (b: boolean): number => (b ? 1 : 0);
+/** A column and the Postgres type its array parameter is cast to. */
+type Column = readonly [name: string, type: string];
+
+const TEXT = 'text';
+const INT = 'integer';
+/** NEVER `real`. That is a 4-byte single and would re-round every euro in the store. */
+const FLOAT = 'double precision';
+const BOOL = 'boolean';
+
+/**
+ * Insert every row of one table in ONE statement.
+ *
+ * The rows are transposed into one array per column and handed over as `unnest`
+ * arguments, which Postgres zips back into rows in array order. Two properties
+ * matter here and neither is incidental:
+ *
+ *   * the parameter count is the number of COLUMNS, not rows, so the 65535-
+ *     parameter ceiling is nowhere near even as the dataset grows;
+ *   * the values still travel as bound parameters, so a project description
+ *     containing quotes, braces or commas is the driver's problem and not a
+ *     string-concatenation bug waiting to happen.
+ *
+ * A value the column's type cannot take -- an `fte` of "abc" -- fails the cast
+ * and aborts the transaction, which is the schema doing the validating.
+ */
+async function insertAll(
+  tx: PgConnection,
+  table: string,
+  columns: readonly Column[],
+  rows: readonly (readonly unknown[])[],
+): Promise<void> {
+  if (rows.length === 0) return;
+  const names = columns.map(([name]) => name).join(', ');
+  const args = columns.map(([, type], i) => `$${i + 1}::${type}[]`).join(', ');
+  const params = columns.map((_, i) => rows.map((row) => row[i]));
+  await tx.query(`INSERT INTO ${table} (${names}) SELECT * FROM unnest(${args})`, params);
+}
 
 /**
  * Replace the stored snapshot with `data`, returning the new revision.
  *
- * MUST be called inside a transaction (see `transact`): it clears every table
- * before re-inserting, so a failure partway through has to roll back. Any
- * constraint violation -- an unknown funding source, a negative FTE, an estimate
- * pointing at a row that isn't there -- aborts the whole write. That is the
- * point of the schema: bad data cannot reach the engine.
+ * MUST be called inside a transaction (see `PgDatabase.transact`): it clears
+ * every table before re-inserting, so a failure partway through has to roll
+ * back. Any constraint violation -- an unknown funding source, a negative FTE,
+ * an estimate pointing at a row that isn't there -- aborts the whole write. That
+ * is the point of the schema: bad data cannot reach the engine.
  *
- * Whole-snapshot rather than per-mutation writes, deliberately: ~660 rows inside
- * one transaction already buys atomicity, the queryable file and the revision
- * check. Granular writes are a follow-up, not a prerequisite.
+ * Whole-snapshot rather than per-mutation writes, deliberately: 817 rows (the
+ * live store, at the time of the Postgres port) inside one transaction already
+ * buys atomicity, a queryable store and the revision check. Granular writes are
+ * a follow-up, not a prerequisite.
  */
-export function writeSnapshot(db: DatabaseSync, data: AppState, nextRevision: number): number {
-  for (const table of CLEAR_ORDER) db.exec(`DELETE FROM ${table}`);
+export async function writeSnapshot(
+  tx: PgConnection,
+  data: AppState,
+  nextRevision: number,
+): Promise<number> {
+  await tx.batch(CLEAR_ORDER.map((table) => `DELETE FROM ${table}`));
 
-  const skill = db.prepare(
-    'INSERT INTO skill_profile (id, seq, name, premium_flex, ord) VALUES (?, ?, ?, ?, ?)',
-  );
-  data.skillProfiles.forEach((s, seq) =>
-    skill.run(s.id, seq, s.name, bool(s.premiumFlex), s.order),
-  );
-
-  const resource = db.prepare(
-    'INSERT INTO resource (id, seq, name, area, skill_profile_id, ord) VALUES (?, ?, ?, ?, ?, ?)',
-  );
-  data.resources.forEach((r, seq) =>
-    resource.run(r.id, seq, r.name, r.area, r.skillProfileId, r.order),
-  );
-
-  const allocation = db.prepare(
-    'INSERT INTO allocation (resource_id, week_key, fte, seq) VALUES (?, ?, ?, ?)',
-  );
-  data.allocations.forEach((a, seq) => allocation.run(a.resourceId, a.weekKey, a.fte, seq));
-
-  const sow = db.prepare(
-    'INSERT INTO sow (code, seq, label, override_value, ord) VALUES (?, ?, ?, ?, ?)',
-  );
-  data.sows.forEach((s, seq) =>
-    sow.run(s.code, seq, s.label ?? null, s.overrideValue ?? null, s.order),
+  await insertAll(
+    tx,
+    'skill_profile',
+    [
+      ['id', TEXT],
+      ['seq', INT],
+      ['name', TEXT],
+      ['premium_flex', BOOL],
+      ['ord', INT],
+    ],
+    data.skillProfiles.map((s, seq) => [s.id, seq, s.name, s.premiumFlex, s.order]),
   );
 
-  const project = db.prepare(
-    `INSERT INTO project
-       (id, seq, name, description, ord, created_at, funding_source,
-        secondary_source, secondary_pct, descoped, client_estimate, credit_wo)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  await insertAll(
+    tx,
+    'resource',
+    [
+      ['id', TEXT],
+      ['seq', INT],
+      ['name', TEXT],
+      ['area', TEXT],
+      ['skill_profile_id', TEXT],
+      ['ord', INT],
+    ],
+    data.resources.map((r, seq) => [r.id, seq, r.name, r.area, r.skillProfileId, r.order]),
   );
-  const projectMonth = db.prepare(
-    'INSERT INTO project_estimate_month (project_id, seq, month_key) VALUES (?, ?, ?)',
+
+  await insertAll(
+    tx,
+    'allocation',
+    [
+      ['resource_id', TEXT],
+      ['week_key', TEXT],
+      ['fte', FLOAT],
+      ['seq', INT],
+    ],
+    data.allocations.map((a, seq) => [a.resourceId, a.weekKey, a.fte, seq]),
   );
-  const projectWo = db.prepare(
-    'INSERT INTO project_wo (project_id, seq, quarter_key, sow_code) VALUES (?, ?, ?, ?)',
+
+  await insertAll(
+    tx,
+    'sow',
+    [
+      ['code', TEXT],
+      ['seq', INT],
+      ['label', TEXT],
+      ['override_value', FLOAT],
+      ['ord', INT],
+    ],
+    data.sows.map((s, seq) => [s.code, seq, s.label ?? null, s.overrideValue ?? null, s.order]),
   );
-  data.projects.forEach((p, seq) => {
-    project.run(
+
+  await insertAll(
+    tx,
+    'project',
+    [
+      ['id', TEXT],
+      ['seq', INT],
+      ['name', TEXT],
+      ['description', TEXT],
+      ['ord', INT],
+      ['created_at', TEXT],
+      ['funding_source', TEXT],
+      ['secondary_source', TEXT],
+      ['secondary_pct', FLOAT],
+      ['descoped', BOOL],
+      ['client_estimate', FLOAT],
+      ['credit_wo', TEXT],
+    ],
+    data.projects.map((p, seq) => [
       p.id,
       seq,
       p.name,
@@ -294,66 +446,134 @@ export function writeSnapshot(db: DatabaseSync, data: AppState, nextRevision: nu
       p.fundingSource,
       p.fundingSplit?.secondarySource ?? null,
       p.fundingSplit?.secondaryPct ?? null,
-      bool(p.descoped),
+      p.descoped,
       p.clientEstimate,
       p.creditWo,
-    );
-    p.estimateMonths.forEach((m, i) => projectMonth.run(p.id, i, m));
-    Object.entries(p.woByQuarter).forEach(([quarter, code], i) =>
-      projectWo.run(p.id, i, quarter, code),
-    );
-  });
-
-  const row = db.prepare(
-    `INSERT INTO estimate_row (id, seq, project_id, role_label, skill_profile_id, ord, rate_override)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  );
-  data.estimateRows.forEach((r, seq) =>
-    row.run(r.id, seq, r.projectId, r.roleLabel, r.skillProfileId, r.order, r.rateOverride),
+    ]),
   );
 
-  const estimate = db.prepare(
-    'INSERT INTO estimate (row_id, month_key, fte, seq) VALUES (?, ?, ?, ?)',
+  // The two per-project child tables, flattened across every project. Each row
+  // keeps the position it held in THAT project's array, which is what makes the
+  // horizon and the WO map read back in the order they were authored.
+  await insertAll(
+    tx,
+    'project_estimate_month',
+    [
+      ['project_id', TEXT],
+      ['seq', INT],
+      ['month_key', TEXT],
+    ],
+    data.projects.flatMap((p) => p.estimateMonths.map((month, i) => [p.id, i, month])),
   );
-  data.estimates.forEach((e, seq) => estimate.run(e.rowId, e.monthKey, e.fte, seq));
 
-  const bdo = db.prepare(
-    'INSERT INTO business_day_override (month_key, business_days, seq) VALUES (?, ?, ?)',
+  await insertAll(
+    tx,
+    'project_wo',
+    [
+      ['project_id', TEXT],
+      ['seq', INT],
+      ['quarter_key', TEXT],
+      ['sow_code', TEXT],
+    ],
+    data.projects.flatMap((p) =>
+      Object.entries(p.woByQuarter).map(([quarter, code], i) => [p.id, i, quarter, code]),
+    ),
   );
-  data.businessDayOverrides.forEach((b, seq) => bdo.run(b.monthKey, b.businessDays, seq));
 
-  const periodMonth = db.prepare('INSERT INTO period_month (seq, month_key) VALUES (?, ?)');
-  data.period.months.forEach((m, seq) => periodMonth.run(seq, m));
+  await insertAll(
+    tx,
+    'estimate_row',
+    [
+      ['id', TEXT],
+      ['seq', INT],
+      ['project_id', TEXT],
+      ['role_label', TEXT],
+      ['skill_profile_id', TEXT],
+      ['ord', INT],
+      ['rate_override', FLOAT],
+    ],
+    data.estimateRows.map((r, seq) => [
+      r.id,
+      seq,
+      r.projectId,
+      r.roleLabel,
+      r.skillProfileId,
+      r.order,
+      r.rateOverride,
+    ]),
+  );
 
-  const estimateMonth = db.prepare('INSERT INTO estimate_month (seq, month_key) VALUES (?, ?)');
-  data.estimateMonths.forEach((m, seq) => estimateMonth.run(seq, m));
+  await insertAll(
+    tx,
+    'estimate',
+    [
+      ['row_id', TEXT],
+      ['month_key', TEXT],
+      ['fte', FLOAT],
+      ['seq', INT],
+    ],
+    data.estimates.map((e, seq) => [e.rowId, e.monthKey, e.fte, seq]),
+  );
+
+  await insertAll(
+    tx,
+    'business_day_override',
+    [
+      ['month_key', TEXT],
+      ['business_days', INT],
+      ['seq', INT],
+    ],
+    data.businessDayOverrides.map((b, seq) => [b.monthKey, b.businessDays, seq]),
+  );
+
+  await insertAll(
+    tx,
+    'period_month',
+    [
+      ['seq', INT],
+      ['month_key', TEXT],
+    ],
+    data.period.months.map((m, seq) => [seq, m]),
+  );
+
+  await insertAll(
+    tx,
+    'estimate_month',
+    [
+      ['seq', INT],
+      ['month_key', TEXT],
+    ],
+    data.estimateMonths.map((m, seq) => [seq, m]),
+  );
 
   const rc = data.rateConfig;
-  db.prepare(
+  await tx.query(
     `INSERT INTO rate_config
        (id, currency, baseline_threshold_md, baseline_rate, flex_simple_rate,
         flex_premium_rate, new_flex_simple_rate, new_flex_premium_rate)
-     VALUES (1, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    rc.currency,
-    rc.baselineThresholdMD,
-    rc.baselineRate,
-    rc.flexSimpleRate,
-    rc.flexPremiumRate,
-    rc.newFlexSimpleRate,
-    rc.newFlexPremiumRate,
+     VALUES (1, $1, $2, $3, $4, $5, $6, $7)`,
+    [
+      rc.currency,
+      rc.baselineThresholdMD,
+      rc.baselineRate,
+      rc.flexSimpleRate,
+      rc.flexPremiumRate,
+      rc.newFlexSimpleRate,
+      rc.newFlexPremiumRate,
+    ],
   );
 
-  db.prepare(
+  await tx.query(
     `INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_label, revision)
-     VALUES (1, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    data.schemaVersion,
-    data.meta.appName,
-    data.meta.createdAt,
-    data.meta.updatedAt,
-    data.period.label,
-    nextRevision,
+     VALUES (1, $1, $2, $3, $4, $5, $6)`,
+    [
+      data.schemaVersion,
+      data.meta.appName,
+      data.meta.createdAt,
+      data.meta.updatedAt,
+      data.period.label,
+      nextRevision,
+    ],
   );
 
   return nextRevision;

@@ -1,100 +1,107 @@
-// The server-side store: one SQLite file, opened once per dev/preview server.
+// The server-side store: one Postgres database, opened once per server process.
 //
-// Replaces the JSON file that used to sit behind /api/state. Same wire contract
-// (a plain AppState snapshot), three things the file could not do:
+// Same wire contract as the JSON file it replaced two slices ago (a plain
+// AppState snapshot), and now four things neither the file nor the SQLite store
+// could do:
 //   * a schema -- bad data is rejected by constraints, not by hoping a validator
 //     was extended;
 //   * atomicity -- a write is one transaction, so a crash mid-write cannot leave
-//     a half-written store (the old temp-file + rename shared ONE temp path
-//     across concurrent requests, which is exactly when it mattered);
-//   * a revision -- so two tabs cannot silently overwrite each other.
+//     a half-written store;
+//   * a revision, so two tabs cannot silently overwrite each other;
+//   * REAL serialisation of writers. The revision check takes a transaction-
+//     scoped advisory lock before it compares, so concurrent writers queue
+//     instead of interleaving. SQLite offered one writer behind a busy-timeout;
+//     this is what a multi-user editor actually needs, and it is why the store is
+//     Postgres. `lockRevision` in db/snapshot.ts explains why the obvious
+//     `SELECT ... FOR UPDATE` on the meta row is not enough on its own.
+//
+// NO LOCAL FILE, AND NO FILESYSTEM BOOTSTRAP. The store is a service now (Neon
+// in production, an embedded PGlite database in tests and offline dev), so
+// there is no directory to create and no `data/cockpit-state.json` to import --
+// that import existed to carry the pre-SQLite JSON store into a new database
+// once, and its window has closed. Moving the real dataset in is an explicit,
+// confirmed act: scripts/push-live-data.mjs.
 
-import { existsSync, readFileSync } from 'node:fs';
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
-import { openDb, SEED_FILE, transact } from './sqlite.ts';
-import { assembleSnapshot, hasSnapshot, readRevision, writeSnapshot } from './snapshot.ts';
+import { readFileSync } from 'node:fs';
+import { openDb, SEED_FILE, type PgDatabase } from './pg.ts';
+import {
+  assembleSnapshot,
+  hasSnapshot,
+  lockRevision,
+  readRevision,
+  writeSnapshot,
+} from './snapshot.ts';
 import type { RevisionedSnapshot } from './snapshot.ts';
-import { CURRENT_SCHEMA_VERSION } from '../src/domain/schemaVersion.ts';
 import type { AppState } from '../src/domain/types.ts';
 
 export interface StoreOptions {
-  /** Path to the SQLite file, e.g. `<root>/data/cockpit.db`. */
-  dbFile: string;
-  /** Legacy JSON store imported once when the database is new. */
-  legacyJsonFile?: string;
+  /**
+   * Postgres connection string, normally `DATABASE_URL`. Absent => the embedded
+   * PGlite database, which is what `npm test`, CI and offline dev use.
+   */
+  databaseUrl?: string;
+  /** PGlite storage directory. Absent => in memory. Ignored when `databaseUrl` is set. */
+  dataDir?: string;
   /** Where to report what bootstrap did. Defaults to console.log. */
   log?: (message: string) => void;
 }
 
 export class StateStore {
-  readonly db: DatabaseSync;
+  readonly db: PgDatabase;
   private readonly log: (message: string) => void;
 
-  constructor(options: StoreOptions) {
-    this.log = options.log ?? ((m) => console.log(`[state] ${m}`));
-    mkdirSync(path.dirname(options.dbFile), { recursive: true });
-    this.db = openDb(options.dbFile);
-    this.bootstrap(options);
+  private constructor(db: PgDatabase, log: (message: string) => void) {
+    this.db = db;
+    this.log = log;
   }
 
   /**
-   * Populate a brand-new database, once. Priority:
-   *   1. an existing `data/cockpit-state.json` -- so nobody loses their working
-   *      data by pulling this change;
-   *   2. `db/seed.sql` -- the demo dataset;
-   *   3. nothing, and GET answers 204 (the client then seeds it on first write).
+   * Connect, migrate, and seed if the store is empty.
    *
-   * A legacy JSON below the current schema version is deliberately NOT imported.
-   * The migration chain is browser code (state/migrations.ts) and this process
-   * will not fork a second copy of it: the file is left alone and the user is
-   * told to load it through the app's Import, which migrates and then PUTs.
+   * A static factory because connecting is asynchronous and a constructor
+   * cannot be. Callers get a store that is ready to serve, rather than one that
+   * might still be applying migrations.
    */
-  private bootstrap({ legacyJsonFile }: StoreOptions): void {
-    if (hasSnapshot(this.db)) return;
-
-    if (legacyJsonFile && existsSync(legacyJsonFile)) {
-      const name = path.basename(legacyJsonFile);
-      try {
-        const parsed = JSON.parse(readFileSync(legacyJsonFile, 'utf8')) as AppState;
-        const version = typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 0;
-        if (version === CURRENT_SCHEMA_VERSION) {
-          const revision = this.write(parsed);
-          this.log(
-            `imported ${name} (schema v${version}) into the database at revision ${revision}. ` +
-              `The JSON file is left in place as a backup and is no longer read.`,
-          );
-          return;
-        }
-        this.log(
-          `${name} is schema v${version}, this build writes v${CURRENT_SCHEMA_VERSION}. ` +
-            `Not importing it here -- open the app and use Data > Import so the ` +
-            `migration chain runs, then it will be saved to the database.`,
-        );
-        return;
-      } catch (e) {
-        this.log(`could not read ${name}: ${e instanceof Error ? e.message : String(e)}`);
-        return;
-      }
+  static async open(options: StoreOptions = {}): Promise<StateStore> {
+    const log = options.log ?? ((m) => console.log(`[state] ${m}`));
+    const db = await openDb({ databaseUrl: options.databaseUrl, dataDir: options.dataDir });
+    const store = new StateStore(db, log);
+    try {
+      await store.bootstrap();
+    } catch (e) {
+      await db.close();
+      throw e;
     }
+    return store;
+  }
 
-    if (existsSync(SEED_FILE)) {
-      transact(this.db, () => this.db.exec(readFileSync(SEED_FILE, 'utf8')));
-      this.log(`new database seeded from db/seed.sql at revision ${readRevision(this.db)}`);
+  /**
+   * Populate a brand-new database, once, from `db/seed.sql` -- the demo dataset.
+   * If that file is missing, the store stays empty and GET answers 204 (the
+   * client then seeds it on first write).
+   */
+  private async bootstrap(): Promise<void> {
+    if (await this.has()) return;
+    let seed: string;
+    try {
+      seed = readFileSync(SEED_FILE, 'utf8');
+    } catch {
+      return;
     }
+    await this.db.transact((tx) => tx.script(seed));
+    this.log(`new database seeded from db/seed.sql at revision ${await this.revision()}`);
   }
 
   /** True once the store holds a snapshot. */
-  has(): boolean {
+  has(): Promise<boolean> {
     return hasSnapshot(this.db);
   }
 
-  read(): RevisionedSnapshot {
+  read(): Promise<RevisionedSnapshot> {
     return assembleSnapshot(this.db);
   }
 
-  revision(): number {
+  revision(): Promise<number> {
     return readRevision(this.db);
   }
 
@@ -103,21 +110,24 @@ export class StateStore {
    *
    * `expectedRevision` is the optimistic-concurrency check: pass the revision the
    * client last saw and the write is refused (StaleRevisionError) if the store
-   * has moved on. The comparison happens INSIDE the transaction, so it cannot
-   * race a concurrent writer. Pass undefined to force the write.
+   * has moved on. The comparison happens INSIDE the transaction and under a
+   * lock, so it cannot race a concurrent writer -- a second writer blocks until
+   * the first commits, then reads the revision the first wrote and refuses its
+   * own stale write. Pass undefined to force the write: forced still means
+   * current + 1, never a reset.
    */
-  write(data: AppState, expectedRevision?: number): number {
-    return transact(this.db, () => {
-      const current = readRevision(this.db);
+  write(data: AppState, expectedRevision?: number): Promise<number> {
+    return this.db.transact(async (tx) => {
+      const current = await lockRevision(tx);
       if (expectedRevision !== undefined && expectedRevision !== current) {
         throw new StaleRevisionError(expectedRevision, current);
       }
-      return writeSnapshot(this.db, data, current + 1);
+      return writeSnapshot(tx, data, current + 1);
     });
   }
 
-  close(): void {
-    this.db.close();
+  close(): Promise<void> {
+    return this.db.close();
   }
 }
 

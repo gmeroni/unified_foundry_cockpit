@@ -25,10 +25,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          # 22, not 20: package.json `engines` says >= 22.5 and means it — the
-          # store runs on node:sqlite, which does not exist on Node 20. This job
-          # got away with 20 only because the static build path never opens the
-          # database; the first step here that does would fail at `import`.
+          # 22, not 20: package.json `engines` says >= 22.5 and means it —
+          # db/sqliteSource.ts imports node:sqlite, which does not exist on Node 20.
+          # This job got away with 20 only because the static build path never opens
+          # a database; the first step here that does would fail at `import`.
           node-version: 22
           cache: npm
       - run: npm ci

@@ -5,9 +5,6 @@
 // AppState out, with the revision in headers.
 
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createStateMiddleware } from './api.ts';
 import { StateStore } from './store.ts';
@@ -17,11 +14,9 @@ import type { AppState } from '../src/domain/types';
 let server: Server;
 let store: StateStore;
 let base: string;
-let dir: string;
 
 beforeAll(async () => {
-  dir = mkdtempSync(path.join(tmpdir(), 'ufrm-api-'));
-  store = new StateStore({ dbFile: path.join(dir, 'cockpit.db'), log: () => {} });
+  store = await StateStore.open({ log: () => {} });
   const middleware = createStateMiddleware(store);
   server = createServer((req, res) =>
     middleware(req, res, () => {
@@ -36,8 +31,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
-  store.close();
-  rmSync(dir, { recursive: true, force: true });
+  await store.close();
 });
 
 const get = () => fetch(`${base}/api/state`);
@@ -56,7 +50,7 @@ describe('GET /api/state', () => {
     const res = await get();
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('application/json');
-    expect(Number(res.headers.get('x-state-revision'))).toBe(store.revision());
+    expect(Number(res.headers.get('x-state-revision'))).toBe(await store.revision());
     const data = (await res.json()) as AppState;
     expect(data.projects).toHaveLength(seedState().projects.length);
   });
@@ -64,7 +58,7 @@ describe('GET /api/state', () => {
   it('answers HEAD with the revision and no body', async () => {
     const res = await fetch(`${base}/api/state`, { method: 'HEAD' });
     expect(res.status).toBe(200);
-    expect(Number(res.headers.get('x-state-revision'))).toBe(store.revision());
+    expect(Number(res.headers.get('x-state-revision'))).toBe(await store.revision());
     expect(await res.text()).toBe('');
   });
 
@@ -75,64 +69,64 @@ describe('GET /api/state', () => {
 
 describe('PUT /api/state', () => {
   it('accepts a write and returns the new revision', async () => {
-    const { data, revision } = store.read();
+    const { data, revision } = await store.read();
     data.projects[0]!.name = 'Renamed by PUT';
     const res = await put(data, revision);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { ok: boolean; revision: number };
     expect(body).toEqual({ ok: true, revision: revision + 1 });
-    expect(store.read().data.projects[0]!.name).toBe('Renamed by PUT');
+    expect((await store.read()).data.projects[0]!.name).toBe('Renamed by PUT');
   });
 
   it('answers 409 when the client is behind, and reports where the store is', async () => {
-    const stale = store.read();
+    const stale = await store.read();
     await put(stale.data, stale.revision); // someone else commits first
 
     const res = await put(stale.data, stale.revision);
     expect(res.status).toBe(409);
     const body = (await res.json()) as { revision: number; expected: number };
     expect(body.expected).toBe(stale.revision);
-    expect(body.revision).toBe(store.revision());
-    expect(Number(res.headers.get('x-state-revision'))).toBe(store.revision());
+    expect(body.revision).toBe(await store.revision());
+    expect(Number(res.headers.get('x-state-revision'))).toBe(await store.revision());
   });
 
   it('writes unconditionally when If-Match is absent', async () => {
-    const res = await put(store.read().data);
+    const res = await put((await store.read()).data);
     expect(res.status).toBe(200);
   });
 
   it('rejects invalid JSON without touching the store', async () => {
-    const before = store.revision();
+    const before = await store.revision();
     const res = await fetch(`${base}/api/state`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: '{ not json',
     });
     expect(res.status).toBe(400);
-    expect(store.revision()).toBe(before);
+    expect(await store.revision()).toBe(before);
   });
 
   it('rejects a snapshot that violates the schema, and rolls back', async () => {
-    const before = store.read();
-    const bad = store.read().data;
+    const before = await store.read();
+    const bad = (await store.read()).data;
     bad.estimates[0]!.fte = -1;
 
     const res = await put(bad, before.revision);
     expect(res.status).toBe(400);
     expect((await res.json()) as { error: string }).toHaveProperty('error');
-    expect(store.read().revision).toBe(before.revision);
-    expect(store.read().data).toEqual(before.data);
+    expect((await store.read()).revision).toBe(before.revision);
+    expect((await store.read()).data).toEqual(before.data);
   });
 
   it('survives a body split across chunk boundaries mid-character', async () => {
     // The old file API decoded each chunk separately, so any multi-byte
     // character straddling a boundary became two U+FFFD. The live store is
     // 62 KB and holds non-ASCII, well past the single-chunk regime.
-    const data = store.read().data;
+    const data = (await store.read()).data;
     data.projects[0]!.description = `Réunion — ${'ü'.repeat(40000)} €`;
     const res = await put(data);
     expect(res.status).toBe(200);
-    expect(store.read().data.projects[0]!.description).toBe(data.projects[0]!.description);
+    expect((await store.read()).data.projects[0]!.description).toBe(data.projects[0]!.description);
   });
 });
 

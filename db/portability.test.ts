@@ -12,7 +12,7 @@ import { readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DB_DIR } from './sqlite.ts';
+import { DB_DIR } from './pg.ts';
 
 const modules = readdirSync(DB_DIR)
   .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))

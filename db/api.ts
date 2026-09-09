@@ -62,6 +62,80 @@ function ifMatch(req: IncomingMessage): number | undefined {
   return Number.isInteger(n) && n >= 0 ? n : undefined;
 }
 
+/**
+ * The handler proper. Async because the store is: every method is a query
+ * against a database that may be on the other side of a network. Nothing else
+ * about the contract changed -- the same statuses, headers and bodies as when
+ * the store was a local file.
+ */
+async function handle(store: StateStore, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  // HEAD is how a tab asks "has anyone written since revision N?" on every
+  // focus. Answer from `meta` alone -- assembling the whole snapshot to throw
+  // the body away would make the cheap poll the expensive one.
+  if (req.method === 'HEAD') {
+    const [present, revision] = await Promise.all([store.has(), store.revision()]);
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-State-Revision', String(revision));
+    res.statusCode = present ? 200 : 204;
+    res.end();
+    return;
+  }
+
+  if (req.method === 'GET') {
+    if (!(await store.has())) {
+      res.setHeader('X-State-Revision', String(await store.revision()));
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+    const { data, revision } = await store.read();
+    sendJson(res, 200, JSON.stringify(data), revision);
+    return;
+  }
+
+  if (req.method === 'PUT' || req.method === 'POST') {
+    const body = await readBody(req);
+    let parsed: AppState;
+    try {
+      parsed = JSON.parse(body) as AppState;
+    } catch {
+      sendJson(res, 400, { error: 'invalid JSON' }, await store.revision());
+      return;
+    }
+    try {
+      const revision = await store.write(parsed, ifMatch(req));
+      sendJson(res, 200, { ok: true, revision }, revision);
+    } catch (e) {
+      if (e instanceof StaleRevisionError) {
+        // Another tab (or browser) committed first. The client refetches
+        // and re-applies rather than clobbering that write.
+        sendJson(
+          res,
+          409,
+          { error: e.message, revision: e.actual, expected: e.expected },
+          e.actual,
+        );
+        return;
+      }
+      // A constraint violation lands here: an unknown funding source, a
+      // negative FTE, an estimate pointing at a row that is not there.
+      // The transaction has already rolled back -- the store is untouched.
+      sendJson(
+        res,
+        400,
+        { error: e instanceof Error ? e.message : String(e) },
+        await store.revision(),
+      );
+    }
+    return;
+  }
+
+  res.statusCode = 405;
+  res.setHeader('Allow', 'GET, HEAD, PUT, POST');
+  res.end();
+}
+
 export function createStateMiddleware(store: StateStore) {
   return function stateMiddleware(
     req: IncomingMessage,
@@ -72,83 +146,15 @@ export function createStateMiddleware(store: StateStore) {
       next();
       return;
     }
-
-    // HEAD is how a tab asks "has anyone written since revision N?" on every
-    // focus. Answer from `meta` alone -- assembling the whole snapshot to throw
-    // the body away would make the cheap poll the expensive one.
-    if (req.method === 'HEAD') {
-      try {
-        res.setHeader('Content-Type', 'application/json');
-        res.setHeader('Cache-Control', 'no-store');
-        res.setHeader('X-State-Revision', String(store.revision()));
-        res.statusCode = store.has() ? 200 : 204;
+    // One catch for the whole handler. `headersSent` is the guard that matters:
+    // a failure AFTER the response started cannot be turned into a 500, and
+    // trying throws a second error on top of the first.
+    handle(store, req, res).catch((e: unknown) => {
+      if (res.headersSent) {
         res.end();
-      } catch (e) {
-        sendJson(res, 500, { error: e instanceof Error ? e.message : String(e) });
+        return;
       }
-      return;
-    }
-
-    if (req.method === 'GET') {
-      try {
-        if (!store.has()) {
-          res.setHeader('X-State-Revision', String(store.revision()));
-          res.statusCode = 204;
-          res.end();
-          return;
-        }
-        const { data, revision } = store.read();
-        sendJson(res, 200, JSON.stringify(data), revision);
-      } catch (e) {
-        sendJson(res, 500, { error: e instanceof Error ? e.message : String(e) });
-      }
-      return;
-    }
-
-    if (req.method === 'PUT' || req.method === 'POST') {
-      readBody(req)
-        .then((body) => {
-          let parsed: AppState;
-          try {
-            parsed = JSON.parse(body) as AppState;
-          } catch {
-            sendJson(res, 400, { error: 'invalid JSON' }, store.revision());
-            return;
-          }
-          try {
-            const revision = store.write(parsed, ifMatch(req));
-            sendJson(res, 200, { ok: true, revision }, revision);
-          } catch (e) {
-            if (e instanceof StaleRevisionError) {
-              // Another tab (or browser) committed first. The client refetches
-              // and re-applies rather than clobbering that write.
-              sendJson(
-                res,
-                409,
-                { error: e.message, revision: e.actual, expected: e.expected },
-                e.actual,
-              );
-              return;
-            }
-            // A constraint violation lands here: an unknown funding source, a
-            // negative FTE, an estimate pointing at a row that is not there.
-            // The transaction has already rolled back -- the store is untouched.
-            sendJson(
-              res,
-              400,
-              { error: e instanceof Error ? e.message : String(e) },
-              store.revision(),
-            );
-          }
-        })
-        .catch((e: unknown) => {
-          sendJson(res, 500, { error: e instanceof Error ? e.message : String(e) });
-        });
-      return;
-    }
-
-    res.statusCode = 405;
-    res.setHeader('Allow', 'GET, HEAD, PUT, POST');
-    res.end();
+      sendJson(res, 500, { error: e instanceof Error ? e.message : String(e) });
+    });
   };
 }

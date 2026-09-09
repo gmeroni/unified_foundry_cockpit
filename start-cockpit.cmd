@@ -6,12 +6,14 @@ REM  Double-click this file to:
 REM    1. start the Vite dev server (in its own window), and
 REM    2. open Microsoft Edge at the app once the server is ready.
 REM
-REM  The dev server also serves the DATABASE at /api/state, so your data lives in
-REM  data\cockpit.db and is shared by every browser pointed at this server. See
-REM  data\README.md. Close the "dev server" window to stop it.
+REM  The dev server also serves the DATABASE at /api/state, so every browser
+REM  pointed at this server shares one store. Without DATABASE_URL that store is
+REM  an embedded Postgres held in memory, so it starts from the demo seed and is
+REM  gone when you close the window. See data\README.md for how to keep it.
+REM  Close the "dev server" window to stop it.
 REM
-REM  Requires Node 22.5 or newer - the store runs on node:sqlite, which does not
-REM  exist before it. First run also installs dependencies, which takes a minute.
+REM  Requires Node 22.5 or newer. First run also installs dependencies, which
+REM  takes a minute.
 REM ============================================================================
 setlocal
 title Unified Foundry Cockpit launcher
@@ -30,12 +32,12 @@ if errorlevel 1 (
   exit /b 1
 )
 
-REM Fail early and clearly rather than deep inside a stack trace from node:sqlite.
+REM Fail early and clearly rather than deep inside a module-resolution stack trace.
 for /f "delims=" %%v in ('node -p "const [a,b]=process.versions.node.split('.').map(Number); (a>22||(a===22&&b>=5))?'ok':process.versions.node"') do set "NODECHECK=%%v"
 if not "%NODECHECK%"=="ok" (
   echo.
-  echo   Node %NODECHECK% is too old. The cockpit stores its data in SQLite via
-  echo   the built-in node:sqlite module, which needs Node 22.5 or newer.
+  echo   Node %NODECHECK% is too old. The cockpit needs Node 22.5 or newer -
+  echo   node:sqlite reads the pre-Postgres store and does not exist before it.
   echo   Install a current Node from https://nodejs.org and run this again.
   echo.
   pause

@@ -1,21 +1,34 @@
 // The mapping layer is the whole risk of moving off the JSON file: if
 // AppState -> rows -> AppState is not exact, every number downstream moves.
 // These tests pin exactness, then the constraints that make bad data unstorable.
+//
+// ONE DATABASE FOR THE WHOLE FILE. `writeSnapshot` clears every table before it
+// inserts, so a replace is already a reset and each test starts from a known
+// store. That matters here for a boring reason: booting PGlite is about a second
+// and this file used to open twenty of them.
 
-import { describe, expect, it } from 'vitest';
-import { openMemoryDb, transact } from './sqlite.ts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { openMemoryDb, type PgDatabase } from './pg.ts';
 import { assembleSnapshot, hasSnapshot, readRevision, writeSnapshot } from './snapshot.ts';
 import { seedState } from '../src/state/seed';
 import type { AppState } from '../src/domain/types';
 
-function roundTrip(data: AppState, revision = 1): AppState {
-  const db = openMemoryDb();
-  try {
-    transact(db, () => writeSnapshot(db, data, revision));
-    return assembleSnapshot(db).data;
-  } finally {
-    db.close();
-  }
+let db: PgDatabase;
+
+beforeAll(async () => {
+  db = await openMemoryDb();
+});
+
+afterAll(async () => {
+  await db.close();
+});
+
+const store = (data: AppState, revision = 1): Promise<number> =>
+  db.transact((tx) => writeSnapshot(tx, data, revision));
+
+async function roundTrip(data: AppState, revision = 1): Promise<AppState> {
+  await store(data, revision);
+  return (await assembleSnapshot(db)).data;
 }
 
 /** Every numeric leaf, in a stable traversal order. */
@@ -29,14 +42,14 @@ function numbers(value: unknown, out: number[] = []): number[] {
 }
 
 describe('snapshot round-trip', () => {
-  it('reproduces the seed snapshot exactly', () => {
+  it('reproduces the seed snapshot exactly', async () => {
     const seed = seedState();
-    expect(roundTrip(seed)).toEqual(seed);
+    expect(await roundTrip(seed)).toEqual(seed);
   });
 
-  it('preserves every float bit-for-bit', () => {
+  it('preserves every float bit-for-bit', async () => {
     const seed = seedState();
-    const after = numbers(roundTrip(seed));
+    const after = numbers(await roundTrip(seed));
     const before = numbers(seed);
     expect(after).toHaveLength(before.length);
     // Object.is, not ===: a rounding difference of one ulp would pass toEqual on
@@ -44,11 +57,33 @@ describe('snapshot round-trip', () => {
     expect(before.every((n, i) => Object.is(n, after[i]))).toBe(true);
   });
 
-  it('preserves ARRAY ORDER, not just membership', () => {
+  it('preserves the doubles a 4-byte float would destroy', async () => {
+    // The one-line trap in the Postgres port: `real` is 4 bytes and would round
+    // every one of these. Values chosen so that a single-precision column fails
+    // the assertion rather than merely looking odd -- 0.1 + 0.2 comes back as
+    // 0.10000000149011612-flavoured noise, and the denormal comes back as 0.
+    const seed = seedState();
+    seed.rateConfig.baselineRate = 0.1 + 0.2;
+    seed.rateConfig.flexSimpleRate = 1 / 3;
+    seed.estimates[0]!.fte = 5e-324;
+    seed.estimates[1]!.fte = 1.7976931348623157e308;
+    seed.projects[0]!.clientEstimate = 123456.78901234567;
+    seed.estimateRows[0]!.rateOverride = 0.1;
+
+    const after = await roundTrip(seed);
+    expect(Object.is(after.rateConfig.baselineRate, 0.30000000000000004)).toBe(true);
+    expect(Object.is(after.rateConfig.flexSimpleRate, 1 / 3)).toBe(true);
+    expect(Object.is(after.estimates[0]!.fte, 5e-324)).toBe(true);
+    expect(Object.is(after.estimates[1]!.fte, 1.7976931348623157e308)).toBe(true);
+    expect(Object.is(after.projects[0]!.clientEstimate, 123456.78901234567)).toBe(true);
+    expect(Object.is(after.estimateRows[0]!.rateOverride, 0.1)).toBe(true);
+  });
+
+  it('preserves ARRAY ORDER, not just membership', async () => {
     // Float addition is not associative, so a re-ordered estimates array can
     // change a total's last bits. `seq` exists to prevent that.
     const seed = seedState();
-    const after = roundTrip(seed);
+    const after = await roundTrip(seed);
     expect(after.estimates.map((e) => `${e.rowId}|${e.monthKey}`)).toEqual(
       seed.estimates.map((e) => `${e.rowId}|${e.monthKey}`),
     );
@@ -59,17 +94,17 @@ describe('snapshot round-trip', () => {
     );
   });
 
-  it('preserves woByQuarter key order', () => {
+  it('preserves woByQuarter key order', async () => {
     // Not alphabetical in the live data, and the order survives a JSON
     // round-trip, so it has to survive this one too.
     const seed = seedState();
     const code = seed.sows[0]!.code;
     seed.projects[0]!.woByQuarter = { 'Q4.26': code, 'Q3.26': code, 'Q2.26': code };
-    const after = roundTrip(seed);
+    const after = await roundTrip(seed);
     expect(Object.keys(after.projects[0]!.woByQuarter)).toEqual(['Q4.26', 'Q3.26', 'Q2.26']);
   });
 
-  it('carries the edge-case fields the seed never exercises', () => {
+  it('carries the edge-case fields the seed never exercises', async () => {
     const seed = seedState();
     const project = seed.projects[0]!;
     project.descoped = true;
@@ -79,112 +114,151 @@ describe('snapshot round-trip', () => {
     seed.estimateRows[0]!.rateOverride = 1234.5;
     seed.sows[0]!.overrideValue = 250000;
 
-    const after = roundTrip(seed);
+    const after = await roundTrip(seed);
     expect(after.projects[0]).toEqual(project);
     expect(after.estimateRows[0]!.rateOverride).toBe(1234.5);
     expect(after.sows[0]!.overrideValue).toBe(250000);
   });
 
-  it('keeps `label` and `overrideValue` absent when they are absent', () => {
+  it('keeps `label` and `overrideValue` absent when they are absent', async () => {
     // Both are optional on Sow, and the live store has WOs carrying neither.
     // Absent and null read identically to every consumer (`?? null`), but
     // reproducing absence keeps an exported JSON diff clean.
     const seed = seedState();
     seed.sows = seed.sows.map((s) => ({ code: s.code, order: s.order }));
-    const [sow] = roundTrip(seed).sows;
+    const [sow] = (await roundTrip(seed)).sows;
     expect('label' in sow!).toBe(false);
     expect('overrideValue' in sow!).toBe(false);
   });
 
-  it('reports an empty store rather than inventing a snapshot', () => {
-    const db = openMemoryDb();
-    expect(hasSnapshot(db)).toBe(false);
-    expect(readRevision(db)).toBe(0);
-    expect(() => assembleSnapshot(db)).toThrow(/no snapshot/);
-    db.close();
+  it('survives text a bound parameter has to escape', async () => {
+    // Rows go in as `unnest` of one array per column, so every string is a
+    // member of a Postgres array literal. Braces, commas, quotes and backslashes
+    // all mean something in that literal; the driver escapes them, and this is
+    // the test that says so rather than assuming it.
+    const seed = seedState();
+    seed.projects[0]!.description = `{"a,b"} \\ 'quoted' "double" NULL — €ü`;
+    seed.projects[1]!.name = 'NULL';
+    const after = await roundTrip(seed);
+    expect(after.projects[0]!.description).toBe(seed.projects[0]!.description);
+    expect(after.projects[1]!.name).toBe('NULL');
   });
 
-  it('stores the revision it was handed', () => {
-    const db = openMemoryDb();
-    transact(db, () => writeSnapshot(db, seedState(), 42));
-    expect(assembleSnapshot(db).revision).toBe(42);
-    db.close();
+  it('reports an empty store rather than inventing a snapshot', async () => {
+    const empty = await openMemoryDb();
+    expect(await hasSnapshot(empty)).toBe(false);
+    expect(await readRevision(empty)).toBe(0);
+    await expect(assembleSnapshot(empty)).rejects.toThrow(/no snapshot/);
+    await empty.close();
+  });
+
+  it('stores the revision it was handed', async () => {
+    await store(seedState(), 42);
+    expect((await assembleSnapshot(db)).revision).toBe(42);
   });
 });
 
 describe('the schema rejects what the validator used to let through', () => {
-  const attempt = (mutate: (data: AppState) => void): (() => void) => {
+  const attempt = (mutate: (data: AppState) => void): (() => Promise<number>) => {
     const data = seedState();
     mutate(data);
-    return () => {
-      const db = openMemoryDb();
-      try {
-        transact(db, () => writeSnapshot(db, data, 1));
-      } finally {
-        db.close();
-      }
-    };
+    return () => store(data);
   };
 
-  it('refuses a non-numeric FTE', () => {
+  it('refuses a non-numeric FTE', async () => {
     // `{"rowId": ..., "fte": "abc"}` used to pass validation and reach
     // computeCost, producing NaN through every total.
-    expect(attempt((d) => (d.estimates[0]!.fte = 'abc' as unknown as number))).toThrow();
+    await expect(
+      attempt((d) => (d.estimates[0]!.fte = 'abc' as unknown as number))(),
+    ).rejects.toThrow();
   });
 
-  it('refuses a negative FTE', () => {
-    expect(attempt((d) => (d.estimates[0]!.fte = -1))).toThrow();
+  it('refuses a negative FTE', async () => {
+    await expect(attempt((d) => (d.estimates[0]!.fte = -1))()).rejects.toThrow();
   });
 
-  it('refuses an estimate pointing at no row', () => {
-    expect(attempt((d) => (d.estimates[0]!.rowId = 'does-not-exist'))).toThrow();
+  it('refuses NaN and Infinity, which `>= 0` lets through', async () => {
+    // Postgres orders float8 as -Infinity < ... < Infinity < NaN, so BOTH
+    // satisfy `fte >= 0` and the lower bound alone is not a guard. A single NaN
+    // cell reaches computeCost and NaNs every euro in every view. The `_finite`
+    // constraints (migration 0002) are what stop it; JSON cannot carry a NaN
+    // literal, so the value that gets here is the string.
+    const nan = 'NaN' as unknown as number;
+    const infinity = 'Infinity' as unknown as number;
+    await expect(attempt((d) => (d.estimates[0]!.fte = nan))()).rejects.toThrow();
+    await expect(attempt((d) => (d.estimates[0]!.fte = infinity))()).rejects.toThrow();
+    await expect(attempt((d) => (d.allocations[0]!.fte = nan))()).rejects.toThrow();
+    await expect(attempt((d) => (d.rateConfig.baselineRate = nan))()).rejects.toThrow();
+    await expect(attempt((d) => (d.sows[0]!.overrideValue = nan))()).rejects.toThrow();
+    await expect(attempt((d) => (d.projects[0]!.clientEstimate = infinity))()).rejects.toThrow();
+    await expect(attempt((d) => (d.estimateRows[0]!.rateOverride = nan))()).rejects.toThrow();
   });
 
-  it('refuses a row pointing at no project', () => {
-    expect(attempt((d) => (d.estimateRows[0]!.projectId = 'does-not-exist'))).toThrow();
+  it('still stores the finite values either side of that boundary', async () => {
+    // The guard has to reject NaN without narrowing the domain: 0 and the
+    // largest representable double are both legitimate.
+    const seed = seedState();
+    seed.estimates[0]!.fte = 0;
+    seed.estimates[1]!.fte = 1.7976931348623157e308;
+    seed.sows[0]!.overrideValue = undefined;
+    const after = await roundTrip(seed);
+    expect(after.estimates[0]!.fte).toBe(0);
+    expect(after.estimates[1]!.fte).toBe(1.7976931348623157e308);
   });
 
-  it('refuses an unknown funding source', () => {
-    expect(attempt((d) => (d.projects[0]!.fundingSource = 'Slush Fund' as never))).toThrow();
+  it('refuses an estimate pointing at no row', async () => {
+    await expect(attempt((d) => (d.estimates[0]!.rowId = 'does-not-exist'))()).rejects.toThrow();
   });
 
-  it('refuses a split whose secondary source repeats the primary', () => {
-    expect(
+  it('refuses a row pointing at no project', async () => {
+    await expect(
+      attempt((d) => (d.estimateRows[0]!.projectId = 'does-not-exist'))(),
+    ).rejects.toThrow();
+  });
+
+  it('refuses an unknown funding source', async () => {
+    await expect(
+      attempt((d) => (d.projects[0]!.fundingSource = 'Slush Fund' as never))(),
+    ).rejects.toThrow();
+  });
+
+  it('refuses a split whose secondary source repeats the primary', async () => {
+    await expect(
       attempt((d) => {
         d.projects[0]!.fundingSplit = {
           secondarySource: d.projects[0]!.fundingSource,
           secondaryPct: 50,
         };
-      }),
-    ).toThrow();
+      })(),
+    ).rejects.toThrow();
   });
 
-  it('refuses a split percentage outside 0..100', () => {
-    expect(
-      attempt((d) => (d.projects[0]!.fundingSplit = { secondarySource: 'D&A', secondaryPct: 140 })),
-    ).toThrow();
+  it('refuses a split percentage outside 0..100', async () => {
+    await expect(
+      attempt(
+        (d) => (d.projects[0]!.fundingSplit = { secondarySource: 'D&A', secondaryPct: 140 }),
+      )(),
+    ).rejects.toThrow();
   });
 
-  it('refuses a duplicate estimate cell', () => {
-    expect(attempt((d) => d.estimates.push({ ...d.estimates[0]! }))).toThrow();
+  it('refuses a duplicate estimate cell', async () => {
+    await expect(attempt((d) => d.estimates.push({ ...d.estimates[0]! }))()).rejects.toThrow();
   });
 
-  it('refuses a credit against a WO that does not exist', () => {
-    expect(attempt((d) => (d.projects[0]!.creditWo = 'WO99'))).toThrow();
+  it('refuses a credit against a WO that does not exist', async () => {
+    await expect(attempt((d) => (d.projects[0]!.creditWo = 'WO99'))()).rejects.toThrow();
   });
 
-  it('leaves the stored snapshot untouched when a write fails', () => {
-    const db = openMemoryDb();
+  it('leaves the stored snapshot untouched when a write fails', async () => {
     const good = seedState();
-    transact(db, () => writeSnapshot(db, good, 1));
+    await store(good, 1);
 
     const bad = seedState();
     bad.estimates[0]!.fte = -5;
-    expect(() => transact(db, () => writeSnapshot(db, bad, 2))).toThrow();
+    await expect(store(bad, 2)).rejects.toThrow();
 
-    const { data, revision } = assembleSnapshot(db);
+    const { data, revision } = await assembleSnapshot(db);
     expect(revision).toBe(1);
     expect(data).toEqual(good);
-    db.close();
   });
 });

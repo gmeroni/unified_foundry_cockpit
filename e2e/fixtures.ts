@@ -1,8 +1,9 @@
 // Shared machinery for the e2e specs: a clean store per test, a console watch,
 // and the two /api/state calls a spec needs to act as a second writer.
 //
-// STORE RESET. Every spec runs against the same SQLite file (playwright.config.ts
-// wipes and re-seeds it once per run) and two of them write to it. Rather than
+// STORE RESET. Every spec runs against the same store (an in-memory Postgres
+// belonging to the dev server playwright.config.ts starts, seeded from
+// db/seed.sql when it boots) and two of them write to it. Rather than
 // order the specs and hope, each test starts by PUTting the pristine snapshot
 // back unconditionally, so the pinned figures in money.spec.ts hold no matter
 // which spec ran before them. The snapshot is captured on the FIRST reset, which

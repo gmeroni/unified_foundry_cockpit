@@ -1,132 +1,100 @@
 // The store's bootstrap and its optimistic-concurrency contract.
 //
-// The two-tab scenario is the reason this slice exists: before it, each tab PUT
+// The two-tab scenario is the reason this layer exists: before it, each tab PUT
 // its whole snapshot with no version, so whichever saved last silently erased
-// the other's work.
+// the other's work. The Postgres port made that guarantee stronger rather than
+// different -- the revision is compared on a LOCKED row now -- so these tests
+// are the same tests, awaited.
+//
+// No connection string, so every store here is an embedded PGlite database: no
+// service, no account, no network, in CI or on a plane.
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { StaleRevisionError, StateStore } from './store.ts';
 import { seedState } from '../src/state/seed';
 
-const dirs: string[] = [];
-const stores: StateStore[] = [];
-
-function newStore(options: { legacy?: unknown } = {}): StateStore {
-  const dir = mkdtempSync(path.join(tmpdir(), 'ufrm-db-'));
-  dirs.push(dir);
-  const legacyJsonFile = path.join(dir, 'cockpit-state.json');
-  if (options.legacy !== undefined) writeFileSync(legacyJsonFile, JSON.stringify(options.legacy));
-  const store = new StateStore({
-    dbFile: path.join(dir, 'cockpit.db'),
-    legacyJsonFile,
-    log: () => {},
-  });
-  stores.push(store);
-  return store;
-}
-
-afterEach(() => {
-  for (const store of stores.splice(0)) store.close();
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
+const newStore = (): Promise<StateStore> => StateStore.open({ log: () => {} });
 
 describe('bootstrap', () => {
-  it('seeds a brand-new database from db/seed.sql', () => {
-    const store = newStore();
-    expect(store.has()).toBe(true);
-    expect(store.read().data.projects.length).toBe(seedState().projects.length);
+  it('seeds a brand-new database from db/seed.sql', async () => {
+    const store = await newStore();
+    expect(await store.has()).toBe(true);
+    expect((await store.read()).data.projects.length).toBe(seedState().projects.length);
+    await store.close();
   });
 
-  it('imports an existing JSON store at the current schema version', () => {
-    const legacy = seedState();
-    legacy.projects[0]!.name = 'Imported from JSON';
-    const store = newStore({ legacy });
-    expect(store.read().data.projects[0]!.name).toBe('Imported from JSON');
-  });
+  // The only test here that persists to disk, because it is the only one asking
+  // what happens on the SECOND start against the same store. An explicit
+  // timeout: it boots PGlite twice against a real directory, and materialising
+  // its filesystem is slower than the in-memory case by more than the 5s default.
+  it('does not re-bootstrap a database that already holds a snapshot', async () => {
+    const dataDir = mkdtempSync(path.join(tmpdir(), 'ufrm-pg-'));
+    try {
+      const first = await StateStore.open({ dataDir, log: () => {} });
+      const edited = (await first.read()).data;
+      edited.projects[0]!.name = 'Edited';
+      await first.write(edited);
+      const revision = await first.revision();
+      await first.close();
 
-  it('refuses to import a JSON store below the current schema version', () => {
-    // Migrating is the browser's job (state/migrations.ts). Rather than fork a
-    // second copy of that chain server-side, the file is left for Data > Import.
-    const legacy = { ...seedState(), schemaVersion: 4 };
-    const store = newStore({ legacy });
-    expect(store.has()).toBe(false);
-    expect(store.revision()).toBe(0);
-  });
-
-  it('survives an unreadable JSON store', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'ufrm-db-'));
-    dirs.push(dir);
-    const legacyJsonFile = path.join(dir, 'cockpit-state.json');
-    writeFileSync(legacyJsonFile, '{ not json');
-    const store = new StateStore({
-      dbFile: path.join(dir, 'cockpit.db'),
-      legacyJsonFile,
-      log: () => {},
-    });
-    stores.push(store);
-    expect(store.has()).toBe(false);
-  });
-
-  it('does not re-bootstrap a database that already holds a snapshot', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'ufrm-db-'));
-    dirs.push(dir);
-    const dbFile = path.join(dir, 'cockpit.db');
-
-    const first = new StateStore({ dbFile, log: () => {} });
-    const edited = first.read().data;
-    edited.projects[0]!.name = 'Edited';
-    first.write(edited);
-    const revision = first.revision();
-    first.close();
-
-    const second = new StateStore({ dbFile, log: () => {} });
-    stores.push(second);
-    expect(second.revision()).toBe(revision);
-    expect(second.read().data.projects[0]!.name).toBe('Edited');
-  });
+      const second = await StateStore.open({ dataDir, log: () => {} });
+      expect(await second.revision()).toBe(revision);
+      expect((await second.read()).data.projects[0]!.name).toBe('Edited');
+      await second.close();
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
 
 describe('revision checking', () => {
-  it('bumps the revision on every write', () => {
-    const store = newStore();
-    const start = store.revision();
-    expect(store.write(store.read().data)).toBe(start + 1);
-    expect(store.write(store.read().data)).toBe(start + 2);
+  // One store for the whole block: every test below establishes the revision it
+  // cares about by reading it first, so none of them depends on starting at 0.
+  let store: StateStore;
+
+  beforeAll(async () => {
+    store = await newStore();
   });
 
-  it('accepts a write built on the current revision', () => {
-    const store = newStore();
-    const { data, revision } = store.read();
-    expect(store.write(data, revision)).toBe(revision + 1);
+  afterAll(async () => {
+    await store.close();
   });
 
-  it('refuses a write built on a stale revision', () => {
-    const store = newStore();
+  it('bumps the revision on every write', async () => {
+    const start = await store.revision();
+    expect(await store.write((await store.read()).data)).toBe(start + 1);
+    expect(await store.write((await store.read()).data)).toBe(start + 2);
+  });
 
+  it('accepts a write built on the current revision', async () => {
+    const { data, revision } = await store.read();
+    expect(await store.write(data, revision)).toBe(revision + 1);
+  });
+
+  it('refuses a write built on a stale revision', async () => {
     // Two tabs read the same snapshot.
-    const tabA = store.read();
-    const tabB = store.read();
+    const tabA = await store.read();
+    const tabB = await store.read();
 
     // A saves first and wins.
-    store.write(
+    await store.write(
       { ...tabA.data, projects: tabA.data.projects.map((p) => ({ ...p, name: 'A' })) },
       tabA.revision,
     );
 
     // B's save is refused instead of erasing A's.
-    expect(() => store.write(tabB.data, tabB.revision)).toThrow(StaleRevisionError);
-    expect(store.read().data.projects[0]!.name).toBe('A');
+    await expect(store.write(tabB.data, tabB.revision)).rejects.toThrow(StaleRevisionError);
+    expect((await store.read()).data.projects[0]!.name).toBe('A');
   });
 
-  it('reports both revisions on the conflict, so the client can resync', () => {
-    const store = newStore();
-    const stale = store.revision();
-    store.write(store.read().data);
+  it('reports both revisions on the conflict, so the client can resync', async () => {
+    const stale = await store.revision();
+    await store.write((await store.read()).data);
     try {
-      store.write(store.read().data, stale);
+      await store.write((await store.read()).data, stale);
       expect.unreachable('expected a StaleRevisionError');
     } catch (e) {
       expect(e).toBeInstanceOf(StaleRevisionError);
@@ -135,17 +103,49 @@ describe('revision checking', () => {
     }
   });
 
-  it('forces the write when no revision is supplied', () => {
-    const store = newStore();
-    store.write(store.read().data);
-    expect(() => store.write(store.read().data)).not.toThrow();
+  it('forces the write when no revision is supplied', async () => {
+    await store.write((await store.read()).data);
+    await expect(store.write((await store.read()).data)).resolves.toBeTypeOf('number');
   });
 
-  it('does not bump the revision when the write is refused', () => {
-    const store = newStore();
-    store.write(store.read().data);
-    const before = store.revision();
-    expect(() => store.write(store.read().data, 0)).toThrow(StaleRevisionError);
-    expect(store.revision()).toBe(before);
+  it('does not bump the revision when the write is refused', async () => {
+    await store.write((await store.read()).data);
+    const before = await store.revision();
+    await expect(store.write((await store.read()).data, 0)).rejects.toThrow(StaleRevisionError);
+    expect(await store.revision()).toBe(before);
+  });
+
+  it('serialises two writers that start from the same revision', async () => {
+    // What the lock buys over the SQLite version: both writes are issued before
+    // either has committed, and exactly one of them lands. Without it both could
+    // read the same revision and both write revision+1, and the second would
+    // silently erase the first.
+    //
+    // A WEAKER TEST THAN IT LOOKS, and worth being honest about: PGlite has ONE
+    // connection, so these two transactions are queued by the driver and never
+    // actually overlap inside Postgres. It pins the API contract; it does not
+    // exercise the lock. See lockRevision's header -- proving that needs a real
+    // Postgres, which Phase 4 has.
+    const { data, revision } = await store.read();
+    const results = await Promise.allSettled([
+      store.write({ ...data, meta: { ...data.meta, updatedAt: 'writer-one' } }, revision),
+      store.write({ ...data, meta: { ...data.meta, updatedAt: 'writer-two' } }, revision),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.find((r) => r.status === 'rejected');
+    expect(rejected?.reason).toBeInstanceOf(StaleRevisionError);
+    expect(await store.revision()).toBe(revision + 1);
+  });
+
+  it('never moves the revision backwards, even on an unconditional write', async () => {
+    // The symptom a broken revision lock produces. `write` with no expected
+    // revision is a FORCED write, not a reset: it must still read the current
+    // value and bump it. If the revision ever regresses, every client's If-Match
+    // starts matching a revision the store already passed and the 409 mechanism
+    // silently stops protecting anything.
+    const before = await store.revision();
+    expect(await store.write((await store.read()).data)).toBe(before + 1);
+    expect(await store.write((await store.read()).data)).toBe(before + 2);
+    expect(await store.revision()).toBe(before + 2);
   });
 });
