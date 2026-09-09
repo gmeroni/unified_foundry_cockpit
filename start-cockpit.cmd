@@ -12,7 +12,8 @@ REM  an embedded Postgres held in memory, so it starts from the demo seed and is
 REM  gone when you close the window. See data\README.md for how to keep it.
 REM  Close the "dev server" window to stop it.
 REM
-REM  Requires Node 22.5 or newer. First run also installs dependencies, which
+REM  Requires Node 24, which is what CI and the deployment run. First run also
+REM  installs dependencies, which
 REM  takes a minute.
 REM ============================================================================
 setlocal
@@ -26,18 +27,18 @@ where node >nul 2>&1
 if errorlevel 1 (
   echo.
   echo   Node.js was not found on PATH.
-  echo   Install Node 22.5 or newer from https://nodejs.org and run this again.
+  echo   Install Node 24 from https://nodejs.org and run this again.
   echo.
   pause
   exit /b 1
 )
 
 REM Fail early and clearly rather than deep inside a module-resolution stack trace.
-for /f "delims=" %%v in ('node -p "const [a,b]=process.versions.node.split('.').map(Number); (a>22||(a===22&&b>=5))?'ok':process.versions.node"') do set "NODECHECK=%%v"
+for /f "delims=" %%v in ('node -p "const [a]=process.versions.node.split('.').map(Number); a>=24?'ok':process.versions.node"') do set "NODECHECK=%%v"
 if not "%NODECHECK%"=="ok" (
   echo.
-  echo   Node %NODECHECK% is too old. The cockpit needs Node 22.5 or newer -
-  echo   node:sqlite reads the pre-Postgres store and does not exist before it.
+  echo   Node %NODECHECK% is not what this project is tested on. It needs Node 24 -
+  echo   the floor is 22.5 for node:sqlite, but 24 is what CI and Vercel run.
   echo   Install a current Node from https://nodejs.org and run this again.
   echo.
   pause

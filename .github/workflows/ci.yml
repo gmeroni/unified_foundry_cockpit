@@ -75,7 +75,15 @@ jobs:
           # pre-Postgres store through node:sqlite, which does not exist on Node 20 (and
           # needs >= 22.5). Keep it when upgrading. It is also what supplies the global
           # WebSocket the Neon driver reaches for when nothing configures one.
-          node-version: 22
+          #
+          # 24, NOT THE 22 FLOOR, because CI's job is to test what ships. Vercel builds
+          # and runs this project on 24.x, so a suite pinned to 22 was proving something
+          # about a runtime nobody deploys -- and the two majors differ in exactly the
+          # places this repo leans on: node:sqlite's stability, and the type stripping
+          # every db/*.ts depends on (db/portability.test.ts spawns a real `node file.ts`
+          # per module to prove it). Keep this in step with package.json `engines` and
+          # .nvmrc; three declarations that can disagree is how the drift started.
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run typecheck

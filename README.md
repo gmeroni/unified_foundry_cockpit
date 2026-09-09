@@ -269,9 +269,16 @@ plain `tsc -p` passes rather than project references, because `tsc --build`
 requires each file to belong to exactly one project and `src/` deliberately
 belongs to two.
 
-Node **22.5+** is required and load-bearing: `node:sqlite` reads the
-pre-Postgres store (`db/sqliteSource.ts`, and the two scripts that move it), and
-it does not exist before 22.5. See `.nvmrc`.
+Node **24** — pinned, not a floor. `engines`, `.nvmrc` and CI all say 24, and
+Vercel builds and runs on 24.x, so the suite tests the runtime that ships.
+
+The floor underneath is 22.5, and it is load-bearing: `node:sqlite` reads the
+pre-Postgres store (`db/sqliteSource.ts` and the two scripts that move it) and
+does not exist before then. But a floor is the wrong shape for `engines` here.
+`>=22.5` is open-ended, so Vercel moves this app onto each new major as it lands
+— silently, on a codebase whose money math is float-sensitive and whose `db/`
+modules run under Node's type stripping, which changes between majors. An
+explicit major means an upgrade is a commit somebody reviewed.
 
 Generated artefacts are committed, so the browser build never needs the database:
 
