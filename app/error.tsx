@@ -1,9 +1,9 @@
 'use client';
 
 // The boundary for everything under the root layout that has no more specific
-// one: a throw from app/(cockpit)/layout.tsx itself (hasValidSession, or
-// anything else above BootGate), from app/login/page.tsx, or from
-// app/not-found.tsx. A throw from any of the five views is caught first by its
+// one: a throw from app/(cockpit)/layout.tsx itself (the `<Guarded>` role
+// check, or anything else above BootGate), from app/no-access/page.tsx or
+// app/denied/page.tsx, or from app/not-found.tsx. A throw from any of the five views is caught first by its
 // OWN error.tsx (app/(cockpit)/*/error.tsx and app/(cockpit)/error.tsx) and
 // never reaches here.
 //
@@ -40,9 +40,9 @@
 //     module scope) is not written to by this remount: unsaved edits are
 //     exactly where they were. This is the branch StateProvider's own comment
 //     names, "an error boundary remounting the tree".
-//   * THE APP HAD NOT BOOTED -- a throw from this layout's own body
-//     (hasValidSession), from app/login/page.tsx, or from app/not-found.tsx,
-//     all of which are listed at the top of this file. Here `adopted` is still
+//   * THE APP HAD NOT BOOTED -- a throw from this layout's own body (the
+//     `<Guarded>` role check), from a refusal page, or from
+//     app/not-found.tsx, all of which are listed at the top of this file. Here `adopted` is still
 //     `false`, AppTree's chunk may never have loaded, and a later successful
 //     render WILL adopt for the first time. No edit is lost because there were
 //     no edits: the store never held anything but its placeholder seed.
@@ -92,7 +92,7 @@
 
 // WHY "TRY AGAIN" REFRESHES AS WELL AS RESETS, on this boundary only. Every
 // throw this boundary catches came off a SERVER render -- the layout's own
-// body, app/login/page.tsx, app/not-found.tsx, all of which are Server
+// body, app/no-access/page.tsx, app/not-found.tsx, all of which are Server
 // Components (app/providers.tsx's `ssr: false` is what keeps the five views out
 // of that list, and they have their own boundaries anyway). `reset()` clears
 // the boundary and re-renders its children; whether that also re-requests the
@@ -134,7 +134,7 @@ export default function RootError({
       // "This page" AND NOT "The cockpit", which is what it said until a
       // review noticed that the largest piece of text on the panel was still
       // making the claim the body copy below had just stopped making. Two of
-      // this boundary's three subjects are app/login/page.tsx and
+      // this boundary's three subjects are app/no-access/page.tsx and
       // app/not-found.tsx; telling someone who cannot sign in that the
       // cockpit -- a surface they have never reached -- hit a bug is the same
       // over-reach in a bigger font.
@@ -144,7 +144,7 @@ export default function RootError({
       // reassurance RouteError shows by default says autosave is still running
       // underneath the failure -- true for the five per-route boundaries, which
       // sit below StateProvider in a booted app. This boundary also catches
-      // app/login/page.tsx and a throw from the cockpit layout's own body,
+      // app/no-access/page.tsx and a throw from the cockpit layout's own body,
       // where nothing has booted: no store, no StateProvider, `adopted` still
       // false, initAutosave never called. Promising a login page's reader that
       // their edits are being saved is precisely the unbacked claim this phase

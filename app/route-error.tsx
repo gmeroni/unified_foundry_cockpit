@@ -33,7 +33,7 @@
 //     never rendered on a server under any circumstances -- which is why
 //     `error.digest` is ALWAYS undefined at the five per-route boundaries, and
 //     why the `digest` branch below is exercised only by app/error.tsx and
-//     app/global-error.tsx, whose subjects (a layout, app/login/page.tsx,
+//     app/global-error.tsx, whose subjects (a layout, app/no-access/page.tsx,
 //     app/not-found.tsx) are all server-rendered. There is no server log line
 //     to point at, and rendering nothing where BootFailed
 //     always has a reference would be a worse failure than the one this phase
@@ -120,7 +120,7 @@ export interface RouteErrorProps {
    * hold the reader's edits.
    *
    * FALSE ON BOTH app/error.tsx AND app/global-error.tsx, and app/error.tsx was
-   * the correction: it also catches app/login/page.tsx and a throw from the
+   * the correction: it also catches app/no-access/page.tsx and a throw from the
    * cockpit layout's own body, where nothing has booted -- no StateProvider, no
    * autosave, `adopted` still false. It was telling those readers their edits
    * were being saved underneath a page that had never opened a store.
@@ -225,7 +225,7 @@ export function RouteError({
   // sentence it could not back. `assureDataIsSafe` is now true exactly when the
   // failure is provably inside one view, below StateProvider -- which is the
   // only situation in which "autosave keeps running underneath it" is a fact
-  // rather than a hope. app/error.tsx also catches app/login/page.tsx, where
+  // rather than a hope. app/error.tsx also catches app/no-access/page.tsx, where
   // there is no store, no StateProvider and no autosave at all: `adopted` is
   // still false and initAutosave has never been called. Telling that reader
   // their edits are being saved is the exact kind of unbacked reassurance this

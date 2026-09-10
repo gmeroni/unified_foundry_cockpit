@@ -13,10 +13,11 @@ coverage
 .vite
 *.log
 
-# Environment. `DATABASE_URL` already belongs here, and Phase 4 adds AUTH_SECRET
-# and AUTH_PASSWORD_HASH — a hash of a password chosen for real client data. One
-# committed .env is the whole gate. `.env.example` is the exception, because a
-# list of the NAMES is documentation.
+# Environment. `DATABASE_URL` already belongs here, and Phase 6 adds
+# AUTH0_CLIENT_SECRET and AUTH0_SECRET — the credential that signs users in, and
+# the key that encrypts their session cookies, for a deployment holding real
+# client data. One committed .env is the whole gate. `.env.example` is the
+# exception, because a list of the NAMES is documentation.
 .env*
 !.env.example
 

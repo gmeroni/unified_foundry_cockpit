@@ -7,7 +7,7 @@
 // viewport, whether it promises autosave, whether it has a router behind it.
 // The one user-facing bug this phase found lived in exactly that gap.
 // app/error.tsx was passing RouteError's default `assureDataIsSafe`, so a
-// throw from app/login/page.tsx told its reader "autosave keeps running
+// throw from app/no-access/page.tsx told its reader "autosave keeps running
 // underneath it" on a page that had never opened a store -- and with the prop
 // tested only through RouteError, flipping that call site back would keep all
 // nineteen of those tests green.

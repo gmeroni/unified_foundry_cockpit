@@ -49,7 +49,7 @@
 //
 // The remaining new tests are about a claim rather than a mutation.
 // app/error.tsx was passing the default `assureDataIsSafe`, so a throw from
-// app/login/page.tsx told its reader "autosave keeps running underneath it" on
+// app/no-access/page.tsx told its reader "autosave keeps running underneath it" on
 // a page that never opened a store. `never promises autosave to a reader whose
 // app never booted` is what keeps the three copies from collapsing back into
 // two.
@@ -264,7 +264,7 @@ describe('RouteError', () => {
   });
 
   it('never promises autosave to a reader whose app never booted', () => {
-    // app/error.tsx catches app/login/page.tsx and a throw from the cockpit
+    // app/error.tsx catches app/no-access/page.tsx and a throw from the cockpit
     // layout's own body. Nothing has booted there -- no StateProvider, no
     // store, initAutosave never called -- so neither of the two
     // assureDataIsSafe={false} copies may mention it. This is the assertion

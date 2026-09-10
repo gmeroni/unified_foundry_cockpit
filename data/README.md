@@ -335,13 +335,14 @@ where someone needs to sign in and read "run `npm run push:live`". A gate must
 not depend on the thing it is gating, so the read now wraps the five cockpit
 views and nothing else.
 
-**The session is checked before the store is touched.**
-[`app/(cockpit)/layout.tsx`](<../app/(cockpit)/layout.tsx>) calls
-`hasValidSession` and redirects to `/login` above `<BootGate>`, so an
-unauthenticated request causes no database read on its way to being refused —
-and the ~124 KB of client data this render inlines into the RSC payload is the
-same payload `/api/state` returns, behind the same second check rather than
-behind `proxy.ts` alone.
+**The session AND the role are checked before the store is touched.**
+[`app/(cockpit)/layout.tsx`](<../app/(cockpit)/layout.tsx>) wraps `<BootGate>`
+in `<Guarded required="viewer">`, so a request that will be refused — no
+session, no passkey, still `pending`, or revoked — causes no database read on
+its way to being refused. Each of the five pages carries the same guard, for
+the reason `app/guarded.tsx` gives. The ~124 KB of client data this render
+inlines into the RSC payload is the same payload `/api/state` returns, behind
+the same second check rather than behind `proxy.ts` alone.
 
 The `<Suspense>` boundary means the document shell flushes immediately and the
 app arrives when the store answers, so a slow database is a visible "loading"
