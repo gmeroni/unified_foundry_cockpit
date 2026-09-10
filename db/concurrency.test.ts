@@ -1044,34 +1044,30 @@ describe.skipIf(!DATABASE_URL)(LAST_ADMIN_SUITE, () => {
     await db.query('DELETE FROM app_user');
   });
 
-  it(
-    `lets exactly one of two mutual demotions through, ${ROUNDS} rounds running`,
-    async () => {
-      for (let round = 1; round <= ROUNDS; round += 1) {
-        await db.query('DELETE FROM app_user');
-        await ensureAppUser(db, 'auth0|one', null, { bootstrapSub: 'auth0|one' });
-        await ensureAppUser(db, 'auth0|two', null, { bootstrapSub: 'auth0|two' });
-        expect(await countAdmins(db), `round ${round} setup`).toBe(2);
+  it(`lets exactly one of two mutual demotions through, ${ROUNDS} rounds running`, async () => {
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      await db.query('DELETE FROM app_user');
+      await ensureAppUser(db, 'auth0|one', null, { bootstrapSub: 'auth0|one' });
+      await ensureAppUser(db, 'auth0|two', null, { bootstrapSub: 'auth0|two' });
+      expect(await countAdmins(db), `round ${round} setup`).toBe(2);
 
-        // Issued together, deliberately unawaited until both are in flight, so
-        // the two transactions overlap on a driver that can overlap them.
-        const [a, b] = await Promise.all([
-          setAppUserRole(db, 'auth0|one', 'viewer', 'auth0|two'),
-          setAppUserRole(db, 'auth0|two', 'viewer', 'auth0|one'),
-        ]);
+      // Issued together, deliberately unawaited until both are in flight, so
+      // the two transactions overlap on a driver that can overlap them.
+      const [a, b] = await Promise.all([
+        setAppUserRole(db, 'auth0|one', 'viewer', 'auth0|two'),
+        setAppUserRole(db, 'auth0|two', 'viewer', 'auth0|one'),
+      ]);
 
-        // `round` rides along so a failure names the attempt: a guard that
-        // holds 19 times out of 20 is still broken.
-        expect(
-          { round, permitted: [a.ok, b.ok].filter(Boolean).length },
-          'exactly one demotion must be permitted',
-        ).toEqual({ round, permitted: 1 });
-        expect(await countAdmins(db), `round ${round}: an administrator must remain`).toBe(1);
-      }
-      lastAdminRacesProven += 1;
-    },
-    120_000,
-  );
+      // `round` rides along so a failure names the attempt: a guard that
+      // holds 19 times out of 20 is still broken.
+      expect(
+        { round, permitted: [a.ok, b.ok].filter(Boolean).length },
+        'exactly one demotion must be permitted',
+      ).toEqual({ round, permitted: 1 });
+      expect(await countAdmins(db), `round ${round}: an administrator must remain`).toBe(1);
+    }
+    lastAdminRacesProven += 1;
+  }, 120_000);
 
   it('lets exactly one of two mutual REVOCATIONS through', async () => {
     // The same race by the other door. `setAppUserRevoked` shares the guard,

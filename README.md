@@ -187,12 +187,12 @@ Registration is **open** — anyone Auth0 admits can create an account — and
 production is a **public URL**. Those two facts are why the default role is not
 `viewer`:
 
-| state     | can                                            |
-| --------- | ---------------------------------------------- |
-| `pending` | **nothing.** No data, no API, no pages.        |
-| `viewer`  | read                                           |
-| `editor`  | read + write                                   |
-| `admin`   | read + write + manage users                    |
+| state     | can                                     |
+| --------- | --------------------------------------- |
+| `pending` | **nothing.** No data, no API, no pages. |
+| `viewer`  | read                                    |
+| `editor`  | read + write                            |
+| `admin`   | read + write + manage users             |
 
 A first sign-in creates a `pending` row and lands on `/no-access`, which says
 "awaiting approval" and shows the visitor their own Auth0 `sub` so they can
@@ -220,11 +220,11 @@ Set **`COCKPIT_BOOTSTRAP_SUB`** to the Auth0 `sub` that should be an
 administrator. It is checked **at row creation only**, which is what stops it
 re-promoting an admin somebody deliberately demoted, or un-revoking anybody.
 
-| if it is…                                        | then…                                                                   |
-| ------------------------------------------------ | ----------------------------------------------------------------------- |
-| unset                                             | everybody is `pending`. Nobody can approve anybody. A locked door, not an open one. |
-| mistyped, or a `sub` that never signs in          | exactly the same as unset. It grants admin to nobody.                    |
-| set **after** the intended admin already signed in | nothing happens — their row already exists.                             |
+| if it is…                                          | then…                                                                               |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| unset                                              | everybody is `pending`. Nobody can approve anybody. A locked door, not an open one. |
+| mistyped, or a `sub` that never signs in           | exactly the same as unset. It grants admin to nobody.                               |
+| set **after** the intended admin already signed in | nothing happens — their row already exists.                                         |
 
 All three have the same symptom and the same remedy:
 
@@ -284,10 +284,10 @@ use**: it survives a re-login and takes effect on the next request.
 Every path goes through `proxy.ts` → `server/auth/gate.ts`, which decides
 authentication (is this a passkey-authenticated human?) with no I/O beyond
 decrypting a cookie. **No `config.matcher`**, deliberately: a matcher is a list
-of paths that are *not* gated, so every matcher is one regexp typo from
+of paths that are _not_ gated, so every matcher is one regexp typo from
 exempting a prefix silently. Without one the proxy runs on everything, and the
 allowlist is `isPublicPath` — a pure function of the path, with a test per
-entry *and* a test per near-miss.
+entry _and_ a test per near-miss.
 
 Exactly six things answer without a session: `/auth/login`, `/auth/callback`,
 `/auth/logout` (the login round trip cannot complete otherwise), `/denied`,
@@ -307,12 +307,12 @@ on the internet. This app sends none of them, so the allowed set is exactly
 **Authorisation is decided separately, where the data is** (`server/auth/access.ts`),
 and on **every** surface that carries client data:
 
-| surface                       | requires |
-| ----------------------------- | -------- |
-| `GET`/`HEAD /api/state`       | `viewer` |
-| `PUT`/`POST /api/state`       | `editor` |
-| the five cockpit pages        | `viewer` |
-| `/admin`, `/api/admin/users`  | `admin`  |
+| surface                      | requires |
+| ---------------------------- | -------- |
+| `GET`/`HEAD /api/state`      | `viewer` |
+| `PUT`/`POST /api/state`      | `editor` |
+| the five cockpit pages       | `viewer` |
+| `/admin`, `/api/admin/users` | `admin`  |
 
 A viewer gets **`403` on `PUT /api/state`**, not a hidden button. The button is
 hidden too, but if the two ever disagree the endpoint is the one that decides.
@@ -327,7 +327,7 @@ query rather than six.
 
 **It fails closed.** Without `AUTH0_SECRET` (or with one under 32 characters),
 without `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` or
-`APP_BASE_URL`, the app refuses **every** request *and* every login. That is
+`APP_BASE_URL`, the app refuses **every** request _and_ every login. That is
 not the SDK's default — `new Auth0Client({})` logs a warning and carries on —
 so `readAuth0Config` is what makes the refusal happen. There is no bypass and
 no development mode that skips it. The reason goes to the **server log** against
@@ -358,7 +358,7 @@ request. Blocked, the theme script degrades to `tokens.css`'s
 `prefers-color-scheme` block rather than breaking, and that is not a reason to
 rely on it. The Auth0 origin is in no directive, and that is correct rather than
 an omission: Universal Login is a full-page navigation, and a CSP governs what a
-document may *load*. `X-Robots-Tag: noindex`, `nosniff`, `no-referrer` and a
+document may _load_. `X-Robots-Tag: noindex`, `nosniff`, `no-referrer` and a
 `robots.txt` disallow are on every response the gate produces, including the
 redirect an unauthenticated crawler receives — and `no-referrer` is newly
 load-bearing, because a path in this app names a client engagement and the

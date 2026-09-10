@@ -192,7 +192,8 @@ export function processAuth0Env(): Auth0Env {
  */
 export function readAuth0Config(env: Auth0Env = processAuth0Env()): Auth0ConfigResult {
   const domain = env.AUTH0_DOMAIN;
-  if (domain === undefined || domain === '') return { ok: false, problem: 'AUTH0_DOMAIN is not set' };
+  if (domain === undefined || domain === '')
+    return { ok: false, problem: 'AUTH0_DOMAIN is not set' };
   if (!isBareHostname(domain)) {
     return {
       ok: false,

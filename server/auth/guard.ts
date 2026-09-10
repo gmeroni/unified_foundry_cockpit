@@ -20,12 +20,7 @@
 
 import type { NextRequest } from 'next/server';
 import { stateStore } from '../state.ts';
-import {
-  currentAccess,
-  makeCachedPageAccess,
-  type Access,
-  type StoreProvider,
-} from './access.ts';
+import { currentAccess, makeCachedPageAccess, type Access, type StoreProvider } from './access.ts';
 
 /**
  * The store, as ./access.ts wants it.

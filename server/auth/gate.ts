@@ -195,9 +195,7 @@ export function isAuthRoute(pathname: string): boolean {
  */
 export function isPublicPath(pathname: string): boolean {
   return (
-    PUBLIC_PATHS.includes(normalise(pathname)) ||
-    isAuthRoute(pathname) ||
-    isPublicAsset(pathname)
+    PUBLIC_PATHS.includes(normalise(pathname)) || isAuthRoute(pathname) || isPublicAsset(pathname)
   );
 }
 

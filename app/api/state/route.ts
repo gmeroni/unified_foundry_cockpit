@@ -72,9 +72,7 @@ async function serve(request: NextRequest): Promise<Response> {
   // NULL-MEANS-PROCEED, so the guard cannot be forgotten without the types
   // noticing: `refusal` is `Response | null` and the expression below has to
   // handle both.
-  return refusal === null
-    ? handleStateRequest(stateStore, request, { mayAutoSeed })
-    : refusal;
+  return refusal === null ? handleStateRequest(stateStore, request, { mayAutoSeed }) : refusal;
 }
 
 export const GET = serve;

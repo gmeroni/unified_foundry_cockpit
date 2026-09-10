@@ -43,7 +43,11 @@ const ORIGIN = 'https://cockpit.example.test';
 /** A request, optionally carrying a session cookie value. */
 function request(
   path: string,
-  { cookie, method = 'GET', headers = {} }: { cookie?: string; method?: string; headers?: Record<string, string> } = {},
+  {
+    cookie,
+    method = 'GET',
+    headers = {},
+  }: { cookie?: string; method?: string; headers?: Record<string, string> } = {},
 ): NextRequest {
   return new NextRequest(new URL(path, ORIGIN), {
     method,
@@ -256,7 +260,10 @@ describe('the login route is public, and is not simply handed over', () => {
     // `code`, `state`, `iss` and `error` are not this app's to filter. The SDK
     // validates `state` against the transaction cookie, which is the check
     // that matters there.
-    const callback = new URL(`${AUTH_ROUTES.callback}?code=abc&state=xyz&iss=https%3A%2F%2Ft`, ORIGIN);
+    const callback = new URL(
+      `${AUTH_ROUTES.callback}?code=abc&state=xyz&iss=https%3A%2F%2Ft`,
+      ORIGIN,
+    );
     expect(hasOnlyAllowedAuthParams(callback)).toBe(true);
   });
 
@@ -346,10 +353,13 @@ describe('gate, with a session', () => {
     // session, so a redirect back to the login route returns a fresh code,
     // which mints the same refused session, forever.
     const log = silenceLog();
-    const response = await gate(request('/capacity', { cookie: await fixtureSessionCookie(['pwd']) }), {
-      env: FIXTURE_AUTH0_ENV,
-      isDev: false,
-    });
+    const response = await gate(
+      request('/capacity', { cookie: await fixtureSessionCookie(['pwd']) }),
+      {
+        env: FIXTURE_AUTH0_ENV,
+        isDev: false,
+      },
+    );
     expect(response.status).toBe(303);
     expect(new URL(response.headers.get('location') ?? '').pathname).toBe(DENIED_PATH);
     expect(log).toHaveBeenCalled();
@@ -357,10 +367,13 @@ describe('gate, with a session', () => {
 
   it('refuses a password login on an API path with 403, not 401', async () => {
     silenceLog();
-    const response = await gate(request('/api/state', { cookie: await fixtureSessionCookie(['pwd']) }), {
-      env: FIXTURE_AUTH0_ENV,
-      isDev: false,
-    });
+    const response = await gate(
+      request('/api/state', { cookie: await fixtureSessionCookie(['pwd']) }),
+      {
+        env: FIXTURE_AUTH0_ENV,
+        isDev: false,
+      },
+    );
     expect(response.status).toBe(403);
   });
 
@@ -387,10 +400,13 @@ describe('gate, with a session', () => {
   it('refuses every malformed amr', async () => {
     silenceLog();
     for (const amr of [undefined, null, 'swk', [], ['swk', 42], ['otp'], ['mfa'], ['pop'], {}]) {
-      const response = await gate(request('/api/state', { cookie: await fixtureSessionCookie(amr) }), {
-        env: FIXTURE_AUTH0_ENV,
-        isDev: false,
-      });
+      const response = await gate(
+        request('/api/state', { cookie: await fixtureSessionCookie(amr) }),
+        {
+          env: FIXTURE_AUTH0_ENV,
+          isDev: false,
+        },
+      );
       expect(response.status, JSON.stringify(amr)).toBe(403);
     }
   });
@@ -618,19 +634,15 @@ describe('the content security policy', () => {
     // A draft had a `NODE_ENV`-keyed extra prefix in the allowlist. The
     // allowlist is a pure function of the path, and `isDev` reaches only the
     // CSP -- this is what says so.
-    const original = process.env.NODE_ENV;
-    try {
-      for (const value of ['development', 'production', 'test']) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- NODE_ENV
-        // is typed as a literal union, and the point of the test is to set it
-        // to each of them at runtime.
-        (process.env as any).NODE_ENV = value;
-        expect(isPublicPath('/_next/webpack-hmr'), value).toBe(false);
-        expect(isPublicPath('/api/state'), value).toBe(false);
-      }
-    } finally {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above.
-      (process.env as any).NODE_ENV = original;
+    // `vi.stubEnv` RATHER THAN AN ASSIGNMENT THROUGH `any`. `NODE_ENV` is typed
+    // as a literal union, so writing to it needs a cast -- and vitest has a
+    // purpose-built helper that restores the original itself, which is both
+    // typed and harder to leak out of the test.
+    for (const value of ['development', 'production', 'test'] as const) {
+      vi.stubEnv('NODE_ENV', value);
+      expect(isPublicPath('/_next/webpack-hmr'), value).toBe(false);
+      expect(isPublicPath('/api/state'), value).toBe(false);
     }
+    vi.unstubAllEnvs();
   });
 });

@@ -16,8 +16,8 @@
 //     shows a NEW pending user. Invisible, and it looks like a fresh sign-up.
 //
 // So the irreversible outward-facing call goes first and the whole operation
-// fails if it does not succeed. app/api/admin/users/[sub]/route.ts refuses to
-// touch the row unless this module answers `ok`.
+// fails if it does not succeed. `handleAdminDelete` in ./admin-api.ts refuses
+// to touch the row unless this module answers `ok`.
 //
 // -------------------------------------------------------------------------
 // WHAT IS NOT VERIFIED, MEASURED RATHER THAN GUESSED
@@ -92,9 +92,12 @@ export type ManagementConfigResult =
  * `AUTH0_DOMAIN` is shared with ./auth0.ts on purpose: two names for one tenant
  * is how a deployment ends up deleting users from the wrong one.
  */
-export function readManagementConfig(env: ManagementEnv = processManagementEnv()): ManagementConfigResult {
+export function readManagementConfig(
+  env: ManagementEnv = processManagementEnv(),
+): ManagementConfigResult {
   const domain = env.AUTH0_DOMAIN;
-  if (domain === undefined || domain === '') return { ok: false, problem: 'AUTH0_DOMAIN is not set' };
+  if (domain === undefined || domain === '')
+    return { ok: false, problem: 'AUTH0_DOMAIN is not set' };
 
   const clientId = env.AUTH0_MANAGEMENT_CLIENT_ID;
   if (clientId === undefined || clientId === '') {
@@ -232,7 +235,8 @@ async function managementToken(
     // 401 and 403 are both "the tenant will not give this client a token", and
     // the missing client-grant is a 403. They get the same reason because the
     // remedy is the same.
-    const reason = response.status === 401 || response.status === 403 ? 'unauthorised' : 'unreachable';
+    const reason =
+      response.status === 401 || response.status === 403 ? 'unauthorised' : 'unreachable';
     return { ok: false, reason, detail: `token request ${response.status}: ${described}` };
   }
 
@@ -288,10 +292,10 @@ export async function deleteAuth0User(
 
   let response: Response;
   try {
-    response = await fetcher(
-      `https://${config.domain}/api/v2/users/${encodeURIComponent(sub)}`,
-      { method: 'DELETE', headers: { authorization: `Bearer ${token.token}` } },
-    );
+    response = await fetcher(`https://${config.domain}/api/v2/users/${encodeURIComponent(sub)}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${token.token}` },
+    });
   } catch (e) {
     return {
       ok: false,

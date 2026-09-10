@@ -33,6 +33,7 @@ import {
   setAppUserRevoked,
   setAppUserRole,
   wouldRemoveLastAdmin,
+  type Role,
 } from './roles.ts';
 
 let db: PgDatabase;
@@ -315,11 +316,14 @@ describe('setAppUserRole', () => {
 
   it('refuses an unknown role before it reaches SQL', async () => {
     await ensureAppUser(db, 'auth0|a', 'a@example.test');
+    // `as unknown as Role` RATHER THAN `as any` AND A DISABLE. The point of
+    // the test is a value the type system would have refused, arriving from a
+    // caller that has none -- and a double assertion says exactly that without
+    // switching a rule off. (The `eslint-disable-next-line` this replaces did
+    // not even work: its reason ran onto a second comment line, so the
+    // directive applied to the comment rather than to the code.)
     await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the point
-      // of the test is a value the type system would have refused, arriving
-      // from a caller that has none.
-      setAppUserRole(db, 'auth0|a', 'superuser' as any, 'auth0|admin'),
+      setAppUserRole(db, 'auth0|a', 'superuser' as unknown as Role, 'auth0|admin'),
     ).rejects.toThrow();
   });
 });

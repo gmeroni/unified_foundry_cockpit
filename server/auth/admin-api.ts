@@ -161,9 +161,7 @@ export async function handleAdminDelete(
   // The pre-flight. See the docblock: this is about not making an irreversible
   // call that a later, correct refusal cannot undo. `deleteAppUser` checks
   // again, inside its transaction, and that is the check that decides.
-  if (
-    wouldRemoveLastAdmin(target, { role: 'pending', revokedAt: null }, await countAdmins(db))
-  ) {
+  if (wouldRemoveLastAdmin(target, { role: 'pending', revokedAt: null }, await countAdmins(db))) {
     return json(409, { error: LAST_ADMIN_ERROR });
   }
 

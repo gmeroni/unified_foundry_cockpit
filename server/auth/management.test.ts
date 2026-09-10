@@ -51,10 +51,7 @@ function json(status: number, body: unknown): Response {
 }
 
 /** A transport that answers the token request and then the delete. */
-function transport(
-  token: Response,
-  del: Response = new Response(null, { status: 204 }),
-): Fetcher {
+function transport(token: Response, del: Response = new Response(null, { status: 204 })): Fetcher {
   return (url, init) => {
     calls.push({ url, method: init.method ?? 'GET' });
     return Promise.resolve(url.endsWith('/oauth/token') ? token.clone() : del.clone());
