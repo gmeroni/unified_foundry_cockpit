@@ -11,35 +11,52 @@
 // THE ALLOWLIST GETS A CASE PER ENTRY AND A CASE PER NEAR-MISS. `proxy.ts`
 // deliberately exports no `matcher`, so this function is the entire boundary
 // between an outsider and 23 client projects. A `startsWith` where an equality
-// belongs -- `/login` as a prefix rather than an exact match -- makes
-// `/api/login-as-admin` public, and nothing about the running app looks
+// belongs -- `/auth/login` as a prefix rather than an exact match -- makes
+// `/auth/login-as-admin` public, and nothing about the running app looks
 // different.
+//
+// THE SESSIONS ARE REAL. `fixtureSessionCookie` in ./fixture.ts mints them with
+// `generateSessionCookie` from `@auth0/nextjs-auth0/testing`, encrypted with
+// the same secret and read back by the same `decrypt` a production request goes
+// through. So `amr: ['pwd']` is a genuine input to the real check rather than a
+// stub of it, and the difference between the session that is admitted and the
+// session that is refused is exactly one claim.
 
-import { NextResponse } from 'next/server';
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { contentSecurityPolicy, gate, isPublicPath, LOGIN_PATH, securityHeaders } from './gate.ts';
-import { FIXTURE_ENV, tamperSignature } from './fixture.ts';
-import { mintSession, readAuthConfig, SESSION_COOKIE, type AuthEnv } from './session.ts';
+import {
+  AUTH_PATHS,
+  contentSecurityPolicy,
+  gate,
+  hasOnlyAllowedAuthParams,
+  isAuthRoute,
+  isPublicAsset,
+  isPublicPath,
+  PUBLIC_PATHS,
+  securityHeaders,
+} from './gate.ts';
+import { AUTH_ROUTES, DENIED_PATH, LOGIN_PATH, SESSION_COOKIE } from './auth0.ts';
+import { FIXTURE_AUTH0_ENV, fixtureSessionCookie } from './fixture.ts';
 
 const ORIGIN = 'https://cockpit.example.test';
 
-/** A request, optionally carrying a session cookie. */
+/** A request, optionally carrying a session cookie value. */
 function request(
   path: string,
-  { cookie, method = 'GET' }: { cookie?: string; method?: string } = {},
+  { cookie, method = 'GET', headers = {} }: { cookie?: string; method?: string; headers?: Record<string, string> } = {},
 ): NextRequest {
   return new NextRequest(new URL(path, ORIGIN), {
     method,
-    headers: cookie === undefined ? {} : { cookie: `${SESSION_COOKIE}=${cookie}` },
+    headers: {
+      ...headers,
+      ...(cookie === undefined ? {} : { cookie: `${SESSION_COOKIE}=${cookie}` }),
+    },
   });
 }
 
-/** A cookie this gate will accept, minted from the fixture environment. */
-function validCookie(env: AuthEnv = FIXTURE_ENV): string {
-  const config = readAuthConfig(env);
-  if (!config.ok) throw new Error('the fixture environment must be valid');
-  return mintSession(config.config);
+/** A session this gate accepts: a real cookie carrying a platform-passkey `amr`. */
+function passkeyCookie(): Promise<string> {
+  return fixtureSessionCookie(['swk']);
 }
 
 /** `NextResponse.next()` marks itself with this header; a redirect or a JSON body does not. */
@@ -47,10 +64,10 @@ function isPassThrough(response: NextResponse): boolean {
   return response.headers.get('x-middleware-next') === '1';
 }
 
-// `gate` logs once per refused request when the deployment is misconfigured,
-// which is deliberate and loud. Silenced so a passing run is quiet, and kept as
-// a spy so the tests can assert the log HAPPENED -- an operator with no log line
-// and a client with no explanation is the worst of both.
+// `gate` logs once per refused request, which is deliberate and loud. Silenced
+// so a passing run is quiet, and kept as a spy so the tests can assert the log
+// HAPPENED -- an operator with no log line and a client with no explanation is
+// the worst of both.
 let logged: ReturnType<typeof vi.spyOn> | undefined;
 
 afterEach(() => {
@@ -64,14 +81,24 @@ function silenceLog(): ReturnType<typeof vi.spyOn> {
 }
 
 describe('isPublicPath', () => {
-  const PUBLIC = ['/login', '/api/login', '/robots.txt', '/_next/static/chunks/main.js'];
+  const PUBLIC = [
+    '/auth/login',
+    '/auth/callback',
+    '/auth/logout',
+    '/denied',
+    '/robots.txt',
+    '/_next/static/chunks/main.js',
+  ];
   const GATED = [
     '/',
     '/capacity',
     '/demand',
     '/contract',
     '/data',
+    '/admin',
+    '/no-access',
     '/api/state',
+    '/api/admin/users',
     '/_next/data/build/index.json',
   ];
 
@@ -87,423 +114,523 @@ describe('isPublicPath', () => {
     });
   }
 
-  it('gates near-misses of the two exact entries', () => {
+  it('gates `/no-access`, which is the one that looks like it should be public', () => {
+    // It is the page a PENDING user is sent to, so the instinct is to allowlist
+    // it beside `/denied`. That would be wrong, and the difference is the whole
+    // reason there are two pages: a `/denied` visitor holds a session the GATE
+    // refuses, so a gated page could never be shown to them. A `/no-access`
+    // visitor holds a session the gate ACCEPTS -- only the role refuses -- so
+    // the page is reachable while gated, and allowlisting it would advertise
+    // to an anonymous crawler that this deployment has an approval queue.
+    expect(isPublicPath('/no-access')).toBe(false);
+  });
+
+  it('gates every SDK route this app does not mount', () => {
+    // The SDK's handler matches twenty-one exact paths. Three are mounted; a
+    // prefix allowlist of `/auth/` would have opened the other eighteen,
+    // including an access-token endpoint and an embedded-passkey surface, plus
+    // every one a future SDK version adds.
+    const unmounted = [
+      '/auth/profile',
+      '/auth/access-token',
+      '/auth/backchannel-logout',
+      '/auth/connect-account',
+      '/auth/passkey/register',
+      '/auth/mfa/enroll',
+    ];
+    for (const path of unmounted) expect(isPublicPath(path), path).toBe(false);
+  });
+
+  it('gates the SDK portal prefixes the session settings keep unmounted', () => {
+    // `rolling: false` in ./auth0.ts is what keeps `auth0.middleware()` off
+    // every path, so `/me/` and `/my-org/` -- the hosted My Account and My
+    // Organization portals, which are NOT under `/auth/` -- never become
+    // reachable. This is the assertion that comment leans on.
+    for (const path of ['/me', '/me/settings', '/my-org', '/my-org/members']) {
+      expect(isPublicPath(path), path).toBe(false);
+    }
+  });
+
+  it('gates near-misses of every exact entry', () => {
     // The bypasses a `startsWith` would open. Each of these is a real URL an
-    // attacker can type, and every one of them would be public if `/login` and
-    // `/api/login` were prefixes rather than exact matches.
+    // attacker can type, and every one of them would be public if the
+    // allowlist entries were prefixes rather than exact matches.
     const nearMisses = [
       '/login-as-admin',
-      '/login/../api/state',
-      '/api/login-as-admin',
-      '/api/login/state',
+      '/auth/login-as-admin',
+      '/auth/loginx',
+      '/auth/login/../../api/state',
+      '/auth/callback-hijack',
+      '/denied-not-really',
+      '/denied/../api/state',
       '/robots.txt.map',
-      '/loginx',
+      '/admin-panel',
     ];
     for (const path of nearMisses) {
       expect(isPublicPath(path), path).toBe(false);
     }
   });
 
+  it('gates a percent-encoded traversal, which `new URL` does NOT normalise', () => {
+    // `new URL()` collapses a literal `..` segment, so `/denied/../api/state`
+    // never reaches this function as written. `%2E%2E` is not decoded, so it
+    // does, and an exact match is what refuses it. A prefix would not.
+    for (const path of ['/denied/%2E%2E/api/state', '/auth/login/%2E%2E/%2E%2E/api/state']) {
+      expect(isPublicPath(path), path).toBe(false);
+    }
+  });
+
+  it('gates the static prefix itself, and anything that merely looks like it', () => {
+    expect(isPublicAsset('/_next/static/chunks/main.js')).toBe(true);
+    for (const path of ['/_next/static', '/_next/staticx/a.js', '/x/_next/static/a.js']) {
+      expect(isPublicAsset(path), path).toBe(false);
+    }
+  });
+
+  it('does NOT allowlist the image optimiser', () => {
+    // `/_next/image` takes a `url` parameter and fetches it server-side, so
+    // allowlisting it hands an unauthenticated caller a fetch primitive and a
+    // content-type oracle. This app ships no `next/image` at all.
+    expect(isPublicPath('/_next/image?url=%2Ffoo.png&w=64&q=75')).toBe(false);
+    expect(isPublicAsset('/_next/image')).toBe(false);
+  });
+
   it('treats a single trailing slash as the same path', () => {
-    // Next normalises `/login/` to `/login` before routing, and this makes that
-    // true HERE rather than inherited -- so a change to `skipTrailingSlashRedirect`
-    // cannot turn `/login/` into a gated path that redirects to itself.
-    expect(isPublicPath('/login/')).toBe(true);
-    expect(isPublicPath('/')).toBe(false);
+    // Next normalises `/denied/` to `/denied` before routing, and this makes
+    // that true HERE rather than inherited -- so a change to
+    // `skipTrailingSlashRedirect` cannot turn `/denied/` into a gated path
+    // that redirects to itself.
+    expect(isPublicPath('/denied/')).toBe(true);
+    expect(isPublicPath('/auth/login/')).toBe(true);
+    expect(isPublicPath('//denied')).toBe(false);
   });
 
-  it('has NO development relaxation, so the environment cannot widen it', () => {
-    // A draft had one: a dev-only `/_next/` prefix, on the assumption that
-    // gating `next dev`'s hot-reload transport would fill every console. It was
-    // keyed on NODE_ENV -- the one variable whose being wrong would have made it
-    // a real hole -- and it turned out to buy nothing: `npm run test:e2e` passes
-    // all sixteen specs with a clean console without it, and a dev server logs
-    // `[HMR] connected`, because that channel is a WebSocket UPGRADE that Next
-    // answers before routing.
-    //
-    // So `isPublicPath` takes the path and NOTHING else. This test is what says
-    // so: a re-added environment parameter would not compile past it.
-    expect(isPublicPath('/_next/data/build/index.json')).toBe(false);
-    expect(isPublicPath('/_next/webpack-hmr')).toBe(false);
-    expect(isPublicPath.length, 'isPublicPath takes the path and nothing else').toBe(1);
-  });
-
-  it('does not allowlist the image optimiser, which this app does not use', () => {
-    // `/_next/image` was in PUBLIC_PREFIXES for one draft. It takes a `url` and
-    // fetches it server-side, so allowlisting it hands an unauthenticated caller
-    // a fetch primitive -- answered with no CSP and no `nosniff`, because that
-    // branch adds no headers at all. This app ships no `next/image` (the favicon
-    // is a data URI), so the entry protected nothing.
-    //
-    // A pathname, because that is all `gate` ever passes it -- the query is
-    // stripped by `new URL(request.url).pathname`. The end-to-end version is
-    // below: the optimiser's own URL, query and all, is refused by `gate`.
-    expect(isPublicPath('/_next/image')).toBe(false);
-    expect(isPublicPath('/_next/image/')).toBe(false);
-  });
-
-  it('refuses an image-optimiser request end to end', () => {
-    const response = gate(
-      new NextRequest(new URL('/_next/image?url=%2Fapi%2Fstate&w=16&q=1', ORIGIN)),
-      { env: FIXTURE_ENV, isDev: false },
-    );
-    expect(response.status).toBe(303);
-    expect(isPassThrough(response)).toBe(false);
-  });
-});
-
-describe('gate with a valid session', () => {
-  it('lets a gated page through', () => {
-    const response = gate(request('/demand', { cookie: validCookie() }), {
-      env: FIXTURE_ENV,
-      isDev: false,
-    });
-    expect(isPassThrough(response)).toBe(true);
-  });
-
-  it('lets /api/state through', () => {
-    const response = gate(request('/api/state', { cookie: validCookie() }), {
-      env: FIXTURE_ENV,
-      isDev: false,
-    });
-    expect(isPassThrough(response)).toBe(true);
-  });
-});
-
-describe('gate without a session', () => {
-  it('redirects a page to the login form, remembering where it was going', () => {
-    const response = gate(request('/contract'), { env: FIXTURE_ENV, isDev: false });
-
-    expect(response.status).toBe(303);
-    const location = new URL(response.headers.get('location') ?? '');
-    expect(location.pathname).toBe(LOGIN_PATH);
-    expect(location.searchParams.get('next')).toBe('/contract');
-    expect(isPassThrough(response)).toBe(false);
-  });
-
-  it('omits ?next for the cockpit, because it is the default', () => {
-    const response = gate(request('/'), { env: FIXTURE_ENV, isDev: false });
-    expect(new URL(response.headers.get('location') ?? '').searchParams.has('next')).toBe(false);
-  });
-
-  it('omits ?next for a non-GET, because it will not re-POST for you', () => {
-    const response = gate(request('/demand', { method: 'POST' }), {
-      env: FIXTURE_ENV,
-      isDev: false,
-    });
-    expect(new URL(response.headers.get('location') ?? '').searchParams.has('next')).toBe(false);
-  });
-
-  it('omits ?next for anything that is not a document navigation', () => {
-    // FOUND IN A DEV SERVER LOG, not by reasoning: the first line it printed was
-    // `GET /login?next=%2Ffavicon.ico`. A browser asks for `/favicon.ico`
-    // unprompted, the gate refused it like any other path, and remembered it --
-    // so signing in landed the user on a 404 instead of the page they wanted.
-    //
-    // `Sec-Fetch-Dest` is the distinction: `image` for a favicon, `empty` for a
-    // `next/link` prefetch or an RSC fetch, `style` for a stylesheet, and
-    // `document` only for a real navigation.
-    for (const dest of ['image', 'empty', 'style', 'script', 'font']) {
-      const response = gate(
-        new NextRequest(new URL('/favicon.ico', ORIGIN), { headers: { 'sec-fetch-dest': dest } }),
-        { env: FIXTURE_ENV, isDev: false },
-      );
-      expect(new URL(response.headers.get('location') ?? '').searchParams.has('next'), dest).toBe(
-        false,
-      );
+  it('is the union of the three lists, with nothing outside them', () => {
+    // The property `isPublicPath`'s docblock claims. If a fourth source of
+    // public-ness is ever added without being folded in here, this fails.
+    for (const path of [...PUBLIC_PATHS, ...AUTH_PATHS]) {
+      expect(isPublicPath(path), path).toBe(true);
     }
-
-    // And a real navigation still gets one, so this is not "never remember".
-    const navigation = gate(
-      new NextRequest(new URL('/demand', ORIGIN), { headers: { 'sec-fetch-dest': 'document' } }),
-      { env: FIXTURE_ENV, isDev: false },
-    );
-    expect(new URL(navigation.headers.get('location') ?? '').searchParams.get('next')).toBe(
-      '/demand',
-    );
-  });
-
-  it('answers /api/state with 401 and not a redirect', async () => {
-    // NOT a 303, and the reason is not cosmetic: `saveToServer` in
-    // src/state/persistence.ts would FOLLOW a redirect, get the login page's
-    // HTML, and report whatever `res.ok` said about it. A 401 lands in that
-    // function's `!res.ok` branch, which keeps the edit and tells the user.
-    const response = gate(request('/api/state'), { env: FIXTURE_ENV, isDev: false });
-
-    expect(response.status).toBe(401);
-    expect(response.status).not.toBe(303);
-    expect(response.headers.get('location')).toBeNull();
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    expect((await response.json()) as { error: string }).toMatchObject({
-      error: expect.stringContaining('Not signed in') as unknown as string,
-    });
-  });
-
-  it('refuses a TAMPERED cookie', () => {
-    // `tamperSignature` rather than a last-character flip, which decodes to the
-    // same 32 bytes and is therefore not tampering -- see that helper.
-    const tampered = tamperSignature(validCookie());
-    const response = gate(request('/demand', { cookie: tampered }), {
-      env: FIXTURE_ENV,
-      isDev: false,
-    });
-    expect(response.status).toBe(303);
-  });
-
-  it('refuses a cookie signed with someone else`s secret', () => {
-    const foreign = validCookie({
-      AUTH_SECRET: 'a-completely-different-secret-over-32-chars',
-      AUTH_PASSWORD_HASH: FIXTURE_ENV.AUTH_PASSWORD_HASH,
-    });
-    const response = gate(request('/demand', { cookie: foreign }), {
-      env: FIXTURE_ENV,
-      isDev: false,
-    });
-    expect(response.status).toBe(303);
-  });
-
-  it('still serves /login and /robots.txt', () => {
-    for (const path of [LOGIN_PATH, '/robots.txt']) {
-      expect(isPassThrough(gate(request(path), { env: FIXTURE_ENV, isDev: false })), path).toBe(
-        true,
-      );
-    }
+    expect(AUTH_PATHS).toEqual(Object.values(AUTH_ROUTES));
+    expect(isAuthRoute('/auth/login')).toBe(true);
+    expect(isAuthRoute('/auth/login/more')).toBe(false);
   });
 });
 
-describe('gate when the deployment is MISCONFIGURED', () => {
-  // The direction that matters. A gate that opens when its configuration is
-  // missing is worse than no gate, because it looks like one.
-  const broken: ReadonlyArray<readonly [string, AuthEnv]> = [
-    ['no AUTH_SECRET', { AUTH_PASSWORD_HASH: FIXTURE_ENV.AUTH_PASSWORD_HASH }],
-    ['no AUTH_PASSWORD_HASH', { AUTH_SECRET: FIXTURE_ENV.AUTH_SECRET }],
-    ['neither', {}],
+describe('the login route is public, and is not simply handed over', () => {
+  // `handleLogin` in the SDK forwards every query parameter except `returnTo`
+  // into Auth0's `/authorize`. The route MUST be public -- login cannot
+  // complete otherwise -- so without a filter it is an open proxy for
+  // authorization parameters, from anyone on the internet.
+  const FORWARDED = [
+    'screen_hint=signup',
+    'connection=Username-Password-Authentication',
+    'prompt=none',
+    'login_hint=someone%40example.test',
+    'organization=org_abc',
+    'audience=https%3A%2F%2Fexample.test%2Fapi',
+    'invitation=inv_abc',
   ];
 
-  for (const [name, env] of broken) {
-    it(`refuses a page with ${name}, even carrying a cookie that would otherwise verify`, () => {
-      silenceLog();
-      const response = gate(request('/demand', { cookie: validCookie() }), { env, isDev: false });
-
-      expect(response.status).toBe(303);
-      expect(isPassThrough(response)).toBe(false);
-    });
-
-    it(`refuses /api/state with ${name}`, () => {
-      silenceLog();
-      const response = gate(request('/api/state', { cookie: validCookie() }), {
-        env,
-        isDev: false,
-      });
-      expect(response.status).toBe(401);
+  for (const query of FORWARDED) {
+    it(`refuses /auth/login?${query}`, () => {
+      expect(hasOnlyAllowedAuthParams(new URL(`/auth/login?${query}`, ORIGIN))).toBe(false);
     });
   }
 
-  it('logs WHICH half is missing, against a reference, and tells the client neither', async () => {
-    const spy = silenceLog();
-    const response = gate(request('/api/state'), { env: {}, isDev: false });
-
-    expect(spy).toHaveBeenCalledOnce();
-    const line = String(spy.mock.calls[0]?.[0]);
-    expect(line).toContain('AUTH_SECRET');
-    expect(line).toMatch(/ref [0-9A-Z]+/);
-
-    // And the response says none of it. This is the explicit requirement: a
-    // refusal must not reveal whether the deployment has a password configured.
-    const body = await response.text();
-    expect(body).not.toContain('AUTH_SECRET');
-    expect(body).not.toContain('AUTH_PASSWORD_HASH');
-    expect(body).not.toContain('not set');
-  });
-});
-
-describe('the CSP', () => {
-  it('carries the request`s nonce and strict-dynamic', () => {
-    const csp = contentSecurityPolicy('NONCE123', false);
-    expect(csp).toContain("script-src 'self' 'nonce-NONCE123' 'strict-dynamic'");
-  });
-
-  it('is in Next`s own nonce format, so the framework scripts get it too', () => {
-    // Next parses the nonce out of the request CSP with
-    // `/^'nonce-([A-Za-z0-9+/_-]+={0,2})'$/` after splitting on ';' and
-    // whitespace (next/dist/server/app-render/get-script-nonce-from-header.js).
-    // If the directive were spelled differently -- a comma, no space, the nonce
-    // in `default-src` only -- the framework's bootstrap would be blocked and
-    // the app would render as a blank page with a console full of CSP errors.
-    // This reproduces that parse rather than trusting the format.
-    const nonce = 'AbC-_012345678901234567';
-    const directive = contentSecurityPolicy(nonce, false)
-      .split(';')
-      .map((d) => d.trim())
-      .find((d) => d.startsWith('script-src'));
-
-    expect(directive).toBeDefined();
-    const found = directive
-      ?.split(/\s+/)
-      .slice(1)
-      .map((source) => /^'nonce-([A-Za-z0-9+/_-]+={0,2})'$/.exec(source.trim()))
-      .find((match) => match !== null);
-    expect(found?.[1]).toBe(nonce);
-  });
-
-  it('nonces inline <style> in production and allows style ATTRIBUTES always', () => {
-    // Two different directives on purpose. React sets `style` ATTRIBUTES at 20
-    // sites (the funding split bars, the boot panel) and a nonce cannot be
-    // attached to an attribute -- `style-src-attr` is the narrow directive for
-    // exactly that, so inline `<style>` ELEMENTS stay nonce-only. Without the
-    // attr directive the app renders unstyled in the places that matter most,
-    // and the CSP gets reverted rather than understood.
-    const prod = contentSecurityPolicy('N', false);
-    expect(prod).toContain("style-src 'self' 'nonce-N'");
-    expect(prod).toContain("style-src-attr 'unsafe-inline'");
-
-    // Development needs `'unsafe-inline'` on `style-src` too: `next dev` injects
-    // stylesheets through its hot-reload client, which arrives without a nonce.
-    const dev = contentSecurityPolicy('N', true);
-    expect(dev).toContain("style-src 'self' 'unsafe-inline'");
-  });
-
-  it('never allows unsafe-eval or unsafe-inline SCRIPT in production', () => {
-    const prod = contentSecurityPolicy('N', false);
-    expect(prod).not.toContain("'unsafe-eval'");
-    const scriptSrc = prod
-      .split(';')
-      .map((d) => d.trim())
-      .find((d) => d.startsWith('script-src'));
-    expect(scriptSrc).not.toContain("'unsafe-inline'");
-
-    // Development does need it -- React uses `eval` to rebuild server stacks in
-    // the browser -- which is why the assertion above is conditional and this one
-    // records the exception.
-    expect(contentSecurityPolicy('N', true)).toContain("'unsafe-eval'");
-  });
-
-  it('closes framing, base-uri, object-src and form-action', () => {
-    const csp = contentSecurityPolicy('N', false);
-    expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).toContain("base-uri 'self'");
-    expect(csp).toContain("object-src 'none'");
-    // `form-action 'self'` is what stops the login form being retargeted at
-    // someone else's collector by an injected `<form action>`.
-    expect(csp).toContain("form-action 'self'");
-  });
-
-  it('upgrades insecure requests in production and NOT in development', () => {
-    // The dev server and the e2e suite are plain http on 127.0.0.1. Upgrading
-    // their subresources to https would break every one of them.
-    expect(contentSecurityPolicy('N', false)).toContain('upgrade-insecure-requests');
-    expect(contentSecurityPolicy('N', true)).not.toContain('upgrade-insecure-requests');
-  });
-
-  it('is a FRESH nonce per request', () => {
-    // A predictable nonce is the same as no nonce. Two requests, two policies.
-    const first = gate(request('/login'), { env: FIXTURE_ENV, isDev: false });
-    const second = gate(request('/login'), { env: FIXTURE_ENV, isDev: false });
-    expect(first.headers.get('content-security-policy')).not.toBe(
-      second.headers.get('content-security-policy'),
+  it('allows the one parameter this app itself sends', () => {
+    expect(hasOnlyAllowedAuthParams(new URL('/auth/login?returnTo=%2Fcapacity', ORIGIN))).toBe(
+      true,
     );
+    expect(hasOnlyAllowedAuthParams(new URL('/auth/login', ORIGIN))).toBe(true);
   });
-});
 
-describe('the nonce reaches the render', () => {
-  it('is on the REQUEST as x-nonce and in the request`s own CSP header', () => {
-    // Both are load-bearing and they do different jobs. Next reads the REQUEST's
-    // `Content-Security-Policy` to nonce its own scripts; `x-nonce` is what
-    // app/layout.tsx reads for `<ThemeScript>`, the one inline script this repo
-    // wrote. `NextResponse.next({ request: { headers } })` encodes the overridden
-    // request headers on the response, which is what these assertions read.
-    const response = gate(request('/demand', { cookie: validCookie() }), {
-      env: FIXTURE_ENV,
+  it('refuses returnTo ALONGSIDE a forwarded parameter', () => {
+    // The bypass a "does it contain returnTo" check would leave open.
+    expect(
+      hasOnlyAllowedAuthParams(new URL('/auth/login?returnTo=%2F&screen_hint=signup', ORIGIN)),
+    ).toBe(false);
+  });
+
+  it('exempts the callback, whose query is the authorization server s response', () => {
+    // `code`, `state`, `iss` and `error` are not this app's to filter. The SDK
+    // validates `state` against the transaction cookie, which is the check
+    // that matters there.
+    const callback = new URL(`${AUTH_ROUTES.callback}?code=abc&state=xyz&iss=https%3A%2F%2Ft`, ORIGIN);
+    expect(hasOnlyAllowedAuthParams(callback)).toBe(true);
+  });
+
+  it('refuses the forwarded parameter through `gate`, not only through the predicate', async () => {
+    silenceLog();
+    const response = await gate(request('/auth/login?screen_hint=signup'), {
+      env: FIXTURE_AUTH0_ENV,
       isDev: false,
     });
+    expect(response.status).toBe(303);
+    expect(isPassThrough(response)).toBe(false);
+  });
+});
 
-    const overridden = response.headers.get('x-middleware-override-headers') ?? '';
-    expect(overridden.split(',')).toContain('x-nonce');
-    expect(overridden.split(',')).toContain('content-security-policy');
+describe('gate, with no session', () => {
+  it('redirects a browser to the Auth0 login route', async () => {
+    const response = await gate(request('/capacity'), { env: FIXTURE_AUTH0_ENV, isDev: false });
+    expect(response.status).toBe(303);
+    const location = new URL(response.headers.get('location') ?? '');
+    expect(location.pathname).toBe(LOGIN_PATH);
+    expect(location.searchParams.get('returnTo')).toBe('/capacity');
+  });
 
-    const nonce = response.headers.get('x-middleware-request-x-nonce');
-    expect(nonce).toMatch(/^[A-Za-z0-9_-]{22}$/);
-    expect(response.headers.get('x-middleware-request-content-security-policy')).toContain(
-      `'nonce-${nonce}'`,
+  it('answers an API caller 401 with a fixed sentence and no data', async () => {
+    const response = await gate(request('/api/state'), { env: FIXTURE_AUTH0_ENV, isDev: false });
+    expect(response.status).toBe(401);
+    const body = await response.text();
+    expect(body).not.toContain('projects');
+    expect(body).not.toContain('rateConfig');
+    expect(JSON.parse(body).error).toContain('Not signed in');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('does not remember a subresource as the place to return to', async () => {
+    // Found by watching a dev server log: a browser asks for `/favicon.ico`
+    // unprompted, and a gate that remembered it landed the user on a 404 after
+    // signing in.
+    const response = await gate(
+      request('/favicon.ico', { headers: { 'sec-fetch-dest': 'image' } }),
+      { env: FIXTURE_AUTH0_ENV, isDev: false },
     );
-    // The same policy the browser is given, so the nonce the render uses is the
-    // nonce the browser will accept.
-    expect(response.headers.get('content-security-policy')).toBe(
-      response.headers.get('x-middleware-request-content-security-policy'),
+    const location = new URL(response.headers.get('location') ?? '');
+    expect(location.searchParams.get('returnTo')).toBeNull();
+  });
+
+  it('does not promise to re-send a POST after signing in', async () => {
+    const response = await gate(request('/api/nonsense', { method: 'POST' }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    // An API path, so a 401 rather than a redirect -- and nothing remembered.
+    expect(response.status).toBe(401);
+  });
+
+  it('serves the client bundle with nosniff and NOTHING else', async () => {
+    const response = await gate(request('/_next/static/chunks/main.js'), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(isPassThrough(response)).toBe(true);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    // A CSP on a `.js` file governs nothing and would carry a nonce nothing on
+    // that response can use.
+    expect(response.headers.get('content-security-policy')).toBeNull();
+    expect(response.headers.get('x-robots-tag')).toBeNull();
+  });
+});
+
+describe('gate, with a session', () => {
+  it('lets a passkey session through, with the nonce on the request', async () => {
+    const response = await gate(request('/capacity', { cookie: await passkeyCookie() }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(isPassThrough(response)).toBe(true);
+    const csp = response.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(response.headers.get('x-robots-tag')).toContain('noindex');
+  });
+
+  it('REFUSES A PASSWORD LOGIN, and sends a browser to /denied rather than looping', async () => {
+    // The tenant is supposed to have no password connection, and that is a
+    // dashboard setting anyone with the dashboard can change with no diff.
+    // This is the half of the rule that lives in git.
+    //
+    // 403 AND `/denied`, NOT 401 AND `/auth/login`: Auth0 still holds its own
+    // session, so a redirect back to the login route returns a fresh code,
+    // which mints the same refused session, forever.
+    const log = silenceLog();
+    const response = await gate(request('/capacity', { cookie: await fixtureSessionCookie(['pwd']) }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(response.status).toBe(303);
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe(DENIED_PATH);
+    expect(log).toHaveBeenCalled();
+  });
+
+  it('refuses a password login on an API path with 403, not 401', async () => {
+    silenceLog();
+    const response = await gate(request('/api/state', { cookie: await fixtureSessionCookie(['pwd']) }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(response.status).toBe(403);
+  });
+
+  it('refuses a password login even when a passkey is present too', async () => {
+    // `["pwd","swk","mfa"]` is a STRONGER login than a passkey alone, and this
+    // deployment refuses it anyway: a password login is evidence the tenant
+    // has drifted from "no password connection". A policy choice, stated.
+    silenceLog();
+    const response = await gate(
+      request('/api/state', { cookie: await fixtureSessionCookie(['pwd', 'swk', 'mfa']) }),
+      { env: FIXTURE_AUTH0_ENV, isDev: false },
     );
+    expect(response.status).toBe(403);
+  });
+
+  it('accepts a roaming authenticator as well as a platform one', async () => {
+    const response = await gate(request('/', { cookie: await fixtureSessionCookie(['hwk']) }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(isPassThrough(response)).toBe(true);
+  });
+
+  it('refuses every malformed amr', async () => {
+    silenceLog();
+    for (const amr of [undefined, null, 'swk', [], ['swk', 42], ['otp'], ['mfa'], ['pop'], {}]) {
+      const response = await gate(request('/api/state', { cookie: await fixtureSessionCookie(amr) }), {
+        env: FIXTURE_AUTH0_ENV,
+        isDev: false,
+      });
+      expect(response.status, JSON.stringify(amr)).toBe(403);
+    }
+  });
+
+  it('refuses a cookie encrypted with a DIFFERENT secret', async () => {
+    // A forged or replayed session from another deployment. The SDK's own
+    // decrypt is what refuses it; this asserts the gate turns that into a
+    // refusal rather than a 500.
+    silenceLog();
+    const foreign = await fixtureSessionCookie(
+      ['swk'],
+      'auth0|elsewhere',
+      'a-different-48-character-secret-for-another-app!',
+    );
+    const response = await gate(request('/api/state', { cookie: foreign }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it('refuses a cookie that is not a JWE at all', async () => {
+    silenceLog();
+    const response = await gate(request('/api/state', { cookie: 'not-a-token' }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(response.status).toBe(401);
+  });
+});
+
+describe('gate, misconfigured', () => {
+  // The branch whose regression would be invisible. A deployment with no
+  // `AUTH0_SECRET` must refuse EVERY request AND every login -- not serve them.
+  const BROKEN: Array<[string, Partial<typeof FIXTURE_AUTH0_ENV>]> = [
+    ['no AUTH0_DOMAIN', { AUTH0_DOMAIN: undefined }],
+    ['an AUTH0_DOMAIN with a scheme', { AUTH0_DOMAIN: 'https://tenant.example.test' }],
+    ['an AUTH0_DOMAIN with a path', { AUTH0_DOMAIN: 'tenant.example.test/evil' }],
+    ['an AUTH0_DOMAIN with credentials', { AUTH0_DOMAIN: 'evil.test\\@tenant.example.test' }],
+    ['no AUTH0_CLIENT_ID', { AUTH0_CLIENT_ID: undefined }],
+    ['no AUTH0_CLIENT_SECRET', { AUTH0_CLIENT_SECRET: undefined }],
+    ['no AUTH0_SECRET', { AUTH0_SECRET: undefined }],
+    ['a short AUTH0_SECRET', { AUTH0_SECRET: 'too-short' }],
+    ['no APP_BASE_URL', { APP_BASE_URL: undefined }],
+    ['an APP_BASE_URL that is not an origin', { APP_BASE_URL: 'https://cockpit.test/somewhere' }],
+    ['an empty AUTH0_SECRET', { AUTH0_SECRET: '' }],
+  ];
+
+  for (const [name, override] of BROKEN) {
+    it(`refuses a gated page with ${name}`, async () => {
+      const log = silenceLog();
+      const env = { ...FIXTURE_AUTH0_ENV, ...override };
+      const response = await gate(request('/capacity'), { env, isDev: false });
+      expect(isPassThrough(response)).toBe(false);
+      expect(response.status).toBe(303);
+      // The operator's half of the trade: the reason reaches the log, never
+      // the client.
+      expect(log).toHaveBeenCalled();
+    });
+
+    it(`refuses the LOGIN ROUTE with ${name}, rather than half-working`, async () => {
+      // A deployment that cannot authenticate anybody must not offer a login
+      // that fails somewhere inside the SDK, in a shape nothing here chose.
+      const log = silenceLog();
+      const env = { ...FIXTURE_AUTH0_ENV, ...override };
+      const response = await gate(request(AUTH_ROUTES.login), { env, isDev: false });
+      expect(isPassThrough(response)).toBe(false);
+      expect(log).toHaveBeenCalled();
+    });
+
+    it(`refuses /api/state with ${name}, and tells the client nothing`, async () => {
+      const env = { ...FIXTURE_AUTH0_ENV, ...override };
+      silenceLog();
+      const response = await gate(request('/api/state'), { env, isDev: false });
+      expect(response.status).toBe(401);
+      const body = await response.text();
+      expect(body).not.toContain('AUTH0');
+      expect(body).not.toContain('tenant');
+      expect(body).not.toContain('secret');
+    });
+  }
+
+  it('still serves /robots.txt and /denied when it cannot authenticate anybody', async () => {
+    // Both are read BEFORE the configuration, deliberately: neither carries
+    // data, and `/denied` is the only exit from a refused session.
+    const env = { ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: undefined };
+    for (const path of ['/robots.txt', DENIED_PATH]) {
+      const response = await gate(request(path), { env, isDev: false });
+      expect(isPassThrough(response), path).toBe(true);
+    }
+  });
+
+  it('still serves the client bundle, because it is read before the configuration too', async () => {
+    const env = { ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: undefined };
+    const response = await gate(request('/_next/static/chunks/main.js'), { env, isDev: false });
+    expect(isPassThrough(response)).toBe(true);
   });
 });
 
 describe('the security headers', () => {
-  it('tell crawlers to stay away, on every response the gate produces', () => {
-    // On the REFUSAL specifically, because that is the response an
-    // unauthenticated crawler actually receives -- and it is the one a
-    // `next.config.ts` `headers()` entry would be least certain to cover, which
-    // is why they are set here.
-    const refused = gate(request('/contract'), { env: FIXTURE_ENV, isDev: false });
-    expect(refused.headers.get('x-robots-tag')).toContain('noindex');
-    expect(refused.headers.get('x-robots-tag')).toContain('nofollow');
-
-    const passed = gate(request('/login'), { env: FIXTURE_ENV, isDev: false });
-    expect(passed.headers.get('x-robots-tag')).toContain('noindex');
+  it('are on a refusal, which is what a crawler actually receives', async () => {
+    const response = await gate(request('/contract'), { env: FIXTURE_AUTH0_ENV, isDev: false });
+    expect(response.headers.get('x-robots-tag')).toContain('noindex');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(response.headers.get('x-frame-options')).toBe('DENY');
   });
 
-  it('set nosniff, no-referrer and DENY', () => {
-    const headers = securityHeaders(false);
-    expect(headers['X-Content-Type-Options']).toBe('nosniff');
-    // The URL of a page in this app names a client engagement. It does not
-    // travel to whatever the user clicks through to.
-    expect(headers['Referrer-Policy']).toBe('no-referrer');
-    expect(headers['X-Frame-Options']).toBe('DENY');
+  it('keep the URL out of the referer sent to the Auth0 tenant', async () => {
+    // A path in this app names a client engagement, and the redirect this gate
+    // issues is the one request that goes to a third party.
+    const response = await gate(request('/contract'), { env: FIXTURE_AUTH0_ENV, isDev: false });
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer');
   });
 
   it('send HSTS only over https', () => {
-    // Sending it from http://127.0.0.1 is ignored by browsers today; pinning
-    // `localhost` to https is a foot-gun with a two-year memory if that changes.
-    expect(securityHeaders(true)['Strict-Transport-Security']).toContain('max-age=');
+    expect(securityHeaders(true)['Strict-Transport-Security']).toContain('max-age=63072000');
     expect(securityHeaders(false)['Strict-Transport-Security']).toBeUndefined();
   });
 
-  it('read Vercel`s x-forwarded-proto, which is what actually carries the scheme', () => {
-    // Vercel terminates TLS and forwards the original scheme in a header, so a
-    // check on `new URL(request.url).protocol` alone would decide "not https"
-    // for every deployed request.
-    const forwarded = new NextRequest(new URL('/login', 'http://cockpit.example.test'), {
-      headers: { 'x-forwarded-proto': 'https' },
-    });
-    expect(
-      gate(forwarded, { env: FIXTURE_ENV, isDev: false }).headers.get('strict-transport-security'),
-    ).toContain('max-age=');
+  it('read the proxy header rather than the URL, which is what Vercel sets', async () => {
+    const overHttp = await gate(
+      new NextRequest(new URL('/capacity', 'http://127.0.0.1:5273'), {
+        headers: { 'x-forwarded-proto': 'https' },
+      }),
+      { env: FIXTURE_AUTH0_ENV, isDev: false },
+    );
+    expect(overHttp.headers.get('strict-transport-security')).toContain('max-age');
+  });
+
+  it('take only the FIRST value of a comma-joined x-forwarded-proto', async () => {
+    // Behind two proxies the header is `https, http`. Trusting the last value
+    // would drop HSTS on every request that passed through one.
+    const response = await gate(
+      new NextRequest(new URL('/capacity', 'http://127.0.0.1:5273'), {
+        headers: { 'x-forwarded-proto': 'https, http' },
+      }),
+      { env: FIXTURE_AUTH0_ENV, isDev: false },
+    );
+    expect(response.headers.get('strict-transport-security')).toContain('max-age');
   });
 });
 
-describe('static assets', () => {
-  it('pass through with nosniff and nothing else', () => {
-    const response = gate(request('/_next/static/chunks/main.js'), {
-      env: FIXTURE_ENV,
-      isDev: false,
-    });
-    expect(isPassThrough(response)).toBe(true);
-
-    // `nosniff` DOES mean something on a chunk: it stops a mistyped response
-    // being sniffed as HTML and run in this origin. A draft left it off with
-    // "a static asset needs neither", which was one header too generous.
-    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
-
-    // And the two that genuinely govern nothing here stay off: a CSP whose
-    // nonce nothing on this response can use, and a robots directive for
-    // something that is not a page.
-    expect(response.headers.get('content-security-policy')).toBeNull();
-    expect(response.headers.get('x-robots-tag')).toBeNull();
+describe('the content security policy', () => {
+  it('nonces scripts and forbids framing in production', () => {
+    const csp = contentSecurityPolicy('NONCE', false);
+    expect(csp).toContain("script-src 'self' 'nonce-NONCE' 'strict-dynamic'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("form-action 'self'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("base-uri 'self'");
+    expect(csp).toContain('upgrade-insecure-requests');
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(csp).not.toContain("style-src 'self' 'unsafe-inline'");
   });
 
-  it('pass through even when the deployment is misconfigured, and log nothing', () => {
-    // They are public, so the config is never consulted -- which is what keeps a
-    // broken deployment's log from filling with one line per chunk.
-    const spy = silenceLog();
-    expect(
-      isPassThrough(gate(request('/_next/static/chunks/main.js'), { env: {}, isDev: false })),
-    ).toBe(true);
-    expect(spy).not.toHaveBeenCalled();
+  it('does not name the Auth0 origin anywhere', () => {
+    // Universal Login is a full-page NAVIGATION, and a CSP governs what a
+    // document may LOAD. Nothing here fetches, embeds or frames the tenant, so
+    // an entry would be a hole with no caller.
+    const csp = contentSecurityPolicy('NONCE', false);
+    expect(csp).not.toContain('auth0.com');
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).not.toContain('frame-src');
+  });
+
+  it('relaxes exactly three directives in development, and no more', () => {
+    const dev = contentSecurityPolicy('NONCE', true);
+    expect(dev).toContain("'unsafe-eval'");
+    expect(dev).toContain("style-src 'self' 'unsafe-inline'");
+    expect(dev).not.toContain('upgrade-insecure-requests');
+    // The ones that must NOT differ.
+    expect(dev).toContain("frame-ancestors 'none'");
+    expect(dev).toContain("object-src 'none'");
+    expect(dev).toContain("form-action 'self'");
+  });
+
+  it('mints a different nonce per request', async () => {
+    // READ OFF THE CSP, not off `x-nonce`. On a PASS-THROUGH the nonce goes to
+    // the REQUEST -- `NextResponse.next({ request: { headers } })` -- because
+    // that is where app/layout.tsx and Next's own script tagger read it from;
+    // the response carries it only inside the policy. An earlier draft of this
+    // test read `response.headers.get('x-nonce')`, got `null` from both calls,
+    // and would have passed if `newNonce()` were replaced by a constant.
+    const nonceOf = (csp: string | null): string => {
+      const found = /'nonce-([A-Za-z0-9_-]+)'/.exec(csp ?? '');
+      expect(found, 'the pass-through response must carry a nonced CSP').not.toBeNull();
+      return found?.[1] ?? '';
+    };
+
+    const one = await gate(request('/', { cookie: await passkeyCookie() }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    const two = await gate(request('/', { cookie: await passkeyCookie() }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+
+    const first = nonceOf(one.headers.get('content-security-policy'));
+    expect(first).not.toBe('');
+    expect(first).not.toBe(nonceOf(two.headers.get('content-security-policy')));
+  });
+
+  it('puts the SAME nonce on the request, which is where the render reads it', async () => {
+    // `pass()` sets `x-nonce` and the CSP on the REQUEST as well as the
+    // response, and both halves are load-bearing: app/layout.tsx reads
+    // `x-nonce` for `<ThemeScript>`, and Next's `getScriptNonceFromHeader`
+    // parses the request CSP to nonce its own chunks. A nonce in the policy
+    // that the document never receives blocks every script in the app.
+    const response = await gate(request('/', { cookie: await passkeyCookie() }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    // Next encodes an overridden request header onto the response under this
+    // prefix; it is how `NextResponse.next({ request })` is transported.
+    const forwarded = response.headers.get('x-middleware-request-x-nonce');
+    const inPolicy = /'nonce-([A-Za-z0-9_-]+)'/.exec(
+      response.headers.get('content-security-policy') ?? '',
+    )?.[1];
+    expect(forwarded, 'the nonce must reach the render, not only the browser').toBe(inPolicy);
+  });
+
+  it('does not depend on NODE_ENV for WHICH PATHS are public', () => {
+    // A draft had a `NODE_ENV`-keyed extra prefix in the allowlist. The
+    // allowlist is a pure function of the path, and `isDev` reaches only the
+    // CSP -- this is what says so.
+    const original = process.env.NODE_ENV;
+    try {
+      for (const value of ['development', 'production', 'test']) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- NODE_ENV
+        // is typed as a literal union, and the point of the test is to set it
+        // to each of them at runtime.
+        (process.env as any).NODE_ENV = value;
+        expect(isPublicPath('/_next/webpack-hmr'), value).toBe(false);
+        expect(isPublicPath('/api/state'), value).toBe(false);
+      }
+    } finally {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above.
+      (process.env as any).NODE_ENV = original;
+    }
   });
 });

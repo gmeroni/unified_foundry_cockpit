@@ -1,0 +1,179 @@
+// The admin panel's write logic, as functions a test can call.
+//
+// SPLIT FROM app/api/admin/users/[sub]/route.ts FOR THE REASON db/api.ts IS
+// SPLIT FROM app/api/state/route.ts: a route file is a Next file convention,
+// so nothing can import it and nothing can call it, and "an admin cannot
+// demote the last admin" is not a property worth having only inside a
+// convention. Everything below takes its store and its actor as arguments.
+//
+// EVERY HANDLER TAKES THE ACTOR'S `sub`, NOT A BOOLEAN. The caller has already
+// required `admin` -- `requireAccess(access, 'admin')` -- so this module does
+// not re-check the role; what it needs from the caller is WHO, because
+// `updated_by` is the only audit this table keeps and "an admin did it" is not
+// an audit.
+//
+// THE LAST-ADMIN RULE IS NOT HERE. It is in db/roles.ts, inside the
+// transaction that performs the change, because a guard evaluated in a
+// different transaction from the write it guards is not a guard --
+// db/roles.test.ts's concurrent-double-demotion case is what says so. This
+// module's job is to turn `{ ok: false, reason: 'last-admin' }` into a 409.
+//
+// NOTHING HERE LETS AN ADMIN ACT ON THEMSELVES BY A DIFFERENT ROUTE. The panel
+// disables its own row as a courtesy; the rule that actually holds is the
+// last-admin one, which does not care whose row it is. An admin who is not the
+// last one MAY demote themselves -- that is a legitimate act (handing over) and
+// refusing it would be paternalism, not security.
+
+import {
+  countAdmins,
+  deleteAppUser,
+  listAppUsers,
+  readAppUser,
+  setAppUserRevoked,
+  setAppUserRole,
+  wouldRemoveLastAdmin,
+  type AdminChange,
+} from '../../db/roles.ts';
+import { parseAdminEdit, parseAdminTarget } from '../../db/adminWire.ts';
+import { failureReference } from '../../db/reference.ts';
+import type { PgDatabase } from '../../db/pg.ts';
+import { deleteAuth0User, describeManagementFailure, type DeleteOptions } from './management.ts';
+
+/**
+ * The sentence a last-admin refusal carries.
+ *
+ * SAFE TO SAY OUT LOUD, unlike every other refusal in this app, and the
+ * difference is worth stating: the caller is already an authenticated
+ * administrator, so "you are the last one" tells them nothing they could not
+ * work out from the panel they are looking at, and withholding it would make a
+ * 409 indistinguishable from a bug.
+ */
+export const LAST_ADMIN_ERROR =
+  'That change would leave this deployment with no administrator, so it was refused. ' +
+  'Promote somebody else to admin first.';
+
+/** The sentence a missing row carries. Also safe: an admin may know who is not in the table. */
+export const NO_SUCH_USER_ERROR = 'There is no user with that identifier.';
+
+/**
+ * What a DELETE is told when Auth0 could not be reached.
+ *
+ * IT NAMES THE CONSEQUENCE AND THE ALTERNATIVE, AND NOTHING ABOUT THE TENANT.
+ * `describeManagementFailure` produces the operator's version -- which variable
+ * is unset, which grant is missing, which status Auth0 answered -- and that
+ * goes to the server log against a reference. This is what the browser sees.
+ */
+export const DELETE_UNAVAILABLE_ERROR =
+  'Nothing was deleted. This deployment cannot reach the Auth0 Management API, and deleting ' +
+  'only the local record would let the account sign in again as a new pending user. ' +
+  'Use Revoke instead: it takes effect on their next request and survives a re-login.';
+
+function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra },
+  });
+}
+
+/** One `AdminChange` to one HTTP answer, so the three write paths cannot answer differently. */
+function respondToChange(change: AdminChange): Response {
+  if (change.ok) return json(200, { user: change.user });
+  switch (change.reason) {
+    case 'no-such-user':
+      return json(404, { error: NO_SUCH_USER_ERROR });
+    case 'last-admin':
+      // 409 rather than 403: the caller HAS the permission, the state of the
+      // world is what refuses. That is the same distinction db/api.ts draws
+      // between a stale `If-Match` (409) and no session (401).
+      return json(409, { error: LAST_ADMIN_ERROR });
+  }
+}
+
+/** `GET /api/admin/users`. Every row, oldest first. */
+export async function handleAdminList(db: PgDatabase): Promise<Response> {
+  return json(200, { users: await listAppUsers(db) });
+}
+
+/**
+ * `PATCH /api/admin/users`. The target is in the BODY -- db/adminWire.ts says
+ * why a `sub` must not travel in a URL.
+ *
+ * THE BODY IS PARSED BEFORE THE STORE IS TOUCHED, so a malformed edit costs no
+ * transaction and no lock -- and so the 400 it produces is this app's sentence
+ * rather than a driver's.
+ */
+export async function handleAdminPatch(
+  db: PgDatabase,
+  actorSub: string,
+  body: string,
+): Promise<Response> {
+  const parsed = parseAdminEdit(body);
+  if (!parsed.ok) return json(400, { error: parsed.error });
+  const { sub, edit } = parsed.request;
+
+  const change =
+    edit.kind === 'role'
+      ? await setAppUserRole(db, sub, edit.role, actorSub)
+      : await setAppUserRevoked(db, sub, edit.revoked, actorSub);
+
+  return respondToChange(change);
+}
+
+/**
+ * `DELETE /api/admin/users`. Auth0 first, then us, and all-or-nothing.
+ *
+ * THE ORDER IS THE WHOLE DESIGN, and server/auth/management.ts's header has the
+ * asymmetry: deleting our row while the Auth0 user survives is a DEMOTION
+ * wearing the word "delete", because the next sign-in recreates the row as
+ * `pending` and the panel shows it as a new sign-up. So the outward-facing
+ * call goes first and a failure stops everything.
+ *
+ * THE LAST-ADMIN GUARD RUNS FIRST, AND ONLY BECAUSE THE AUTH0 CALL IS
+ * IRREVERSIBLE. Everywhere else in this module the guard lives inside the
+ * transaction that performs the change, because a guard in a different
+ * transaction is a race -- and that is still where the AUTHORITATIVE one is,
+ * in `deleteAppUser`. The pre-flight below is a second, weaker check that
+ * exists for one reason: without it, deleting the last admin would remove them
+ * from Auth0 and THEN be refused, leaving an admin row whose identity can no
+ * longer sign in and a deployment nobody can administer. Two checks, the
+ * cheap-and-racy one before the irreversible call and the correct one inside
+ * the write. `server/auth/admin-api.test.ts` drives both.
+ */
+export async function handleAdminDelete(
+  db: PgDatabase,
+  body: string,
+  options: DeleteOptions = {},
+): Promise<Response> {
+  const parsed = parseAdminTarget(body);
+  if (!parsed.ok) return json(400, { error: parsed.error });
+  const sub = parsed.sub;
+
+  const target = await readAppUser(db, sub);
+  if (target === null) return json(404, { error: NO_SUCH_USER_ERROR });
+  // The pre-flight. See the docblock: this is about not making an irreversible
+  // call that a later, correct refusal cannot undo. `deleteAppUser` checks
+  // again, inside its transaction, and that is the check that decides.
+  if (
+    wouldRemoveLastAdmin(target, { role: 'pending', revokedAt: null }, await countAdmins(db))
+  ) {
+    return json(409, { error: LAST_ADMIN_ERROR });
+  }
+
+  const removed = await deleteAuth0User(sub, options);
+  if (!removed.ok) {
+    const reference = failureReference();
+    console.error(
+      `[admin] delete refused (ref ${reference}): ${describeManagementFailure(removed)}`,
+    );
+    // 503, not 500: this is "come back when the deployment can do this", the
+    // same shape db/api.ts answers for a contended lock. `Retry-After` is
+    // deliberately absent -- waiting does not help, a configuration change
+    // does, which is exactly the distinction db/api.ts draws for its
+    // empty-store 503.
+    return json(503, { error: DELETE_UNAVAILABLE_ERROR, reference });
+  }
+
+  const change = await deleteAppUser(db, sub);
+  if (change.ok) return json(200, { ok: true });
+  return respondToChange(change);
+}

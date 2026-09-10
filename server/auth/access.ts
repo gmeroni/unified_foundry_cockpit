@@ -16,15 +16,34 @@
 // Function rather than relying on Proxy alone."
 //
 // IT DOES NOT IMPORT ./gate.ts, AND THE IMPORT LIST BELOW IS THE PROOF. It
-// shares ./auth0.ts -- one client, one refusal sentence -- and ./passkey.ts --
-// one `amr` rule -- and nothing else: no allowlist, no path matching, no
-// `next/server`. These surfaces are never public, so there is no path for a
-// typo in the allowlist to travel down.
+// shares ./auth0.ts -- one client, one refusal sentence, one set of terminal
+// paths -- and ./passkey.ts -- one `amr` rule -- and nothing else: no allowlist,
+// no path matching, no decision about which paths are public. These surfaces are
+// never public, so there is no path for a typo in the allowlist to travel down.
 //
 // SHARING THE PASSKEY RULE IS DELIBERATE, and it is the half that would rot
 // first. Two implementations of "was this a passkey" is the shape a hole grows
 // in: the gate's would be tightened and this one forgotten, and the endpoint
 // that returns the whole dataset would be the loose one.
+//
+// -------------------------------------------------------------------------
+// FOUR WAYS TO BE REFUSED, AND A STRANGER HAS TO BEAT TWO OF THEM
+// -------------------------------------------------------------------------
+//
+// Registration is OPEN and production is a PUBLIC URL, so the threat is not a
+// stolen cookie, it is an ordinary sign-up. That person gets past Auth0 by
+// design, gets past ./gate.ts by registering a passkey, and then has to get
+// past BOTH of these:
+//
+//   * `role` is `pending`, and `atLeast('pending', 'viewer')` is false. Every
+//     surface requires `viewer` or better, and db/roles.ts's `Requirement` type
+//     makes "require pending" -- a guard that admits everybody and reads like a
+//     guard -- a compile error.
+//   * `revoked_at IS NULL`, checked here rather than in the ranking, so it
+//     cannot be satisfied by any role at all.
+//
+// Two independent mechanisms because one of them will eventually be edited by
+// somebody who has not read this paragraph.
 //
 // -------------------------------------------------------------------------
 // WHY THE ROLE IS NOT CHECKED IN THE GATE
@@ -46,15 +65,30 @@
 // -------------------------------------------------------------------------
 //
 // `currentAccess` is the decision. `requireAccess` wraps it in the JSON refusal
-// an API client needs, and a Server Component wraps it in the `redirect()` a
-// browser needs. Splitting the shapes and sharing the decision is what stops
-// the two surfaces drifting.
+// an API client needs; `pageOutcome` wraps it in the redirect-or-render a
+// browser needs. Both wrappers are PURE functions of an `Access`, so the whole
+// refusal matrix is enumerable in a unit test without a request, a database or
+// a tenant -- and neither can drift from the other, because neither re-derives
+// the decision.
 
-import { atLeast, ensureAppUser, type AppUser, type Role } from '../../db/roles.ts';
+import { cache } from 'react';
+import { headers } from 'next/headers';
+import { NextRequest } from 'next/server';
+import {
+  atLeast,
+  bootstrapSubFromEnv,
+  ensureAppUser,
+  isRevoked,
+  type AppUser,
+  type Requirement,
+} from '../../db/roles.ts';
 import { failureReference } from '../../db/reference.ts';
 import type { Queryable } from '../../db/pg.ts';
 import {
   auth0ClientFor,
+  DENIED_PATH,
+  LOGIN_PATH,
+  NO_ACCESS_PATH,
   readAuth0Config,
   UNAUTHENTICATED_ERROR,
   type Auth0Env,
@@ -64,26 +98,26 @@ import { describePasskeyRefusal, isPasskeyAuthentication } from './passkey.ts';
 /**
  * Why a request may not proceed, or the user it may proceed as.
  *
- * A DISCRIMINATED UNION RATHER THAN `AppUser | null`, because the three
- * refusals need three different answers and a boolean cannot carry which. The
- * client is told the same sentence for all of them; the SHAPE differs (401
- * versus 403, login versus `/denied`) and that difference is what stops the
- * `/denied` loop the gate's header describes.
+ * A DISCRIMINATED UNION RATHER THAN `AppUser | null`, because the refusals need
+ * different answers and a boolean cannot carry which. The client is told the
+ * same sentence for all of them; the SHAPE differs (401 versus 403, Auth0
+ * versus `/denied` versus `/no-access`) and that difference is what stops the
+ * redirect loops ./auth0.ts's `DENIED_PATH` and `NO_ACCESS_PATH` describe.
  */
 export type Access =
-  /** No session at all, or one that does not decrypt. 401; a browser goes to the login route. */
+  /** No session at all, or one that does not decrypt. 401; a browser goes to Auth0. */
   | { readonly status: 'anonymous' }
   /** A session, but not from a passkey. 403; a browser goes to `/denied`. */
   | { readonly status: 'wrong-method' }
-  /** A session, from a passkey, and a role. */
+  /** A passkey session whose row an admin revoked. 403; a browser goes to `/no-access`. */
+  | { readonly status: 'revoked'; readonly user: AppUser }
+  /** A passkey session, a row, and a role. Still subject to `atLeast`. */
   | { readonly status: 'signed-in'; readonly user: AppUser }
-  /** The deployment is misconfigured, or the store could not answer. 503-ish; refused either way. */
+  /** The deployment is misconfigured, or the store could not answer. 503; refused either way. */
   | { readonly status: 'unavailable' };
 
-/** The request shape both callers can produce: a `Request`, or just its cookies. */
-export interface AccessRequest {
-  readonly headers: { get(name: string): string | null };
-}
+/** How to open the store. A provider, so opening it can fail inside this module's catch. */
+export type StoreProvider = () => Promise<{ db: Queryable }>;
 
 /**
  * THE DECISION: who is this, and are they allowed to be here at all?
@@ -94,19 +128,19 @@ export interface AccessRequest {
  * rather than in the caller's.
  *
  * `where` NAMES THE CALLER IN THE LOG and nowhere else. A misconfigured
- * deployment refuses every request from both surfaces, and an operator reading
+ * deployment refuses every request from every surface, and an operator reading
  * the log wants to know which one they are looking at; a client is told the same
  * fixed sentence either way.
  *
- * IT CREATES THE ROW. `ensureAppUser` is an upsert, so the first request a new
- * identity makes inserts a `viewer`. That is the whole of the "no invite flow to
- * build" decision: Auth0 decides who can authenticate, and this decides what
- * they can do once they have. READ db/roles.ts's `DEFAULT_ROLE` comment before
- * relying on that -- it is only safe while the tenant admits nobody by accident.
+ * IT CREATES THE ROW, AS `pending`. `ensureAppUser` is an upsert, so a first
+ * sign-in inserts a row that grants nothing and stamps `last_seen_at`. That is
+ * the whole of the open-registration design: Auth0 decides who may
+ * authenticate, an admin decides who may read, and the gap between the two is a
+ * page that says "awaiting approval".
  */
 export async function currentAccess(
-  request: AccessRequest,
-  openStore: () => Promise<{ db: Queryable }>,
+  request: NextRequest,
+  openStore: StoreProvider,
   where: string,
   env?: Auth0Env,
 ): Promise<Access> {
@@ -118,12 +152,7 @@ export async function currentAccess(
 
   let session: Awaited<ReturnType<ReturnType<typeof auth0ClientFor>['getSession']>>;
   try {
-    // A PLAIN `Request`, WHICH IS WHAT BOTH CALLERS HAVE. The SDK accepts a
-    // `NextRequest`, a Pages-router request, or nothing at all (in which case
-    // it reads `next/headers`). A Server Component has only `await headers()`,
-    // so it passes a synthesised `Request` carrying the cookie header -- see
-    // `accessFromCookieHeader` below, which is the one place that shim lives.
-    session = await auth0ClientFor(auth.config).getSession(request as Request);
+    session = await auth0ClientFor(auth.config).getSession(request);
   } catch (e) {
     console.error(`[auth] ${where} session unreadable (ref ${failureReference()})`, e);
     return { status: 'anonymous' };
@@ -142,12 +171,20 @@ export async function currentAccess(
   try {
     const { db } = await openStore();
     const email = typeof session.user.email === 'string' ? session.user.email : null;
-    return { status: 'signed-in', user: await ensureAppUser(db, session.user.sub, email) };
+    const user = await ensureAppUser(db, session.user.sub, email, {
+      bootstrapSub: bootstrapSubFromEnv(),
+    });
+    // REVOKED IS ITS OWN OUTCOME, not a role comparison. A role check can be
+    // widened by a future edit -- `atLeast(role, 'viewer')` becomes
+    // `atLeast(role, 'pending')` in somebody's refactor -- and revocation must
+    // not be reachable that way.
+    if (isRevoked(user)) return { status: 'revoked', user };
+    return { status: 'signed-in', user };
   } catch (e) {
     // A DATABASE FAILURE IS NOT AN AUTHORISATION DECISION. Answering
     // `anonymous` here would send a signed-in user to the login page in a loop
     // whenever the store hiccups; answering `signed-in` with a made-up role
-    // would be worse. `unavailable` is its own outcome and both callers refuse
+    // would be worse. `unavailable` is its own outcome and every caller refuses
     // it -- the same direction db/store.ts's `EmptyStoreError` takes.
     console.error(`[auth] ${where} could not read the role (ref ${failureReference()})`, e);
     return { status: 'unavailable' };
@@ -158,30 +195,40 @@ export async function currentAccess(
  * The same decision from a bare `Cookie` header, which is all a Server
  * Component has.
  *
- * A SYNTHESISED `Request` RATHER THAN A SECOND CODE PATH. `await headers()`
- * gives a `Headers`, and the SDK wants something with `.cookies` or `.headers`;
- * wrapping it is three lines, and the alternative -- a second cookie parser
- * beside the SDK's -- is the exact defect Phase 3 spent a review on, where the
- * gate and the endpoint disagreed about percent-decoding and about which of a
- * duplicated cookie name wins.
+ * A SYNTHESISED `NextRequest` RATHER THAN A SECOND CODE PATH. `await headers()`
+ * gives a `Headers`; the SDK's `getSession` takes a `NextRequest` or a
+ * Pages-router request and nothing else -- a plain `Request` does not satisfy
+ * it, which is the type error the draft this replaces shipped with, under a
+ * comment asserting that a plain `Request` was accepted. Constructing the thing
+ * the signature asks for is three lines, and the alternative -- a second cookie
+ * parser beside the SDK's -- is the exact defect Phase 3 spent a review on,
+ * where the gate and the endpoint disagreed about percent-decoding and about
+ * which of a duplicated cookie name wins.
  *
- * The URL is a placeholder and is never used: `getSession` reads cookies only.
+ * The URL is a placeholder and is never read: `getSession` looks at cookies
+ * only. It is a `.invalid` host so that a future SDK version which DID fetch
+ * something would fail loudly rather than reach a real name.
  */
 export function accessFromCookieHeader(
   cookieHeader: string | null,
-  openStore: () => Promise<{ db: Queryable }>,
+  openStore: StoreProvider,
   where: string,
   env?: Auth0Env,
 ): Promise<Access> {
-  const request = new Request('https://cookie-only.invalid/', {
+  const request = new NextRequest('https://cookie-only.invalid/', {
     headers: cookieHeader === null ? {} : { cookie: cookieHeader },
   });
   return currentAccess(request, openStore, where, env);
 }
 
-/** Does this access satisfy the required role? False for every refusal. */
-export function permits(access: Access, required: Role): boolean {
+/** Does this access satisfy the required role? False for every refusal, and for `revoked`. */
+export function permits(access: Access, required: Requirement): boolean {
   return access.status === 'signed-in' && atLeast(access.user.role, required);
+}
+
+/** The user this access belongs to, or `null`. For logging and for the panel's "you". */
+export function accessUser(access: Access): AppUser | null {
+  return access.status === 'signed-in' || access.status === 'revoked' ? access.user : null;
 }
 
 /**
@@ -192,23 +239,24 @@ export function permits(access: Access, required: Role): boolean {
  * `requireAccess(...) ?? handle(...)` -- one expression in which forgetting the
  * guard is a type error rather than a missing `if`.
  *
- * THE THREE REFUSALS HAVE THREE STATUSES AND ONE BODY:
+ * THE REFUSALS HAVE THREE STATUSES AND ONE BODY:
  *
  *   * 401 for no session -- "authenticate and try again", which is true.
  *   * 403 for a session that is not good enough, whether that is the wrong
- *     authentication method or the wrong role. A 401 here would tell a viewer
- *     to sign in again, which cannot help and which for a browser is a loop.
+ *     authentication method, a revoked account, or too weak a role. A 401 here
+ *     would tell a viewer to sign in again, which cannot help and which for a
+ *     browser is a loop.
  *   * 503 when the deployment cannot answer, with `Retry-After`. Not 500: this
  *     is the same "come back" db/api.ts answers for a contended lock, and the
  *     same `RETRY_AFTER_SECONDS` would be a reasonable value if this file
  *     imported it -- it does not, because that constant is about lock queues.
  *
- * ONE SENTENCE FOR ALL THREE. A viewer refused a write must not be able to tell
- * from the body whether they were refused for the method, the role or the
- * configuration -- the same rule the gate follows, and the reason
- * UNAUTHENTICATED_ERROR lives in ./auth0.ts where both can reach it.
+ * ONE SENTENCE FOR ALL OF THEM. A viewer refused a write must not be able to
+ * tell from the body whether they were refused for the method, the role, the
+ * revocation or the configuration -- the same rule the gate follows, and the
+ * reason UNAUTHENTICATED_ERROR lives in ./auth0.ts where both can reach it.
  */
-export function requireAccess(access: Access, required: Role): Response | null {
+export function requireAccess(access: Access, required: Requirement): Response | null {
   if (permits(access, required)) return null;
   const status = accessStatusCode(access);
   return new Response(JSON.stringify({ error: UNAUTHENTICATED_ERROR }), {
@@ -228,10 +276,92 @@ export function accessStatusCode(access: Access): 401 | 403 | 503 {
       return 401;
     case 'unavailable':
       return 503;
-    // A signed-in user who does not meet the role, and a session that used the
-    // wrong method, are the same answer to the caller: authenticated, still no.
+    // A signed-in user who does not meet the role, a revoked one, and a session
+    // that used the wrong method are the same answer to the caller:
+    // authenticated, still no.
     case 'wrong-method':
+    case 'revoked':
     case 'signed-in':
       return 403;
   }
+}
+
+/**
+ * What a PAGE does about an access, as data rather than as an effect.
+ *
+ * PURE, AND RETURNED RATHER THAN PERFORMED, because `redirect()` throws a
+ * control-flow exception that a test cannot read a destination off. Every
+ * branch of the page-side refusal matrix is enumerable in
+ * ./access.test.ts without rendering anything, and the Server Components below
+ * are each one line that acts on the answer.
+ */
+export type PageOutcome =
+  | { readonly kind: 'allow'; readonly user: AppUser }
+  /** Send the browser somewhere terminal: Auth0, `/denied`, or `/no-access`. */
+  | { readonly kind: 'redirect'; readonly to: string }
+  /** Render a refusal in place. A viewer who asked for the admin panel. */
+  | { readonly kind: 'forbidden' }
+  /** Render the store-unavailable shape. Not a refusal; the deployment is broken. */
+  | { readonly kind: 'unavailable' };
+
+/**
+ * The page-side decision.
+ *
+ * WHY `pending` REDIRECTS AND A VIEWER-AT-`/admin` DOES NOT. They are different
+ * sentences. A pending user needs "somebody has to approve you, here is your
+ * identifier" -- a destination, once, for their whole session. A viewer who
+ * followed a link to the admin panel needs "not you", in place; redirecting
+ * them to an approval page would be a lie, because they have already been
+ * approved.
+ *
+ * `anonymous` IS HANDLED HERE TOO even though ./gate.ts refuses it first. That
+ * is the entire point of a second check: it must be correct on its own, on the
+ * day the allowlist is wrong.
+ */
+export function pageOutcome(access: Access, required: Requirement): PageOutcome {
+  switch (access.status) {
+    case 'unavailable':
+      return { kind: 'unavailable' };
+    case 'anonymous':
+      return { kind: 'redirect', to: LOGIN_PATH };
+    case 'wrong-method':
+      return { kind: 'redirect', to: DENIED_PATH };
+    case 'revoked':
+      return { kind: 'redirect', to: NO_ACCESS_PATH };
+    case 'signed-in':
+      if (atLeast(access.user.role, required)) return { kind: 'allow', user: access.user };
+      // Not yet approved for anything -> the approval page. Approved, but not
+      // for this -> refused where they stand.
+      return access.user.role === 'pending'
+        ? { kind: 'redirect', to: NO_ACCESS_PATH }
+        : { kind: 'forbidden' };
+  }
+}
+
+/**
+ * The access for THIS request, read once however many times it is asked for.
+ *
+ * `cache()` FROM REACT, NOT A MODULE VARIABLE, and the difference is the whole
+ * reason this function exists. Six places check the role on one page load --
+ * app/(cockpit)/layout.tsx and each of the five pages -- and each check is a
+ * `SELECT` plus an `UPDATE`. `cache()` dedupes them within a single render pass
+ * and shares nothing between requests, which a module-scope memo on a server
+ * that serves two users at once would.
+ *
+ * IT IS NOT A ROLE CACHE. The scope is one render of one request; the next
+ * request re-reads, which is what makes revocation bite on the next REQUEST.
+ * server/state.ts's `readBootSnapshot` is the same pattern for the same reason.
+ *
+ * NOT USED BY ROUTE HANDLERS. `cache()` is scoped to the React render, and a
+ * Route Handler is not one; app/api/state/route.ts calls `currentAccess`
+ * directly with the `Request` it was handed.
+ */
+export function makeCachedPageAccess(
+  openStore: StoreProvider,
+  where: string,
+): () => Promise<Access> {
+  return cache(async (): Promise<Access> => {
+    const cookieHeader = (await headers()).get('cookie');
+    return accessFromCookieHeader(cookieHeader, openStore, where);
+  });
 }

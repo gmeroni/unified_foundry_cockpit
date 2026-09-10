@@ -342,6 +342,26 @@ export const LOGIN_PATH = AUTH_ROUTES.login;
 export const DENIED_PATH = '/denied';
 
 /**
+ * Where a browser that IS signed in, by a passkey, and still may not see the
+ * cockpit is sent: a pending self-registration, or a revoked account.
+ *
+ * NOT PUBLIC, AND THAT IS THE DIFFERENCE FROM `DENIED_PATH`. `/denied` has to
+ * answer without a session because the session its visitor holds is one
+ * `server/auth/gate.ts` refuses outright -- the gate would never let them
+ * through to a page. A pending user's session is one the gate ACCEPTS; only
+ * `./access.ts` refuses it, on the role. So this path is gated like every other
+ * page, which means an anonymous request to it gets the ordinary redirect to
+ * Auth0 rather than a page telling the internet this deployment has an approval
+ * queue.
+ *
+ * IT RENDERS THE VISITOR'S OWN `sub`, which is how the bootstrap admin finds
+ * the value `COCKPIT_BOOTSTRAP_SUB` and `npm run role` need. An opaque
+ * identifier shown to the person it identifies leaks nothing; the alternative
+ * is reading it out of a server log.
+ */
+export const NO_ACCESS_PATH = '/no-access';
+
+/**
  * The client, built once per process, from a configuration that has been
  * checked.
  *

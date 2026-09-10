@@ -44,15 +44,13 @@
 // back at this layout, so the two of them pointed at each other and at nothing.
 
 import { Suspense } from 'react';
-import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
 import { BootGate } from '../boot-gate';
-import { hasValidSession } from '../../server/auth/require-session.ts';
+import { Guarded } from '../guarded';
 import { BootPending } from '@/components/Boot';
 
 export const dynamic = 'force-dynamic';
 
-export default async function CockpitLayout({ children }: { children: React.ReactNode }) {
+export default function CockpitLayout({ children }: { children: React.ReactNode }) {
   // THE SECOND CHECK, and these five pages need it for the same reason
   // /api/state does: `BootGate` below renders the whole snapshot -- 23 client
   // projects with euro contract values and 15 named people, ~124 KB -- into this
@@ -60,25 +58,32 @@ export default async function CockpitLayout({ children }: { children: React.Reac
   // returns, and for one draft they had half its defence: `proxy.ts` refused
   // both, and only the endpoint re-checked.
   //
-  // server/auth/require-session.ts carries the argument, and Next's own proxy
+  // server/auth/access.ts carries the argument, and Next's own proxy
   // documentation is the short version of it: "A matcher change or a refactor
   // that moves a Server Function to a different route can silently remove Proxy
   // coverage. Always verify authentication and authorization inside each Server
   // Function rather than relying on Proxy alone."
   //
-  // BEFORE `BootGate`, so an unauthenticated request does not cause a database
-  // read on its way to being refused -- which is the other half of what this
-  // route group exists for.
+  // AND IT IS NOT THE LAST CHECK EITHER. Whether Next re-executes this layout
+  // for a client-side navigation from `/capacity` to `/demand` is a framework
+  // scheduling detail, so each of the five pages carries its own `<Guarded>`
+  // too; app/guarded.tsx has the whole argument and says plainly what could not
+  // be verified about that detail. Both share one request-scoped decision, so
+  // the pair costs one query rather than six.
   //
-  // `redirect()` rather than a 401: this is a document, and a browser that lands
-  // here wants the login form. It throws a control-flow error React handles, so
-  // nothing below runs. `hasValidSession` fails closed on a misconfigured
-  // deployment, so "no AUTH_SECRET" lands here too.
-  if (!hasValidSession((await headers()).get('cookie'), 'cockpit layout')) redirect('/login');
-
+  // OUTSIDE `<Suspense>` AND ABOVE `BootGate`, so a request that will be
+  // refused does not cause a database read on its way to being refused -- which
+  // is the other half of what this route group exists for.
+  //
+  // `viewer`, WHICH IS THE WEAKEST THING ANYTHING HERE REQUIRES. A `pending`
+  // self-registration does not meet it and is sent to `/no-access`; that is the
+  // sentence the whole phase turns on, and e2e/authz.spec.ts drives it through
+  // a real browser rather than trusting this comment.
   return (
-    <Suspense fallback={<BootPending />}>
-      <BootGate>{children}</BootGate>
-    </Suspense>
+    <Guarded required="viewer">
+      <Suspense fallback={<BootPending />}>
+        <BootGate>{children}</BootGate>
+      </Suspense>
+    </Guarded>
   );
 }
