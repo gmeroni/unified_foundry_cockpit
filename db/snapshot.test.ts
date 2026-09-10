@@ -94,6 +94,51 @@ describe('snapshot round-trip', () => {
     );
   });
 
+  it('preserves resourceQuarters ARRAY ORDER, not just membership', async () => {
+    // One person, three quarters, chosen so lexical order on EITHER column
+    // disagrees with insertion order: quarterKey descends then jumps back
+    // ('Q1.27' sorts before 'Q3.26' and 'Q4.26' sorts after both), and
+    // resourceId is constant so it cannot be the tiebreak. A naive `ORDER BY`
+    // on either column would silently reshuffle this; `seq` is what stops it.
+    const seed = seedState();
+    seed.resourceQuarters = [
+      { resourceId: 'res-01', quarterKey: 'Q4.26' },
+      { resourceId: 'res-01', quarterKey: 'Q1.27' },
+      { resourceId: 'res-01', quarterKey: 'Q3.26' },
+    ];
+    const after = await roundTrip(seed);
+    expect(after.resourceQuarters).toEqual(seed.resourceQuarters);
+  });
+
+  it('clears a stale resourceQuarters row on a whole-snapshot rewrite (CLEAR_ORDER)', async () => {
+    // Nothing in this repo asserts CLEAR_ORDER's contents against the table
+    // catalogue, so leaving a table out of it is SILENT: the DELETE for that
+    // table never runs, the old row survives the next INSERT, and a person
+    // removed from a quarter is back in it after the next reload. Proved
+    // behaviourally through writeSnapshot rather than by importing the
+    // (unexported) constant.
+    const withMembership = seedState();
+    withMembership.resourceQuarters = [{ resourceId: 'res-01', quarterKey: 'Q3.26' }];
+    const before = await roundTrip(withMembership);
+    expect(before.resourceQuarters).toEqual([{ resourceId: 'res-01', quarterKey: 'Q3.26' }]);
+
+    const withoutMembership = seedState();
+    withoutMembership.resourceQuarters = [];
+    const after = await roundTrip(withoutMembership);
+    expect(after.resourceQuarters).toEqual([]);
+  });
+
+  it('cascades a resource delete onto its resourceQuarters rows', async () => {
+    // resource_quarter.resource_id -> resource(id) ON DELETE CASCADE. This
+    // reaches the database directly (writeSnapshot never deletes a single
+    // resource) to prove the FK does what db/schema.sql claims.
+    await store(seedState());
+    await db.query('DELETE FROM resource WHERE id = $1', ['res-01']);
+    const after = await assembleSnapshot(db);
+    expect(after.data.resourceQuarters.some((m) => m.resourceId === 'res-01')).toBe(false);
+    expect(after.data.resourceQuarters).toHaveLength(11);
+  });
+
   it('preserves woByQuarter key order', async () => {
     // Not alphabetical in the live data, and the order survives a JSON
     // round-trip, so it has to survive this one too.
@@ -213,6 +258,15 @@ describe('the schema rejects what the validator used to let through', () => {
   it('refuses a row pointing at no project', async () => {
     await expect(
       attempt((d) => (d.estimateRows[0]!.projectId = 'does-not-exist'))(),
+    ).rejects.toThrow();
+  });
+
+  it('refuses a resourceQuarter pointing at no resource', async () => {
+    // resource_quarter.resource_id NOT NULL REFERENCES resource(id). The
+    // failure this stops from reaching the API as a 400 that loses the user's
+    // edit: see db/migrations/0003_resource_quarter.sql's header.
+    await expect(
+      attempt((d) => (d.resourceQuarters[0]!.resourceId = 'does-not-exist'))(),
     ).rejects.toThrow();
   });
 

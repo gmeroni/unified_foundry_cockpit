@@ -20,16 +20,25 @@
 // to send as few as possible:
 //
 //   read   ONE batch of 15 parameterless SELECTs -> 1 round trip.
-//   write  BEGIN, the two revision locks, ONE batch of 15 DELETEs, then ONE
-//          INSERT per non-empty table (`unnest` of column arrays, so 812 rows
-//          arrive as 15 statements rather than 812), then COMMIT. 20 at the
-//          outside, measured rather than counted by eye.
+//   write  BEGIN, the THREE lock statements (the `lock_timeout` the bound needs,
+//          the advisory lock, the `FOR UPDATE` read), ONE batch of 15 DELETEs,
+//          then ONE INSERT per non-empty table (`unnest` of column arrays, so
+//          842 rows arrive as 15 statements rather than 842), then COMMIT. 21 at
+//          the outside, measured rather than counted by eye.
+//
+//          This said "the two revision locks" and 19, which undercounted by one
+//          for as long as the bound has existed: `lock_timeout` is a statement
+//          of its own, deliberately not folded in with the lock (db/locks.ts
+//          explains why Postgres's select-list evaluation order makes folding
+//          them a coin flip), and it is a round trip whether or not you would
+//          call it a lock. data/README.md always counted all three.
 //
 // The inserts are not folded further into a single data-modifying CTE chain: it
-// would save 13 more hops and cost the reader the ability to see, per table,
-// exactly what is written. If a write ever becomes the bottleneck, that is the
-// next move -- foreign keys survive it, because their triggers fire at the end
-// of the enclosing statement, by which time every CTE has inserted.
+// would save 14 more hops (15 inserts collapsing to one) and cost the reader the
+// ability to see, per table, exactly what is written. If a write ever becomes the
+// bottleneck, that is the next move -- foreign keys survive it, because their
+// triggers fire at the end of the enclosing statement, by which time every CTE
+// has inserted.
 
 import { withAdvisoryLock, WRITE_LOCK, WRITE_LOCK_TIMEOUT_MS } from './locks.ts';
 import type { PgConnection, Queryable } from './pg.ts';

@@ -24,8 +24,13 @@ const Ctx = createContext<QuarterContext | null>(null);
 export function SelectedQuarterProvider({ children }: { children: ReactNode }) {
   const estimateMonths = useData().estimateMonths;
   const availableQuarters = useMemo(() => planningQuarters(estimateMonths), [estimateMonths]);
-  // Quarters that actually hold data — the default lands here, never on a bare
-  // runway quarter (capacity is pinned to Q3; future runway carries no supply).
+  // Quarters that actually hold DEMAND data — the default lands here, never on
+  // a bare runway quarter that has neither demand nor a chance of supply.
+  // Capacity is per-quarter now (AppState.resourceQuarters, one row per person
+  // per quarter) rather than pinned to a single quarter — the live dataset
+  // staffs both Q3.26 and Q4.26 — so a demand quarter picked here is not
+  // guaranteed to be a STAFFED one; see docs/backlog.md for the case where that
+  // gap shows up as an all-red Cockpit.
   const dataQuarters = useMemo(() => orderedQuarters(estimateMonths), [estimateMonths]);
   const [selectedQuarter, setSelectedQuarter] = useState(() =>
     defaultQuarter(availableQuarters, dataQuarters),
@@ -34,6 +39,13 @@ export function SelectedQuarterProvider({ children }: { children: ReactNode }) {
   // Keep the selection valid if the planning horizon changes underneath us.
   // Adjusted during render: an effect would let one frame paint with a quarter
   // that is no longer offered, and every view derives its months from it.
+  //
+  // NOT ONLY A LOCAL EDIT. `estimateMonths` is a cache of every project's own
+  // horizon (src/domain/types.ts), so this fires just as well when another tab
+  // shrinks it — `removeProjectEstimateMonth` dropping the last month that kept
+  // a quarter in the union — and `adoptServerState` (src/state/persistence.ts)
+  // replaces this tab's data out from under a Capacity or Cockpit view that is
+  // already mounted and showing the quarter that just disappeared.
   if (availableQuarters.length > 0 && !availableQuarters.includes(selectedQuarter)) {
     setSelectedQuarter(defaultQuarter(availableQuarters, dataQuarters));
   }

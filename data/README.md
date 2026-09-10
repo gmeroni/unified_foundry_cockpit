@@ -378,17 +378,17 @@ erased the other. Now:
 A statement used to be microseconds against a local file; against Neon it is a
 network hop. Both directions are shaped for that:
 
-- **read** — the 14 `SELECT`s that make a snapshot go out as one batch: **1 round
+- **read** — the 15 `SELECT`s that make a snapshot go out as one batch: **1 round
   trip**;
 - **write** — `BEGIN`, the three revision-lock statements (the `lock_timeout` the
-  bound needs, the advisory lock, the `FOR UPDATE` read), one batch of 14
-  `DELETE`s, one `INSERT` per non-empty table (`unnest` of column arrays, so 812
-  rows are 14 statements rather than 812), `COMMIT`: **20 round trips at the
-  outside**, measured against the live snapshot rather than counted by eye. The
-  extra hop over the old 19 is the `lock_timeout`, and it is a separate statement
-  on purpose — Postgres does not promise left-to-right evaluation of a select
-  list, so folding it in with the lock would leave it a coin flip whether the
-  bound applied at all.
+  bound needs, the advisory lock, the `FOR UPDATE` read), one batch of 15
+  `DELETE`s, one `INSERT` per non-empty table (`unnest` of column arrays, so 842
+  rows are 15 statements rather than 842), `COMMIT`: **21 round trips at the
+  outside**, measured against the live snapshot rather than counted by eye. One of
+  them is the `lock_timeout`, which this path did not pay before the bound
+  existed, and it is a separate statement on purpose — Postgres does not promise
+  left-to-right evaluation of a select list, so folding it in with the lock would
+  leave it a coin flip whether the bound applied at all.
 
 ## Startup
 
@@ -443,6 +443,12 @@ table, and every `double precision` cell with `Object.is`, which is bit equality
 and not a tolerance. It also checks the source against `data/rowcount-baseline.txt`
 (817 rows, revision 9, schema v9), so a store that has moved since Phase 0 is
 reported rather than assumed away.
+
+`resource_quarter` is **derived** for `data/cockpit.db` rather than stored in it —
+the table postdates the file, so [`db/sqliteSource.ts`](../db/sqliteSource.ts)
+computes the membership rows on the way past, which is why
+`data/rowcount-baseline.txt`, a record of what the SQLite source actually holds,
+needs no edit.
 
 `push:live` is the one irreversible, outward-facing step. It is a **dry run
 unless `--confirm` is passed**, it refuses a target that already holds a snapshot

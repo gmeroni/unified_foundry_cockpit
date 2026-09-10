@@ -75,6 +75,16 @@
 
 /* -- add-resource bar: a slim inline toolbar, not a hero card --------------- */
 
+/* The Add form and the copy-roster control share one row and wrap onto two when
+   the viewport is too narrow to hold both. The Add form takes the slack because
+   it is the one with a free-text field in it. */
+.capacity__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--sp-3);
+}
+
 .capacity__add {
   display: flex;
   flex-wrap: wrap;
@@ -86,8 +96,57 @@
   border-radius: var(--r-input);
 }
 
+/* Grow to fill the row when it is alone, but never SHRINK below its content.
+   Shrinking let the form re-wrap its own five controls onto two ragged lines
+   while the copy control sat beside it; refusing to shrink makes the copy
+   control drop to its own row instead, which is the tidier of the two. */
+.capacity__toolbar .capacity__add {
+  flex: 1 0 auto;
+}
+
 .capacity__add-label {
   padding-left: var(--sp-1);
+}
+
+/* Shown instead of the name/area/skill inputs when the person being added is
+   already on the team: their facts are global and set, so this states them. */
+.capacity__add-note {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* -- copy-roster control ---------------------------------------------------- */
+
+.capacity__copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* Beside the Add form it is chrome, so it wears the same slim-toolbar shell. */
+.capacity__copy--toolbar {
+  flex: 0 0 auto;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-input);
+}
+
+/* As the empty state's action it is already inside a framed block, and a second
+   border around it would read as a nested card. */
+.capacity__copy--empty {
+  justify-content: center;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.capacity__copy-label {
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
 }
 
 .capacity__add-input {

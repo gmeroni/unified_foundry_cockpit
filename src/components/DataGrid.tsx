@@ -188,6 +188,21 @@ export function DataGrid<T>({
     return null;
   }, [rowCount, colCount]);
 
+  // `colCount` and `rowCount` catch a grid that grew or shrank; they miss a
+  // same-SHAPED swap, which is exactly what switching quarters is: 13 columns
+  // before and after (1 sticky Resource column + 3 months x 4 weeks), but the
+  // 12 week columns are keyed by week, so every key just changed. Each `<td>`
+  // below is keyed by `col.key`, so React remounts a fresh <input> underneath
+  // it, at the default tabIndex=0, and this effect never notices because
+  // neither count moved. Fingerprint the keys actually rendered instead — the
+  // same way `groupsKey` above fingerprints `groups` — rather than depending on
+  // `columns` itself: at least one caller (WeeklyCapacityGrid) rebuilds that
+  // array on every FTE commit anywhere in the grid, because its `columns` memo
+  // depends on `allocIdx`, and the array's identity would then re-run this
+  // effect on every keystroke instead of only when the shape or the column
+  // identities actually change.
+  const columnsKey = columns.map((col) => col.key).join('|');
+
   // (Re)apply roving tabindex whenever the grid's shape changes, clamping the
   // remembered active coordinate and falling back to the first focusable cell.
   useLayoutEffect(() => {
@@ -203,7 +218,7 @@ export function DataGrid<T>({
     }
     activeRef.current = { r, c };
     applyRoving(r, c);
-  }, [rowCount, colCount, rows, applyRoving, findFirstFocusable]);
+  }, [rowCount, colCount, rows, columnsKey, applyRoving, findFirstFocusable]);
 
   const moveFocus = useCallback(
     (r: number, c: number, dr: number, dc: number) => {

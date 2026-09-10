@@ -196,7 +196,7 @@ describe('APP_STATE_COLLECTIONS', () => {
       .filter(([, v]) => Array.isArray(v))
       .map(([k]) => k)
       .filter((k) => k !== 'estimateMonths');
-    expect([...APP_STATE_COLLECTIONS].toSorted()).toEqual(arrayKeys.toSorted());
+    expect([...APP_STATE_COLLECTIONS].sort()).toEqual(arrayKeys.sort());
   });
 });
 

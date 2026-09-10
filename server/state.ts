@@ -319,7 +319,7 @@ export async function bootSnapshot(
  * What the root layout actually calls.
  *
  * `cache()` so this is once per request BY CONSTRUCTION rather than by
- * measurement. A snapshot is fourteen SELECTs and ~124 KB of JSON; the layout
+ * measurement. A snapshot is fifteen SELECTs and ~124 KB of JSON; the layout
  * looks like it renders once, and mostly does, but "mostly" is not a property to
  * rest a per-request database read on. React de-duplicates the call for the
  * lifetime of one request and no longer.

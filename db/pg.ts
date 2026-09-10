@@ -65,9 +65,9 @@ export interface Queryable {
   /**
    * Several PARAMETERLESS statements, in one round trip where the driver can do
    * that, returning one row array per statement in order. Assembling a snapshot
-   * is 14 `SELECT`s; over a network that is the difference between 14 latencies
+   * is 15 `SELECT`s; over a network that is the difference between 15 latencies
    * and one. They also arrive as ONE implicit transaction, so a snapshot cannot
-   * straddle a concurrent write the way 14 separate pooled queries could.
+   * straddle a concurrent write the way 15 separate pooled queries could.
    */
   batch(statements: readonly string[]): Promise<unknown[][]>;
 }

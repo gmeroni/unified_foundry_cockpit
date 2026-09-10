@@ -24,7 +24,7 @@
 //
 // HEAD is exported explicitly rather than left to Next's GET fallback. A tab asks
 // "has anyone written since revision N?" on every focus, and the fallback would
-// assemble the whole snapshot -- fourteen SELECTs and a JSON encode -- only to
+// assemble the whole snapshot -- fifteen SELECTs and a JSON encode -- only to
 // throw the body away. db/api.ts answers it from `meta` alone.
 //
 // `force-dynamic` because the store is the source of truth for a shared editor:
