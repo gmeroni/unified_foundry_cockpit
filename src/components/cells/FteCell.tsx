@@ -27,14 +27,34 @@ function FteCellImpl({
 }: FteCellProps) {
   const [draft, setDraft] = useState(() => format(value));
   const [pulse, setPulse] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Re-sync when the value changes underneath us, DURING render rather than in
   // an effect: React re-runs this component before touching the DOM, so the
   // cell never paints the stale draft and there is no second commit.
+  //
+  // SKIPPED WHILE FOCUSED, because "the value changes underneath us" now
+  // includes a remote one: `adoptServerState` (src/state/persistence.ts) calls
+  // `replaceAll` asynchronously, off a BroadcastChannel message from another
+  // tab or a focus/visibilitychange revalidation, and that can land mid-
+  // keystroke. Unguarded, `value` changes under a cell the user is actively
+  // typing into and this re-sync silently overwrites what they just typed. The
+  // unfocused case still syncs — that is what makes a remote adopt visible at
+  // all — so the moment the user blurs, the next render catches up to whatever
+  // `value` is by then. The same hazard exists one level up, in quarter.tsx's
+  // own render-time reset of `selectedQuarter`: whatever is focused when either
+  // fires keeps what the user typed until they blur.
+  //
+  // `isFocused` is its own piece of STATE, set from the focus/blur handlers
+  // below, rather than a read of `document.activeElement` / `inputRef.current`
+  // here: react-hooks/refs forbids reading a ref DURING render — React, not
+  // this render, owns when `.current` is current — and a focus/blur handler is
+  // exactly the render-safe place this codebase already reads `inputRef` from
+  // (see handleKeyDown's `.blur()` calls below).
   const rendered = format(value);
   const [lastRendered, setLastRendered] = useState(rendered);
-  if (rendered !== lastRendered) {
+  if (rendered !== lastRendered && !isFocused) {
     setLastRendered(rendered);
     setDraft(rendered);
   }
@@ -73,7 +93,16 @@ function FteCellImpl({
   };
 
   const handleFocus = (e: FocusEvent<HTMLInputElement>) => {
+    setIsFocused(true);
     e.target.select();
+  };
+
+  // Blur always commits (see the header comment). Clearing `isFocused` first
+  // means the render that commit's own `setDraft`/`onCommit` triggers is
+  // already allowed to re-sync from `value`, if a remote change was waiting.
+  const handleBlur = () => {
+    setIsFocused(false);
+    commit();
   };
 
   if (readOnly) {
@@ -96,7 +125,7 @@ function FteCellImpl({
       placeholder={placeholder}
       onChange={(e) => setDraft(e.target.value)}
       onFocus={handleFocus}
-      onBlur={commit}
+      onBlur={handleBlur}
       onKeyDown={handleKeyDown}
     />
   );

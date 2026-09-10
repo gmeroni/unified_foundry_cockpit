@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "period": {
     "label": "Q3.26",
     "months": [
@@ -865,6 +865,56 @@
       "resourceId": "res-12",
       "weekKey": "2026-09-W4",
       "fte": 1
+    }
+  ],
+  "resourceQuarters": [
+    {
+      "resourceId": "res-01",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-02",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-03",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-04",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-05",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-06",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-07",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-08",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-09",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-10",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-11",
+      "quarterKey": "Q3.26"
+    },
+    {
+      "resourceId": "res-12",
+      "quarterKey": "Q3.26"
     }
   ],
   "projects": [

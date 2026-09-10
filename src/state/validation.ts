@@ -41,6 +41,15 @@ const ELEMENT_CHECKS: Partial<
     if (typeof a.weekKey !== 'string') push(`allocations[${i}].weekKey must be a string`);
     if (!validateFte(a.fte)) push(`allocations[${i}].fte must be a finite number >= 0`);
   },
+  // This map is Partial<Record<...>>, so omitting an entry is not a compile
+  // error -- the collection just goes unchecked, silently. The
+  // APP_STATE_COLLECTIONS test in validation.test.ts is what makes that loud.
+  resourceQuarters: (m, i, push) => {
+    if (typeof m.resourceId !== 'string')
+      push(`resourceQuarters[${i}].resourceId must be a string`);
+    if (typeof m.quarterKey !== 'string')
+      push(`resourceQuarters[${i}].quarterKey must be a string`);
+  },
   estimates: (e, i, push) => {
     if (typeof e.rowId !== 'string') push(`estimates[${i}].rowId must be a string`);
     if (typeof e.monthKey !== 'string') push(`estimates[${i}].monthKey must be a string`);

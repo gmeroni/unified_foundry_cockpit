@@ -14,7 +14,7 @@
 
 -- meta (1)
 INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_label, revision) VALUES
-  (1, 9, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
+  (1, 10, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
 
 -- rate_config (1)
 INSERT INTO rate_config (id, currency, baseline_threshold_md, baseline_rate, flex_simple_rate, flex_premium_rate, new_flex_simple_rate, new_flex_premium_rate) VALUES
@@ -203,6 +203,25 @@ INSERT INTO allocation (resource_id, week_key, fte, seq) VALUES
   ('res-12', '2026-09-W2', 1, 139),
   ('res-12', '2026-09-W3', 1, 140),
   ('res-12', '2026-09-W4', 1, 141);
+
+-- resource_quarter (12)
+-- Every demo resource is staffed in Q3.26 and nowhere else, which is also the
+-- only quarter the 142 allocation cells above touch. So the twelve rows here are
+-- exactly what 0003's backfill derives from those cells -- deliberately, and
+-- db/migration0003.test.ts is what keeps the two in agreement.
+INSERT INTO resource_quarter (resource_id, quarter_key, seq) VALUES
+  ('res-01', 'Q3.26', 0),
+  ('res-02', 'Q3.26', 1),
+  ('res-03', 'Q3.26', 2),
+  ('res-04', 'Q3.26', 3),
+  ('res-05', 'Q3.26', 4),
+  ('res-06', 'Q3.26', 5),
+  ('res-07', 'Q3.26', 6),
+  ('res-08', 'Q3.26', 7),
+  ('res-09', 'Q3.26', 8),
+  ('res-10', 'Q3.26', 9),
+  ('res-11', 'Q3.26', 10),
+  ('res-12', 'Q3.26', 11);
 
 -- sow (2)
 INSERT INTO sow (code, seq, label, override_value, ord) VALUES

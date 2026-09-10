@@ -60,6 +60,7 @@ function slugIds(state) {
       skillProfileId: id(r.skillProfileId),
     })),
     allocations: state.allocations.map((a) => ({ ...a, resourceId: id(a.resourceId) })),
+    resourceQuarters: state.resourceQuarters.map((m) => ({ ...m, resourceId: id(m.resourceId) })),
     projects: state.projects.map((p) => ({ ...p, id: id(p.id) })),
     estimateRows: state.estimateRows.map((r) => ({
       ...r,
@@ -115,6 +116,7 @@ async function dumpInserts(db) {
     'skill_profile',
     'resource',
     'allocation',
+    'resource_quarter',
     'sow',
     'project',
     'project_estimate_month',

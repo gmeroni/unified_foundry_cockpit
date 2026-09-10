@@ -3,7 +3,7 @@
 // they recompute only when a mutation replaces `data`, not on unrelated renders.
 
 import { useMemo } from 'react';
-import type { AppState, ID, MonthKey, SkillProfile } from '@/domain/types';
+import type { AppState, ID, MonthKey, Resource, SkillProfile } from '@/domain/types';
 import {
   computeCost,
   demandBySkillMonth,
@@ -72,6 +72,37 @@ export function useCost(): CostBreakdown {
 export function useOrderedSkills(): SkillProfile[] {
   const skillProfiles = useStore((s) => s.data.skillProfiles);
   return useMemo(() => [...skillProfiles].sort((a, b) => a.order - b.order), [skillProfiles]);
+}
+
+/**
+ * The people staffed in one quarter, in `data.resources` order.
+ *
+ * This is the roster, and the roster is per quarter: `resourceQuarters` holds one
+ * row per (person, quarter), so a person exists once in `data.resources` and
+ * appears in as many quarters as they are staffed in. Every surface that used to
+ * read `data.resources` and call it "the team" was answering for whichever
+ * quarter it happened to be showing.
+ *
+ * Keyed on `data.resources` and `data.resourceQuarters`, NOT on `data` — the
+ * same reason `useOrderedSkills` above is keyed narrowly. Keying on the whole
+ * snapshot returns a new array identity on every unrelated mutation, and the
+ * capacity grid's rows, columns and footer memos all hang off this one, so a
+ * single edited FTE cell would rebuild every column in every area.
+ *
+ * The quarter is REQUIRED, unlike the month-scoped hooks above, which fall back
+ * to `data.period.months`. `period` is pinned to Q3.26 in both the seed and the
+ * live data, so the same courtesy here would silently mean "Q3.26 forever" —
+ * which is exactly the bug the roster dimension exists to fix.
+ */
+export function useQuarterRoster(quarterKey: string): Resource[] {
+  const resources = useStore((s) => s.data.resources);
+  const resourceQuarters = useStore((s) => s.data.resourceQuarters);
+  return useMemo(() => {
+    const staffed = new Set(
+      resourceQuarters.filter((m) => m.quarterKey === quarterKey).map((m) => m.resourceId),
+    );
+    return resources.filter((r) => staffed.has(r.id));
+  }, [resources, resourceQuarters, quarterKey]);
 }
 
 /**

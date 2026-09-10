@@ -32,9 +32,12 @@ describe('migrate', () => {
     expect(typeof result.data!.meta.updatedAt).toBe('string');
   });
 
-  it('rejects a future schemaVersion (10)', () => {
+  // Derived from CURRENT_SCHEMA_VERSION rather than written as a literal: the
+  // literal had to be edited by hand on every bump, and an un-edited one turns
+  // this test into an assertion that the CURRENT version is rejected.
+  it('rejects a future schemaVersion (CURRENT + 1)', () => {
     const raw = rawSeed();
-    raw.schemaVersion = 10;
+    raw.schemaVersion = CURRENT_SCHEMA_VERSION + 1;
 
     const result = migrate(raw);
 
@@ -53,12 +56,74 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(9);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(result.data!.rateConfig.newFlexSimpleRate).toBe(395);
     expect(result.data!.rateConfig.newFlexPremiumRate).toBe(840);
     // Legacy flex rates are left untouched.
     expect(result.data!.rateConfig.flexSimpleRate).toBe(520);
     expect(result.data!.rateConfig.flexPremiumRate).toBe(1120);
+  });
+
+  it('migrates a v9 object (no resourceQuarters) to v10, backfilling from the cells', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 9;
+    delete raw.resourceQuarters;
+    raw.period = { label: 'Q3.26', months: ['2026-07', '2026-08', '2026-09'] };
+    raw.resources = [
+      // Deliberately NOT in id order: the emitted array must follow `resources`,
+      // because that order is the `seq` the database stores for it.
+      { id: 'r-2', name: 'second', area: 'Delivery', skillProfileId: 'sk-01', order: 0 },
+      { id: 'r-1', name: 'spans-three', area: 'Platform', skillProfileId: 'sk-01', order: 1 },
+      { id: 'r-0', name: 'no-cells', area: 'Platform', skillProfileId: 'sk-01', order: 2 },
+    ];
+    raw.allocations = [
+      // Q4 first, then Q3, then Q1 of the NEXT year — so a lexical sort of the
+      // quarter keys would put 'Q1.27' first and prove itself wrong.
+      { resourceId: 'r-1', weekKey: '2026-11-W2', fte: 1 },
+      { resourceId: 'r-1', weekKey: '2026-07-W1', fte: 0.5 },
+      { resourceId: 'r-1', weekKey: '2027-02-W4', fte: 0.5 },
+      { resourceId: 'r-2', weekKey: '2026-09-W3', fte: 1 },
+    ];
+
+    const result = migrate(raw);
+
+    expect(result.ok, result.errors?.join()).toBe(true);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(result.data!.resourceQuarters).toEqual([
+      { resourceId: 'r-2', quarterKey: 'Q3.26' },
+      { resourceId: 'r-1', quarterKey: 'Q3.26' },
+      { resourceId: 'r-1', quarterKey: 'Q4.26' },
+      { resourceId: 'r-1', quarterKey: 'Q1.27' },
+      // No cells at all, so `period.label` — the clause that keeps a resource
+      // visible before the migration visible after it.
+      { resourceId: 'r-0', quarterKey: 'Q3.26' },
+    ]);
+  });
+
+  it('leaves an existing resourceQuarters alone, and drops unparseable week keys', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 9;
+    raw.resourceQuarters = [{ resourceId: 'res-01', quarterKey: 'Q4.99' }];
+    expect(migrate(raw).data!.resourceQuarters).toEqual([
+      { resourceId: 'res-01', quarterKey: 'Q4.99' },
+    ]);
+
+    const junk = rawSeed();
+    junk.schemaVersion = 9;
+    delete junk.resourceQuarters;
+    junk.period = { label: 'Q3.26', months: ['2026-07', '2026-08', '2026-09'] };
+    junk.resources = [
+      { id: 'r-1', name: 'x', area: 'Delivery', skillProfileId: 'sk-01', order: 0 },
+    ];
+    junk.allocations = [
+      { resourceId: 'r-1', weekKey: 'not-a-week', fte: 1 },
+      { resourceId: 'r-1', weekKey: '', fte: 1 },
+    ];
+    // Every cell is unparseable, so the resource reads as having none and falls
+    // back to period.label rather than producing a `QNaN.__` membership.
+    expect(migrate(junk).data!.resourceQuarters).toEqual([
+      { resourceId: 'r-1', quarterKey: 'Q3.26' },
+    ]);
   });
 
   it('migrates a v1 object (priced/status/sowCode + no estimateMonths) to current schema', () => {
@@ -101,7 +166,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(9);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(result.data!.estimateMonths).toEqual(result.data!.period.months);
 
     const projects = result.data!.projects;
@@ -144,7 +209,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(9);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     for (const p of result.data!.projects) {
       // Backfilled from the global horizon at migration time.
       expect(p.estimateMonths).toEqual(result.data!.estimateMonths);
@@ -164,7 +229,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(9);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     const projects = result.data!.projects;
     expect(projects.every((p) => typeof p.createdAt === 'string')).toBe(true);
     // Higher order => later createdAt, so newest-first ordering is preserved.
@@ -188,7 +253,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(9);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(result.data!.projects.every((p) => p.creditWo === null)).toBe(true);
   });
 
@@ -204,7 +269,7 @@ describe('migrate', () => {
     const result = migrate(raw);
 
     expect(result.ok).toBe(true);
-    expect(result.data!.schemaVersion).toBe(9);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(result.data!.projects.every((p) => p.description === '')).toBe(true);
   });
 
