@@ -1,60 +1,81 @@
-// The credential pair every auth test uses, and where it came from.
+// The configuration and the sessions every auth test uses.
 //
-// MINTED BY `npm run auth:hash`, from the plaintext below, and committed. That
-// provenance is the point: a fixture built by calling `encodeScryptHash` inside
-// the test would prove that the verifier agrees with itself, which it always
-// will. This one crosses the boundary that actually matters -- the script a
-// human runs, and the verifier a request runs -- so if the format, the cost or
-// the encoding ever drift apart, `password.test.ts` fails.
+// NOTHING HERE IS A SECRET, and the reason is stronger than it used to be. The
+// file this replaces held a real scrypt hash of a real string, minted by a real
+// script, because the thing under test was a password verifier and a fixture
+// built inside the test would only have proved the verifier agreed with itself.
+// There is no password now: Auth0 holds the credential, this app holds a
+// configuration and a session shape, and both are inert values.
 //
-// It is not a secret. It hashes a string that is written two lines below it, and
-// nothing anywhere is protected by it.
+// The tenant coordinates below are invented. `cockpit.test` and
+// `tenant.example.test` are reserved names that resolve to nothing, so a test
+// that accidentally reached the network would fail rather than talk to somebody.
+// Nothing here corresponds to the real tenant, and the real one's values are in
+// `.env.local`, which git refuses to see.
 //
-// A `.ts` MODULE RATHER THAN A `.test.ts` ONE, because four test files share it
-// and vitest.config.ts's node project includes `server/**/*.test.ts` -- a
+// A `.ts` MODULE RATHER THAN A `.test.ts` ONE, because several test files share
+// it and vitest.config.ts's node project includes `server/**/*.test.ts` -- a
 // `fixture.test.ts` would be collected as a test file with no tests in it, which
 // vitest reports as a failure.
 
-/** 41 characters, comfortably over `MIN_PASSWORD_LENGTH`, and obviously not anyone's. */
-export const FIXTURE_PASSWORD = 'unit-test-fixture-password-not-a-real-one';
+import { generateSessionCookie } from '@auth0/nextjs-auth0/testing';
+import { SESSION_COOKIE, type Auth0Env } from './auth0.ts';
 
-/** `scrypt$N$r$p$salt$key` for FIXTURE_PASSWORD, as `npm run auth:hash` printed it. */
-export const FIXTURE_HASH =
-  'scrypt$32768$8$1$2EvsOJToiA_ym7fiD9makV2fui3UTOpk--v8OS52_Tk$G1s3JffPJi1NyUpXj3vCbUJQ8zAcj6fKZN9rvBmM2ig';
+/** 48 characters, over `MIN_SECRET_LENGTH`. Fixed, so a cookie is reproducible across a test file. */
+export const FIXTURE_AUTH0_SECRET = 'unit-test-auth0-cookie-secret-48-characters-ok!!';
 
-/** 48 characters, over `MIN_SECRET_LENGTH`. Fixed so a signature is reproducible across a test file. */
-export const FIXTURE_SECRET = 'unit-test-cookie-signing-secret-48-characters-ok';
+/** The environment a correctly configured deployment has. Spread and override to break one part of it. */
+export const FIXTURE_AUTH0_ENV: Auth0Env = {
+  AUTH0_DOMAIN: 'tenant.example.test',
+  AUTH0_CLIENT_ID: 'unit-test-client-id',
+  AUTH0_CLIENT_SECRET: 'unit-test-client-secret',
+  AUTH0_SECRET: FIXTURE_AUTH0_SECRET,
+  APP_BASE_URL: 'https://cockpit.test',
+};
 
-/** The environment a correctly configured deployment has. Spread and override to break one half of it. */
-export const FIXTURE_ENV = {
-  AUTH_SECRET: FIXTURE_SECRET,
-  AUTH_PASSWORD_HASH: FIXTURE_HASH,
-} as const;
+/** The `sub` the fixture sessions carry. Auth0's own shape: `<connection>|<id>`. */
+export const FIXTURE_SUB = 'auth0|000000000000000000000001';
 
 /**
- * A token whose signature is REALLY different, at the same length.
+ * A real, correctly-encrypted session cookie VALUE for a given `amr`.
  *
- * WHY THIS IS NOT `token.slice(0, -1) + 'B'`, which is what four of these test
- * files tried first and which does not work: the signature is 32 bytes carried
- * in 43 base64url characters, and 43 characters encode 258 bits. The LAST
- * character therefore contributes only four significant bits -- its low two are
- * padding and are discarded on decode. So `A`, `B`, `C` and `D` in the final
- * position all decode to the SAME 32 bytes, and "flipping the last character" is
- * not tampering at all. `require-session.test.ts` failed on it and the other
- * three passed by luck, which is the worse outcome of the two.
+ * `generateSessionCookie` IS THE SDK'S OWN TEST HELPER --
+ * `@auth0/nextjs-auth0/testing` -- and using it rather than hand-rolling a JWE
+ * is what makes these tests exercise the real session store: the cookie is
+ * encrypted with the same secret, in the same format, and is read back by the
+ * same `decrypt` a production request goes through. A hand-made cookie would
+ * test a parser nobody ships.
  *
- * (That also means a token can be re-encoded with a different final character
- * and still verify. It is the same 256-bit signature written another way, so
- * nothing is gained by it: a forger still needs the right 256 bits.)
+ * IT IS NOT A TEST-MODE BYPASS, and the distinction matters because this repo
+ * has a rule against those. Nothing in the app changes shape for a test: the
+ * gate decrypts this cookie, reads its `amr`, and refuses it if it is wrong --
+ * which is exactly what makes `amr: ['pwd']` a usable test input. A bypass would
+ * be a branch in the app that skips the check; this is a caller that holds a
+ * valid credential, the way e2e/auth.ts held a valid password.
  *
- * So this decodes, flips every bit of the first byte, and re-encodes: same
- * length, guaranteed different bytes, and the comparison is what has to refuse
- * it rather than the length check in front of the comparison.
+ * THE POINT OF PARAMETERISING `amr` is that it makes the security property
+ * testable from outside: the same helper mints the session that must be let in
+ * and the session that must be refused, so the two differ in exactly one value.
  */
-export function tamperSignature(token: string): string {
-  const lastDot = token.lastIndexOf('.');
-  const payload = token.slice(0, lastDot);
-  const bytes = Buffer.from(token.slice(lastDot + 1), 'base64url');
-  bytes[0] = bytes[0]! ^ 0xff;
-  return `${payload}.${bytes.toString('base64url')}`;
+export function fixtureSessionCookie(
+  amr: unknown,
+  sub: string = FIXTURE_SUB,
+  secret: string = FIXTURE_AUTH0_SECRET,
+): Promise<string> {
+  return generateSessionCookie(
+    {
+      user: { sub, email: 'fixture@example.test', amr },
+      tokenSet: { accessToken: 'fixture-access-token', idToken: 'fixture-id-token', expiresAt: 0 },
+    },
+    { secret },
+  );
+}
+
+/** The same cookie as a `Cookie:` header value, which is what most callers want. */
+export async function fixtureCookieHeader(
+  amr: unknown,
+  sub: string = FIXTURE_SUB,
+  secret: string = FIXTURE_AUTH0_SECRET,
+): Promise<string> {
+  return `${SESSION_COOKIE}=${await fixtureSessionCookie(amr, sub, secret)}`;
 }

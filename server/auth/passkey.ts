@@ -1,0 +1,172 @@
+// WAS THIS LOGIN A PASSKEY? The one question that makes a single public layer
+// defensible, answered from the ID token's `amr` claim.
+//
+// WHY THIS FILE EXISTS AT ALL, given the tenant is supposed to have no password
+// connection. Because "the tenant is configured correctly" is a claim about a
+// dashboard, and this deployment holds 23 client projects and 15 named people on
+// a public URL. A tenant setting can be changed by anyone with the Auth0
+// dashboard, in one click, with no diff, no review and no deploy. This check is
+// the half of the rule that lives in git: if a password connection is ever
+// re-enabled, a password login still cannot reach the cockpit, and the refusal
+// says so in the server log. It is a tenant-drift alarm as much as a gate.
+//
+// AND IT IS NOT A SUBSTITUTE FOR THE TENANT CONFIGURATION. A check here refuses
+// a password login AFTER Auth0 has accepted it, so the account is still
+// password-guessable and still shows up in Auth0's logs as a success. The tenant
+// having no password connection is what stops that; this stops it reaching the
+// data. Both, because they fail differently -- the same argument
+// server/auth/gate.ts and this app's second check make one layer up.
+//
+// -------------------------------------------------------------------------
+// THE VALUES, AND WHERE THEY COME FROM
+// -------------------------------------------------------------------------
+//
+// `amr` is RFC 8176 "Authentication Method Reference Values", and the subset
+// Auth0 emits is tabulated in the `auth0` skill's feature-mfa reference, which
+// marks it protocol-level:
+//
+//     pwd    password                          otp    TOTP authenticator app
+//     mfa    multi-factor completed            sms    SMS code
+//     hwk    hardware key (WebAuthn security   email  email code
+//            key)                              fed    federated (social /
+//     swk    software key                             enterprise)
+//     pop    proof of possession
+//
+// A passkey is WebAuthn. A platform passkey (Touch ID, Windows Hello, iCloud
+// Keychain, a password manager) is a SOFTWARE-secured key -- `swk`. A roaming
+// authenticator (a YubiKey) is a HARDWARE-secured key -- `hwk`. Either satisfies
+// the requirement, because either is possession of a device plus user
+// verification, and both are phishing-resistant by construction: the credential
+// is scoped to the origin by the browser, so there is no phishable secret.
+//
+// -------------------------------------------------------------------------
+// THIS IS THE PART THAT IS NOT VERIFIED, AND SAYING SO IS THE POINT
+// -------------------------------------------------------------------------
+//
+// I have NOT observed a real `amr` from this tenant. Configuring the tenant
+// needs a Management API token, and the client the Vercel integration
+// provisioned has no client-grant for `https://<domain>/api/v2/` -- measured,
+// not assumed: the token request answers 403 `access_denied` naming the missing
+// grant. So no passkey user exists to log in as, and no ID token has been read.
+//
+// What that means for THIS file, precisely:
+//
+//   * The direction of the failure is safe. An `amr` this function does not
+//     recognise is refused, so a wrong guess locks everyone OUT, never in.
+//   * It is a one-line fix when it happens, and the log line says which line.
+//     `describePasskeyRefusal` below renders the actual `amr` for the SERVER log
+//     -- never for a response body -- so the first failed sign-in names the
+//     value to add rather than sending someone to a dashboard.
+//   * Do not "fix" it by widening this to "any non-empty amr". That is the same
+//     as deleting the file: `["pwd"]` is a non-empty amr.
+//
+// Until a real login has been read, treat the comment above as sourced and the
+// behaviour below as tested (server/auth/passkey.test.ts covers every branch),
+// but the MATCH between them and Auth0's live output as open.
+
+/**
+ * `amr` values that mean "the user proved possession of a WebAuthn credential".
+ *
+ * `pop` is NOT here, and that is deliberate rather than an oversight. RFC 8176
+ * defines it as proof-of-possession of a key, which WebAuthn satisfies -- but so
+ * does a bearer-token binding and a client certificate, neither of which is a
+ * passkey and neither of which involves a user. It is too broad to be the thing
+ * that admits somebody to client contract values. If a real Auth0 passkey login
+ * turns out to emit `pop` and nothing else, adding it is a deliberate change to
+ * this constant with the log line as evidence -- not a widening done in advance
+ * against a value nobody has seen.
+ */
+export const PASSKEY_AMR: readonly string[] = ['swk', 'hwk'];
+
+/**
+ * `amr` values that mean a password was typed, whatever else happened.
+ *
+ * ONE ENTRY, AND IT REFUSES EVEN ALONGSIDE A PASSKEY. `["pwd", "swk", "mfa"]` --
+ * a password with a passkey as the second factor -- is a STRONGER login than a
+ * passkey alone, and this refuses it anyway. That is a policy choice and not a
+ * security judgement, so it is worth being explicit about: this deployment's
+ * rule is that no password exists, and a login that used one is evidence the
+ * tenant has drifted from that. Refusing is how the drift becomes visible on the
+ * first sign-in instead of on the next review. The cost of being wrong is one
+ * person being told to use their passkey.
+ */
+export const REFUSED_AMR: readonly string[] = ['pwd'];
+
+/**
+ * The shape `amr` arrives in, which is "whatever was in the token".
+ *
+ * `unknown` and not `string[]`, because this value comes off a decoded JWT and
+ * the SDK types the user object's index signature as `any`. Every narrowing this
+ * function needs is done below, on the value it was actually given -- a cast at
+ * the call site would move the guess somewhere nothing tests it.
+ */
+export type AmrClaim = unknown;
+
+/**
+ * Did this login use a passkey, and only a passkey?
+ *
+ * FALSE FOR EVERY ANOMALY, and the list is long on purpose: `undefined` (the
+ * claim is absent -- the common case if the SDK was not asked to keep it), a
+ * string rather than an array, an empty array, an array with a non-string in it,
+ * an array with no possession factor, an array containing `pwd`. One boolean,
+ * and the caller cannot tell them apart.
+ *
+ * PURE, AND TAKES ONLY THE CLAIM. The same property `isPublicPath` has in
+ * ./gate.ts and for the same reason: the answer cannot vary with the
+ * environment, the request or the time, so a test can enumerate the whole input
+ * space rather than sample it.
+ */
+export function isPasskeyAuthentication(amr: AmrClaim): boolean {
+  const methods = amrMethods(amr);
+  if (methods === null) return false;
+  if (methods.some((method) => REFUSED_AMR.includes(method))) return false;
+  return methods.some((method) => PASSKEY_AMR.includes(method));
+}
+
+/**
+ * The claim as a list of methods, or `null` if it is not one.
+ *
+ * SEPARATE FROM THE DECISION so the log line below and the decision above cannot
+ * disagree about what the claim said. An earlier shape of this had the narrowing
+ * inline and the log line re-deriving it with `JSON.stringify`, which printed
+ * `"swk"` for a string claim that the decision had already rejected as not an
+ * array -- a log that contradicts the refusal it explains.
+ *
+ * EVERY element must be a string. An array like `['swk', 42]` is refused rather
+ * than filtered, because a token whose `amr` is not a list of strings is not a
+ * token this code understands, and "understand the half I recognise" is how a
+ * parser becomes an attack surface.
+ */
+function amrMethods(amr: AmrClaim): readonly string[] | null {
+  if (!Array.isArray(amr)) return null;
+  if (amr.length === 0) return null;
+  if (!amr.every((method) => typeof method === 'string')) return null;
+  return amr as readonly string[];
+}
+
+/**
+ * One line for the SERVER LOG saying why a session was refused, naming the
+ * actual `amr`.
+ *
+ * FOR THE LOG AND NOTHING ELSE. It interpolates a value from the token, so it is
+ * exactly the kind of string db/reference.ts exists to keep out of a response
+ * body -- the caller pairs it with a `failureReference()` and sends the client
+ * the same fixed sentence it would get for any other refusal. There is no
+ * response-shaped variant of this function on purpose: one that existed would
+ * eventually be called.
+ *
+ * IT IS ALSO THE REMEDY for the one thing this module could not verify. If Auth0
+ * turns out to emit an `amr` for passkeys that `PASSKEY_AMR` does not list, this
+ * line is what says so, in full, on the first sign-in.
+ */
+export function describePasskeyRefusal(amr: AmrClaim): string {
+  const methods = amrMethods(amr);
+  if (methods === null) {
+    return `the token carried no usable amr claim (${typeof amr}); a passkey login is required`;
+  }
+  const refused = methods.filter((method) => REFUSED_AMR.includes(method));
+  if (refused.length > 0) {
+    return `amr [${methods.join(' ')}] includes a refused method [${refused.join(' ')}]; this deployment has no password login`;
+  }
+  return `amr [${methods.join(' ')}] carries none of [${PASSKEY_AMR.join(' ')}]; a passkey login is required`;
+}

@@ -31,6 +31,7 @@
     "push:live": "node scripts/push-live-data.mjs"
   },
   "dependencies": {
+    "@auth0/nextjs-auth0": "^4.29.0",
     "@fontsource-variable/geist": "^5.2.9",
     "@fontsource-variable/geist-mono": "^5.2.8",
     "@neondatabase/serverless": "1.1.0",

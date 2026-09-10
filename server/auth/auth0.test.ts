@@ -1,0 +1,256 @@
+// The Auth0 configuration check, and the two claims this app makes about the SDK.
+//
+// THE CONFIGURATION HALF IS THE SAME SUBJECT THE PASSWORD GATE HAD: a
+// deployment that cannot authenticate anybody must refuse everybody. It is
+// tested the same way, one case per missing variable, because the SDK's own
+// validation does not throw -- it logs and carries on with `undefined`, so
+// without `readAuth0Config` there is nothing between a blank environment and a
+// client that fails somewhere unpredictable.
+//
+// THE SDK HALF IS TWO ASSERTIONS ABOUT SOMEBODY ELSE'S CODE, and they are here
+// because both are load-bearing and neither is stable by contract:
+//
+//   * `AUTH_ROUTES` is the allowlist ./gate.ts opens for. If it and the client's
+//     own route table ever disagree, either a path is allowlisted that the SDK
+//     does not answer (a hole with nothing behind it) or the LOGIN route is
+//     gated (nobody can sign in, and the failure looks like a redirect loop).
+//   * `beforeSessionSaved` is what keeps `amr` in the session. Without it the
+//     SDK filters the standard claims out and `isPasskeyAuthentication` sees
+//     `undefined` on every request -- which fails closed, so the symptom is
+//     "nobody can log in" rather than "everybody can", but it is still a
+//     deployment nobody can use and the cause is three layers down.
+
+import { describe, expect, it } from 'vitest';
+import {
+  AUTH_ROUTES,
+  auth0ClientFor,
+  keepPasskeyEvidence,
+  MIN_SECRET_LENGTH,
+  projectSessionUser,
+  readAuth0Config,
+  type Auth0Env,
+} from './auth0.ts';
+import { FIXTURE_AUTH0_ENV } from './fixture.ts';
+
+describe('readAuth0Config accepts', () => {
+  it('the fixture environment', () => {
+    const result = readAuth0Config(FIXTURE_AUTH0_ENV);
+    expect(result.ok).toBe(true);
+  });
+
+  it('a bare tenant hostname', () => {
+    const result = readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_DOMAIN: 'icfg-abc.eu.auth0.com' });
+    expect(result.ok).toBe(true);
+  });
+
+  it('an http origin, because the e2e run is plain http on loopback', () => {
+    const result = readAuth0Config({ ...FIXTURE_AUTH0_ENV, APP_BASE_URL: 'http://127.0.0.1:5273' });
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe('readAuth0Config refuses', () => {
+  // Each row is a deployment that must not authenticate anybody. The `problem`
+  // is asserted as a substring rather than an equality so a reworded sentence
+  // does not fail the test, but naming the WRONG variable does.
+  const refusals: ReadonlyArray<readonly [string, Auth0Env, string]> = [
+    ['no AUTH0_DOMAIN', { ...FIXTURE_AUTH0_ENV, AUTH0_DOMAIN: undefined }, 'AUTH0_DOMAIN'],
+    ['an empty AUTH0_DOMAIN', { ...FIXTURE_AUTH0_ENV, AUTH0_DOMAIN: '' }, 'AUTH0_DOMAIN'],
+    ['no AUTH0_CLIENT_ID', { ...FIXTURE_AUTH0_ENV, AUTH0_CLIENT_ID: undefined }, 'AUTH0_CLIENT_ID'],
+    [
+      'no AUTH0_CLIENT_SECRET',
+      { ...FIXTURE_AUTH0_ENV, AUTH0_CLIENT_SECRET: undefined },
+      'AUTH0_CLIENT_SECRET',
+    ],
+    ['no AUTH0_SECRET', { ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: undefined }, 'AUTH0_SECRET'],
+    ['no APP_BASE_URL', { ...FIXTURE_AUTH0_ENV, APP_BASE_URL: undefined }, 'APP_BASE_URL'],
+    ['everything missing', {}, 'AUTH0_DOMAIN'],
+  ];
+
+  for (const [name, env, expected] of refusals) {
+    it(`${name}, naming it for the log`, () => {
+      const result = readAuth0Config(env);
+      expect(result.ok).toBe(false);
+      if (result.ok) throw new Error('unreachable');
+      expect(result.problem).toContain(expected);
+    });
+  }
+
+  it('an AUTH0_SECRET under the floor', () => {
+    // A short secret encrypts a forgeable session cookie and nothing about the
+    // running app looks different. The floor is the only thing that notices.
+    const short = 'x'.repeat(MIN_SECRET_LENGTH - 1);
+    const result = readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: short });
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('unreachable');
+    expect(result.problem).toContain('32-character minimum');
+  });
+
+  it('exactly the floor is accepted, so the boundary is where it says it is', () => {
+    const exact = 'x'.repeat(MIN_SECRET_LENGTH);
+    expect(readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: exact }).ok).toBe(true);
+  });
+
+  // The domain is concatenated into `https://${domain}/...` by the SDK, so a
+  // value that is not a bare hostname builds a URL pointing somewhere else. The
+  // Auth0 skill lists the first of these as a common mistake; the rest are the
+  // ones that are not mistakes.
+  const badDomains = [
+    'https://tenant.auth0.com',
+    'http://tenant.auth0.com',
+    'tenant.auth0.com/',
+    'tenant.auth0.com/path',
+    'tenant.auth0.com?x=1',
+    'tenant.auth0.com#f',
+    'evil.test\\@tenant.auth0.com',
+    'evil.test@tenant.auth0.com',
+    'tenant.auth0.com:443',
+    'localhost',
+    '.tenant.auth0.com',
+    'tenant.auth0.com.',
+    '-tenant.auth0.com',
+    'tenant.auth0.com ',
+    ' tenant.auth0.com',
+    'tenant.auth0.com,evil.test',
+  ];
+
+  for (const domain of badDomains) {
+    it(`the domain ${JSON.stringify(domain)}`, () => {
+      const result = readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_DOMAIN: domain });
+      expect(result.ok).toBe(false);
+    });
+  }
+
+  // APP_BASE_URL becomes the callback and post-logout URL. A relative value, a
+  // non-http scheme, or one carrying a path/query/credentials is refused rather
+  // than normalised, because normalising is where a redirect target gets
+  // decided by accident.
+  const badBaseUrls = [
+    '127.0.0.1:5273',
+    '/app',
+    'javascript:alert(1)',
+    'file:///etc/passwd',
+    'https://cockpit.example.test/app',
+    'https://cockpit.example.test/?x=1',
+    'https://cockpit.example.test/#f',
+    'https://user:pass@cockpit.example.test/',
+    'not a url',
+  ];
+
+  for (const url of badBaseUrls) {
+    it(`the base URL ${JSON.stringify(url)}`, () => {
+      const result = readAuth0Config({ ...FIXTURE_AUTH0_ENV, APP_BASE_URL: url });
+      expect(result.ok).toBe(false);
+    });
+  }
+});
+
+describe('the client this app builds', () => {
+  const config = (() => {
+    const result = readAuth0Config(FIXTURE_AUTH0_ENV);
+    if (!result.ok) throw new Error('the fixture environment must be valid');
+    return result.config;
+  })();
+
+  it('answers exactly the routes AUTH_ROUTES allowlists', () => {
+    // THE ASSERTION THAT KEEPS THE ALLOWLIST HONEST. `routes` is `private` in
+    // the SDK's declaration, so reading it needs a cast -- which is the point:
+    // there is no supported way to ask the client what it answers, so the only
+    // alternative to this cast is a hard-coded copy of the SDK's defaults that
+    // rots silently. A cast that fails loudly beats a constant that does not.
+    const declared = (auth0ClientFor(config) as unknown as { routes: Record<string, string> })
+      .routes;
+
+    for (const [name, path] of Object.entries(AUTH_ROUTES)) {
+      expect(declared[name], `the SDK's ${name} route`).toBe(path);
+    }
+  });
+
+  it('does not answer the endpoints this app never asked for', () => {
+    // The SDK's table has twenty-one entries. These four are the ones with a
+    // real cost: an access-token endpoint hands a credential to the browser, and
+    // the embedded passkey endpoints are a second authentication surface beside
+    // Universal Login. None is in AUTH_ROUTES, so ./gate.ts never hands the SDK
+    // a request for them -- this asserts the other half, that we have not
+    // allowlisted them by forgetting to look.
+    const notAllowlisted = [
+      'accessToken',
+      'profile',
+      'passkeyRegister',
+      'passwordlessStart',
+      'connectAccount',
+      'mfaAssociate',
+    ];
+    for (const name of notAllowlisted) {
+      expect(Object.keys(AUTH_ROUTES), name).not.toContain(name);
+    }
+  });
+
+  it('is the same instance for the same configuration', () => {
+    // Two clients would mean two discovery caches and two sets of transaction
+    // state, and Next re-evaluates modules on every hot update -- which is why
+    // the instance is pinned to globalThis rather than to a module `let`.
+    expect(auth0ClientFor(config)).toBe(auth0ClientFor(config));
+  });
+
+  it('is a NEW instance when the configuration changes', () => {
+    // Otherwise a test that stubs the environment, or a deployment whose secret
+    // is rotated in place, keeps serving a client built from the old values.
+    const other = readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_CLIENT_ID: 'a-different-client' });
+    if (!other.ok) throw new Error('unreachable');
+    expect(auth0ClientFor(other.config)).not.toBe(auth0ClientFor(config));
+  });
+});
+
+describe('the session projection', () => {
+  it('keeps amr, which is the whole reason the hook exists', () => {
+    // Without the hook the SDK calls `filterDefaultIdTokenClaims`, which drops
+    // the standard claims -- `amr` among them -- and every request then sees
+    // `undefined`. That fails closed, so the symptom is "nobody can sign in",
+    // which is safe and completely opaque.
+    const projected = projectSessionUser({ sub: 'auth0|1', amr: ['swk'] });
+    expect(projected['amr']).toEqual(['swk']);
+  });
+
+  it('keeps the sub, which is the only value the role table is keyed by', () => {
+    expect(projectSessionUser({ sub: 'auth0|1' }).sub).toBe('auth0|1');
+  });
+
+  it('drops every claim this app did not ask for', () => {
+    // A POSITIVE PROJECTION, not a filter. The session lives in a cookie the
+    // browser holds and sends on every request, so what goes in it is decided
+    // here rather than by whatever a tenant Action happens to add later.
+    const projected = projectSessionUser({
+      sub: 'auth0|1',
+      email: 'someone@example.test',
+      name: 'Someone',
+      amr: ['swk'],
+      picture: 'https://example.test/p.png',
+      'https://example.test/roles': ['admin'],
+      nickname: 'nick',
+      updated_at: '2026-01-01',
+    });
+
+    expect(Object.keys(projected).sort()).toEqual(['amr', 'email', 'name', 'sub']);
+  });
+
+  it('omits an absent email rather than storing undefined', () => {
+    const projected = projectSessionUser({ sub: 'auth0|1', amr: ['swk'] });
+    expect('email' in projected).toBe(false);
+  });
+
+  it('leaves everything except the user untouched', () => {
+    // `tokenSet` carries the ID token the SDK needs for `id_token_hint` on
+    // logout. Projecting the whole session rather than the user would break
+    // signing out, which is the one flow nobody tests by hand.
+    const session = {
+      user: { sub: 'auth0|1', amr: ['swk'], picture: 'x' },
+      tokenSet: { accessToken: 'a', idToken: 'i', expiresAt: 1 },
+      internal: { sid: 's', createdAt: 2 },
+    };
+    const kept = keepPasskeyEvidence(session);
+    expect(kept.tokenSet).toEqual(session.tokenSet);
+    expect(kept.internal).toEqual(session.internal);
+    expect(kept.user).toEqual({ sub: 'auth0|1', amr: ['swk'] });
+  });
+});

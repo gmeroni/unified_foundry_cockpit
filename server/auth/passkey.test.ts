@@ -1,0 +1,155 @@
+// The passkey decision, value by value.
+//
+// THE WHOLE INPUT SPACE IS SMALL AND THIS FILE ENUMERATES IT. `amr` is a claim
+// off a JWT, so the function takes `unknown` and every narrowing is a branch --
+// which means "not an array", "empty array", "array of non-strings" and "array
+// of the wrong strings" are four different ways to be refused and each one is a
+// line somebody could delete without a test noticing.
+//
+// THE ASSERTIONS ARE MOSTLY `false`, and that is the shape of the subject. This
+// function's job is refusing; a test suite for it that mostly asserts `true`
+// would be testing the happy path of a lock.
+
+import { describe, expect, it } from 'vitest';
+import {
+  describePasskeyRefusal,
+  isPasskeyAuthentication,
+  PASSKEY_AMR,
+  REFUSED_AMR,
+} from './passkey.ts';
+
+describe('isPasskeyAuthentication accepts', () => {
+  // Every value in PASSKEY_AMR, derived from the constant rather than written
+  // out again -- so adding one without thinking about it still gets a test, and
+  // removing one cannot leave a stale assertion passing.
+  for (const method of PASSKEY_AMR) {
+    it(`a login whose amr is exactly [${method}]`, () => {
+      expect(isPasskeyAuthentication([method])).toBe(true);
+    });
+
+    it(`[${method}] alongside a stronger second factor`, () => {
+      // A passkey PLUS a TOTP code is a stronger login than a passkey alone, so
+      // refusing it would be refusing security. Only `pwd` is refused, and this
+      // is what says the refusal is narrow.
+      expect(isPasskeyAuthentication([method, 'mfa', 'otp'])).toBe(true);
+    });
+  }
+
+  it('a login carrying both possession factors', () => {
+    expect(isPasskeyAuthentication([...PASSKEY_AMR])).toBe(true);
+  });
+});
+
+describe('isPasskeyAuthentication refuses', () => {
+  // The direction that matters. Each of these is a real token shape, and every
+  // one of them would be admitted by the tempting wrong implementation --
+  // `Array.isArray(amr) && amr.length > 0`.
+  const refused: ReadonlyArray<readonly [string, unknown]> = [
+    ['a password login', ['pwd']],
+    ['a password login that also completed MFA', ['pwd', 'mfa']],
+    ['a password login with a TOTP second factor', ['pwd', 'mfa', 'otp']],
+    ['a password login with an SMS second factor', ['pwd', 'sms']],
+    ['a federated (social) login', ['fed']],
+    ['an email-code passwordless login', ['email']],
+    ['an SMS passwordless login', ['sms']],
+    ['a bare `mfa` with no method beside it', ['mfa']],
+    ['`pop` alone, which is not specific to WebAuthn', ['pop']],
+    ['an absent claim', undefined],
+    ['a null claim', null],
+    ['an empty array', []],
+    ['a string rather than an array', 'swk'],
+    ['a space-joined string, which is how some providers spell it', 'swk mfa'],
+    ['a number', 1],
+    ['an object', { swk: true }],
+    ['an array with a non-string in it', ['swk', 42]],
+    ['an array of nulls', [null]],
+  ];
+
+  for (const [name, amr] of refused) {
+    it(name, () => {
+      expect(isPasskeyAuthentication(amr)).toBe(false);
+    });
+  }
+
+  // THE POLICY CHOICE, PINNED, AND IT NEEDS ITS OWN CASES. Every `pwd` entry in
+  // the table above is also missing a possession factor, so all of them pass on
+  // an implementation that has NO `pwd` rule at all -- measured: dropping the
+  // REFUSED_AMR check leaves the table entirely green. These are the cases where
+  // the two rules disagree, so these are the ones that hold the policy.
+  //
+  // The login below is cryptographically STRONGER than a bare passkey and is
+  // refused anyway, because this deployment's rule is that no password exists --
+  // so a `pwd` in an amr is evidence the tenant has drifted, and the first
+  // sign-in is when that should be noticed. Changing it means editing
+  // REFUSED_AMR and these tests together, which is the review it deserves.
+  for (const method of PASSKEY_AMR) {
+    it(`a password login even with ${method} beside it`, () => {
+      expect(isPasskeyAuthentication(['pwd', method])).toBe(false);
+    });
+
+    it(`a password login with ${method} as a second factor and mfa completed`, () => {
+      expect(isPasskeyAuthentication(['pwd', method, 'mfa'])).toBe(false);
+    });
+  }
+
+  it('is not fooled by a value that merely CONTAINS an accepted one', () => {
+    // `includes` on the array, not `some(m => m.includes(...))`. A substring
+    // match would admit `swkx`, and `amr` is attacker-influenced only in the
+    // sense that a compromised IdP could send anything -- but the failure is
+    // silent and the fix is a character.
+    expect(isPasskeyAuthentication(['swkx'])).toBe(false);
+    expect(isPasskeyAuthentication(['xhwk'])).toBe(false);
+    expect(isPasskeyAuthentication(['SWK'])).toBe(false);
+  });
+});
+
+describe('the constants', () => {
+  it('never list a method as both accepted and refused', () => {
+    // A contradiction here would be resolved silently by the order of the two
+    // checks in `isPasskeyAuthentication`, which is not where a policy should be
+    // decided.
+    for (const method of PASSKEY_AMR) expect(REFUSED_AMR).not.toContain(method);
+  });
+
+  it('refuse the password', () => {
+    // Stated as an assertion rather than left to the table above, because this
+    // single value is the whole reason the module exists.
+    expect(REFUSED_AMR).toContain('pwd');
+  });
+});
+
+describe('describePasskeyRefusal', () => {
+  it('names the actual methods, so one log line fixes a wrong constant', () => {
+    // The remedy for the one thing this module could not verify against a live
+    // tenant: if Auth0 emits something PASSKEY_AMR does not list, the log says
+    // what it was.
+    const line = describePasskeyRefusal(['pop', 'mfa']);
+    expect(line).toContain('pop');
+    expect(line).toContain('mfa');
+    expect(line).toContain('swk');
+    expect(line).toContain('hwk');
+  });
+
+  it('distinguishes a refused method from a missing one', () => {
+    expect(describePasskeyRefusal(['pwd'])).toContain('refused method');
+    expect(describePasskeyRefusal(['fed'])).toContain('carries none of');
+  });
+
+  it('says so when the claim is not a list at all', () => {
+    expect(describePasskeyRefusal(undefined)).toContain('no usable amr');
+    expect(describePasskeyRefusal('swk')).toContain('no usable amr');
+    expect(describePasskeyRefusal([])).toContain('no usable amr');
+  });
+
+  it('agrees with the decision on every input the decision refuses', () => {
+    // The two functions narrow the claim through the same helper, and this is
+    // what says so. A refusal message that describes a DIFFERENT claim from the
+    // one that was refused is worse than no message: it sends the reader to the
+    // wrong line.
+    const inputs: unknown[] = [undefined, null, [], 'swk', 42, ['pwd'], ['fed'], ['swk', 1]];
+    for (const amr of inputs) {
+      expect(isPasskeyAuthentication(amr), JSON.stringify(amr)).toBe(false);
+      expect(describePasskeyRefusal(amr), JSON.stringify(amr)).not.toBe('');
+    }
+  });
+});
