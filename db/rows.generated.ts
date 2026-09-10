@@ -12,6 +12,15 @@ export interface DbAllocation {
   seq: number;
 }
 
+export interface DbAppUser {
+  sub: string;
+  email: string | null;
+  role: string;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
+}
+
 export interface DbBusinessDayOverride {
   month_key: string;
   business_days: number;
@@ -132,6 +141,7 @@ export interface DbSow {
 /** Every table in the schema, keyed by its SQL name. */
 export interface TableRows {
   allocation: DbAllocation;
+  app_user: DbAppUser;
   business_day_override: DbBusinessDayOverride;
   estimate: DbEstimate;
   estimate_month: DbEstimateMonth;

@@ -306,8 +306,21 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
  * Tables cleared before a whole-snapshot write, children first. `funding_source`
  * is NOT among them: the enum is reference data owned by the migrations, and the
  * foreign key from `project` is what makes an unknown source unstorable.
+ *
+ * `app_user` IS NOT AMONG THEM EITHER, for the same reason and with a worse
+ * failure mode. It maps an Auth0 `sub` to a role, it is owned by migration 0003,
+ * and this app AUTOSAVES -- so a role table in this list would delete every
+ * user's permission every few seconds, and the symptom would be an admin panel
+ * that keeps emptying itself. Nothing about the write path would look wrong.
+ *
+ * EXPORTED, AND ASSERTED AGAINST THE CATALOGUE. It used to be private and
+ * nothing checked its contents at all: a new table was one `git grep` away from
+ * being silently un-cleared (a stale row surviving a write) or silently cleared
+ * (this). db/snapshot.test.ts now compares this list against
+ * `information_schema.tables` minus a NAMED exclusion list, so adding a table
+ * fails a test that asks which of the two it is.
  */
-const CLEAR_ORDER = [
+export const CLEAR_ORDER = [
   'estimate',
   'estimate_row',
   'project_wo',

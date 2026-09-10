@@ -226,6 +226,57 @@ CREATE TABLE business_day_override (
 );
 
 -- ---------------------------------------------------------------------------
+-- Authorisation. WHO MAY WRITE THE COCKPIT -- and nothing else about who they
+-- are, which is Auth0's job.
+--
+-- KEYED BY THE AUTH0 `sub` AND NOTHING ELSE. The `sub` is the only identifier
+-- Auth0 promises is stable and unique for a user, and it is the only value that
+-- crosses from the identity provider into this database. An email is a display
+-- convenience that a user can change; keying on one would silently re-point a
+-- role at whoever takes the address next.
+--
+-- NOT IN `CLEAR_ORDER`. db/snapshot.ts DELETEs fourteen tables and re-inserts
+-- the whole snapshot on every save, so a role table caught in that would delete
+-- every permission on every autosave -- roughly every five seconds, in a shared
+-- editor. This table is reference data owned by the migrations, exactly like
+-- `funding_source` above it, and db/snapshot.test.ts asserts it stays out.
+--
+-- `role` IS A CHECK LIST AND NOT A LOOKUP TABLE, which is the opposite of the
+-- choice `funding_source` made ten lines up, so the difference is worth stating.
+-- `funding_source` is a table because scripts/gen-types.mjs READS ITS ROWS to
+-- emit the `FundingSource` union -- the enum is data the domain layer needs.
+-- These three values are not domain data: nothing generates from them, they
+-- appear in `server/auth/access.ts` as a hard-coded ordering, and a fourth role
+-- would be a code change in every place that ranks them. A CHECK keeps the
+-- constraint in the storage engine without pretending the list is extensible.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE app_user (
+  -- The Auth0 `sub`, e.g. `auth0|68b1…`. Text, because Auth0 does not promise a
+  -- shape and this table must not care what one looks like.
+  sub        text PRIMARY KEY,
+  -- Display only. Nullable because a passkey user need not have a verified
+  -- email, and because nothing here may depend on it being present.
+  email      text,
+  -- Ranked in server/auth/access.ts: viewer < editor < admin.
+  role       text NOT NULL CHECK (role IN ('admin', 'editor', 'viewer')),
+  -- ISO 8601, like `meta.created_at`. `text` rather than `timestamptz` because
+  -- scripts/gen-types.mjs maps `text` to `string` and has no entry for a
+  -- timestamp type -- an unmapped type silently generates `unknown`, which
+  -- compiles and then fails at the one call site that reads it.
+  created_at text NOT NULL,
+  -- When the role was last changed, and by whom. Not an audit log: it is one
+  -- row per user, overwritten, so it answers "who granted this" and not "what
+  -- happened when". A real log belongs in Auth0, which already keeps one.
+  updated_at text NOT NULL,
+  -- The `sub` of the admin who last set `role`, or NULL for the row this user's
+  -- own first sign-in created. Deliberately NOT a foreign key to `sub` above:
+  -- an admin whose row is later deleted must not take everyone they promoted
+  -- with them, and ON DELETE SET NULL would silently rewrite history.
+  updated_by text
+);
+
+-- ---------------------------------------------------------------------------
 -- Migration bookkeeping. Created by the runner before the first migration, so
 -- it is declared IF NOT EXISTS here too -- this file documents the whole store.
 -- ---------------------------------------------------------------------------

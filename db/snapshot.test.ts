@@ -9,7 +9,13 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openMemoryDb, type PgDatabase } from './pg.ts';
-import { assembleSnapshot, hasSnapshot, readRevision, writeSnapshot } from './snapshot.ts';
+import {
+  assembleSnapshot,
+  CLEAR_ORDER,
+  hasSnapshot,
+  readRevision,
+  writeSnapshot,
+} from './snapshot.ts';
 import { seedState } from '../src/state/seed';
 import type { AppState } from '../src/domain/types';
 
@@ -260,5 +266,77 @@ describe('the schema rejects what the validator used to let through', () => {
     const { data, revision } = await assembleSnapshot(db);
     expect(revision).toBe(1);
     expect(data).toEqual(good);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// WHICH TABLES A WRITE CLEARS -- the list nothing used to check.
+//
+// `CLEAR_ORDER` was private, unasserted, and load-bearing in two directions at
+// once. A snapshot table MISSING from it survives a write, so a deleted project
+// comes back. A non-snapshot table PRESENT in it is emptied on every save, and
+// this app autosaves -- which for the role table added in migration 0003 means
+// every user's permission, every few seconds.
+//
+// So the list is compared against the catalogue, with the exclusions NAMED. A
+// new table then fails this test until somebody says which of the two it is,
+// which is the decision that was previously made by not thinking about it.
+// ---------------------------------------------------------------------------
+describe('CLEAR_ORDER', () => {
+  /**
+   * Tables a whole-snapshot write must NOT touch, each with the reason.
+   *
+   * Written out rather than derived, because "which tables are reference data"
+   * is exactly the judgement this test exists to force somebody to make.
+   */
+  const NOT_IN_THE_SNAPSHOT: Readonly<Record<string, string>> = {
+    funding_source: 'the enum scripts/gen-types.mjs generates from; owned by migration 0001',
+    schema_migrations: 'the migration runner owns it; clearing it would re-run every migration',
+    app_user: 'the Auth0 sub -> role map; owned by migration 0003, and autosave would empty it',
+  };
+
+  it('clears every table that IS part of the snapshot', async () => {
+    const rows = await db.query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
+    );
+    const expected = rows
+      .map((r) => r.table_name)
+      .filter((name) => !(name in NOT_IN_THE_SNAPSHOT))
+      .sort();
+
+    expect([...CLEAR_ORDER].sort()).toEqual(expected);
+  });
+
+  it('does NOT clear app_user, or every autosave deletes every permission', async () => {
+    // Stated as its own case, and not left to the set comparison above, because
+    // it is the one whose failure is catastrophic and silent. A reviewer
+    // skimming this file should see the sentence.
+    expect(CLEAR_ORDER).not.toContain('app_user');
+  });
+
+  it('survives a real write with a role in the table', async () => {
+    // The end-to-end version of the assertion above: the set comparison could
+    // pass while `writeSnapshot` cleared the table some other way (a TRUNCATE
+    // CASCADE from a table that references it, say). This writes a role, writes
+    // a snapshot, and reads the role back.
+    await db.query(
+      `INSERT INTO app_user (sub, email, role, created_at, updated_at, updated_by)
+            VALUES ('auth0|survives', NULL, 'admin', 'now', 'now', NULL)
+       ON CONFLICT (sub) DO NOTHING`,
+    );
+    await store(seedState(), (await assembleSnapshot(db)).revision + 1);
+
+    const after = await db.query<{ role: string }>(
+      `SELECT role FROM app_user WHERE sub = 'auth0|survives'`,
+    );
+    expect(after).toEqual([{ role: 'admin' }]);
+    await db.query(`DELETE FROM app_user WHERE sub = 'auth0|survives'`);
+  });
+
+  it('lists each exclusion with a reason, so the list cannot grow by accident', () => {
+    for (const [table, reason] of Object.entries(NOT_IN_THE_SNAPSHOT)) {
+      expect(reason.length, table).toBeGreaterThan(20);
+    }
   });
 });
