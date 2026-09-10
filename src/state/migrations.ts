@@ -242,6 +242,70 @@ function migrateV8toV9(s: RawState): RawState {
 }
 
 /**
+ * v9 -> v10: per-quarter roster membership. `resourceQuarters` is a new sparse
+ * collection — a row means "this person is on the roster for this quarter".
+ * The allocation cells cannot stand in for it: they are sparse, so "staffed at
+ * 0 FTE" and "not staffed at all" are the same absence.
+ *
+ * Backfilled from the data on hand, by the rule this repo writes in three places
+ * and needs to agree on: every quarter a resource has at least one allocation
+ * in, plus `period.label` for a resource with none. The second clause is what
+ * keeps anyone visible before the migration visible after it.
+ *
+ * THIS IS NOT THE MIGRATION THE STORE USES, and the distinction matters. The
+ * browser never migrates a snapshot read at boot — `adoptBootSnapshot` hands it
+ * straight to `replaceAll` — so a Postgres store is backfilled by
+ * db/migrations/0003_resource_quarter.sql and this step covers the import and
+ * fetch paths only. db/sqliteSource.ts derives the same thing for the
+ * pre-Postgres file. db/migration0003.test.ts pins this against the SQL.
+ *
+ * Idempotent: an existing `resourceQuarters` is left untouched.
+ */
+function migrateV9toV10(s: RawState): RawState {
+  const next: RawState = { ...s };
+  if (next.resourceQuarters !== undefined) return next;
+
+  const period = isRecord(next.period) ? next.period : undefined;
+  const fallback = typeof period?.label === 'string' ? period.label : null;
+
+  // Months per resource, then orderedQuarters() — which dedupes AND sorts
+  // chronologically, so 'Q1.27' lands after 'Q3.26' rather than before it (a
+  // lexical sort of quarter keys does not). Malformed month keys are dropped:
+  // quarterKeyOf would turn one into `QNaN.__`.
+  const monthsByResource = new Map<string, string[]>();
+  if (Array.isArray(next.allocations)) {
+    for (const a of next.allocations) {
+      if (!isRecord(a) || typeof a.resourceId !== 'string' || typeof a.weekKey !== 'string') {
+        continue;
+      }
+      const at = a.weekKey.lastIndexOf('-W');
+      if (at < 0) continue;
+      const month = a.weekKey.slice(0, at);
+      if (!/^\d{4}-\d{2}$/.test(month)) continue;
+      let months = monthsByResource.get(a.resourceId);
+      if (!months) monthsByResource.set(a.resourceId, (months = []));
+      months.push(month);
+    }
+  }
+
+  // Walked in `resources` order, so the emitted array is the roster's order —
+  // which is the `seq` the database stores for it.
+  const out: Array<{ resourceId: string; quarterKey: string }> = [];
+  if (Array.isArray(next.resources)) {
+    for (const r of next.resources) {
+      if (!isRecord(r) || typeof r.id !== 'string') continue;
+      const months = monthsByResource.get(r.id);
+      const quarters =
+        months && months.length > 0 ? orderedQuarters(months) : fallback ? [fallback] : [];
+      for (const quarterKey of quarters) out.push({ resourceId: r.id, quarterKey });
+    }
+  }
+
+  next.resourceQuarters = out;
+  return next;
+}
+
+/**
  * The ordered migration chain, each step tagged with the version it produces.
  *
  * Every step is also individually idempotent, and until now the chain relied on
@@ -265,6 +329,7 @@ const MIGRATIONS: ReadonlyArray<MigrationStep> = [
   { to: 7, apply: migrateV6toV7 },
   { to: 8, apply: migrateV7toV8 },
   { to: 9, apply: migrateV8toV9 },
+  { to: 10, apply: migrateV9toV10 },
 ];
 
 export function migrate(raw: unknown): MigrateResult {

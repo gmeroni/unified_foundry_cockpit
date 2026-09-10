@@ -229,6 +229,14 @@ const ELEMENT: Record<
     if (!isNonNegative(a.fte)) e.push(`${at}.fte must be a finite number >= 0`);
   },
 
+  // Shape, not shape-of-the-string: `quarterKey` is unvalidated text here for the
+  // same reason woByQuarter's keys are. The `resource_id` foreign key and the
+  // (resource_id, quarter_key) primary key are the schema's to enforce.
+  resourceQuarters: (m, at, e) => {
+    if (!isString(m.resourceId)) e.push(`${at}.resourceId must be a string`);
+    if (!isString(m.quarterKey)) e.push(`${at}.quarterKey must be a string`);
+  },
+
   projects: (p, at, e) => {
     if (!isString(p.id)) e.push(`${at}.id must be a string`);
     if (!isString(p.name)) e.push(`${at}.name must be a string`);

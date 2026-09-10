@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { isRecord, validateAppState, validateFte, validateMoney } from './validation';
 import { seedState } from './seed';
+import { APP_STATE_COLLECTIONS } from '@/domain/generated';
 
 /** A plain-object clone of a valid seed, as if freshly JSON-parsed. */
 const rawSeed = (): Record<string, unknown> =>
@@ -159,17 +160,11 @@ describe('validateAppState — root and top-level shape', () => {
     expect(errs((r) => (r.estimateMonths = ['2026-07', 7]))).toContain(msg);
   });
 
+  // Both loops below walk APP_STATE_COLLECTIONS rather than a hand-written list.
+  // They were two separate copies of the same eight names, so a collection added
+  // to the schema was a collection these tests silently stopped covering.
   it('each collection must be an array', () => {
-    for (const key of [
-      'skillProfiles',
-      'resources',
-      'allocations',
-      'projects',
-      'estimateRows',
-      'estimates',
-      'sows',
-      'businessDayOverrides',
-    ]) {
+    for (const key of APP_STATE_COLLECTIONS) {
       expect(errs((r) => delete r[key])).toContain(`${key} must be an array`);
       expect(errs((r) => (r[key] = {}))).toContain(`${key} must be an array`);
     }
@@ -178,16 +173,30 @@ describe('validateAppState — root and top-level shape', () => {
   it('an EMPTY collection is valid — emptiness is never an error', () => {
     expect(
       errs((r) => {
-        r.skillProfiles = [];
-        r.resources = [];
-        r.allocations = [];
-        r.projects = [];
-        r.estimateRows = [];
-        r.estimates = [];
-        r.sows = [];
-        r.businessDayOverrides = [];
+        for (const key of APP_STATE_COLLECTIONS) r[key] = [];
       }),
     ).toEqual([]);
+  });
+});
+
+/**
+ * scripts/gen-types.mjs's header claims this file already does this. It did not:
+ * APP_STATE_COLLECTIONS appeared in no test at all, so adding a table to
+ * db/schema.sql and forgetting the one line in that script's COLLECTION_TABLES
+ * map was SILENT — db/wire.ts's total Record compiled, validateAppState's loop
+ * skipped the collection, parseSnapshot skipped it, and the new data reached the
+ * database unvalidated by both gates.
+ *
+ * `estimateMonths` is excluded because it is an array but not a collection: it
+ * is the cached union of the projects' own horizons, not a table.
+ */
+describe('APP_STATE_COLLECTIONS', () => {
+  it('is exactly the array-valued keys of a real snapshot', () => {
+    const arrayKeys = Object.entries(seedState())
+      .filter(([, v]) => Array.isArray(v))
+      .map(([k]) => k)
+      .filter((k) => k !== 'estimateMonths');
+    expect([...APP_STATE_COLLECTIONS].toSorted()).toEqual(arrayKeys.toSorted());
   });
 });
 

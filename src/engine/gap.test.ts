@@ -13,6 +13,7 @@ function baseState(partial: Partial<AppState>): AppState {
     skillProfiles: [{ id: 'A', name: 'A', premiumFlex: false, order: 0 }],
     resources: [{ id: 'r1', name: 'r1', area: 'Execution', skillProfileId: 'A', order: 0 }],
     allocations: [],
+    resourceQuarters: [],
     projects: [
       {
         id: 'p1',

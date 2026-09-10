@@ -101,6 +101,7 @@ export function fxState(over: Partial<AppState> = {}): AppState {
     skillProfiles: FX_SKILLS.map((s) => ({ ...s })),
     resources: [],
     allocations: [],
+    resourceQuarters: [],
     projects: [],
     estimateRows: [],
     estimates: [],

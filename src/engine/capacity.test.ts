@@ -10,6 +10,7 @@ function baseState(partial: Partial<AppState>): AppState {
     skillProfiles: [],
     resources: [],
     allocations: [],
+    resourceQuarters: [],
     projects: [],
     estimateRows: [],
     estimates: [],

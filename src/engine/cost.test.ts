@@ -18,6 +18,7 @@ function costState(partial: Partial<AppState> = {}): AppState {
     ],
     resources: [],
     allocations: [],
+    resourceQuarters: [],
     projects: [proj('p1', 'WO06')],
     estimateRows: [rowAuto('rowA', 'p1', 'A'), rowAuto('rowB', 'p1', 'B')],
     estimates: [

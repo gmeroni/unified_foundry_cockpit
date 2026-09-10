@@ -49,7 +49,7 @@ export function Capacity() {
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!canAdd) return;
-    addResource({ name: name.trim(), area, skillProfileId });
+    addResource({ name: name.trim(), area, skillProfileId, quarterKey: selectedQuarter });
     setName('');
   };
 

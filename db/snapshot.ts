@@ -19,10 +19,10 @@
 // microseconds; against Neon it is a network hop, so both directions are shaped
 // to send as few as possible:
 //
-//   read   ONE batch of 14 parameterless SELECTs -> 1 round trip.
-//   write  BEGIN, the two revision locks, ONE batch of 14 DELETEs, then ONE
+//   read   ONE batch of 15 parameterless SELECTs -> 1 round trip.
+//   write  BEGIN, the two revision locks, ONE batch of 15 DELETEs, then ONE
 //          INSERT per non-empty table (`unnest` of column arrays, so 812 rows
-//          arrive as 14 statements rather than 812), then COMMIT. 19 at the
+//          arrive as 15 statements rather than 812), then COMMIT. 20 at the
 //          outside, measured rather than counted by eye.
 //
 // The inserts are not folded further into a single data-modifying CTE chain: it
@@ -46,6 +46,7 @@ import type {
   DbProjectWo,
   DbRateConfig,
   DbResource,
+  DbResourceQuarter,
   DbSkillProfile,
   DbSow,
 } from './rows.generated.ts';
@@ -59,6 +60,7 @@ import type {
   Project,
   RateConfig,
   Resource,
+  ResourceQuarter,
   SkillProfile,
   Sow,
 } from '../src/domain/types.ts';
@@ -92,6 +94,11 @@ const READ_STATEMENTS = [
   'SELECT * FROM estimate ORDER BY seq',
   'SELECT * FROM sow ORDER BY seq',
   'SELECT * FROM business_day_override ORDER BY seq',
+  // APPENDED, deliberately out of domain order -- it belongs beside `allocation`
+  // and cannot go there. `at<T>(n)` below indexes this list POSITIONALLY through
+  // an unchecked cast, so inserting mid-list shifts every later index and hands
+  // the assembler a well-typed array of the wrong table's rows.
+  'SELECT * FROM resource_quarter ORDER BY seq',
 ] as const;
 
 /** True when the store holds a snapshot (a `meta` row). A migrated-but-empty DB does not. */
@@ -205,6 +212,12 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     fte: r.fte,
   }));
 
+  // Index 14, not 7: see the note on the last entry of READ_STATEMENTS.
+  const resourceQuarters: ResourceQuarter[] = at<DbResourceQuarter>(14).map((r) => ({
+    resourceId: r.resource_id,
+    quarterKey: r.quarter_key,
+  }));
+
   // Child rows for every project, indexed once. Ordered by seq so each project's
   // horizon and WO map keep the order they were authored in.
   const monthsByProject = new Map<string, string[]>();
@@ -286,6 +299,7 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     skillProfiles,
     resources,
     allocations,
+    resourceQuarters,
     projects,
     estimateRows,
     estimates,
@@ -315,6 +329,12 @@ const CLEAR_ORDER = [
   'project',
   'sow',
   'allocation',
+  // Both children of `resource`, so both before it. `ON DELETE CASCADE` makes
+  // this entry technically redundant -- and it stays, because nothing here
+  // asserts this list's contents against the catalogue, so an omission is
+  // SILENT: the stale membership rows survive the write and a person removed
+  // from a quarter is back in it after the next reload.
+  'resource_quarter',
   'resource',
   'skill_profile',
   'business_day_override',
@@ -420,6 +440,17 @@ export async function writeSnapshot(
       ['seq', INT],
     ],
     data.allocations.map((a, seq) => [a.resourceId, a.weekKey, a.fte, seq]),
+  );
+
+  await insertAll(
+    tx,
+    'resource_quarter',
+    [
+      ['resource_id', TEXT],
+      ['quarter_key', TEXT],
+      ['seq', INT],
+    ],
+    data.resourceQuarters.map((m, seq) => [m.resourceId, m.quarterKey, seq]),
   );
 
   await insertAll(
