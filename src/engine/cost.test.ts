@@ -18,13 +18,13 @@ function costState(partial: Partial<AppState> = {}): AppState {
     ],
     resources: [],
     allocations: [],
-    projects: [proj('p1', 'WO06')],
+    projects: [proj('p1', 'SOW-B2')],
     estimateRows: [rowAuto('rowA', 'p1', 'A'), rowAuto('rowB', 'p1', 'B')],
     estimates: [
       { rowId: 'rowA', monthKey: '2026-07', fte: 1 }, // 20 MD simple
       { rowId: 'rowB', monthKey: '2026-07', fte: 0.5 }, // 10 MD premium
     ],
-    sows: [{ code: 'WO06', order: 0 }],
+    sows: [{ code: 'SOW-B2', order: 0 }],
     rateConfig: {
       currency: 'EUR',
       baselineThresholdMD: 10,
@@ -122,7 +122,7 @@ describe('computeCost — flex rate era by project createdAt (rate cutoff)', () 
   it('a post-cutoff project bills flex at the NEW rates', () => {
     // projNew p1: simple 20 MD + premium 10 MD = 30 MD > 10 => flex.
     // NEW rates: simple 30, premium 120.
-    const r = computeCost(costState({ projects: [projNew('p1', 'WO06')] }));
+    const r = computeCost(costState({ projects: [projNew('p1', 'SOW-B2')] }));
     expect(r.projectTierByQuarter.get('p1')?.get('Q3.26')).toBe('flex');
     // A: 20 × 30 = 600 ; B: 10 × 120 = 1200
     expect(r.projectCost.get('p1')).toBeCloseTo(1800, 6);
@@ -134,7 +134,7 @@ describe('computeCost — flex rate era by project createdAt (rate cutoff)', () 
     const r = computeCost(
       costState({
         skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
-        projects: [proj('p1', 'WO06', 0), projNew('p2', 'WO06', 1), proj('p3', 'WO06', 2)],
+        projects: [proj('p1', 'SOW-B2', 0), projNew('p2', 'SOW-B2', 1), proj('p3', 'SOW-B2', 2)],
         estimateRows: [
           rowAuto('r1', 'p1', 'A'),
           rowAuto('r2', 'p2', 'A'),
@@ -159,10 +159,10 @@ describe('computeCost — ordered budget fill with hard cutoff', () => {
   const state = costState({
     skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
     projects: [
-      proj('p1', 'WO06', 0),
-      proj('p2', 'WO06', 1),
-      proj('p3', 'WO06', 2),
-      proj('p4', 'WO06', 3),
+      proj('p1', 'SOW-B2', 0),
+      proj('p2', 'SOW-B2', 1),
+      proj('p3', 'SOW-B2', 2),
+      proj('p4', 'SOW-B2', 3),
     ],
     estimateRows: [
       rowAuto('r1', 'p1', 'A'),
@@ -232,7 +232,7 @@ describe('computeCost — rate override bills flat, outside the budget', () => {
   // p1 (first) is an override-only project; p2 is auto. p1 must NOT consume the budget.
   const state = costState({
     skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
-    projects: [proj('p1', 'WO06', 0), proj('p2', 'WO06', 1)],
+    projects: [proj('p1', 'SOW-B2', 0), proj('p2', 'SOW-B2', 1)],
     estimateRows: [
       {
         id: 'r1',
@@ -264,7 +264,7 @@ describe('computeCost — descoped + SOW override', () => {
     const r = computeCost(
       costState({
         skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
-        projects: [{ ...proj('p1', 'WO06', 0), descoped: true }],
+        projects: [{ ...proj('p1', 'SOW-B2', 0), descoped: true }],
         estimateRows: [rowAuto('r1', 'p1', 'A')],
         estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
       }),
@@ -275,8 +275,8 @@ describe('computeCost — descoped + SOW override', () => {
   });
 
   it('a SOW override wins over the computed value', () => {
-    const r = computeCost(costState({ sows: [{ code: 'WO06', order: 0, overrideValue: 9999 }] }));
-    expect(r.sowComputed.get('WO06')).toBeCloseTo(3000, 6); // default fixture flex cost
+    const r = computeCost(costState({ sows: [{ code: 'SOW-B2', order: 0, overrideValue: 9999 }] }));
+    expect(r.sowComputed.get('SOW-B2')).toBeCloseTo(3000, 6); // default fixture flex cost
     expect(r.sowEffective[0].effective).toBe(9999);
     expect(r.contractedValue).toBe(9999);
     expect(r.totalContractValue).toBe(9999);
@@ -288,7 +288,7 @@ describe('computeCost — descoped client Estimate attributed per quarter', () =
     const r = computeCost(
       costState({
         skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
-        projects: [{ ...proj('p1', 'WO06', 0), descoped: true, clientEstimate: 30000 }],
+        projects: [{ ...proj('p1', 'SOW-B2', 0), descoped: true, clientEstimate: 30000 }],
         estimateRows: [rowAuto('r1', 'p1', 'A')],
         estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
       }),
@@ -308,7 +308,7 @@ describe('computeCost — descoped client Estimate attributed per quarter', () =
         estimateMonths: ['2026-07', '2026-10'],
         projects: [
           {
-            ...proj('p1', 'WO06', 0),
+            ...proj('p1', 'SOW-B2', 0),
             descoped: true,
             clientEstimate: 30000,
             estimateMonths: ['2026-07', '2026-10'],
@@ -339,7 +339,7 @@ describe('computeCost — descoped credit against a WO', () => {
         sows: [{ code: 'WO07', order: 0 }],
         projects: [
           { ...proj('p1', 'WO07', 0) }, // contracted: 20 MD simple flex = €1000
-          { ...proj('p2', 'WO06', 1), descoped: true, clientEstimate: 30000, creditWo: 'WO07' },
+          { ...proj('p2', 'SOW-B2', 1), descoped: true, clientEstimate: 30000, creditWo: 'WO07' },
         ],
         estimateRows: [rowAuto('r1', 'p1', 'A'), rowAuto('r2', 'p2', 'A')],
         estimates: [
@@ -367,7 +367,7 @@ describe('computeCost — descoped credit against a WO', () => {
         skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
         sows: [{ code: 'WO07', order: 0 }],
         projects: [
-          { ...proj('p1', 'WO06', 0), descoped: true, clientEstimate: 30000, creditWo: 'WO07' },
+          { ...proj('p1', 'SOW-B2', 0), descoped: true, clientEstimate: 30000, creditWo: 'WO07' },
         ],
         estimateRows: [rowAuto('r1', 'p1', 'A')],
         estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
@@ -388,9 +388,9 @@ describe('computeCost — descoped credit against a WO', () => {
     const r = computeCost(
       costState({
         skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
-        sows: [{ code: 'WO06', order: 0 }],
+        sows: [{ code: 'SOW-B2', order: 0 }],
         projects: [
-          { ...proj('p1', 'WO06', 0), descoped: true, clientEstimate: 30000, creditWo: 'WOZZ' },
+          { ...proj('p1', 'SOW-B2', 0), descoped: true, clientEstimate: 30000, creditWo: 'WOZZ' },
         ],
         estimateRows: [rowAuto('r1', 'p1', 'A')],
         estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
@@ -398,7 +398,7 @@ describe('computeCost — descoped credit against a WO', () => {
     );
     expect(r.descopedEstimateTotal).toBe(30000);
     expect(r.descopedEstimateByQuarter.get('Q3.26')).toBeCloseTo(30000, 6);
-    expect(r.sowEffective.find((s) => s.code === 'WO06')?.credit).toBe(0);
+    expect(r.sowEffective.find((s) => s.code === 'SOW-B2')?.credit).toBe(0);
   });
 });
 
@@ -447,7 +447,7 @@ describe('computeCost — memoized on snapshot identity', () => {
 
 describe('resolveCellRate — the one rate model', () => {
   const rateConfig = costState().rateConfig;
-  const legacy = proj('p1', 'WO06');
+  const legacy = proj('p1', 'SOW-B2');
   const post = { ...legacy, createdAt: '2026-09-01T00:00:00.000Z' };
 
   it('a row override bills flat, whatever the tier or skill', () => {

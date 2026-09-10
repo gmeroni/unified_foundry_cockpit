@@ -117,7 +117,7 @@ describe('lensBreakdown', () => {
   });
 
   it('wo lens ignores quarters on a different WO / pipeline', () => {
-    const wo = { 'Q3.26': 'WO06', 'Q4.26': 'WO07' };
+    const wo = { 'Q3.26': 'SOW-B2', 'Q4.26': 'WO07' };
     const bd = lensBreakdown(est, wo, 'Q4.26', false, { kind: 'wo', code: 'WO07' });
     expect(bd.total).toBe(48_000); // only Q4.26 is WO07
     expect(bd.earlier).toBe(0);

@@ -57,10 +57,10 @@ describe('resourceMonthlyFTE', () => {
 describe('supplyBySkillMonth', () => {
   it('sums two resources of the same skill', () => {
     const state = baseState({
-      skillProfiles: [{ id: 'A', name: 'Data Eng', premiumFlex: false, order: 0 }],
+      skillProfiles: [{ id: 'A', name: 'Platform Engineer', premiumFlex: false, order: 0 }],
       resources: [
-        { id: 'r1', name: 'r1', area: 'Execution', skillProfileId: 'A', order: 0 },
-        { id: 'r2', name: 'r2', area: 'Execution', skillProfileId: 'A', order: 1 },
+        { id: 'r1', name: 'r1', area: 'Delivery', skillProfileId: 'A', order: 0 },
+        { id: 'r2', name: 'r2', area: 'Delivery', skillProfileId: 'A', order: 1 },
       ],
       allocations: [
         // r1 => full month at 1.0

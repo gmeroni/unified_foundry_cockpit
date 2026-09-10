@@ -16,55 +16,55 @@
   "skillProfiles": [
     {
       "id": "sk-01",
-      "name": "Delivery Lead",
+      "name": "Solution Architect",
       "premiumFlex": false,
       "order": 0
     },
     {
       "id": "sk-02",
-      "name": "Program Director",
+      "name": "Senior Engineer",
       "premiumFlex": false,
       "order": 1
     },
     {
       "id": "sk-03",
-      "name": "Change Manager",
+      "name": "Engineer",
       "premiumFlex": true,
       "order": 2
     },
     {
       "id": "sk-04",
-      "name": "SME",
+      "name": "Junior Engineer",
       "premiumFlex": true,
       "order": 3
     },
     {
       "id": "sk-05",
-      "name": "Functional",
+      "name": "Data Engineer",
       "premiumFlex": false,
       "order": 4
     },
     {
       "id": "sk-06",
-      "name": "Data Eng",
+      "name": "Platform Engineer",
       "premiumFlex": false,
       "order": 5
     },
     {
       "id": "sk-07",
-      "name": "Data Viz",
+      "name": "Test Engineer",
       "premiumFlex": false,
       "order": 6
     },
     {
       "id": "sk-08",
-      "name": "Web App",
+      "name": "Squad Coordinator",
       "premiumFlex": false,
       "order": 7
     },
     {
       "id": "sk-09",
-      "name": "Architect",
+      "name": "Demand Analyst",
       "premiumFlex": true,
       "order": 8
     }
@@ -72,85 +72,85 @@
   "resources": [
     {
       "id": "res-01",
-      "name": "gianmarco.meroni",
-      "area": "Governance",
+      "name": "Ada Whitfield",
+      "area": "Platform",
       "skillProfileId": "sk-01",
       "order": 0
     },
     {
       "id": "res-02",
-      "name": "jacopo.beltramo",
-      "area": "Governance",
+      "name": "Bruno Castellan",
+      "area": "Platform",
       "skillProfileId": "sk-02",
       "order": 1
     },
     {
       "id": "res-03",
-      "name": "lodovida.di.battista",
-      "area": "Governance",
+      "name": "Clara Nyberg",
+      "area": "Platform",
       "skillProfileId": "sk-03",
       "order": 2
     },
     {
       "id": "res-04",
-      "name": "davide.minneci",
-      "area": "Execution",
+      "name": "Dmitri Halloran",
+      "area": "Delivery",
       "skillProfileId": "sk-04",
       "order": 3
     },
     {
       "id": "res-05",
-      "name": "enrica.porcari",
-      "area": "Execution",
+      "name": "Elena Fairbrook",
+      "area": "Delivery",
       "skillProfileId": "sk-05",
       "order": 4
     },
     {
       "id": "res-06",
-      "name": "venkataramana.teegapuram",
-      "area": "Execution",
+      "name": "Farid Lindqvist",
+      "area": "Delivery",
       "skillProfileId": "sk-06",
       "order": 5
     },
     {
       "id": "res-07",
-      "name": "francesco.nasello",
-      "area": "Execution",
+      "name": "Greta Ashworth",
+      "area": "Delivery",
       "skillProfileId": "sk-05",
       "order": 6
     },
     {
       "id": "res-08",
-      "name": "raghav.b.singh",
-      "area": "Execution",
+      "name": "Hugo Marchetti",
+      "area": "Delivery",
       "skillProfileId": "sk-06",
       "order": 7
     },
     {
       "id": "res-09",
-      "name": "abharna.balakrishnan",
-      "area": "Execution",
+      "name": "Ingrid Sollberg",
+      "area": "Delivery",
       "skillProfileId": "sk-06",
       "order": 8
     },
     {
       "id": "res-10",
-      "name": "umberto.di.canito",
-      "area": "Execution",
+      "name": "Jonas Pemberton",
+      "area": "Delivery",
       "skillProfileId": "sk-07",
       "order": 9
     },
     {
       "id": "res-11",
-      "name": "francesco.mariniello",
-      "area": "Execution",
+      "name": "Karin Oyelaran",
+      "area": "Delivery",
       "skillProfileId": "sk-07",
       "order": 10
     },
     {
       "id": "res-12",
-      "name": "abdul",
-      "area": "Execution",
+      "name": "Lucas Brennemann",
+      "area": "Delivery",
       "skillProfileId": "sk-08",
       "order": 11
     }
@@ -870,8 +870,8 @@
   "projects": [
     {
       "id": "prj-01",
-      "name": "Governance Roles",
-      "description": "Core programme governance roles — Program Director, Change Manager and SME steering delivery.",
+      "name": "Atlas Consolidation",
+      "description": "Consolidate the legacy estate onto one platform.",
       "order": 0,
       "createdAt": "2026-03-02T09:00:00.000Z",
       "fundingSource": "EOS Core",
@@ -882,7 +882,7 @@
         "2026-09"
       ],
       "woByQuarter": {
-        "Q3.26": "WO06"
+        "Q3.26": "SOW-B2"
       },
       "descoped": false,
       "clientEstimate": null,
@@ -890,8 +890,8 @@
     },
     {
       "id": "prj-02",
-      "name": "Warehouse Design",
-      "description": "Functional and data design of the warehouse reporting layer, ahead of the build workstream.",
+      "name": "Beacon Rollout",
+      "description": "Roll the new front end out to the remaining markets.",
       "order": 1,
       "createdAt": "2026-03-08T09:00:00.000Z",
       "fundingSource": "EOS Core",
@@ -902,7 +902,7 @@
         "2026-09"
       ],
       "woByQuarter": {
-        "Q3.26": "WO06"
+        "Q3.26": "SOW-B2"
       },
       "descoped": false,
       "clientEstimate": null,
@@ -910,8 +910,8 @@
     },
     {
       "id": "prj-03",
-      "name": "Upload Hub",
-      "description": "Web front-end for the data upload hub, letting business users load and validate source files.",
+      "name": "Cinder Migration",
+      "description": "Move the batch pipeline off the retiring host.",
       "order": 2,
       "createdAt": "2026-03-14T09:00:00.000Z",
       "fundingSource": "EOS Core",
@@ -922,7 +922,7 @@
         "2026-09"
       ],
       "woByQuarter": {
-        "Q3.26": "WO06"
+        "Q3.26": "SOW-B2"
       },
       "descoped": false,
       "clientEstimate": null,
@@ -930,8 +930,8 @@
     },
     {
       "id": "prj-04",
-      "name": "Aurora R5 Scaling",
-      "description": "Scaling the Aurora platform to Release 5 with added data-engineering and functional capacity.",
+      "name": "Delta Reporting",
+      "description": "Rebuild quarterly reporting on the shared model.",
       "order": 3,
       "createdAt": "2026-03-20T09:00:00.000Z",
       "fundingSource": "EOS Core",
@@ -942,7 +942,7 @@
         "2026-09"
       ],
       "woByQuarter": {
-        "Q3.26": "WO06"
+        "Q3.26": "SOW-B2"
       },
       "descoped": false,
       "clientEstimate": null,
@@ -950,8 +950,8 @@
     },
     {
       "id": "prj-05",
-      "name": "EOS Value Dashboard",
-      "description": "Executive dashboard surfacing EOS value, adoption and outcome metrics for leadership.",
+      "name": "Ember Gateway",
+      "description": "Stand up the partner-facing API gateway.",
       "order": 4,
       "createdAt": "2026-03-26T09:00:00.000Z",
       "fundingSource": "EOS Value",
@@ -962,7 +962,7 @@
         "2026-09"
       ],
       "woByQuarter": {
-        "Q3.26": "WO06"
+        "Q3.26": "SOW-B2"
       },
       "descoped": false,
       "clientEstimate": null,
@@ -970,8 +970,8 @@
     },
     {
       "id": "prj-06",
-      "name": "Aurora Clinical Alliance",
-      "description": "Aurora extension scoped for the clinical-alliance workstream; still in the pipeline.",
+      "name": "Fathom Analytics",
+      "description": "Extend the analytics layer to the new domains.",
       "order": 5,
       "createdAt": "2026-04-01T09:00:00.000Z",
       "fundingSource": "EOS Growth",
@@ -988,8 +988,8 @@
     },
     {
       "id": "prj-07",
-      "name": "CEE Portfolio",
-      "description": "Central & Eastern Europe portfolio reporting and data-visualization buildout.",
+      "name": "Girder Refresh",
+      "description": "Refresh the ageing integration middleware.",
       "order": 6,
       "createdAt": "2026-04-07T09:00:00.000Z",
       "fundingSource": "EOS Growth",
@@ -1006,8 +1006,8 @@
     },
     {
       "id": "prj-08",
-      "name": "Gateway - Data Visualization",
-      "description": "Gateway analytics layer delivering the client-facing data-visualization suite.",
+      "name": "Harbour Onboarding",
+      "description": "Automate onboarding for new internal teams.",
       "order": 7,
       "createdAt": "2026-04-13T09:00:00.000Z",
       "fundingSource": "D&A",
@@ -1018,7 +1018,7 @@
         "2026-09"
       ],
       "woByQuarter": {
-        "Q3.26": "WO05"
+        "Q3.26": "SOW-A1"
       },
       "descoped": false,
       "clientEstimate": null,
@@ -1029,7 +1029,7 @@
     {
       "id": "row-01",
       "projectId": "prj-01",
-      "roleLabel": "Program Director",
+      "roleLabel": "Senior Engineer",
       "skillProfileId": "sk-02",
       "order": 0,
       "rateOverride": null
@@ -1037,7 +1037,7 @@
     {
       "id": "row-02",
       "projectId": "prj-01",
-      "roleLabel": "Change Manager",
+      "roleLabel": "Engineer",
       "skillProfileId": "sk-03",
       "order": 1,
       "rateOverride": null
@@ -1045,7 +1045,7 @@
     {
       "id": "row-03",
       "projectId": "prj-01",
-      "roleLabel": "SME",
+      "roleLabel": "Junior Engineer",
       "skillProfileId": "sk-04",
       "order": 2,
       "rateOverride": null
@@ -1053,7 +1053,7 @@
     {
       "id": "row-04",
       "projectId": "prj-02",
-      "roleLabel": "Delivery Lead",
+      "roleLabel": "Solution Architect",
       "skillProfileId": "sk-01",
       "order": 0,
       "rateOverride": null
@@ -1061,7 +1061,7 @@
     {
       "id": "row-05",
       "projectId": "prj-02",
-      "roleLabel": "Functional Analyst",
+      "roleLabel": "Release Coordinator",
       "skillProfileId": "sk-05",
       "order": 1,
       "rateOverride": null
@@ -1069,7 +1069,7 @@
     {
       "id": "row-06",
       "projectId": "prj-02",
-      "roleLabel": "Data Visualization Experts",
+      "roleLabel": "Service Owner",
       "skillProfileId": "sk-07",
       "order": 2,
       "rateOverride": null
@@ -1077,7 +1077,7 @@
     {
       "id": "row-07",
       "projectId": "prj-02",
-      "roleLabel": "Data Engineers",
+      "roleLabel": "Security Engineer",
       "skillProfileId": "sk-06",
       "order": 3,
       "rateOverride": null
@@ -1085,7 +1085,7 @@
     {
       "id": "row-08",
       "projectId": "prj-03",
-      "roleLabel": "Delivery Lead",
+      "roleLabel": "Solution Architect",
       "skillProfileId": "sk-01",
       "order": 0,
       "rateOverride": null
@@ -1093,7 +1093,7 @@
     {
       "id": "row-09",
       "projectId": "prj-03",
-      "roleLabel": "Web Developer",
+      "roleLabel": "Integration Engineer",
       "skillProfileId": "sk-08",
       "order": 1,
       "rateOverride": null
@@ -1101,7 +1101,7 @@
     {
       "id": "row-10",
       "projectId": "prj-04",
-      "roleLabel": "Delivery Lead",
+      "roleLabel": "Solution Architect",
       "skillProfileId": "sk-01",
       "order": 0,
       "rateOverride": null
@@ -1109,7 +1109,7 @@
     {
       "id": "row-11",
       "projectId": "prj-04",
-      "roleLabel": "Functional Analyst",
+      "roleLabel": "Release Coordinator",
       "skillProfileId": "sk-05",
       "order": 1,
       "rateOverride": null
@@ -1117,7 +1117,7 @@
     {
       "id": "row-12",
       "projectId": "prj-04",
-      "roleLabel": "Data Visualization Experts",
+      "roleLabel": "Service Owner",
       "skillProfileId": "sk-07",
       "order": 2,
       "rateOverride": null
@@ -1125,7 +1125,7 @@
     {
       "id": "row-13",
       "projectId": "prj-04",
-      "roleLabel": "Data Engineers",
+      "roleLabel": "Security Engineer",
       "skillProfileId": "sk-06",
       "order": 3,
       "rateOverride": null
@@ -1133,7 +1133,7 @@
     {
       "id": "row-14",
       "projectId": "prj-05",
-      "roleLabel": "Delivery Lead",
+      "roleLabel": "Solution Architect",
       "skillProfileId": "sk-01",
       "order": 0,
       "rateOverride": null
@@ -1141,7 +1141,7 @@
     {
       "id": "row-15",
       "projectId": "prj-05",
-      "roleLabel": "Functional Consultants",
+      "roleLabel": "Quality Lead",
       "skillProfileId": "sk-05",
       "order": 1,
       "rateOverride": null
@@ -1149,7 +1149,7 @@
     {
       "id": "row-16",
       "projectId": "prj-05",
-      "roleLabel": "Data Visualization Experts",
+      "roleLabel": "Service Owner",
       "skillProfileId": "sk-07",
       "order": 2,
       "rateOverride": null
@@ -1157,7 +1157,7 @@
     {
       "id": "row-17",
       "projectId": "prj-05",
-      "roleLabel": "Data Engineers",
+      "roleLabel": "Security Engineer",
       "skillProfileId": "sk-06",
       "order": 3,
       "rateOverride": null
@@ -1165,7 +1165,7 @@
     {
       "id": "row-18",
       "projectId": "prj-06",
-      "roleLabel": "Delivery Lead",
+      "roleLabel": "Solution Architect",
       "skillProfileId": "sk-01",
       "order": 0,
       "rateOverride": null
@@ -1173,7 +1173,7 @@
     {
       "id": "row-19",
       "projectId": "prj-06",
-      "roleLabel": "Functional Analyst",
+      "roleLabel": "Release Coordinator",
       "skillProfileId": "sk-05",
       "order": 1,
       "rateOverride": null
@@ -1181,7 +1181,7 @@
     {
       "id": "row-20",
       "projectId": "prj-06",
-      "roleLabel": "Data Visualization Experts",
+      "roleLabel": "Service Owner",
       "skillProfileId": "sk-07",
       "order": 2,
       "rateOverride": null
@@ -1189,7 +1189,7 @@
     {
       "id": "row-21",
       "projectId": "prj-06",
-      "roleLabel": "Data Engineers",
+      "roleLabel": "Security Engineer",
       "skillProfileId": "sk-06",
       "order": 3,
       "rateOverride": null
@@ -1197,7 +1197,7 @@
     {
       "id": "row-22",
       "projectId": "prj-07",
-      "roleLabel": "Delivery Lead",
+      "roleLabel": "Solution Architect",
       "skillProfileId": "sk-01",
       "order": 0,
       "rateOverride": null
@@ -1205,7 +1205,7 @@
     {
       "id": "row-23",
       "projectId": "prj-07",
-      "roleLabel": "Functional Analyst",
+      "roleLabel": "Release Coordinator",
       "skillProfileId": "sk-05",
       "order": 1,
       "rateOverride": null
@@ -1213,7 +1213,7 @@
     {
       "id": "row-24",
       "projectId": "prj-07",
-      "roleLabel": "Data Visualization Experts",
+      "roleLabel": "Service Owner",
       "skillProfileId": "sk-07",
       "order": 2,
       "rateOverride": null
@@ -1221,7 +1221,7 @@
     {
       "id": "row-25",
       "projectId": "prj-07",
-      "roleLabel": "Data Engineers",
+      "roleLabel": "Security Engineer",
       "skillProfileId": "sk-06",
       "order": 3,
       "rateOverride": null
@@ -1229,7 +1229,7 @@
     {
       "id": "row-26",
       "projectId": "prj-08",
-      "roleLabel": "Delivery Lead",
+      "roleLabel": "Solution Architect",
       "skillProfileId": "sk-01",
       "order": 0,
       "rateOverride": null
@@ -1237,7 +1237,7 @@
     {
       "id": "row-27",
       "projectId": "prj-08",
-      "roleLabel": "Functional Analyst",
+      "roleLabel": "Release Coordinator",
       "skillProfileId": "sk-05",
       "order": 1,
       "rateOverride": null
@@ -1245,7 +1245,7 @@
     {
       "id": "row-28",
       "projectId": "prj-08",
-      "roleLabel": "Data Visualization Experts",
+      "roleLabel": "Service Owner",
       "skillProfileId": "sk-07",
       "order": 2,
       "rateOverride": null
@@ -1253,7 +1253,7 @@
     {
       "id": "row-29",
       "projectId": "prj-08",
-      "roleLabel": "Data Engineers",
+      "roleLabel": "Security Engineer",
       "skillProfileId": "sk-06",
       "order": 3,
       "rateOverride": null
@@ -1578,11 +1578,11 @@
   ],
   "sows": [
     {
-      "code": "WO05",
+      "code": "SOW-A1",
       "order": 0
     },
     {
-      "code": "WO06",
+      "code": "SOW-B2",
       "order": 1
     }
   ],

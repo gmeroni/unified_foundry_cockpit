@@ -6,7 +6,7 @@ export type ID = string;
 export type MonthKey = string; // 'YYYY-MM' (sortable), e.g. '2026-07'
 export type WeekIndex = 1 | 2 | 3 | 4; // month-relative week, NOT ISO
 export type WeekKey = string; // `${MonthKey}-W${WeekIndex}`, e.g. '2026-07-W3'
-export type Area = string; // 'Governance' | 'Execution' (open for growth; see period.ts AREAS)
+export type Area = string; // 'Platform' | 'Delivery' (open for growth; see period.ts AREAS)
 
 // Generated from the funding_source lookup table in db/schema.sql, where the
 // foreign key on project.funding_source enforces the same set. See
@@ -34,14 +34,14 @@ export interface Period {
 
 export interface SkillProfile {
   id: ID;
-  name: string; // 'Delivery Lead', 'Data Eng', ...
+  name: string; // 'Solution Architect', 'Platform Engineer', ...
   premiumFlex: boolean; // true => flex tier bills flexPremiumRate
   order: number; // heatmap / list order
 }
 
 export interface Resource {
   id: ID;
-  name: string; // 'gianmarco.meroni'
+  name: string; // 'Ada Whitfield'
   area: Area; // grouping band in the capacity grid
   skillProfileId: ID;
   order: number;
@@ -102,7 +102,7 @@ export interface Project {
 export interface EstimateRow {
   id: ID;
   projectId: ID;
-  roleLabel: string; // display label from the sheet, e.g. 'Functional Analyst'
+  roleLabel: string; // display label from the sheet, e.g. 'Release Coordinator'
   skillProfileId: ID; // what the engine actually sums (mapping resolved at authoring)
   order: number;
   /**
@@ -122,7 +122,7 @@ export interface Estimate {
 
 /** A Statement of Work. Value is derived (Σ priced project cost); overrideValue wins when set. */
 export interface Sow {
-  code: string; // 'WO06'
+  code: string; // 'SOW-B2'
   label?: string;
   overrideValue?: number | null; // manual contract value; when set, overrides the computed sum
   order: number;

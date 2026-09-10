@@ -153,10 +153,17 @@ function overlapOf(seedValues: readonly unknown[], liveValues: readonly unknown[
  * Zero is the goal and `npm run check:seed` is where zero is enforced.
  */
 const BASELINE: Readonly<Record<string, number>> = {
-  'resource names': 12,
-  'project names': 7,
-  'skill labels': 9,
-  'SOW codes': 2,
+  // Scrubbed 2026-09-10 by `scripts/scrub-seed.mjs`: every identifier in the
+  // demo seed is now invented. Lowered from 12/7/9/2 the moment that landed --
+  // a ratchet left at the old numbers is not a ratchet, it is permission to put
+  // them back.
+  'resource names': 0,
+  'project names': 0,
+  'skill labels': 0,
+  'SOW codes': 0,
+  // STILL REAL, and deliberately so: these four move every euro figure in the
+  // seed and the oracle's pinned assertions with them, so they are their own
+  // change. This is the last row that keeps `npm run check:seed` non-zero.
   'rate-card values': 4,
 };
 

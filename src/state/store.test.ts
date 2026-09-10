@@ -12,7 +12,7 @@ describe('setAllocation', () => {
   it('upserts a cell, then removes it when set to 0', () => {
     const r = s().addResource({
       name: 'temp',
-      area: 'Execution',
+      area: 'Delivery',
       skillProfileId: s().data.skillProfiles[0].id,
     });
 
@@ -68,7 +68,7 @@ describe('per-project estimate horizon', () => {
   it('removeProjectEstimateMonth pops the last month + its estimates; keeps at least one', () => {
     const p = s().addProject('temp');
     s().extendProjectHorizon(p.id, { edge: 'end', months: 1 }); // 2026-10
-    const row = s().addEstimateRow(p.id, 'Data Engineers', s().data.skillProfiles[5].id);
+    const row = s().addEstimateRow(p.id, 'Security Engineer', s().data.skillProfiles[5].id);
     s().setEstimate(row.id, '2026-10', 2);
     expect(s().data.estimates.some((e) => e.monthKey === '2026-10' && e.rowId === row.id)).toBe(
       true,
@@ -146,7 +146,7 @@ describe('setProjectFundingSplit', () => {
 describe('setEstimate', () => {
   it('upserts a cell, then removes it when set to 0', () => {
     const p = s().addProject('temp project');
-    const row = s().addEstimateRow(p.id, 'Data Engineers', s().data.skillProfiles[5].id);
+    const row = s().addEstimateRow(p.id, 'Security Engineer', s().data.skillProfiles[5].id);
 
     s().setEstimate(row.id, '2026-08', 0.75);
     expect(
@@ -162,7 +162,7 @@ describe('setEstimate', () => {
 
 describe('cascading removals', () => {
   it('removeResource drops the resource and its allocations', () => {
-    const resource = s().data.resources.find((r) => r.name === 'gianmarco.meroni')!;
+    const resource = s().data.resources.find((r) => r.name === 'Ada Whitfield')!;
     expect(s().data.allocations.some((a) => a.resourceId === resource.id)).toBe(true);
 
     s().removeResource(resource.id);
@@ -172,7 +172,7 @@ describe('cascading removals', () => {
   });
 
   it('removeProject cascades its estimate rows and estimates', () => {
-    const project = s().data.projects.find((p) => p.name === 'Gateway - Data Visualization')!;
+    const project = s().data.projects.find((p) => p.name === 'Harbour Onboarding')!;
     const rowIds = s()
       .data.estimateRows.filter((r) => r.projectId === project.id)
       .map((r) => r.id);
@@ -188,7 +188,7 @@ describe('cascading removals', () => {
 
 describe('removeSkillProfile — guarded', () => {
   it('refuses removal when the profile is referenced', () => {
-    const inUse = s().data.skillProfiles.find((p) => p.name === 'Data Eng')!;
+    const inUse = s().data.skillProfiles.find((p) => p.name === 'Platform Engineer')!;
     const result = s().removeSkillProfile(inUse.id);
 
     expect(result.ok).toBe(false);
@@ -198,7 +198,7 @@ describe('removeSkillProfile — guarded', () => {
   });
 
   it('removes an unreferenced profile', () => {
-    const unused = s().data.skillProfiles.find((p) => p.name === 'Architect')!;
+    const unused = s().data.skillProfiles.find((p) => p.name === 'Demand Analyst')!;
     const result = s().removeSkillProfile(unused.id);
 
     expect(result.ok).toBe(true);
@@ -226,13 +226,13 @@ describe('updateProject', () => {
   });
 
   it('descoping a project removes it from its WO contract value', () => {
-    const gateway = s().data.projects.find((p) => p.name === 'Gateway - Data Visualization')!;
-    expect(computeCost(s().data).sowComputed.get('WO05') ?? 0).toBeGreaterThan(0);
+    const gateway = s().data.projects.find((p) => p.name === 'Harbour Onboarding')!;
+    expect(computeCost(s().data).sowComputed.get('SOW-A1') ?? 0).toBeGreaterThan(0);
 
     s().updateProject(gateway.id, { descoped: true });
 
-    // Gateway is the only WO05 project; descoped => excluded from cost entirely.
-    expect(computeCost(s().data).sowComputed.get('WO05') ?? 0).toBe(0);
+    // Gateway is the only SOW-A1 project; descoped => excluded from cost entirely.
+    expect(computeCost(s().data).sowComputed.get('SOW-A1') ?? 0).toBe(0);
   });
 });
 
@@ -300,31 +300,31 @@ describe('duplicateProject', () => {
 
 describe('setProjectQuarterWO', () => {
   it('decontracts a quarter (sets null => deletes the key), dropping the WO contract value', () => {
-    const gateway = s().data.projects.find((p) => p.name === 'Gateway - Data Visualization')!;
-    expect(gateway.woByQuarter['Q3.26']).toBe('WO05');
-    expect(computeCost(s().data).sowComputed.get('WO05') ?? 0).toBeGreaterThan(0);
+    const gateway = s().data.projects.find((p) => p.name === 'Harbour Onboarding')!;
+    expect(gateway.woByQuarter['Q3.26']).toBe('SOW-A1');
+    expect(computeCost(s().data).sowComputed.get('SOW-A1') ?? 0).toBeGreaterThan(0);
 
     s().setProjectQuarterWO(gateway.id, 'Q3.26', null);
 
     const updated = s().data.projects.find((p) => p.id === gateway.id)!;
     expect('Q3.26' in updated.woByQuarter).toBe(false);
-    // Now pipeline => WO05 computed value is 0, but the project still has cost (pipeline).
+    // Now pipeline => SOW-A1 computed value is 0, but the project still has cost (pipeline).
     const cost = computeCost(s().data);
-    expect(cost.sowComputed.get('WO05') ?? 0).toBe(0);
+    expect(cost.sowComputed.get('SOW-A1') ?? 0).toBe(0);
     expect(cost.pipelineValue).toBeGreaterThan(0);
   });
 
   it('contracts a pipeline project into a WO for a quarter', () => {
-    const aurora = s().data.projects.find((p) => p.name === 'Aurora Clinical Alliance')!;
+    const aurora = s().data.projects.find((p) => p.name === 'Fathom Analytics')!;
     expect(aurora.woByQuarter).toEqual({});
     expect(computeCost(s().data).projectCost.get(aurora.id)).toBeGreaterThan(0); // pipeline cost
 
-    s().setProjectQuarterWO(aurora.id, 'Q3.26', 'WO06');
+    s().setProjectQuarterWO(aurora.id, 'Q3.26', 'SOW-B2');
 
     const updated = s().data.projects.find((p) => p.id === aurora.id)!;
-    expect(updated.woByQuarter['Q3.26']).toBe('WO06');
-    // Its cost now lands in WO06's contracted total.
-    const wo06 = computeCost(s().data).sowByQuarter.get('WO06')?.get('Q3.26') ?? 0;
+    expect(updated.woByQuarter['Q3.26']).toBe('SOW-B2');
+    // Its cost now lands in SOW-B2's contracted total.
+    const wo06 = computeCost(s().data).sowByQuarter.get('SOW-B2')?.get('Q3.26') ?? 0;
     expect(wo06).toBeGreaterThan(0);
   });
 });
@@ -332,7 +332,7 @@ describe('setProjectQuarterWO', () => {
 describe('setRowRateOverride', () => {
   it('sets a flat rate override on a row, then clears it back to null', () => {
     const p = s().addProject('temp');
-    const row = s().addEstimateRow(p.id, 'Data Engineers', s().data.skillProfiles[5].id);
+    const row = s().addEstimateRow(p.id, 'Security Engineer', s().data.skillProfiles[5].id);
     expect(s().data.estimateRows.find((r) => r.id === row.id)!.rateOverride).toBeNull();
 
     s().setRowRateOverride(row.id, 750);
@@ -343,10 +343,10 @@ describe('setRowRateOverride', () => {
   });
 
   it('a contracted-row override bills flat and leaves the auto pool', () => {
-    // Contract a fresh project in Q3, give it one Data Eng cell, then override its rate.
+    // Contract a fresh project in Q3, give it one Platform Engineer cell, then override its rate.
     const p = s().addProject('override-me');
-    s().setProjectQuarterWO(p.id, 'Q3.26', 'WO06');
-    const row = s().addEstimateRow(p.id, 'Data Engineers', s().data.skillProfiles[5].id);
+    s().setProjectQuarterWO(p.id, 'Q3.26', 'SOW-B2');
+    const row = s().addEstimateRow(p.id, 'Security Engineer', s().data.skillProfiles[5].id);
     s().setEstimate(row.id, '2026-07', 1);
 
     const before = computeCost(s().data);
@@ -368,7 +368,7 @@ describe('setRowRateOverride', () => {
 describe('no-op mutations do not produce a new snapshot', () => {
   it('setEstimate: clearing an absent cell, or re-setting the same FTE', () => {
     const p = s().addProject('noop');
-    const row = s().addEstimateRow(p.id, 'Data Engineers', s().data.skillProfiles[5].id);
+    const row = s().addEstimateRow(p.id, 'Security Engineer', s().data.skillProfiles[5].id);
 
     const before = s().data;
     s().setEstimate(row.id, '2026-08', 0); // no cell to clear
@@ -389,7 +389,7 @@ describe('no-op mutations do not produce a new snapshot', () => {
   it('setAllocation: clearing an absent cell, or re-setting the same FTE', () => {
     const r = s().addResource({
       name: 'temp',
-      area: 'Execution',
+      area: 'Delivery',
       skillProfileId: s().data.skillProfiles[0].id,
     });
 

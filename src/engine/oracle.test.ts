@@ -126,20 +126,20 @@ describe('oracle — computeCost: SOWs', () => {
         effective: money(s.effective),
       })),
     ).toEqual([
-      // WO05 = Gateway only (flex, 314.7 MD).
-      { code: 'WO05', computed: 163644, override: null, credit: 0, effective: 163644 },
-      // WO06 = the four baseline projects + EOS Value Dashboard (flex).
-      { code: 'WO06', computed: 381150.3, override: null, credit: 0, effective: 381150.3 },
+      // SOW-A1 = Gateway only (flex, 314.7 MD).
+      { code: 'SOW-A1', computed: 163644, override: null, credit: 0, effective: 163644 },
+      // SOW-B2 = the four baseline projects + Ember Gateway (flex).
+      { code: 'SOW-B2', computed: 381150.3, override: null, credit: 0, effective: 381150.3 },
     ]);
   });
 
   it('pins sowComputed and sowByQuarter', () => {
-    expect(moneyRecord(cost.sowComputed)).toEqual({ WO05: 163644, WO06: 381150.3 });
+    expect(moneyRecord(cost.sowComputed)).toEqual({ 'SOW-A1': 163644, 'SOW-B2': 381150.3 });
     expect(
       Object.fromEntries([...cost.sowByQuarter].map(([code, m]) => [code, moneyRecord(m)])),
     ).toEqual({
-      WO05: { 'Q3.26': 163644 },
-      WO06: { 'Q3.26': 381150.3 },
+      'SOW-A1': { 'Q3.26': 163644 },
+      'SOW-B2': { 'Q3.26': 381150.3 },
     });
   });
 
@@ -154,53 +154,53 @@ describe('oracle — computeCost: SOWs', () => {
 describe('oracle — computeCost: per project', () => {
   it('pins projectTierByQuarter for every project', () => {
     expect(byProject(cost.projectTierByQuarter, (m) => Object.fromEntries(m))).toEqual({
-      'Governance Roles': { 'Q3.26': 'baseline' },
-      'Warehouse Design': { 'Q3.26': 'baseline' },
-      'Upload Hub': { 'Q3.26': 'baseline' },
-      'Aurora R5 Scaling': { 'Q3.26': 'baseline' },
-      'EOS Value Dashboard': { 'Q3.26': 'flex' },
-      'Aurora Clinical Alliance': { 'Q3.26': 'flex' },
-      'CEE Portfolio': { 'Q3.26': 'flex' },
-      'Gateway - Data Visualization': { 'Q3.26': 'flex' },
+      'Atlas Consolidation': { 'Q3.26': 'baseline' },
+      'Beacon Rollout': { 'Q3.26': 'baseline' },
+      'Cinder Migration': { 'Q3.26': 'baseline' },
+      'Delta Reporting': { 'Q3.26': 'baseline' },
+      'Ember Gateway': { 'Q3.26': 'flex' },
+      'Fathom Analytics': { 'Q3.26': 'flex' },
+      'Girder Refresh': { 'Q3.26': 'flex' },
+      'Harbour Onboarding': { 'Q3.26': 'flex' },
     });
   });
 
   it('pins projectCost for every project', () => {
     expect(byProject(cost.projectCost, money)).toEqual({
-      'Governance Roles': 154438.2,
-      'Warehouse Design': 48147.4,
-      'Upload Hub': 19159,
-      'Aurora R5 Scaling': 90713.7,
-      'EOS Value Dashboard': 68692,
-      'Aurora Clinical Alliance': 56628,
-      'CEE Portfolio': 42172,
-      'Gateway - Data Visualization': 163644,
+      'Atlas Consolidation': 154438.2,
+      'Beacon Rollout': 48147.4,
+      'Cinder Migration': 19159,
+      'Delta Reporting': 90713.7,
+      'Ember Gateway': 68692,
+      'Fathom Analytics': 56628,
+      'Girder Refresh': 42172,
+      'Harbour Onboarding': 163644,
     });
   });
 
   it('pins projectMD for every project', () => {
     expect(byProject(cost.projectMD, money)).toEqual({
-      'Governance Roles': 185.4,
-      'Warehouse Design': 57.8,
-      'Upload Hub': 23,
-      'Aurora R5 Scaling': 108.9,
-      'EOS Value Dashboard': 132.1,
-      'Aurora Clinical Alliance': 108.9,
-      'CEE Portfolio': 81.1,
-      'Gateway - Data Visualization': 314.7,
+      'Atlas Consolidation': 185.4,
+      'Beacon Rollout': 57.8,
+      'Cinder Migration': 23,
+      'Delta Reporting': 108.9,
+      'Ember Gateway': 132.1,
+      'Fathom Analytics': 108.9,
+      'Girder Refresh': 81.1,
+      'Harbour Onboarding': 314.7,
     });
   });
 
   it('pins projectCostByQuarter for every project', () => {
     expect(byProject(cost.projectCostByQuarter, moneyRecord)).toEqual({
-      'Governance Roles': { 'Q3.26': 154438.2 },
-      'Warehouse Design': { 'Q3.26': 48147.4 },
-      'Upload Hub': { 'Q3.26': 19159 },
-      'Aurora R5 Scaling': { 'Q3.26': 90713.7 },
-      'EOS Value Dashboard': { 'Q3.26': 68692 },
-      'Aurora Clinical Alliance': { 'Q3.26': 56628 },
-      'CEE Portfolio': { 'Q3.26': 42172 },
-      'Gateway - Data Visualization': { 'Q3.26': 163644 },
+      'Atlas Consolidation': { 'Q3.26': 154438.2 },
+      'Beacon Rollout': { 'Q3.26': 48147.4 },
+      'Cinder Migration': { 'Q3.26': 19159 },
+      'Delta Reporting': { 'Q3.26': 90713.7 },
+      'Ember Gateway': { 'Q3.26': 68692 },
+      'Fathom Analytics': { 'Q3.26': 56628 },
+      'Girder Refresh': { 'Q3.26': 42172 },
+      'Harbour Onboarding': { 'Q3.26': 163644 },
     });
   });
 
@@ -219,43 +219,43 @@ describe('oracle — supply / demand / gap over the FULL estimate horizon', () =
 
   it('pins supplyBySkillMonth for all 9 skills × 3 months', () => {
     expect(bySkill(supply)).toEqual({
-      'Delivery Lead': [0.75, 1, 1],
-      'Program Director': [1, 1, 1],
-      'Change Manager': [1, 1, 1],
-      SME: [1, 1, 1],
-      Functional: [2, 2, 2],
-      'Data Eng': [2.75, 3, 3],
-      'Data Viz': [1.5, 1.5, 1.5],
-      'Web App': [1, 1, 1],
-      Architect: [0, 0, 0],
+      'Solution Architect': [0.75, 1, 1],
+      'Senior Engineer': [1, 1, 1],
+      Engineer: [1, 1, 1],
+      'Junior Engineer': [1, 1, 1],
+      'Data Engineer': [2, 2, 2],
+      'Platform Engineer': [2.75, 3, 3],
+      'Test Engineer': [1.5, 1.5, 1.5],
+      'Squad Coordinator': [1, 1, 1],
+      'Demand Analyst': [0, 0, 0],
     });
   });
 
   it('pins demandBySkillMonth for all 9 skills × 3 months', () => {
     expect(bySkill(demand)).toEqual({
-      'Delivery Lead': [0.65, 0.65, 0.65],
-      'Program Director': [1, 0.7, 1],
-      'Change Manager': [1, 0.7, 1],
-      SME: [1, 1, 1],
-      Functional: [3.5, 4, 4],
-      'Data Eng': [4.3, 4.1, 4.3],
-      'Data Viz': [3.2, 3.5, 3.7],
-      'Web App': [1, 0, 0],
-      Architect: [0, 0, 0],
+      'Solution Architect': [0.65, 0.65, 0.65],
+      'Senior Engineer': [1, 0.7, 1],
+      Engineer: [1, 0.7, 1],
+      'Junior Engineer': [1, 1, 1],
+      'Data Engineer': [3.5, 4, 4],
+      'Platform Engineer': [4.3, 4.1, 4.3],
+      'Test Engineer': [3.2, 3.5, 3.7],
+      'Squad Coordinator': [1, 0, 0],
+      'Demand Analyst': [0, 0, 0],
     });
   });
 
   it('pins gapBySkillMonth (supply − demand) for all 9 skills × 3 months', () => {
     expect(bySkill(gap.map((c) => ({ ...c, fte: c.gap })))).toEqual({
-      'Delivery Lead': [0.1, 0.35, 0.35],
-      'Program Director': [0, 0.3, 0],
-      'Change Manager': [0, 0.3, 0],
-      SME: [0, 0, 0],
-      Functional: [-1.5, -2, -2],
-      'Data Eng': [-1.55, -1.1, -1.3],
-      'Data Viz': [-1.7, -2, -2.2],
-      'Web App': [0, 1, 1],
-      Architect: [0, 0, 0],
+      'Solution Architect': [0.1, 0.35, 0.35],
+      'Senior Engineer': [0, 0.3, 0],
+      Engineer: [0, 0.3, 0],
+      'Junior Engineer': [0, 0, 0],
+      'Data Engineer': [-1.5, -2, -2],
+      'Platform Engineer': [-1.55, -1.1, -1.3],
+      'Test Engineer': [-1.7, -2, -2.2],
+      'Squad Coordinator': [0, 1, 1],
+      'Demand Analyst': [0, 0, 0],
     });
   });
 
@@ -285,14 +285,14 @@ describe('oracle — proratedEstimateByQuarter for every seed project', () => {
       );
     }
     expect(out).toEqual({
-      'Governance Roles': {},
-      'Warehouse Design': {},
-      'Upload Hub': {},
-      'Aurora R5 Scaling': {},
-      'EOS Value Dashboard': {},
-      'Aurora Clinical Alliance': {},
-      'CEE Portfolio': {},
-      'Gateway - Data Visualization': {},
+      'Atlas Consolidation': {},
+      'Beacon Rollout': {},
+      'Cinder Migration': {},
+      'Delta Reporting': {},
+      'Ember Gateway': {},
+      'Fathom Analytics': {},
+      'Girder Refresh': {},
+      'Harbour Onboarding': {},
     });
     // Consequence worth stating: the seed never reaches EITHER weight branch of
     // proratedEstimateByQuarter (it returns early on a null estimate). Both
@@ -350,7 +350,7 @@ describe('oracle — deriveOfficialContract (the client-facing contract figure)'
       })),
     ).toEqual([
       {
-        code: 'WO05',
+        code: 'SOW-A1',
         label: undefined,
         estimateComputed: 0,
         credit: 0,
@@ -361,7 +361,7 @@ describe('oracle — deriveOfficialContract (the client-facing contract figure)'
         order: 0,
       },
       {
-        code: 'WO06',
+        code: 'SOW-B2',
         label: undefined,
         estimateComputed: 0,
         credit: 0,
@@ -378,8 +378,8 @@ describe('oracle — deriveOfficialContract (the client-facing contract figure)'
     // A no-WO quarter is listed when it carries Estimate OR Actual work; the two
     // pipeline projects have Actual work but no client Estimate.
     expect(byProject(official.pipelineEstByProject, moneyRecord)).toEqual({
-      'Aurora Clinical Alliance': { 'Q3.26': 0 },
-      'CEE Portfolio': { 'Q3.26': 0 },
+      'Fathom Analytics': { 'Q3.26': 0 },
+      'Girder Refresh': { 'Q3.26': 0 },
     });
   });
 });

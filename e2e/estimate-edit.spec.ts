@@ -16,8 +16,8 @@ import { DEFAULT_SPEC_ROLE, STORAGE_STATE } from './auth';
 import { expect, gotoRoute, landmark, test, waitForStatePut } from './fixtures';
 import { routeUrl } from './routes';
 
-const PROJECT = 'Governance Roles';
-const CELL = 'SME — Aug 26';
+const PROJECT = 'Atlas Consolidation';
+const CELL = 'Junior Engineer — Aug 26';
 
 /** The quarter roll-up before and after: proves the edit reached the cost engine, not just the input. */
 const ACTUAL_BEFORE = 'ACTUAL\n€643,594';

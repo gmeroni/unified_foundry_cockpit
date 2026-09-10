@@ -24,7 +24,7 @@ export function isContractedIn(project: Pick<Project, 'woByQuarter'>, quarterKey
   return typeof code === 'string' && code.length > 0;
 }
 
-/** `WO06 — Q3.26`, or just the code when the WO has no label. */
+/** `SOW-B2 — Q3.26`, or just the code when the WO has no label. */
 export function woLabel(code: string, label?: string | null): string {
   return label ? `${code} — ${label}` : code;
 }

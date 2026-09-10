@@ -96,7 +96,7 @@ describe('it accepts everything the app can legitimately send', () => {
     delete sow.overrideValue;
     expect(parse(state).ok).toBe(true);
 
-    sow.label = 'WO06';
+    sow.label = 'SOW-B2';
     sow.overrideValue = null;
     expect(parse(state).ok).toBe(true);
 

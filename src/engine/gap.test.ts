@@ -11,7 +11,7 @@ function baseState(partial: Partial<AppState>): AppState {
     period: { label: 'Q3.26', months: ['2026-07'] },
     estimateMonths: ['2026-07'],
     skillProfiles: [{ id: 'A', name: 'A', premiumFlex: false, order: 0 }],
-    resources: [{ id: 'r1', name: 'r1', area: 'Execution', skillProfileId: 'A', order: 0 }],
+    resources: [{ id: 'r1', name: 'r1', area: 'Delivery', skillProfileId: 'A', order: 0 }],
     allocations: [],
     projects: [
       {

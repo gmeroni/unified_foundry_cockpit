@@ -15,7 +15,7 @@
 //   312,458 + 98,800 + 68,692 + 163,644 = 643,594  (funding sources -> total)
 //   oracle baselineValue 312,458.3 -> the EOS Core row
 //   oracle pipelineValue  98,800   -> the EOS Growth row
-//   oracle sowEffective WO05 163,644 -> the D&A row
+//   oracle sowEffective SOW-A1 163,644 -> the D&A row
 //   oracle contracted 544,794.3 + pipeline 98,800 = 643,594.3 -> €643,594 rounded
 //
 // The zeroes on Contract are real and worth pinning precisely BECAUSE they are

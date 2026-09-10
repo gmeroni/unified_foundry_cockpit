@@ -7,7 +7,7 @@ export const WEEKS_PER_MONTH = 4;
 export const WEEK_INDICES: WeekIndex[] = [1, 2, 3, 4];
 
 /** Resource areas, in display order. Typed as Area (open string) so a new area is data, not code. */
-export const AREAS: Area[] = ['Governance', 'Execution'];
+export const AREAS: Area[] = ['Platform', 'Delivery'];
 
 // Re-exported from the generated module so the union, this list and the
 // database's funding_source table are one fact rather than three copies.

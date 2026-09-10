@@ -40,13 +40,10 @@ describe('seedState — shape', () => {
     expect(seed.projects.some((p) => p.descoped)).toBe(false);
     expect(seed.projects.every((p) => p.clientEstimate === null)).toBe(true);
     // The 2 pipeline projects are the prospective ones.
-    expect(pipeline.map((p) => p.name).sort()).toEqual([
-      'Aurora Clinical Alliance',
-      'CEE Portfolio',
-    ]);
-    // Contracted split: 5 to WO06, Gateway to WO05.
-    expect(seed.projects.filter((p) => p.woByQuarter['Q3.26'] === 'WO06')).toHaveLength(5);
-    expect(seed.projects.filter((p) => p.woByQuarter['Q3.26'] === 'WO05')).toHaveLength(1);
+    expect(pipeline.map((p) => p.name).sort()).toEqual(['Fathom Analytics', 'Girder Refresh']);
+    // Contracted split: 5 to SOW-B2, Gateway to SOW-A1.
+    expect(seed.projects.filter((p) => p.woByQuarter['Q3.26'] === 'SOW-B2')).toHaveLength(5);
+    expect(seed.projects.filter((p) => p.woByQuarter['Q3.26'] === 'SOW-A1')).toHaveLength(1);
   });
 
   it('every estimate row carries rateOverride null in the seed', () => {
@@ -54,8 +51,8 @@ describe('seedState — shape', () => {
   });
 
   it('keeps zero-FTE role rows as editable rows with no estimate cells', () => {
-    // Warehouse Design carries two all-zero rows (Data Viz, Data Eng).
-    const warehouse = seed.projects.find((p) => p.name === 'Warehouse Design')!;
+    // Beacon Rollout carries two all-zero rows (Test Engineer, Platform Engineer).
+    const warehouse = seed.projects.find((p) => p.name === 'Beacon Rollout')!;
     const rows = seed.estimateRows.filter((r) => r.projectId === warehouse.id);
     expect(rows).toHaveLength(4);
   });
@@ -66,11 +63,11 @@ describe('seedState — supply', () => {
   const s = (name: string) => series(supply, seed.skillProfiles, name);
 
   it('matches the sheet', () => {
-    expect(s('Delivery Lead')).toEqual([0.75, 1, 1]);
-    expect(s('Functional')).toEqual([2, 2, 2]);
-    expect(s('Data Eng')).toEqual([2.75, 3, 3]);
-    expect(s('Data Viz')).toEqual([1.5, 1.5, 1.5]);
-    expect(s('Web App')).toEqual([1, 1, 1]);
+    expect(s('Solution Architect')).toEqual([0.75, 1, 1]);
+    expect(s('Data Engineer')).toEqual([2, 2, 2]);
+    expect(s('Platform Engineer')).toEqual([2.75, 3, 3]);
+    expect(s('Test Engineer')).toEqual([1.5, 1.5, 1.5]);
+    expect(s('Squad Coordinator')).toEqual([1, 1, 1]);
   });
 });
 
@@ -79,12 +76,12 @@ describe('seedState — demand', () => {
   const d = (name: string) => series(demand, seed.skillProfiles, name);
 
   it('matches the sheet', () => {
-    expect(d('Delivery Lead')).toEqual([0.65, 0.65, 0.65]);
-    expect(d('Program Director')).toEqual([1, 0.7, 1]);
-    expect(d('Functional')).toEqual([3.5, 4, 4]);
-    expect(d('Data Viz')).toEqual([3.2, 3.5, 3.7]);
-    expect(d('Data Eng')).toEqual([4.3, 4.1, 4.3]);
-    expect(d('Web App')).toEqual([1, 0, 0]);
+    expect(d('Solution Architect')).toEqual([0.65, 0.65, 0.65]);
+    expect(d('Senior Engineer')).toEqual([1, 0.7, 1]);
+    expect(d('Data Engineer')).toEqual([3.5, 4, 4]);
+    expect(d('Test Engineer')).toEqual([3.2, 3.5, 3.7]);
+    expect(d('Platform Engineer')).toEqual([4.3, 4.1, 4.3]);
+    expect(d('Squad Coordinator')).toEqual([1, 0, 0]);
   });
 });
 
@@ -98,9 +95,9 @@ describe('seedState — gap', () => {
     );
 
   it('matches the sheet', () => {
-    g('Functional').forEach((v, i) => expect(v).toBeCloseTo([-1.5, -2, -2][i], 6));
-    g('Data Eng').forEach((v, i) => expect(v).toBeCloseTo([-1.55, -1.1, -1.3][i], 6));
-    g('Data Viz').forEach((v, i) => expect(v).toBeCloseTo([-1.7, -2, -2.2][i], 6));
+    g('Data Engineer').forEach((v, i) => expect(v).toBeCloseTo([-1.5, -2, -2][i], 6));
+    g('Platform Engineer').forEach((v, i) => expect(v).toBeCloseTo([-1.55, -1.1, -1.3][i], 6));
+    g('Test Engineer').forEach((v, i) => expect(v).toBeCloseTo([-1.7, -2, -2.2][i], 6));
   });
 
   it('worst gap is 2.2', () => {
@@ -129,14 +126,14 @@ describe('seedState — cost (whole-project, ordered, per-quarter)', () => {
   });
 
   it('baseline is filled in list order, hard cutoff at the fifth project', () => {
-    expect(tier('Governance Roles')).toBe('baseline');
-    expect(tier('Warehouse Design')).toBe('baseline');
-    expect(tier('Upload Hub')).toBe('baseline');
-    expect(tier('Aurora R5 Scaling')).toBe('baseline');
-    expect(tier('EOS Value Dashboard')).toBe('flex'); // 375.1 + 132.1 = 507.2 > 420
-    expect(tier('Aurora Clinical Alliance')).toBe('flex');
-    expect(tier('CEE Portfolio')).toBe('flex');
-    expect(tier('Gateway - Data Visualization')).toBe('flex');
+    expect(tier('Atlas Consolidation')).toBe('baseline');
+    expect(tier('Beacon Rollout')).toBe('baseline');
+    expect(tier('Cinder Migration')).toBe('baseline');
+    expect(tier('Delta Reporting')).toBe('baseline');
+    expect(tier('Ember Gateway')).toBe('flex'); // 375.1 + 132.1 = 507.2 > 420
+    expect(tier('Fathom Analytics')).toBe('flex');
+    expect(tier('Girder Refresh')).toBe('flex');
+    expect(tier('Harbour Onboarding')).toBe('flex');
   });
 
   it('baseline value = 375.1 × 833, flex value = 636.8 × 520', () => {
@@ -145,10 +142,10 @@ describe('seedState — cost (whole-project, ordered, per-quarter)', () => {
   });
 
   it('effective SOW + contracted vs pipeline values', () => {
-    // WO06 = Governance + Warehouse + Upload + Aurora R5 (baseline) + EOS Value (flex).
-    expect(Math.abs(sow('WO06') - 381150.3)).toBeLessThanOrEqual(2);
-    // WO05 = Gateway (flex, 314.7 × 520).
-    expect(Math.abs(sow('WO05') - 163644)).toBeLessThanOrEqual(2);
+    // SOW-B2 = Platform + Warehouse + Upload + Aurora R5 (baseline) + EOS Value (flex).
+    expect(Math.abs(sow('SOW-B2') - 381150.3)).toBeLessThanOrEqual(2);
+    // SOW-A1 = Gateway (flex, 314.7 × 520).
+    expect(Math.abs(sow('SOW-A1') - 163644)).toBeLessThanOrEqual(2);
     expect(Math.abs(cost.contractedValue - 544794.3)).toBeLessThanOrEqual(3);
     expect(Math.abs(cost.totalContractValue - 544794.3)).toBeLessThanOrEqual(3);
     // contracted + pipeline = baseline + flex (all auto effort is accounted for)

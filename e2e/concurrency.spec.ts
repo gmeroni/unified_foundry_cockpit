@@ -16,8 +16,8 @@
 
 import { expect, gotoRoute, readState, test, waitForStatePut, writeState } from './fixtures';
 
-const PROJECT = 'Governance Roles';
-const CELL = 'SME — Aug 26';
+const PROJECT = 'Atlas Consolidation';
+const CELL = 'Junior Engineer — Aug 26';
 const MARKER = 'Renamed by the other window';
 
 test('a stale write is refused, and the losing tab adopts the winner', async ({
@@ -36,7 +36,7 @@ test('a stale write is refused, and the losing tab adopts the winner', async ({
   // Someone else commits first. The open tab is now one revision behind and has
   // no way to know: nothing broadcast, and it never lost focus.
   const { data, revision } = await readState(request);
-  const renamed = data.projects.find((project) => project.name === 'CEE Portfolio');
+  const renamed = data.projects.find((project) => project.name === 'Girder Refresh');
   expect(renamed, 'the seed project this test renames').toBeDefined();
   renamed!.name = MARKER;
   expect((await writeState(request, data, revision)).status()).toBe(200);

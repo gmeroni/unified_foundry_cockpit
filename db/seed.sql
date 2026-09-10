@@ -34,30 +34,30 @@ INSERT INTO estimate_month (seq, month_key) VALUES
 
 -- skill_profile (9)
 INSERT INTO skill_profile (id, seq, name, premium_flex, ord) VALUES
-  ('sk-01', 0, 'Delivery Lead', false, 0),
-  ('sk-02', 1, 'Program Director', false, 1),
-  ('sk-03', 2, 'Change Manager', true, 2),
-  ('sk-04', 3, 'SME', true, 3),
-  ('sk-05', 4, 'Functional', false, 4),
-  ('sk-06', 5, 'Data Eng', false, 5),
-  ('sk-07', 6, 'Data Viz', false, 6),
-  ('sk-08', 7, 'Web App', false, 7),
-  ('sk-09', 8, 'Architect', true, 8);
+  ('sk-01', 0, 'Solution Architect', false, 0),
+  ('sk-02', 1, 'Senior Engineer', false, 1),
+  ('sk-03', 2, 'Engineer', true, 2),
+  ('sk-04', 3, 'Junior Engineer', true, 3),
+  ('sk-05', 4, 'Data Engineer', false, 4),
+  ('sk-06', 5, 'Platform Engineer', false, 5),
+  ('sk-07', 6, 'Test Engineer', false, 6),
+  ('sk-08', 7, 'Squad Coordinator', false, 7),
+  ('sk-09', 8, 'Demand Analyst', true, 8);
 
 -- resource (12)
 INSERT INTO resource (id, seq, name, area, skill_profile_id, ord) VALUES
-  ('res-01', 0, 'gianmarco.meroni', 'Governance', 'sk-01', 0),
-  ('res-02', 1, 'jacopo.beltramo', 'Governance', 'sk-02', 1),
-  ('res-03', 2, 'lodovida.di.battista', 'Governance', 'sk-03', 2),
-  ('res-04', 3, 'davide.minneci', 'Execution', 'sk-04', 3),
-  ('res-05', 4, 'enrica.porcari', 'Execution', 'sk-05', 4),
-  ('res-06', 5, 'venkataramana.teegapuram', 'Execution', 'sk-06', 5),
-  ('res-07', 6, 'francesco.nasello', 'Execution', 'sk-05', 6),
-  ('res-08', 7, 'raghav.b.singh', 'Execution', 'sk-06', 7),
-  ('res-09', 8, 'abharna.balakrishnan', 'Execution', 'sk-06', 8),
-  ('res-10', 9, 'umberto.di.canito', 'Execution', 'sk-07', 9),
-  ('res-11', 10, 'francesco.mariniello', 'Execution', 'sk-07', 10),
-  ('res-12', 11, 'abdul', 'Execution', 'sk-08', 11);
+  ('res-01', 0, 'Ada Whitfield', 'Platform', 'sk-01', 0),
+  ('res-02', 1, 'Bruno Castellan', 'Platform', 'sk-02', 1),
+  ('res-03', 2, 'Clara Nyberg', 'Platform', 'sk-03', 2),
+  ('res-04', 3, 'Dmitri Halloran', 'Delivery', 'sk-04', 3),
+  ('res-05', 4, 'Elena Fairbrook', 'Delivery', 'sk-05', 4),
+  ('res-06', 5, 'Farid Lindqvist', 'Delivery', 'sk-06', 5),
+  ('res-07', 6, 'Greta Ashworth', 'Delivery', 'sk-05', 6),
+  ('res-08', 7, 'Hugo Marchetti', 'Delivery', 'sk-06', 7),
+  ('res-09', 8, 'Ingrid Sollberg', 'Delivery', 'sk-06', 8),
+  ('res-10', 9, 'Jonas Pemberton', 'Delivery', 'sk-07', 9),
+  ('res-11', 10, 'Karin Oyelaran', 'Delivery', 'sk-07', 10),
+  ('res-12', 11, 'Lucas Brennemann', 'Delivery', 'sk-08', 11);
 
 -- allocation (142)
 INSERT INTO allocation (resource_id, week_key, fte, seq) VALUES
@@ -206,19 +206,19 @@ INSERT INTO allocation (resource_id, week_key, fte, seq) VALUES
 
 -- sow (2)
 INSERT INTO sow (code, seq, label, override_value, ord) VALUES
-  ('WO05', 0, NULL, NULL, 0),
-  ('WO06', 1, NULL, NULL, 1);
+  ('SOW-A1', 0, NULL, NULL, 0),
+  ('SOW-B2', 1, NULL, NULL, 1);
 
 -- project (8)
 INSERT INTO project (id, seq, name, description, ord, created_at, funding_source, secondary_source, secondary_pct, descoped, client_estimate, credit_wo) VALUES
-  ('prj-01', 0, 'Governance Roles', 'Core programme governance roles — Program Director, Change Manager and SME steering delivery.', 0, '2026-03-02T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
-  ('prj-02', 1, 'Warehouse Design', 'Functional and data design of the warehouse reporting layer, ahead of the build workstream.', 1, '2026-03-08T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
-  ('prj-03', 2, 'Upload Hub', 'Web front-end for the data upload hub, letting business users load and validate source files.', 2, '2026-03-14T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
-  ('prj-04', 3, 'Aurora R5 Scaling', 'Scaling the Aurora platform to Release 5 with added data-engineering and functional capacity.', 3, '2026-03-20T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
-  ('prj-05', 4, 'EOS Value Dashboard', 'Executive dashboard surfacing EOS value, adoption and outcome metrics for leadership.', 4, '2026-03-26T09:00:00.000Z', 'EOS Value', NULL, NULL, false, NULL, NULL),
-  ('prj-06', 5, 'Aurora Clinical Alliance', 'Aurora extension scoped for the clinical-alliance workstream; still in the pipeline.', 5, '2026-04-01T09:00:00.000Z', 'EOS Growth', NULL, NULL, false, NULL, NULL),
-  ('prj-07', 6, 'CEE Portfolio', 'Central & Eastern Europe portfolio reporting and data-visualization buildout.', 6, '2026-04-07T09:00:00.000Z', 'EOS Growth', NULL, NULL, false, NULL, NULL),
-  ('prj-08', 7, 'Gateway - Data Visualization', 'Gateway analytics layer delivering the client-facing data-visualization suite.', 7, '2026-04-13T09:00:00.000Z', 'D&A', NULL, NULL, false, NULL, NULL);
+  ('prj-01', 0, 'Atlas Consolidation', 'Consolidate the legacy estate onto one platform.', 0, '2026-03-02T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
+  ('prj-02', 1, 'Beacon Rollout', 'Roll the new front end out to the remaining markets.', 1, '2026-03-08T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
+  ('prj-03', 2, 'Cinder Migration', 'Move the batch pipeline off the retiring host.', 2, '2026-03-14T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
+  ('prj-04', 3, 'Delta Reporting', 'Rebuild quarterly reporting on the shared model.', 3, '2026-03-20T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
+  ('prj-05', 4, 'Ember Gateway', 'Stand up the partner-facing API gateway.', 4, '2026-03-26T09:00:00.000Z', 'EOS Value', NULL, NULL, false, NULL, NULL),
+  ('prj-06', 5, 'Fathom Analytics', 'Extend the analytics layer to the new domains.', 5, '2026-04-01T09:00:00.000Z', 'EOS Growth', NULL, NULL, false, NULL, NULL),
+  ('prj-07', 6, 'Girder Refresh', 'Refresh the ageing integration middleware.', 6, '2026-04-07T09:00:00.000Z', 'EOS Growth', NULL, NULL, false, NULL, NULL),
+  ('prj-08', 7, 'Harbour Onboarding', 'Automate onboarding for new internal teams.', 7, '2026-04-13T09:00:00.000Z', 'D&A', NULL, NULL, false, NULL, NULL);
 
 -- project_estimate_month (24)
 INSERT INTO project_estimate_month (project_id, seq, month_key) VALUES
@@ -249,44 +249,44 @@ INSERT INTO project_estimate_month (project_id, seq, month_key) VALUES
 
 -- project_wo (6)
 INSERT INTO project_wo (project_id, seq, quarter_key, sow_code) VALUES
-  ('prj-01', 0, 'Q3.26', 'WO06'),
-  ('prj-02', 0, 'Q3.26', 'WO06'),
-  ('prj-03', 0, 'Q3.26', 'WO06'),
-  ('prj-04', 0, 'Q3.26', 'WO06'),
-  ('prj-05', 0, 'Q3.26', 'WO06'),
-  ('prj-08', 0, 'Q3.26', 'WO05');
+  ('prj-01', 0, 'Q3.26', 'SOW-B2'),
+  ('prj-02', 0, 'Q3.26', 'SOW-B2'),
+  ('prj-03', 0, 'Q3.26', 'SOW-B2'),
+  ('prj-04', 0, 'Q3.26', 'SOW-B2'),
+  ('prj-05', 0, 'Q3.26', 'SOW-B2'),
+  ('prj-08', 0, 'Q3.26', 'SOW-A1');
 
 -- estimate_row (29)
 INSERT INTO estimate_row (id, seq, project_id, role_label, skill_profile_id, ord, rate_override) VALUES
-  ('row-01', 0, 'prj-01', 'Program Director', 'sk-02', 0, NULL),
-  ('row-02', 1, 'prj-01', 'Change Manager', 'sk-03', 1, NULL),
-  ('row-03', 2, 'prj-01', 'SME', 'sk-04', 2, NULL),
-  ('row-04', 3, 'prj-02', 'Delivery Lead', 'sk-01', 0, NULL),
-  ('row-05', 4, 'prj-02', 'Functional Analyst', 'sk-05', 1, NULL),
-  ('row-06', 5, 'prj-02', 'Data Visualization Experts', 'sk-07', 2, NULL),
-  ('row-07', 6, 'prj-02', 'Data Engineers', 'sk-06', 3, NULL),
-  ('row-08', 7, 'prj-03', 'Delivery Lead', 'sk-01', 0, NULL),
-  ('row-09', 8, 'prj-03', 'Web Developer', 'sk-08', 1, NULL),
-  ('row-10', 9, 'prj-04', 'Delivery Lead', 'sk-01', 0, NULL),
-  ('row-11', 10, 'prj-04', 'Functional Analyst', 'sk-05', 1, NULL),
-  ('row-12', 11, 'prj-04', 'Data Visualization Experts', 'sk-07', 2, NULL),
-  ('row-13', 12, 'prj-04', 'Data Engineers', 'sk-06', 3, NULL),
-  ('row-14', 13, 'prj-05', 'Delivery Lead', 'sk-01', 0, NULL),
-  ('row-15', 14, 'prj-05', 'Functional Consultants', 'sk-05', 1, NULL),
-  ('row-16', 15, 'prj-05', 'Data Visualization Experts', 'sk-07', 2, NULL),
-  ('row-17', 16, 'prj-05', 'Data Engineers', 'sk-06', 3, NULL),
-  ('row-18', 17, 'prj-06', 'Delivery Lead', 'sk-01', 0, NULL),
-  ('row-19', 18, 'prj-06', 'Functional Analyst', 'sk-05', 1, NULL),
-  ('row-20', 19, 'prj-06', 'Data Visualization Experts', 'sk-07', 2, NULL),
-  ('row-21', 20, 'prj-06', 'Data Engineers', 'sk-06', 3, NULL),
-  ('row-22', 21, 'prj-07', 'Delivery Lead', 'sk-01', 0, NULL),
-  ('row-23', 22, 'prj-07', 'Functional Analyst', 'sk-05', 1, NULL),
-  ('row-24', 23, 'prj-07', 'Data Visualization Experts', 'sk-07', 2, NULL),
-  ('row-25', 24, 'prj-07', 'Data Engineers', 'sk-06', 3, NULL),
-  ('row-26', 25, 'prj-08', 'Delivery Lead', 'sk-01', 0, NULL),
-  ('row-27', 26, 'prj-08', 'Functional Analyst', 'sk-05', 1, NULL),
-  ('row-28', 27, 'prj-08', 'Data Visualization Experts', 'sk-07', 2, NULL),
-  ('row-29', 28, 'prj-08', 'Data Engineers', 'sk-06', 3, NULL);
+  ('row-01', 0, 'prj-01', 'Senior Engineer', 'sk-02', 0, NULL),
+  ('row-02', 1, 'prj-01', 'Engineer', 'sk-03', 1, NULL),
+  ('row-03', 2, 'prj-01', 'Junior Engineer', 'sk-04', 2, NULL),
+  ('row-04', 3, 'prj-02', 'Solution Architect', 'sk-01', 0, NULL),
+  ('row-05', 4, 'prj-02', 'Release Coordinator', 'sk-05', 1, NULL),
+  ('row-06', 5, 'prj-02', 'Service Owner', 'sk-07', 2, NULL),
+  ('row-07', 6, 'prj-02', 'Security Engineer', 'sk-06', 3, NULL),
+  ('row-08', 7, 'prj-03', 'Solution Architect', 'sk-01', 0, NULL),
+  ('row-09', 8, 'prj-03', 'Integration Engineer', 'sk-08', 1, NULL),
+  ('row-10', 9, 'prj-04', 'Solution Architect', 'sk-01', 0, NULL),
+  ('row-11', 10, 'prj-04', 'Release Coordinator', 'sk-05', 1, NULL),
+  ('row-12', 11, 'prj-04', 'Service Owner', 'sk-07', 2, NULL),
+  ('row-13', 12, 'prj-04', 'Security Engineer', 'sk-06', 3, NULL),
+  ('row-14', 13, 'prj-05', 'Solution Architect', 'sk-01', 0, NULL),
+  ('row-15', 14, 'prj-05', 'Quality Lead', 'sk-05', 1, NULL),
+  ('row-16', 15, 'prj-05', 'Service Owner', 'sk-07', 2, NULL),
+  ('row-17', 16, 'prj-05', 'Security Engineer', 'sk-06', 3, NULL),
+  ('row-18', 17, 'prj-06', 'Solution Architect', 'sk-01', 0, NULL),
+  ('row-19', 18, 'prj-06', 'Release Coordinator', 'sk-05', 1, NULL),
+  ('row-20', 19, 'prj-06', 'Service Owner', 'sk-07', 2, NULL),
+  ('row-21', 20, 'prj-06', 'Security Engineer', 'sk-06', 3, NULL),
+  ('row-22', 21, 'prj-07', 'Solution Architect', 'sk-01', 0, NULL),
+  ('row-23', 22, 'prj-07', 'Release Coordinator', 'sk-05', 1, NULL),
+  ('row-24', 23, 'prj-07', 'Service Owner', 'sk-07', 2, NULL),
+  ('row-25', 24, 'prj-07', 'Security Engineer', 'sk-06', 3, NULL),
+  ('row-26', 25, 'prj-08', 'Solution Architect', 'sk-01', 0, NULL),
+  ('row-27', 26, 'prj-08', 'Release Coordinator', 'sk-05', 1, NULL),
+  ('row-28', 27, 'prj-08', 'Service Owner', 'sk-07', 2, NULL),
+  ('row-29', 28, 'prj-08', 'Security Engineer', 'sk-06', 3, NULL);
 
 -- estimate (63)
 INSERT INTO estimate (row_id, month_key, fte, seq) VALUES

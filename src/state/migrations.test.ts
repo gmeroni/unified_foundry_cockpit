@@ -79,11 +79,11 @@ describe('migrate', () => {
       if (i === 0) {
         legacy.priced = true;
         legacy.status = 'In Progress'; // => 'Priced'
-        legacy.sowCode = 'WO06';
+        legacy.sowCode = 'SOW-B2';
       } else if (i === 1) {
         legacy.priced = true;
         legacy.status = 'Removed'; // => 'Descoped'
-        legacy.sowCode = 'WO06';
+        legacy.sowCode = 'SOW-B2';
       } else {
         legacy.priced = false;
         legacy.status = 'Planned'; // => 'New'
@@ -107,7 +107,7 @@ describe('migrate', () => {
     const projects = result.data!.projects;
     // 'Priced' + sowCode => contracted for every quarter of the horizon (Q3-only => Q3.26).
     expect(projects[0].descoped).toBe(false);
-    expect(projects[0].woByQuarter).toEqual({ 'Q3.26': 'WO06' });
+    expect(projects[0].woByQuarter).toEqual({ 'Q3.26': 'SOW-B2' });
     // 'Removed'/'Descoped' => descoped, never contracted.
     expect(projects[1].descoped).toBe(true);
     expect(projects[1].woByQuarter).toEqual({});
@@ -238,9 +238,9 @@ function maximalCurrent(): Record<string, unknown> {
   projects[0].description = 'a description that must survive the chain';
   projects[1].descoped = true;
   projects[1].clientEstimate = 40_000;
-  projects[1].creditWo = 'WO06';
+  projects[1].creditWo = 'SOW-B2';
   projects[2].createdAt = '2026-09-15T08:30:00.000Z'; // post rate-cutoff
-  projects[2].woByQuarter = { 'Q3.26': 'WO05', 'Q4.26': 'WO06' };
+  projects[2].woByQuarter = { 'Q3.26': 'SOW-A1', 'Q4.26': 'SOW-B2' };
   projects[2].estimateMonths = ['2026-07', '2026-08', '2026-09', '2026-10'];
   (raw.estimateMonths as string[]).push('2026-10');
   (raw.sows as Array<Record<string, unknown>>)[0].overrideValue = 512_000;

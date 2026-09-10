@@ -4,19 +4,19 @@
 // had to import from the SEED DATASET to offer role options — a view reaching
 // into fixture data for a domain rule.
 //
-// Several sheet labels collapse onto one skill (e.g. 'Functional Analyst' and
-// 'Functional Consultants' both resolve to 'Functional').
+// Several sheet labels collapse onto one skill (e.g. 'Release Coordinator' and
+// 'Quality Lead' both resolve to 'Data Engineer').
 
 export const ROLE_SKILL: Record<string, string> = {
-  'Program Director': 'Program Director',
-  'Change Manager': 'Change Manager',
-  SME: 'SME',
-  'Delivery Lead': 'Delivery Lead',
-  'Functional Analyst': 'Functional',
-  'Functional Consultants': 'Functional',
-  'Data Visualization Experts': 'Data Viz',
-  'Data Engineers': 'Data Eng',
-  'Web Developer': 'Web App',
+  'Senior Engineer': 'Senior Engineer',
+  Engineer: 'Engineer',
+  'Junior Engineer': 'Junior Engineer',
+  'Solution Architect': 'Solution Architect',
+  'Release Coordinator': 'Data Engineer',
+  'Quality Lead': 'Data Engineer',
+  'Service Owner': 'Test Engineer',
+  'Security Engineer': 'Platform Engineer',
+  'Integration Engineer': 'Squad Coordinator',
 };
 
 /** The role labels offered in the estimate grid, in mapping order. */
