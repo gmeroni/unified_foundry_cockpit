@@ -57,7 +57,7 @@ async function admin(
 export async function GET(request: NextRequest): Promise<Response> {
   const actor = await admin(request, 'GET /api/admin/users');
   if (!actor.ok) return actor.response;
-  return handleAdminList(await adminStore());
+  return handleAdminList(adminStore);
 }
 
 export async function PATCH(request: NextRequest): Promise<Response> {
@@ -66,11 +66,18 @@ export async function PATCH(request: NextRequest): Promise<Response> {
   // `text()` and not `json()`, so a malformed body is db/adminWire.ts's 400
   // rather than an exception this handler would have to turn into one. Same
   // shape db/api.ts uses for the snapshot.
-  return handleAdminPatch(await adminStore(), actor.sub, await request.text());
+  //
+  // `adminStore` IS PASSED, NOT AWAITED, and that is not a style choice. An
+  // `await adminStore()` in this argument list is evaluated BEFORE the body is
+  // parsed, so every malformed request opened a database connection on its way
+  // to a 400 -- while `handleAdminPatch`'s own docblock claimed the opposite.
+  // The provider lets the handler decide, which is what db/api.ts does with
+  // `stateStore` two files over.
+  return handleAdminPatch(adminStore, actor.sub, await request.text());
 }
 
 export async function DELETE(request: NextRequest): Promise<Response> {
   const actor = await admin(request, 'DELETE /api/admin/users');
   if (!actor.ok) return actor.response;
-  return handleAdminDelete(await adminStore(), await request.text());
+  return handleAdminDelete(adminStore, await request.text());
 }

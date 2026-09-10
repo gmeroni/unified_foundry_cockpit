@@ -97,9 +97,26 @@ function respondToChange(change: AdminChange): Response {
   }
 }
 
+/**
+ * The store, as a PROVIDER rather than a store.
+ *
+ * THE SAME SHAPE db/api.ts's `handleStateRequest` TAKES, and for the sharper
+ * of its two reasons: opening the database is work, and a request that is
+ * going to be refused by the parser must not cause it. A handler handed an
+ * already-open store cannot decline to open it -- the caller did that when it
+ * wrote `await adminStore()` in the argument list.
+ *
+ * That is not hypothetical. `handleAdminPatch`'s docblock said "the body is
+ * parsed before the store is touched" while `app/api/admin/users/route.ts`
+ * evaluated `await adminStore()` first, so every malformed body opened a
+ * database connection on its way to a 400. A comment asserting a property the
+ * code did not have; app/api/admin/users/route.test.ts is what found it.
+ */
+export type AdminStoreProvider = () => Promise<PgDatabase>;
+
 /** `GET /api/admin/users`. Every row, oldest first. */
-export async function handleAdminList(db: PgDatabase): Promise<Response> {
-  return json(200, { users: await listAppUsers(db) });
+export async function handleAdminList(openStore: AdminStoreProvider): Promise<Response> {
+  return json(200, { users: await listAppUsers(await openStore()) });
 }
 
 /**
@@ -111,7 +128,7 @@ export async function handleAdminList(db: PgDatabase): Promise<Response> {
  * rather than a driver's.
  */
 export async function handleAdminPatch(
-  db: PgDatabase,
+  openStore: AdminStoreProvider,
   actorSub: string,
   body: string,
 ): Promise<Response> {
@@ -119,6 +136,9 @@ export async function handleAdminPatch(
   if (!parsed.ok) return json(400, { error: parsed.error });
   const { sub, edit } = parsed.request;
 
+  // AFTER the parse, which is the whole point of the provider. See
+  // `AdminStoreProvider`.
+  const db = await openStore();
   const change =
     edit.kind === 'role'
       ? await setAppUserRole(db, sub, edit.role, actorSub)
@@ -148,7 +168,7 @@ export async function handleAdminPatch(
  * the write. `server/auth/admin-api.test.ts` drives both.
  */
 export async function handleAdminDelete(
-  db: PgDatabase,
+  openStore: AdminStoreProvider,
   body: string,
   options: DeleteOptions = {},
 ): Promise<Response> {
@@ -156,6 +176,9 @@ export async function handleAdminDelete(
   if (!parsed.ok) return json(400, { error: parsed.error });
   const sub = parsed.sub;
 
+  // AFTER the parse, and before the irreversible Auth0 call. See
+  // `AdminStoreProvider`.
+  const db = await openStore();
   const target = await readAppUser(db, sub);
   if (target === null) return json(404, { error: NO_SUCH_USER_ERROR });
   // The pre-flight. See the docblock: this is about not making an irreversible

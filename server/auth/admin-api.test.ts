@@ -51,6 +51,16 @@ const NO_MANAGEMENT = { env: { AUTH0_DOMAIN: 'tenant.example.test' } as Manageme
 
 let db: PgDatabase;
 
+/**
+ * The store as a PROVIDER, which is what the handlers take now.
+ *
+ * They stopped taking an open store because a handler handed one cannot
+ * decline to open it, and `handleAdminPatch` was documented as parsing the
+ * body first while its caller opened the database first.
+ * app/api/admin/users/route.test.ts is what caught that.
+ */
+const store = (): Promise<PgDatabase> => Promise.resolve(db);
+
 beforeAll(async () => {
   db = await openMemoryDb();
 });
@@ -76,7 +86,7 @@ async function body(response: Response): Promise<Record<string, unknown>> {
 describe('GET', () => {
   it('lists every user with the panel s three columns', async () => {
     await ensureAppUser(db, 'auth0|new', 'new@example.test');
-    const response = await handleAdminList(db);
+    const response = await handleAdminList(store);
     expect(response.status).toBe(200);
     const users = (await body(response))['users'] as Array<Record<string, unknown>>;
     expect(users).toHaveLength(2);
@@ -89,14 +99,14 @@ describe('GET', () => {
   });
 
   it('is never cached', async () => {
-    expect((await handleAdminList(db)).headers.get('cache-control')).toBe('no-store');
+    expect((await handleAdminList(store)).headers.get('cache-control')).toBe('no-store');
   });
 });
 
 describe('PATCH', () => {
   it('promotes a pending user and records who did it', async () => {
     await ensureAppUser(db, 'auth0|new', null);
-    const response = await handleAdminPatch(db, BOSS, '{"sub":"auth0|new","role":"viewer"}');
+    const response = await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","role":"viewer"}');
     expect(response.status).toBe(200);
     expect((await readAppUser(db, 'auth0|new'))?.role).toBe('viewer');
     expect((await readAppUser(db, 'auth0|new'))?.updatedBy).toBe(BOSS);
@@ -105,7 +115,7 @@ describe('PATCH', () => {
   it('revokes, and the row survives with its role intact', async () => {
     await ensureAppUser(db, 'auth0|e', null);
     await setAppUserRole(db, 'auth0|e', 'editor', BOSS);
-    const response = await handleAdminPatch(db, BOSS, '{"sub":"auth0|e","revoked":true}');
+    const response = await handleAdminPatch(store, BOSS, '{"sub":"auth0|e","revoked":true}');
     expect(response.status).toBe(200);
     const after = await readAppUser(db, 'auth0|e');
     expect(after?.revokedAt).not.toBeNull();
@@ -113,7 +123,7 @@ describe('PATCH', () => {
   });
 
   it('answers 404 for a sub with no row, and creates nothing', async () => {
-    const response = await handleAdminPatch(db, BOSS, '{"sub":"auth0|ghost","role":"admin"}');
+    const response = await handleAdminPatch(store, BOSS, '{"sub":"auth0|ghost","role":"admin"}');
     expect(response.status).toBe(404);
     expect((await body(response))['error']).toBe(NO_SUCH_USER_ERROR);
     expect(await listAppUsers(db)).toHaveLength(1);
@@ -140,7 +150,7 @@ describe('PATCH', () => {
     it(`answers 400 for ${name}, and writes nothing`, async () => {
       await ensureAppUser(db, 'auth0|new', null);
       const before = await readAppUser(db, 'auth0|new');
-      const response = await handleAdminPatch(db, BOSS, payload);
+      const response = await handleAdminPatch(store, BOSS, payload);
       expect(response.status).toBe(400);
       expect((await body(response))['error']).toBe(INVALID_EDIT);
       expect(await readAppUser(db, 'auth0|new')).toEqual(before);
@@ -153,7 +163,7 @@ describe('PATCH', () => {
     // no order to get wrong.
     await spareAdmin();
     const response = await handleAdminPatch(
-      db,
+      store,
       BOSS,
       `{"sub":"${SPARE}","role":"viewer","revoked":true}`,
     );
@@ -165,7 +175,7 @@ describe('PATCH', () => {
     // A rejected body must not become a reflected-input surface. The contract
     // fits in the sentence, so there is nothing to quote.
     const response = await handleAdminPatch(
-      db,
+      store,
       BOSS,
       '{"sub":"auth0|new","role":"<script>alert(1)</script>"}',
     );
@@ -177,14 +187,14 @@ describe('the last-admin guard, through the API', () => {
   it('answers 409 -- not 403 -- when the only admin demotes themselves', async () => {
     // 403 would mean "you may not do this". The caller may; the state of the
     // world refuses. Same distinction db/api.ts draws for a stale If-Match.
-    const response = await handleAdminPatch(db, BOSS, `{"sub":"${BOSS}","role":"viewer"}`);
+    const response = await handleAdminPatch(store, BOSS, `{"sub":"${BOSS}","role":"viewer"}`);
     expect(response.status).toBe(409);
     expect((await body(response))['error']).toBe(LAST_ADMIN_ERROR);
     expect((await readAppUser(db, BOSS))?.role).toBe('admin');
   });
 
   it('answers 409 when the only admin revokes themselves', async () => {
-    const response = await handleAdminPatch(db, BOSS, `{"sub":"${BOSS}","revoked":true}`);
+    const response = await handleAdminPatch(store, BOSS, `{"sub":"${BOSS}","revoked":true}`);
     expect(response.status).toBe(409);
     expect((await readAppUser(db, BOSS))?.revokedAt).toBeNull();
   });
@@ -198,7 +208,7 @@ describe('the last-admin guard, through the API', () => {
       seen.push(`${init.method ?? 'GET'} ${url}`);
       return WORKING_TENANT(url, init);
     };
-    const response = await handleAdminDelete(db, `{"sub":"${BOSS}"}`, {
+    const response = await handleAdminDelete(store, `{"sub":"${BOSS}"}`, {
       env: M2M,
       fetcher: watching,
     });
@@ -209,7 +219,7 @@ describe('the last-admin guard, through the API', () => {
 
   it('permits a handover once a second admin exists', async () => {
     await spareAdmin();
-    const response = await handleAdminPatch(db, BOSS, `{"sub":"${BOSS}","role":"viewer"}`);
+    const response = await handleAdminPatch(store, BOSS, `{"sub":"${BOSS}","role":"viewer"}`);
     expect(response.status).toBe(200);
   });
 });
@@ -222,7 +232,7 @@ describe('DELETE', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await ensureAppUser(db, 'auth0|doomed', null);
-      const response = await handleAdminDelete(db, '{"sub":"auth0|doomed"}', NO_MANAGEMENT);
+      const response = await handleAdminDelete(store, '{"sub":"auth0|doomed"}', NO_MANAGEMENT);
       expect(response.status).toBe(503);
       expect((await body(response))['error']).toBe(DELETE_UNAVAILABLE_ERROR);
       expect(await readAppUser(db, 'auth0|doomed')).not.toBeNull();
@@ -238,7 +248,7 @@ describe('DELETE', () => {
     try {
       await ensureAppUser(db, 'auth0|doomed', null);
       const text = await (
-        await handleAdminDelete(db, '{"sub":"auth0|doomed"}', NO_MANAGEMENT)
+        await handleAdminDelete(store, '{"sub":"auth0|doomed"}', NO_MANAGEMENT)
       ).text();
       expect(text).toContain('Revoke');
       expect(text).toContain('Nothing was deleted');
@@ -252,7 +262,7 @@ describe('DELETE', () => {
 
   it('removes the row once Auth0 has accepted the delete', async () => {
     await ensureAppUser(db, 'auth0|gone', null);
-    const response = await handleAdminDelete(db, '{"sub":"auth0|gone"}', {
+    const response = await handleAdminDelete(store, '{"sub":"auth0|gone"}', {
       env: M2M,
       fetcher: WORKING_TENANT,
     });
@@ -271,7 +281,7 @@ describe('DELETE', () => {
       return WORKING_TENANT(url, init);
     };
     await ensureAppUser(db, 'auth0|gone', null);
-    await handleAdminDelete(db, '{"sub":"auth0|gone"}', { env: M2M, fetcher: watching });
+    await handleAdminDelete(store, '{"sub":"auth0|gone"}', { env: M2M, fetcher: watching });
     expect(rowAtCallTime, 'the row must still exist when Auth0 is called').not.toBeNull();
     expect(rowAtCallTime).not.toBe('not-called');
   });
@@ -282,7 +292,7 @@ describe('DELETE', () => {
       seen.push(url);
       return WORKING_TENANT(url, init);
     };
-    const response = await handleAdminDelete(db, '{"sub":"auth0|ghost"}', {
+    const response = await handleAdminDelete(store, '{"sub":"auth0|ghost"}', {
       env: M2M,
       fetcher: watching,
     });
@@ -292,7 +302,7 @@ describe('DELETE', () => {
 
   it('answers 400 for a malformed target, and calls nothing', async () => {
     for (const payload of ['', '{}', '[]', '{"sub":""}', '{"sub":"a","role":"admin"}']) {
-      const response = await handleAdminDelete(db, payload, NO_MANAGEMENT);
+      const response = await handleAdminDelete(store, payload, NO_MANAGEMENT);
       expect(response.status, payload).toBe(400);
       expect((await body(response))['error']).toBe(INVALID_TARGET);
     }

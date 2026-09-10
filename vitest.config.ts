@@ -81,10 +81,22 @@ export default defineConfig({
           // holds the redaction decision and the seed re-check, and a file about
           // redaction that silently never ran would be the worst possible
           // outcome. Count the `node` project's files if this is ever in doubt.
+          //
+          // `app/**/*.test.ts` IS HERE FOR A HOLE, NOT FOR A FILE. There is no
+          // such file today: the jsdom project below takes `app/**/*.test.tsx`,
+          // and every test under app/ so far has been a component. A ROUTE
+          // HANDLER test is not — `app/api/state/route.test.ts` is plain `.ts`
+          // — and it would have matched NOTHING: not this project (which
+          // stopped at server/), not that one (which wants `.tsx`). It would
+          // have been collected by no runner, reported by none, and looked
+          // exactly like a passing test file in the tree. This repository has
+          // already lost a whole file that way once. Declared empty is the
+          // cheap half of that lesson.
           include: [
             'src/**/*.test.ts',
             'db/**/*.test.ts',
             'server/**/*.test.ts',
+            'app/**/*.test.ts',
             'scripts/**/*.test.mjs',
           ],
           // Vitest's 5s default is sized for pure functions, and most of this
