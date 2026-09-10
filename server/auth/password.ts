@@ -201,6 +201,45 @@ export function encodeScryptHash(hash: ScryptHash): string {
 }
 
 /**
+ * One `KEY=value` line, safe to paste into a `.env` file.
+ *
+ * WHY THIS EXISTS, and it is a real defect rather than a nicety. The format
+ * above puts a `$` between every field, and `@next/env` -- which is what loads
+ * `.env.local` for `next dev` and `next start` -- runs dotenv VARIABLE EXPANSION
+ * over the values it reads. So `scrypt$32768$8$1$salt$key` is read as five
+ * variable references and expands to almost nothing: measured, 104 characters
+ * and 6 segments arrive as 32 and 1. `parseScryptHash` then returns null,
+ * `readAuthConfig` reports a problem, and the gate fails CLOSED -- refusing every
+ * request AND every login, which looks exactly like having configured no
+ * password at all.
+ *
+ * It is how `vercel env pull` writes the file that makes this the DEFAULT
+ * outcome rather than an unlucky one: it double-quotes every value, and a
+ * double-quoted value is expanded.
+ *
+ * `\$` IS THE ONLY FORM THAT SURVIVES, and the three plausible alternatives all
+ * fail, so they are named here rather than left to be re-discovered:
+ *
+ *   AUTH_PASSWORD_HASH=scrypt$32768$…      expanded -- unquoted is not protected
+ *   AUTH_PASSWORD_HASH="scrypt$32768$…"    expanded -- what `vercel env pull` writes
+ *   AUTH_PASSWORD_HASH='scrypt$32768$…'    expanded -- single quotes do NOT help
+ *                                          here, whatever dotenv's own docs say;
+ *                                          @next/env expands them too. Measured.
+ *   AUTH_PASSWORD_HASH="scrypt\$32768\$…"  INTACT
+ *
+ * The backslashes are consumed by the expander, so what the app finally reads is
+ * byte-for-byte `encodeScryptHash`'s output. `password.test.ts` proves that round
+ * trip against @next/env itself rather than against this comment.
+ *
+ * NOT a general dotenv escaper. It escapes `$` only, because that is the one
+ * character this format contains that dotenv treats specially: base64url is
+ * `[A-Za-z0-9_-]`, and the scheme and the three parameters are alphanumeric.
+ */
+export function envFileLine(name: string, value: string): string {
+  return `${name}="${value.replaceAll('$', '\\$')}"`;
+}
+
+/**
  * scrypt, promised.
  *
  * Async and not `scryptSync`: 150 ms of a blocked event loop is 150 ms in which

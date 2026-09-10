@@ -12,11 +12,17 @@
 // carries that argument: a hash built here would only prove the verifier agrees
 // with itself.
 
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { FIXTURE_HASH, FIXTURE_PASSWORD } from './fixture.ts';
 import {
   deriveKey,
   encodeScryptHash,
+  envFileLine,
   KEY_BYTES,
   MIN_PASSWORD_LENGTH,
   parseScryptHash,
@@ -254,6 +260,94 @@ describe('parseScryptHash refuses a hash it cannot trust', () => {
     // And with a plausible-looking but illegal character in the middle of a real
     // field, which is what a copy through a rich-text editor produces.
     expect(parseScryptHash(FIXTURE_HASH.replace('$G1s3', '$G1+3'))).toBeNull();
+  });
+});
+
+/**
+ * The `.env.local` round trip, against the real loader.
+ *
+ * NOT a string-shape test, and the distinction is the whole point. The failure
+ * this covers was invisible to every other test in this file: the hash was
+ * minted correctly, pasted correctly, and DESTROYED BY THE LOADER on the way in.
+ * `@next/env` runs dotenv variable expansion, and `scrypt$N$r$p$salt$key` is
+ * five variable references -- so the 104-character fixture arrived as 32
+ * characters, `parseScryptHash` returned null, `readAuthConfig` reported no
+ * password, and the gate failed CLOSED: every request and every login refused,
+ * with the same symptom as a deployment nobody had configured.
+ *
+ * The assertion is therefore over what @next/env ACTUALLY does to the line
+ * `envFileLine` prints -- in a scratch directory, in a CHILD PROCESS, because
+ * `loadEnvConfig` memoises within a process and mutates `process.env`. An
+ * earlier attempt at this measured its own cache and drew the wrong conclusion
+ * twice, which is why the child process is not optional.
+ */
+describe('envFileLine survives @next/env, which is what reads .env.local', () => {
+  /**
+   * `loadEnvConfig` in a scratch cwd, in its own process. Returns what the app
+   * would read.
+   *
+   * The probe is written to a FILE rather than passed with `node -e`: the script
+   * has to name @next/env by absolute path, that path contains backslashes on
+   * Windows, and Windows argument quoting mangles them on the way through
+   * CreateProcess. A file has no quoting layer.
+   */
+  function loadThrough(envLocal: string): string {
+    const dir = mkdtempSync(join(tmpdir(), 'authenv-'));
+    try {
+      writeFileSync(join(dir, '.env.local'), `${envLocal}\n`);
+      const nextEnv = createRequire(import.meta.url).resolve('@next/env');
+      writeFileSync(
+        join(dir, 'probe.cjs'),
+        [
+          `const { loadEnvConfig } = require(${JSON.stringify(nextEnv)});`,
+          `loadEnvConfig(process.cwd(), true, { info() {}, error() {} });`,
+          `process.stdout.write(process.env.AUTH_PASSWORD_HASH ?? '');`,
+        ].join('\n'),
+      );
+      const env = { ...process.env };
+      delete env.AUTH_PASSWORD_HASH;
+      // NODE_ENV=development, EXPLICITLY, and this is not boilerplate: vitest
+      // runs with NODE_ENV=test, the child would inherit it, and @next/env skips
+      // `.env.local` entirely in test mode. Inheriting it made this test read an
+      // empty string and fail while the behaviour it covers was working -- which
+      // is also the reason `NODE_ENV=test` "fixes" the gate by hand and is a
+      // diagnostic rather than a remedy. `next dev` and `next start` are
+      // development and production, so those are the modes that matter.
+      env.NODE_ENV = 'development';
+      return execFileSync(process.execPath, ['probe.cjs'], { cwd: dir, encoding: 'utf8', env });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('reproduces the hash byte for byte, and parseScryptHash then accepts it', () => {
+    const loaded = loadThrough(envFileLine('AUTH_PASSWORD_HASH', FIXTURE_HASH));
+    expect(loaded).toBe(FIXTURE_HASH);
+    expect(parseScryptHash(loaded)).not.toBeNull();
+  });
+
+  it('is not merely quoting: every unescaped form is destroyed', () => {
+    // Each of these is something a reasonable person writes, and each fails the
+    // gate closed. Asserted rather than described, so a future @next/env that
+    // stops expanding turns this red instead of leaving the comment wrong.
+    for (const line of [
+      `AUTH_PASSWORD_HASH=${FIXTURE_HASH}`, // unquoted
+      `AUTH_PASSWORD_HASH="${FIXTURE_HASH}"`, // what `vercel env pull` writes
+      `AUTH_PASSWORD_HASH='${FIXTURE_HASH}'`, // single quotes do NOT protect it
+    ]) {
+      const label = line.slice(0, 27);
+      const loaded = loadThrough(line);
+      expect(loaded, label).not.toBe(FIXTURE_HASH);
+      expect(parseScryptHash(loaded), label).toBeNull();
+    }
+  });
+
+  it('escapes `$` and nothing else, so the base64url payload is untouched', () => {
+    // base64url is [A-Za-z0-9_-]; none of it is special to dotenv. If this ever
+    // escaped more, the pasted line would stop matching what Vercel holds.
+    const line = envFileLine('AUTH_PASSWORD_HASH', FIXTURE_HASH);
+    expect(line).toBe(`AUTH_PASSWORD_HASH="${FIXTURE_HASH.replaceAll('$', '\\$')}"`);
+    expect(line.replaceAll('\\$', '$')).toBe(`AUTH_PASSWORD_HASH="${FIXTURE_HASH}"`);
   });
 });
 

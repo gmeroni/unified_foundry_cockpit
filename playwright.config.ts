@@ -43,7 +43,7 @@
 // accessible names and text, which is what the specs assert on anyway.
 
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_AUTH_SECRET, E2E_PASSWORD_HASH, STORAGE_STATE } from './e2e/auth';
+import { E2E_AUTH_SECRET, passwordHashForServer, STORAGE_STATE } from './e2e/auth';
 
 // Deliberately NOT package.json's `config.devPort`. That port is shared by
 // start-cockpit.cmd and scripts/dev.mjs so the launcher and the server cannot
@@ -69,7 +69,14 @@ const DISPOSABLE_STORE = { DATABASE_URL: '', COCKPIT_PGDATA: '' };
  */
 const DISPOSABLE_AUTH = {
   AUTH_SECRET: E2E_AUTH_SECRET,
-  AUTH_PASSWORD_HASH: E2E_PASSWORD_HASH,
+  // Not E2E_PASSWORD_HASH directly. `next dev` loads `.env.local`, and a
+  // `.env.local` that defines AUTH_PASSWORD_HASH both mangles the value (dotenv
+  // expands the `$`s out of a scrypt hash) and OVERRIDES what is passed here --
+  // so this suite would either get a malformed hash or the developer's own one,
+  // and `auth.setup.ts` can sign in with neither. e2e/auth.ts carries the four
+  // measured cases and why no single static form serves both CI and a
+  // developer's machine. AUTH_SECRET needs no such care: it carries no `$`.
+  AUTH_PASSWORD_HASH: passwordHashForServer('development'),
 };
 
 export default defineConfig({

@@ -11,6 +11,16 @@
 // to STDERR. So `npm run auth:hash > hash.txt` captures exactly the hash and
 // nothing else, and a terminal shows you both.
 //
+// TWO FORMS, AND THEY ARE NOT INTERCHANGEABLE. Vercel stores a value verbatim,
+// so the bare stdout line is what goes there. `.env.local` is read by @next/env,
+// which runs dotenv variable expansion, and a `scrypt$N$r$p$salt$key` string is
+// five variable references -- unescaped it silently expands to nothing and the
+// gate fails CLOSED. So the instructions on stderr also print ready-made
+// `.env.local` lines with the `$` escaped, from `envFileLine` in
+// server/auth/password.ts, which carries the measured cases. The bare value on
+// stdout is deliberately NOT escaped: escaping it would break the Vercel paste
+// and the `> hash.txt` contract above.
+//
 // WHAT IT NEVER DOES, which is the whole reason this is a script rather than an
 // instruction:
 //   * echo the password. Interactively the TTY is put in raw mode with echo off,
@@ -41,6 +51,7 @@ import { randomBytes, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import {
   encodeScryptHash,
+  envFileLine,
   KEY_BYTES,
   MIN_PASSWORD_LENGTH,
   SALT_BYTES,
@@ -185,6 +196,8 @@ async function main() {
 
   const hash = encodeScryptHash({ ...SCRYPT_PARAMS, salt, key });
 
+  const secret = randomBytes(48).toString('base64url');
+
   say();
   say('  AUTH_PASSWORD_HASH  (this line is on stdout; safe to share with whoever deploys)');
   say();
@@ -192,11 +205,27 @@ async function main() {
   say();
   say('  AUTH_SECRET  (a fresh one, generated here — signs the session cookie)');
   say();
-  say(`  ${randomBytes(48).toString('base64url')}`);
+  say(`  ${secret}`);
   say();
   say('  Both are needed, in both places:');
-  say('    * Vercel  -> Project Settings -> Environment Variables (encrypted)');
-  say('    * locally -> .env.local, which .gitignore already excludes');
+  say('    * Vercel  -> Project Settings -> Environment Variables (encrypted).');
+  say('                 Paste the hash EXACTLY as printed above — Vercel stores a');
+  say('                 value verbatim, so nothing needs escaping there.');
+  say('    * locally -> .env.local, which .gitignore already excludes. Use THESE');
+  say('                 lines, not the bare value above:');
+  say();
+  say(`      ${envFileLine('AUTH_PASSWORD_HASH', hash)}`);
+  say(`      ${envFileLine('AUTH_SECRET', secret)}`);
+  say();
+  // The two forms differ for a reason the reader will otherwise "fix". Vercel
+  // stores a value; .env.local is READ BY A PARSER THAT EXPANDS IT, and a scrypt
+  // hash is all `$`. server/auth/password.ts's envFileLine carries the four
+  // measured cases; this is the one-line version of it.
+  say('      The backslashes are not decoration. @next/env expands `$…` in every');
+  say('      .env value, which silently destroys a scrypt hash — and the gate then');
+  say('      fails CLOSED, refusing every request and every login. `vercel env pull`');
+  say('      writes double-quoted values, so a pulled .env.local has this bug by');
+  say('      default; re-paste the line above over what it wrote.');
   say();
   say(`  AUTH_SECRET must be at least ${MIN_SECRET_LENGTH} characters or the app refuses`);
   say('  every request. Changing AUTH_PASSWORD_HASH signs everyone out immediately.');

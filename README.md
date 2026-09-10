@@ -184,6 +184,30 @@ Put both values in **`.env.local`** for local dev and in **Vercel → Project
 Settings → Environment Variables** (encrypted) for the deployment.
 `.env.example` lists every name this app reads, with no values.
 
+**In `.env.local` the `$` must be escaped, and this one bites by default.** A
+scrypt hash is `scrypt$N$r$p$salt$key`, and `@next/env` runs dotenv **variable
+expansion** over every value it loads — so each `$…` group is read as a variable
+reference and expands to nothing. Measured: 104 characters and six segments
+arrive as 32 and one, `parseScryptHash` refuses it, and the gate fails closed
+exactly as described below — every request _and_ every login, indistinguishable
+from having configured no password at all. Write it escaped:
+
+```bash
+AUTH_PASSWORD_HASH="scrypt\$32768\$8\$1\$…"
+```
+
+`npm run auth:hash` prints that line ready to paste, alongside the bare value
+for Vercel. **Single quotes do not help** — `@next/env` expands those too,
+whatever dotenv's own documentation says about them — and neither does leaving it
+unquoted. Only `\$` survives.
+
+This matters most after **`vercel env pull`**, which writes every value
+double-quoted and therefore produces a broken `AUTH_PASSWORD_HASH` every time:
+re-paste the escaped line over what it wrote. `playwright.config.ts` defends
+itself separately, because a `.env.local` that defines the key overrides the
+credential the suite passes its own server — see `passwordHashForDevServer`
+there for the four measured cases.
+
 **It fails closed.** Without `AUTH_SECRET` (or with one under 32 characters), or
 without a well-formed `AUTH_PASSWORD_HASH`, the app refuses **every** request
 _and_ every login. There is no bypass and no development mode that skips it —

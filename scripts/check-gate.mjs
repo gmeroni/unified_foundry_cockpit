@@ -35,7 +35,7 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { E2E_AUTH_SECRET, E2E_PASSWORD, E2E_PASSWORD_HASH } from '../e2e/auth.ts';
+import { E2E_AUTH_SECRET, E2E_PASSWORD, passwordHashForServer } from '../e2e/auth.ts';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -214,7 +214,14 @@ const server = spawn(process.execPath, [NEXT_BIN, 'start', '-H', '127.0.0.1', '-
     DATABASE_URL: '',
     COCKPIT_PGDATA: '',
     AUTH_SECRET: E2E_AUTH_SECRET,
-    AUTH_PASSWORD_HASH: E2E_PASSWORD_HASH,
+    // Escaped when it has to be. `next start` loads `.env.local` the same way
+    // `next dev` does, so a `.env.local` that defines AUTH_PASSWORD_HASH both
+    // expands the `$`s out of a scrypt hash AND overrides what is set here --
+    // which made this check report "1 of 5 failed" on a developer's machine
+    // while the gate it was checking was fine. 'production', because that is
+    // what `next start` runs as and the file list @next/env loads depends on it.
+    // e2e/auth.ts has the four measured cases.
+    AUTH_PASSWORD_HASH: passwordHashForServer('production'),
   },
 });
 

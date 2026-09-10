@@ -23,7 +23,7 @@
 // -- but because `auth:hash` refuses to mint a shorter one, so a test credential
 // under the floor could not have been produced by the documented path.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 // `.ts` EXPLICITLY, unlike the extensionless imports the rest of e2e/ uses.
 // Playwright's loader and `tsc` both resolve either; bare `node` resolves only
 // this one, and `scripts/check-gate.mjs` imports this module under bare node to
@@ -44,6 +44,61 @@ export const E2E_PASSWORD_HASH =
  * against a server that is still up does not invalidate the stored state.
  */
 export const E2E_AUTH_SECRET = 'e2e-only-cookie-signing-secret-for-a-disposable-127.0.0.1-server';
+
+/**
+ * `E2E_PASSWORD_HASH` in whichever form survives `@next/env` into a spawned
+ * Next server. Both `playwright.config.ts` (`next dev`) and
+ * `scripts/check-gate.mjs` (`next start`) hand a server its credentials this
+ * way, and both were silently defeated by the same thing.
+ *
+ * THE PROBLEM. A scrypt hash is `scrypt$N$r$p$salt$key`, and @next/env runs
+ * dotenv VARIABLE EXPANSION over what it loads, so every `$…` group reads as a
+ * variable reference and expands to nothing. Measured on the hash above: 104
+ * characters and 6 segments arrive as 32 and 1, `parseScryptHash` refuses it,
+ * and `server/auth/gate.ts` fails CLOSED -- so the server rejects every request
+ * AND every login, and the whole suite dies at `setup` with a message about a
+ * malformed hash rather than about anything a spec did.
+ *
+ * THE RULE IS NARROWER THAN IT LOOKS, and getting it backwards breaks the OTHER
+ * environment, so all four measured cases are written out:
+ *
+ *   a loaded env file defines the key?   value we pass   what the server reads
+ *   ---------------------------------   -------------   ---------------------
+ *   no                                  raw             the raw hash   (works)
+ *   no                                  escaped         literal `\$`   (refused)
+ *   yes                                 raw             the FILE's value,
+ *                                                       expanded away (refused)
+ *   yes                                 escaped         the raw hash   (works)
+ *
+ * So neither form is right unconditionally: CI has no `.env.local` and needs the
+ * raw one; a developer's machine has one and needs the escaped one. Escaping
+ * always would turn a green CI red.
+ *
+ * AND NOTE THE THIRD ROW: this is not merely a bug about a badly quoted
+ * `.env.local`. A CORRECTLY escaped one still defines the key, still wins over
+ * the env we pass, and would hand the suite the developer's own credential --
+ * which `auth.setup.ts` cannot sign in with, because it types E2E_PASSWORD.
+ * Escaping is what makes the value we pass win.
+ *
+ * `mode` picks the file list, because @next/env's is mode-dependent and a file
+ * it does not load cannot expand anything. `next dev` is development;
+ * `next start` is production. `.env.local` is skipped entirely under `test`,
+ * which is why running either tool with NODE_ENV=test appears to "fix" this and
+ * is a diagnostic rather than a remedy.
+ */
+export function passwordHashForServer(mode: 'development' | 'production'): string {
+  const files = [`.env.${mode}.local`, '.env.local', `.env.${mode}`, '.env'];
+  const defined = files.some(
+    (file) =>
+      existsSync(file) &&
+      /^[ \t]*(?:export[ \t]+)?AUTH_PASSWORD_HASH[ \t]*=/m.test(readFileSync(file, 'utf8')),
+  );
+  // `\$` is what the expander consumes. It is NOT a shell quote, and it must not
+  // be "simplified" to single quotes: @next/env expands single-quoted values
+  // too. server/auth/password.ts's `envFileLine` has the same escape and a test
+  // that proves the round trip against @next/env itself.
+  return defined ? E2E_PASSWORD_HASH.replaceAll('$', '\\$') : E2E_PASSWORD_HASH;
+}
 
 /**
  * Where the signed-in browser state is written and read.
