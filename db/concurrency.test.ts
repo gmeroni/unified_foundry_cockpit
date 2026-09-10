@@ -77,7 +77,7 @@
 //    honest shape of the defect.
 //
 // 3. AND THE WART FIX (2) LEFT BEHIND. `lock_timeout` is transaction-scoped, so
-//    it outlives the lock acquisition and covers `writeSnapshot`'s fourteen
+//    it outlives the lock acquisition and covers `writeSnapshot`'s fifteen
 //    DELETEs too. A stall THERE raised the same 55P03 from outside any
 //    advisory-lock wrapper, and db/api.ts answered it 400 -- "your snapshot
 //    violates the schema", about data that is fine. Covered by a barrier on
@@ -226,8 +226,8 @@ function gate(): { open: () => void; opened: Promise<void> } {
  * right because it is the number that has to be budgeted. `lock_timeout` bounds
  * each lock WAIT, not the transaction, so writer one is exposed only to the
  * barrier hold. Writer two's single `pg_advisory_xact_lock` wait spans the
- * barrier hold PLUS the winner's entire `writeSnapshot` -- fourteen DELETEs as
- * one simple query, then fourteen unnest inserts, then COMMIT. So the budget is
+ * barrier hold PLUS the winner's entire `writeSnapshot` -- fifteen DELETEs as
+ * one simple query, then fifteen unnest inserts, then COMMIT. So the budget is
  * `hold + write < WRITE_LOCK_TIMEOUT_MS`, and half the bound is what the barrier
  * gets: detection is a 15ms poll over localhost and lands inside ~100ms, and the
  * whole 20-round race above averages well under 100ms a round, so both halves
@@ -697,7 +697,7 @@ describe.skipIf(!DATABASE_URL)(SUITE, () => {
 
   it('says the same thing when the stall happens AFTER the lock was granted', async () => {
     // The wart the two fixes above left behind. `lock_timeout` is set for the
-    // TRANSACTION, so it is still in force over `writeSnapshot`'s fourteen
+    // TRANSACTION, so it is still in force over `writeSnapshot`'s fifteen
     // DELETEs -- long after the advisory lock was granted and the revision
     // compared. A concurrent migration's ACCESS EXCLUSIVE on one of those tables
     // aborts a DELETE with the same 55P03, from OUTSIDE any advisory-lock

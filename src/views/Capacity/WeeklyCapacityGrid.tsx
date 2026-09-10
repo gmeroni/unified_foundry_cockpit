@@ -7,7 +7,7 @@ import type { MonthKey, Resource } from '@/domain/types';
 import { WEEK_INDICES, WEEKS_PER_MONTH } from '@/domain/period';
 import { indexAllocations, monthLabel, resourceMonthlyFTE, weekKey, weekLabel } from '@/engine';
 import { formatFte } from '@/lib/format';
-import { useData } from '@/state/hooks';
+import { useData, useQuarterRoster } from '@/state/hooks';
 import { useStore } from '@/state/store';
 import {
   DataGrid,
@@ -25,12 +25,21 @@ export interface WeeklyCapacityGridProps {
   area: string;
   /** The 3 calendar months of the selected quarter (from quarterMonths()). */
   months: MonthKey[];
+  /**
+   * The quarter whose roster this grid shows and whose membership the remove
+   * button ends. REQUIRED and passed in, not derived from `quarterKeyOf(months[0])`
+   * — that derivation is exact today and would stay exact right up until someone
+   * hands this grid six months, at which point the rows, the remove and the
+   * confirmation copy would all quietly speak for the first quarter only.
+   */
+  quarterKey: string;
 }
 
-export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
+export function WeeklyCapacityGrid({ area, months, quarterKey }: WeeklyCapacityGridProps) {
   const data = useData();
+  const roster = useQuarterRoster(quarterKey);
   const setAllocation = useStore((s) => s.setAllocation);
-  const removeResource = useStore((s) => s.removeResource);
+  const removeResourceFromQuarter = useStore((s) => s.removeResourceFromQuarter);
   // Every other destructive action in the app confirms through ConfirmDialog;
   // this was the last blocking window.confirm(), with its own OS-chrome look.
   const [pendingRemove, setPendingRemove] = useState<Resource | null>(null);
@@ -45,20 +54,35 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
     [data.skillProfiles],
   );
 
-  // Cluster resources by skill (in the skill's display order), then by their own
-  // order — so same-skill people sit together under a skill band (see the
-  // rowGroupLabel passed to the grid below).
+  // This QUARTER's roster, narrowed to this area — never `data.resources`, which
+  // is everyone the engagement has ever had. Then clustered by skill (in the
+  // skill's display order) and by their own order, so same-skill people sit
+  // together under a skill band (see the rowGroupLabel passed to the grid below).
   const rows = useMemo(
     () =>
-      data.resources
+      roster
         .filter((r) => r.area === area)
         .sort((a, b) => {
           const sa = skillById.get(a.skillProfileId)?.order ?? 0;
           const sb = skillById.get(b.skillProfileId)?.order ?? 0;
           return sa - sb || a.order - b.order;
         }),
-    [data.resources, area, skillById],
+    [roster, area, skillById],
   );
+
+  // How many quarters each person is staffed in — the one thing the confirm
+  // dialog needs and the store cannot tell it. `removeResourceFromQuarter`
+  // garbage-collects the `Resource` when it takes away their last membership,
+  // so "off this quarter" and "off the engagement" are the same click with two
+  // very different outcomes, and the dialog has to say which one it is BEFORE
+  // the mutation runs.
+  const quartersPerResource = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of data.resourceQuarters) {
+      counts.set(m.resourceId, (counts.get(m.resourceId) ?? 0) + 1);
+    }
+    return counts;
+  }, [data.resourceQuarters]);
 
   const allocIdx = useMemo(() => indexAllocations(data.allocations), [data.allocations]);
 
@@ -90,8 +114,10 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
     [setAllocation],
   );
 
-  // Group header per month, sized to the selected quarter (any quarter's
-  // months work here — weeks are keyed `${month}-W${i}`, not quarter-bound).
+  // Group header per month, sized to the selected quarter. Any quarter's months
+  // work here: a week is keyed `${month}-W${i}`, which carries no quarter, so the
+  // COLUMNS are quarter-agnostic. The rows are not — the roster is per quarter,
+  // and `quarterKey` rather than `months` is what binds them.
   // The leading span-1 covers the (single) sticky Resource column.
   const groups = useMemo<DataGridGroup[]>(
     () =>
@@ -184,6 +210,17 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
     return cells;
   }, [months, rows, allocIdx]);
 
+  // The quarter goes in the MESSAGE, which is what a screen reader announces
+  // when the dialog opens, and deliberately not in the remove button's
+  // aria-label — `Remove {name}` is what the suite selects on.
+  const isLastQuarter =
+    pendingRemove !== null && (quartersPerResource.get(pendingRemove.id) ?? 0) <= 1;
+  const removeMessage = pendingRemove
+    ? isLastQuarter
+      ? `${quarterKey} is the only quarter ${pendingRemove.name} is staffed in, so this takes them off the roster entirely — them and their weekly capacity, everywhere.`
+      : `Remove ${pendingRemove.name} from the ${quarterKey} roster? Their ${quarterKey} weekly capacity goes with them, and every other quarter they are staffed in is left exactly as it is.`
+    : '';
+
   return (
     <>
       <DataGrid<Resource>
@@ -198,12 +235,12 @@ export function WeeklyCapacityGrid({ area, months }: WeeklyCapacityGridProps) {
       />
       <ConfirmDialog
         open={pendingRemove !== null}
-        title="Remove resource"
-        message={`Remove ${pendingRemove?.name ?? ''} from the roster? Their weekly capacity is deleted with them.`}
+        title={isLastQuarter ? 'Remove from the team' : `Remove from ${quarterKey}`}
+        message={removeMessage}
         confirmLabel="Remove"
         danger
         onConfirm={() => {
-          if (pendingRemove) removeResource(pendingRemove.id);
+          if (pendingRemove) removeResourceFromQuarter(pendingRemove.id, quarterKey);
           setPendingRemove(null);
         }}
         onCancel={() => setPendingRemove(null)}

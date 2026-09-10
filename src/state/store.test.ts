@@ -1,8 +1,28 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { computeCost, quarterKeyOf, quarterMonths } from '@/engine';
+// parseWeekKey is deliberately off the engine barrel (see its header). Deriving a
+// cell's quarter is the inverse of weekKey, and re-slicing the string here would
+// be a second implementation of it — the capacity slice reaches into ./time for
+// exactly this, and so does its test.
+import { parseWeekKey } from '@/engine/time';
 import { useStore } from './store';
 
 const s = () => useStore.getState();
+
+/** The quarter a weekly cell belongs to — the derivation the store guards with. */
+const quarterOfWeek = (weekKey: string) => quarterKeyOf(parseWeekKey(weekKey).monthKey);
+
+/** One person's weekly cells in ONE quarter, in snapshot order. */
+const cellsIn = (resourceId: string, quarterKey: string) =>
+  s().data.allocations.filter(
+    (a) => a.resourceId === resourceId && quarterOfWeek(a.weekKey) === quarterKey,
+  );
+
+/** Every quarter one person is on the roster of, in snapshot order. */
+const quartersOf = (resourceId: string) =>
+  s()
+    .data.resourceQuarters.filter((m) => m.resourceId === resourceId)
+    .map((m) => m.quarterKey);
 
 beforeEach(() => {
   s().resetToSeed();
@@ -14,6 +34,9 @@ describe('setAllocation', () => {
       name: 'temp',
       area: 'Delivery',
       skillProfileId: s().data.skillProfiles[0].id,
+      // The cells below are July — Q3.26 — and setAllocation refuses a week whose
+      // quarter holds no membership, so the staffed quarter has to match.
+      quarterKey: 'Q3.26',
     });
 
     s().setAllocation(r.id, '2026-07-W1', 0.5);
@@ -161,14 +184,24 @@ describe('setEstimate', () => {
 });
 
 describe('cascading removals', () => {
-  it('removeResource drops the resource and its allocations', () => {
+  // This test used to be the ONLY removal test, and it read as though dropping
+  // every cell a person has were the only removal there is. That is `removeResource`
+  // — they left the engagement — and it is now stated as such: every quarter, on
+  // purpose. Taking someone off ONE quarter is a different mutator with a
+  // different blast radius, and it is tested in 'roster membership is per-quarter'.
+  it('removeResource drops the person, every membership and every quarter’s cells', () => {
     const resource = s().data.resources.find((r) => r.name === 'Ada Whitfield')!;
-    expect(s().data.allocations.some((a) => a.resourceId === resource.id)).toBe(true);
+    // Staffed in two quarters, so "every" is actually exercised.
+    s().addExistingResourceToQuarter(resource.id, 'Q4.26');
+    s().setAllocation(resource.id, '2026-10-W1', 1);
+    expect(cellsIn(resource.id, 'Q3.26').length).toBeGreaterThan(0);
+    expect(cellsIn(resource.id, 'Q4.26')).toHaveLength(1);
 
     s().removeResource(resource.id);
 
     expect(s().data.resources.some((r) => r.id === resource.id)).toBe(false);
     expect(s().data.allocations.some((a) => a.resourceId === resource.id)).toBe(false);
+    expect(quartersOf(resource.id)).toEqual([]);
   });
 
   it('removeProject cascades its estimate rows and estimates', () => {
@@ -183,6 +216,197 @@ describe('cascading removals', () => {
     expect(s().data.projects.some((p) => p.id === project.id)).toBe(false);
     expect(s().data.estimateRows.some((r) => r.projectId === project.id)).toBe(false);
     expect(s().data.estimates.some((e) => rowIds.includes(e.rowId))).toBe(false);
+  });
+});
+
+// --- The roster's quarter dimension -----------------------------------------
+// `resourceQuarters` is what makes "staffed in Q4.26" a fact of its own. Before
+// it, the roster had no quarter at all: the allocation filter behind a removal
+// was `a.resourceId !== id`, with no week component, so taking someone off
+// Q4.26's roster deleted their Q3.26 weekly capacity too. The weekly cells were
+// always quarter-safe (`weekKey` carries the month); the roster was not.
+describe('roster membership is per-quarter', () => {
+  /** A seeded person: on Q3.26 only, with 11 weekly cells there. */
+  const seeded = () => s().data.resources.find((r) => r.name === 'Ada Whitfield')!;
+  const profile = () => s().data.skillProfiles[0].id;
+
+  it('THE REGRESSION: removing someone from Q4.26 leaves Q3.26’s cells byte-identical', () => {
+    const r = seeded();
+    // One cell off the seed's uniform 1.0, so "unchanged" has to mean the FTE
+    // survived — not merely that a row with the right key is still there.
+    s().setAllocation(r.id, '2026-07-W2', 0.25);
+
+    s().addExistingResourceToQuarter(r.id, 'Q4.26');
+    s().setAllocation(r.id, '2026-10-W1', 1);
+    s().setAllocation(r.id, '2026-11-W3', 0.5);
+
+    const q3Before = cellsIn(r.id, 'Q3.26');
+    expect(q3Before).toHaveLength(11);
+    expect(cellsIn(r.id, 'Q4.26')).toHaveLength(2);
+
+    s().removeResourceFromQuarter(r.id, 'Q4.26');
+
+    // The whole point: same rows, same order, same numbers. Under the old
+    // quarter-blind filter this array came back EMPTY — 11 weeks of Q3 capacity
+    // deleted by an edit made while looking at Q4.
+    expect(cellsIn(r.id, 'Q3.26')).toEqual(q3Before);
+    expect(cellsIn(r.id, 'Q3.26').map((a) => a.fte)).toEqual(q3Before.map((a) => a.fte));
+    expect(cellsIn(r.id, 'Q3.26').find((a) => a.weekKey === '2026-07-W2')!.fte).toBe(0.25);
+
+    // Q4.26 is what went: its cells and its membership, and nothing else.
+    expect(cellsIn(r.id, 'Q4.26')).toEqual([]);
+    expect(quartersOf(r.id)).toEqual(['Q3.26']);
+    expect(s().data.resources.some((x) => x.id === r.id)).toBe(true);
+  });
+
+  it('addResource staffs the given quarter only — a Q4.26 hire is not on Q3.26', () => {
+    const r = s().addResource({
+      name: 'q4-hire',
+      area: 'Delivery',
+      skillProfileId: profile(),
+      quarterKey: 'Q4.26',
+    });
+
+    expect(quartersOf(r.id)).toEqual(['Q4.26']);
+    expect(
+      s().data.resourceQuarters.some((m) => m.resourceId === r.id && m.quarterKey === 'Q3.26'),
+    ).toBe(false);
+    // The person and the membership arrive together — one mutator, one snapshot.
+    expect(s().data.resources.some((x) => x.id === r.id)).toBe(true);
+  });
+
+  it('removeResourceFromQuarter on the LAST quarter garbage-collects the person, memberships and cells', () => {
+    const r = s().addResource({
+      name: 'one-quarter-only',
+      area: 'Delivery',
+      skillProfileId: profile(),
+      quarterKey: 'Q4.26',
+    });
+    s().setAllocation(r.id, '2026-10-W1', 1);
+    s().setAllocation(r.id, '2026-12-W4', 0.5);
+    expect(cellsIn(r.id, 'Q4.26')).toHaveLength(2);
+
+    s().removeResourceFromQuarter(r.id, 'Q4.26');
+
+    expect(s().data.resources.some((x) => x.id === r.id)).toBe(false);
+    // A membership row that outlives its Resource is not a cosmetic leak: it is a
+    // foreign-key violation on the next save —
+    // `resource_quarter.resource_id REFERENCES resource(id)` — i.e. a 400 that
+    // loses the edit. Same for a surviving cell.
+    expect(quartersOf(r.id)).toEqual([]);
+    expect(s().data.allocations.some((a) => a.resourceId === r.id)).toBe(false);
+  });
+
+  it('removeResourceFromQuarter for a quarter the person is not on keeps the SAME snapshot', () => {
+    const r = seeded(); // Q3.26 only
+    const before = s().data;
+
+    s().removeResourceFromQuarter(r.id, 'Q4.26');
+
+    expect(s().data).toBe(before);
+    expect(quartersOf(r.id)).toEqual(['Q3.26']);
+  });
+
+  it('addExistingResourceToQuarter mints no second Resource, and is idempotent', () => {
+    const r = seeded();
+    const count = s().data.resources.length;
+
+    s().addExistingResourceToQuarter(r.id, 'Q4.26');
+
+    // Re-staffing someone next quarter must not fork them into two people, which
+    // is what `addResource` would do — it always mints an id.
+    expect(s().data.resources).toHaveLength(count);
+    expect(
+      s()
+        .data.resources.filter((x) => x.name === r.name)
+        .map((x) => x.id),
+    ).toEqual([r.id]);
+    expect(quartersOf(r.id)).toEqual(['Q3.26', 'Q4.26']);
+
+    const staffed = s().data;
+    s().addExistingResourceToQuarter(r.id, 'Q4.26');
+    expect(s().data).toBe(staffed);
+  });
+
+  it('setAllocation refuses a cell whose quarter holds no membership', () => {
+    const r = seeded(); // Q3.26 only
+    const before = s().data;
+
+    s().setAllocation(r.id, '2026-10-W1', 1); // Q4.26
+
+    expect(s().data).toBe(before);
+    expect(
+      s().data.allocations.some((a) => a.resourceId === r.id && a.weekKey === '2026-10-W1'),
+    ).toBe(false);
+
+    // It was the MEMBERSHIP that was missing, not the week: staff Q4.26 and the
+    // identical call lands.
+    s().addExistingResourceToQuarter(r.id, 'Q4.26');
+    s().setAllocation(r.id, '2026-10-W1', 1);
+    expect(cellsIn(r.id, 'Q4.26')).toEqual([{ resourceId: r.id, weekKey: '2026-10-W1', fte: 1 }]);
+  });
+
+  it('copyRosterFromQuarter copies the roster AND its cells, mapping months positionally', () => {
+    const roster = s().data.resourceQuarters.filter((m) => m.quarterKey === 'Q3.26');
+    const sourceCells = s().data.allocations.filter((a) => quarterOfWeek(a.weekKey) === 'Q3.26');
+    const r = seeded();
+    const august = cellsIn(r.id, 'Q3.26').find((a) => a.weekKey === '2026-08-W2')!;
+    expect(august.fte).toBe(1);
+
+    const counts = s().copyRosterFromQuarter('Q3.26', 'Q4.26');
+
+    expect(counts).toEqual({ resources: roster.length, cells: sourceCells.length });
+    expect(s().data.resourceQuarters.filter((m) => m.quarterKey === 'Q4.26')).toHaveLength(
+      roster.length,
+    );
+
+    // Positional, not a calendar shift: the SECOND month of the source quarter
+    // becomes the SECOND month of the target, carrying the week index across.
+    expect(quarterMonths('Q3.26')[1]).toBe('2026-08');
+    expect(quarterMonths('Q4.26')[1]).toBe('2026-11');
+    expect(cellsIn(r.id, 'Q4.26').find((a) => a.weekKey === '2026-11-W2')?.fte).toBe(august.fte);
+    expect(cellsIn(r.id, 'Q4.26')).toHaveLength(cellsIn(r.id, 'Q3.26').length);
+
+    // Copy, not move: the source quarter is untouched.
+    expect(s().data.allocations.filter((a) => quarterOfWeek(a.weekKey) === 'Q3.26')).toEqual(
+      sourceCells,
+    );
+    expect(s().data.resourceQuarters.filter((m) => m.quarterKey === 'Q3.26')).toEqual(roster);
+  });
+
+  it('copyRosterFromQuarter skips anyone already on the target and leaves their cells alone', () => {
+    const staying = s().data.resources.find((r) => r.name === 'Bruno Castellan')!;
+    s().addExistingResourceToQuarter(staying.id, 'Q4.26');
+    s().setAllocation(staying.id, '2026-10-W1', 0.25);
+
+    const roster = s().data.resourceQuarters.filter((m) => m.quarterKey === 'Q3.26');
+    const sourceCells = s().data.allocations.filter((a) => quarterOfWeek(a.weekKey) === 'Q3.26');
+    const skipped = cellsIn(staying.id, 'Q3.26');
+    expect(skipped.length).toBeGreaterThan(0);
+
+    const counts = s().copyRosterFromQuarter('Q3.26', 'Q4.26');
+
+    expect(counts).toEqual({
+      resources: roster.length - 1,
+      cells: sourceCells.length - skipped.length,
+    });
+    // No duplicate membership row, and the Q4 cell they already had is still the
+    // only one they have — a copy that overwrote it would silently discard an edit.
+    expect(quartersOf(staying.id)).toEqual(['Q3.26', 'Q4.26']);
+    expect(cellsIn(staying.id, 'Q4.26')).toEqual([
+      { resourceId: staying.id, weekKey: '2026-10-W1', fte: 0.25 },
+    ]);
+  });
+
+  it('copyRosterFromQuarter is a no-op onto itself, and from an empty quarter', () => {
+    const before = s().data;
+
+    expect(s().copyRosterFromQuarter('Q3.26', 'Q3.26')).toEqual({ resources: 0, cells: 0 });
+    expect(s().data).toBe(before);
+
+    // Nothing to move: same no-op discipline, same untouched snapshot.
+    expect(s().copyRosterFromQuarter('Q1.27', 'Q4.26')).toEqual({ resources: 0, cells: 0 });
+    expect(s().data).toBe(before);
   });
 });
 
@@ -391,6 +615,7 @@ describe('no-op mutations do not produce a new snapshot', () => {
       name: 'temp',
       area: 'Delivery',
       skillProfileId: s().data.skillProfiles[0].id,
+      quarterKey: 'Q3.26', // the September cells below live there
     });
 
     const before = s().data;

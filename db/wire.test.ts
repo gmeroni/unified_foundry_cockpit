@@ -110,6 +110,15 @@ describe('it accepts everything the app can legitimately send', () => {
     state.estimates = [];
     expect(parse(state).ok).toBe(true);
   });
+
+  it('accepts an empty resourceQuarters, because emptiness is never an error here', () => {
+    // Unlike allocations/estimates, this is not a sparse CELL collection -- it
+    // is the whole roster. Empty means "nobody staffed yet", not "missing",
+    // and a fresh store (or one mid-import) legitimately has it.
+    const state = valid();
+    state.resourceQuarters = [];
+    expect(parse(state).ok).toBe(true);
+  });
 });
 
 describe('it refuses a body that is not a snapshot', () => {
@@ -149,6 +158,20 @@ describe('it refuses what the mapper would have crashed on', () => {
   it('refuses a collection that is null rather than an array', () => {
     const state = { ...valid(), skillProfiles: null };
     expect(errorsFrom(state)).toContain('skillProfiles must be an array');
+  });
+
+  it('refuses a resourceQuarters that is missing entirely', () => {
+    // `data.resourceQuarters.map(...)` in db/snapshot.ts, which is a
+    // TypeError on undefined -- the same class of bug every test in this
+    // describe block exists to keep off the database.
+    const state = valid();
+    delete (state as { resourceQuarters?: unknown }).resourceQuarters;
+    expect(errorsFrom(state)).toContain('resourceQuarters must be an array');
+  });
+
+  it('refuses a resourceQuarters that is an object rather than an array', () => {
+    const state = { ...valid(), resourceQuarters: {} };
+    expect(errorsFrom(state)).toContain('resourceQuarters must be an array');
   });
 
   it('refuses a collection element that is not an object', () => {
@@ -301,6 +324,22 @@ describe('it refuses what the SCHEMA would have refused, one round trip earlier'
     }
     expect(missingEverything).toContain('rateConfig.currency must be a string');
   });
+
+  it('refuses a resourceQuarter whose resourceId is not a string -- resource_quarter.resource_id', () => {
+    // Reaching Postgres, a number here would be coerced to its stringified
+    // text (schema.sql's header: "a name of 12345 becomes '12345'") and then
+    // fail the resource_id foreign key instead -- refused here, one round
+    // trip earlier, with a message that names the field rather than the
+    // driver's constraint name. Nothing is written either way: parseSnapshot
+    // takes no query and db/api.ts never calls store.write on a refusal.
+    const state = { ...valid(), resourceQuarters: [{ resourceId: 5, quarterKey: 'Q3.26' }] };
+    expect(errorsFrom(state)).toContain('resourceQuarters[0].resourceId must be a string');
+  });
+
+  it('refuses a resourceQuarter whose quarterKey is not a string -- resource_quarter.quarter_key NOT NULL', () => {
+    const state = { ...valid(), resourceQuarters: [{ resourceId: 'r1', quarterKey: null }] };
+    expect(errorsFrom(state)).toContain('resourceQuarters[0].quarterKey must be a string');
+  });
 });
 
 describe('it leaves the RELATIONSHIPS to the database', () => {
@@ -319,6 +358,21 @@ describe('it leaves the RELATIONSHIPS to the database', () => {
   it('accepts a duplicate id, because a primary key is what knows', () => {
     const state = valid();
     state.skillProfiles.push({ ...state.skillProfiles[0]! });
+    expect(parse(state).ok).toBe(true);
+  });
+
+  it('accepts a quarterKey of any shape (known gap -- same reason woByQuarter keys are unchecked)', () => {
+    // Not a relationship, but the same kind of deliberate looseness this
+    // describe block is for: resource_quarter.quarter_key is plain `text NOT
+    // NULL` with no format constraint (db/migrations/0003_resource_quarter.sql),
+    // there is no quarter table to validate against, and ELEMENT.resourceQuarters
+    // in db/wire.ts says so in as many words -- "quarterKey is unvalidated text
+    // here for the same reason woByQuarter's keys are". Documented as a passing
+    // test rather than left to be discovered.
+    const state = {
+      ...valid(),
+      resourceQuarters: [{ resourceId: 'res-01', quarterKey: 'not-a-quarter' }],
+    };
     expect(parse(state).ok).toBe(true);
   });
 });

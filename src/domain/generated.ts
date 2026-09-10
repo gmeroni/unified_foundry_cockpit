@@ -34,6 +34,7 @@ export const APP_STATE_COLLECTIONS = [
   'skillProfiles',
   'resources',
   'allocations',
+  'resourceQuarters',
   'projects',
   'estimateRows',
   'estimates',

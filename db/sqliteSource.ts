@@ -16,6 +16,31 @@
 // READ-ONLY, and parameterless. Every read in db/snapshot.ts is a plain SELECT;
 // nothing here has to understand `$1` placeholders, and nothing here writes.
 // This module is deleted when data/cockpit.db is (Phase 4).
+//
+// ONE TABLE IS DERIVED RATHER THAN READ, and it is the third copy of one rule.
+// `resource_quarter` was added after this file stopped being written to, so the
+// SQLite store has no such table -- and because the three commands above read it
+// THROUGH db/snapshot.ts, whose READ_STATEMENTS now ends with `SELECT * FROM
+// resource_quarter ORDER BY seq`, all three broke the moment that statement was
+// added. `npm run push:live` is the one command that moves the real client
+// dataset, so "the old file can no longer be read" is not a cost this can pay.
+//
+// THE RULE, which this repo writes in three places and which they must agree on:
+//
+//   every quarter a resource has at least one allocation in, plus
+//   `meta.period_label` for a resource with no allocations at all.
+//
+// The other two copies are the backfill in db/migrations/0003_resource_quarter.sql
+// (every database that already holds a snapshot) and `migrateV9toV10` in
+// src/state/migrations.ts (imported JSON). db/migration0003.test.ts holds all
+// three to one fixture -- this one over a throwaway SQLite file, so it is checked
+// in CI and not only on the one machine that has data/cockpit.db. On that machine
+// `npm run check:fidelity` checks it again the way that actually matters: it reads
+// these derived rows and compares them cell by cell with what the write path put
+// in Postgres.
+//
+// It goes with the file: this module is deleted when data/cockpit.db is, and the
+// rule drops back to two copies then.
 
 import { DatabaseSync } from 'node:sqlite';
 import type { Queryable } from './pg.ts';
@@ -42,8 +67,106 @@ function normalise(rows: unknown[]): unknown[] {
   });
 }
 
+/**
+ * The one table this source presents but does not hold. See the header.
+ */
+const DERIVED_TABLE = 'resource_quarter';
+
+/**
+ * The statement db/snapshot.ts's READ_STATEMENTS sends for it, and -- because
+ * `orderBy()` there picks `seq` off the catalogue -- the same string
+ * scripts/live-store.mjs's `readAllRows` builds. Compared whitespace-collapsed
+ * and lower-cased, so neither caller has to match it byte for byte.
+ */
+const DERIVED_READ = `select * from ${DERIVED_TABLE} order by seq`;
+
+/**
+ * THE RULE, in SQLite dialect. `week_key` is 'YYYY-MM-Wn', so substr(...,6,2) is
+ * MM, substr(...,3,2) is YY and substr(...,1,7) is the month key -- the same
+ * offsets db/migrations/0003_resource_quarter.sql uses on the same strings. The
+ * quarter arithmetic matches quarterKeyOf() in src/engine/time.ts exactly:
+ * q = floor((mm - 1) / 3) + 1. SQLite's integer division truncates toward zero
+ * and mm - 1 is in [0, 11], so it IS floor here, as it is in Postgres.
+ *
+ * TWO PROPERTIES ARE LOAD-BEARING, and `compareRows` in scripts/live-store.mjs
+ * reports a false difference if either slips:
+ *
+ *   * the columns come out in CATALOGUE order -- resource_id, quarter_key, seq --
+ *     because that is the order the Postgres side of the comparison has;
+ *   * `seq` starts at 0, has no gaps, and IS the order the rows arrive in.
+ *     assembleSnapshot reads ORDER BY seq, so array order is seq order, and
+ *     writeSnapshot re-assigns seq from the array index -- a gap here becomes a
+ *     renumbering there and every row past it differs.
+ *
+ * Ordered by the person's array position, then the quarter's FIRST MONTH, then
+ * the quarter key. Ordering on quarter_key alone would be wrong across a year
+ * boundary: 'Q1.27' < 'Q3.26' lexically. `min(substr(week_key, 1, 7))` is what
+ * carries the chronology, and quarter_key is only the tiebreak.
+ */
+const DERIVED_SQL = `
+  WITH from_allocations AS (
+    SELECT a.resource_id                      AS resource_id,
+           printf('Q%d.%s',
+                  (CAST(substr(a.week_key, 6, 2) AS INTEGER) - 1) / 3 + 1,
+                  substr(a.week_key, 3, 2))   AS quarter_key,
+           min(substr(a.week_key, 1, 7))      AS first_month
+      FROM allocation a
+     GROUP BY 1, 2
+  ),
+  -- Disjoint from the above by construction (the NOT EXISTS), so UNION ALL:
+  -- there is no duplicate for a dedupe to remove, and dropping the dedupe keeps
+  -- this the same shape as the migration it has to agree with.
+  from_period AS (
+    SELECT r.id                                     AS resource_id,
+           m.period_label                           AS quarter_key,
+           (SELECT min(month_key) FROM period_month) AS first_month
+      FROM resource r
+     CROSS JOIN meta m
+     WHERE NOT EXISTS (SELECT 1 FROM allocation a WHERE a.resource_id = r.id)
+  ),
+  membership AS (
+    SELECT * FROM from_allocations
+    UNION ALL
+    SELECT * FROM from_period
+  )
+  SELECT m.resource_id AS resource_id,
+         m.quarter_key AS quarter_key,
+         row_number() OVER (ORDER BY r.seq, m.first_month, m.quarter_key) - 1 AS seq
+    FROM membership m
+    JOIN resource r ON r.id = m.resource_id
+   ORDER BY seq
+`;
+
+/**
+ * The statement that actually reaches `db.prepare`.
+ *
+ * Substituted HERE rather than narrowed in `readLayout`, whose own comment
+ * forbids that: the layout is read from the Postgres catalogue precisely so a
+ * schema change cannot leave the fidelity check quieter than the schema, and
+ * carving one table out of it would do exactly that. This is the other end --
+ * the source grows the table instead.
+ *
+ * Anything else naming the derived table THROWS instead of being answered with
+ * the whole set. A filtered or aggregated read of a table that is not there
+ * would come back looking like a real answer, and a wrong row count on this path
+ * is a wrong push of the real dataset.
+ */
+function resolveStatement(sql: string): string {
+  const normalised = sql.trim().replace(/;+$/, '').replace(/\s+/g, ' ').toLowerCase();
+  if (normalised === DERIVED_READ) return DERIVED_SQL;
+  if (!normalised.includes(DERIVED_TABLE)) return sql;
+  throw new Error(
+    `openSqliteSource: ${DERIVED_TABLE} is DERIVED here, not stored, and only ` +
+      `\`${DERIVED_READ}\` is answered -- got \`${sql.trim()}\`. See the header.`,
+  );
+}
+
 export interface SqliteSource extends Queryable {
-  /** Every table in the file, alphabetically. Used by the row-level fidelity check. */
+  /**
+   * Every table this source presents, alphabetically -- the file's own, plus the
+   * derived one, so a caller enumerating it sees the same set db/snapshot.ts
+   * reads. Used by the row-level fidelity check.
+   */
   tableNames(): string[];
   close(): void;
 }
@@ -51,7 +174,7 @@ export interface SqliteSource extends Queryable {
 /** Open `file` for reading. Throws if it is not there -- callers check first. */
 export function openSqliteSource(file: string): SqliteSource {
   const db = new DatabaseSync(file, { readOnly: true });
-  const run = (sql: string): unknown[] => normalise(db.prepare(sql).all());
+  const run = (sql: string): unknown[] => normalise(db.prepare(resolveStatement(sql)).all());
   return {
     query<T>(sql: string, params: readonly unknown[] = []): Promise<T[]> {
       if (params.length > 0) {
@@ -64,7 +187,7 @@ export function openSqliteSource(file: string): SqliteSource {
       return Promise.resolve(statements.map(run));
     },
     tableNames(): string[] {
-      return (
+      const stored = (
         db
           .prepare(
             `SELECT name FROM sqlite_master WHERE type = 'table'
@@ -72,6 +195,11 @@ export function openSqliteSource(file: string): SqliteSource {
           )
           .all() as Array<{ name: string }>
       ).map((r) => r.name);
+      // Re-sorted rather than spliced in at a known position: JS's default
+      // string sort is code-unit order, which is what SQLite's ORDER BY name
+      // already gave (BINARY collation, and every table name here is lowercase
+      // and underscores), so the merged list stays in the order the doc promises.
+      return [...stored, DERIVED_TABLE].sort();
     },
     close(): void {
       db.close();

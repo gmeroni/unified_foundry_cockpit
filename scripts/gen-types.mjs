@@ -109,6 +109,7 @@ const COLLECTION_TABLES = {
   skill_profile: 'skillProfiles',
   resource: 'resources',
   allocation: 'allocations',
+  resource_quarter: 'resourceQuarters',
   project: 'projects',
   estimate_row: 'estimateRows',
   estimate: 'estimates',

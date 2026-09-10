@@ -217,7 +217,7 @@ function isLockTimeout(e: unknown): boolean {
  *
  * Separate from `withAdvisoryLock` because the bound outlives it. `lock_timeout`
  * is set for the TRANSACTION, so once a writer has the advisory lock and moved
- * on, the rest of its work -- `writeSnapshot`'s fourteen DELETEs and their
+ * on, the rest of its work -- `writeSnapshot`'s fifteen DELETEs and their
  * inserts -- is still under that bound. A concurrent migration's ACCESS
  * EXCLUSIVE on one of those tables would abort a DELETE with 55P03, outside any
  * advisory-lock wrapper, and db/api.ts would answer 400: "your snapshot violates

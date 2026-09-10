@@ -380,7 +380,7 @@ export class StateStore {
    *
    * THE WHOLE BODY IS WRAPPED, not just `lockRevision`. The bound `lockRevision`
    * sets is `lock_timeout`, which is transaction-scoped: it is still in force
-   * over `writeSnapshot`'s fourteen DELETEs and their inserts, long after the
+   * over `writeSnapshot`'s fifteen DELETEs and their inserts, long after the
    * advisory lock has been granted. A concurrent migration holding ACCESS
    * EXCLUSIVE on one of those tables would abort a DELETE with the same 55P03,
    * and without this it would arrive as a raw driver error and be answered 400 --
