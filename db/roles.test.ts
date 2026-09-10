@@ -186,6 +186,21 @@ describe('ensureAppUser', () => {
     expect(again.createdAt).toBe('2026-01-01T00:00:00.000Z');
   });
 
+  it('does not CLOBBER a known email when a later token omits the claim', async () => {
+    // `email = EXCLUDED.email` would write NULL over a stored address the
+    // moment one ID token arrived without the claim -- which Auth0 does not
+    // promise to include, and which nothing here may depend on. The panel
+    // labels on `sub` now, so the address is a hint rather than an identity,
+    // and a hint that silently disappears is worse than one that persists.
+    await ensureAppUser(db, 'auth0|a', 'a@example.test');
+    const again = await ensureAppUser(db, 'auth0|a', null);
+    expect(again.email).toBe('a@example.test');
+
+    // ...and a real address still replaces an older one.
+    const renamed = await ensureAppUser(db, 'auth0|a', 'b@example.test');
+    expect(renamed.email).toBe('b@example.test');
+  });
+
   it('accepts a user with no email', async () => {
     // A passkey user need not have a verified email, and nothing in the
     // authorisation path may depend on one being present.

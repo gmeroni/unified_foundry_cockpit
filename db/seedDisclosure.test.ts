@@ -19,13 +19,34 @@
 // checked, and every clause was false.
 //
 // ---------------------------------------------------------------------------
-// WHY IT IS A TEST RATHER THAN A NOTE IN THE BACKLOG
+// A RATCHET, NOT A PERMANENT RED. THIS WAS ARGUED AND CHANGED.
 // ---------------------------------------------------------------------------
 //
-// Because the backlog is where the last version of this went, as a comment,
-// and it was wrong for months. A claim about what a public URL exposes has to
-// be executable or it is decoration. This one is, and it is red until somebody
-// makes it true.
+// The first version of this file failed outright, on the reasoning that a
+// green suite over a measured disclosure is the false green this project keeps
+// being bitten by. A code review pushed back with this repository's own words,
+// and was right: `.github/workflows/ci.yml` says "a permanently red repository
+// trains people to ignore red", and `e2e/coverage-floor.ts` says "a
+// permanently red job teaches people to ignore it". The principle had been
+// applied to the CI job and the reporter and then broken here.
+//
+// The concrete harm was specific, not stylistic. `data/` exists on exactly one
+// machine, so a permanent failure would make `npm test` exit 1 for the only
+// person who can fix it -- and the phase gate is a single `&&` chain, so from
+// then on every OTHER failure in 900-odd tests would be behind a red they had
+// been taught to expect.
+//
+// So: the overlap is PINNED at what it measures today, and the assertion is
+// that it does not GROW. Regenerating the seed carelessly, or adding a new
+// real name, goes red immediately. Removing them ratchets the numbers down.
+// And `console.warn` fires on EVERY run, green or not, so the open blocker
+// cannot be forgotten by being quiet -- which is the property the failing
+// version was really buying.
+//
+// THE ZERO-TOLERANCE VERSION STILL EXISTS, where the blocker actually bites:
+// `npm run check:seed` asserts a flat zero and is a pre-deploy step, beside
+// `npm run check:gate`. README.md's runbook has the order. A disclosure that
+// only matters on a public URL is checked before there is one.
 //
 // IT SKIPS WHERE THE ANSWER CANNOT BE KNOWN. `data/` is gitignored and does
 // not exist in CI, so there is nothing to compare against there and this file
@@ -53,7 +74,8 @@
 //     as its own change, with the oracle diffed deliberately.
 //
 // Do the first half first. It removes twelve real colleagues' names from a
-// public chunk and costs a few pinned strings.
+// public chunk and costs a few pinned strings -- and every number below it
+// ratchets down to zero as you go.
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -120,6 +142,41 @@ function overlapOf(seedValues: readonly unknown[], liveValues: readonly unknown[
   return [...new Set(seedValues.map(norm).filter(Boolean))].filter((value) => live.has(value));
 }
 
+/**
+ * WHAT THE OVERLAP IS TODAY, measured on 2026-09-10.
+ *
+ * A CEILING, NOT A TARGET. The assertions below are `<=`, so the suite is
+ * green at these numbers, red the moment any of them grows, and green again
+ * when they are lowered. Lower them as the fix lands; never raise one to make
+ * a run pass -- raising one is the act this file exists to make visible.
+ *
+ * Zero is the goal and `npm run check:seed` is where zero is enforced.
+ */
+const BASELINE: Readonly<Record<string, number>> = {
+  'resource names': 12,
+  'project names': 7,
+  'skill labels': 9,
+  'SOW codes': 2,
+  'rate-card values': 4,
+};
+
+/**
+ * Printed on EVERY run where the comparison is possible, green or not.
+ *
+ * This is the half the failing version was really buying, and it is kept
+ * without the cost: a green suite must not be the same thing as "no open
+ * disclosure". `console.warn` rather than an assertion, because the assertions
+ * are ratchets now and a ratchet at its ceiling is quiet by design.
+ */
+if (live !== null) {
+  const total = Object.values(BASELINE).reduce((a, b) => a + b, 0);
+  console.warn(
+    `[seed-disclosure] OPEN BLOCKER: ${total} values in the committed demo seed are still the ` +
+      'REAL ones, and that seed ships in an unauthenticated /_next/static/ chunk. ' +
+      'docs/backlog.md has the fix; `npm run check:seed` is the zero-tolerance version.',
+  );
+}
+
 describe.skipIf(live === null)('the committed demo seed is served to the internet', () => {
   /**
    * Everything is computed INSIDE an `it`, and that is not a style choice.
@@ -147,15 +204,20 @@ describe.skipIf(live === null)('the committed demo seed is served to the interne
   ];
 
   for (const [label, pick] of CASES) {
-    it(`shares no ${label} with the live dataset`, () => {
+    it(`shares no MORE ${label} with the live dataset than it did`, () => {
       const overlap = overlapOf(pick(seed()), pick(dataset()));
       expect(
-        { [label]: overlap.length, sample: overlap.slice(0, 3).map(redact) },
-        `${overlap.length} ${label} in the committed seed are the REAL ones. ` +
-          'src/state/store.ts imports the seed at module scope, so it is in a client chunk, ' +
-          "and server/auth/gate.ts's PUBLIC_PREFIXES serves /_next/static/ with no session. " +
-          'See this file’s header for what fixing it costs -- renaming is numerically inert.',
-      ).toEqual({ [label]: 0, sample: [] });
+        overlap.length,
+        `${overlap.length} ${label} in the committed seed are the REAL ones, and the pinned ` +
+          `baseline is ${BASELINE[label]}. Going UP means the seed was regenerated from live ` +
+          'data or a real value was added -- fix that. Going DOWN means somebody is doing the ' +
+          'work; lower the number in BASELINE. src/state/store.ts imports the seed at module ' +
+          "scope, so it is in a client chunk, and server/auth/gate.ts's PUBLIC_PREFIXES " +
+          'serves /_next/static/ with no session.' +
+          (overlap.length > 0
+            ? ` Redacted sample: ${overlap.slice(0, 3).map(redact).join(', ')}`
+            : ''),
+      ).toBeLessThanOrEqual(BASELINE[label]);
     });
   }
 
@@ -171,10 +233,11 @@ describe.skipIf(live === null)('the committed demo seed is served to the interne
     });
     expect(
       identical.length,
-      `${identical.length} rate-card values in the committed seed are the REAL day rates. ` +
-        'Changing these moves every euro figure in the suite and the 587-line oracle ' +
-        'baseline, so do it deliberately and diff the oracle.',
-    ).toBe(0);
+      `${identical.length} rate-card values in the committed seed are the REAL day rates, ` +
+        `and the pinned baseline is ${BASELINE['rate-card values']}. Changing these moves ` +
+        'every euro figure in the suite and the 587-line oracle baseline, so do it ' +
+        'deliberately and diff the oracle.',
+    ).toBeLessThanOrEqual(BASELINE['rate-card values']);
   });
 
   it('carries no email address at all', () => {

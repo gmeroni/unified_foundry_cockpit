@@ -20,7 +20,7 @@ Each item is self-contained: problem, acceptance test, affected files. Work one 
   `src/state/seed.generated.json` at module scope, so it is in a client chunk,
   and `server/auth/gate.ts`'s `PUBLIC_PREFIXES` serves `/_next/static/` with no
   session, no role and no `X-Robots-Tag`. Measured by
-  `src/state/seed.overlap.test.ts`, which fails today:
+  `db/seedDisclosure.test.ts`, which ratchets it:
 
   |                | overlap with the live dataset       |
   | -------------- | ----------------------------------- |
@@ -45,8 +45,10 @@ Each item is self-contained: problem, acceptance test, affected files. Work one 
   587-line oracle baseline, so it is its own change with the oracle diffed
   deliberately.
 
-  _Accept:_ `npx vitest run src/state/seed.overlap.test.ts` is green where
-  `data/` exists. It skips loudly in CI, which has no `data/`.
+  _Accept:_ `npm run check:seed` exits 0. That is the zero-tolerance check and
+  it is a PRE-DEPLOY step; `db/seedDisclosure.test.ts` is the ratchet inside
+  `npm test`, green at today's numbers and red if the overlap grows, warning
+  loudly on every run either way.
 
   _Status:_ not exploitable today -- there is no public deployment of this
   branch. It becomes exploitable the moment there is one, which is what Phase 6

@@ -42,6 +42,16 @@
 -- db/schemaParity.test.ts would still pass, which is the exact shape of a
 -- schema drift nothing catches. Add an 0004.
 --
+-- ONE CAVEAT ON THE PROBE, since "never existed anywhere" is a bigger claim
+-- than what was measured. It covered the live Neon branch. A developer who ran
+-- the WIP commits against a PERSISTENT local `COCKPIT_PGDATA` would have
+-- `0003_app_user` recorded there with the OLD three-role DDL, would never
+-- receive `last_seen_at`, `revoked_at` or the fourth CHECK value, and would
+-- see db/schemaParity.test.ts fail against a schema.sql that disagrees. The
+-- remedy for that one machine is to delete the data directory and let it
+-- migrate from empty; nothing was lost, because the only table affected is
+-- one that had no rows.
+--
 -- FOUR STATES, NOT THREE, AND THE FOURTH IS THE POINT. An earlier draft of this
 -- table had `CHECK (role IN ('admin','editor','viewer'))` and a default of
 -- `viewer`, which is correct ONLY if the tenant admits nobody by accident. This

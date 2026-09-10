@@ -66,7 +66,7 @@
 // dashboard.
 
 import { spawn } from 'node:child_process';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { E2E_AUTH0_ENV, E2E_AUTH0_SECRET, E2E_SUBS } from '../e2e/auth.ts';
@@ -109,6 +109,46 @@ async function cookieFor(amr) {
  * for the same reason.
  */
 async function refuseIfPortTaken() {
+  // FIRST, TRY TO CONNECT. This is the check that actually works on Windows,
+  // and the bind below is the one that used to be here alone.
+  //
+  // BINDING IS NOT ENOUGH ON WINDOWS, measured rather than reasoned: a run of
+  // this script found the port "free", started its own server, and then got
+  // `/login?next=%2Fdemand` back -- the PHASE 3 gate, from a `next start` an
+  // earlier run had left behind. Windows does not refuse a second bind to a
+  // listening port the way Linux does unless SO_EXCLUSIVEADDRUSE is set, so
+  // `createServer().listen()` succeeded next to a live listener and the probe
+  // reported an empty port that was not empty.
+  //
+  // The direction of that failure was safe by luck -- three checks FAILED
+  // against the stale build rather than passing -- but the header above
+  // records the same orphan producing a false PASS, which is the outcome this
+  // whole function exists to prevent. A connection attempt asks the question
+  // directly: is anything answering on this port?
+  await new Promise((resolve, reject) => {
+    const socket = connect({ port: PORT, host: '127.0.0.1' });
+    const done = (err) => {
+      socket.destroy();
+      if (err) reject(err);
+      else resolve();
+    };
+    socket.setTimeout(1500);
+    socket.once('connect', () =>
+      done(
+        new Error(
+          `port ${PORT} is already answering, so this check would test THAT server ` +
+            `and not the build you just made. Stop it and run again.`,
+        ),
+      ),
+    );
+    // ECONNREFUSED is the answer we want: nothing is listening.
+    socket.once('error', () => done());
+    socket.once('timeout', () => done());
+  });
+
+  // AND STILL BIND, because the two fail differently: a connect check cannot
+  // see a socket that is bound but not accepting, and a bind check cannot see
+  // a listener Windows will happily share the port with.
   await new Promise((resolve, reject) => {
     const probe = createServer();
     probe.once('error', (e) =>

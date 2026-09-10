@@ -112,6 +112,23 @@ jobs:
       # differ between them. The e2e suite below runs against the dev server, so
       # this is the only step that would notice the build diverging.
       - run: npm run build
+      # IS THE PRODUCTION BUILD ACTUALLY GATED? Nothing else here can answer
+      # that. `proxy.ts` is a file CONVENTION -- Next finds it by name, nothing
+      # imports it, so nothing can call it -- and `next dev` and `next build`
+      # resolve it through different code paths. Every other suite runs against
+      # the dev server.
+      #
+      # Phase 6 made this load-bearing in a way it was not before: two of its
+      # six checks exist nowhere else, a passkey session ACCEPTED by the
+      # production build (a JWE decrypt, an `amr` read, an `app_user` upsert and
+      # the bootstrap promotion, in one request) and the same session with
+      # `amr: ['pwd']` REFUSED. It was missing from this job until a code review
+      # noticed, which meant the phase's central claim was verified only on a
+      # developer's laptop.
+      #
+      # After `npm run build` because it serves `.next`, and before the e2e
+      # suite because that one starts its own dev server on another port.
+      - run: npm run check:gate
       # The browser net. Only Chromium is downloaded — playwright.config.ts
       # declares one project — and `--with-deps` adds the shared libraries the
       # runner image does not ship. The suite brings up its own dev server against

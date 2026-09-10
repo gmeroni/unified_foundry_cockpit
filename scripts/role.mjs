@@ -82,9 +82,20 @@ function loadEnvLocal() {
   }
 }
 
+/**
+ * The value after `--name`, or `undefined`.
+ *
+ * IT REFUSES A VALUE THAT IS ITSELF A FLAG. `npm run role set -- --role admin
+ * --sub` would otherwise give a `sub` of `'--role'`: a well-formed lookup that
+ * matches nothing, reported as "there is no user with that identifier", which
+ * is a true sentence about the wrong question. This is a break-glass tool used
+ * exactly when somebody is already confused about who has access.
+ */
 function flag(name) {
   const at = argv.indexOf(`--${name}`);
-  return at === -1 ? undefined : argv[at + 1];
+  if (at === -1) return undefined;
+  const value = argv[at + 1];
+  return value === undefined || value.startsWith('--') ? undefined : value;
 }
 
 function die(message) {

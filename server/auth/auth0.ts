@@ -1,4 +1,4 @@
-// The Auth0 client, its configuration, and the four routes this app exposes.
+// The Auth0 client, its configuration, and the three routes this app exposes.
 //
 // AUTH0 OWNS IDENTITY; THIS APP OWNS AUTHORISATION. That split is the whole
 // design of the phase. Auth0 holds the users, the passkeys, the invitations, the
@@ -292,7 +292,7 @@ export function keepPasskeyEvidence(session: SessionData): SessionData {
 /**
  * The SDK routes this app exposes, and NOT the ones it does not.
  *
- * FOUR EXACT PATHS. The SDK's route table has twenty-one entries -- MFA
+ * THREE EXACT PATHS. The SDK's route table has twenty-one entries -- MFA
  * enrolment, passwordless start/verify, embedded passkey register/challenge/
  * get-token, an access-token endpoint, back-channel logout, connect-account --
  * and it matches each of them by exact pathname (`handler` in

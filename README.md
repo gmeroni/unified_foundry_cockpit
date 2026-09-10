@@ -378,6 +378,7 @@ npm run lint           # eslint
 npm run format         # prettier --write .
 npm run build          # typecheck + next build -> .next/
 npm run check:gate     # after a build: is the PRODUCTION build actually gated?
+npm run check:seed     # BEFORE A PUBLIC DEPLOY: is the demo seed safe to serve?
 npm start              # serve the production build
 ```
 

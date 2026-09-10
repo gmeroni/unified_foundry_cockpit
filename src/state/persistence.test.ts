@@ -212,7 +212,7 @@ describe('saveToServer', () => {
 
   it('tells the user to sign in again when the session has expired', async () => {
     // THE CASE PHASE 3 CREATED. The session cookie lasts eight hours
-    // (server/auth/session.ts). A tab left open past that keeps working -- every
+    // (server/auth/auth0.ts's SESSION_SECONDS). A tab left open past that keeps working -- every
     // view is client-side and the store is in memory -- until the next autosave
     // gets a 401, and the user's next question is whether their afternoon's work
     // is gone.

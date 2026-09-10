@@ -148,7 +148,21 @@ export async function handleAdminPatch(
 }
 
 /**
- * `DELETE /api/admin/users`. Auth0 first, then us, and all-or-nothing.
+ * `DELETE /api/admin/users`. Auth0 first, then us -- and NOT atomic, which is
+ * the honest version of a sentence that used to say "all-or-nothing".
+ *
+ * THE WINDOW, stated because a code review found the claim and the code
+ * disagreeing: the pre-flight below passes, `deleteAuth0User` succeeds, a
+ * concurrent demotion lands, and `deleteAppUser`'s own in-transaction guard
+ * then answers `last-admin`. The Auth0 identity is gone and an admin row
+ * remains that the panel cannot remove -- clicking again re-hits the same 409,
+ * and recovery is `npm run role`. Two systems with no shared transaction
+ * cannot be made atomic; what they can be is ordered so the SURVIVING state is
+ * the visible one, which is what the ordering below buys.
+ *
+ * It is not covered by a test, and it is reachable only by two administrators
+ * acting inside the same few milliseconds on a deployment with exactly two of
+ * them. Recorded rather than fixed.
  *
  * THE ORDER IS THE WHOLE DESIGN, and server/auth/management.ts's header has the
  * asymmetry: deleting our row while the Auth0 user survives is a DEMOTION

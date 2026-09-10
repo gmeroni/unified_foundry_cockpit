@@ -10,7 +10,10 @@
 // symmetric:
 //
 //   * Auth0 deleted, our row left behind -> a stale row in the panel naming an
-//     identity that can no longer sign in. Visible, harmless, one click to fix.
+//     identity that can no longer sign in. Visible, and usually one click to
+//     fix -- with one exception a code review caught: if that row is the last
+//     unrevoked admin, the click re-hits the same 409 and recovery is
+//     `npm run role`. See `handleAdminDelete` in ./admin-api.ts.
 //   * Our row deleted, Auth0 left behind -> the account still authenticates,
 //     `ensureAppUser` recreates the row on the next sign-in, and the panel
 //     shows a NEW pending user. Invisible, and it looks like a fresh sign-up.
@@ -59,6 +62,14 @@
 // identities and `e instanceof ManagementError` is false half the time. That
 // cost a 409 once. There is no error class here at all -- every outcome is a
 // value in the union below, and the caller switches on a string.
+//
+// THE HEADING OVERSTATES IT, and a code review was right to say so: there are
+// two `e instanceof Error` below, narrowing a caught value before reading
+// `.message`. That is safe for the opposite reason to the rule -- `Error` is a
+// realm intrinsic, not a class this repository declares, so it has one
+// identity across both module graphs. The rule is about OUR classes. Written
+// down because the next reader will grep for `instanceof`, find two, and
+// otherwise have to work out for themselves why they are fine.
 
 /** Exactly the environment this module reads. Narrow, so a test can supply it. */
 export interface ManagementEnv {
@@ -185,8 +196,29 @@ interface TokenHolder {
  */
 const holder = globalThis as unknown as TokenHolder;
 
+/**
+ * The token cache key: domain and client, separated by something neither can
+ * contain.
+ *
+ * `\0` AS AN ESCAPE, NOT AS A LITERAL BYTE. This line held a real 0x00 --
+ * typed as one, invisible in an editor, at byte 8369 of this file. A code
+ * review found it, and the consequence is worse than the ugliness: ripgrep and
+ * grep classify a file containing a NUL as BINARY and print "Binary file ...
+ * matches" WITHOUT the matching lines, so a repository-wide content search
+ * silently skips it. On a file that holds the Management API credentials and
+ * the delete path, being invisible to search is a review hazard rather than a
+ * cosmetic one -- and git's own binary heuristic only inspects the first 8000
+ * bytes, so ~370 more bytes of comment above this point would have dropped the
+ * whole file out of every diff too.
+ *
+ * The separator is still `\0` because that is the correct choice: a hostname
+ * is letters, digits, dots and hyphens (./auth0.ts's `isBareHostname` enforces
+ * it) and an Auth0 client id is alphanumeric, so neither can contain a NUL and
+ * no pair of configurations can collide by concatenation. Written as an escape,
+ * it says so.
+ */
 function cacheKey(config: ManagementConfig): string {
-  return `${config.domain} ${config.clientId}`;
+  return `${config.domain}\0${config.clientId}`;
 }
 
 /**

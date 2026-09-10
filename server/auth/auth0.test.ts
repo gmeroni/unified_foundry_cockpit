@@ -28,6 +28,8 @@ import {
   MIN_SECRET_LENGTH,
   projectSessionUser,
   readAuth0Config,
+  SESSION_COOKIE,
+  SESSION_SECONDS,
   type Auth0Env,
 } from './auth0.ts';
 import { FIXTURE_AUTH0_ENV } from './fixture.ts';
@@ -164,6 +166,130 @@ describe('the client this app builds', () => {
     for (const [name, path] of Object.entries(AUTH_ROUTES)) {
       expect(declared[name], `the SDK's ${name} route`).toBe(path);
     }
+  });
+
+  it('keeps the session options the security argument rests on', () => {
+    // THE GAP A CODE REVIEW FOUND. Four `Auth0Client` options carried a
+    // paragraph of reasoning in ./auth0.ts and no test at all, and each
+    // survived being flipped with the whole suite green. These are the ones
+    // the constructed client actually exposes; the two it does not are
+    // handled in the test below, honestly rather than by pretending.
+    //
+    //   * `rolling: false` plus an absolute duration is the fixed eight-hour
+    //     session. Rolling would also mean handing every request to
+    //     `auth0.middleware()` so it can touch the cookie.
+    //   * the `__Host-` prefix is REFUSED by a browser if the cookie carries a
+    //     `Domain`, which is what stops a sibling `*.vercel.app` deployment --
+    //     somebody else's -- setting a cookie that shadows this one.
+    //   * `secure: true` is FORCED rather than sniffed from `appBaseUrl`, and
+    //     a `__Host-` cookie without it is refused outright.
+    //
+    // READ THROUGH A CAST, like `routes` above and for the same reason: there
+    // is no supported way to ask a client what it was configured with, so the
+    // choice is a cast that fails loudly or a hard-coded copy of the SDK's
+    // defaults that rots silently. The shape is asserted BEFORE the values, so
+    // an SDK that moves them fails with "re-find these" rather than passing
+    // vacuously on four `undefined`s.
+    const client = auth0ClientFor(config) as unknown as {
+      sessionStore?: {
+        rolling?: boolean;
+        absoluteDuration?: number;
+        sessionCookieName?: string;
+        cookieConfig?: { secure?: boolean; sameSite?: string; path?: string };
+      };
+      transactionStore?: { cookieOptions?: { secure?: boolean; sameSite?: string } };
+    };
+
+    const store = client.sessionStore;
+    expect(store, 'the SDK no longer exposes a session store; re-find these options').toBeDefined();
+    expect(store?.cookieConfig, 'the SDK moved cookieConfig; re-find it').toBeDefined();
+
+    expect(store?.rolling).toBe(false);
+
+    // THE VALUE, NOT JUST THE WIRING. `toBe(SESSION_SECONDS)` alone is a
+    // tautology -- doubling the constant moves both sides and the assertion
+    // stays green, which a mutation run demonstrated. Both are asserted: that
+    // the option was passed, and that the number is still eight hours.
+    expect(store?.absoluteDuration).toBe(SESSION_SECONDS);
+    expect(SESSION_SECONDS).toBe(8 * 60 * 60);
+
+    expect(store?.sessionCookieName).toBe(SESSION_COOKIE);
+    expect(store?.sessionCookieName?.startsWith('__Host-')).toBe(true);
+    expect(store?.cookieConfig?.secure).toBe(true);
+    expect(store?.cookieConfig?.sameSite).toBe('lax');
+    expect(store?.cookieConfig?.path).toBe('/');
+
+    // The short-lived state/PKCE cookie. `Lax` is correct here because the
+    // callback is a top-level GET navigation, which a Lax cookie IS sent on.
+    expect(client.transactionStore?.cookieOptions?.secure).toBe(true);
+    expect(client.transactionStore?.cookieOptions?.sameSite).toBe('lax');
+  });
+
+  it('forces `secure` over an http base URL, which is the case that distinguishes it', () => {
+    // THE ASSERTION ABOVE CANNOT SEE THIS ONE. The fixture's `APP_BASE_URL` is
+    // https, and the SDK derives `secure` from the base URL's protocol -- so
+    // deleting `secure: true` from ./auth0.ts leaves `cookieConfig.secure`
+    // true anyway and the test stays green. A mutation run showed exactly
+    // that.
+    //
+    // The case the option exists for is an HTTP base URL: the e2e suite runs
+    // the whole app on `http://127.0.0.1:5273`, where the sniff would give
+    // `false` -- and a `__Host-` cookie without `Secure` is refused by the
+    // browser outright, so the suite would not be exercising the cookie
+    // production sets. Chromium treats loopback as trustworthy, so a `Secure`
+    // cookie IS stored there. This is the only configuration in which the
+    // forcing is observable, which is why it gets its own case.
+    const httpResult = readAuth0Config({
+      ...FIXTURE_AUTH0_ENV,
+      APP_BASE_URL: 'http://127.0.0.1:5273/',
+    });
+    if (!httpResult.ok) throw new Error('an http origin must still be a valid configuration');
+
+    const overHttp = auth0ClientFor(httpResult.config) as unknown as {
+      sessionStore?: { cookieConfig?: { secure?: boolean } };
+    };
+    expect(
+      overHttp.sessionStore?.cookieConfig?.secure,
+      'a __Host- cookie without Secure is refused by the browser outright',
+    ).toBe(true);
+  });
+
+  it('cannot check two options, and here is what covers them instead', () => {
+    // `beforeSessionSaved` AND `enableAccessTokenEndpoint` ARE NOT
+    // INTROSPECTABLE. Measured, not assumed: the constructed client's own
+    // property names are exactly `routes`, `transactionStore`, `sessionStore`
+    // and `provider`. Neither option appears on any of them -- the SDK closes
+    // over both -- so there is no cast that reaches them and no assertion this
+    // file can make. Saying so is the point; a test that asserted
+    // `undefined === undefined` would look like coverage and be worse than
+    // nothing.
+    const client = auth0ClientFor(config) as unknown as Record<string, unknown>;
+    expect(Object.getOwnPropertyNames(client).sort()).toEqual([
+      'provider',
+      'routes',
+      'sessionStore',
+      'transactionStore',
+    ]);
+
+    // WHAT COVERS THEM ANYWAY:
+    //
+    //   * `enableAccessTokenEndpoint: false` is defence in depth, and the
+    //     ACTUAL control is one layer up. `/auth/access-token` is not in
+    //     `AUTH_ROUTES`, so ./gate.ts never hands the SDK a request for it and
+    //     the path is gated like `/nonsense` -- which ./gate.test.ts asserts
+    //     directly ("gates every SDK route this app does not mount"). The flag
+    //     regressing would not open the endpoint; the allowlist regressing
+    //     would, and that is tested.
+    //   * `beforeSessionSaved` has NO equivalent second layer, and this is the
+    //     honest gap in the file. Losing it means the SDK filters `amr` out of
+    //     the session and `isPasskeyAuthentication` sees `undefined` on every
+    //     request -- which fails CLOSED (nobody signs in) rather than open, so
+    //     it is an availability regression rather than a security one, and it
+    //     is caught by the first real sign-in and by `npm run check:gate`'s
+    //     "a passkey session is accepted" check against the production build.
+    //     `keepPasskeyEvidence` and `projectSessionUser` are unit-tested below;
+    //     what is untested is that the client was handed them.
+    expect(AUTH_ROUTES).not.toHaveProperty('accessToken');
   });
 
   it('does not answer the endpoints this app never asked for', () => {

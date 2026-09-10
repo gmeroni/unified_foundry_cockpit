@@ -64,7 +64,7 @@ const SAVE_TIMEOUT_MS = 15_000;
  * What the user is told when the session has expired mid-session.
  *
  * THE CASE THIS EXISTS FOR. The session cookie lasts eight hours
- * (server/auth/session.ts). A tab left open past that keeps working perfectly --
+ * (server/auth/auth0.ts's SESSION_SECONDS). A tab left open past that keeps working perfectly --
  * every view is client-side, the store is in memory -- until the next autosave,
  * which gets a 401. Without this the `!res.ok` branch below reported
  * "server responded 401", and the user's next move is to wonder whether their

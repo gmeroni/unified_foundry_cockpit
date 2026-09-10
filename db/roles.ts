@@ -250,7 +250,8 @@ export async function ensureAppUser(
   const rows = await db.query<AppUserRow>(
     `INSERT INTO app_user (sub, email, role, created_at, updated_at, updated_by, last_seen_at, revoked_at)
           VALUES ($1, $2, $3, $4, $4, NULL, $4, NULL)
-     ON CONFLICT (sub) DO UPDATE SET email = EXCLUDED.email, last_seen_at = EXCLUDED.last_seen_at
+     ON CONFLICT (sub) DO UPDATE SET email = COALESCE(EXCLUDED.email, app_user.email),
+                                     last_seen_at = EXCLUDED.last_seen_at
        RETURNING ${COLUMNS}`,
     [sub, email, initialRole, now],
   );
@@ -448,7 +449,7 @@ export async function setAppUserRevoked(
  * leaves the Auth0 user intact, and their next sign-in inserts a fresh
  * `pending` row -- which is a demotion wearing the word "delete".
  * server/auth/management.ts removes the Auth0 user FIRST and only then calls
- * this; app/api/admin/users/[sub]/route.ts is the only caller and refuses the
+ * this; app/api/admin/users/route.ts is the only caller and refuses the
  * whole operation when Auth0 cannot be reached.
  *
  * The last-admin guard applies here too, and for the sharper version of the

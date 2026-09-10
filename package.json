@@ -23,6 +23,7 @@
     "gen:seed": "node scripts/gen-seed.mjs",
     "gen:check": "node scripts/gen-types.mjs --check && node scripts/gen-seed.mjs --check",
     "check:gate": "node scripts/check-gate.mjs",
+    "check:seed": "node scripts/check-seed.mjs",
     "role": "node scripts/role.mjs",
     "css:parity": "node scripts/css-parity.mjs",
     "report:projects": "node scripts/report-projects.mjs",

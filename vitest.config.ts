@@ -82,16 +82,18 @@ export default defineConfig({
           // redaction that silently never ran would be the worst possible
           // outcome. Count the `node` project's files if this is ever in doubt.
           //
-          // `app/**/*.test.ts` IS HERE FOR A HOLE, NOT FOR A FILE. There is no
-          // such file today: the jsdom project below takes `app/**/*.test.tsx`,
-          // and every test under app/ so far has been a component. A ROUTE
-          // HANDLER test is not — `app/api/state/route.test.ts` is plain `.ts`
-          // — and it would have matched NOTHING: not this project (which
-          // stopped at server/), not that one (which wants `.tsx`). It would
-          // have been collected by no runner, reported by none, and looked
-          // exactly like a passing test file in the tree. This repository has
-          // already lost a whole file that way once. Declared empty is the
-          // cheap half of that lesson.
+          // `app/**/*.test.ts` WAS ADDED FOR A HOLE, AND THEN A FILE ARRIVED.
+          // Before it, this project stopped at `server/` and the jsdom project
+          // below took `app/**/*.test.tsx` -- every test under app/ having been
+          // a component. A ROUTE HANDLER test is not: it is plain `.ts`, and it
+          // would have matched NOTHING. Collected by no runner, reported by
+          // none, and indistinguishable in the tree from a passing test file.
+          // This repository has already lost a whole file that way once.
+          //
+          // `app/api/admin/users/route.test.ts` is that file now -- 26 cases
+          // over the admin route's guard, collected by exactly this glob, and
+          // `npx vitest run app/api` exits 1 with "No test files found" if the
+          // glob is ever narrowed again.
           include: [
             'src/**/*.test.ts',
             'db/**/*.test.ts',

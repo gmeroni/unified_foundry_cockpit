@@ -129,7 +129,7 @@ export const AUTH_PATHS: readonly string[] = Object.values(AUTH_ROUTES);
  * are invented throughout; nothing in it identifies the engagement", directly
  * under a sentence telling the reader to check rather than assume. Nobody had
  * checked. A security review of this phase did, and
- * `src/state/seed.overlap.test.ts` now measures it on every run:
+ * `db/seedDisclosure.test.ts` now measures it on every run:
  *
  *     resource names   12 of 12 identical to the live dataset
  *     project names     7 of 8
