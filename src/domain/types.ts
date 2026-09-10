@@ -54,6 +54,30 @@ export interface Allocation {
   fte: number; // >= 0, fractional allowed (0, 0.5, 1, ...)
 }
 
+/**
+ * Roster membership: this person is staffed in this quarter. `Resource` is the
+ * PERSON (name, area, skill — all global); this says which quarters they are on
+ * the team for. Mirrors `woByQuarter`/`project_wo`, which says the same kind of
+ * thing about a project and a Work Order: a quarter PRESENT here staffs them,
+ * ABSENT means they are not on it.
+ *
+ * NOT DERIVED from the allocation cells, even though those already carry the
+ * month in their `weekKey`: `allocations` is SPARSE and a missing cell means
+ * 0 FTE, so "on the roster this quarter, at 0 FTE" — a real state, and the one
+ * you are in the moment you add someone — has no representation in it. Deriving
+ * membership from "has at least one allocation" would make clearing a person's
+ * last cell silently unstaff them.
+ *
+ * INVARIANT: an Allocation may exist only for a (resourceId, quarter) that has a
+ * row here. Enforced in src/state/slices/capacity.ts, NOT by the schema, which
+ * cannot express `quarterKeyOf(week_key)` as a foreign key. See the header of
+ * db/migrations/0003_resource_quarter.sql for why no trigger enforces it either.
+ */
+export interface ResourceQuarter {
+  resourceId: ID;
+  quarterKey: string; // 'Q3.26' — unconstrained, as project_wo.quarter_key is
+}
+
 export interface Project {
   id: ID;
   name: string;
@@ -155,7 +179,18 @@ export interface BusinessDayOverride {
 
 export interface AppState {
   schemaVersion: number; // current = CURRENT_SCHEMA_VERSION (domain/schemaVersion.ts)
-  period: Period; // capacity quarter (weeks + supply/demand/gap) — stays Q3
+  /**
+   * The DEFAULT capacity quarter: the month set the engine's roll-ups fall back
+   * to, `addProject`'s starting horizon, and the floor `unionEstimateMonths`
+   * applies when there are no projects. Exactly 3 months, pinned by both
+   * validators.
+   *
+   * It is NOT "the quarter capacity lives in" any more — `resourceQuarters` gave
+   * the roster its own dimension, and the views drive off the selected quarter
+   * rather than this. It stayed Q3.26 while that was the only staffed quarter;
+   * it is a default now, not a limit.
+   */
+  period: Period;
   /** Global estimate horizon: the union of every project's own `estimateMonths`
    * (floored to `period.months` when there are no projects). Chronological,
    * de-duplicated. Auto-maintained by the store — the per-project horizons are
@@ -165,6 +200,7 @@ export interface AppState {
   skillProfiles: SkillProfile[];
   resources: Resource[];
   allocations: Allocation[]; // sparse
+  resourceQuarters: ResourceQuarter[]; // roster membership, one row per (person, quarter)
   projects: Project[];
   estimateRows: EstimateRow[];
   estimates: Estimate[]; // sparse

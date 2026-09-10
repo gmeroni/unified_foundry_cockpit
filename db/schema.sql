@@ -137,6 +137,20 @@ CREATE TABLE allocation (
   CONSTRAINT allocation_fte_finite CHECK (fte < 'Infinity'::double precision)
 );
 
+-- Roster membership: a quarter PRESENT here staffs that resource for that
+-- quarter; ABSENT means they are not on it -- the same contract project_wo has.
+-- NOT derivable from `allocation`, which is sparse: "on the roster at 0 FTE" has
+-- no cell to be. `quarter_key` is unconstrained text, as project_wo's is.
+-- The invariant "an allocation exists only for a (resource, quarter) with
+-- membership" is enforced in the STORE, not here; see the header of
+-- db/migrations/0003_resource_quarter.sql for why not a trigger.
+CREATE TABLE resource_quarter (
+  resource_id text    NOT NULL REFERENCES resource(id) ON DELETE CASCADE,
+  quarter_key text    NOT NULL,
+  seq         integer NOT NULL UNIQUE,
+  PRIMARY KEY (resource_id, quarter_key)
+);
+
 -- ---------------------------------------------------------------------------
 -- Contract
 -- ---------------------------------------------------------------------------

@@ -108,6 +108,12 @@ export interface DbResource {
   ord: number;
 }
 
+export interface DbResourceQuarter {
+  resource_id: string;
+  quarter_key: string;
+  seq: number;
+}
+
 export interface DbSchemaMigrations {
   id: string;
   applied_at: string;
@@ -144,6 +150,7 @@ export interface TableRows {
   project_wo: DbProjectWo;
   rate_config: DbRateConfig;
   resource: DbResource;
+  resource_quarter: DbResourceQuarter;
   schema_migrations: DbSchemaMigrations;
   skill_profile: DbSkillProfile;
   sow: DbSow;
