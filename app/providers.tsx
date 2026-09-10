@@ -35,6 +35,22 @@ const AppTree = dynamic(() => import('./app-tree'), {
   loading: () => <BootPending />,
 });
 
-export function AppProviders({ boot, children }: { boot: LoadedSnapshot; children: ReactNode }) {
-  return <AppTree boot={boot}>{children}</AppTree>;
+export function AppProviders({
+  boot,
+  isAdmin,
+  children,
+}: {
+  boot: LoadedSnapshot;
+  // Decided on the SERVER and carried down as a boolean, because the client
+  // tree has no way to ask. It is a hint for one nav link and nothing else:
+  // `/admin` re-derives the answer for itself, so a browser that flips this
+  // to `true` in devtools gets a link to a page that refuses it.
+  isAdmin: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <AppTree boot={boot} isAdmin={isAdmin}>
+      {children}
+    </AppTree>
+  );
 }

@@ -10,7 +10,7 @@
 // announcer and the handler separately would have proved both halves worked
 // while they were wired to nothing.
 
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
@@ -90,5 +90,33 @@ describe('AppShell quarter announcement', () => {
 
     expect(key).toMatch(/^Q[1-4]\.\d{2}$/); // the picker still shows the key…
     expect(screen.getByRole('status').textContent).not.toContain(key); // …and it is not what is said
+  });
+
+  it('offers no Admin link by default, and one when the server says so', () => {
+    // TWO ASSERTIONS AND THE FIRST IS THE IMPORTANT ONE. `isAdmin` defaults to
+    // `false`, so a caller that forgets to thread it under-offers rather than
+    // over-offers -- and every caller that predates the prop keeps behaving as
+    // it did.
+    //
+    // It is a courtesy, not a boundary: `/admin` decides for itself, above its
+    // own store read, so a reader who flips this gets a link to a page that
+    // refuses them. That is why there is no test here claiming the absent
+    // link protects anything.
+    render(
+      <SelectedQuarterProvider>
+        <AppShell>{null}</AppShell>
+      </SelectedQuarterProvider>,
+    );
+    expect(screen.queryByRole('link', { name: /administration/i })).not.toBeInTheDocument();
+
+    cleanup();
+
+    render(
+      <SelectedQuarterProvider>
+        <AppShell isAdmin>{null}</AppShell>
+      </SelectedQuarterProvider>,
+    );
+    const link = screen.getByRole('link', { name: /administration/i });
+    expect(link).toHaveAttribute('href', '/admin');
   });
 });

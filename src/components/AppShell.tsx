@@ -64,7 +64,26 @@ function spokenQuarter(key: string): string {
   return m ? `Q${m[1]} 20${m[2]}` : key;
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  isAdmin = false,
+}: {
+  children: ReactNode;
+  /**
+   * Whether to offer the Admin link.
+   *
+   * DEFAULTS TO FALSE, AND THE DEFAULT IS THE SAFE ONE. Every existing caller
+   * of this component -- including src/components/AppShell.test.tsx -- gets no
+   * link rather than a link, so a caller that forgets to thread the prop
+   * under-offers rather than over-offers.
+   *
+   * IT IS A HINT AND NOT A CONTROL. `/admin` derives the answer for itself on
+   * the server (app/admin/page.tsx, above its store read), so a reader who
+   * flips this in devtools gets a link to a page that refuses them by name.
+   * Hiding it is a courtesy to the other three roles, not a boundary.
+   */
+  isAdmin?: boolean;
+}) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const { selectedQuarter, setSelectedQuarter, availableQuarters } = useSelectedQuarter();
   const pathname = usePathname();
@@ -167,6 +186,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <GearIcon />
           </Link>
+          {/* Text rather than an icon, unlike its neighbour: there is no
+              established glyph for "manage who may use this", and a second
+              unlabelled square beside the gear would read as a variant of it.
+              Rendered only for an administrator -- see the prop's docblock for
+              why that is a courtesy and not a control. */}
+          {isAdmin ? (
+            <Link
+              href="/admin"
+              className="topnav__link"
+              aria-label="Administration: who may use this cockpit"
+            >
+              Admin
+            </Link>
+          ) : null}
           <button
             type="button"
             className="topnav__theme"

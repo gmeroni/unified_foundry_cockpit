@@ -46,11 +46,24 @@
 import { Suspense } from 'react';
 import { BootGate } from '../boot-gate';
 import { Guarded } from '../guarded';
+import { permits } from '../../server/auth/access.ts';
+import { cockpitPageAccess } from '../../server/auth/guard.ts';
 import { BootPending } from '@/components/Boot';
 
 export const dynamic = 'force-dynamic';
 
-export default function CockpitLayout({ children }: { children: React.ReactNode }) {
+export default async function CockpitLayout({ children }: { children: React.ReactNode }) {
+  // WHETHER TO OFFER THE ADMIN LINK, decided here because the client tree has
+  // no way to ask and Next gives a layout no way to pass props past
+  // `children`. It costs NO extra query: `cockpitPageAccess` is `cache()`d, so
+  // this and the `<Guarded>` below are the same `SELECT`.
+  //
+  // IT IS A HINT. `/admin` re-derives the answer for itself, above its own
+  // store read, so a browser that flips this boolean gets a link to a page
+  // that refuses it. src/components/AppShell.tsx's prop docblock says the same
+  // thing at the other end.
+  const isAdmin = permits(await cockpitPageAccess(), 'admin');
+
   // THE SECOND CHECK, and these five pages need it for the same reason
   // /api/state does: `BootGate` below renders the whole snapshot -- 23 client
   // projects with euro contract values and 15 named people, ~124 KB -- into this
@@ -82,7 +95,7 @@ export default function CockpitLayout({ children }: { children: React.ReactNode 
   return (
     <Guarded required="viewer">
       <Suspense fallback={<BootPending />}>
-        <BootGate>{children}</BootGate>
+        <BootGate isAdmin={isAdmin}>{children}</BootGate>
       </Suspense>
     </Guarded>
   );

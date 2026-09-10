@@ -24,9 +24,13 @@ import { readBootSnapshot } from '../server/state.ts';
 import { BootFailed } from '@/components/Boot';
 import { AppProviders } from './providers';
 
-export async function BootGate({ children }: { children: ReactNode }) {
+export async function BootGate({ isAdmin, children }: { isAdmin: boolean; children: ReactNode }) {
   const boot = await readBootSnapshot();
   if (boot.status === 'error')
     return <BootFailed reference={boot.reference} remedy={boot.remedy} />;
-  return <AppProviders boot={boot}>{children}</AppProviders>;
+  return (
+    <AppProviders boot={boot} isAdmin={isAdmin}>
+      {children}
+    </AppProviders>
+  );
 }

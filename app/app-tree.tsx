@@ -19,13 +19,22 @@ import { ToastProvider } from '@/components/ui';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { StateProvider, type LoadedSnapshot } from '@/state/StateProvider';
 
-export default function AppTree({ boot, children }: { boot: LoadedSnapshot; children: ReactNode }) {
+export default function AppTree({
+  boot,
+  isAdmin,
+  children,
+}: {
+  boot: LoadedSnapshot;
+  /** Whether to offer the Admin link. See app/providers.tsx: a hint, not a control. */
+  isAdmin: boolean;
+  children: ReactNode;
+}) {
   return (
     <ToastProvider>
       <PersistenceStatus />
       <StateProvider boot={boot}>
         <SelectedQuarterProvider>
-          <AppShell>{children}</AppShell>
+          <AppShell isAdmin={isAdmin}>{children}</AppShell>
         </SelectedQuarterProvider>
       </StateProvider>
     </ToastProvider>
