@@ -1,17 +1,34 @@
 // CombinedTeamModal — an on-the-fly, read-only "what does the merged team look
 // like?" popup for a hand-picked set of projects. Nothing is saved: it sums the
 // selected projects' T4 estimates into one skill × month FTE grid (the same
-// engine roll-up the Demand page uses, scoped to these project IDs), banded by
-// quarter, with a selected-quarter Avg column and a monthly-team-total footer.
+// engine roll-up the Demand page uses, scoped to these project IDs), with a
+// monthly-team-total footer.
+//
+// SCOPED TO THE SELECTED QUARTER'S THREE MONTHS — quarterMonths(selectedQuarter),
+// the line Cockpit and Capacity open with — and NOT to the union of the picked
+// projects' horizons. That union ran to twenty month columns, a per-quarter Avg
+// beside each and an Overall Avg, all inside a fixed-width modal with DataGrid
+// `fit`: every header and every value rendered as an ellipsis ("S…", "0…"),
+// which is not a table. One quarter is also the only scope this popup ever
+// claimed — its own header reads "Avg · Q1.27" — and the scope the page behind
+// it is already on: Demand hides projects whose effort sits entirely elsewhere.
+//
+// ONE QUARTER MEANS ONE AVG COLUMN. A per-quarter average and an "Overall"
+// average over the same three months are the same number, so the Overall column
+// and its footer cell are gone. The Avg sits OUTSIDE the quarter band (the band
+// covers the months), which is why bandGroups below passes trailing: 1 —
+// assertBandGroups throws in development if that count is ever wrong again.
 //
 // Roles are free text per project, so the merge aggregates on the normalized
 // SKILL each role maps to (the axis the engine sums on). Descoped projects are
-// excluded by the roll-up. Only skills with >0 FTE across the set are shown so
-// the table reads as a team composition, not a full skill matrix.
+// excluded by the roll-up. Only skills with >0 FTE IN THE SELECTED QUARTER are
+// shown, so the table reads as a team composition, not a full skill matrix — a
+// project whose effort sits in other quarters contributes nothing here, which
+// the empty state says out loud.
 
 import { useCallback, useMemo } from 'react';
 import type { SkillProfile } from '@/domain/types';
-import { monthLabel, orderedQuarters, quarterKeyOf, quarterMonths } from '@/engine';
+import { monthLabel, quarterMonths } from '@/engine';
 import { formatFte } from '@/lib/format';
 import {
   DataGrid,
@@ -34,8 +51,8 @@ export interface CombinedTeamModalProps {
   projectIds: ReadonlyArray<string>;
 }
 
-// Module-level (not a per-render closure): a stable header renderer for the
-// per-quarter/overall Avg columns so it never invalidates the `columns` memo.
+// Module-level (not a per-render closure): a stable header renderer for the Avg
+// column so it never invalidates the `columns` memo.
 function avgHead(label: string) {
   return (
     <span className="demand-rollup__avg-head">
@@ -58,43 +75,30 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
     [data.projects, idSet],
   );
 
-  // Months = union of the picked projects' own horizons (each project spans its
-  // own months), sorted; falls back to the selected quarter when empty.
-  const months = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of pickedProjects) for (const m of p.estimateMonths) set.add(m);
-    const arr = [...set].sort();
-    return arr.length > 0 ? arr : quarterMonths(selectedQuarter);
-  }, [pickedProjects, selectedQuarter]);
+  // Months = the SELECTED QUARTER's three, the same one-liner Cockpit and
+  // Capacity open with. See the header comment for why not the union of the
+  // picked projects' horizons.
+  const months = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
 
   const demand = useDemandBySkillMonth(months, projectIds);
 
   const demandByKey = useMemo(() => indexFteBySkillMonth(demand), [demand]);
 
-  // Only skills the merged team actually needs (any FTE across the horizon).
+  // Only skills the merged team actually needs (any FTE in the selected quarter).
   const teamSkills = useMemo(
     () =>
       skills.filter((s) => months.some((m) => (demandByKey.get(skillMonthKey(s.id, m)) ?? 0) > 0)),
     [skills, months, demandByKey],
   );
 
+  // Busiest cell IN THIS QUARTER, for the colour scale. Anchoring the ramp on a
+  // max that is off-screen wastes its range and washes every visible cell pale;
+  // the Cockpit's diverging scale is normalized per selected quarter for the
+  // same reason. Colour is therefore not comparable across quarters.
   const maxCell = useMemo(() => demand.reduce((m, c) => (c.fte > m ? c.fte : m), 0), [demand]);
 
-  // Quarters spanned + the (chronological) months within each. Drives the
-  // per-quarter Avg subtotal columns and the group bands.
-  const quarters = useMemo(() => orderedQuarters(months), [months]);
-  const monthsByQuarter = useMemo(() => {
-    const m = new Map<string, string[]>();
-    for (const q of quarters)
-      m.set(
-        q,
-        months.filter((mo) => quarterKeyOf(mo) === q),
-      );
-    return m;
-  }, [quarters, months]);
-
   // Team total FTE per month, in one pass — shared by the footer and every
-  // average below (per-skill, per-quarter, overall, and the header teaser).
+  // average below (per-skill, the quarter's, and the header teaser).
   const teamTotalByMonth = useMemo(() => {
     const m = new Map<string, number>();
     for (const mo of months) {
@@ -108,7 +112,8 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
   // A headcount averages over months (never sums): avg monthly FTE over a span.
   // useCallback'd (not plain closures) so `columns`/`footer` below can depend
   // on them and only recompute when the underlying maps actually change,
-  // rather than on every render.
+  // rather than on every render. The month list stays an explicit argument so
+  // "which months does this average?" is visible at the call site.
   const skillAvg = useCallback(
     (skillId: string, ms: string[]): number =>
       averageOverMonths(ms, (mo) => demandByKey.get(skillMonthKey(skillId, mo)) ?? 0),
@@ -123,18 +128,15 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
     [teamMonthTotal],
   );
 
-  // Header teaser: combined avg monthly team size, scoped to the selected
-  // quarter's months present in the horizon (matches the Demand rollup).
-  const avgMonths = useMemo(
-    () => quarterMonths(selectedQuarter).filter((m) => months.includes(m)),
-    [selectedQuarter, months],
-  );
-  const combinedAvg = teamAvg(avgMonths);
+  // Header teaser: combined avg monthly team size. Identical to the footer's Avg
+  // cell by construction — same three months, same function — which is what the
+  // header was always claiming.
+  const combinedAvg = teamAvg(months);
 
-  // Columns: Skill, then each quarter's months followed by that quarter's Avg
-  // subtotal, then an Overall Avg across the whole horizon. Memoized so the
-  // identity is stable across renders that don't touch these deps (lets
-  // DataGrid's own per-column memos — sticky offsets, base cell style — hit).
+  // Columns: Skill, the quarter's three months, then the quarter's Avg.
+  // Memoized so the identity is stable across renders that don't touch these
+  // deps (lets DataGrid's own per-column memos — sticky offsets, base cell
+  // style — hit).
   const columns = useMemo<DataGridColumn<SkillProfile>[]>(() => {
     const cols: DataGridColumn<SkillProfile>[] = [
       {
@@ -145,78 +147,63 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
         render: (skill) => skill.name,
       },
     ];
-    for (const q of quarters) {
-      for (const month of monthsByQuarter.get(q) ?? []) {
-        cols.push({
-          key: month,
-          header: monthLabel(month),
-          align: 'right',
-          cellStyle: (skill) =>
-            sequentialTintStyle(demandByKey.get(skillMonthKey(skill.id, month)) ?? 0, maxCell),
-          render: (skill) => (
-            <span className="num">
-              {formatFte(demandByKey.get(skillMonthKey(skill.id, month)) ?? 0)}
-            </span>
-          ),
-        });
-      }
+    for (const month of months) {
       cols.push({
-        key: `avg-${q}`,
-        header: avgHead(q),
+        key: month,
+        header: monthLabel(month),
         align: 'right',
-        className: 'dg-col--summary',
+        cellStyle: (skill) =>
+          sequentialTintStyle(demandByKey.get(skillMonthKey(skill.id, month)) ?? 0, maxCell),
         render: (skill) => (
-          <span className="num">{formatFte(skillAvg(skill.id, monthsByQuarter.get(q) ?? []))}</span>
+          <span className="num">
+            {formatFte(demandByKey.get(skillMonthKey(skill.id, month)) ?? 0)}
+          </span>
         ),
       });
     }
+    // Stable key, not `avg-${selectedQuarter}`: it is the same column when the
+    // quarter changes, so don't remount its cells.
     cols.push({
-      key: 'avg-overall',
-      header: avgHead('Overall'),
+      key: 'avg',
+      header: avgHead(selectedQuarter),
       align: 'right',
       className: 'dg-col--summary',
       render: (skill) => <span className="num">{formatFte(skillAvg(skill.id, months))}</span>,
     });
     return cols;
-  }, [quarters, monthsByQuarter, demandByKey, maxCell, months, skillAvg]);
+  }, [months, demandByKey, maxCell, skillAvg, selectedQuarter]);
 
-  // Footer: per-month team totals, each quarter's Avg subtotal, then Overall Avg.
+  // Footer: per-month team totals, then the quarter's Avg. Must stay the same
+  // length as `columns` — nothing asserts this one, it just misaligns.
   const footer = useMemo<DataGridFooterCell[]>(() => {
     const cells: DataGridFooterCell[] = [
       { key: 'label', content: 'Total team', sticky: true, align: 'left' },
     ];
-    for (const q of quarters) {
-      for (const m of monthsByQuarter.get(q) ?? []) {
-        cells.push({ key: `t-${m}`, content: formatFte(teamMonthTotal(m)), align: 'right' });
-      }
-      cells.push({
-        key: `favg-${q}`,
-        content: formatFte(teamAvg(monthsByQuarter.get(q) ?? [])),
-        align: 'right',
-        className: 'dg-col--summary',
-      });
+    for (const m of months) {
+      cells.push({ key: `t-${m}`, content: formatFte(teamMonthTotal(m)), align: 'right' });
     }
     cells.push({
-      key: 'favg-overall',
+      key: 'favg',
       content: formatFte(teamAvg(months)),
       align: 'right',
       className: 'dg-col--summary',
     });
     return cells;
-  }, [quarters, monthsByQuarter, teamMonthTotal, teamAvg, months]);
+  }, [months, teamMonthTotal, teamAvg]);
 
-  // Group bands: Skill (blank), each quarter spanning its months + its Avg col,
-  // then a blank band over the Overall Avg.
-  const groups = useMemo<DataGridGroup[]>(() => {
-    return bandGroups({
-      keys: quarters,
-      // +1 for the quarter's own average column, which sits inside its band.
-      span: (q) => (monthsByQuarter.get(q)?.length ?? 0) + 1,
-      className: (q) => (q === selectedQuarter ? 'dg__group--focus' : undefined),
-      leading: 1, // the skill column
-      trailing: 1, // the overall-average column
-    });
-  }, [quarters, monthsByQuarter, selectedQuarter]);
+  // Group bands: Skill (blank), the selected quarter over its months, then a
+  // blank band over the Avg. 1 + 3 + 1 = 5 = columns.length.
+  const groups = useMemo<DataGridGroup[]>(
+    () =>
+      bandGroups({
+        keys: [selectedQuarter],
+        span: () => months.length,
+        className: () => 'dg__group--focus',
+        leading: 1, // the skill column
+        trailing: 1, // the Avg column
+      }),
+    [selectedQuarter, months],
+  );
 
   return (
     <Modal
@@ -252,9 +239,9 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
           rows={teamSkills}
           rowKey={(skill) => skill.id}
           fit
-          caption={`Combined team by skill × month across ${pickedProjects.length} selected projects. Roles aggregate on their mapped skill; Descoped projects excluded. Avg columns are the average monthly FTE per quarter and overall. Temporary view — nothing is saved.`}
+          caption={`Combined team by skill × month for ${selectedQuarter} across ${pickedProjects.length} selected projects. Roles aggregate on their mapped skill; Descoped projects excluded. Avg is the quarter's monthly average. Temporary view — nothing is saved.`}
           emptyTitle="No team demand"
-          emptyHint="The selected projects have no priced estimate cells (or are all descoped)."
+          emptyHint={`None of the selected projects price effort into ${selectedQuarter} — they are descoped, or have no estimate rows yet.`}
         />
       </div>
     </Modal>
