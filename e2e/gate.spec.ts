@@ -46,16 +46,28 @@
 // REFUSAL -- which is the response an unauthenticated crawler receives and the
 // one `server/auth/gate.ts` sets those headers on.
 //
-// AND FOLLOWING THE REDIRECT LOCALLY DOES NOT TERMINATE. Measured, not
-// supposed. playwright.config.ts gives the disposable server an INVENTED tenant
-// on a `.invalid` name, so OIDC discovery fails; `gate()` catches that and calls
-// its own `refuse()`, which redirects to `/auth/login` -- the path that just
-// failed -- with a `returnTo` pointing at itself. A browser walks that until
-// Chromium gives up with ERR_TOO_MANY_REDIRECTS. That is a REAL production
-// failure mode, not an artefact of the fixture: any deployment whose tenant is
-// unreachable puts every browser into the same loop, which is precisely the loop
-// `DENIED_PATH` was introduced to prevent one branch over. It is reported
-// separately; this file works around it and says so rather than hiding it.
+// AND FOLLOWING THE REDIRECT LOCALLY LANDS ON A 500, WHICH IS WORTH KNOWING
+// BEFORE READING THE BROWSER TEST BELOW. playwright.config.ts gives the
+// disposable server an INVENTED tenant on a `.invalid` name, so OIDC discovery
+// cannot complete. Measured on this stack rather than reasoned about, because
+// the first draft of this paragraph guessed a redirect loop and was wrong:
+//
+//     [gate-spike] status=500 url=http://127.0.0.1:5273/auth/login?returnTo=%2Fcontract
+//     [gate-spike] bodyLen=212 mentionsTenant=false mentionsDiscovery=false
+//     <pre>An error occurred while trying to initiate the login request.</pre>
+//
+// Three things follow. `page.goto` RESOLVES -- there is no loop and no
+// ERR_TOO_MANY_REDIRECTS, just one 303 and then a terminal 500, about eight
+// seconds of DNS timeout later. The 500 is the SDK's OWN error page, not this
+// app's: `client.middleware` RETURNS it rather than throwing, so `gate()`'s
+// catch around that call is not what handles an unreachable tenant, whatever
+// server/auth/gate.ts's comment there implies. And the page carries one generic
+// sentence -- no tenant name, no stack -- with the gate's security headers on
+// it, because `withHeaders` decorates whatever the SDK returned.
+//
+// THAT LAST POINT IS AN OBSERVATION AND NOT A GUARANTEE. Nothing in this file
+// asserts it, so nothing would notice if an SDK release made that page
+// verbose. It is written down because it was measured, not because it is safe.
 
 import { expect, test } from '@playwright/test';
 import {
@@ -98,19 +110,21 @@ test(
   'an unauthenticated browser never sees the cockpit, wherever the redirect ends',
   { tag: PREVIEW },
   async ({ page }) => {
-    // THE NAVIGATION ERROR IS SWALLOWED ON PURPOSE, AND THE ASSERTIONS BELOW ARE
-    // THE TEST. Where this navigation ENDS depends on something outside the
-    // app: with a reachable tenant the browser leaves for Universal Login, and
-    // with the invented one it walks the redirect loop the header describes
-    // until Chromium refuses. Both are "not the cockpit", which is the security
-    // property; neither is worth asserting on directly, because doing so would
-    // pin the tenant's reachability into a test about this app's gate.
+    // WHERE THIS NAVIGATION ENDS IS DELIBERATELY NOT ASSERTED, because it
+    // depends on something outside the app. Against the deployed preview the
+    // browser leaves this origin for Universal Login; locally it stops on the
+    // SDK's 500, for the reason the header measures. Pinning either would put
+    // the tenant's reachability inside a test about this app's gate.
     //
-    // WHAT WOULD OTHERWISE BE HIDDEN IS COVERED ABOVE. A 500, a 200, a redirect
-    // to the wrong place -- every one of those is a hard failure in the five
-    // status-code tests, which do not follow anything. This one adds the claim
-    // those cannot make: no chrome, no nav, no dataset ever reached a real
-    // browser.
+    // THE ERROR IS SWALLOWED FOR THE SAME REASON and not because one is
+    // expected -- measured, it does not throw today. A future SDK that returned
+    // a net-level failure instead should not turn this test red, because the
+    // claim below holds either way.
+    //
+    // WHAT WOULD OTHERWISE BE HIDDEN IS COVERED ABOVE. A 200, or a 303 pointing
+    // somewhere other than the login route, is a hard failure in the five
+    // status-code tests, which follow nothing. This one adds the claim those
+    // cannot make: no chrome, no nav, no dataset ever reached a real browser.
     await page.goto(routeUrl('contract')).catch(() => undefined);
 
     await expect(page.getByRole('navigation')).toHaveCount(0);

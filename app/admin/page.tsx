@@ -193,20 +193,50 @@ export default async function AdminPage() {
               {users.map((user) => {
                 const revoked = isRevoked(user);
                 const isSelf = you !== null && you.sub === user.sub;
-                // The email when there is one, otherwise the `sub` -- and the
-                // `sub` is on the row either way, because it is the only value
-                // that identifies a row to `npm run role`, to
-                // `COCKPIT_BOOTSTRAP_SUB`, and to the person asking to be let
-                // in. An address is what an administrator recognises; the
-                // `sub` is what the system means.
-                const identity = user.email ?? user.sub;
+                // THE `sub` IS THE LABEL. THE EMAIL IS EVIDENCE, AND WEAK
+                // EVIDENCE.
+                //
+                // This was the other way round -- email first, `sub` in small
+                // grey type underneath, with a comment saying "an address is
+                // what an administrator recognises". A security review of this
+                // phase called that the sharpest edge in the whole design, and
+                // it was right.
+                //
+                // Registration is OPEN. The `email` claim comes from a
+                // self-registered identity, `email_verified` is neither
+                // requested nor stored, and `ensureAppUser` REFRESHES the
+                // address on every request -- so it can also be changed after
+                // promotion. An attacker registers a passkey carrying a real
+                // colleague's address, the admin sees a name they recognise in
+                // the position reserved for identity, and promotes them. The
+                // whole design reduces to one human decision, and that was the
+                // decision being fed an attacker-chosen string.
+                //
+                // Authorisation itself was never affected -- it keys on `sub`
+                // throughout -- which is exactly why this is a UI change and
+                // not a schema one.
+                //
+                // The residual, stated: an admin can still be fooled by a
+                // `sub` they were given out of band. That is why `/no-access`
+                // shows a visitor their OWN `sub` to hand over, and why the
+                // address is still shown at all -- as a hint, marked, rather
+                // than as a name.
+                const identity = user.sub;
                 return (
                   <tr key={user.sub}>
                     <th scope="row" style={{ ...TD, fontWeight: 400 }}>
-                      {user.email === null ? null : (
-                        <div style={{ marginBottom: 'var(--sp-1)' }}>{user.email}</div>
-                      )}
                       <code style={SUB}>{user.sub}</code>
+                      {user.email === null ? null : (
+                        <div
+                          style={{
+                            marginTop: 'var(--sp-1)',
+                            color: 'var(--c-text-faint)',
+                            fontSize: 'var(--fs-xs)',
+                          }}
+                        >
+                          self-asserted, unverified: {user.email}
+                        </div>
+                      )}
                       {isSelf ? (
                         <div className="eyebrow" style={{ marginTop: 'var(--sp-1)' }}>
                           This is you

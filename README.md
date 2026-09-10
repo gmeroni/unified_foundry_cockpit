@@ -474,15 +474,26 @@ test:e2e:preview` points a **read-only subset** at a deployed Vercel preview —
 a production build, on Vercel's runtime, talking to Neon, behind the production
 CSP. It needs three environment variables and refuses to start without them:
 
-| Variable                          | What it is                                                              |
-| --------------------------------- | ----------------------------------------------------------------------- |
-| `COCKPIT_PREVIEW_URL`             | the deployment's bare https origin                                      |
-| `VERCEL_AUTOMATION_BYPASS_SECRET` | Vercel → Deployment Protection → Protection Bypass for Automation       |
-| `COCKPIT_PREVIEW_PASSWORD`        | the app's own login password, the plaintext behind `AUTH_PASSWORD_HASH` |
+| Variable                          | What it is                                                        |
+| --------------------------------- | ----------------------------------------------------------------- |
+| `COCKPIT_PREVIEW_URL`             | the deployment's bare https origin                                |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | Vercel → Deployment Protection → Protection Bypass for Automation |
 
 Without the bypass secret every request — including `/api/state` and the static
 chunks — gets a 302 to `vercel.com/sso-api`, so the run would test that Vercel
 redirects rather than that the app works.
+
+**There is no third variable, and the signed-in half of this run is gone with
+it.** It used to be `COCKPIT_PREVIEW_PASSWORD`, the plaintext behind the shared
+hash. There is no password now, and none of the three ways to replace it is
+acceptable: minting a cookie needs the deployment's `AUTH0_SECRET`, which
+forges sessions rather than holding one; registering a passkey per CI run
+creates a real pending user in the client tenant on every run; and pasting a
+live cookie into CI is a bearer token to client contract values with an
+eight-hour life. So the deployed-preview run now verifies the GATE and not the
+signed-in behaviour, `e2e/coverage-floor.ts` prints that gap on every run, and
+the CI summary says "signed-in behaviour NOT verified" rather than
+"verified".
 
 **The store behind a preview is real client data**, so only tests tagged
 `@preview` run: `e2e/gate.spec.ts` entire (signed out), `e2e/smoke.spec.ts`

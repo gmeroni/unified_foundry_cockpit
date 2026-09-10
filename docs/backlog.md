@@ -13,6 +13,57 @@ Each item is self-contained: problem, acceptance test, affected files. Work one 
 - **Undo / redo** — history stack over store mutations. _Files:_ `src/state/history.ts`.
 - **Charts** — capacity trend and burn-vs-commitment over quarters. _Files:_ a small chart component (no heavy dep); Quarter Financials + Cross-Reference.
 
+## BLOCKER on the public deploy (found by the Phase 6 security review)
+
+- **The committed demo seed carries real client and personnel data, and it is
+  served to anyone at all.** `src/state/store.ts` imports
+  `src/state/seed.generated.json` at module scope, so it is in a client chunk,
+  and `server/auth/gate.ts`'s `PUBLIC_PREFIXES` serves `/_next/static/` with no
+  session, no role and no `X-Robots-Tag`. Measured by
+  `src/state/seed.overlap.test.ts`, which fails today:
+
+  |                | overlap with the live dataset       |
+  | -------------- | ----------------------------------- |
+  | resource names | 12 of 12 (12 of the 15 real people) |
+  | project names  | 7 of 8                              |
+  | skill labels   | 9 of 9                              |
+  | SOW codes      | 2 of 2                              |
+  | rate card      | 4 of 7 values identical             |
+
+  The gate's own docblock certified the opposite -- "invented throughout;
+  nothing in it identifies the engagement" -- two lines under an instruction to
+  check rather than assume. It has been corrected to state the finding.
+
+  _Fix, in two halves of very different cost:_ **names are numerically inert.**
+  Renaming resources, projects, skill profiles and SOW codes in `db/seed.sql`
+  (then `npm run gen:seed`) changes no euro figure at all provided the ids and
+  numbers are untouched; it moves only the handful of accessible names
+  `e2e/money.spec.ts` and `e2e/estimate-edit.spec.ts` pin, which the suite
+  names for you. Do this half first -- it removes twelve real colleagues from a
+  public artefact. **The rate card is not inert:** four of its values are the
+  real day rates, and changing them moves every figure in the suite plus the
+  587-line oracle baseline, so it is its own change with the oracle diffed
+  deliberately.
+
+  _Accept:_ `npx vitest run src/state/seed.overlap.test.ts` is green where
+  `data/` exists. It skips loudly in CI, which has no `data/`.
+
+  _Status:_ not exploitable today -- there is no public deployment of this
+  branch. It becomes exploitable the moment there is one, which is what Phase 6
+  is for.
+
+- **An admin can be socially engineered by an unverified email — mitigated, not
+  closed.** Registration is open, `email_verified` is neither requested nor
+  stored, and `ensureAppUser` refreshes `email` on every request. The panel used
+  to make the address the row's primary label; it now shows the `sub` as the
+  label and the address marked "self-asserted, unverified", so the one human
+  decision the design depends on is no longer fed an attacker-chosen string in
+  the position reserved for identity. _Residual:_ an admin can still be handed a
+  `sub` out of band by the wrong person. _Full fix:_ persist `email_verified`
+  (migration 0004 — 0003 is already applied to production, so do NOT edit it)
+  and render verified addresses differently, or require email verification on
+  the Auth0 connection.
+
 ## Blocked on the Auth0 tenant, not on code (Phase 6, 2026-09-10)
 
 Three things Phase 6 built or needs that **cannot be finished from this

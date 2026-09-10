@@ -119,17 +119,47 @@ export const AUTH_PATHS: readonly string[] = Object.values(AUTH_ROUTES);
  * public" is a claim about THIS app's chunks and not a general truth. It is
  * CODE: component and function names, the CSS, and `src/state/seed.generated.json`
  * -- the eight-project DEMO dataset, which `src/state/store.ts` imports into the
- * client store and which is therefore in a chunk. Its euro figures, project
- * names and role labels are invented throughout; nothing in it identifies the
- * engagement. (It was not always so: one project description named the client
- * until `21126d0` scrubbed it. The lesson kept from that is the one above --
- * write down what the allowlist exposes, and check it, rather than calling a
- * category of file harmless.)
+ * client store and which is therefore in a chunk.
  *
- * The client DATASET is never in a chunk: it reaches the browser as React
+ * ---------------------------------------------------------------------------
+ * AND THE DEMO DATASET IS NOT INVENTED. THIS IS AN OPEN FINDING.
+ * ---------------------------------------------------------------------------
+ *
+ * This paragraph used to say "its euro figures, project names and role labels
+ * are invented throughout; nothing in it identifies the engagement", directly
+ * under a sentence telling the reader to check rather than assume. Nobody had
+ * checked. A security review of this phase did, and
+ * `src/state/seed.overlap.test.ts` now measures it on every run:
+ *
+ *     resource names   12 of 12 identical to the live dataset
+ *     project names     7 of 8
+ *     skill labels      9 of 9
+ *     SOW codes         2 of 2
+ *     rate card         4 of 7 values identical
+ *
+ * So the committed seed carries twelve of the fifteen real people, seven real
+ * project names, the real role taxonomy and most of the real day-rate card --
+ * and this prefix serves it to anyone at all, with no session, no `X-Robots-Tag`
+ * and therefore no bar to indexing.
+ *
+ * IT IS NOT FIXED HERE, and pretending otherwise is what the old comment did.
+ * Fixing it means regenerating `db/seed.sql` with genuinely synthetic values,
+ * which re-pins every euro figure in `e2e/money.spec.ts`, the whole of
+ * `src/engine/oracle.test.ts` and the 587-line oracle baseline -- a deliberate
+ * change with its own verification, not a line in this file. docs/backlog.md
+ * carries it as a BLOCKER ON THE PUBLIC DEPLOY, which is the accurate status:
+ * the exposure needs a public URL to matter, and this deployment does not have
+ * one yet.
+ *
+ * Until then, treat this prefix as serving the seed to the internet, because
+ * that is what it does.
+ *
+ * The LIVE dataset is still never in a chunk: it reaches the browser as React
  * Server Component props inside the document (app/boot-gate.tsx,
  * `force-dynamic`), and the document is gated -- twice, since
- * app/(cockpit)/layout.tsx re-checks the session itself.
+ * app/(cockpit)/layout.tsx and each of the five pages re-check the role.
+ * That distinction survives the finding above; what does not survive is the
+ * claim that the seed is a harmless stand-in for it.
  *
  * `/_next/image` IS DELIBERATELY NOT HERE. Next's image optimiser takes a `url`
  * parameter and fetches it server-side, so allowlisting it hands an
@@ -465,10 +495,29 @@ export async function gate(
     try {
       response = await client.middleware(request);
     } catch (e) {
-      // Discovery failed, the tenant is unreachable, the callback state did not
-      // verify. Every one of those is a sentence naming the tenant, so it goes
-      // to the log against a reference and the caller gets the ordinary
-      // refusal. The SDK's own error page would render the message.
+      // A LAST RESORT, AND IT IS NOT THE PATH AN UNREACHABLE TENANT TAKES.
+      //
+      // This comment used to say "discovery failed, the tenant is unreachable,
+      // the callback state did not verify" -- describing behaviour the app
+      // does not have. Measured against a tenant that does not resolve, the
+      // SDK does not throw: it RETURNS its own 500, and this catch never runs.
+      //
+      //     status=500 url=/auth/login?returnTo=%2Fcontract
+      //     bodyLen=212  mentionsTenant=false  mentionsDiscovery=false
+      //     <pre>An error occurred while trying to initiate the login request.</pre>
+      //
+      // One 303 to here, then a terminal 500 about eight seconds later when
+      // DNS gives up. No redirect loop, and no leak today -- the body is one
+      // generic sentence, and `withHeaders` below still decorates it with the
+      // CSP and `X-Robots-Tag`, because it is a returned response like any
+      // other.
+      //
+      // WHAT IS NOT GUARANTEED is that it stays generic. Nothing in this
+      // repository asserts the contents of a page the SDK renders, so a
+      // release that made it verbose -- naming the issuer, say -- would ship
+      // silently. That is a known gap rather than a covered case, which is why
+      // this catch stays: it costs nothing and it is the only thing here if a
+      // future SDK version throws instead.
       const reference = failureReference();
       console.error(`[auth] ${pathname} failed (ref ${reference})`, e);
       return refuse(request, pathname, nonce, csp, headers);
