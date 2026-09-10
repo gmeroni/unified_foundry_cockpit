@@ -14,6 +14,8 @@ import { describe, expect, it } from 'vitest';
 import {
   describePasskeyRefusal,
   isPasskeyAuthentication,
+  AUTHN_METHODS_CLAIM,
+  passkeyEvidence,
   PASSKEY_AMR,
   REFUSED_AMR,
 } from './passkey.ts';
@@ -48,6 +50,55 @@ describe('isPasskeyAuthentication accepts', () => {
   it('phr, which is what Auth0 documents for a passkey', () => {
     expect(PASSKEY_AMR).toContain('phr');
     expect(isPasskeyAuthentication(['phr'])).toBe(true);
+  });
+
+  // NAMED for the same reason `phr` is: the loop follows the constant and so
+  // cannot notice a deletion. These four are what the Action actually reports
+  // in `event.authentication.methods[].name`, and this deployment gets in
+  // through them and nothing else -- production carries no `amr` at all.
+  for (const method of ['passkey', 'webauthn', 'webauthn-roaming', 'webauthn-platform']) {
+    it(`${method}, an Auth0 authentication-method name`, () => {
+      expect(PASSKEY_AMR).toContain(method);
+      expect(isPasskeyAuthentication([method])).toBe(true);
+    });
+  }
+});
+
+describe('passkeyEvidence', () => {
+  // WHICH CLAIM IS JUDGED. Production sends no `amr`, so the Action's claim is
+  // the real input and `amr` is the fallback for an IdP that behaves.
+  it('prefers the Action claim over amr', () => {
+    const user = { sub: 'auth0|1', amr: ['pwd'], [AUTHN_METHODS_CLAIM]: ['passkey'] };
+    expect(passkeyEvidence(user)).toEqual(['passkey']);
+    expect(isPasskeyAuthentication(passkeyEvidence(user))).toBe(true);
+  });
+
+  it('falls back to amr when the Action claim is absent', () => {
+    expect(passkeyEvidence({ sub: 'auth0|1', amr: ['phr'] })).toEqual(['phr']);
+  });
+
+  it('is undefined when neither is present, which is refused', () => {
+    // The exact shape production returned twice on 2026-09-10, before the
+    // Action existed. It must stay refused, and it must stay distinguishable
+    // in the log from "the Action ran and reported nothing".
+    const evidence = passkeyEvidence({ sub: 'auth0|1' });
+    expect(evidence).toBeUndefined();
+    expect(isPasskeyAuthentication(evidence)).toBe(false);
+    expect(describePasskeyRefusal(evidence)).toContain('no usable amr');
+  });
+
+  it('an EMPTY Action claim is refused, not treated as missing', () => {
+    // The Action sets the claim even when Auth0 reports no methods, so this
+    // says "installed, and it saw nothing" rather than "not installed". Both
+    // refuse; only the log tells the operator which tenant problem they have.
+    const user = { sub: 'auth0|1', [AUTHN_METHODS_CLAIM]: [] };
+    expect(passkeyEvidence(user)).toEqual([]);
+    expect(isPasskeyAuthentication(passkeyEvidence(user))).toBe(false);
+  });
+
+  it('does not let a password through on the Action claim either', () => {
+    const user = { sub: 'auth0|1', [AUTHN_METHODS_CLAIM]: ['password'] };
+    expect(isPasskeyAuthentication(passkeyEvidence(user))).toBe(false);
   });
 });
 

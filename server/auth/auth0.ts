@@ -65,6 +65,7 @@
 // any other path. A shorter session and a smaller attack surface, from one
 // option. `server/auth/gate.test.ts` pins the `/me/` case.
 
+import { AUTHN_METHODS_CLAIM } from './passkey.ts';
 import { Auth0Client } from '@auth0/nextjs-auth0/server';
 import type { SessionData, User } from '@auth0/nextjs-auth0/types';
 
@@ -281,6 +282,12 @@ export function projectSessionUser(user: User): User {
     ...(user.email === undefined ? {} : { email: user.email }),
     ...(user.name === undefined ? {} : { name: user.name }),
     amr: user['amr'],
+    // The Action's claim, and it MUST be listed here. This projection is an
+    // allowlist -- anything not named is dropped before the session is saved --
+    // so adding the claim to the token without adding it here would leave the
+    // gate judging `undefined` and refusing everyone, with the Action installed
+    // and apparently working. Verified by a test that pins the exact key set.
+    [AUTHN_METHODS_CLAIM]: user[AUTHN_METHODS_CLAIM],
   };
 }
 

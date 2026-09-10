@@ -91,7 +91,21 @@
  * this constant with the log line as evidence -- not a widening done in advance
  * against a value nobody has seen.
  */
-export const PASSKEY_AMR: readonly string[] = ['phr', 'swk', 'hwk'];
+export const PASSKEY_AMR: readonly string[] = [
+  // What an Auth0 Action reports in `event.authentication.methods[].name`.
+  // Auth0 does not document the enum, so all four WebAuthn spellings it is
+  // known to use are listed rather than one guessed at. Every one of them means
+  // "a WebAuthn credential was presented" and nothing else does -- a password is
+  // `pwd`/`password`, a social login is `federated`, neither of which is here.
+  'passkey',
+  'webauthn',
+  'webauthn-roaming',
+  'webauthn-platform',
+  // RFC 8176 / OIDC `amr`, for an IdP that sends the standard claim.
+  'phr',
+  'swk',
+  'hwk',
+];
 
 /**
  * `amr` values that mean a password was typed, whatever else happened.
@@ -105,7 +119,7 @@ export const PASSKEY_AMR: readonly string[] = ['phr', 'swk', 'hwk'];
  * first sign-in instead of on the next review. The cost of being wrong is one
  * person being told to use their passkey.
  */
-export const REFUSED_AMR: readonly string[] = ['pwd'];
+export const REFUSED_AMR: readonly string[] = ['pwd', 'password'];
 
 /**
  * The shape `amr` arrives in, which is "whatever was in the token".
@@ -116,6 +130,44 @@ export const REFUSED_AMR: readonly string[] = ['pwd'];
  * the call site would move the guess somewhere nothing tests it.
  */
 export type AmrClaim = unknown;
+
+/**
+ * The claim an Auth0 post-login Action writes the authentication methods into.
+ *
+ * WHY THIS EXISTS AT ALL: Auth0 DOES NOT PUT `amr` IN THE ID TOKEN. Measured in
+ * production on 2026-09-10, twice -- a password login and then a passkey login
+ * on the same account -- and both refused with the same line:
+ *
+ *   the token carried no usable amr claim (undefined)
+ *
+ * So the original design read a claim that is never sent, and no value added to
+ * PASSKEY_AMR could have fixed it. Auth0's `performed_amr: ["phr"]` is a field
+ * on a LOG EVENT, not on the token, and its ID-token reference does not document
+ * `amr` in either direction.
+ *
+ * The supported route is an Action, which puts `event.authentication.methods`
+ * into a namespaced claim we choose (`infra/auth0-post-login-action.js` is the
+ * source, committed so the thing running in the tenant is reviewable). That
+ * makes the evidence EXPLICIT rather than hoped for: if the claim is missing,
+ * the Action is not installed, and the refusal log says which.
+ *
+ * The namespace must not be an auth0.com domain -- Auth0 silently drops those.
+ */
+export const AUTHN_METHODS_CLAIM = 'https://cockpit.unified-foundry/authn_methods';
+
+/**
+ * The evidence to judge, preferring the Action's claim over `amr`.
+ *
+ * BOTH, AND IN THAT ORDER. The Action's claim is what this deployment actually
+ * gets; `amr` stays as the fallback so the module still behaves correctly in
+ * front of an IdP that does send it, and so every existing test keeps meaning
+ * what it meant. Neither is trusted more than the other -- the same accept and
+ * refuse lists judge whichever one is present.
+ */
+export function passkeyEvidence(user: Readonly<Record<string, unknown>>): AmrClaim {
+  const fromAction = user[AUTHN_METHODS_CLAIM];
+  return fromAction === undefined ? user['amr'] : fromAction;
+}
 
 /**
  * Did this login use a passkey, and only a passkey?

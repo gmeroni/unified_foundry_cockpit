@@ -32,6 +32,7 @@ import {
   SESSION_SECONDS,
   type Auth0Env,
 } from './auth0.ts';
+import { AUTHN_METHODS_CLAIM, isPasskeyAuthentication, passkeyEvidence } from './passkey.ts';
 import { FIXTURE_AUTH0_ENV } from './fixture.ts';
 
 describe('readAuth0Config accepts', () => {
@@ -351,13 +352,40 @@ describe('the session projection', () => {
       email: 'someone@example.test',
       name: 'Someone',
       amr: ['swk'],
+      [AUTHN_METHODS_CLAIM]: ['passkey'],
       picture: 'https://example.test/p.png',
       'https://example.test/roles': ['admin'],
       nickname: 'nick',
       updated_at: '2026-01-01',
     });
 
-    expect(Object.keys(projected).sort()).toEqual(['amr', 'email', 'name', 'sub']);
+    expect(Object.keys(projected).sort()).toEqual([
+      'amr',
+      'email',
+      AUTHN_METHODS_CLAIM,
+      'name',
+      'sub',
+    ]);
+    // ONE Action claim is wanted; every OTHER one is still dropped. The
+    // namespaced roles claim above is the case that matters -- a tenant that
+    // starts asserting authorisation must not have it land in this session.
+    expect(projected['https://example.test/roles']).toBeUndefined();
+  });
+
+  it('carries the Action claim through, or the gate judges undefined', () => {
+    // THE REGRESSION THIS PINS COST A PRODUCTION OUTAGE IN THE OTHER DIRECTION.
+    // The projection is an allowlist, so a claim absent from it is dropped
+    // before the session is saved. Adding the Action to the tenant WITHOUT
+    // adding the key here would leave `passkeyEvidence` reading `undefined` and
+    // refusing every user -- with the Action installed, deployed, and visibly
+    // running in the Auth0 logs. Nothing else would look wrong.
+    const projected = projectSessionUser({
+      sub: 'auth0|1',
+      [AUTHN_METHODS_CLAIM]: ['passkey'],
+    });
+
+    expect(projected[AUTHN_METHODS_CLAIM]).toEqual(['passkey']);
+    expect(isPasskeyAuthentication(passkeyEvidence(projected))).toBe(true);
   });
 
   it('omits an absent email rather than storing undefined', () => {

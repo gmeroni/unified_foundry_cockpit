@@ -162,6 +162,18 @@ export default tseslint.config(
       globals: { ...globals.node },
     },
   },
+  // infra/ is source that runs somewhere ELSE. `auth0-post-login-action.js` is
+  // pasted into an Auth0 Action, whose sandbox is CommonJS and supplies its own
+  // `exports` -- so it is linted as CommonJS-under-Node rather than as part of
+  // this app's ESM. It is committed so the code running in the tenant is
+  // reviewable and diffable; nothing here imports it.
+  {
+    files: ['infra/**/*.js'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: { ...globals.node },
+    },
+  },
   // Formatting is Prettier's job; keep ESLint out of it. MUST stay last.
   prettier,
 );

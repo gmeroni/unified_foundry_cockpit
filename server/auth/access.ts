@@ -93,7 +93,7 @@ import {
   UNAUTHENTICATED_ERROR,
   type Auth0Env,
 } from './auth0.ts';
-import { describePasskeyRefusal, isPasskeyAuthentication } from './passkey.ts';
+import { describePasskeyRefusal, isPasskeyAuthentication, passkeyEvidence } from './passkey.ts';
 
 /**
  * Why a request may not proceed, or the user it may proceed as.
@@ -160,10 +160,13 @@ export async function currentAccess(
 
   if (session === null || session === undefined) return { status: 'anonymous' };
 
-  if (!isPasskeyAuthentication(session.user['amr'])) {
+  // The Action's claim if it is there, `amr` otherwise -- read ONCE, so the
+  // decision and the log line below cannot describe different values.
+  const evidence = passkeyEvidence(session.user);
+  if (!isPasskeyAuthentication(evidence)) {
     console.error(
       `[auth] ${where} refusing ${session.user.sub} (ref ${failureReference()}): ` +
-        describePasskeyRefusal(session.user['amr']),
+        describePasskeyRefusal(evidence),
     );
     return { status: 'wrong-method' };
   }
