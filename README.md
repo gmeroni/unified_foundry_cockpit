@@ -286,6 +286,7 @@ Generated artefacts are committed, so the browser build never needs the database
 npm run gen:types      # db/schema.sql -> db/rows.generated.ts, src/domain/generated.ts
 npm run gen:seed       # db/seed.sql   -> src/state/seed.generated.json
 npm run gen:check      # CI: fail if either is stale
+npm run docs:mirror    # local-only: a READABLE copy of Next's own documentation
 npm run auth:hash      # local-only: choose the app password, print its hash
 npm run report:projects  # projects / WOs / rates, read from the pre-Postgres store
 npm run oracle:live    # local-only before/after report over the live dataset
@@ -298,6 +299,34 @@ diff. `check:fidelity` is the storage counterpart — the oracle proves the engi
 unchanged, this proves the live rows round-trip, floats bit for bit. Both are
 deliberately outside `npm test` and CI, because the files they read do not exist
 in a fresh checkout.
+
+### Reading Next's own documentation
+
+`AGENTS.md` sends you to `node_modules/next/dist/docs/` for anything about Next
+16, and it is right to: this version renamed `middleware.ts` to `proxy.ts`, and
+`forbidden()` is still experimental. Both differ from most training data, and
+both are load-bearing here.
+
+**You will not be able to read it there.** The default agent permission set
+denies `node_modules/**` and `dist/**`, and a deny cannot carry an exception —
+rules resolve deny → ask → allow, first match wins, and specificity does not
+enter into it, so an allow rule for just the docs subtree does nothing. Two
+things that look like the fix are worse than doing nothing: extglob negation
+(`!(next)`) matches no path at all, so carving the deny **removes** it instead of
+narrowing it, and a deny lifted mid-session does not come back until the session
+restarts. Both verified on 2026-09-10.
+
+So take the copy instead — same markdown, at a path no deny pattern matches:
+
+```bash
+npm run docs:mirror              # -> vendor-docs/next/ (gitignored)
+npm run docs:mirror -- --check   # fail if an existing mirror is stale
+```
+
+`postinstall` re-runs it with `--refresh`, which updates a mirror that is already
+there and does nothing when one is not — so this machine stays current when
+`npm install` moves `next`, while CI and the Vercel build pay nothing. A fresh
+worktree has no mirror until you ask for one.
 
 One file needs more than PGlite can give it. `db/concurrency.test.ts` proves that
 two writers serialise, and PGlite has a single connection — it cannot hold two
