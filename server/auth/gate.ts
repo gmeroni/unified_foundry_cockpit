@@ -1,9 +1,9 @@
 // THE GATE. Every request to this deployment comes through here first.
 //
-// `proxy.ts` at the repo root is four lines over this function; the decision, the
-// allowlist, the headers and the nonce all live here because this is the file a
-// test can call. A gate that only exists inside a framework file convention is a
-// gate nobody has watched refuse anything.
+// `proxy.ts` at the repo root is a few lines over this function; the decision,
+// the allowlist, the headers and the nonce all live here because this is the
+// file a test can call. A gate that only exists inside a framework file
+// convention is a gate nobody has watched refuse anything.
 //
 // WHY `proxy.ts` AND NOT `middleware.ts`. Next 16 deprecated the `middleware`
 // file convention and renamed it to `proxy` -- see
@@ -16,53 +16,101 @@
 //
 // NO `matcher`, AND THAT IS THE DESIGN. Next's `config.matcher` subtracts paths
 // from the proxy, so every matcher is a list of things that are NOT gated -- and
-// the brief for this phase says, correctly, that middleware is "one matcher
-// misconfiguration away from open". A regexp typo in
-// `'/((?!api|_next/static).*)'` silently exempts a prefix, and nothing about the
-// running app looks different. So there is no matcher: the proxy runs on
-// everything, and the allowlist is `isPublicPath` below -- a pure function, in a
-// file the test suite imports, with a test per entry. The cost is one proxy
-// invocation per static asset, which is a few microseconds of Node against a
-// class of failure that is invisible.
+// a regexp typo in `'/((?!api|_next/static).*)'` silently exempts a prefix with
+// nothing about the running app looking different. So there is no matcher: the
+// proxy runs on everything, and the allowlist is `isPublicPath` below -- a pure
+// function, in a file the test suite imports, with a case per entry AND a case
+// per near-miss. The cost is one proxy invocation per static asset.
 //
-// FAIL CLOSED. Three separate things have to go right for a request to pass:
-// `AUTH_SECRET` and `AUTH_PASSWORD_HASH` are both configured and well-formed,
-// the cookie's HMAC verifies, and its expiry is in the future. Every other
-// outcome refuses. In particular a deployment with no `AUTH_SECRET` is a
-// deployment where nothing is reachable AND nobody can sign in -- not one where
-// the gate is off. `shouldAutoSeed`'s header in db/store.ts already argues this
-// direction once, against a rule whose failure mode was "seed the real
-// database"; this is the same argument about the same deployment.
+// FAIL CLOSED. Four things have to go right for a request to pass: the Auth0
+// configuration is complete and well-formed, the session cookie decrypts, the
+// session exists, and the login it records was a PASSKEY. Every other outcome
+// refuses. In particular a deployment with no `AUTH0_SECRET` is a deployment
+// where nothing is reachable AND nobody can sign in -- not one where the gate is
+// off. That direction is not the SDK's default: `new Auth0Client({})` with no
+// configuration logs a warning and carries on, so ./auth0.ts's `readAuth0Config`
+// is what makes the refusal happen.
 //
-// AND IT IS NOT THE ONLY CHECK. `/api/state` re-verifies the cookie itself, in
-// ./require-session.ts, because that one endpoint returns the entire client
-// dataset and one file's worth of routing configuration should not be all that
-// stands in front of it. That module deliberately does not import THIS one: it
-// shares the verifier (./session.ts) and nothing else, so a mistake in the
-// allowlist above cannot reach it.
+// -------------------------------------------------------------------------
+// WHAT CHANGED IN PHASE 6, AND WHAT DELIBERATELY DID NOT
+// -------------------------------------------------------------------------
+//
+// The shared password is gone. There is no `/login` page, no `/api/login`, no
+// `AUTH_PASSWORD_HASH`, no HMAC cookie this repo signs. Auth0 owns identity;
+// this file decides whether the identity it produced may see client data, and
+// db/roles.ts decides what that identity may then do.
+//
+// The STRUCTURE is unchanged on purpose, because two reviews hardened it: no
+// matcher, a pure `isPublicPath`, one exported decision, fail-closed on
+// misconfiguration, a 401 for an API client and a redirect for a browser.
+//
+// THE ALLOWLIST GREW BY EXACTLY FIVE ENTRIES, and each one is a decision:
+//
+//   * `/auth/login`, `/auth/callback`, `/auth/logout` -- the login round trip
+//     cannot complete without them. They are EXACT MATCHES taken from
+//     `AUTH_ROUTES` in ./auth0.ts, not the prefix `/auth/` that would have been
+//     one line shorter. The prefix would have been wrong twice over: the SDK's
+//     route table has twenty-one entries under `/auth/`, including an
+//     access-token endpoint and an embedded-passkey surface this app never
+//     asked for, and a prefix exempts every future one automatically.
+//   * `/denied` -- the terminal page for a session this app refuses. Without it
+//     the gate LOOPS: refuse a signed-in-but-not-by-passkey browser back to
+//     `/auth/login` and the SDK redirects to Auth0, which still has its own
+//     session, which returns a fresh code, which mints the same refused
+//     session, forever. Public because the browser reaching it holds a session
+//     this app will not accept, so a page needing one could not be shown.
+//   * `/robots.txt` -- unchanged from the password gate.
+//
+// AND `/auth/login` IS NOT SIMPLY HANDED OVER. Read `handleLogin` in
+// node_modules/@auth0/nextjs-auth0/dist/server/auth-client.js: it takes every
+// query parameter except `returnTo` and FORWARDS THEM to Auth0's `/authorize`.
+// So `/auth/login?screen_hint=signup` asks for the sign-up screen and
+// `/auth/login?connection=Username-Password-Authentication` asks for a password
+// connection -- from anyone on the internet, since the route has to be public.
+// `hasOnlyAllowedLoginParams` below refuses both. It is the narrowest fix that
+// works: this app never sends an authorization parameter of its own, so the
+// allowed set is `returnTo` and nothing else.
+//
+// AND IT IS NOT THE ONLY CHECK. `/api/state` and the five cockpit pages each
+// re-derive the decision themselves, in ./access.ts, because between them they
+// hand over the whole dataset and one file's worth of routing configuration
+// should not be all that stands in front of it. That module deliberately does
+// not import THIS one.
 
 import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { failureReference } from '../../db/reference.ts';
 import {
-  readAuthConfig,
-  sessionToken,
+  auth0ClientFor,
+  AUTH_ROUTES,
+  DENIED_PATH,
+  LOGIN_PATH,
+  readAuth0Config,
   UNAUTHENTICATED_ERROR,
-  verifySession,
-  type AuthEnv,
-} from './session.ts';
+  type Auth0Env,
+} from './auth0.ts';
+import { describePasskeyRefusal, isPasskeyAuthentication } from './passkey.ts';
 
 /**
  * Paths that answer WITHOUT a session, exactly and completely.
  *
- * Exact matches, not prefixes, for the two that matter: `/login` is a page and
- * `/api/login` is its endpoint, and a prefix would make `/login/../api/state`
- * and `/api/login-as-someone-else` public too. `new URL()` normalises `..`
- * segments, so the traversal case is already gone by the time this is called --
- * but `%2E%2E` is not decoded, and an exact match refuses that as well.
+ * Exact matches, not prefixes. A prefix would make `/denied-not-really` and
+ * `/robots.txt.map` public too, and `new URL()` normalises `..` segments so
+ * `/denied/../api/state` is already gone by the time this is called -- but
+ * `%2E%2E` is not decoded, and an exact match refuses that as well.
  */
-export const PUBLIC_PATHS: readonly string[] = ['/login', '/api/login', '/robots.txt'];
+export const PUBLIC_PATHS: readonly string[] = [DENIED_PATH, '/robots.txt'];
+
+/**
+ * The SDK routes, which answer without a session because the login round trip
+ * is what CREATES one.
+ *
+ * DERIVED FROM `AUTH_ROUTES`, not written out again. ./auth0.test.ts asserts
+ * that constant against the client's own route table, so the chain from "what
+ * the SDK answers" to "what this gate opens" has no hand-copied link in it.
+ */
+export const AUTH_PATHS: readonly string[] = Object.values(AUTH_ROUTES);
 
 /**
  * Prefixes that answer without a session: the client bundle, and nothing else.
@@ -71,103 +119,63 @@ export const PUBLIC_PATHS: readonly string[] = ['/login', '/api/login', '/robots
  * public" is a claim about THIS app's chunks and not a general truth. It is
  * CODE: component and function names, the CSS, and `src/state/seed.generated.json`
  * -- the eight-project DEMO dataset, which `src/state/store.ts` imports into the
- * client store and which is therefore in a chunk.
+ * client store and which is therefore in a chunk. Its euro figures, project
+ * names and role labels are invented throughout; nothing in it identifies the
+ * engagement. (It was not always so: one project description named the client
+ * until `21126d0` scrubbed it. The lesson kept from that is the one above --
+ * write down what the allowlist exposes, and check it, rather than calling a
+ * category of file harmless.)
  *
- * AND THE DEMO DATASET WAS NOT QUITE NOTHING, which the first draft of this
- * paragraph called "publishable" and got wrong. One project DESCRIPTION in
- * `db/seed.sql` named the client and sketched the engagement -- present since
- * slice 2, harmless on a laptop, and readable without authenticating the moment
- * it shipped in a chunk behind an allowlisted prefix.
+ * The client DATASET is never in a chunk: it reaches the browser as React
+ * Server Component props inside the document (app/boot-gate.tsx,
+ * `force-dynamic`), and the document is gated -- twice, since
+ * app/(cockpit)/layout.tsx re-checks the session itself.
  *
- * The description was scrubbed in `21126d0` and the project renamed from the
- * client's initials to `Governance Roles` in the phase-5 CI work, so what ships
- * in the chunk is now invented throughout: euro figures, project names, role
- * labels. Nothing in it identifies the engagement.
- *
- * THIS SENTENCE USED TO BE WRONG, AND HOW is the part worth keeping. It claimed
- * `git grep -i` for the client returned nothing in tracked source -- while the
- * line beneath it was the only counterexample, naming the initials to explain
- * why they had been left in the seed. The verification behind the claim had been
- * scoped to `db/`, `src/` and `e2e/`; this file is in `server/`. A grep is
- * evidence for the paths you gave it and a claim about the tree is not the same
- * thing. When the rename landed, both halves went stale at once: the residue was
- * gone and the justification for it pointed at e2e selectors that no longer
- * mention it.
- *
- * The reason this mattered enough to fix rather than accept: the bound was
- * Vercel Authentication, which gates static assets too, so the caller was
- * already a Vercel team member -- and a team member is exactly the audience THIS
- * gate exists to separate from the CONTRACT VALUES. Leaning on the outer gate to
- * excuse a leak past the inner one is how both end up trusted for what neither
- * does. The contract values were never here; the client's name should not have
- * been either.
- *
- * The client DATASET is never in a chunk: it reaches the browser as React Server
- * Component props inside the document (app/boot-gate.tsx, `force-dynamic`), and
- * the document is gated -- twice, since app/(cockpit)/layout.tsx re-checks the
- * session itself.
- *
- * They have to be public because `/login` is a real page in this app and Next
- * loads the framework runtime for it. The form itself is plain server-rendered
- * HTML and posts without JavaScript, so the login path does not DEPEND on these
- * -- but a login page whose chunks all 303 fills the console with failures, and
- * a console full of noise is where a real error goes to hide.
- *
- * `/_next/image` IS DELIBERATELY NOT HERE, and it was, for one draft. Next's
- * image optimiser takes a `url` parameter and fetches it server-side, so
- * allowlisting it hands an unauthenticated caller a fetch primitive and a
- * content-type oracle -- answered, on the branch above, with no CSP and no
- * `nosniff` either, because a static asset needs neither. This app ships no
- * `next/image` at all (the favicon is a data URI in app/layout.tsx), so the
- * entry protected nothing and existed only against the day someone added one.
- * A speculative entry in a security allowlist is the wrong kind of foresight:
- * add it back WITH the first `next/image`, when there is something to check it
- * against.
+ * `/_next/image` IS DELIBERATELY NOT HERE. Next's image optimiser takes a `url`
+ * parameter and fetches it server-side, so allowlisting it hands an
+ * unauthenticated caller a fetch primitive and a content-type oracle. This app
+ * ships no `next/image` at all (the favicon is a data URI in app/layout.tsx), so
+ * the entry would protect nothing and exist only against the day someone adds
+ * one. Add it back WITH the first `next/image`, when there is something to check
+ * it against.
  */
 export const PUBLIC_PREFIXES: readonly string[] = ['/_next/static/'];
 
 /**
- * THE ALLOWLIST DOES NOT DEPEND ON THE ENVIRONMENT. Four entries, the same four
- * in development and in production, and that is worth stating because a draft of
- * this file had a fifth.
+ * THE ALLOWLIST DOES NOT DEPEND ON THE ENVIRONMENT. The same entries in
+ * development and in production, and that is worth stating because a draft of
+ * the file this replaces had a `NODE_ENV`-keyed extra.
  *
- * The fifth was a development-only `/_next/` prefix, on the assumption that
- * `next dev`'s hot-reload transport lives under paths that are not
- * `/_next/static/` and that gating them would fill every dev console -- and the
- * e2e run's, whose `consoleErrors` fixture would then fail all sixteen specs for
- * a reason that is not the app. It was keyed on NODE_ENV, which `next build`
- * sets, so it could not have existed in a deployment.
- *
- * IT WAS ALSO UNNECESSARY, which was measured rather than assumed: with the
- * prefix removed, `npm run test:e2e` passes all sixteen specs with a clean
- * console, and a dev server logs `[HMR] connected` and stays connected. The
- * hot-reload channel is a WebSocket UPGRADE, which Next's dev server answers
- * before routing, so the proxy never sees it. So the exemption bought nothing
- * and cost the allowlist its independence from `NODE_ENV` -- which is the one
- * variable whose being wrong would have made the hole real. Deleted.
+ * It was a development-only `/_next/` prefix, on the assumption that gating
+ * `next dev`'s hot-reload transport would fill every console. It turned out to
+ * buy nothing -- measured, not assumed: the e2e suite passes with a clean
+ * console without it, because the hot-reload channel is a WebSocket UPGRADE
+ * that Next answers before routing. So the exemption cost the allowlist its
+ * independence from `NODE_ENV`, which is the one variable whose being wrong
+ * would have made the hole real.
  */
 
-/** Where an unauthenticated browser is sent. */
-export const LOGIN_PATH = '/login';
-
-/** A single trailing slash is the same path. Next normalises `/login/` to `/login`, and this makes that true here too rather than by inheritance. */
+/** A single trailing slash is the same path. Next normalises `/x/` to `/x`, and this makes that true here too rather than by inheritance. */
 function normalise(pathname: string): string {
   return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
 }
 
 /**
- * The client bundle and the dev transport: public, and answered with no headers
- * added at all.
+ * The client bundle: public, and answered with no headers added except
+ * `nosniff`.
  *
  * Split out from `isPublicPath` because the two answers differ. A stylesheet or
  * a chunk needs no CSP (a policy on a .js file governs nothing) and no
- * `X-Robots-Tag`; `/login` is a document and needs both. One predicate for
- * "public" with two shapes of response was how the same `startsWith` list ended
- * up written twice.
+ * `X-Robots-Tag`; a document needs both.
  */
 export function isPublicAsset(pathname: string): boolean {
   const path = normalise(pathname);
   return PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
+/** Is this one of the three SDK routes this app mounts? Exact match, never a prefix. */
+export function isAuthRoute(pathname: string): boolean {
+  return AUTH_PATHS.includes(normalise(pathname));
 }
 
 /**
@@ -179,12 +187,54 @@ export function isPublicAsset(pathname: string): boolean {
  * configuration file. `gate.test.ts` has a case per entry and a case per
  * near-miss, and that is the whole of the boundary between an outsider and 23
  * client projects.
+ *
+ * THE UNION OF THE THREE, so there is one statement of "what is reachable
+ * signed out" even though `gate` below has to treat the three differently: an
+ * asset passes through, an auth route goes to the SDK, a public document is
+ * rendered. A test asserts the gate admits exactly what this returns true for.
  */
 export function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.includes(normalise(pathname)) || isPublicAsset(pathname);
+  return (
+    PUBLIC_PATHS.includes(normalise(pathname)) ||
+    isAuthRoute(pathname) ||
+    isPublicAsset(pathname)
+  );
 }
 
-/** Is this request for an endpoint whose client wants a status code rather than a login page? */
+/**
+ * Query parameters `/auth/login` and `/auth/logout` may carry.
+ *
+ * ONE NAME. The SDK forwards every OTHER parameter on `/auth/login` straight
+ * into Auth0's `/authorize` call -- see `handleLogin` in the SDK's
+ * auth-client.js, which destructures `returnTo` out and spreads the rest into
+ * `authorizationParameters`. On a route that MUST be public that turns the
+ * login endpoint into an open proxy for authorization parameters:
+ * `screen_hint=signup` asks for the registration screen, `connection=…` picks a
+ * different connection, `prompt=none` asks for a silent grant, `login_hint=…`
+ * pre-fills an address.
+ *
+ * This app never sends any of them, so the allowed set is exactly the one
+ * parameter this gate itself adds.
+ */
+const ALLOWED_AUTH_PARAMS: readonly string[] = ['returnTo'];
+
+/**
+ * Does this auth-route request carry only parameters this app would have sent?
+ *
+ * `/auth/callback` IS EXEMPT, and it has to be: its query is the authorization
+ * server's response -- `code`, `state`, `error`, `error_description`, `iss` --
+ * which this app does not choose and must not filter. The SDK validates `state`
+ * against the transaction cookie it set, which is the check that matters there.
+ */
+export function hasOnlyAllowedAuthParams(url: URL): boolean {
+  if (normalise(url.pathname) === AUTH_ROUTES.callback) return true;
+  for (const name of url.searchParams.keys()) {
+    if (!ALLOWED_AUTH_PARAMS.includes(name)) return false;
+  }
+  return true;
+}
+
+/** Is this request for an endpoint whose client wants a status code rather than a page? */
 function isApiPath(pathname: string): boolean {
   return normalise(pathname).startsWith('/api/');
 }
@@ -209,8 +259,8 @@ function newNonce(): string {
  * cookie, and `script-src 'nonce-…' 'strict-dynamic'` means injected script does
  * not run in the first place -- so a dependency that starts shipping an
  * exfiltration payload has to get past both. `frame-ancestors 'none'` closes
- * clickjacking, and `form-action 'self'` means the login form cannot be
- * retargeted at someone else's collector.
+ * clickjacking, and `form-action 'self'` means no form here can be retargeted
+ * at someone else's collector.
  *
  * `'strict-dynamic'` is what makes this work with Next at all: the framework
  * bootstrap loads its chunks by creating script elements, and `'strict-dynamic'`
@@ -218,23 +268,28 @@ function newNonce(): string {
  * browsers that understand it IGNORE the `'self'` beside it, which is the
  * intended reading -- `'self'` is there for the ones that do not.
  *
+ * THE AUTH0 ORIGIN IS NOT IN ANY DIRECTIVE, and that is correct rather than an
+ * omission. Universal Login is a full-page NAVIGATION to Auth0's own origin, and
+ * a CSP governs what a document may LOAD, not where the browser may go --
+ * `navigate-to` was dropped from the spec. Nothing in this app fetches Auth0,
+ * embeds it, or frames it, so `connect-src 'self'` and `frame-src` (absent,
+ * so `default-src 'self'`) are exactly right. If an embedded passkey flow is
+ * ever added, `connect-src` is what will need the tenant origin -- and that is
+ * a change to make deliberately, with the reason written down here.
+ *
  * THE THREE DIFFERENCES IN DEVELOPMENT, each with a cause:
  *   * `'unsafe-eval'` -- React uses `eval` in development to rebuild server
  *     stacks in the browser. Next's own CSP guide says so.
  *   * `style-src 'unsafe-inline'` -- `next dev` injects stylesheets as inline
  *     `<style>` through the hot-reload client, which arrives without the nonce.
- *     In production there is exactly one external stylesheet (app/globals.css),
- *     so `'self'` plus the nonce covers it.
  *   * no `upgrade-insecure-requests` -- the dev server and the e2e suite are
  *     plain http on 127.0.0.1, and upgrading its subresources to https would
  *     break every one of them.
  *
  * `style-src-attr 'unsafe-inline'` IS IN BOTH, and it is not laziness: React
- * sets `style` ATTRIBUTES (20 sites -- the funding split bars, the boot panel),
- * and a nonce cannot be attached to an attribute. `style-src-attr` is the
- * narrow directive for exactly that, so inline `<style>` ELEMENTS stay
- * nonce-only. Without it the app renders unstyled in the places that matter
- * most, and the CSP would be reverted rather than understood.
+ * sets `style` ATTRIBUTES (the funding split bars, the boot panel), and a nonce
+ * cannot be attached to an attribute. `style-src-attr` is the narrow directive
+ * for exactly that, so inline `<style>` ELEMENTS stay nonce-only.
  */
 export function contentSecurityPolicy(nonce: string, isDev: boolean): string {
   return [
@@ -258,10 +313,10 @@ export function contentSecurityPolicy(nonce: string, isDev: boolean): string {
  *
  * HERE AND NOT IN `next.config.ts`'s `headers()`, deliberately. Config headers
  * are applied by the routing layer to filesystem routes; the responses this file
- * produces ITSELF -- the 303 to the login page and the 401 on `/api/state` -- are
- * the ones an unauthenticated crawler actually receives, and they are the ones
- * that most need `X-Robots-Tag`. One place that always runs beats two places
- * that mostly do, and this one has a test.
+ * produces ITSELF -- the redirect to Auth0 and the 401 on `/api/state` -- are the
+ * ones an unauthenticated crawler actually receives, and they are the ones that
+ * most need `X-Robots-Tag`. One place that always runs beats two places that
+ * mostly do, and this one has a test.
  *
  *   * `X-Robots-Tag` -- the header half of the noindex. app/robots.txt is the
  *     other half: a robots.txt is a request not to crawl, and this header is the
@@ -271,16 +326,15 @@ export function contentSecurityPolicy(nonce: string, isDev: boolean): string {
  *     cannot be talked into executing.
  *   * `Referrer-Policy: no-referrer` -- the URL of a page in this app names a
  *     client engagement. It does not travel to anything the user clicks through
- *     to.
+ *     to, and -- newly load-bearing in this phase -- it does not travel to the
+ *     AUTH0 TENANT either, on the redirect this gate issues to `/auth/login`.
  *   * `X-Frame-Options: DENY` -- superseded by `frame-ancestors 'none'` and kept
  *     for browsers that only implement the older one.
  *
  * `Strict-Transport-Security` is CONDITIONAL on the request already being
- * https, and that is not caution for its own sake: sending HSTS from
- * http://127.0.0.1 is ignored by browsers today, but pinning `localhost` to
- * https is a foot-gun with a two-year memory if that ever changes. Vercel
- * terminates TLS and forwards `x-forwarded-proto`, so the deployed answer is
- * https and the local one is not.
+ * https: sending HSTS from http://127.0.0.1 is ignored by browsers today, but
+ * pinning `localhost` to https is a foot-gun with a two-year memory if that ever
+ * changes. Vercel terminates TLS and forwards `x-forwarded-proto`.
  */
 export function securityHeaders(isHttps: boolean): Record<string, string> {
   const headers: Record<string, string> = {
@@ -301,28 +355,28 @@ function isHttpsRequest(request: NextRequest): boolean {
 }
 
 /**
- * `?next=` for the login form, or `undefined` when there is nothing worth
+ * `?returnTo=` for the login route, or `undefined` when there is nothing worth
  * remembering.
  *
  * PATHNAME ONLY, never the query string: a query is not needed to return
- * someone to a view, and this value is round-tripped through a form field, so
- * the less of the original request it carries the less there is to think about.
+ * someone to a view, and the fewer bytes of the original request travel through
+ * the login round trip the less there is to think about. The SDK validates the
+ * value against `appBaseUrl` with its own `toSafeRedirect` before using it,
+ * which is a second check on a value this function already restricts to a path.
  *
  * `/` is dropped because it is the default, and non-GET is dropped because
- * "sign in and we will re-POST that for you" is not something this gate is
- * going to promise.
+ * "sign in and we will re-POST that for you" is not something this gate is going
+ * to promise.
  *
  * AND ONLY A DOCUMENT NAVIGATION IS REMEMBERED, which was found by watching a
  * dev server log rather than by reasoning: the first line it printed was
  * `GET /login?next=%2Ffavicon.ico`. A browser asks for `/favicon.ico`
  * unprompted, that request is gated like any other, and the gate dutifully
  * remembered it -- so signing in landed the user on a 404 instead of the page
- * they asked for. `Sec-Fetch-Dest: document` is exactly the distinction: a
- * favicon is `image`, a prefetch is `empty`, a stylesheet is `style`, and only a
- * real navigation is `document`.
+ * they asked for. `Sec-Fetch-Dest: document` is exactly the distinction.
  *
  * ABSENT MEANS ALLOWED, because a client that sends no `Sec-Fetch-*` is not a
- * browser and is not going to be confused by a `?next=` it did not ask for.
+ * browser and is not going to be confused by a `returnTo` it did not ask for.
  * That also keeps `curl` and the tests working without a carve-out.
  */
 function returnTo(request: NextRequest, pathname: string): string | undefined {
@@ -337,31 +391,33 @@ function returnTo(request: NextRequest, pathname: string): string | undefined {
  * THE DECISION, and the only function `proxy.ts` calls.
  *
  * `env` and `isDev` are parameters with production defaults, so `gate.test.ts`
- * can run every branch -- including "this deployment has no `AUTH_SECRET`",
+ * can run every branch -- including "this deployment has no `AUTH0_SECRET`",
  * which is the branch whose regression would be invisible.
  *
- * `isDev` REACHES ONLY THE CSP, and no longer the allowlist: three directives
- * differ in development (see `contentSecurityPolicy`), and which paths are
- * public does not. That is a stronger arrangement than the first draft, where a
- * wrong `NODE_ENV` would have widened the allowlist -- see the note above
- * LOGIN_PATH for what was there and why it went.
+ * `isDev` REACHES ONLY THE CSP, and not the allowlist: three directives differ
+ * in development, and which paths are public does not.
+ *
+ * ASYNC, WHICH IT WAS NOT. Verifying an Auth0 session means decrypting a JWE,
+ * and `Auth0Client.getSession` is a promise. Next has always allowed an async
+ * proxy; the cost is that every branch below must be awaited by the caller, and
+ * `proxy.ts` is four lines that do.
  */
-export function gate(
+export async function gate(
   request: NextRequest,
-  { env, isDev }: { env?: AuthEnv; isDev?: boolean } = {},
-): NextResponse {
+  { env, isDev }: { env?: Auth0Env; isDev?: boolean } = {},
+): Promise<NextResponse> {
   const dev = isDev ?? process.env.NODE_ENV !== 'production';
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
 
   // The client bundle answers with ONE header added, and not the rest.
   //
   // No CSP: a policy on a `.js` file governs nothing, and it would be a policy
   // whose nonce nothing on that response can use. No `X-Robots-Tag`: a chunk is
   // not a page. But `nosniff` DOES mean something on a chunk -- it is what stops
-  // a mistyped response being sniffed as HTML and run in this origin -- and it
-  // costs nothing, so the first draft's "a static asset needs neither" was one
-  // header too generous. Everything below this line is either a document, an API
-  // response, or a refusal.
+  // a mistyped response being sniffed as HTML and run in this origin.
+  // Everything below this line is either a document, an API response, or a
+  // refusal.
   if (isPublicAsset(pathname)) {
     const response = NextResponse.next();
     response.headers.set('X-Content-Type-Options', 'nosniff');
@@ -372,29 +428,79 @@ export function gate(
   const csp = contentSecurityPolicy(nonce, dev);
   const headers = securityHeaders(isHttpsRequest(request));
 
-  if (isPublicPath(pathname)) return pass(request, nonce, csp, headers);
+  // BEFORE THE CONFIGURATION IS READ, so a misconfigured deployment still
+  // serves its robots.txt and can still render the page that explains a refused
+  // session. Neither carries data and neither needs Auth0 to render.
+  if (PUBLIC_PATHS.includes(normalise(pathname))) return pass(request, nonce, csp, headers);
 
-  const auth = readAuthConfig(env);
+  const auth = readAuth0Config(env);
   if (!auth.ok) {
-    // THE ONLY THING THIS FILE LOGS, and it is the one failure a client must
-    // never be told about. A misconfigured deployment refuses every request and
-    // refuses every login, which from the outside is indistinguishable from a
-    // wrong password -- exactly as required -- so the operator's half of that
-    // trade has to be here. Same shape as server/state.ts's boot failure: the
-    // reason to the server log against a reference, and nothing to the client.
+    // THE FAILURE A CLIENT MUST NEVER BE TOLD ABOUT. A misconfigured deployment
+    // refuses every request and refuses every login, which from the outside is
+    // indistinguishable from not being signed in -- exactly as required -- so
+    // the operator's half of that trade has to be here. Same shape as
+    // server/state.ts's boot failure: the reason to the server log against a
+    // reference, and nothing to the client.
     console.error(`[auth] refusing every request (ref ${failureReference()}): ${auth.problem}`);
     return refuse(request, pathname, nonce, csp, headers);
   }
 
-  // `sessionToken` and NOT `request.cookies`, which is the API a NextRequest
-  // hands you. Both checks on this cookie have to read it the same way, and
-  // `NextRequest.cookies` decodes the value and keeps the last of a duplicated
-  // name where ./require-session.ts's plain-`Request` parser did neither. One
-  // parser, in ./session.ts, whose header carries the argument.
-  if (verifySession(auth.config, sessionToken(request))) {
-    return pass(request, nonce, csp, headers);
+  const client = auth0ClientFor(auth.config);
+
+  if (isAuthRoute(pathname)) {
+    // The parameter filter, and the reason it is not the SDK's problem: the SDK
+    // is a library that cannot know which authorization parameters an
+    // application meant to allow. This one sends none.
+    if (!hasOnlyAllowedAuthParams(url)) {
+      return refuse(request, pathname, nonce, csp, headers);
+    }
+    let response: NextResponse;
+    try {
+      response = await client.middleware(request);
+    } catch (e) {
+      // Discovery failed, the tenant is unreachable, the callback state did not
+      // verify. Every one of those is a sentence naming the tenant, so it goes
+      // to the log against a reference and the caller gets the ordinary
+      // refusal. The SDK's own error page would render the message.
+      const reference = failureReference();
+      console.error(`[auth] ${pathname} failed (ref ${reference})`, e);
+      return refuse(request, pathname, nonce, csp, headers);
+    }
+    return withHeaders(response, nonce, csp, headers);
   }
-  return refuse(request, pathname, nonce, csp, headers);
+
+  let session: Awaited<ReturnType<typeof client.getSession>>;
+  try {
+    session = await client.getSession(request);
+  } catch (e) {
+    // A cookie that does not decrypt, a session whose issuer no longer matches
+    // the configured tenant. Both are "not signed in" to the caller.
+    const reference = failureReference();
+    console.error(`[auth] session unreadable (ref ${reference})`, e);
+    return refuse(request, pathname, nonce, csp, headers);
+  }
+
+  if (session === null || session === undefined) {
+    return refuse(request, pathname, nonce, csp, headers);
+  }
+
+  if (!isPasskeyAuthentication(session.user['amr'])) {
+    // THE SECOND HALF OF PASSKEY-ONLY, and the one that lives in git. The first
+    // half is the tenant having no password connection, which is a dashboard
+    // setting anyone with the dashboard can change without a diff. This refuses
+    // the resulting session, and the log line names the `amr` so a tenant that
+    // has drifted is diagnosed from one line rather than from a dashboard tour.
+    //
+    // The `sub` is logged too. It is an opaque Auth0 identifier, not a name or
+    // an address, and without it the line says only that SOMEBODY was refused.
+    console.error(
+      `[auth] refusing ${session.user.sub} (ref ${failureReference()}): ` +
+        describePasskeyRefusal(session.user['amr']),
+    );
+    return deny(request, pathname, nonce, csp, headers);
+  }
+
+  return pass(request, nonce, csp, headers);
 }
 
 /**
@@ -424,20 +530,46 @@ function pass(
 }
 
 /**
- * Refuse: a 401 for an API client, a redirect to the login page for a browser.
+ * Add this gate's headers to a response somebody else built.
+ *
+ * The SDK's own responses -- the redirect to Auth0, the redirect back from the
+ * callback, the logout -- are the only ones this app does not construct, and
+ * they would otherwise be the only ones without a CSP or an `X-Robots-Tag`.
+ * `headers.set` rather than `append`, so this wins if the SDK ever sets one
+ * itself; nothing it sets is a security header today.
+ *
+ * NO REQUEST-HEADER OVERRIDE HERE, unlike `pass`. These responses are redirects
+ * with no body, so there is no render to hand a nonce to, and
+ * `NextResponse.next({ request })` cannot be applied to a response that already
+ * exists. The CSP is still set for the reason the refusal's is: a response that
+ * ever grows a body must not grow one the policy then fails to cover.
+ */
+function withHeaders(
+  response: NextResponse,
+  nonce: string,
+  csp: string,
+  headers: Record<string, string>,
+): NextResponse {
+  response.headers.set('Content-Security-Policy', csp);
+  response.headers.set('x-nonce', nonce);
+  for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+  return response;
+}
+
+/**
+ * Refuse: a 401 for an API client, a redirect to the login route for a browser.
  *
  * NOT THE SAME ANSWER FOR BOTH, and the difference is not cosmetic. A 303 to an
  * HTML page is a lie to `fetch`: `saveToServer` in src/state/persistence.ts
- * would follow it, get HTML, and report whatever `res.ok` said about the login
- * page rather than "you are signed out". A 401 lands in that function's `!res.ok`
- * branch, which keeps the edit and tells the user.
+ * would follow it, get HTML, and report whatever `res.ok` said about it. A 401
+ * lands in that function's `!res.ok` branch, which keeps the edit and tells the
+ * user.
  *
  * 303 rather than 307 for the browser: "the thing you asked for is not here, GET
  * this instead" is exactly what 303 means, and it will not re-issue a POST at
- * the login page. Built with `NextResponse.redirect` rather than a hand-made
- * `Response` because Next's client router recognises its own redirect on a React
- * Server Component request and turns it into a full navigation; a bare
- * `Response` is where that stops working.
+ * the login route. Built with `NextResponse.redirect` rather than a hand-made
+ * `Response` because Next's client router recognises its own redirect on a
+ * React Server Component request and turns it into a full navigation.
  */
 function refuse(
   request: NextRequest,
@@ -453,19 +585,48 @@ function refuse(
       )
     : NextResponse.redirect(loginUrl(request, pathname), 303);
 
-  response.headers.set('Content-Security-Policy', csp);
-  // The nonce is set on the refusal too. The 303 has no body, but Next renders
-  // the login page for the request that FOLLOWS it, and that request comes back
-  // through `pass` with a nonce of its own -- this one is here so a refusal that
-  // ever grows a body cannot grow one the CSP then blocks.
-  response.headers.set('x-nonce', nonce);
-  for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
-  return response;
+  return withHeaders(response, nonce, csp, headers);
+}
+
+/**
+ * Refuse a session that EXISTS and is not good enough. 403, not 401.
+ *
+ * THE STATUS IS THE WHOLE POINT OF A SEPARATE FUNCTION. 401 means "authenticate
+ * and try again", and for a browser this gate answers it with a redirect to the
+ * login route -- which for a session that authenticated fine and used the wrong
+ * METHOD is an infinite loop: Auth0 still holds its own session, so it returns
+ * another code, which mints another refused session. 403 means "authenticated,
+ * still no", and `/denied` is where a browser is sent instead. It is a terminal
+ * page with a sign-out link, and it is in the public allowlist because the
+ * browser reaching it holds a session this app does not accept.
+ *
+ * THE BODY SAYS NOTHING ABOUT WHY. Not which method was used, not that a
+ * password connection exists on the tenant, not the `sub`. All of that is in the
+ * server log against a reference -- same trade as everywhere else in this repo.
+ */
+function deny(
+  request: NextRequest,
+  pathname: string,
+  nonce: string,
+  csp: string,
+  headers: Record<string, string>,
+): NextResponse {
+  const response = isApiPath(pathname)
+    ? NextResponse.json(
+        { error: UNAUTHENTICATED_ERROR },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } },
+      )
+    : // RELATIVE TO THE REQUEST, like `loginUrl` below. A hard-coded origin
+      // here would send every deployment's refused users to whichever host was
+      // written down, and the local one to production.
+      NextResponse.redirect(new URL(DENIED_PATH, request.url), 303);
+
+  return withHeaders(response, nonce, csp, headers);
 }
 
 function loginUrl(request: NextRequest, pathname: string): URL {
   const url = new URL(LOGIN_PATH, request.url);
   const next = returnTo(request, pathname);
-  if (next !== undefined) url.searchParams.set('next', next);
+  if (next !== undefined) url.searchParams.set('returnTo', next);
   return url;
 }

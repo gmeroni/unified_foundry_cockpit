@@ -29,9 +29,15 @@
 // build's static analysis of this module has a function declaration to find
 // rather than a re-export to follow.
 
+// ASYNC SINCE PHASE 6, and the signature is the only thing that changed here.
+// Verifying an Auth0 session means decrypting a JWE, which is a promise, so
+// `gate` returns one and this returns it unawaited -- Next accepts a proxy that
+// returns `Promise<NextResponse>`. Awaiting it here would add a frame and
+// change nothing.
+
 import type { NextRequest, NextResponse } from 'next/server';
 import { gate } from './server/auth/gate.ts';
 
-export function proxy(request: NextRequest): NextResponse {
+export function proxy(request: NextRequest): Promise<NextResponse> {
   return gate(request);
 }
