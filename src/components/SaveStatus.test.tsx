@@ -90,13 +90,33 @@ describe('SaveStatus', () => {
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
 
     const link = screen.getByRole('link', { name: /sign in again/i });
-    expect(link).toHaveAttribute('href', '/login');
+    // `/auth/login`, the Auth0 SDK route. `/login` was deleted with the shared
+    // password, and a stale href would send somebody holding an unsaved edit
+    // to a 404 — the worst possible moment for one.
+    expect(link).toHaveAttribute('href', '/auth/login');
     // A NEW TAB, and this attribute is the load-bearing part of the fix rather
-    // than a detail of it. Navigating THIS tab to /login discards the very edit
-    // the user is being told is recoverable — the store is in memory and the
-    // localStorage mirror is never read back — so a same-tab link here would be
-    // the bug wearing the fix's clothes.
+    // than a detail of it. Navigating THIS tab to the login route discards the
+    // very edit the user is being told is recoverable — the store is in memory
+    // and the localStorage mirror is never read back — so a same-tab link here
+    // would be the bug wearing the fix's clothes.
     expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('does NOT offer a sign-in link when the server said 403, because it cannot help', async () => {
+    // A viewer, a pending account or a revoked one. All three are already
+    // signed in; the server knows exactly who they are and has said no. A
+    // "Sign in" affordance here sends them round a loop and, worse, implies
+    // the refusal is a session problem they can solve themselves.
+    vi.stubGlobal('fetch', serverAnswering(403));
+    render(<SaveStatus />);
+    await save();
+
+    expect(screen.getByText('Not allowed')).toBeInTheDocument();
+    expect(screen.queryByText('Signed out')).not.toBeInTheDocument();
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /sign in again/i })).not.toBeInTheDocument();
+    // And it still says the edit survives, which is the part that matters most.
+    expect(screen.getByText(/do not reload/i)).toBeInTheDocument();
   });
 
   it('blames the network rather than the server when the browser is offline', async () => {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   onPersistenceEvent,
   saveNow,
+  NOT_PERMITTED_MESSAGE,
   SIGNED_OUT_MESSAGE,
   STALE_CONFLICT_MESSAGE,
   type PersistenceEvent,
@@ -82,6 +83,11 @@ type SaveState =
   | { kind: 'conflict-stale' }
   | { kind: 'offline' }
   | { kind: 'signed-out' }
+  // A 403: the server knows who this is and will not let them write. Its own
+  // state rather than a flavour of `signed-out`, because the AFFORDANCE
+  // differs -- there is no "Sign in" link to offer, and offering one would
+  // send a viewer round a loop that ends where it started.
+  | { kind: 'not-permitted' }
   | { kind: 'error'; message: string };
 
 /** States in which the user's most recent work is NOT in the project store. */
@@ -101,6 +107,7 @@ function isUnsaved(state: SaveState): boolean {
  */
 function classifyFailure(message: string): SaveState {
   if (message === SIGNED_OUT_MESSAGE) return { kind: 'signed-out' };
+  if (message === NOT_PERMITTED_MESSAGE) return { kind: 'not-permitted' };
   if (message === STALE_CONFLICT_MESSAGE) return { kind: 'conflict-stale' };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { kind: 'offline' };
   return { kind: 'error', message };
@@ -168,6 +175,9 @@ const LABEL: Record<SaveState['kind'], string> = {
   'conflict-stale': 'Not saved',
   offline: 'Offline',
   'signed-out': 'Signed out',
+  // NOT "Signed out", and not "Error". They are signed in, and nothing is
+  // broken -- they are a viewer, or awaiting approval, or revoked.
+  'not-permitted': 'Not allowed',
   error: 'Not saved',
 };
 
@@ -184,6 +194,7 @@ const DETAIL: Record<Exclude<SaveState['kind'], 'error'>, string> = {
   offline:
     'No connection to the project store. This change is only in this browser; it is sent automatically when the connection returns.',
   'signed-out': SIGNED_OUT_MESSAGE,
+  'not-permitted': NOT_PERMITTED_MESSAGE,
 };
 
 export function SaveStatus() {
@@ -205,7 +216,7 @@ export function SaveStatus() {
     return () => window.removeEventListener('online', onOnline);
   }, [status.kind]);
 
-  // The other half of the "Sign in" affordance. The link opens /login in a NEW
+  // The other half of the "Sign in" affordance. The link opens /auth/login in a NEW
   // tab precisely so this one keeps the unsaved edit in memory, which leaves the
   // user holding a signed-in session and a tab that still says "Signed out".
   // Coming back to this tab is the signal that they are done, so the snapshot
@@ -236,7 +247,11 @@ export function SaveStatus() {
       {status.kind === 'signed-out' && (
         <a
           className="savestate__action focus-ring"
-          href="/login"
+          // `/auth/login`, the Auth0 SDK route, and NOT `/login` -- that page
+          // was deleted with the shared password. A stale href here would send
+          // somebody holding an unsaved edit to a 404, which is the worst
+          // possible moment for one.
+          href="/auth/login"
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Sign in again in a new tab, keeping this unsaved edit"

@@ -95,6 +95,37 @@ export const SIGNED_OUT_MESSAGE =
   'indicator at the top right — do not reload, that would discard it.';
 
 /**
+ * What the user is told when the server understood who they are and said no.
+ *
+ * SPLIT FROM `SIGNED_OUT_MESSAGE` IN PHASE 6, AND THE OLD BEHAVIOUR WAS A BUG
+ * THE MOMENT ROLES EXISTED. Until then a 403 could only come from the layer in
+ * FRONT of the app -- Vercel Authentication, whose platform session had lapsed
+ * -- so folding it into "your session has expired, sign in again" was right.
+ * Now `/api/state` answers 403 itself, for three reasons that signing in again
+ * cannot fix:
+ *
+ *   * the role is `viewer`, and a viewer may read but not write;
+ *   * the account is `pending`, awaiting an administrator;
+ *   * an administrator revoked it.
+ *
+ * Telling any of those three to "sign in again" sends them round a loop that
+ * ends where it started, with the edit still unsaved and no idea why. The
+ * remedy is a person, not a credential, so this says so.
+ *
+ * IT DOES NOT SAY WHICH OF THE THREE. The server deliberately answers one fixed
+ * sentence for all of them (server/auth/auth0.ts's UNAUTHENTICATED_ERROR), and
+ * this client has no more information than the status code -- guessing here
+ * would be inventing a reason.
+ *
+ * IT STILL SAYS THE EDIT IS NOT LOST, which is the part that matters most: the
+ * store keeps it, reloading discards it, and that is true whichever refusal
+ * this was.
+ */
+export const NOT_PERMITTED_MESSAGE =
+  'This account is not allowed to save changes, so this edit is not stored. It is still on ' +
+  'screen — do not reload, that would discard it. Ask an administrator for edit access.';
+
+/**
  * What the user is told when another window won the race AND this tab could not
  * then read what they wrote.
  *
@@ -357,23 +388,30 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
       // gives: "server responded 401" is a fact, and "reload to sign in, your
       // edit is safe" is what the user needs.
       //
-      // 403 TOO, and the first version of this comment got the reason wrong: it
-      // said "the login endpoint's cross-origin refusal", which this function
-      // cannot see -- it only ever fetches STATE_URL, and nothing in db/api.ts
-      // or the gate answers 403. The real source is the layer in FRONT of the
-      // app: Vercel Authentication answers 403 to a request whose platform
-      // session has lapsed, and the remedy is the same one — sign in again in a
-      // NEW tab, which re-establishes the session for this origin without
-      // unloading the edit. This clause used to end "and the remedy is the same
-      // reload", which contradicted SIGNED_OUT_MESSAGE the moment Phase 5
-      // rewrote it to say reloading is the thing that destroys the edit. Both
-      // statuses lose the work on a reload and neither needs one.
+      // 403 IS NO LONGER THE SAME THING, and this comment has now been wrong
+      // twice, in opposite directions, which is why the history is kept.
+      //
+      // First it said 403 was "the login endpoint's cross-origin refusal",
+      // which this function cannot see -- it only ever fetches STATE_URL.
+      // Then it was corrected to "Vercel Authentication answers 403 when the
+      // platform session lapses, and the remedy is the same one: sign in
+      // again", which was true while the app itself never answered 403.
+      //
+      // PHASE 6 MADE IT FALSE. `/api/state` answers 403 for a viewer's write,
+      // a pending account and a revoked one -- three refusals that signing in
+      // again cannot fix, because the server already knows exactly who the
+      // caller is and has said no. So the two split: 401 means "authenticate
+      // and try again", 403 means "ask a person". Neither needs a reload and
+      // both lose the work if one happens, which is the half that did not
+      // change.
       emit({
         kind: 'save-failed',
         message:
-          res.status === 401 || res.status === 403
+          res.status === 401
             ? SIGNED_OUT_MESSAGE
-            : `server responded ${res.status}`,
+            : res.status === 403
+              ? NOT_PERMITTED_MESSAGE
+              : `server responded ${res.status}`,
       });
       return 'failed';
     }

@@ -4,6 +4,7 @@ import {
   onPersistenceEvent,
   parseAndMigrate,
   saveToServer,
+  NOT_PERMITTED_MESSAGE,
   SIGNED_OUT_MESSAGE,
   STALE_CONFLICT_MESSAGE,
   type PersistenceEvent,
@@ -254,7 +255,15 @@ describe('saveToServer', () => {
     expect(events[0]).not.toMatchObject({ message: 'server responded 401' });
   });
 
-  it('says the same thing for a 403 from the platform gate in front of the app', async () => {
+  it('says something DIFFERENT for a 403, because signing in again cannot fix one', async () => {
+    // THIS TEST USED TO ASSERT THE OPPOSITE, and it was right to until Phase 6.
+    // While the app itself never answered 403, the only source was the platform
+    // gate in front of it and "your session lapsed, sign in again" was true.
+    //
+    // Now `/api/state` answers 403 itself, for three reasons a fresh login
+    // cannot change: the role is `viewer`, the account is `pending`, or an
+    // administrator revoked it. Sending any of those three to sign in again is
+    // a loop that ends where it started, with the edit still unsaved.
     const events: PersistenceEvent[] = [];
     const stop = onPersistenceEvent((event) => events.push(event));
     vi.stubGlobal('fetch', serverAnswering(403));
@@ -264,7 +273,20 @@ describe('saveToServer', () => {
     } finally {
       stop();
     }
-    expect(events).toEqual([{ kind: 'save-failed', message: SIGNED_OUT_MESSAGE }]);
+    expect(events).toEqual([{ kind: 'save-failed', message: NOT_PERMITTED_MESSAGE }]);
+    expect(NOT_PERMITTED_MESSAGE).not.toBe(SIGNED_OUT_MESSAGE);
+    // It does not tell them to sign in, and it does not tell them to reload --
+    // the edit is still recoverable and a reload is what destroys it.
+    expect(NOT_PERMITTED_MESSAGE).not.toMatch(/sign in/i);
+    expect(NOT_PERMITTED_MESSAGE).toMatch(/do not reload/i);
+    // It names the remedy that exists: a person.
+    expect(NOT_PERMITTED_MESSAGE).toMatch(/administrator/i);
+    // And it does not guess WHICH of the three refusals it was. The server
+    // answers one fixed sentence for all of them and this client knows only
+    // the status code.
+    for (const guess of ['viewer', 'pending', 'revoked', 'expired']) {
+      expect(NOT_PERMITTED_MESSAGE.toLowerCase(), guess).not.toContain(guess);
+    }
   });
 
   it('still reports the bare status for a failure signing in cannot fix', async () => {

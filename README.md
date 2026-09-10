@@ -79,11 +79,11 @@ therefore makes no `/api/state` call before its first render, and there is no
 version of this app that renders the seed and then replaces it.
 
 That read lives in a **route group** rather than in the root layout, and the
-group is a boundary rather than a folder: the five views are inside it and
-`/login` is not, so reaching the sign-in form neither needs the database nor
-touches it. Before the password gate, an unreachable or empty store would have
-taken the login page down with it — which is exactly the deployment where
-someone needs to sign in and read the remedy. The parentheses mean the group
+group is a boundary rather than a folder: the five views are inside it and the
+refusal pages (`/denied`, `/no-access`) are not, so being told why you cannot
+come in neither needs the database nor touches it. Without that boundary an
+unreachable or empty store would take those pages down with it — which is
+exactly the deployment where someone needs to sign in and read the remedy. The parentheses mean the group
 contributes nothing to any URL.
 
 Four outcomes, and the last two are the ones that matter:
@@ -152,79 +152,203 @@ loads the tree with `ssr: false` and those views therefore never render on a
 server. The reference they show is minted in the browser and exists nowhere else
 — which is why the copy does not claim a server log explains it.
 
-## The password gate
+## The gate, and who may do what
 
-Every path is gated. `proxy.ts` runs before every request, verifies an
-HMAC-signed `__Host-` cookie, and sends anything without one to `/login` — or
-answers `401` if it was an API call.
+**Auth0 owns identity. This app owns authorisation.** That split is the whole
+design. Auth0 holds the users, the passkeys, the dashboard and the audit log;
+an `app_user` table in the cockpit's own Postgres holds who may read and who
+may write. The two meet at exactly one value — the Auth0 `sub` — and nothing
+else crosses.
 
-**Everything that carries the dataset is checked twice.** `/api/state` re-checks
-the cookie inside its route handler, and `app/(cockpit)/layout.tsx` re-checks it
-before reading the store — because those five pages render the same ~124 KB of
-client data into their document that the endpoint returns as a body. Both
-re-checks share one verifier and depend on nothing the proxy did, so a matcher
-or a route-group refactor cannot silently remove coverage. Next's own proxy
-documentation asks for exactly this.
+### Signing in
 
-**You choose the password. Nobody else ever sees it.**
+There is **no password**. The tenant has a **passkey-only** connection, and a
+session that did not come from a passkey is refused even if Auth0 accepted it:
+`server/auth/passkey.ts` checks the ID token's `amr` claim for `swk` (a
+platform passkey — Touch ID, Windows Hello, iCloud Keychain, a password
+manager) or `hwk` (a security key), and refuses anything carrying `pwd`.
+
+Two layers, because they fail differently. The tenant having no password
+connection is what stops an account being password-guessable at all; that is a
+dashboard setting anyone with the dashboard can change in one click, with no
+diff, no review and no deploy. The `amr` check is the half that lives in git,
+and it is a tenant-drift alarm as much as a gate — the refusal names the actual
+`amr` in the server log, so a tenant that has drifted is diagnosed from one
+line.
+
+**A lost credential is reset by an administrator in the Auth0 dashboard**, not
+by a code path here. There is deliberately no recovery flow to attack. Passkeys
+sync through iCloud Keychain, Google Password Manager and 1Password, so a dead
+phone is usually not a lost passkey.
+
+### Four states, and a new sign-up gets nothing
+
+Registration is **open** — anyone Auth0 admits can create an account — and
+production is a **public URL**. Those two facts are why the default role is not
+`viewer`:
+
+| state     | can                                            |
+| --------- | ---------------------------------------------- |
+| `pending` | **nothing.** No data, no API, no pages.        |
+| `viewer`  | read                                           |
+| `editor`  | read + write                                   |
+| `admin`   | read + write + manage users                    |
+
+A first sign-in creates a `pending` row and lands on `/no-access`, which says
+"awaiting approval" and shows the visitor their own Auth0 `sub` so they can
+give it to an administrator. An admin promotes them from there.
+
+`pending` is ranked below `viewer` in `db/roles.ts`, and `viewer` is the
+weakest thing any surface in the app requires — so "pending grants nothing" is
+one comparison rather than a list of exclusions. The `Requirement` type
+**excludes** `pending`, so `requireAccess(access, 'pending')` — a guard that
+would admit everybody while reading exactly like a guard — is a compile error.
+
+**Revoking is a separate column, not a demotion.** A revoked row keeps its
+role, survives every later sign-in (so signing out and back in is not a way
+around it), and gives the check a second, independent reason to refuse. A
+stranger has to beat both.
+
+### The first administrator
+
+Everyone defaults to `pending`, so somebody has to be an admin before anybody
+can be promoted. **Not "the first user wins"** — on a public URL with open
+registration that is a race an attacker can win by registering before the
+intended owner.
+
+Set **`COCKPIT_BOOTSTRAP_SUB`** to the Auth0 `sub` that should be an
+administrator. It is checked **at row creation only**, which is what stops it
+re-promoting an admin somebody deliberately demoted, or un-revoking anybody.
+
+| if it is…                                        | then…                                                                   |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| unset                                             | everybody is `pending`. Nobody can approve anybody. A locked door, not an open one. |
+| mistyped, or a `sub` that never signs in          | exactly the same as unset. It grants admin to nobody.                    |
+| set **after** the intended admin already signed in | nothing happens — their row already exists.                             |
+
+All three have the same symptom and the same remedy:
 
 ```bash
-npm run auth:hash      # prompts twice, echoes nothing, prints one hash line
+npm run role list                                        # who exists, and how many admins
+npm run role set -- --sub "auth0|…" --role admin         # the break-glass path
 ```
 
-It reads the password from the terminal with echo off (or from stdin, for a
-script), refuses anything under **20 characters**, and prints two things: the
-`scrypt$…` hash to paste into `AUTH_PASSWORD_HASH`, and a freshly generated
-`AUTH_SECRET`. Only the hash goes to stdout, so `npm run auth:hash > hash.txt`
-captures exactly that. The plaintext is never echoed, never logged, never in an
-error message, never in a file, and there is deliberately no `--password` flag —
-that would put it in your shell history and in the process table.
+`npm run role` needs `DATABASE_URL` and a terminal, which is a higher bar than
+an environment variable — and unlike the variable it can act on a row that
+already exists. It does **not** bypass the last-admin guard.
 
-Put both values in **`.env.local`** for local dev and in **Vercel → Project
-Settings → Environment Variables** (encrypted) for the deployment.
-`.env.example` lists every name this app reads, with no values.
+### The admin panel
 
-**It fails closed.** Without `AUTH_SECRET` (or with one under 32 characters), or
-without a well-formed `AUTH_PASSWORD_HASH`, the app refuses **every** request
-_and_ every login. There is no bypass and no development mode that skips it —
-including in the Playwright suite, which configures the real gate and signs in
-through the real form. The reason for the refusal goes to the **server log**
-against a reference; the browser is told only "not signed in", because a page
-that distinguished "wrong password" from "no password configured" would tell an
-outsider which deployments are worth attacking.
+`/admin`, admin-only, enforced server-side. Lists every user with **role,
+registration date and last seen**, and offers **change role**, **revoke** and
+**delete**.
 
-Changing `AUTH_PASSWORD_HASH` **signs everyone out immediately**: the
-cookie-signing key is derived from it, so every live session stops verifying.
-That is what makes rotating a leaked password actually close the window rather
-than leaving it open for the eight hours a session lasts.
+- **`last_seen_at` is written by the same upsert that reads the role**, so
+  "last used the cockpit" costs no extra round trip and no Auth0 API call. It
+  is more useful than Auth0's last-login, which records signing in rather than
+  using the thing.
+- **Revoke bites on the next REQUEST, not the next login.** Nothing caches a
+  role, so a live session loses access immediately. The obvious implementation
+  — deciding at session issue — would leave a revoked colleague working for the
+  eight hours a session lasts.
+- **An admin cannot remove the last administrator.** Demote, revoke and delete
+  all refuse with a `409` when it would leave nobody able to administer the
+  deployment, and a **revoked admin does not count** as one. The check runs
+  inside the same transaction as the change, over `SELECT … FOR UPDATE` on the
+  admin rows, so two admins demoting each other at the same moment cannot both
+  pass it.
 
-**Rate limiting, and what it is not.** `/api/login` holds every response —
-success and failure alike — to a fixed one-second floor. That removes the timing
-oracle (without it, "no password field" returns in microseconds while "wrong
-password" costs a full scrypt derivation, which is a measurement of whether a
-hash is configured at all). It does **not** cap throughput: a serverless instance
-serves requests concurrently. The per-attempt price is scrypt's ~32 MB and
-~150 ms, and the real defence against a distributed guess is the **length of the
-password** — which is why the 20-character floor is enforced rather than
-suggested. An in-process counter is not present and must not be added: on N
-instances it counts one Nth of the attempts. A Neon-backed counter was
-considered and rejected, because it would make signing in depend on the store
-opening — and an empty configured database deliberately refuses to open, so a
-fresh deployment would be unloggable-into exactly when someone needs to read the
-"run `npm run push:live`" page. The cross-instance limiter is a **Vercel Firewall
-rate-limit rule on `/api/login`**: a project setting, so a Phase 4 step rather
-than code. `server/auth/login.ts` carries the whole argument.
+**Delete needs the Auth0 Management API, and this deployment cannot reach it
+yet.** Deleting only the local row is a demotion wearing the word "delete" —
+the account still authenticates, and the next sign-in recreates it as a fresh
+`pending` user that the panel shows as a new sign-up. So delete calls Auth0
+first and fails the whole operation if it cannot. Measured against the real
+tenant:
+
+```
+403 access_denied — Client "…" is not authorized to access resource server
+"https://<tenant>/api/v2/". You need to create a "client-grant" associated
+to this API.
+```
+
+The client the Vercel integration provisioned is a regular web application with
+no Management API grant, and this app deliberately does **not** fall back to
+using it — the credential that signs users in should not also be able to delete
+them. Until a machine-to-machine application exists and
+`AUTH0_MANAGEMENT_CLIENT_ID` / `AUTH0_MANAGEMENT_CLIENT_SECRET` are set,
+**delete answers `503` and changes nothing, and Revoke is the operation to
+use**: it survives a re-login and takes effect on the next request.
+
+### Where it is enforced
+
+Every path goes through `proxy.ts` → `server/auth/gate.ts`, which decides
+authentication (is this a passkey-authenticated human?) with no I/O beyond
+decrypting a cookie. **No `config.matcher`**, deliberately: a matcher is a list
+of paths that are *not* gated, so every matcher is one regexp typo from
+exempting a prefix silently. Without one the proxy runs on everything, and the
+allowlist is `isPublicPath` — a pure function of the path, with a test per
+entry *and* a test per near-miss.
+
+Exactly six things answer without a session: `/auth/login`, `/auth/callback`,
+`/auth/logout` (the login round trip cannot complete otherwise), `/denied`,
+`/robots.txt`, and the `/_next/static/` prefix. `/no-access` is **not** on that
+list, and the difference is the reason there are two refusal pages: a `/denied`
+visitor holds a session the gate itself refuses, so a gated page could never be
+shown to them, while a `/no-access` visitor holds a session the gate accepts
+and only the role refuses.
+
+`/auth/login` is public and is **not simply handed over**. The SDK forwards
+every query parameter except `returnTo` straight into Auth0's `/authorize`, so
+without a filter the login endpoint is an open proxy for authorization
+parameters — `screen_hint=signup`, `connection=…`, `prompt=none` — from anyone
+on the internet. This app sends none of them, so the allowed set is exactly
+`returnTo`.
+
+**Authorisation is decided separately, where the data is** (`server/auth/access.ts`),
+and on **every** surface that carries client data:
+
+| surface                       | requires |
+| ----------------------------- | -------- |
+| `GET`/`HEAD /api/state`       | `viewer` |
+| `PUT`/`POST /api/state`       | `editor` |
+| the five cockpit pages        | `viewer` |
+| `/admin`, `/api/admin/users`  | `admin`  |
+
+A viewer gets **`403` on `PUT /api/state`**, not a hidden button. The button is
+hidden too, but if the two ever disagree the endpoint is the one that decides.
+
+The five pages check **individually as well as through their shared layout**.
+Whether Next re-executes a shared layout for a client-side navigation between
+two of its own children is a framework scheduling detail, and a check that is
+only correct while that detail holds is not a boundary — those pages render the
+same ~124 KB of client data into their RSC payload that the endpoint returns as
+a body. Both checks read one request-scoped decision, so the pair costs one
+query rather than six.
+
+**It fails closed.** Without `AUTH0_SECRET` (or with one under 32 characters),
+without `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` or
+`APP_BASE_URL`, the app refuses **every** request *and* every login. That is
+not the SDK's default — `new Auth0Client({})` logs a warning and carries on —
+so `readAuth0Config` is what makes the refusal happen. There is no bypass and
+no development mode that skips it. The reason goes to the **server log** against
+a reference; the browser is told only "not signed in", identically for every
+cause, because a page that distinguished "no session" from "not approved" from
+"this deployment is misconfigured" would tell an outsider which deployments are
+worth attacking.
+
+**`APP_BASE_URL` is required rather than inferred.** The SDK will resolve a base
+URL from the incoming request, and that is a header the caller controls — the
+callback URL, the post-logout URL and the `returnTo` validation are all built
+from it. Auth0's allowed-callback list is what actually stops a forged `Host`
+delivering a code somewhere else, and "a second system's allowlist stops this"
+is not a property to rely on in the file that builds the URL.
 
 **`npm run check:gate`, after `npm run build`**, is the one check the other
 suites cannot make. `proxy.ts` is a file **convention** — Next finds it by name,
 nothing imports it, so nothing can call it — and `next dev` and `next build`
-resolve it through different code paths. Everything else exercises the gate under
-dev. This starts `next start` against the built output and asks the five
-questions whose answers change if the proxy is not invoked. Watched to fail:
-delete `proxy.ts`, rebuild, and it reports a 307 where a 303 belonged and no
-security headers. The other three checks still pass in that case — which is the
-second check doing its job — and it exits non-zero anyway, because one of the two
-layers is gone.
+resolve it through different code paths. Everything else exercises the gate
+under dev. This starts `next start` against the built output and asks the
+questions whose answers change if the proxy is not invoked.
 
 **A Content-Security-Policy** is set per request with a fresh nonce.
 `app/theme-script.tsx` — the inline script that sets `data-theme` before first
@@ -232,15 +356,19 @@ paint — reads that nonce from `app/layout.tsx`, which reads it from the `x-non
 header the gate sets. Next nonces its own scripts by parsing the CSP off the same
 request. Blocked, the theme script degrades to `tokens.css`'s
 `prefers-color-scheme` block rather than breaking, and that is not a reason to
-rely on it. `X-Robots-Tag: noindex`, `nosniff`, `no-referrer` and a
+rely on it. The Auth0 origin is in no directive, and that is correct rather than
+an omission: Universal Login is a full-page navigation, and a CSP governs what a
+document may *load*. `X-Robots-Tag: noindex`, `nosniff`, `no-referrer` and a
 `robots.txt` disallow are on every response the gate produces, including the
-redirect an unauthenticated crawler receives.
+redirect an unauthenticated crawler receives — and `no-referrer` is newly
+load-bearing, because a path in this app names a client engagement and the
+redirect to Auth0 is the one request that leaves for a third party.
 
 ## Develop
 
 ```bash
 npm install
-cp .env.example .env.local && npm run auth:hash   # ONCE: choose the password
+cp .env.example .env.local   # then fill in AUTH0_*, APP_BASE_URL, COCKPIT_BOOTSTRAP_SUB
 npm run dev            # Next dev server + the /api/state database API
 npm test               # Vitest: engine math, state, the storage layer, the oracle
 npm run test:e2e       # Playwright: the five routes, in a real browser
@@ -286,7 +414,7 @@ Generated artefacts are committed, so the browser build never needs the database
 npm run gen:types      # db/schema.sql -> db/rows.generated.ts, src/domain/generated.ts
 npm run gen:seed       # db/seed.sql   -> src/state/seed.generated.json
 npm run gen:check      # CI: fail if either is stale
-npm run auth:hash      # local-only: choose the app password, print its hash
+npm run role           # local-only: list users, or set a role when there is no admin
 npm run report:projects  # projects / WOs / rates, read from the pre-Postgres store
 npm run oracle:live    # local-only before/after report over the live dataset
 npm run check:fidelity # local-only: does the live store survive SQLite -> Postgres?
@@ -431,12 +559,14 @@ and the normalised run for **order**.
 - **`app/`** — the Next.js App Router: the document and the pre-paint theme
   script (`layout.tsx`), the `(cockpit)` route group that holds the boot
   sequence (`boot-gate.tsx`, `providers.tsx`, `app-tree.tsx`) and the five route
-  segments, the login page, the single stylesheet entry, `/api/state` and
-  `/api/login`. The route group is the boundary between "needs a store" and
-  "must not need one".
+  segments, the two refusal pages, the admin panel, the single stylesheet
+  entry, `/api/state` and `/api/admin/users`. The route group is the boundary
+  between "needs a store" and "must not need one".
 - **`server/`** — the process-wide `StateStore`, the boot snapshot read, and
-  `auth/`: the scrypt password check, the signed session cookie, the gate's
-  decision and `/api/state`'s independent re-check. Server-only.
+  `auth/`: the Auth0 client and its fail-closed configuration check, the
+  passkey `amr` rule, the gate's decision, the role decision every data-bearing
+  surface re-derives, and the Management API call a delete depends on.
+  Server-only.
 - **`db/`** — the schema of record, forward-only SQL migrations, the two
   Postgres drivers behind one interface, the snapshot ⇄ rows mapping, the parsed
   wire schema every `PUT` body must satisfy _before_ the database sees it
