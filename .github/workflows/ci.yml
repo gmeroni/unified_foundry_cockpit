@@ -156,25 +156,38 @@ jobs:
   # refuses a `--grep` that would widen the selection. e2e/tags.ts and
   # e2e/fixtures.ts carry that argument in full.
   #
-  # TWO SECRETS, AND THE SECOND ONE IS A DECISION:
+  # AND SINCE PHASE 6 IT IS ALSO ENTIRELY SIGNED OUT, WHICH IS A REAL LOSS. This
+  # job used to take a second secret, `COCKPIT_PREVIEW_PASSWORD` — the plaintext
+  # behind the app's shared-password gate — and use it to run five landmark
+  # tests against the deployment as a signed-in user. That gate is gone: Auth0
+  # owns identity and this deployment accepts only passkeys, so there is no
+  # string a runner can hold that signs it in.
   #
-  #   * `VERCEL_AUTOMATION_BYPASS_SECRET` — the project's Protection Bypass for
-  #     Automation secret, from Vercel → Project Settings → Deployment
-  #     Protection. Without it every request gets a 302 to vercel.com/sso-api.
-  #   * `COCKPIT_PREVIEW_PASSWORD` — the app's OWN login password, the plaintext
-  #     behind `AUTH_PASSWORD_HASH`. Setting it means this runner can read the
-  #     client's contract values. That is not a side effect of the design, it is
-  #     the price of the five signed-in landmark tests, and it should be set
-  #     deliberately or not at all. Leaving it unset is a supported state: this
-  #     job then reports that the preview was not verified rather than pretending.
+  # WHAT THAT COSTS, so the summary below is not read as covering it: nothing in
+  # this job checks that the deployed build can read Neon, render the five
+  # views, or format money. playwright.preview.config.ts's header works through
+  # the three ways one might restore it — minting a cookie with the
+  # deployment's AUTH0_SECRET, registering a throwaway passkey on the real
+  # tenant every run, or pasting a live 8-hour session cookie into a secret —
+  # and why each is worse than the gap. e2e/preview-coverage.ts prints the gap
+  # on stderr at the start and the end of every run.
+  #
+  # ONE SECRET NOW: `VERCEL_AUTOMATION_BYPASS_SECRET`, the project's Protection
+  # Bypass for Automation secret, from Vercel → Project Settings → Deployment
+  # Protection. Without it every request gets a 302 to vercel.com/sso-api and
+  # the run tests Vercel rather than the app. It gets past VERCEL's front door
+  # and authenticates nobody to this app, so unlike its predecessor it is not a
+  # credential to client contract values.
   #
   # NO ARTEFACT UPLOAD, ON PURPOSE, AND THERE IS SOMETHING TO NOT UPLOAD. This
   # paragraph used to say that `use.trace`, `video` and `screenshot` being off
   # left "nothing to upload"; that was wrong. Playwright writes
   # `error-context.md` beside every FAILING test, holding an ARIA snapshot of the
-  # whole page -- on this job's target, the client's projects and people -- and
-  # none of those three options controls it. `test-results/.auth/state.json`
-  # separately holds a live session cookie for the duration of the job.
+  # whole page -- and none of those three options controls it. It holds less than
+  # it did now that nothing signs in (a signed-out page is a redirect, not a
+  # dataset), and `.playwright-auth/` no longer holds a session cookie because
+  # this job no longer obtains one. Neither change is a reason to relax the rule:
+  # both are facts about today's projects, not about the output directory.
   #
   # Both are now removed by e2e/preview-artefacts.ts as the run goes, whether it
   # passed or failed. What survives is `test-results/.last-run.json` -- a status
@@ -199,7 +212,7 @@ jobs:
     # a red `test` job is already the loudest thing on the page, and the summary
     # is there for the case where everything else is green.
     needs: test
-    # A wedged deployment would otherwise cost 19 tests x 3 attempts x 120s of
+    # A wedged deployment would otherwise cost 14 tests x 3 attempts x 120s of
     # timeout before anyone hears about it.
     timeout-minutes: 20
     steps:
@@ -228,7 +241,6 @@ jobs:
         env:
           PREVIEW_URL: ${{ inputs.preview_url || vars.COCKPIT_PREVIEW_URL }}
           HAS_BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET != '' }}
-          HAS_PASSWORD: ${{ secrets.COCKPIT_PREVIEW_PASSWORD != '' }}
         run: |
           set -euo pipefail
           if [ -z "${PREVIEW_URL}" ]; then
@@ -242,16 +254,15 @@ jobs:
               echo 'covers `next dev` against an in-memory PGlite database only.'
               echo
               echo 'To turn this on: set the `COCKPIT_PREVIEW_URL` variable and the'
-              echo '`VERCEL_AUTOMATION_BYPASS_SECRET` and `COCKPIT_PREVIEW_PASSWORD`'
-              echo 'secrets. This job'"'"'s comment in `.github/workflows/ci.yml` explains'
-              echo 'what the second secret gives the runner access to.'
+              echo '`VERCEL_AUTOMATION_BYPASS_SECRET` secret. Note that the subset is'
+              echo 'entirely SIGNED OUT since Phase 6 — this job'"'"'s comment in'
+              echo '`.github/workflows/ci.yml` says what that does and does not cover.'
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
           missing=""
           [ "${HAS_BYPASS}" = "true" ] || missing="${missing} VERCEL_AUTOMATION_BYPASS_SECRET"
-          [ "${HAS_PASSWORD}" = "true" ] || missing="${missing} COCKPIT_PREVIEW_PASSWORD"
           if [ -n "${missing}" ]; then
             echo "::error title=The deployed preview is configured but unreachable::COCKPIT_PREVIEW_URL is set, so this repository claims to have a preview to test, but these secrets are missing:${missing}. Set them, or clear COCKPIT_PREVIEW_URL to turn the job off honestly."
             exit 1
@@ -267,7 +278,11 @@ jobs:
       - if: steps.target.outputs.configured == 'true'
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # 24, LIKE THE OTHER JOB. This said 22 while `test` above said 24 and
+          # package.json `engines` and .nvmrc both said 24 — which is precisely
+          # the drift the comment on that job warns about, in the same file.
+          # Noticed while removing the password secret from this job.
+          node-version: 24
           cache: npm
       - if: steps.target.outputs.configured == 'true'
         run: npm ci
@@ -275,19 +290,33 @@ jobs:
         run: npx playwright install --with-deps chromium
       - if: steps.target.outputs.configured == 'true'
         name: Run the @preview subset against the deployment
-        # The only place the two secrets exist. Actions registers anything read
-        # from `secrets.*` for masking in log output; e2e/preview.ts explains why
-        # that is the last line of defence here rather than the first.
+        # The only place the secret exists. Actions registers anything read from
+        # `secrets.*` for masking in log output; e2e/preview.ts explains why that
+        # is the last line of defence here rather than the first.
         env:
           COCKPIT_PREVIEW_URL: ${{ inputs.preview_url || vars.COCKPIT_PREVIEW_URL }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-          COCKPIT_PREVIEW_PASSWORD: ${{ secrets.COCKPIT_PREVIEW_PASSWORD }}
         run: npm run test:e2e:preview
       - if: steps.target.outputs.configured == 'true'
-        name: Say what was verified
+        name: Say what was verified, and what was not
+        # THE SUMMARY NAMES THE GAP, and that is the whole reason this step was
+        # rewritten rather than left saying "verified". The subset is signed out,
+        # so a tick here is a claim about the GATE and about nothing behind it.
+        # Writing "verified" full stop, over a run that no longer opens a single
+        # page of the app, is exactly the class of overstatement
+        # e2e/coverage-floor.ts exists to prevent one layer down.
         run: |
-          echo "### Deployed preview: **verified**" >> "$GITHUB_STEP_SUMMARY"
-          echo >> "$GITHUB_STEP_SUMMARY"
-          echo 'The `@preview` subset passed against the deployed artefact.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Read-only: the specs that edit an estimate and force a 409 are' >> "$GITHUB_STEP_SUMMARY"
-          echo 'local-only, and the money pins are seed figures and stayed behind.' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Deployed preview: **gate verified, signed-in behaviour NOT verified**"
+            echo
+            echo 'The `@preview` subset passed against the deployed artefact. It is'
+            echo 'entirely SIGNED OUT: it proves that `proxy.ts` runs in the production'
+            echo 'build, that a stranger is refused on every route and every method of'
+            echo 'both APIs, that the production Content-Security-Policy is served, and'
+            echo 'that the approval page is not public.'
+            echo
+            echo 'It does **not** prove that the deployed build can read Neon, render the'
+            echo 'five views, or format money — nothing here signs in, because the'
+            echo 'deployment accepts only passkeys. See the header of'
+            echo '`playwright.preview.config.ts`.'
+          } >> "$GITHUB_STEP_SUMMARY"

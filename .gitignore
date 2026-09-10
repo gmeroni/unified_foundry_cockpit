@@ -29,6 +29,11 @@ coverage
 # screenshots, so these only appear when a run fails; neither belongs in git.
 test-results
 playwright-report
+# The e2e session jars. NOT under test-results/, deliberately: they are test
+# INPUT, written once by the setup project and read by every project after it,
+# and test-results/ is the runner's own scratch directory. e2e/auth.ts's
+# AUTH_STATE_DIR has the run that proved it.
+.playwright-auth
 
 # File-backed working data. `data/cockpit.db` is the store — real client projects
 # and real people's names — so the whole folder stays out of git; back it up with

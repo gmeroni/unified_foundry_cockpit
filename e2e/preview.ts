@@ -38,26 +38,32 @@
 //     nothing and costs something: `extraHTTPHeaders` below is a CONTEXT-level
 //     option, so every request the browser makes already carries the header,
 //     including subresources. What the cookie would add is a REDIRECT on the
-//     first request and a bypass credential written into
-//     `test-results/.auth/state.json` by the setup project's `storageState`.
-//     A credential in a file is a credential in an uploaded artefact the day
-//     somebody adds an upload step.
+//     first request and a bypass credential in the browser's cookie jar, which
+//     is one `storageState` call away from a file -- and a credential in a file
+//     is a credential in an uploaded artefact the day somebody adds an upload
+//     step. Nothing writes a jar in this config today; that is a fact about the
+//     current projects, not a property of the cookie.
 //
 // ---------------------------------------------------------------------------
-// KEEPING THE SECRETS OUT OF THE LOGS AND OUT OF THE ARTEFACTS
+// KEEPING THE SECRET OUT OF THE LOGS AND OUT OF THE ARTEFACTS
 // ---------------------------------------------------------------------------
 //
-// There are two credentials, not one, and they are different kinds of thing:
+// THERE IS ONE CREDENTIAL NOW, AND THAT IS THE PHASE 6 CHANGE HERE. There used
+// to be two: the Vercel bypass, and `COCKPIT_PREVIEW_PASSWORD` -- the plaintext
+// behind the app's own shared-password gate, which this file called "a heavier
+// thing to hand a CI runner than the first one". That gate is gone. Auth0 owns
+// identity and this deployment accepts only passkeys, so there is no string a
+// runner can hold that signs it in, and `playwright.preview.config.ts` no
+// longer declares a signed-in project at all. Its header works through the
+// alternatives and why none of them is taken.
 //
-//   * `VERCEL_AUTOMATION_BYPASS_SECRET` gets past VERCEL's protection.
-//   * `COCKPIT_PREVIEW_PASSWORD` gets past THIS APP's gate -- the scrypt-hashed
-//     password from `npm run auth:hash`. It is the credential to real client
-//     contract values, which is a heavier thing to hand a CI runner than the
-//     first one, and the CI job's comment says so where a reader will meet it.
+// SO THE REMAINING CREDENTIAL IS `VERCEL_AUTOMATION_BYPASS_SECRET`, which gets
+// past VERCEL's protection and nothing else -- it does not authenticate anybody
+// to this app. Every request the remote run makes is a request from a stranger.
 //
-// Neither is ever printed. The mechanisms, in order of how much they are trusted:
+// It is never printed. The mechanisms, in order of how much they are trusted:
 //
-//   1. NEITHER VALUE IS EVER INTERPOLATED INTO A STRING BY THIS CODEBASE. The
+//   1. THE VALUE IS NEVER INTERPOLATED INTO A STRING BY THIS CODEBASE. The
 //      errors below name the VARIABLE, never the value -- `assertPresent` takes
 //      names and reads the environment itself, so there is no call site holding
 //      a value that could be put in a message by mistake.
@@ -74,8 +80,13 @@
 //      but on the deployment it holds the client's projects and people, which is
 //      the other thing this file is about. e2e/preview-artefacts.ts is what
 //      removes it; the switches above cannot.
-//   3. HTTPS IS REQUIRED, checked below. Both credentials cross this connection
-//      on every request.
+//
+//      IT HOLDS LESS THAN IT DID, NOW THAT NOTHING SIGNS IN -- a signed-out page
+//      is a redirect, not a dataset. The scrubber stays anyway: "the run cannot
+//      reach the data" is a property of the config, and the config is a file
+//      somebody will edit.
+//   3. HTTPS IS REQUIRED, checked below. The bypass secret crosses this
+//      connection on every request.
 //   4. GitHub Actions masks registered secrets in log output. Last, not first:
 //      masking is a net under the three above, not a substitute for them, and it
 //      does nothing about a file written to disk.
@@ -83,7 +94,6 @@
 /** The variable names, in one place: the errors below quote these, never values. */
 const URL_VAR = 'COCKPIT_PREVIEW_URL';
 const BYPASS_VAR = 'VERCEL_AUTOMATION_BYPASS_SECRET';
-const PASSWORD_VAR = 'COCKPIT_PREVIEW_PASSWORD';
 
 /** Everything `playwright.preview.config.ts` needs to reach the deployment. */
 export interface PreviewTarget {
@@ -91,25 +101,25 @@ export interface PreviewTarget {
   readonly baseURL: string;
   /** The Vercel bypass, as a context-level header on every request. */
   readonly extraHTTPHeaders: Record<string, string>;
-  /** The app's own password, for the setup project's sign-in. */
-  readonly password: string;
 }
 
 /**
- * Read the three variables, or fail with a message that names the missing ones.
+ * Read the two variables, or fail with a message that names the missing ones.
+ *
+ * TWO, NOT THREE. `COCKPIT_PREVIEW_PASSWORD` was the third until Phase 6 and
+ * there is nothing to replace it with; see the header.
  *
  * FAILS AT CONFIG LOAD, which is the point: Playwright evaluates the config
  * before it starts a browser, so a half-configured run dies in under a second
- * with a list of what to set, rather than after the setup project has spent
- * ninety seconds discovering that a redirect to vercel.com has no password field.
+ * with a list of what to set, rather than after ninety seconds of a browser
+ * discovering that vercel.com/sso-api is not this app.
  */
 export function previewTarget(): PreviewTarget {
-  assertPresent(URL_VAR, BYPASS_VAR, PASSWORD_VAR);
+  assertPresent(URL_VAR, BYPASS_VAR);
   return {
     baseURL: validatedOrigin(process.env[URL_VAR] as string),
     // The one header, on every request the browser and the API contexts make.
     extraHTTPHeaders: { 'x-vercel-protection-bypass': process.env[BYPASS_VAR] as string },
-    password: process.env[PASSWORD_VAR] as string,
   };
 }
 
@@ -213,8 +223,7 @@ function assertPresent(...names: readonly string[]): void {
         missing.length === 1 ? 'it is' : 'they are'
       } unset or blank. ` +
         `${URL_VAR} is the deployment's origin; ${BYPASS_VAR} is the project's ` +
-        `Protection Bypass for Automation secret; ${PASSWORD_VAR} is the app's own ` +
-        `login password. Nothing is printed here but these names.`,
+        `Protection Bypass for Automation secret. Nothing is printed here but these names.`,
     );
   }
 }
@@ -222,11 +231,10 @@ function assertPresent(...names: readonly string[]): void {
 /**
  * The origin, checked to be exactly an origin and exactly https.
  *
- * HTTPS IS NOT PEDANTRY HERE. Two credentials ride every request: the Vercel
- * bypass secret in a header and, once the setup project has signed in, a session
- * cookie for a store of real client contract values. `http://` would put both on
- * the wire in the clear, and a mistyped `COCKPIT_PREVIEW_URL` is a plausible way
- * to get there.
+ * HTTPS IS NOT PEDANTRY HERE. The Vercel bypass secret rides every request in a
+ * header, and it is a project-level credential that skips Deployment Protection
+ * for anyone who has it. `http://` would put it on the wire in the clear, and a
+ * mistyped `COCKPIT_PREVIEW_URL` is a plausible way to get there.
  *
  * NO QUERY, NO FRAGMENT, NO USERINFO, for a narrower reason: those are where a
  * credential ends up when somebody follows Vercel's query-parameter instructions

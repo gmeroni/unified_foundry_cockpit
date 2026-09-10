@@ -77,10 +77,9 @@
 // in this config anyway: an HTML report of a run against real client data is the
 // artefact this whole file exists to not produce.
 
-import { dirname } from 'node:path';
 import { rmSync } from 'node:fs';
 import type { FullResult, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
-import { STORAGE_STATE } from './auth';
+import { AUTH_STATE_DIR } from './auth';
 
 export default class PreviewArtefacts implements Reporter {
   private removed = 0;
@@ -106,18 +105,24 @@ export default class PreviewArtefacts implements Reporter {
   }
 
   /**
-   * And the session cookie, which is not an attachment and outlives every test.
+   * And the cookie jars, which are not attachments and outlive every test.
    *
-   * `test-results/.auth/state.json` holds a live `__Host-` session for the
-   * deployment from the moment the setup project signs in. Playwright clears the
-   * output directory at the START of a run, so without this it sits on the runner
-   * until the next run -- and .github/workflows/ci.yml's own comment names it as
-   * the reason nobody may add an artefact-upload step. Deleting it here means
-   * that rule is enforced by something other than the comment.
+   * THE PREVIEW RUN NO LONGER WRITES ONE, AND THIS STAYS ANYWAY. Until Phase 6
+   * a setup project signed in with a shared password and left a live `__Host-`
+   * session for the DEPLOYMENT in `.playwright-auth/`; there is no password
+   * and no setup project now (playwright.preview.config.ts says why at length),
+   * so on a preview run this call removes a directory that was never created.
    *
-   * THE DIRECTORY TOO, not just the file. An empty `.auth/` is harmless, but
-   * "the output directory holds nothing this run put there" is a property worth
-   * being able to check with one look rather than one look and a caveat.
+   * It is kept for two reasons. The rule it enforces --
+   * .github/workflows/ci.yml's "nobody may add an artefact-upload step" -- is
+   * about what the output directory MAY contain, not about what today's
+   * projects happen to put there; and the day somebody restores a signed-in
+   * project up here, the credential comes back and this is what would otherwise
+   * have to be remembered. A `rmSync` of a missing path with `force` is free.
+   *
+   * THE WHOLE DIRECTORY, not a file: Phase 6 turned one jar into one per role,
+   * so naming them would be a list to keep in step. e2e/auth.ts's
+   * `AUTH_STATE_DIR` is the one name both ends share.
    *
    * WHAT THIS DOES NOT COVER, stated because the CI comment used to overstate it:
    * `onEnd` does not run if the job is CANCELLED or the runner is killed, and
@@ -126,10 +131,9 @@ export default class PreviewArtefacts implements Reporter {
    * runners make both moot; a developer's laptop is where the caveat is real.
    */
   onEnd(_result: FullResult): void {
-    rmSync(STORAGE_STATE, { force: true });
-    rmSync(dirname(STORAGE_STATE), { force: true, recursive: true });
+    rmSync(AUTH_STATE_DIR, { force: true, recursive: true });
     console.log(
-      `removed ${this.removed} test attachment(s) and the stored session; ` +
+      `removed ${this.removed} test attachment(s) and any stored session; ` +
         'a deployed-preview run leaves no page snapshot on disk',
     );
   }

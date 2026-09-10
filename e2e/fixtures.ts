@@ -33,8 +33,16 @@
 //
 // AUTH. Every spec here runs signed in: `page` from `storageState` and `request`
 // from the fixture below. e2e/gate.spec.ts is the counter-project that runs with
-// no cookie at all, and it is what stops these eighteen from passing identically
-// with the gate switched off.
+// no cookie at all, and it is what stops the rest from passing identically with
+// the gate switched off.
+//
+// SIGNED IN AS AN EDITOR, SINCE PHASE 6, and the identity is now a choice rather
+// than the only one there is. e2e/auth.ts mints four sessions -- pending,
+// viewer, editor, admin -- and e2e/auth.setup.ts seeds their roles through the
+// admin API. The specs that import this module all read or write cockpit data,
+// so they take `editor`; e2e/authz.spec.ts is where the other three are used,
+// and it builds its own request contexts for them rather than going through
+// this fixture.
 //
 // AND THE OTHER TARGET. `playwright.preview.config.ts` points a `@preview`-tagged
 // SUBSET of this suite at the deployed preview, whose store is one Neon database
@@ -63,7 +71,7 @@ import {
   type Page,
   type Response,
 } from '@playwright/test';
-import { storedSessionCookie } from './auth';
+import { DEFAULT_SPEC_ROLE, storedSessionCookie } from './auth';
 import { test as base } from './options';
 import { routeUrl, STATE_URL, type RouteName } from './routes';
 import type { AppState } from '../src/domain/types';
@@ -166,18 +174,27 @@ async function storeRevision(request: APIRequestContext): Promise<number> {
 
 export const test = base.extend<Fixtures>({
   /**
-   * The API client, signed in.
+   * The API client, signed in AS AN EDITOR.
    *
    * OVERRIDES Playwright's built-in `request` fixture rather than relying on
    * `storageState`, and `storedSessionCookie` in e2e/auth.ts carries the reason
-   * in full: the stored cookie is `Secure` (the `__Host-` prefix requires it),
-   * this server is plain http on loopback, and `APIRequestContext` -- unlike
+   * in full: the stored cookie is `Secure` (the `__Host-` prefix requires it,
+   * and server/auth/auth0.ts forces it rather than sniffing the protocol), this
+   * server is plain http on loopback, and `APIRequestContext` -- unlike
    * Chromium -- enforces `Secure` with no loopback exception. It holds the
    * cookie and sends nothing, so every spec that touches /api/state through
    * `request` got a 401.
    *
-   * `page` is untouched: the browser sends the cookie itself, from
-   * `storageState` in playwright.config.ts, exactly as a user's browser does.
+   * `DEFAULT_SPEC_ROLE` IS PASSED EXPLICITLY even though it is the parameter's
+   * default, because which identity this fixture carries is now a decision
+   * rather than the only option: `editor` is the weakest role that can perform
+   * `pristineStore`'s reset, and e2e/auth.ts says why the suite does not simply
+   * run as `admin`. A spec that needs another identity builds its own context --
+   * e2e/authz.spec.ts does, four times.
+   *
+   * `page` is untouched: the browser sends the cookie itself, from the
+   * `storageState` its project or its `test.use` names, exactly as a user's
+   * browser does.
    *
    * `gate.spec.ts` does NOT use this module, so its `request` is the plain one
    * with an empty jar -- which is what lets it assert the 401 this fixture
@@ -213,7 +230,10 @@ export const test = base.extend<Fixtures>({
     async ({ playwright, baseURL, extraHTTPHeaders }, use) => {
       const context = await playwright.request.newContext({
         baseURL,
-        extraHTTPHeaders: { ...extraHTTPHeaders, cookie: storedSessionCookie() },
+        extraHTTPHeaders: {
+          ...extraHTTPHeaders,
+          cookie: storedSessionCookie(DEFAULT_SPEC_ROLE),
+        },
       });
       await use(context);
       await context.dispose();

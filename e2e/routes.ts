@@ -13,6 +13,17 @@
 //
 // This also holds the /api/state path, for the same reason: no spec spells a URL.
 
+// PHASE 6 ADDED FIVE MORE, AND THREE OF THEM ARE IMPORTED RATHER THAN WRITTEN.
+// `/auth/login`, `/denied` and `/no-access` are decided by
+// server/auth/auth0.ts, and two of them are in `server/auth/gate.ts`'s public
+// allowlist -- so a rename there that this file hard-coded would leave the
+// specs asserting a redirect to a path the app no longer serves, which reads as
+// "the gate broke" rather than "a constant moved". The two admin paths are
+// this app's own and are spelled out here, next to `/api/state`, for the reason
+// the header gives.
+
+import { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH } from '../server/auth/auth0.ts';
+
 export const ROUTE_NAMES = ['cockpit', 'capacity', 'demand', 'contract', 'data'] as const;
 export type RouteName = (typeof ROUTE_NAMES)[number];
 
@@ -26,6 +37,21 @@ export type RouteName = (typeof ROUTE_NAMES)[number];
  * how a seam stops holding.
  */
 export const STATE_URL = '/api/state';
+
+/** The admin panel's page, and the one collection endpoint behind it. */
+export const ADMIN_URL = '/admin';
+
+/**
+ * `/api/admin/users`, with NO dynamic segment.
+ *
+ * db/adminWire.ts carries the argument: the target `sub` travels in the BODY of
+ * every write, because a URL reaches every proxy's access log, Vercel's request
+ * log and the browser's history, and a `sub` identifies a person.
+ */
+export const ADMIN_USERS_URL = '/api/admin/users';
+
+/** Where an unauthenticated browser is sent, and the two terminal pages. From the app. */
+export { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH };
 
 /** The application path each view answers on, independent of how it is addressed. */
 const PATHS: Record<RouteName, string> = {

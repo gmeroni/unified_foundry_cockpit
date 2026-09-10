@@ -310,7 +310,7 @@ describe('DELETE', () => {
 
   it('refuses a sub longer than the cap before it becomes a query parameter', async () => {
     const response = await handleAdminDelete(
-      db,
+      store,
       JSON.stringify({ sub: 'a'.repeat(513) }),
       NO_MANAGEMENT,
     );

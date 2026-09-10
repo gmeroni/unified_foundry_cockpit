@@ -22,74 +22,101 @@
 // from Playwright.
 //
 // THE COST OF THAT, STATED ONCE: this file also gets neither of that module's
-// read-only guards, and against the deployed preview these are ten of the
-// nineteen tests that run. e2e/tags.ts has the argument for why it is safe here
-// and not merely unguarded. `request` below is still the config's, though --
-// Playwright fills `baseURL` and `extraHTTPHeaders` into any request context that
-// does not name them, so the Vercel bypass header rides on these without this
-// file mentioning it.
+// read-only guards, and against the deployed preview these are ALL of the tests
+// that run. e2e/tags.ts has the argument for why it is safe here and not merely
+// unguarded. `request` below is still the config's, though -- Playwright fills
+// `baseURL` and `extraHTTPHeaders` into any request context that does not name
+// them, so the Vercel bypass header rides on these without this file mentioning
+// it.
 //
-// EVERY TEST HERE IS `@preview`, and this file is the single strongest reason
-// the deployed run exists at all. Signed out, it asserts nothing about the
-// dataset -- status codes, a redirect, an absent nav landmark, four response
-// headers -- so it is as true of 23 real projects as of the eight-project seed,
-// and it can no more write to the store than any other stranger can.
+// ---------------------------------------------------------------------------
+// WHAT PHASE 6 CHANGED HERE, AND THE MEASUREMENT THAT FORCED IT
+// ---------------------------------------------------------------------------
 //
-// WHAT IT NEWLY PROVES UP THERE, which no local run can:
+// There is no `/login` page and no `/api/login`. An unauthenticated browser is
+// sent to `/auth/login`, which is the Auth0 SDK's own route, and the SDK
+// redirects it OFF THIS ORIGIN to Universal Login. So the old shape of these
+// tests -- follow the 303 and assert a password field on the page it lands on --
+// has nothing local to land on.
 //
-//   * That the app's OWN gate is the thing refusing. Without Vercel's bypass
-//     secret every one of these requests gets a 302 to vercel.com/sso-api and
-//     the deployment looks protected whether `proxy.ts` runs or not. With the
-//     bypass, Vercel steps aside and a 401 or a 303 to /login can only have come
-//     from this app -- which is the claim, and it has never been tested.
-//   * The PRODUCTION Content-Security-Policy, in a browser. The local suite runs
-//     `next dev`, so the header it checks is the development policy; the
-//     production one differs by three directives (`server/auth/gate.ts` names
-//     them) and until now was verified by hand.
-//   * That `proxy.ts` is wired up in a real Next build. It is a file convention,
-//     so nothing imports it; a rename or a Next major that stopped reading it
-//     would leave every unit test green.
+// THE ASSERTIONS THEREFORE STOP AT THE REFUSAL ITSELF: `maxRedirects: 0`, the
+// status, and the `Location`. That is not a weakening. The old test could only
+// see the login page's 200; this one sees the 303 the gate actually produced,
+// its exact status, where it points, and the four security headers ON THE
+// REFUSAL -- which is the response an unauthenticated crawler receives and the
+// one `server/auth/gate.ts` sets those headers on.
+//
+// AND FOLLOWING THE REDIRECT LOCALLY DOES NOT TERMINATE. Measured, not
+// supposed. playwright.config.ts gives the disposable server an INVENTED tenant
+// on a `.invalid` name, so OIDC discovery fails; `gate()` catches that and calls
+// its own `refuse()`, which redirects to `/auth/login` -- the path that just
+// failed -- with a `returnTo` pointing at itself. A browser walks that until
+// Chromium gives up with ERR_TOO_MANY_REDIRECTS. That is a REAL production
+// failure mode, not an artefact of the fixture: any deployment whose tenant is
+// unreachable puts every browser into the same loop, which is precisely the loop
+// `DENIED_PATH` was introduced to prevent one branch over. It is reported
+// separately; this file works around it and says so rather than hiding it.
 
 import { expect, test } from '@playwright/test';
-import { LOGIN_URL } from './auth';
-import { ROUTE_NAMES, routeUrl, STATE_URL } from './routes';
+import {
+  ADMIN_USERS_URL,
+  LOGIN_PATH,
+  NO_ACCESS_PATH,
+  ROUTE_NAMES,
+  routeUrl,
+  STATE_URL,
+} from './routes';
 import { PREVIEW } from './tags';
 
+/** Never follow a refusal. The whole subject of this file is the response the gate itself wrote. */
+const UNFOLLOWED = { maxRedirects: 0 } as const;
+
 for (const route of ROUTE_NAMES) {
-  test(`${route} redirects to the login page`, { tag: PREVIEW }, async ({ page }) => {
-    const response = await page.goto(routeUrl(route));
+  test(
+    `${route} is refused with a 303 to the login route`,
+    { tag: PREVIEW },
+    async ({ request }) => {
+      const res = await request.get(routeUrl(route), UNFOLLOWED);
 
-    // The final URL, because the browser follows the 303 -- so this asserts both
-    // that the gate refused and that the refusal lands somewhere usable.
-    await expect(page).toHaveURL(new RegExp(`${LOGIN_URL}(\\?|$)`));
-    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+      // 303 and not 307: "the thing you asked for is not here, GET this instead".
+      // A 307 would re-issue the method at the login route, and it is also the
+      // status app/(cockpit)/layout.tsx's own `redirect()` produces -- so pinning
+      // 303 is what distinguishes "the proxy refused" from "the proxy did not run
+      // and the second check caught it". scripts/check-gate.mjs turns that same
+      // distinction into its failure advice.
+      expect(res.status()).toBe(303);
+      expect(res.headers()['location']).toContain(LOGIN_PATH);
 
-    // And the cockpit did NOT render. `toHaveURL` alone would pass if the login
-    // page were somehow rendered INSIDE the app shell, which is exactly what the
-    // app/(cockpit)/ route group exists to prevent -- the login page must not be
-    // wrapped in a layout that reads the store.
-    await expect(page.getByRole('navigation')).toHaveCount(0);
-
-    // 200 for the login page the redirect ended at. Asserted so that a future
-    // 500 on the login page -- which would still satisfy the URL check, because
-    // Next renders an error page at the same URL -- fails here.
-    expect(response?.status()).toBe(200);
-  });
+      // Nothing of the page came with the refusal. A 303 with a body would be
+      // legal HTTP and a disaster here.
+      expect(await res.text()).not.toContain('rateConfig');
+    },
+  );
 }
 
 test(
-  'the login page is served without a session, and says nothing about the store',
+  'an unauthenticated browser never sees the cockpit, wherever the redirect ends',
   { tag: PREVIEW },
   async ({ page }) => {
-    await page.goto(LOGIN_URL);
-    await expect(page.getByLabel('Password')).toBeVisible();
+    // THE NAVIGATION ERROR IS SWALLOWED ON PURPOSE, AND THE ASSERTIONS BELOW ARE
+    // THE TEST. Where this navigation ENDS depends on something outside the
+    // app: with a reachable tenant the browser leaves for Universal Login, and
+    // with the invented one it walks the redirect loop the header describes
+    // until Chromium refuses. Both are "not the cockpit", which is the security
+    // property; neither is worth asserting on directly, because doing so would
+    // pin the tenant's reachability into a test about this app's gate.
+    //
+    // WHAT WOULD OTHERWISE BE HIDDEN IS COVERED ABOVE. A 500, a 200, a redirect
+    // to the wrong place -- every one of those is a hard failure in the five
+    // status-code tests, which do not follow anything. This one adds the claim
+    // those cannot make: no chrome, no nav, no dataset ever reached a real
+    // browser.
+    await page.goto(routeUrl('contract')).catch(() => undefined);
 
-    // The whole reason /login lives outside app/(cockpit)/: it must render without
-    // the store being read. If it were inside, this page would carry either the
-    // app shell or the boot error panel.
-    const body = await page.getByRole('main').innerText();
-    expect(body).not.toContain('push:live');
-    expect(body).not.toContain('Reference');
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(
+      page.getByRole('table', { name: 'Supply minus demand gap, by skill and month' }),
+    ).toHaveCount(0);
   },
 );
 
@@ -104,12 +131,16 @@ test('/api/state answers 401 and hands over nothing', { tag: PREVIEW }, async ({
   // first key of the snapshot the 200 would have carried.
   expect(text).not.toContain('projects');
   expect(text).not.toContain('rateConfig');
+  // And no money, in either notation the app can render. A body that leaked a
+  // figure while omitting both keys above is the failure the two of them alone
+  // would miss.
+  expect(text).not.toMatch(/€|EUR/);
 
   // And the body says only that we are not signed in. Not whether a cookie
-  // arrived, not whether one was expired rather than forged, and not whether
-  // this deployment has a password configured -- that last one is an explicit
-  // requirement of the phase, and `server/auth/session.ts`'s
-  // UNAUTHENTICATED_ERROR is the one sentence allowed.
+  // arrived, not whether one was expired rather than forged, not whether the
+  // login used the wrong method, and not whether this deployment is configured
+  // at all -- that last one is an explicit requirement of the phase, and
+  // `server/auth/auth0.ts`'s UNAUTHENTICATED_ERROR is the one sentence allowed.
   expect((JSON.parse(text) as { error: string }).error).toContain('Not signed in');
 });
 
@@ -122,8 +153,8 @@ test(
     // REPLACE the client dataset while being unable to read it.
     //
     // THE BODY IS DELIBERATELY NOT A SNAPSHOT, and against the deployment that is
-    // the load-bearing part of this test rather than a detail. This is the only
-    // `@preview` test that sends a write to a store of real client data, and it is
+    // the load-bearing part of this test rather than a detail. This is one of two
+    // `@preview` tests that send a write to a store of real client data, and it is
     // outside `readOnlyStore` (e2e/tags.ts explains why it has to be). So its
     // safety cannot rest on the gate refusing it -- the gate is the thing under
     // test, and a test that assumes its subject works is not a test. It rests on a
@@ -144,19 +175,136 @@ test(
   },
 );
 
-test('every refused response tells crawlers to stay away', { tag: PREVIEW }, async ({ page }) => {
-  const response = await page.goto(routeUrl('contract'));
-  const headers = response?.headers() ?? {};
+test(
+  'the admin surface is refused without a session, on every method',
+  { tag: PREVIEW },
+  async ({ request }) => {
+    // NEW IN PHASE 6, and it belongs in the counter-project rather than in
+    // e2e/authz.spec.ts for the same reason everything else here does: the
+    // authz spec proves a VIEWER cannot reach this, which is a role decision,
+    // and would pass identically if the gate had been switched off in front of
+    // it. This is the stranger's version.
+    //
+    // THE TWO WRITES ARE SAFE AGAINST THE DEPLOYMENT for the reason the PUT
+    // above is, and the barrier is even shorter: db/adminWire.ts refuses a body
+    // that is not `{"sub": …}` plus exactly one change key BEFORE the store is
+    // touched, so an empty body is a 400 from a deployment with no gate at all.
+    const page = await request.get(ADMIN_USERS_URL);
+    expect(page.status()).toBe(401);
+    expect(await page.text()).not.toContain('"users"');
 
-  // On the LOGIN page the redirect landed on, which is the one page a crawler
-  // can actually reach. `server/auth/gate.ts` sets these on every response it
-  // produces rather than in next.config.ts, because a redirect it produces
-  // itself is exactly what an unauthenticated crawler receives.
-  expect(headers['x-robots-tag']).toContain('noindex');
-  expect(headers['x-content-type-options']).toBe('nosniff');
-  expect(headers['referrer-policy']).toBe('no-referrer');
-  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
-});
+    for (const res of [
+      await request.patch(ADMIN_USERS_URL, { data: '' }),
+      await request.delete(ADMIN_USERS_URL, { data: '' }),
+    ]) {
+      expect(res.status()).toBe(401);
+      // NOT 400: a 400 would prove the body reached db/adminWire.ts's parser,
+      // which is one layer further in than a stranger should ever reach. Same
+      // assertion shape as the PUT above.
+      expect(res.status()).not.toBe(400);
+    }
+  },
+);
+
+test(
+  'the approval page is NOT public, so nothing advertises the approval queue',
+  { tag: PREVIEW },
+  async ({ request }) => {
+    // `/denied` is in the gate's public allowlist and `/no-access` deliberately
+    // is not -- server/auth/auth0.ts's NO_ACCESS_PATH carries the argument: the
+    // browser that lands on `/denied` holds a session the gate refuses outright,
+    // so a page needing one could not be shown to it, whereas a pending user's
+    // session is one the gate ACCEPTS and only the role check turns away.
+    //
+    // The consequence is the property worth pinning: an anonymous request gets
+    // the ordinary refusal rather than a page telling the internet that this
+    // deployment has an approval queue somebody could join.
+    const res = await request.get(NO_ACCESS_PATH, UNFOLLOWED);
+
+    expect(res.status()).toBe(303);
+    expect(res.headers()['location']).toContain(LOGIN_PATH);
+    expect(await res.text()).not.toContain('Awaiting approval');
+  },
+);
+
+test(
+  'the terminal page for a refused session answers without one',
+  { tag: PREVIEW },
+  async ({ page }) => {
+    // The other half of the pair above, and the one that stops the gate looping:
+    // a browser whose session this app refuses is sent here, so this page has to
+    // render for a caller with no usable session at all.
+    const response = await page.goto('/denied');
+    expect(response?.status()).toBe(200);
+
+    await expect(page.getByRole('link', { name: 'Sign out' })).toBeVisible();
+
+    // It reads NOTHING -- not the session, not the store. If it were inside
+    // app/(cockpit)/, this page would carry either the app shell or the boot
+    // error panel, and the whole point of it is that a broken deployment can
+    // still show it.
+    //
+    // `locator('body')` AND NOT `getByRole('main')`, which is what the version
+    // of this test aimed at the old login page used. Measured: this page has no
+    // `<main>` at all -- it is a centred `<section class="card">` and nothing
+    // else -- so the role query waited the full 90-second timeout and the test
+    // failed on a landmark rather than on its subject. A page with no chrome is
+    // the correct shape for a terminal refusal; the assertion is what had to
+    // move.
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('push:live');
+    await expect(page.locator('body')).not.toContainText('Reference');
+  },
+);
+
+test(
+  'the login route refuses authorization parameters this app never sends',
+  { tag: PREVIEW },
+  async ({ request }) => {
+    // `handleLogin` in the SDK forwards every query parameter except `returnTo`
+    // straight into Auth0's `/authorize` call, and `/auth/login` HAS to be
+    // public -- so without `hasOnlyAllowedAuthParams` the login endpoint is an
+    // open proxy for authorization parameters: `screen_hint=signup` asks for the
+    // registration screen and `connection=…` asks for a different connection,
+    // from anyone on the internet.
+    //
+    // ONLY A RUNNING SERVER CAN SHOW THAT THE GATE SEES THE QUERY AT ALL.
+    // server/auth/gate.test.ts enumerates the predicate against a `NextRequest`;
+    // what it cannot show is that Next hands the proxy the search string on a
+    // route the SDK also claims.
+    for (const query of ['?screen_hint=signup', '?connection=Username-Password-Authentication']) {
+      const res = await request.get(`${LOGIN_PATH}${query}`, UNFOLLOWED);
+
+      expect(res.status(), `${query} must be refused`).toBe(303);
+      const location = res.headers()['location'] ?? '';
+      // Back to the bare login route, carrying neither parameter onwards. The
+      // refusal is what matters; that the `Location` is clean is what says the
+      // parameter was dropped rather than passed along in a redirect.
+      expect(location).not.toContain('screen_hint');
+      expect(location).not.toContain('connection=');
+    }
+  },
+);
+
+test(
+  'every refused response tells crawlers to stay away',
+  { tag: PREVIEW },
+  async ({ request }) => {
+    // ON THE 303 ITSELF, which the version of this test that followed the redirect
+    // could not see. `server/auth/gate.ts` sets these on every response it
+    // produces rather than in next.config.ts, precisely because a redirect it
+    // produces itself is what an unauthenticated crawler receives -- and until
+    // now the assertion was made about the login page instead, which is a
+    // filesystem route Next would have decorated anyway.
+    const res = await request.get(routeUrl('contract'), UNFOLLOWED);
+    const headers = res.headers();
+
+    expect(headers['x-robots-tag']).toContain('noindex');
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['referrer-policy']).toBe('no-referrer');
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  },
+);
 
 test(
   'robots.txt is readable without a session, and disallows everything',

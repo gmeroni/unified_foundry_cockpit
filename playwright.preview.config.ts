@@ -1,11 +1,12 @@
-// The same suite, pointed at the DEPLOYED PREVIEW. `npm run test:e2e:preview`.
+// The signed-OUT half of the suite, pointed at the DEPLOYED PREVIEW.
+// `npm run test:e2e:preview`.
 //
 // WHY THIS EXISTS. Everything the migration plan calls "verified" was verified
 // against `next dev` and an in-memory PGlite database. The deployed artefact --
 // a Next production build, on Vercel's runtime, talking to Neon over WebSocket,
 // behind the production Content-Security-Policy -- had never been opened by a
-// test. Those are four different things from the four the local suite exercises,
-// and `npm run build` proves only that the code compiles.
+// test. Those are four different things from the four the local suite
+// exercises, and `npm run build` proves only that the code compiles.
 //
 // WHY A SECOND CONFIG FILE RATHER THAN A BRANCH INSIDE THE FIRST. A conditional
 // config is a config that does the wrong thing when the condition is wrong, and
@@ -13,108 +14,134 @@
 // conflicts running against 23 real client projects. Two files means
 // `npm run test:e2e` is ALWAYS the disposable local store, `npm run
 // test:e2e:preview` is ALWAYS the deployment, and neither can become the other
-// because an environment variable happened to be exported in a shell. It also
-// left playwright.config.ts untouched, so the local run is unchanged in what it
-// asserts -- which was a requirement, not a nicety.
+// because an environment variable happened to be exported in a shell.
 //
 // AT THE REPO ROOT, next to its sibling, and not in e2e/ where the rest of this
-// machinery lives. Playwright resolves `testDir` relative to the config file but
-// `storageState` relative to the working directory, and `storedSessionCookie()`
-// in e2e/auth.ts reads that same path with `readFileSync`. A config in e2e/
-// would have made those two disagree in a way that only shows up as a 401.
+// machinery lives. Playwright resolves `testDir` relative to the config file
+// but a `storageState` path relative to the working directory, so a config in
+// e2e/ would have made those two disagree in a way that only shows up as a 401.
+//
+// ===========================================================================
+// PHASE 6 TOOK THE SIGNED-IN HALF AWAY, AND IT IS NOT COMING BACK CHEAPLY
+// ===========================================================================
+//
+// This config used to declare three projects. Two of them signed in:
+// `setup` typed `COCKPIT_PREVIEW_PASSWORD` into the app's own login form, and
+// `chromium` then ran e2e/smoke.spec.ts and one test from e2e/money.spec.ts
+// against the deployment with that session.
+//
+// THERE IS NO PASSWORD. Auth0 owns identity and this deployment accepts only
+// passkeys, so the credential is a private key inside an authenticator and the
+// ceremony happens on Auth0's origin. Three ways out were considered and all
+// three are worse than the honest gap:
+//
+//   * MINT A SESSION COOKIE, as e2e/auth.ts does locally. It needs the
+//     deployment's `AUTH0_SECRET`, which is the key that encrypts every live
+//     session -- giving it to a CI runner is strictly worse than the password
+//     was, because it forges sessions rather than obtaining one.
+//   * DRIVE A REAL PASSKEY SIGN-IN with Chromium's virtual authenticator, which
+//     e2e/real-auth.spec.ts does have the machinery for. A virtual
+//     authenticator can only use a credential IT created, so this means
+//     registering a new passkey -- i.e. creating a new Auth0 user on the real
+//     tenant on every CI run, each of whom lands in the client deployment's
+//     approval queue as a `pending` row somebody then has to delete. And the
+//     result would be a `pending` user, who can see nothing, so it would verify
+//     no more than the signed-out tests below already do.
+//   * PASTE A LIVE SESSION COOKIE from a human's browser into a secret. It is a
+//     bearer token to real client contract values, sitting in a dotfile or a CI
+//     secret, and `server/auth/auth0.ts` gives it an eight-hour absolute
+//     lifetime -- so it is useless to a scheduled job and would be re-pasted by
+//     hand, which is how a credential ends up in a shell history.
+//
+// SO THE GAP IS DECLARED INSTEAD. e2e/preview-coverage.ts carries one sentence
+// in its `unavailable` list, printed on stderr at the start AND the end of
+// every run, saying that nothing here checked the deployed app signed in. It
+// does not fail the run -- a structural absence is not a regression, and a
+// permanently red job is a job people stop reading -- and it cannot be mistaken
+// for a tick either.
+//
+// WHAT IS LOST, PRECISELY, so nobody has to guess: that the deployed build can
+// read Neon, render the five views, and format money in production. What is
+// KEPT is the file this run always mattered most for.
 //
 // ---------------------------------------------------------------------------
-// WHAT RUNS, AND WHY IT CANNOT BE MORE THAN THAT
+// WHAT RUNS
 // ---------------------------------------------------------------------------
 //
-// Only tests tagged `@preview` (e2e/tags.ts), which today is:
+// e2e/gate.spec.ts, entire. Signed out, so it asserts nothing about the dataset
+// and could not write to it if it tried. With Vercel's protection bypassed, a
+// 401 or a 303 to `/auth/login` can only have come from THIS app's gate -- and
+// it newly proves three things no local run can:
 //
-//   * e2e/gate.spec.ts, entire — signed out, so it asserts nothing about the
-//     dataset and could not write to it if it tried. The highest-value file up
-//     here: with Vercel's protection bypassed, a 401 or a 303 to /login can only
-//     have come from THIS app's gate.
-//   * e2e/smoke.spec.ts, entire — five landmarks and the top nav. Roles and
-//     accessible names, so true of any dataset.
-//   * one test in e2e/money.spec.ts — the euro FORMAT, with no value in it. The
-//     pins beside it are seed figures and stay local; that file's header has the
-//     argument.
+//   * that the app's OWN gate is the thing refusing. Without the bypass secret
+//     every request gets a 302 to vercel.com/sso-api and the deployment looks
+//     protected whether `proxy.ts` runs or not.
+//   * the PRODUCTION Content-Security-Policy, in a browser. The local suite runs
+//     `next dev`, so the header it checks is the development policy; the
+//     production one differs by three directives (`server/auth/gate.ts` names
+//     them).
+//   * that `proxy.ts` is wired up in a real Next build. It is a file convention,
+//     so nothing imports it; a rename or a Next major that stopped reading it
+//     would leave every unit test green. `scripts/check-gate.mjs` asks the same
+//     question of a local production build, which is the faster loop; this asks
+//     it of the artefact that is actually deployed.
 //
-// NOT e2e/estimate-edit.spec.ts (types into a cell and PUTs the result) and NOT
-// e2e/concurrency.spec.ts (renames a project, then manufactures a 409 against
-// it). Both are the right tests locally and both are data loss up here.
+// FOUR LAYERS STILL ENFORCE THE BOUNDARY, and they matter less than they did
+// only because nothing signs in any more -- which is a reason to keep them
+// rather than to relax them, since the day somebody restores a signed-in
+// project is the day they all become load-bearing again:
 //
-// FOUR LAYERS ENFORCE THAT, deliberately, because only the first is a decision
-// somebody has to remember to make:
-//
-//   1. `grep: PREVIEW_GREP` on the two spec projects below. An untagged test
-//      cannot be selected, so "local only" is what anything new gets by default.
+//   1. `grep: PREVIEW_GREP` on the spec project. An untagged test cannot be
+//      selected, so "local only" is what anything new gets by default.
 //   2. `storeIsDisposable: false` in `use`. e2e/fixtures.ts reads it: the reset
-//      that every local test performs is switched OFF, and `readOnlyStore` is
-//      switched on -- it aborts every non-GET the page sends to /api/** and then
-//      asserts the store's revision never moved. A tagged test that writes
-//      fails; it does not succeed quietly.
-//
-//      THIS LAYER COVERS THE SPECS THAT IMPORT e2e/fixtures.ts, WHICH IS NOT ALL
-//      OF THEM. e2e/gate.spec.ts imports `test` straight from `@playwright/test`
-//      -- deliberately, and its header gives the reason -- so it gets neither
-//      fixture, and that is ten of the tests this config selects. Nothing is
-//      hidden by that: those ten run with NO SESSION, so the deployment refuses
-//      them exactly as it refuses any stranger, and the one write among them is a
-//      PUT that is SUPPOSED to be refused. Its body is deliberately not a
-//      snapshot, so even a gate that let it through would meet db/wire.ts and be
-//      refused a second time. Bolting `readOnlyStore` onto that file is not
-//      available anyway: its revision check needs a signed-in `request`, and the
-//      whole point of the file is that it has none.
-//   3. `refuseLeakyFlags` below. It refuses the flags that would widen the
-//      selection or write a credential to disk -- `--grep`, `--trace`, `--ui`.
+//      every local test performs is switched OFF and `readOnlyStore` is switched
+//      on. It covers the specs that IMPORT that module, which e2e/gate.spec.ts
+//      deliberately does not -- so today it covers nothing that runs, and its
+//      value is entirely against the next spec somebody adds here.
+//   3. `refuseUnvettedFlags` below. An allowlist of command-line flags;
 //      e2e/preview.ts has the reason for each.
-//   4. `PreviewCoverage`, the reporter in `reporter` below. Layers 1 to 3 all
-//      fail towards "runs less", and the failure mode of running less is a GREEN
-//      run that verified nothing -- the `setup` project carries no `grep`, so
-//      even a totally broken tag leaves one test selected and the CI job then
-//      writes "verified" to the run summary. The reporter floors the count per
-//      project and fails the run when it is not met. e2e/preview-coverage.ts has
-//      the argument.
+//   4. `PreviewCoverage`, the reporter. Layers 1 to 3 all fail towards "runs
+//      less", and the failure mode of running less is a GREEN run that verified
+//      nothing. e2e/coverage-floor.ts has the argument.
 //
 // ---------------------------------------------------------------------------
-// THE CREDENTIALS
+// THE CREDENTIAL
 // ---------------------------------------------------------------------------
 //
-// Two, both from the environment, both absent from this file: the Vercel
-// Protection Bypass secret and the app's own login password. e2e/preview.ts
-// holds the whole story -- why the header and not the query parameter, why no
-// bypass cookie, why https is enforced, and why trace/video/screenshot being off
-// is load-bearing rather than a leftover from the local config.
+// One, from the environment, absent from this file: the Vercel Protection
+// Bypass secret. It gets past Vercel's front door and authenticates nobody to
+// this app -- every request this run makes is a stranger's. e2e/preview.ts
+// holds the whole story: why the header and not the query parameter, why no
+// bypass cookie, why https is enforced, and why trace/video/screenshot being
+// off is load-bearing rather than a leftover from the local config.
 
 import { defineConfig, devices } from '@playwright/test';
 import { previewTarget, refuseUnvettedFlags } from './e2e/preview';
-import { STORAGE_STATE } from './e2e/auth';
 import type { TargetOptions } from './e2e/options';
 import { PREVIEW_GREP } from './e2e/tags';
 
 refuseUnvettedFlags(process.argv);
 
 // NEVER TAKE THE PAGE SNAPSHOT IN THE FIRST PLACE. Playwright attaches an ARIA
-// snapshot of the whole page to every failing test, which here is the client's
-// projects and people; e2e/preview-artefacts.ts deletes it, and this stops it
-// being produced at all. `_takePageSnapshot` in playwright/lib/index.js returns
-// immediately when this is set, so the content never enters the runner's memory
-// or reaches disk -- which is a better place to stand than deleting a file that
-// briefly existed.
+// snapshot of the whole page to every failing test; e2e/preview-artefacts.ts
+// deletes it, and this stops it being produced at all. `_takePageSnapshot` in
+// playwright/lib/index.js returns immediately when this is set, so the content
+// never enters the runner's memory or reaches disk -- which is a better place to
+// stand than deleting a file that briefly existed.
+//
+// STILL SET NOW THAT NOTHING SIGNS IN, and the reason is narrower than it was: a
+// signed-out page carries no dataset, so the snapshot holds a redirect rather
+// than the client's projects. What it would still hold is the request headers'
+// worth of context around a failure, and the switch costs nothing.
 //
 // SET HERE AND NOT IN THE CI JOB'S `env:`, because the config is the one thing
-// every invocation loads. A developer's `npm run test:e2e:preview` gets it too,
-// and there is no second copy to fall out of step. Environment rather than an
-// option because Playwright exposes no option -- the public `errorContext` type
-// is a field you read off an error, not a setting.
-//
-// The reporter stays as the backstop: this is one undocumented environment
-// variable in somebody else's package, and the failure mode if a release renames
-// it is silent.
+// every invocation loads. Environment rather than an option because Playwright
+// exposes no option -- the public `errorContext` type is a field you read off an
+// error, not a setting.
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 
-// Throws, here, if any of the three variables is missing or the URL is not a
-// bare https origin. Config evaluation is before the first browser starts, so a
+// Throws, here, if either variable is missing or the URL is not a bare https
+// origin. Config evaluation is before the first browser starts, so a
 // misconfigured run costs a second and prints the names it needs.
 const target = previewTarget();
 
@@ -145,16 +172,14 @@ export default defineConfig<TargetOptions>({
   // used to say. That is the premise `readOnlyStore` in e2e/fixtures.ts exists
   // BECAUSE it refuses to assume, and a retry would hand a test that does write
   // three attempts at it. What makes retries safe is the order of the guards, not
-  // the premise: the browser-side abort stops the write on every attempt, and the
-  // revision check fails every attempt too, so three attempts produce three
-  // failures rather than three writes.
+  // the premise.
   retries: process.env.CI ? 2 : 0,
   forbidOnly: !!process.env.CI,
   // `list` for the run, plus the two things `list` cannot do: e2e/preview-coverage.ts
-  // fails the run when the `@preview` filter selected almost nothing, and
-  // e2e/preview-artefacts.ts deletes the page snapshot the runner writes next to
-  // every failure. Neither is a formatting choice; both are load-bearing and
-  // their own headers say why.
+  // fails the run when the `@preview` filter selected almost nothing AND prints
+  // what this run structurally could not check, and e2e/preview-artefacts.ts
+  // deletes the page snapshot the runner writes next to every failure. Neither is
+  // a formatting choice; both are load-bearing and their own headers say why.
   //
   // REFERENCES BY PATH, because that is the only form Playwright's `reporter`
   // takes -- and a typo in one is not quiet, the config fails to load with
@@ -172,60 +197,34 @@ export default defineConfig<TargetOptions>({
     baseURL: target.baseURL,
     extraHTTPHeaders: target.extraHTTPHeaders,
 
-    // The two options from e2e/options.ts. `storeIsDisposable: false` is the one
-    // that matters: it is what tells e2e/fixtures.ts that the thing on the other
-    // end is a client's database and not a scratch one.
+    // The option from e2e/options.ts: what tells e2e/fixtures.ts that the thing
+    // on the other end is a client's database and not a scratch one. Nothing
+    // that runs today reads it -- e2e/gate.spec.ts imports `test` straight from
+    // Playwright -- and it is set anyway, because the next spec added here will.
     storeIsDisposable: false,
-    signInPassword: target.password,
 
     // OFF, and not merely inherited from the local config's preference for
     // assertion diffs over pictures. A trace records every request header
-    // VERBATIM, which here means the bypass secret in a zip; a screenshot or a
-    // video of a signed-in page is a picture of client contract values. There is
-    // no `recordHar` either, for both reasons at once. `refuseUnvettedFlags` above
-    // is what stops `--trace on` overriding this from a command line.
+    // VERBATIM, which here means the bypass secret in a zip. There is no
+    // `recordHar` either. `refuseUnvettedFlags` above is what stops `--trace on`
+    // overriding this from a command line.
     screenshot: 'off',
     video: 'off',
     trace: 'off',
   },
 
   projects: [
-    // NO `grep` ON THE SETUP PROJECT, on purpose. Playwright applies grep to
-    // setup projects like any other, so a top-level `grep: /@preview/` would
-    // filter this one out and every dependent project would run signed out --
-    // failing at a landmark, with nothing pointing at the tag as the cause. The
-    // filter therefore lives on the two projects it is about.
-    { name: 'setup', testMatch: /auth\.setup\.ts$/, use: { ...devices['Desktop Chrome'] } },
-
-    // AN ALLOWLIST OF FILES, not `testIgnore: /gate\.spec\.ts$/` as this had.
-    // This is the only remote project that runs SIGNED IN, so it is the only one
-    // whose tests could write to the client's store at all -- and an ignore-list
-    // admitted every present and future `*.spec.ts` on the strength of the tag
-    // alone. That was enough for the five files that exist and not for the sixth:
-    // a new `@preview` spec that imported `test` from `@playwright/test` rather
-    // than from e2e/fixtures.ts would run here with a live session and NEITHER
-    // read-only guard. That is not a hypothetical slip -- e2e/gate.spec.ts does
-    // exactly that import, deliberately, with a comment endorsing it, and the
-    // reason it is safe there (no session) is the one thing that would not be true
-    // here.
+    // ONE PROJECT. No `setup`, and therefore no signed-in project either --
+    // the header works through why and what that costs.
     //
-    // So the tag decides which TESTS in these files run, and this decides which
-    // FILES are eligible at all. Adding a third is a line in this config, which is
-    // a decision somebody writes down rather than one they inherit by naming a
-    // file `*.spec.ts`. e2e/preview-coverage.ts's floor covers the other
-    // direction: removing a file here cannot quietly shrink the run.
-    {
-      name: 'chromium',
-      dependencies: ['setup'],
-      testMatch: [/smoke\.spec\.ts$/, /money\.spec\.ts$/],
-      grep: PREVIEW_GREP,
-      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
-    },
-
-    // The counter-project, exactly as locally: no cookie, no dependency on
-    // `setup`, so it cannot inherit one. Up here it is also the only thing that
-    // has ever asked the deployment what it does with a request that has no
-    // session.
+    // AND NO `setup` MEANS ONE HAZARD IS GONE. e2e/preview-coverage.ts was
+    // written because the setup project deliberately carried no `grep`, so a
+    // totally collapsed tag still left ONE test selected and the run reported
+    // `1 passed` and exited 0. With one grepped project a collapse now selects
+    // zero and Playwright's own "no tests found" guard fires too. The floor
+    // stays: two guards for a failure that once shipped a "verified" summary is
+    // the right number, and the floor is also what catches a PARTIAL collapse,
+    // which "no tests found" never sees.
     {
       name: 'chromium-unauthenticated',
       testMatch: /gate\.spec\.ts$/,

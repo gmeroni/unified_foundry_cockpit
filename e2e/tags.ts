@@ -19,12 +19,21 @@
 //
 // AND COSTING COVERAGE IS NOT SELF-ANNOUNCING, which this comment used to claim
 // it was ("loudly, because the remote run reports how many tests it ran"). A
-// count printed in a log is not loud; nothing was reading it. Worse, the floor is
-// not zero: the `setup` project deliberately carries no `grep`, so a filter that
-// matched NOTHING still selected one test, and the run reported `1 passed` and
-// exited 0 -- measured, not supposed. Playwright's own "No tests found" guard
-// never fires for the same reason. e2e/preview-coverage.ts is what makes the loss
-// loud: it floors the selected count per project and fails the run under it.
+// count printed in a log is not loud; nothing was reading it. Worse, the floor
+// was not zero: the `setup` project deliberately carried no `grep`, so a filter
+// that matched NOTHING still selected one test, and the run reported `1 passed`
+// and exited 0 -- measured, not supposed. Playwright's own "No tests found"
+// guard never fired for the same reason. e2e/preview-coverage.ts is what makes
+// the loss loud: it floors the selected count per project and fails the run
+// under it.
+//
+// PHASE 6 REMOVED THAT PARTICULAR TRAPDOOR and left the floor in place. There is
+// no `setup` project remotely any more -- there is no credential a robot can
+// hold, so nothing signs in and the run is entirely e2e/gate.spec.ts. A total
+// collapse of the tag would therefore now select zero and trip Playwright's own
+// guard as well. The floor stays because it catches the PARTIAL collapse, which
+// that guard never sees, and because the failure it was written against once
+// shipped a "verified" line to a run summary.
 //
 // PER TEST, NOT PER FILE, and e2e/money.spec.ts is why: that file's value is its
 // pinned figures, which are meaningless remotely, but it is also the only place
@@ -37,16 +46,18 @@
 // RUNS; `storeIsDisposable` decides what a running test is CAPABLE of. A tag is a
 // claim a human made, and this project does not rely on those alone.
 //
-// EXCEPT IN e2e/gate.spec.ts, WHICH HAS NO SUCH GUARD, and a reader who takes the
-// paragraph above as universal will be wrong about ten of the nineteen tests the
-// remote run selects. That file imports `test` from `@playwright/test`, not from
-// e2e/fixtures.ts, so neither `pristineStore` nor `readOnlyStore` applies to it.
-// It is deliberate and its header gives the reason; what makes it acceptable is
-// that those ten run with NO SESSION, so the deployment refuses them like any
-// stranger, and the one write among them is a PUT that is supposed to be refused
-// and whose body could not be stored even if it were not. Adding `readOnlyStore`
-// there is not on offer anyway: its revision check needs a signed-in `request`,
-// which is the one thing that file must not have.
+// EXCEPT IN e2e/gate.spec.ts, WHICH HAS NO SUCH GUARD, and a reader who takes
+// the paragraph above as universal will be wrong about EVERY test the remote run
+// selects -- since Phase 6 that file is the whole of it. It imports `test` from
+// `@playwright/test`, not from e2e/fixtures.ts, so neither `pristineStore` nor
+// `readOnlyStore` applies to it. It is deliberate and its header gives the
+// reason; what makes it acceptable is that all of them run with NO SESSION, so
+// the deployment refuses them like any stranger, and the writes among them are a
+// PUT and two admin calls that are SUPPOSED to be refused and whose bodies could
+// not be stored even if they were not -- db/wire.ts and db/adminWire.ts each
+// refuse them at the API edge, before the store, in a build with no gate at all.
+// Adding `readOnlyStore` there is not on offer anyway: its revision check needs
+// a signed-in `request`, which is the one thing that file must not have.
 
 /**
  * `@preview` — this test writes nothing to the store and asserts nothing that is
