@@ -245,35 +245,54 @@ CREATE TABLE business_day_override (
 -- choice `funding_source` made ten lines up, so the difference is worth stating.
 -- `funding_source` is a table because scripts/gen-types.mjs READS ITS ROWS to
 -- emit the `FundingSource` union -- the enum is data the domain layer needs.
--- These three values are not domain data: nothing generates from them, they
--- appear in `server/auth/access.ts` as a hard-coded ordering, and a fourth role
--- would be a code change in every place that ranks them. A CHECK keeps the
--- constraint in the storage engine without pretending the list is extensible.
+-- These four values are not domain data: nothing generates from them, they
+-- appear in `db/roles.ts` as a hard-coded ordering, and a fifth role would be a
+-- code change in every place that ranks them. A CHECK keeps the constraint in
+-- the storage engine without pretending the list is extensible.
+--
+-- FOUR STATES, AND THE FOURTH IS WHAT MAKES OPEN REGISTRATION SURVIVABLE. This
+-- deployment self-registers anyone Auth0 admits, on a public production URL, so
+-- a default of `viewer` would hand 23 client projects and 15 named people to
+-- any stranger who registers a passkey. A new sign-in lands in `pending`, which
+-- satisfies no requirement anywhere in the app; an admin promotes from there.
+-- db/migrations/0003_app_user.sql carries the whole argument.
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE app_user (
   -- The Auth0 `sub`, e.g. `auth0|68b1…`. Text, because Auth0 does not promise a
   -- shape and this table must not care what one looks like.
-  sub        text PRIMARY KEY,
+  sub          text PRIMARY KEY,
   -- Display only. Nullable because a passkey user need not have a verified
   -- email, and because nothing here may depend on it being present.
-  email      text,
-  -- Ranked in server/auth/access.ts: viewer < editor < admin.
-  role       text NOT NULL CHECK (role IN ('admin', 'editor', 'viewer')),
+  email        text,
+  -- Ranked in db/roles.ts: pending < viewer < editor < admin. `pending` grants
+  -- nothing, and is where every self-registration starts.
+  role         text NOT NULL CHECK (role IN ('admin', 'editor', 'viewer', 'pending')),
   -- ISO 8601, like `meta.created_at`. `text` rather than `timestamptz` because
   -- scripts/gen-types.mjs maps `text` to `string` and has no entry for a
   -- timestamp type -- an unmapped type silently generates `unknown`, which
   -- compiles and then fails at the one call site that reads it.
-  created_at text NOT NULL,
+  created_at   text NOT NULL,
   -- When the role was last changed, and by whom. Not an audit log: it is one
   -- row per user, overwritten, so it answers "who granted this" and not "what
   -- happened when". A real log belongs in Auth0, which already keeps one.
-  updated_at text NOT NULL,
+  updated_at   text NOT NULL,
   -- The `sub` of the admin who last set `role`, or NULL for the row this user's
   -- own first sign-in created. Deliberately NOT a foreign key to `sub` above:
   -- an admin whose row is later deleted must not take everyone they promoted
   -- with them, and ON DELETE SET NULL would silently rewrite history.
-  updated_by text
+  updated_by   text,
+  -- When this identity last passed a session check -- "last used the cockpit",
+  -- which is what an admin deciding whether an account is still needed wants to
+  -- know, and which costs no Auth0 API call because the same upsert that reads
+  -- the role writes it. NULL until the first authorised request: `npm run role`
+  -- can create a row before its owner has ever signed in.
+  last_seen_at text,
+  -- When an admin revoked this identity, or NULL. NOT a role, deliberately --
+  -- db/migrations/0003_app_user.sql has why. A revoked row survives every later
+  -- sign-in, so revocation is not undone by signing in again, and it is a
+  -- SECOND independent reason the authorisation check can refuse.
+  revoked_at   text
 );
 
 -- ---------------------------------------------------------------------------

@@ -19,6 +19,8 @@ export interface DbAppUser {
   created_at: string;
   updated_at: string;
   updated_by: string | null;
+  last_seen_at: string | null;
+  revoked_at: string | null;
 }
 
 export interface DbBusinessDayOverride {
