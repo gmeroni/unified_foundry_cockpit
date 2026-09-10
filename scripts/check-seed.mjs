@@ -30,7 +30,7 @@
 // disclosure must not reproduce it -- into a terminal, a CI log, or whatever
 // captures those.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv, exit, stderr, stdout } from 'node:process';
 // THE SHIPPED ARTEFACT, READ AS A FILE, not `seedState()` from
@@ -114,8 +114,87 @@ stdout.write(
   `  ${emails.length === 0 ? 'ok  ' : 'FAIL'}  ${'email addresses'.padEnd(16)} ${emails.length}\n\n`,
 );
 
+// ---------------------------------------------------------------------------
+// AND THEN THE ARTEFACT ITSELF, which is the question the seed check is only a
+// proxy for.
+//
+// Everything above compares `seed.generated.json`. That is the file the leak
+// was traced to, but it is not the thing that ships -- the CHUNKS are, and a
+// real name can reach one by a route that has nothing to do with the seed: a
+// fixture inlined into a component, an example in a `src/domain` type, a
+// hard-coded string in a view. A scan of the tracked source found full dataset
+// values in seventeen files; most are tests, which are not bundled, and the
+// rest were short codes. "Most" and "were" are not the standard for a
+// pre-deploy check on a public URL.
+//
+// So if `.next/static` exists, this greps the BUILT JavaScript for full values
+// from the live dataset. Skipped rather than failed when there is no build:
+// `npm run build` is the step before this one in the runbook, and demanding it
+// twice would just get this check moved out of the way.
+// ---------------------------------------------------------------------------
+
+const STATIC_DIR = path.resolve(process.cwd(), '.next', 'static');
+
+/**
+ * Every full name, project name and SOW code, lowercased. Never printed.
+ *
+ * FOUR CHARACTERS IS THE FLOOR. Shorter values are work-order codes that
+ * collide with ordinary minified text and carry nothing on their own; below
+ * that length a "match" is noise, and a check that cries wolf is a check
+ * somebody turns off.
+ */
+const FULL_VALUES = [
+  ...(live.resources ?? []).map((r) => r.name),
+  ...(live.projects ?? []).map((p) => p.name),
+  ...(live.sows ?? []).map((w) => w.code),
+]
+  .map(norm)
+  .filter((v) => v.length > 4);
+
+function jsFilesUnder(dir) {
+  const out = [];
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...jsFilesUnder(full));
+    else if (entry.name.endsWith('.js')) out.push(full);
+  }
+  return out;
+}
+
+const chunks = jsFilesUnder(STATIC_DIR);
+if (chunks.length === 0) {
+  stdout.write(
+    '  --    built chunks     SKIPPED: no .next/static. Run `npm run build` first to\n' +
+      '                         check the artefact that ships, not only the seed.\n\n',
+  );
+} else {
+  const leakingFiles = new Set();
+  let chunkHits = 0;
+  for (const file of chunks) {
+    const text = readFileSync(file, 'utf8').toLowerCase();
+    const found = FULL_VALUES.filter((v) => text.includes(v));
+    if (found.length > 0) {
+      leakingFiles.add(file);
+      chunkHits += found.length;
+    }
+  }
+  bad += chunkHits;
+  stdout.write(
+    `  ${chunkHits === 0 ? 'ok  ' : 'FAIL'}  ${'built chunks'.padEnd(16)} ` +
+      `${chunkHits} real value(s) across ${chunks.length} public .js files` +
+      (leakingFiles.size > 0 ? `, in ${leakingFiles.size} of them` : '') +
+      '\n\n',
+  );
+}
+
 if (bad === 0) {
-  stdout.write('  0 real values in the seed. Safe to serve.\n');
+  stdout.write('  0 real values in the seed or the built chunks. Safe to serve.\n');
   exit(0);
 }
 

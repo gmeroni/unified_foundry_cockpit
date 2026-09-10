@@ -30,6 +30,11 @@ Each item is self-contained: problem, acceptance test, affected files. Work one 
   | SOW codes      | 2 of 2                              |
   | rate card      | 4 of 7 values identical             |
 
+  And it is no longer an inference from the seed file. `npm run check:seed`
+  now greps the BUILT chunks after `npm run build`, and reports **19 real
+  values across 1 of 26 public `.js` files** — measured on the bytes that
+  would be served, not on the JSON they come from.
+
   The gate's own docblock certified the opposite -- "invented throughout;
   nothing in it identifies the engagement" -- two lines under an instruction to
   check rather than assume. It has been corrected to state the finding.
