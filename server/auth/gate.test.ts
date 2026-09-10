@@ -276,6 +276,40 @@ describe('the login route is public, and is not simply handed over', () => {
     expect(response.status).toBe(303);
     expect(isPassThrough(response)).toBe(false);
   });
+
+  it('does not remember the login route itself as a place to return to', async () => {
+    // Without this, refusing `/auth/login?screen_hint=signup` redirects to
+    // `/auth/login?returnTo=%2Fauth%2Flogin`. Not a loop -- the second login
+    // carries no `returnTo`, so the third lands on `/` -- but two full Auth0
+    // round trips to arrive at the home page. A login route is not a
+    // destination; it is the way to one.
+    silenceLog();
+    const response = await gate(request('/auth/login?screen_hint=signup'), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    const location = new URL(response.headers.get('location') ?? '', ORIGIN);
+    expect(location.pathname).toBe(LOGIN_PATH);
+    expect(location.searchParams.get('returnTo')).toBeNull();
+  });
+
+  it('does not remember any public path as a place to return to', async () => {
+    // `/denied` and `/robots.txt` answer without a session, so they can only
+    // reach the refusal path when the deployment is misconfigured -- and
+    // "sign in, then we will show you robots.txt" is not a promise worth
+    // making.
+    silenceLog();
+    for (const path of ['/denied', '/robots.txt']) {
+      const response = await gate(request(path), {
+        env: { ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: undefined },
+        isDev: false,
+      });
+      // Both are served, not refused -- they are read before the config. This
+      // asserts the pair stays that way, which is what makes the clause above
+      // belt-and-braces rather than load-bearing.
+      expect(isPassThrough(response), path).toBe(true);
+    }
+  });
 });
 
 describe('gate, with no session', () => {

@@ -376,13 +376,22 @@ function isHttpsRequest(request: NextRequest): boolean {
  * ABSENT MEANS ALLOWED, because a client that sends no `Sec-Fetch-*` is not a
  * browser and is not going to be confused by a `returnTo` it did not ask for.
  * That also keeps `curl` and the tests working without a carve-out.
+ *
+ * AND AN AUTH ROUTE IS NEVER REMEMBERED. The one path that reaches here is
+ * `/auth/login` carrying a parameter `hasOnlyAllowedAuthParams` refused -- say
+ * `?screen_hint=signup` from a link somebody was sent. Without this clause the
+ * refusal redirects to `/auth/login?returnTo=%2Fauth%2Flogin`, which is not a
+ * loop (the second login has no `returnTo`, so the third lands on `/`) but IS
+ * two full Auth0 round trips to arrive at the home page. Traced, not assumed.
+ * A login route is not a destination; it is the way to one.
  */
 function returnTo(request: NextRequest, pathname: string): string | undefined {
   if (request.method !== 'GET') return undefined;
   const dest = request.headers.get('sec-fetch-dest');
   if (dest !== null && dest !== 'document') return undefined;
   const path = normalise(pathname);
-  return path === '/' ? undefined : path;
+  if (path === '/' || isAuthRoute(path) || PUBLIC_PATHS.includes(path)) return undefined;
+  return path;
 }
 
 /**
