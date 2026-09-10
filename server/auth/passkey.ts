@@ -67,6 +67,21 @@
 /**
  * `amr` values that mean "the user proved possession of a WebAuthn credential".
  *
+ * `phr` IS THE ONE AUTH0 DOCUMENTS, and it leads for that reason. Auth0's own
+ * passkey write-up says: "For passkey-based logins, `"performed_amr": ["phr"]`
+ * is included" -- phishing-resistant. `swk` and `hwk` are the RFC 8176 software
+ * and hardware key values this file originally guessed at; they are kept because
+ * an extra accepted value costs nothing and a missing one locks everyone out,
+ * and because the RFC values are what a non-Auth0 IdP would emit.
+ *
+ * STILL NOT VERIFIED AGAINST A LIVE PASSKEY LOGIN. The first production sign-in
+ * on 2026-09-10 was a PASSWORD sign-up (`sub` began `auth0|`, tenant still had
+ * the database connection's password method on) and carried NO `amr` at all, so
+ * it proved the refusal path works and nothing about this list. Auth0's ID-token
+ * reference does not document `amr` in either direction, and the sentence above
+ * describes a log event's `details.prompts`, which is not the same object as the
+ * ID token claim. Read the next refusal's log line before trusting this.
+ *
  * `pop` is NOT here, and that is deliberate rather than an oversight. RFC 8176
  * defines it as proof-of-possession of a key, which WebAuthn satisfies -- but so
  * does a bearer-token binding and a client certificate, neither of which is a
@@ -76,7 +91,7 @@
  * this constant with the log line as evidence -- not a widening done in advance
  * against a value nobody has seen.
  */
-export const PASSKEY_AMR: readonly string[] = ['swk', 'hwk'];
+export const PASSKEY_AMR: readonly string[] = ['phr', 'swk', 'hwk'];
 
 /**
  * `amr` values that mean a password was typed, whatever else happened.

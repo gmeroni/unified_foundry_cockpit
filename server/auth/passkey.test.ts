@@ -38,6 +38,17 @@ describe('isPasskeyAuthentication accepts', () => {
   it('a login carrying both possession factors', () => {
     expect(isPasskeyAuthentication([...PASSKEY_AMR])).toBe(true);
   });
+
+  // NAMED, not derived. The loop above reads PASSKEY_AMR, so it follows the
+  // constant wherever it goes and cannot notice a value being DELETED from it.
+  // `phr` is the one value Auth0 documents for a passkey login, so dropping it
+  // would lock every user out of production -- exactly the outage this file's
+  // header warns about. Spelling it out is what makes that a failing test
+  // rather than a silent regression.
+  it('phr, which is what Auth0 documents for a passkey', () => {
+    expect(PASSKEY_AMR).toContain('phr');
+    expect(isPasskeyAuthentication(['phr'])).toBe(true);
+  });
 });
 
 describe('isPasskeyAuthentication refuses', () => {
