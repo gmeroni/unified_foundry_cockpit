@@ -28,6 +28,9 @@
 // documented path can produce it at all.
 
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -161,5 +164,73 @@ describe('the script a human runs to mint the password hash', () => {
     const [first] = run(`${PASSWORD}\n`).stdout.trim().split('\n');
     const [second] = run(`${PASSWORD}\n`).stdout.trim().split('\n');
     expect(first).not.toBe(second);
+  });
+
+  /**
+   * THE WHOLE CHAIN, END TO END: what the script prints for `.env.local`, put
+   * into a `.env.local`, read by the loader Next actually uses, parsed by the
+   * verifier a request runs.
+   *
+   * Every other test here checks one link. This one existed nowhere, and the
+   * gap is what shipped a broken gate: the hash was minted correctly, the guidance
+   * was followed, and @next/env destroyed the value in between -- it runs dotenv
+   * variable expansion, and `scrypt$N$r$p$salt$key` is five variable references.
+   * The instruction the script printed was simply wrong, and no test could say so
+   * because none of them read a `.env` file.
+   */
+  it('prints a .env.local line that @next/env reproduces, and the verifier accepts', () => {
+    const { stdout, stderr } = run(`${PASSWORD}\n`);
+    const hash = stdout.trim();
+
+    // The guidance line, taken from the script's own output rather than rebuilt
+    // here -- rebuilding it would test this file's idea of the format.
+    const line = stderr
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => l.startsWith('AUTH_PASSWORD_HASH='));
+    expect(line, 'the script must print a ready-to-paste .env.local line').toBeDefined();
+
+    // It has to be escaped, or it does not survive the next step.
+    expect(line).toContain('\\$');
+
+    const dir = mkdtempSync(join(tmpdir(), 'authhash-'));
+    try {
+      writeFileSync(join(dir, '.env.local'), `${line}\n`);
+      writeFileSync(
+        join(dir, 'probe.cjs'),
+        [
+          `const { loadEnvConfig } = require(${JSON.stringify(createRequire(import.meta.url).resolve('@next/env'))});`,
+          `loadEnvConfig(process.cwd(), true, { info() {}, error() {} });`,
+          `process.stdout.write(process.env.AUTH_PASSWORD_HASH ?? '');`,
+        ].join('\n'),
+      );
+      const env = { ...process.env };
+      delete env.AUTH_PASSWORD_HASH;
+      // NODE_ENV=development explicitly: vitest runs as `test`, and @next/env
+      // skips `.env.local` entirely in test mode, so an inherited NODE_ENV makes
+      // this read an empty string and fail for the wrong reason.
+      env.NODE_ENV = 'development';
+      const loaded = spawnSync(process.execPath, ['probe.cjs'], {
+        cwd: dir,
+        encoding: 'utf8',
+        env,
+      });
+
+      // Byte for byte the hash on stdout -- the one pasted into Vercel.
+      expect(String(loaded.stdout)).toBe(hash);
+      expect(parseScryptHash(String(loaded.stdout))).not.toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps stdout UNESCAPED, because Vercel stores a value verbatim', () => {
+    // The two forms are not interchangeable and the failure would be silent:
+    // an escaped value pasted into Vercel is a hash with five stray backslashes,
+    // which `parseScryptHash` refuses -- so the deployment would fail closed
+    // while the local machine worked.
+    const { stdout } = run(`${PASSWORD}\n`);
+    expect(stdout).not.toContain('\\');
+    expect(stdout.trim().split('$')).toHaveLength(6);
   });
 });
