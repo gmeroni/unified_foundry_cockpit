@@ -22,6 +22,8 @@
     "gen:types": "node scripts/gen-types.mjs",
     "gen:seed": "node scripts/gen-seed.mjs",
     "gen:check": "node scripts/gen-types.mjs --check && node scripts/gen-seed.mjs --check",
+    "postinstall": "node scripts/mirror-next-docs.mjs --refresh",
+    "docs:mirror": "node scripts/mirror-next-docs.mjs",
     "check:gate": "node scripts/check-gate.mjs",
     "check:seed": "node scripts/check-seed.mjs",
     "role": "node scripts/role.mjs",

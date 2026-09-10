@@ -59,6 +59,14 @@ playwright-report
 # the CLI appends its own copy on every link, so expect to delete it again.
 .vercel
 
+# A readable copy of `node_modules/next/dist/docs`, written by
+# `npm run docs:mirror`. It exists only because the agent permission set denies
+# node_modules and a deny cannot carry an exception -- see the header of
+# scripts/mirror-next-docs.mjs. Regenerated from the installed package, so it is
+# a cache: committing it would be committing somebody else's documentation, and
+# a stale copy of it at that.
+/vendor-docs/
+
 # Installed by `vercel install neon` alongside the database, not by this repo.
 # Vendor agent skills + their lockfile; re-created by the install, so ignoring
 # them beats committing somebody else's documentation (cf. AGENTS.md, which is
