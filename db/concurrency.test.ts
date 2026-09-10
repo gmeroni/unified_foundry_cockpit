@@ -107,10 +107,17 @@
 // would collide with every other table's rows instead of the one row under test.
 
 import { neonConfig } from '@neondatabase/serverless';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LockUnavailableError, WRITE_LOCK, WRITE_LOCK_TIMEOUT_MS } from './locks.ts';
 import { connect, openDb, type PgDatabase } from './pg.ts';
 import { hasSnapshot } from './snapshot.ts';
+import {
+  countAdmins,
+  deleteAppUser,
+  ensureAppUser,
+  setAppUserRevoked,
+  setAppUserRole,
+} from './roles.ts';
 import { isEmptyStoreError, StaleRevisionError, StateStore } from './store.ts';
 import { seedState } from '../src/state/seed';
 import type { AppState } from '../src/domain/types.ts';
@@ -147,9 +154,11 @@ const SKIP_NOTE =
   'serialises two writers, that a forced write cannot reset the revision, ' +
   'that a refused writer is told the truth, that two cold starts against an ' +
   'unseeded database both survive, that a writer behind a held lock gives ' +
-  'up rather than hanging, or that an empty CONFIGURED database refuses the ' +
-  'demo seed by default. PGlite has one connection and cannot overlap two ' +
-  'transactions, so no other test in this repo covers any of it.';
+  'up rather than hanging, that an empty CONFIGURED database refuses the ' +
+  'demo seed by default, or that two administrators demoting each other at ' +
+  'once cannot both pass the last-admin guard. PGlite has one connection and ' +
+  'cannot overlap two transactions, so no other test in this repo covers any ' +
+  'of it.';
 
 if (!DATABASE_URL) {
   // The suite title carries this too, but a skipped describe is easy to miss in
@@ -177,6 +186,19 @@ let boundedWaitsProven = 0;
  * back in reach of a production branch with nothing red.
  */
 let seedRefusalsProven = 0;
+/**
+ * Fifth counter, fifth defect: the last-admin guard's `SELECT ... FOR UPDATE`.
+ *
+ * ADDED BECAUSE A MUTATION SURVIVED. `db/roles.test.ts` has a
+ * concurrent-double-demotion case, and deleting `FOR UPDATE` from
+ * `countAdminsForUpdate` did not make it fail -- because PGlite holds its
+ * single connection's query queue for the duration of a transaction, so the two
+ * demotions can never actually overlap there and the lock is decorative under
+ * that driver. The test was passing for a reason unrelated to the thing it
+ * names. This is where the claim can be falsified, and the tripwire below is
+ * what stops it going quiet.
+ */
+let lastAdminRacesProven = 0;
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -979,6 +1001,113 @@ describe.skipIf(!DATABASE_URL)(BOOTSTRAP_SUITE, () => {
   }, 120_000);
 });
 
+// ---------------------------------------------------------------------------
+// THE LAST-ADMIN GUARD, AGAINST A DATABASE THAT CAN ACTUALLY OVERLAP TWO
+// TRANSACTIONS.
+//
+// WHY THIS IS NOT IN db/roles.test.ts. It is -- and it passes there for the
+// wrong reason. PGlite has one connection and `pg.transaction()` holds its
+// query queue for the duration, so two `setAppUserRole` calls issued together
+// run one after the other whether or not the guard locks anything. Measured:
+// deleting `FOR UPDATE` from `countAdminsForUpdate` leaves that test green.
+// A guard whose proof passes with the guard removed is not a proof.
+//
+// WHAT GOES WRONG WITHOUT IT, precisely. Two administrators, each demoting the
+// other, under READ COMMITTED. Both transactions read `count(*) = 2` from a
+// snapshot taken before either wrote, both conclude a second admin remains,
+// both commit, and the deployment ends with ZERO administrators and no way
+// back except a SQL console. `SELECT sub FROM app_user WHERE role = 'admin'
+// AND revoked_at IS NULL FOR UPDATE` takes row locks, so the second
+// transaction blocks until the first commits and then re-reads a count of one.
+//
+// `count(*)` CANNOT BE LOCKED -- Postgres refuses `FOR UPDATE` with an
+// aggregate -- which is why db/roles.ts selects the rows and counts them in
+// JavaScript. That looks like a worse query and is the only correct one.
+// ---------------------------------------------------------------------------
+
+const LAST_ADMIN_SUITE = DATABASE_URL
+  ? 'two administrators demoting each other'
+  : `two administrators demoting each other -- SKIPPED: ${SKIP_NOTE}`;
+
+describe.skipIf(!DATABASE_URL)(LAST_ADMIN_SUITE, () => {
+  let db: PgDatabase;
+
+  beforeAll(async () => {
+    db = await openDb({ databaseUrl: DATABASE_URL });
+  }, 60_000);
+
+  afterAll(async () => {
+    await db?.close();
+  });
+
+  beforeEach(async () => {
+    await db.query('DELETE FROM app_user');
+  });
+
+  it(
+    `lets exactly one of two mutual demotions through, ${ROUNDS} rounds running`,
+    async () => {
+      for (let round = 1; round <= ROUNDS; round += 1) {
+        await db.query('DELETE FROM app_user');
+        await ensureAppUser(db, 'auth0|one', null, { bootstrapSub: 'auth0|one' });
+        await ensureAppUser(db, 'auth0|two', null, { bootstrapSub: 'auth0|two' });
+        expect(await countAdmins(db), `round ${round} setup`).toBe(2);
+
+        // Issued together, deliberately unawaited until both are in flight, so
+        // the two transactions overlap on a driver that can overlap them.
+        const [a, b] = await Promise.all([
+          setAppUserRole(db, 'auth0|one', 'viewer', 'auth0|two'),
+          setAppUserRole(db, 'auth0|two', 'viewer', 'auth0|one'),
+        ]);
+
+        // `round` rides along so a failure names the attempt: a guard that
+        // holds 19 times out of 20 is still broken.
+        expect(
+          { round, permitted: [a.ok, b.ok].filter(Boolean).length },
+          'exactly one demotion must be permitted',
+        ).toEqual({ round, permitted: 1 });
+        expect(await countAdmins(db), `round ${round}: an administrator must remain`).toBe(1);
+      }
+      lastAdminRacesProven += 1;
+    },
+    120_000,
+  );
+
+  it('lets exactly one of two mutual REVOCATIONS through', async () => {
+    // The same race by the other door. `setAppUserRevoked` shares the guard,
+    // and a fix applied to one path and not the other is the obvious
+    // regression.
+    await ensureAppUser(db, 'auth0|one', null, { bootstrapSub: 'auth0|one' });
+    await ensureAppUser(db, 'auth0|two', null, { bootstrapSub: 'auth0|two' });
+
+    const [a, b] = await Promise.all([
+      setAppUserRevoked(db, 'auth0|one', true, 'auth0|two'),
+      setAppUserRevoked(db, 'auth0|two', true, 'auth0|one'),
+    ]);
+
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    expect(await countAdmins(db)).toBe(1);
+    lastAdminRacesProven += 1;
+  }, 60_000);
+
+  it('lets exactly one of a demotion and a deletion through', async () => {
+    // Mixed paths, because the guard lives in three functions and they must
+    // agree. A delete needs no Auth0 call here: `deleteAppUser` is the row
+    // half, and server/auth/admin-api.ts is what refuses to call it alone.
+    await ensureAppUser(db, 'auth0|one', null, { bootstrapSub: 'auth0|one' });
+    await ensureAppUser(db, 'auth0|two', null, { bootstrapSub: 'auth0|two' });
+
+    const [a, b] = await Promise.all([
+      setAppUserRole(db, 'auth0|one', 'viewer', 'auth0|two'),
+      deleteAppUser(db, 'auth0|two'),
+    ]);
+
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    expect(await countAdmins(db)).toBe(1);
+    lastAdminRacesProven += 1;
+  }, 60_000);
+});
+
 // THE TRIPWIRE, and it is declared last on purpose: Vitest runs top-level tests
 // in declaration order, so by the time this executes the suites above have
 // either run or been skipped. CI is the one environment where a skip is a
@@ -1000,5 +1129,9 @@ it.skipIf(!process.env.CI)('CI must actually run the locking proofs, not skip th
   expect(
     seedRefusalsProven,
     'nothing proved an empty CONFIGURED database refuses the demo seed by default',
+  ).toBeGreaterThan(0);
+  expect(
+    lastAdminRacesProven,
+    'nothing proved two concurrent demotions cannot both pass the last-admin guard',
   ).toBeGreaterThan(0);
 });

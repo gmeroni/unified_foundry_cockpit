@@ -1,10 +1,10 @@
 // The admin panel's write logic, as functions a test can call.
 //
-// SPLIT FROM app/api/admin/users/[sub]/route.ts FOR THE REASON db/api.ts IS
-// SPLIT FROM app/api/state/route.ts: a route file is a Next file convention,
-// so nothing can import it and nothing can call it, and "an admin cannot
-// demote the last admin" is not a property worth having only inside a
-// convention. Everything below takes its store and its actor as arguments.
+// SPLIT FROM app/api/admin/users/route.ts FOR THE REASON db/api.ts IS SPLIT
+// FROM app/api/state/route.ts: a route file is a Next file convention, so
+// nothing can import it and nothing can call it, and "an admin cannot demote
+// the last admin" is not a property worth having only inside a convention.
+// Everything below takes its store and its actor as arguments.
 //
 // EVERY HANDLER TAKES THE ACTOR'S `sub`, NOT A BOOLEAN. The caller has already
 // required `admin` -- `requireAccess(access, 'admin')` -- so this module does
@@ -14,9 +14,17 @@
 //
 // THE LAST-ADMIN RULE IS NOT HERE. It is in db/roles.ts, inside the
 // transaction that performs the change, because a guard evaluated in a
-// different transaction from the write it guards is not a guard --
-// db/roles.test.ts's concurrent-double-demotion case is what says so. This
-// module's job is to turn `{ ok: false, reason: 'last-admin' }` into a 409.
+// different transaction from the write it guards is not a guard. This module's
+// job is to turn `{ ok: false, reason: 'last-admin' }` into a 409.
+//
+// THE PROOF OF THAT IS IN db/concurrency.test.ts AND NOT IN db/roles.test.ts,
+// and the correction is worth recording because this comment named the wrong
+// file first. `roles.test.ts` runs on PGlite, which has one connection and
+// holds its query queue for the duration of a transaction, so two demotions
+// issued together cannot overlap there whatever the guard does -- measured:
+// deleting `FOR UPDATE` leaves that file green. The real race needs a real
+// Postgres, so it lives in the `TEST_DATABASE_URL`-gated suite whose tripwire
+// makes a skip in CI a failure.
 //
 // NOTHING HERE LETS AN ADMIN ACT ON THEMSELVES BY A DIFFERENT ROUTE. The panel
 // disables its own row as a courtesy; the rule that actually holds is the

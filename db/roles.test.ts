@@ -380,11 +380,31 @@ describe('the last-admin guard', () => {
     expect((await deleteAppUser(db, 'auth0|v')).ok).toBe(true);
   });
 
-  it('LOSES A CONCURRENT DOUBLE DEMOTION rather than permitting both', async () => {
-    // Two admins demoting each other at the same moment. An unlocked
-    // `count(*)` under READ COMMITTED lets both read 2, both pass the guard,
-    // and the deployment ends with zero administrators and no way back except
-    // a SQL console. `SELECT ... FOR UPDATE` on the admin rows serialises them.
+  it('lets exactly one of two mutual demotions through -- BUT SEE THE COMMENT', async () => {
+    // THIS TEST DOES NOT PROVE THE LOCK, AND SAYING SO IS THE POINT.
+    //
+    // It was written to prove that `SELECT ... FOR UPDATE` in
+    // `countAdminsForUpdate` stops two admins demoting each other at once and
+    // leaving zero administrators. It does not, and a mutation run is what
+    // found that: deleting `FOR UPDATE` from that query leaves this GREEN.
+    //
+    // The reason is the driver. PGlite has ONE connection, and `pg.transaction()`
+    // holds its query queue for the duration -- db/pg.ts says so at the
+    // implementation -- so the two calls below cannot overlap here whatever the
+    // guard does. Under Postgres proper they can, both read `count = 2` from a
+    // snapshot taken before either wrote, and both commit.
+    //
+    // The real proof lives in db/concurrency.test.ts, against a real Postgres,
+    // gated on TEST_DATABASE_URL and counted by the tripwire at the bottom of
+    // that file so a skip in CI is a failure. It runs the same race for
+    // twenty rounds, plus the revoke and delete paths.
+    //
+    // WHAT THIS ONE IS STILL WORTH: the sequential case. Two demotions issued
+    // together, executed one after the other, must still end with exactly one
+    // permitted and one administrator standing -- which is a real property of
+    // the guard's LOGIC, independent of the locking, and the one a
+    // `wouldRemoveLastAdmin` bug would break. It is kept for that and renamed
+    // so nobody reads it as the concurrency proof.
     await admin('auth0|one');
     await admin('auth0|two');
 

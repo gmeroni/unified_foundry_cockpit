@@ -30,10 +30,10 @@ and on every remote change a `HEAD` poll notices — but no `GET` happens at
 _boot_, which is the window that used to fail. "Where the snapshot comes from at
 boot" has the whole of it.
 
-**And nothing on either arrow moves without a session cookie**, including the
-render: `app/(cockpit)/layout.tsx` checks the session _before_ it reaches the
-store. "The wire contract" below and README.md's "The password gate" are the two
-halves of that.
+**And nothing on either arrow moves without a session AND a role**, including
+the render: `app/(cockpit)/layout.tsx` checks both _before_ it reaches the
+store, and each of the five pages checks again. "The wire contract" below and
+README.md's "The gate, and who may do what" are the two halves of that.
 
 ## Which Postgres
 
@@ -199,14 +199,19 @@ The body is the same plain `AppState` the JSON file used to hold, which is why
 the engine and every view were untouched by both storage changes. The revision
 travels in headers.
 
-**Every one of those needs a session cookie first.** `proxy.ts` refuses this path
-without one, and `server/auth/require-session.ts` re-verifies it inside the route
-handler — independently, because this endpoint returns 23 client projects with
-euro contract values and 15 named people in a single response, and one routing
-file should not be all that stands in front of that. The 401 body is a fixed
-sentence: it says nothing about whether a cookie arrived, whether it was expired
-rather than forged, or whether the deployment has a password configured at all.
-README.md's "The password gate" section is the whole of it.
+**Every one of those needs a passkey session AND a role first.** `proxy.ts`
+refuses this path without a session, and `server/auth/access.ts` re-derives the
+whole decision inside the route handler — independently, because this endpoint
+returns 23 client projects with euro contract values and 15 named people in a
+single response, and one routing file should not be all that stands in front of
+that.
+
+**A read needs `viewer`, a write needs `editor`**, so a viewer's `PUT` is a 403
+before the body is parsed — not a hidden button. The refusal body is one fixed
+sentence whichever of the reasons it was: no session, the wrong authentication
+method, too weak a role, a revoked account, or a deployment that is not
+configured at all. It says nothing that would let an outsider tell those apart.
+README.md's "The gate, and who may do what" section is the whole of it.
 
 **The 400 is two answers now.** `db/wire.ts` parses the body against an explicit
 schema _before_ the store sees it, so a malformed `PUT` comes back with a list of

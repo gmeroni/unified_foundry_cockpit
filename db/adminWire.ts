@@ -1,5 +1,5 @@
 // THE PARSED SCHEMA FOR THE ADMIN PANEL'S WRITES. What a
-// `PATCH /api/admin/users/:sub` body has to be before db/roles.ts sees it.
+// `PATCH /api/admin/users` body has to be before db/roles.ts sees it.
 //
 // SAME RULE AS db/wire.ts, SMALLER SURFACE. That file's header carries the
 // argument in full: parse, do not validate, and do not let
