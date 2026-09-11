@@ -17,6 +17,22 @@ export default tseslint.config(
       'node_modules',
       '**/*.generated.ts',
       'src/state/seed.generated.json',
+      // Second checkouts of this repo, living inside it. ESLint does not read
+      // .gitignore, so without this `npm run lint` walks every agent worktree
+      // and reports the same file once per branch -- tens of thousands of
+      // errors about code you are not editing. `.prettierignore` carries the
+      // same entry for the same reason; CI never hits it because a fresh
+      // checkout has no worktrees.
+      '.claude/worktrees',
+      // Vendor agent skills, installed by `vercel install neon` and the Auth0
+      // integration -- not this repo's code. Their ACUL templates are browser
+      // snippets with no eslint env, so they trip `no-undef` on `document`.
+      // Gitignored (see .gitignore), which is why CI stays green without this.
+      '.agents',
+      '.claude/skills',
+      // A mirror of `node_modules/next/dist/docs`, written by
+      // `npm run docs:mirror`. Somebody else's documentation.
+      'vendor-docs',
     ],
   },
   js.configs.recommended,

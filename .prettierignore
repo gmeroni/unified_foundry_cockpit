@@ -7,6 +7,17 @@ package-lock.json
 # generated files below at a path the entries below do not match — a failure
 # about a branch you are not on.
 .claude/worktrees
+# Vendor agent skills, installed by `vercel install neon` and the Auth0
+# integration, and a mirror of node_modules/next/dist/docs written by
+# `npm run docs:mirror`. Somebody else's code and somebody else's
+# documentation: 539 files that `prettier --write .` would happily REWRITE.
+# They conform today by luck -- the next `docs:mirror` against a Next release
+# whose markdown is not prettier-clean fails `format:check` on a file this repo
+# does not own. eslint.config.js ignores the same three for the same reason.
+# All gitignored, which is why CI has never hit this.
+.agents
+.claude/skills
+vendor-docs
 # Generated artefacts — regenerate them, don't reformat them.
 db/rows.generated.ts
 src/domain/generated.ts
