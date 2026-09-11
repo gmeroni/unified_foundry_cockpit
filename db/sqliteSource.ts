@@ -146,6 +146,17 @@ const DERIVED_SQL = `
  * carving one table out of it would do exactly that. This is the other end --
  * the source grows the table instead.
  *
+ * THAT IS THIS TABLE'S ANSWER, NOT EVERY TABLE'S, and the second case came along
+ * and took the other one. `app_user` is in Postgres from migration 0003 and has
+ * never been in this file either -- but the push does not WRITE it, so an empty
+ * one synthesised here would be compared against the target's real users and
+ * fail the verification on every push. scripts/live-store.mjs's `NOT_COMPARED`
+ * carves that one out of the layout instead.
+ *
+ * THE DIVIDING LINE IS `CLEAR_ORDER`: a table the push writes is grown here, a
+ * table it does not is excluded there, and scripts/live-store.test.mjs asserts
+ * that nothing crosses it.
+ *
  * Anything else naming the derived table THROWS instead of being answered with
  * the whole set. A filtered or aggregated read of a table that is not there
  * would come back looking like a real answer, and a wrong row count on this path
