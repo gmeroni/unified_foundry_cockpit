@@ -25,6 +25,14 @@ afterEach(() => {
 // visible in a scrolling popover (src/components/QuarterPicker.tsx), and a
 // `typeof el.scrollIntoView === 'function'` check in shipped code would be
 // defensive about the test environment rather than about any browser.
-if (!Element.prototype.scrollIntoView) {
-  Element.prototype.scrollIntoView = function scrollIntoView() {};
+// Reached through `globalThis` rather than the bare `Element`: this file is
+// type-checked by tsconfig.node.json, which has no DOM lib, so `Element` is a
+// type there and not a value.
+const elementCtor = (
+  globalThis as {
+    Element?: { prototype: { scrollIntoView?: () => void } };
+  }
+).Element;
+if (elementCtor && !elementCtor.prototype.scrollIntoView) {
+  elementCtor.prototype.scrollIntoView = function scrollIntoView() {};
 }

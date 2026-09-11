@@ -18,8 +18,10 @@ import {
   EMPTY_STORE_REMEDY,
   EmptyStoreError,
   isEmptyStoreError,
+  isStaleSchemaError,
   shouldAutoSeed,
   StaleRevisionError,
+  StaleSchemaError,
   StateStore,
 } from './store.ts';
 import { seedState } from '../src/state/seed';
@@ -235,6 +237,86 @@ describe('the seed policy', () => {
       ).toBe(true);
       expect(shouldAutoSeed({ autoSeed: false })).toBe(false);
     });
+  });
+});
+
+describe('schema checking — the incident of 2026-09-10', () => {
+  // A tab open since before a migration autosaved over its backfill. `revision`
+  // could not catch it: that tab had been reading and writing all along, so its
+  // revision was CURRENT. Being behind on SCHEMA is a different kind of stale.
+  //
+  // The damage came from writeSnapshot's shape, not from anything exotic: it
+  // DELETEs every table in CLEAR_ORDER and re-INSERTs from the AppState it is
+  // handed, so a snapshot that predates a table deletes that table's rows and
+  // inserts nothing back. In production that was 31 `resource_quarter` rows, and
+  // the Team Capacity view then read "Headcount 0" above 11.75 FTE of supply.
+  let store: StateStore;
+
+  beforeAll(async () => {
+    store = await newStore();
+  });
+
+  afterAll(async () => {
+    await store.close();
+  });
+
+  it('refuses a snapshot older than the store, and keeps the rows it would erase', async () => {
+    const { data, revision } = await store.read();
+    expect(data.resourceQuarters.length, 'fixture must have memberships').toBeGreaterThan(0);
+
+    // Exactly the shape of the tab that caused it: current revision, correct in
+    // every other respect, one schema version behind, and no `resourceQuarters`.
+    const stale = { ...data, schemaVersion: data.schemaVersion - 1, resourceQuarters: [] };
+
+    await expect(store.write(stale, revision)).rejects.toThrow(StaleSchemaError);
+
+    // The rows are still there. This is the assertion that would have failed
+    // before the guard, and it is the whole point of the guard.
+    const after = await store.read();
+    expect(after.data.resourceQuarters).toEqual(data.resourceQuarters);
+    expect(after.revision, 'a refused write must not bump the revision').toBe(revision);
+  });
+
+  it('reports both versions, so the client knows which way it is behind', async () => {
+    const { data, revision } = await store.read();
+    try {
+      await store.write({ ...data, schemaVersion: data.schemaVersion - 2 }, revision);
+      expect.unreachable('expected a StaleSchemaError');
+    } catch (e) {
+      expect(e).toBeInstanceOf(StaleSchemaError);
+      expect((e as StaleSchemaError).clientSchema).toBe(data.schemaVersion - 2);
+      expect((e as StaleSchemaError).storeSchema).toBe(data.schemaVersion);
+    }
+  });
+
+  it('accepts the CURRENT schema version, which is the ordinary case', async () => {
+    const { data, revision } = await store.read();
+    await expect(store.write(data, revision)).resolves.toBeTypeOf('number');
+  });
+
+  it('accepts a NEWER schema version — this guard is one-directional', async () => {
+    // A client ahead of the store is a deploy in progress, not data loss: its
+    // snapshot carries every table the store knows plus fields the store does
+    // not yet have columns for. db/wire.ts is what rejects unknown shapes; this
+    // check is only about a client that would DELETE something.
+    const { data, revision } = await store.read();
+    await expect(
+      store.write({ ...data, schemaVersion: data.schemaVersion + 1 }, revision),
+    ).resolves.toBeTypeOf('number');
+  });
+
+  it('is recognised across duplicated module graphs, like its revision sibling', () => {
+    // Same reason isStaleRevisionError exists: Next compiles db/store.ts twice,
+    // so `instanceof` fails across the two copies and the 409 would fall through
+    // to a 400 — which persistence.ts re-sends forever.
+    const foreign = Object.assign(new Error('stale schema'), {
+      name: 'StaleSchemaError',
+      clientSchema: 9,
+      storeSchema: 10,
+    });
+    expect(isStaleSchemaError(foreign)).toBe(true);
+    expect(isStaleSchemaError(new Error('nope'))).toBe(false);
+    expect(isStaleSchemaError({ name: 'StaleSchemaError' })).toBe(false);
   });
 });
 

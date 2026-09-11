@@ -1,8 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { AppState } from '@/domain/types';
-import { indexAllocations, resourceMonthlyFTE, supplyBySkillMonth } from './capacity';
+import {
+  indexAllocations,
+  orphanAllocations,
+  resourceMonthlyFTE,
+  supplyBySkillMonth,
+} from './capacity';
+import { seedState } from '@/state/seed';
+import { membershipsFor } from '@/test/fixtures';
 
+/**
+ * A state that HOLDS THE STORE'S INVARIANT by default: every allocation implies
+ * a membership in its week's quarter, derived here unless the caller passes
+ * `resourceQuarters` explicitly.
+ *
+ * Derived rather than left empty because `supplyBySkillMonth` is roster-scoped
+ * now, so a fixture with cells and no memberships is not "a simpler fixture" --
+ * it is the corrupt state, and every test that only wanted to check arithmetic
+ * would silently be asserting 0. A caller that passes `resourceQuarters`
+ * deliberately (the orphan case below) gets exactly what it asked for.
+ */
 function baseState(partial: Partial<AppState>): AppState {
+  const derivedMemberships = partial.resourceQuarters ?? membershipsFor(partial.allocations ?? []);
+  partial = { ...partial, resourceQuarters: derivedMemberships };
   return {
     schemaVersion: 1,
     period: { label: 'Q3.26', months: ['2026-07'] },
@@ -88,25 +108,36 @@ describe('supplyBySkillMonth', () => {
     expect(cells).toEqual([{ skillProfileId: 'A', monthKey: '2026-07', fte: 0 }]);
   });
 
-  // KNOWN GAP, labelled not fixed — in the style of validation.test.ts's three.
+  // THE DECISION HERE WAS REVERSED ON 2026-09-11, and the old one is kept in
+  // full because it was right about something this one has to answer for.
   //
-  // `resourceQuarters` gave the roster a quarter dimension, and the invariant is
-  // that an Allocation exists only for a (resource, quarter) that holds a
-  // membership row. This function was deliberately NOT changed to filter on it:
+  // It read: `resourceQuarters` gave the roster a quarter dimension, and the
+  // invariant is that an Allocation exists only for a (resource, quarter) that
+  // holds a membership. supplyBySkillMonth was deliberately NOT changed to
+  // filter on it, because (1) with the store holding the invariant the filter is
+  // a no-op, (2) a filter would make a broken payload LOOK fine, and the honest
+  // symptom is supply that does not match the roster, which someone can see, and
+  // (3) it keeps the engine a pure function of `resources` + `allocations`.
   //
-  //   1. With the store holding the invariant, the filter is a no-op. Every
-  //      mutator that can create a cell refuses one whose quarter has no
-  //      membership (src/state/slices/capacity.ts, setAllocation), and every
-  //      mutator that drops a membership drops that quarter's cells with it.
-  //   2. A filter would make a broken payload LOOK fine. An orphan cell means the
-  //      store's guard was bypassed — a bad migration, a hand-edited file, an
-  //      import — and the honest symptom is supply that does not match the
-  //      roster, which someone can see. Silently omitting the FTE hides the
-  //      corruption behind a number that is merely wrong.
-  //   3. It keeps the engine a pure function of `resources` + `allocations`. The
-  //      existing cases below build both with NO memberships at all and still
-  //      compute; membership is the store's concern, not the roll-up's.
-  it('counts an allocation whose quarter has no membership — the STORE is what prevents one existing', () => {
+  // (1) was true and is still true -- the oracle's 27 supply/demand/gap pins did
+  // not move by a single cell when the filter went in, on the seed or on the
+  // live dataset.
+  //
+  // (2) is where it broke, and only in its second clause. The mismatch was
+  // visible; it was not INTERPRETABLE. Production spent 2026-09-10 to 09-11 with
+  // 320 allocation cells and an empty resource_quarter, and the Team Capacity
+  // view showed "Headcount 0" and "Areas staffed 0" above a "Team FTE - Q avg"
+  // of 11.75 and a full nine-skill supply grid. The reading it invited was "my
+  // roster was deleted" -- which was investigated as deletion, twice, before
+  // anyone looked at the membership table. A page that contradicts itself does
+  // not teach the reader that a payload is broken; it teaches them not to trust
+  // the page.
+  //
+  // What the old comment was right about is the cost of the fix, and it is real:
+  // an orphan cell is now INVISIBLE in supply. `orphanAllocations` is the answer
+  // to that -- the corruption gets a name a caller can ask for, instead of being
+  // inferred from two numbers disagreeing.
+  it('does NOT count an allocation whose quarter has no membership', () => {
     const state = baseState({
       skillProfiles: [{ id: 'A', name: 'Data Eng', premiumFlex: false, order: 0 }],
       resources: [{ id: 'r1', name: 'r1', area: 'Delivery', skillProfileId: 'A', order: 0 }],
@@ -122,6 +153,36 @@ describe('supplyBySkillMonth', () => {
 
     const cells = supplyBySkillMonth(state);
     expect(cells).toHaveLength(1);
-    expect(cells[0].fte).toBeCloseTo(0.5, 10); // 2 of 4 weeks — counted, not skipped
+    // Was 0.5 — counted. Now skipped, so Headcount and supply agree.
+    expect(cells[0].fte).toBe(0);
+  });
+
+  it('but the orphan is still NAMEABLE, which is the half the old comment was right about', () => {
+    const state = baseState({
+      skillProfiles: [{ id: 'A', name: 'Data Eng', premiumFlex: false, order: 0 }],
+      resources: [{ id: 'r1', name: 'r1', area: 'Delivery', skillProfileId: 'A', order: 0 }],
+      resourceQuarters: [{ resourceId: 'r1', quarterKey: 'Q4.26' }],
+      allocations: [
+        { resourceId: 'r1', weekKey: '2026-07-W1', fte: 1 },
+        { resourceId: 'r1', weekKey: '2026-07-W2', fte: 1 },
+      ],
+    });
+
+    // Supply says 0 and that is now indistinguishable from "nobody staffed".
+    // This is what makes the difference askable rather than lost.
+    expect(orphanAllocations(state)).toHaveLength(2);
+  });
+
+  it('finds no orphan in a state that holds the invariant', () => {
+    const state = baseState({
+      skillProfiles: [{ id: 'A', name: 'Data Eng', premiumFlex: false, order: 0 }],
+      resources: [{ id: 'r1', name: 'r1', area: 'Delivery', skillProfileId: 'A', order: 0 }],
+      allocations: [{ resourceId: 'r1', weekKey: '2026-07-W1', fte: 1 }],
+    });
+    expect(orphanAllocations(state)).toEqual([]);
+  });
+
+  it('finds no orphan in the seed, which is the state everything else is tested on', () => {
+    expect(orphanAllocations(seedState())).toEqual([]);
   });
 });

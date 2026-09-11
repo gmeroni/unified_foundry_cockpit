@@ -395,9 +395,27 @@ export class StateStore {
   write(data: AppState, expectedRevision?: number): Promise<number> {
     return this.db.transact((tx) =>
       reportingLockTimeouts(WRITE_LOCK_TIMEOUT_MS, undefined, async () => {
-        const current = await lockRevision(tx);
+        const { revision: current, schemaVersion } = await lockRevision(tx);
         if (expectedRevision !== undefined && expectedRevision !== current) {
           throw new StaleRevisionError(expectedRevision, current);
+        }
+        // A client BEHIND ON SCHEMA must not write. writeSnapshot clears every
+        // table in CLEAR_ORDER and re-inserts from `data`, so a snapshot that
+        // predates a table simply deletes it -- which is how production lost 31
+        // `resource_quarter` rows on 2026-09-10 (db/snapshot.ts's LockedMeta
+        // carries the full account). The revision check cannot see it: that
+        // client's revision was CURRENT the whole time.
+        //
+        // Refused rather than upgraded here. Deriving the missing dimension
+        // server-side would mean a second copy of a rule that already has three
+        // (db/migrations/0003_resource_quarter.sql, src/state/migrations.ts's
+        // migrateV9toV10, db/sqliteSource.ts), and the derivation is lossy --
+        // `allocation` is sparse, so "on the roster at 0 FTE" is indistinguishable
+        // from "not on the roster". Refusing sends the client down the 409 path it
+        // already has: refetch, adopt the newer snapshot, keep working. Its next
+        // write then carries the field.
+        if (data.schemaVersion < schemaVersion) {
+          throw new StaleSchemaError(data.schemaVersion, schemaVersion);
         }
         return writeSnapshot(tx, data, current + 1);
       }),
@@ -426,6 +444,44 @@ export class StaleRevisionError extends Error {
     this.expected = expected;
     this.actual = actual;
   }
+}
+
+/**
+ * A PUT from a client whose `schemaVersion` is BELOW the store's. Answered with
+ * 409, deliberately the same status as a stale revision: both mean "your basis
+ * is out of date", and the client already knows how to recover from that one --
+ * refetch, adopt, carry on. A 400 would be wrong in a way that is worse than
+ * unhelpful: src/state/persistence.ts re-sends on every later edit, so an
+ * invalid-snapshot answer makes the session permanently unsaveable, which
+ * db/migrations/0003_resource_quarter.sql already warned about in writing.
+ *
+ * Plain fields, for the same type-stripping reason as StaleRevisionError.
+ */
+export class StaleSchemaError extends Error {
+  readonly clientSchema: number;
+  readonly storeSchema: number;
+
+  constructor(clientSchema: number, storeSchema: number) {
+    super(
+      `stale schema: client snapshot is v${clientSchema}, store is at v${storeSchema}. ` +
+        'Writing it would DELETE every table the client does not know about.',
+    );
+    this.name = 'StaleSchemaError';
+    this.clientSchema = clientSchema;
+    this.storeSchema = storeSchema;
+  }
+}
+
+/** Name-based, for exactly the reason `isStaleRevisionError` below explains. */
+export function isStaleSchemaError(e: unknown): e is StaleSchemaError {
+  if (e instanceof StaleSchemaError) return true;
+  return (
+    typeof e === 'object' &&
+    e !== null &&
+    (e as { name?: unknown }).name === 'StaleSchemaError' &&
+    typeof (e as { clientSchema?: unknown }).clientSchema === 'number' &&
+    typeof (e as { storeSchema?: unknown }).storeSchema === 'number'
+  );
 }
 
 /**

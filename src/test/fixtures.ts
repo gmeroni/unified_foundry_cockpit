@@ -18,8 +18,42 @@ import type {
   RateConfig,
   Sow,
 } from '@/domain/types';
+import { quarterKeyOf } from '@/engine/time';
 
 /** Fixture rates — deliberately round so expected values are hand-checkable. */
+/**
+ * The memberships an allocation list implies: one per (resource, quarter) that
+ * has at least one cell.
+ *
+ * SHARED BECAUSE THREE FIXTURE BUILDERS NEEDED IT AT ONCE. `supplyBySkillMonth`
+ * is roster-scoped, so a hand-built state with cells and no `resourceQuarters`
+ * is not a simpler fixture -- it is the corrupt state, and every test that only
+ * wanted to check arithmetic would quietly be asserting 0. The store maintains
+ * this invariant on write; fixtures have to maintain it too or they are testing
+ * something the app cannot produce.
+ *
+ * NOT a general-purpose derivation, and deliberately not exported from the
+ * engine: `allocation` is sparse, so "on the roster at 0 FTE" -- a real state --
+ * has no cell and is therefore invisible here. That is exactly why
+ * `resource_quarter` is a table and not a view, and
+ * db/migrations/0003_resource_quarter.sql argues it at length. Fine for a
+ * fixture, wrong as a runtime rule.
+ */
+export function membershipsFor(
+  allocations: ReadonlyArray<{ resourceId: string; weekKey: string }>,
+): { resourceId: string; quarterKey: string }[] {
+  const seen = new Set<string>();
+  const out: { resourceId: string; quarterKey: string }[] = [];
+  for (const a of allocations) {
+    const quarterKey = quarterKeyOf(a.weekKey.slice(0, 7) as MonthKey);
+    const key = `${a.resourceId}|${quarterKey}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ resourceId: a.resourceId, quarterKey });
+  }
+  return out;
+}
+
 export const FX_RATES: RateConfig = {
   currency: 'EUR',
   baselineThresholdMD: 10,

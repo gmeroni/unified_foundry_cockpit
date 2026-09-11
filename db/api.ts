@@ -52,6 +52,7 @@ import {
   EmptyStoreError,
   isEmptyStoreError,
   isStaleRevisionError,
+  isStaleSchemaError,
 } from './store.ts';
 import type { StateStore } from './store.ts';
 import { parseSnapshot } from './wire.ts';
@@ -315,6 +316,27 @@ async function handle(
           409,
           { error: e.message, revision: e.actual, expected: e.expected },
           e.actual,
+        );
+      }
+      if (isStaleSchemaError(e)) {
+        // A client running behind the store's SCHEMA. 409, so it goes down the
+        // same path as a stale revision: `saveToServer` calls
+        // `adoptServerState('conflict')` and REPLACES the local snapshot with
+        // the server's, which is the recovery -- this client's snapshot is
+        // missing a dimension the store has, and adopting is how it gets it.
+        //
+        // THE COST, stated rather than hidden: that tab's unsaved edit is
+        // discarded, which is the thing the lock-unavailable branch below
+        // refuses 409 for. It is the right trade here and the asymmetry is the
+        // point. There, nobody committed anything and the edit is the only copy
+        // of the work. Here, writing the edit would DELETE every row in every
+        // table the client does not know about -- 31 `resource_quarter` rows, in
+        // the incident this check exists for. One tab's pending change is a
+        // smaller loss than the roster, and unlike the roster the user is told.
+        return jsonResponse(
+          409,
+          { error: e.message, clientSchema: e.clientSchema, storeSchema: e.storeSchema },
+          revision,
         );
       }
       if (isLockUnavailableError(e)) {

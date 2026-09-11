@@ -168,6 +168,45 @@ step is a checklist rather than a debugging session.
   quarter shows the all-red heatmap with no explanation, which is the same
   confusion in a place the default no longer sends you.
 
+## Open, from the 2026-09-11 production incident
+
+- **An orphan allocation is now INVISIBLE, and that was the cost of fixing the
+  contradiction.** `supplyBySkillMonth` used to count a cell whose (resource,
+  quarter) had no membership row, deliberately —
+  `src/engine/capacity.test.ts` argued it in three numbered points, the
+  strongest being that a filter "would make a broken payload LOOK fine". It now
+  filters, because the alternative turned out to be worse in the one case it was
+  designed for: production showed "Headcount 0" over 11.75 FTE of supply, and
+  that was read as data loss and investigated as data loss, twice, before anyone
+  looked at `resource_quarter`.
+
+  So the page is self-consistent again, and the old comment's warning is now
+  live: a corrupt payload produces a quietly-wrong zero instead of a visible
+  contradiction. `orphanAllocations(state)` in `src/engine/capacity.ts` exists
+  so the condition has a name and is cheap to ask for, and the store guard
+  (`StaleSchemaError`) stops the app from producing one. Nothing SURFACES it.
+  _Accept:_ pick one — the Capacity view renders a warning when
+  `orphanAllocations` is non-empty, or `npm run check:fidelity` refuses on it,
+  or both. A test proves the warning appears on the exact shape from this
+  incident (cells in Q3.26, membership only in Q4.26). _Files:_
+  `src/engine/capacity.ts` (the helper is written and tested),
+  `src/views/Capacity/index.tsx`, `scripts/check-live-fidelity.mjs`.
+
+- **Nothing re-runs a migration's backfill if a client overwrites it.**
+  `0003_resource_quarter` applied cleanly on 2026-09-10 and its 31 rows were
+  gone within the day, because `writeSnapshot` clears `CLEAR_ORDER` and
+  re-inserts from whatever `AppState` it is handed — and a browser tab open
+  since before the migration handed it a v9 snapshot with no such field. The
+  store sat at `schema_version` 9 with an empty roster table and 320 orphaned
+  cells until it was repaired by hand on 2026-09-11.
+
+  `StaleSchemaError` (db/store.ts) closes the hole going forward: a write whose
+  `schemaVersion` is below the store's is refused with 409, which sends the
+  client down the refetch-and-adopt path it already has. What does not exist is
+  any check that a migration's EFFECT survived. _Accept:_ a post-migration
+  assertion, or a periodic integrity check, that fails when a table a migration
+  populated has been emptied. _Files:_ `db/store.ts`, `db/migrate.ts`.
+
 ## The loop
 
 1. Pick the top item. Branch.

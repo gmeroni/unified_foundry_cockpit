@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { AppState } from '@/domain/types';
+import { membershipsFor } from '@/test/fixtures';
 import type { GapCell } from './gap';
 import { gapBySkillMonth, gapTone, maxAbsGap, skillMonthRollup } from './gap';
 import { supplyBySkillMonth } from './capacity';
 import { demandBySkillMonth } from './demand';
 
 function baseState(partial: Partial<AppState>): AppState {
+  // Memberships derived from the cells unless the caller sets them: supply is
+  // roster-scoped, so a fixture without them asserts 0. See membershipsFor.
+  partial = {
+    ...partial,
+    resourceQuarters: partial.resourceQuarters ?? membershipsFor(partial.allocations ?? []),
+  };
   return {
     schemaVersion: 1,
     period: { label: 'Q3.26', months: ['2026-07'] },

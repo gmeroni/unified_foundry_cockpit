@@ -175,13 +175,38 @@ export async function readRevision(db: Queryable): Promise<number> {
  * PGlite still cannot reproduce any of it: one connection, so no two
  * transactions, which is why every other test in db/ passed either way.
  */
-export function lockRevision(tx: PgConnection): Promise<number> {
+export function lockRevision(tx: PgConnection): Promise<LockedMeta> {
   return withAdvisoryLock(tx, WRITE_LOCK, WRITE_LOCK_TIMEOUT_MS, async () => {
-    const rows = await tx.query<{ revision: number }>(
-      'SELECT revision FROM meta WHERE id = 1 FOR UPDATE',
+    const rows = await tx.query<{ revision: number; schema_version: number }>(
+      'SELECT revision, schema_version FROM meta WHERE id = 1 FOR UPDATE',
     );
-    return rows[0]?.revision ?? 0;
+    return { revision: rows[0]?.revision ?? 0, schemaVersion: rows[0]?.schema_version ?? 0 };
   });
+}
+
+/**
+ * What the write lock reads. `schemaVersion` rides along on the row this already
+ * holds FOR UPDATE, so it costs no extra round trip and cannot be read from a
+ * different transaction than the revision it is checked with.
+ *
+ * IT IS HERE BECAUSE OF AN INCIDENT. On 2026-09-10 migration
+ * 0003_resource_quarter backfilled 31 membership rows into the production store,
+ * and a browser tab that had been open since before the migration autosaved over
+ * them -- `CLEAR_ORDER` includes `resource_quarter`, and that tab's `AppState`
+ * was a v9 snapshot which has no such field, so the DELETE ran and the re-INSERT
+ * had nothing to insert. The store then sat at `schema_version` 9 with an empty
+ * roster table and 320 orphaned allocation cells, and the Team Capacity view
+ * rendered "Headcount 0" above 11.75 FTE of supply for a month. Nobody deleted
+ * anything; a stale client overwrote a migration, silently, and `revision` only
+ * went up.
+ *
+ * The revision check could not catch it: that tab's revision WAS current -- it
+ * had been reading and writing happily all along. Being behind on SCHEMA is a
+ * different kind of stale from being behind on DATA, and needed its own check.
+ */
+export interface LockedMeta {
+  revision: number;
+  schemaVersion: number;
 }
 
 /**
