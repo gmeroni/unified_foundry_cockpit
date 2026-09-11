@@ -18,3 +18,13 @@ import { afterEach } from 'vitest';
 afterEach(() => {
   cleanup();
 });
+
+// jsdom does not implement `scrollIntoView` — it is a layout operation and
+// jsdom has no layout. Stubbed rather than guarded at the call site: the
+// components that need it are keeping an `aria-activedescendant` highlight
+// visible in a scrolling popover (src/components/QuarterPicker.tsx), and a
+// `typeof el.scrollIntoView === 'function'` check in shipped code would be
+// defensive about the test environment rather than about any browser.
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = function scrollIntoView() {};
+}

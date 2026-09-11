@@ -157,3 +157,35 @@
   border-color: var(--c-accent);
   color: var(--c-accent-text);
 }
+
+/* The KEYBOARD HIGHLIGHT (aria-activedescendant), which is not the selection.
+   Focus stays on the popover so the whole list is one tab stop, which means the
+   browser draws no focus ring on the option the arrow keys are on — without
+   this rule a keyboard user has no idea where they are. Same ring as the app's
+   own focus treatment (src/styles/app.css:176, `2px solid var(--c-accent)`)
+   rather than a new token. */
+.qpick__opt.is-current:not(.is-active) {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+  background: var(--c-surface-2);
+  border-color: var(--c-border-strong);
+  color: var(--c-text);
+}
+/* Highlight ON the selected quarter, which is the state on open. .is-active is
+   filled with --c-accent, so an accent ring would be invisible against it:
+   draw INSIDE the fill in --c-accent-text, the one colour already guaranteed to
+   read on top of accent. */
+.qpick__opt.is-current.is-active {
+  outline: 2px solid var(--c-accent-text);
+  outline-offset: -4px;
+}
+/* The popover itself takes focus on open. It is a container, not a control, so
+   its own ring would frame the whole list and compete with the highlight. */
+.qpick__menu:focus {
+  outline: none;
+}
+@media (prefers-contrast: more) {
+  .qpick__opt.is-current {
+    outline-width: 3px;
+  }
+}

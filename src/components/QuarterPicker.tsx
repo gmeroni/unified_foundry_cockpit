@@ -3,7 +3,14 @@
 // views the quarter doesn't drive — Contract & SOW, Data) it renders as a quiet,
 // non-interactive indicator so the current context still shows.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { CalendarIcon, ChevronIcon } from './ui';
 
 export interface QuarterPickerProps {
@@ -33,6 +40,8 @@ export function QuarterPicker({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const baseId = useId();
 
   const groups = useMemo(() => {
     const byYear = new Map<number, string[]>();
@@ -44,6 +53,39 @@ export function QuarterPicker({
     }
     return [...byYear.entries()].sort((a, b) => a[0] - b[0]);
   }, [options]);
+
+  // Keyboard order, DERIVED FROM THE GROUPS rather than from `options`. They are
+  // the same list today because `options` arrives chronological, but reading it
+  // straight from what is rendered means ArrowDown can never disagree with what
+  // is on screen — the failure that would be invisible to anyone using a mouse.
+  const flat = useMemo(() => groups.flatMap(([, keys]) => keys), [groups]);
+
+  // Which option the highlight is on. This is `aria-activedescendant`, NOT
+  // focus: focus stays on the popover itself, so there is one tab stop for the
+  // whole list instead of one per quarter. The list spans several years, so
+  // tabbing through it was the previous behaviour and it was the defect.
+  const [activeIndex, setActiveIndex] = useState(0);
+  const optionId = (i: number) => `${baseId}-opt-${i}`;
+
+  // Opening starts on the SELECTED quarter, not the first one — the list can
+  // span years either side of it, and arrowing should begin from where you are.
+  useEffect(() => {
+    if (!open) return;
+    const at = flat.indexOf(value);
+    setActiveIndex(at >= 0 ? at : 0);
+    // Focus the popover so the arrow keys have somewhere to land. Without this
+    // the keys reach the document and scroll the page instead.
+    menuRef.current?.focus();
+  }, [open, flat, value]);
+
+  // Keep the highlight visible: the popover scrolls, and a highlight that is
+  // only an ARIA attribute does not bring itself into view the way focus does.
+  useEffect(() => {
+    if (!open) return;
+    document.getElementById(optionId(activeIndex))?.scrollIntoView({ block: 'nearest' });
+    // optionId is derived from baseId, which is stable for this instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, activeIndex, baseId]);
 
   // Close on outside click / Escape; return focus to the trigger on Escape.
   useEffect(() => {
@@ -82,6 +124,39 @@ export function QuarterPicker({
     triggerRef.current?.focus();
   };
 
+  /**
+   * Listbox keys. Arrow/Home/End CLAMP rather than wrap: the list is
+   * chronological and can run to several years, so wrapping from Q4.28 to Q1.26
+   * is a jump across the whole range from a key that reads like a nudge. Home
+   * and End are the deliberate way to reach the ends.
+   */
+  const onMenuKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const last = flat.length - 1;
+    const move = (to: number) => {
+      e.preventDefault(); // otherwise the page scrolls under the popover
+      setActiveIndex(Math.max(0, Math.min(last, to)));
+    };
+    switch (e.key) {
+      case 'ArrowDown':
+        return move(activeIndex + 1);
+      case 'ArrowUp':
+        return move(activeIndex - 1);
+      case 'Home':
+        return move(0);
+      case 'End':
+        return move(last);
+      case 'Enter':
+      case ' ':
+        // Space would scroll the page, and neither key should reach the trigger
+        // underneath and re-toggle the popover that is closing.
+        e.preventDefault();
+        if (flat[activeIndex] !== undefined) choose(flat[activeIndex]);
+        return;
+      default:
+        return; // Escape and outside clicks are handled by the effect above
+    }
+  };
+
   return (
     <div className={'qpick' + (open ? ' is-open' : '')} ref={rootRef}>
       <button
@@ -90,8 +165,18 @@ export function QuarterPicker({
         className="qpick__trigger"
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? `${baseId}-menu` : undefined}
         aria-label={`${ariaLabel}: ${value}`}
         onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          // Open on the keys the listbox pattern opens on, landing on the
+          // selected quarter. Without this the only way in is Enter/Space,
+          // which is a click, and ArrowDown just scrolls the page.
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
       >
         <span className="qpick__icon" aria-hidden="true">
           <CalendarIcon />
@@ -103,23 +188,50 @@ export function QuarterPicker({
       </button>
 
       {open && (
-        <div className="qpick__menu" role="listbox" aria-label={ariaLabel}>
+        <div
+          id={`${baseId}-menu`}
+          ref={menuRef}
+          className="qpick__menu"
+          role="listbox"
+          aria-label={ariaLabel}
+          // -1, not 0: this is focused programmatically on open and must not
+          // become a second tab stop next to the trigger.
+          tabIndex={-1}
+          aria-activedescendant={optionId(activeIndex)}
+          onKeyDown={onMenuKeyDown}
+        >
           {groups.map(([year, keys]) => (
             <div key={year} className="qpick__group">
               <div className="qpick__group-label">{year}</div>
               <div className="qpick__options">
-                {keys.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="option"
-                    aria-selected={key === value}
-                    className={'qpick__opt num' + (key === value ? ' is-active' : '')}
-                    onClick={() => choose(key)}
-                  >
-                    {key}
-                  </button>
-                ))}
+                {keys.map((key) => {
+                  const i = flat.indexOf(key);
+                  return (
+                    <button
+                      key={key}
+                      id={optionId(i)}
+                      type="button"
+                      role="option"
+                      aria-selected={key === value}
+                      // THE FIX for "Tab stopped once per quarter": every option
+                      // is out of the tab order, and the popover holds the one
+                      // tab stop. `is-current` is the highlight (activedescendant)
+                      // and `is-active` stays the SELECTED quarter — they are
+                      // different things and on a long list they are rarely the
+                      // same row.
+                      tabIndex={-1}
+                      className={
+                        'qpick__opt num' +
+                        (key === value ? ' is-active' : '') +
+                        (i === activeIndex ? ' is-current' : '')
+                      }
+                      onClick={() => choose(key)}
+                      onMouseEnter={() => setActiveIndex(i)}
+                    >
+                      {key}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ))}

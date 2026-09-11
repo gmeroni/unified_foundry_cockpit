@@ -9,9 +9,24 @@
 //
 // NUMERICALLY INERT BY CONSTRUCTION. It rewrites named string columns only, by
 // position, and asserts afterwards that the multiset of non-string tokens is
-// unchanged. The rate card is deliberately NOT touched: those four values move
-// every euro figure and the oracle's 13 pinned assertions, so they are a
-// separate change.
+// unchanged. The rate card is deliberately NOT touched by this script, because
+// touching it is the opposite of inert.
+//
+// SPENT, AND LEFT UNWIRED ON PURPOSE. It ran once, on 2026-09-10 (948b382), and
+// both halves of the job are now done: the names by this script, and the rate
+// card by hand on 2026-09-11 (db/seed.sql's rate_config carries the reasoning).
+// `npm run check:seed` exits 0, so there is nothing left for it to scrub. It has
+// no package.json entry for that reason -- re-running it would rename the
+// already-invented names to a second set of invented names, producing a large
+// diff, a new seed.generated.json and no improvement whatsoever. Kept because
+// db/seedDisclosure.test.ts cites it by name as the provenance of the current
+// seed, and because the mapping logic below is the thing to reuse if the demo
+// dataset is ever rebuilt from a live one again.
+//
+// It was also wrong about the size of what it left behind: it said FOUR values,
+// and the real count was six. `check:seed` compares for equality, so the
+// newFlex pair (395/840 against a live 394/841) read as clean while being a
+// rounding of the real rate.
 //
 // Distinct originals map to distinct replacements, consistently across tables,
 // so sow.code stays joinable to project_wo.sow_code. Prints counts only.
