@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { AREAS } from '@/domain/period';
-import { areaSections } from './areaSections';
+import { areaOptions, areaSections } from './areaSections';
 
 const people = (...areas: string[]) => areas.map((area) => ({ area }));
 
@@ -63,6 +63,53 @@ describe('areaSections', () => {
     expect(sections).toEqual([...AREAS, 'Some-Area-Nobody-Configured']);
     for (const person of roster) {
       expect(sections, `${person.area} must have a section`).toContain(person.area);
+    }
+  });
+});
+
+describe('areaOptions', () => {
+  it('offers the areas the data uses — the write half of the same bug', () => {
+    // The live store again: fifteen people, none of them on either name in
+    // AREAS. The dropdown was `AREAS.map(...)`, so a new colleague could only
+    // be filed under Platform or Delivery and never joined the existing team.
+    const resources = people(...Array(3).fill('Governance'), ...Array(12).fill('Execution'));
+
+    const options = areaOptions(['Platform', 'Delivery'], resources);
+
+    expect(options).toContain('Governance');
+    expect(options).toContain('Execution');
+    // Data first, in the page's own section order, so the dropdown and the
+    // grid below it do not disagree about what order the areas come in.
+    expect(options).toEqual(['Execution', 'Governance', 'Platform', 'Delivery']);
+  });
+
+  it('defaults to an area somebody is actually on', () => {
+    // The form seeds its state from the first option. Against the live store
+    // the old default was AREAS[0] = 'Platform', an area with nobody on it.
+    const resources = people(...Array(3).fill('Governance'), ...Array(12).fill('Execution'));
+    expect(areaOptions(['Platform', 'Delivery'], resources)[0]).toBe('Execution');
+  });
+
+  it('still offers the configured areas on an empty store, unchanged', () => {
+    // A fresh install has no resources to learn from, so the constant is all
+    // there is — and this must behave exactly as the old `AREAS.map` did.
+    expect(areaOptions(AREAS, [])).toEqual([...AREAS]);
+  });
+
+  it('never offers the same area twice', () => {
+    const options = areaOptions(['Platform', 'Delivery'], people('Platform', 'Platform', 'Zeta'));
+    expect(options).toEqual([...new Set(options)]);
+    expect(options).toEqual(['Platform', 'Zeta', 'Delivery']);
+  });
+
+  it('offers every area that has a section, so the page and the form agree', () => {
+    // The invariant that ties the two halves together: you can always add a
+    // person to any area already on screen.
+    const resources = people('Governance', 'Execution', 'Platform');
+    const sections = areaSections(AREAS, resources);
+    const options = areaOptions(AREAS, resources);
+    for (const section of sections) {
+      expect(options, `${section} has a section but cannot be chosen`).toContain(section);
     }
   });
 });

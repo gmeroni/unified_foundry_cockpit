@@ -24,7 +24,7 @@ import { SummaryDrawer } from '@/components/SummaryDrawer';
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { CopyRosterControl } from './CopyRosterControl';
 import { SupplyRollup } from './SupplyRollup';
-import { areaSections } from './areaSections';
+import { areaOptions, areaSections } from './areaSections';
 import { averageMonthlyTotal } from '@/engine/rollup';
 
 /** The Add form's "not an existing person" sentinel. Not a valid resource id. */
@@ -39,8 +39,15 @@ export function Capacity() {
   const months = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
   const roster = useQuarterRoster(selectedQuarter);
 
+  // What the Add form's Area dropdown offers. Every area the engagement uses,
+  // then the configured names nobody is on yet — see ./areaSections.ts. Built
+  // from `data.resources` and NOT from `roster`, the one place on this page
+  // that reads the global list on purpose: a fresh quarter's roster is empty,
+  // and the first person staffed into it still belongs to a real area.
+  const areaChoices = useMemo(() => areaOptions(AREAS, data.resources), [data.resources]);
+
   const [name, setName] = useState('');
-  const [area, setArea] = useState<Area>(AREAS[0]);
+  const [area, setArea] = useState<Area>(() => areaChoices[0] ?? AREAS[0]);
   const [skillProfileId, setSkillProfileId] = useState(() => skills[0]?.id ?? '');
   const [existingId, setExistingId] = useState<string>(NEW_PERSON);
 
@@ -50,6 +57,12 @@ export function Capacity() {
   // skill id that no longer exists for one frame.
   if (skillProfileId && !skills.some((s) => s.id === skillProfileId)) {
     setSkillProfileId(skills[0]?.id ?? '');
+  }
+
+  // Same correction for the area: the offered list is derived from the store,
+  // so removing the last person on an area retires it while it is selected.
+  if (!areaChoices.includes(area)) {
+    setArea(areaChoices[0] ?? AREAS[0]);
   }
 
   // People the engagement has who are NOT on this quarter's roster. Offering
@@ -202,7 +215,7 @@ export function Capacity() {
               <Select
                 value={area}
                 onChange={setArea}
-                options={AREAS.map((a) => ({ value: a, label: a }))}
+                options={areaChoices.map((a) => ({ value: a, label: a }))}
                 ariaLabel="Area"
               />
               <Select

@@ -37,3 +37,27 @@ export function areaSections(
   const unknown = [...present].filter((a) => !order.includes(a)).sort();
   return [...known, ...unknown];
 }
+
+/**
+ * The areas the Add form offers: every area the engagement actually uses, in
+ * the same order the page renders its sections, then any name in `order` that
+ * nobody is on yet.
+ *
+ * The same constant-standing-in-for-the-data bug as above, on the WRITE side.
+ * The form's dropdown was `AREAS.map(...)`, so against the live store it
+ * offered Platform and Delivery -- the two areas not one of the fifteen people
+ * is on -- and there was no way through the UI to put a new colleague on
+ * Governance or Execution alongside the rest of the team. Adding someone
+ * opened a third section instead of joining an existing one.
+ *
+ * Takes every resource rather than the quarter's roster on purpose: staffing
+ * the first person into a fresh quarter must still offer the areas the
+ * engagement uses, and that quarter's roster is empty by definition.
+ */
+export function areaOptions(
+  order: ReadonlyArray<Area>,
+  resources: ReadonlyArray<{ area: Area }>,
+): Area[] {
+  const inUse = areaSections(order, resources);
+  return [...inUse, ...order.filter((a) => !inUse.includes(a))];
+}
