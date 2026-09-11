@@ -144,25 +144,29 @@ step is a checklist rather than a debugging session.
   trigger in one step rather than stopping once per option. _Files:_
   `src/components/QuarterPicker.tsx` (the `role="listbox"` menu at `:106` and
   its `role="option"` buttons).
-- **The Cockpit can open on a demand-bearing but unstaffed quarter** —
-  `defaultQuarter` picks the initial `selectedQuarter` from
-  `orderedQuarters(estimateMonths)`, which is every quarter carrying _demand_,
-  with no regard for whether that quarter has a roster at all
-  (`AppState.resourceQuarters`). A quarter can hold real project demand and
-  zero roster rows, and the Cockpit renders straight onto its gap heatmap:
-  every skill x month cell reads 0 supply against real demand — an all-red
-  hero on first paint, for a quarter nobody has staffed yet. Now that capacity
-  is per-quarter this is explainable rather than a mystery, and wants a
-  product decision before it's built: either `defaultQuarter` prefers a
-  quarter that has roster membership over one that merely has demand, or the
-  Cockpit shows a "not staffed yet" banner instead of the heatmap when the
-  selected quarter has none. _Accept:_ TBD pending that decision — pick one,
-  then either a test proves the Cockpit never opens on an all-red heatmap
-  while a staffed quarter is available (option a), or a test proves the
-  banner replaces the heatmap on an unstaffed quarter (option b). _Files:_
-  `src/state/quarter.tsx` (the `defaultQuarter` call, `:35`-`37`),
-  `src/engine/time.ts` (`defaultQuarter`, `:70`-`84`),
-  `src/views/Cockpit/index.tsx` and `GapHeatmap.tsx`.
+- **FIXED 2026-09-11 — the Cockpit could open on a demand-bearing but unstaffed
+  quarter.** `defaultQuarter` picked the initial `selectedQuarter` from
+  `orderedQuarters(estimateMonths)` — every quarter carrying _demand_, with no
+  regard for whether it had a roster at all. A quarter can hold real project
+  demand and zero `resourceQuarters` rows, and the Cockpit rendered straight
+  onto its gap heatmap: every skill × month cell reading 0 supply against real
+  demand, an all-red hero on first paint for a quarter nobody had staffed.
+
+  The product decision this was waiting on: **prefer a staffed quarter.**
+  `defaultQuarter` now takes `staffedQuarters` and applies its existing rule
+  (current quarter, else nearest data quarter on-or-before, else the first) to
+  the INTERSECTION of demand-bearing and staffed quarters, falling back to
+  demand alone when nothing is staffed anywhere — a fresh engagement estimated
+  before anyone is assigned, where an all-red heatmap is the honest answer.
+  _Files:_ `src/engine/time.ts`, `src/state/quarter.tsx`. Six cases in
+  `src/engine/time.test.ts`, including the one that bites (current quarter has
+  demand but no roster → picks the staffed one instead) and the two that must
+  not regress (both → current; neither → demand-only).
+
+  _Not built:_ the alternative was a "not staffed yet" banner replacing the
+  heatmap. Still open as a separate idea — navigating manually to an unstaffed
+  quarter shows the all-red heatmap with no explanation, which is the same
+  confusion in a place the default no longer sends you.
 
 ## The loop
 

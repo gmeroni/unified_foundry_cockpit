@@ -66,12 +66,37 @@ export function currentQuarterKey(now: Date = new Date()): string {
  * today, so a view never opens on an empty runway quarter while real data sits
  * elsewhere; otherwise the first offered quarter. `dataQuarters` are the quarters
  * that actually hold data (orderedQuarters over the horizon), chronological.
+ *
+ * DEMAND ALONE IS NOT ENOUGH, which is what `staffedQuarters` is for. A quarter
+ * can hold real project demand and zero roster rows — capacity is per-quarter
+ * now (`AppState.resourceQuarters`), so the two sets genuinely differ — and the
+ * Cockpit renders straight onto its gap heatmap: every skill × month cell reads
+ * 0 supply against real demand, an all-red hero on first paint for a quarter
+ * nobody has staffed yet. Nothing is wrong with the data and the page looks like
+ * a catastrophe.
+ *
+ * So the preference is applied to the INTERSECTION first: of the quarters that
+ * carry demand, the ones that also carry a roster. The existing rule then runs
+ * unchanged inside that narrower set. When nothing is staffed anywhere — a fresh
+ * engagement whose projects are estimated before anyone is assigned — it falls
+ * back to demand alone rather than refusing to pick, because an all-red heatmap
+ * is the honest answer when there is genuinely no roster to show.
+ *
+ * `staffedQuarters` need not be sorted or unique; only membership is read.
  */
 export function defaultQuarter(
   available: string[],
   dataQuarters: string[],
+  staffedQuarters: string[] = [],
   now: Date = new Date(),
 ): string {
+  const staffed = new Set(staffedQuarters);
+  const withRoster = dataQuarters.filter((q) => staffed.has(q));
+  return nearestDataQuarter(available, withRoster.length > 0 ? withRoster : dataQuarters, now);
+}
+
+/** `defaultQuarter`'s rule, over whichever candidate set it decided to use. */
+function nearestDataQuarter(available: string[], dataQuarters: string[], now: Date): string {
   const current = currentQuarterKey(now);
   if (dataQuarters.includes(current)) return current;
   if (dataQuarters.length > 0) {

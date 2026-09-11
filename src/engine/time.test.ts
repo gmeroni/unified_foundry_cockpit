@@ -97,10 +97,14 @@ describe('planningQuarters (dynamic year window)', () => {
   });
 });
 
+// The four cases below pass NO staffed quarters, which is the documented
+// fallback: with nothing staffed anywhere the rule is demand-only, exactly as it
+// was before `staffedQuarters` existed. The block after them is the new
+// behaviour, and it is the one that changes what the Cockpit opens on.
 describe('defaultQuarter', () => {
   it('picks the current quarter when it carries data', () => {
     const data = ['Q3.26', 'Q4.26'];
-    expect(defaultQuarter(data, data, at(2026, 6))).toBe('Q3.26');
+    expect(defaultQuarter(data, data, [], at(2026, 6))).toBe('Q3.26');
   });
 
   it('falls back to the latest data quarter on/before now when current is empty runway', () => {
@@ -108,18 +112,67 @@ describe('defaultQuarter', () => {
     // must land on Q3.26, not the empty current quarter, nor the first quarter.
     const available = planningQuarters(['2026-07'], at(2026, 9)); // Oct 2026
     const data = orderedQuarters(['2026-07', '2026-08', '2026-09']);
-    expect(defaultQuarter(available, data, at(2026, 9))).toBe('Q3.26');
+    expect(defaultQuarter(available, data, [], at(2026, 9))).toBe('Q3.26');
   });
 
   it('falls back to the first data quarter when all data is in the future', () => {
     const data = ['Q1.27', 'Q2.27'];
     const available = planningQuarters(['2027-01', '2027-04'], at(2026, 6));
-    expect(defaultQuarter(available, data, at(2026, 6))).toBe('Q1.27');
+    expect(defaultQuarter(available, data, [], at(2026, 6))).toBe('Q1.27');
   });
 
   it('uses the current quarter when there is no data at all', () => {
     const available = planningQuarters([], at(2026, 6));
-    expect(defaultQuarter(available, [], at(2026, 6))).toBe('Q3.26');
+    expect(defaultQuarter(available, [], [], at(2026, 6))).toBe('Q3.26');
+  });
+});
+
+describe('defaultQuarter prefers a quarter that is STAFFED, not merely demanded', () => {
+  // The defect: a quarter can hold real demand and zero roster rows, and the
+  // Cockpit opens on its gap heatmap with every cell reading 0 supply against
+  // real demand — an all-red page for a quarter nobody has staffed yet.
+  const available = ['Q3.26', 'Q4.26', 'Q1.27'];
+
+  it('skips the current quarter when it has demand but no roster', () => {
+    // Clock is in Q3.26 and Q3.26 carries demand, so the old rule returned it
+    // immediately. Nobody is staffed there; Q4.26 is.
+    expect(defaultQuarter(available, ['Q3.26', 'Q4.26'], ['Q4.26'], at(2026, 6))).toBe('Q4.26');
+  });
+
+  it('still returns the current quarter when it has BOTH', () => {
+    expect(defaultQuarter(available, ['Q3.26', 'Q4.26'], ['Q3.26', 'Q4.26'], at(2026, 6))).toBe(
+      'Q3.26',
+    );
+  });
+
+  it('applies the nearest-on-or-before rule INSIDE the staffed set', () => {
+    // Clock in Q1.27. Staffed-and-demanded are Q3.26 and Q1.27; the rule must
+    // pick Q1.27 (current), not merely the first staffed quarter.
+    expect(
+      defaultQuarter(available, ['Q3.26', 'Q4.26', 'Q1.27'], ['Q3.26', 'Q1.27'], at(2027, 0)),
+    ).toBe('Q1.27');
+    // And with the clock in Q4.26, the nearest staffed on-or-before is Q3.26 —
+    // NOT Q4.26, which has demand but no roster.
+    expect(
+      defaultQuarter(available, ['Q3.26', 'Q4.26', 'Q1.27'], ['Q3.26', 'Q1.27'], at(2026, 9)),
+    ).toBe('Q3.26');
+  });
+
+  it('falls back to demand alone when nothing is staffed anywhere', () => {
+    // A fresh engagement estimated before anyone is assigned. An all-red
+    // heatmap is the honest answer here, so the rule must not refuse to pick.
+    expect(defaultQuarter(available, ['Q3.26', 'Q4.26'], [], at(2026, 6))).toBe('Q3.26');
+  });
+
+  it('ignores a staffed quarter that carries no demand', () => {
+    // Staffing without demand is not a reason to open somewhere: the
+    // intersection is empty, so this must behave as the demand-only rule.
+    expect(defaultQuarter(available, ['Q4.26'], ['Q1.27'], at(2026, 6))).toBe('Q4.26');
+  });
+
+  it('does not care about order or duplicates in staffedQuarters', () => {
+    const messy = ['Q4.26', 'Q4.26', 'Q3.26'];
+    expect(defaultQuarter(available, ['Q3.26', 'Q4.26'], messy, at(2026, 6))).toBe('Q3.26');
   });
 });
 
