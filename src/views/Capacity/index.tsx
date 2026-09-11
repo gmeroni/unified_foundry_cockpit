@@ -24,6 +24,7 @@ import { SummaryDrawer } from '@/components/SummaryDrawer';
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { CopyRosterControl } from './CopyRosterControl';
 import { SupplyRollup } from './SupplyRollup';
+import { areaSections } from './areaSections';
 import { averageMonthlyTotal } from '@/engine/rollup';
 
 /** The Add form's "not an existing person" sentinel. Not a valid resource id. */
@@ -93,10 +94,11 @@ export function Capacity() {
     return before.at(-1) ?? sourceQuarters[0] ?? '';
   }, [sourceQuarters, availableQuarters, selectedQuarter]);
 
-  const areasWithResources = useMemo(
-    () => AREAS.filter((a) => roster.some((r) => r.area === a)),
-    [roster],
-  );
+  // The DATA decides which sections exist; AREAS only decides the order of the
+  // ones it knows about. ./areaSections.ts carries why that distinction is not
+  // a nicety — as a filter it returned [] for the live store and the view went
+  // blank under a Headcount tile still reading 15.
+  const areasWithResources = useMemo(() => areaSections(AREAS, roster), [roster]);
 
   const supply = useSupplyBySkillMonth(months);
   const teamFteQAvg = averageMonthlyTotal(supply, months);
