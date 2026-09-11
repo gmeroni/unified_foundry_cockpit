@@ -68,8 +68,10 @@ network. That is what makes `npm test`, `npm run gen:check` and a dev server on 
 plane all work without credentials.
 
 **A default `npm run dev` therefore starts from the seed and forgets your edits
-when you stop it.** That is deliberate for now — the real dataset moves to Neon
-in Phase 4 and until then there is nothing worth persisting locally. If you do
+when you stop it.** That is deliberate, and not because a later phase will fix
+it — the migration is done. The real dataset lives in Neon behind
+`DATABASE_URL`, and a local store holding a copy of it is one more place client
+data sits. If you do
 want a durable local store, point `COCKPIT_PGDATA` at a directory (inside
 `data/`, which is gitignored) and push the real data into it explicitly:
 
@@ -284,8 +286,8 @@ would be a second copy of something nobody has to go looking for. Adding
 `console.error(msg, e)` to the 409 in particular would put a stack in the server
 log every time two tabs race — which is the cost this section exists to describe,
 reintroduced on the one path where the conflict is normal operation.
-(`server/auth/` logs its own refusals as one line too; README.md's "The password
-gate" is that story, and this section does not reach it.)
+(`server/auth/` logs its own refusals as one line too; README.md's "The gate,
+and who may do what" is that story, and this section does not reach it.)
 
 `bootError` in [`server/state.ts`](../server/state.ts) is the single classifier on
 the page side, and the catch reads its verdict rather than re-deriving one; the
@@ -426,8 +428,11 @@ _is_ allowed to fill a real Postgres — `db/concurrency.test.ts` passes
 reproduced at all.
 
 There is no filesystem bootstrap any more. `data/cockpit-state.json` (the
-pre-SQLite JSON store) is no longer imported: that import existed to carry one
-upgrade, and it is behind us. An older JSON export is still the browser's to
+pre-SQLite JSON store) is no longer imported **by the app**: that import existed
+to carry one upgrade, and it is behind us. Two documented commands still read it
+directly, so the file is a live dependency rather than an archive —
+`npm run oracle:live` (`scripts/oracle-live.mjs`) and `npm run check:fidelity`
+(`scripts/check-live-fidelity.mjs`). An older JSON export is still the browser's to
 migrate — load it through **Data → Import**
 ([`src/state/migrations.ts`](../src/state/migrations.ts) runs the chain, then the
 result is PUT to the database).

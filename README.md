@@ -14,28 +14,36 @@ It answers two questions at a glance:
 
 ## The five views
 
-| View                              | What it does                                                                                                                         |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **Cockpit** (`/`)                 | Supply/demand KPI tiles, the skill × month gap heatmap, and the biggest deficits.                                                    |
-| **Team Capacity** (`/capacity`)   | Weekly FTE per resource per area (4 weeks × 3 months), rolled up to supply by skill and month.                                       |
-| **Project Estimates** (`/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. Plus demand by skill. |
-| **Contract & SOW** (`/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                       |
-| **Data & Settings** (`/data`)     | Skill profiles, rate card, SOW registry, business-day overrides, import/export/reset.                                                |
+| View                              | What it does                                                                                                                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cockpit** (`/`)                 | Supply/demand KPI tiles, the skill × month gap heatmap, and the biggest deficits.                                                                                                                             |
+| **Team Capacity** (`/capacity`)   | The selected quarter's own roster: weekly FTE per person per area (4 weeks × 3 months), rolled up to supply by skill and month. Each quarter owns its roster — copy one forward rather than re-adding people. |
+| **Project Estimates** (`/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. Plus demand by skill.                                                                          |
+| **Contract & SOW** (`/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                                                                                                |
+| **Data & Settings** (`/data`)     | Skill profiles, rate card, SOW registry, business-day overrides, import/export/reset.                                                                                                                         |
 
 ## The money model
 
 - A **cell** (role × month) costs `FTE × business-days-in-month × rate`.
 - Per quarter, projects are walked in list order and their AUTO man-days
-  accumulate against a **baseline budget** (420 MD). While the running total
-  including a project stays inside the budget, that whole project bills at the
-  **baseline rate (€833/day)**. The first project that would push it over — and
-  every project after it that quarter — bills entirely at **flex**. It is a hard
-  cutoff, and a project is baseline-or-flex as a whole; its man-days are never
-  split.
+  accumulate against a **baseline budget** (`rateConfig.baselineThresholdMD`).
+  While the running total including a project stays inside the budget, that whole
+  project bills at the **baseline rate**. The first project that would push it
+  over — and every project after it that quarter — bills entirely at **flex**. It
+  is a hard cutoff, and a project is baseline-or-flex as a whole; its man-days
+  are never split.
 - Flex rates depend on when the project was created. Before the cutoff
-  (2026-08-31) a project bills the legacy **520 / 1120 premium**; on or after it,
-  the FX-corrected **395 / 840** (from $450 / $960). Premium applies to skill
-  profiles flagged `premiumFlex`.
+  (`RATE_CUTOFF_ISO`, 2026-08-31, in `src/domain/rates.ts`) a project bills the
+  legacy `flexSimpleRate` / `flexPremiumRate`; on or after it, the FX-corrected
+  `newFlexSimpleRate` / `newFlexPremiumRate`. A missing or empty `createdAt`
+  sorts before the cutoff. Premium applies to skill profiles flagged
+  `premiumFlex`.
+- **No figure is quoted here on purpose.** The rate card is `rateConfig` — data,
+  editable in Data & Settings, and different in the demo seed and in the
+  deployment. The committed seed's card is deliberately invented (round hundreds;
+  `db/seed.sql` says why), so a number from a screenshot is not a price list.
+  `src/engine/cost.ts`'s header is the specification, and it records which parts
+  of this model the live dataset actually exercises — most of it is dormant.
 - A per-row **rate override** bills flat, outside the budget entirely: it neither
   consumes the baseline pool nor takes the baseline discount.
 - A quarter PRESENT in a project's `woByQuarter` is **contracted** to that WO;
@@ -130,7 +138,7 @@ look for it. Seven boundaries now cover it.
 | Boundary                     | Catches                                                                                                  |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------- |
 | one per cockpit route (five) | a throw inside that view                                                                                 |
-| `app/error.tsx`              | anything under the root layout with no closer one — the cockpit layout's own body, `/login`, `not-found` |
+| `app/error.tsx`              | anything under the root layout with no closer one — the cockpit layout's own body, `/admin`, `not-found` |
 | `app/global-error.tsx`       | the root layout itself                                                                                   |
 
 All seven render `app/route-error.tsx`, which **never renders `error.message`** —
@@ -144,8 +152,8 @@ deployment.
 rather than tonal. They are provably below `StateProvider`, so `reset()`
 re-renders the view and nothing else — the store is untouched and autosave stays
 armed. The other two sit above it and promise nothing about the store; the root
-one also catches `/login`, where nothing has booted and there is no store to
-promise anything about. Getting that wrong reassures someone whose edit is gone.
+one also catches `/admin` and `not-found`, where nothing has booted and there is
+no store to promise anything about. Getting that wrong reassures someone whose edit is gone.
 
 `error.digest` is always `undefined` at the five, because `app/providers.tsx`
 loads the tree with `ssr: false` and those views therefore never render on a
@@ -163,10 +171,18 @@ else crosses.
 ### Signing in
 
 There is **no password**. The tenant has a **passkey-only** connection, and a
-session that did not come from a passkey is refused even if Auth0 accepted it:
-`server/auth/passkey.ts` checks the ID token's `amr` claim for `swk` (a
-platform passkey — Touch ID, Windows Hello, iCloud Keychain, a password
-manager) or `hwk` (a security key), and refuses anything carrying `pwd`.
+session that did not come from a passkey is refused even if Auth0 accepted it.
+
+`server/auth/passkey.ts` judges that from a **namespaced claim an Auth0
+post-login Action writes** — `https://cockpit.unified-foundry/authn_methods`,
+source in `infra/auth0-post-login-action.js` — falling back to a standard `amr`
+for an IdP that sends one. **Auth0 does not**, which was measured in production
+twice on 2026-09-10; if the claim is missing, the Action is not installed, and
+the refusal log line says so. It accepts any of `passkey`, `webauthn`,
+`webauthn-roaming`, `webauthn-platform`, `phr` (the one Auth0 documents), `swk`
+(a platform passkey — Touch ID, Windows Hello, iCloud Keychain, a password
+manager) or `hwk` (a security key), and refuses anything carrying `pwd` or
+`password`.
 
 Two layers, because they fail differently. The tenant having no password
 connection is what stops an account being password-guessable at all; that is a
@@ -488,21 +504,31 @@ first write and refuses to run against anything but the seed. `e2e/routes.ts`
 holds every URL the suite uses, view paths and `/api/state` alike; the Next.js
 migration edited that one function and not a single spec.
 
-It also configures the **real gate** for that server, from a password and hash
-committed in `e2e/auth.ts`, and signs in once through the real form
-(`e2e/auth.setup.ts`) before reusing the cookie. There is no test-mode bypass and
-there must not be one: the gate is the thing under test, and a bypass is exactly
-the kind of code that survives into a deployment. A separate
-`chromium-unauthenticated` project runs `e2e/gate.spec.ts` with an explicitly
-empty cookie jar, which is what stops the other eighteen specs from passing
-identically with the gate switched off.
+It also configures the **real gate** for that server, from the invented tenant
+coordinates committed in `e2e/auth.ts` — `tenant.e2e.invalid`, an RFC 2606
+reserved name, so the suite cannot reach a real Auth0 by accident.
+
+There is no form to sign in through: there is no password any more. So
+`e2e/auth.setup.ts` **mints** its four session cookies with
+`generateSessionCookie` from `@auth0/nextjs-auth0/testing`, using the same
+`AUTH0_SECRET` the disposable dev server was given. That is a caller holding a
+valid credential, not a bypass — the gate still decrypts the JWE and still
+refuses a non-passkey `amr`, which `server/auth/gate.test.ts` proves by minting
+`amr: ['pwd']` from the same helper and watching it be turned away. There is no
+test-mode bypass and there must not be one: the gate is the thing under test,
+and a bypass is exactly the kind of code that survives into a deployment.
+
+A separate `chromium-unauthenticated` project runs `e2e/gate.spec.ts` with an
+explicitly empty cookie jar, which is what stops the other twenty-seven specs
+from passing identically with the gate switched off.
 
 ### The same suite against a deployed preview
 
 Everything above runs against `next dev` and an in-memory database. `npm run
 test:e2e:preview` points a **read-only subset** at a deployed Vercel preview —
 a production build, on Vercel's runtime, talking to Neon, behind the production
-CSP. It needs three environment variables and refuses to start without them:
+CSP. It needs two environment variables and refuses to start without them
+(there used to be a third — see below):
 
 | Variable                          | What it is                                                        |
 | --------------------------------- | ----------------------------------------------------------------- |
@@ -513,7 +539,7 @@ Without the bypass secret every request — including `/api/state` and the stati
 chunks — gets a 302 to `vercel.com/sso-api`, so the run would test that Vercel
 redirects rather than that the app works.
 
-**There is no third variable, and the signed-in half of this run is gone with
+**The third variable is gone, and the signed-in half of this run went with
 it.** It used to be `COCKPIT_PREVIEW_PASSWORD`, the plaintext behind the shared
 hash. There is no password now, and none of the three ways to replace it is
 acceptable: minting a cookie needs the deployment's `AUTH0_SECRET`, which
@@ -545,7 +571,8 @@ deploy by hand, then run it against that deployment.
 
 All 35 sheets are `@import`ed by **`app/globals.css`**, in one explicit order,
 and nothing else imports CSS. Before Phase 2 the order was implicit — four base
-sheets from `src/main.tsx` and twenty-nine co-located `import './X.css'` lines —
+sheets from the pre-migration `src/main.tsx` (deleted with Vite) and twenty-nine
+co-located `import './X.css'` lines —
 so the cascade was a side effect of the module graph. Next chunks CSS per route
 and warns that import order can differ between dev and a build, which makes an
 implicit cascade a cascade that holds in one of them. Move a line in that file
@@ -618,7 +645,8 @@ and the normalised run for **order**.
 - **`src/domain/`** — types, period/role constants, and the enums generated from
   the database schema. The floor of the dependency graph.
 - **`src/engine/`** — the pure calculation core: `time`, `capacity`, `demand`,
-  `gap`, `cost`. No React, raw floats, rounding is the view's problem.
+  `gap`, `cost`, `rollup`. No React, raw floats, rounding is the view's problem.
+  `cost.ts`'s header is the money model's specification (AGENTS.md says so).
 - **`src/derive/`** — derivations shared by more than one view
   (`contractOfficial`, `estimateSplit`, `project`). Display-only; never feeds the
   engine.
@@ -632,3 +660,29 @@ and the normalised run for **order**.
 
 ESLint enforces the layering: a view may not import from another view, and
 neither `engine/` nor `domain/` may depend upward.
+
+### Two rules that are data, not code
+
+**Every quarter owns its roster.** `AppState.resourceQuarters` holds one row per
+person per quarter, so `data.resources` is everyone the engagement has ever had
+and the Capacity view is about who is on the team _this_ quarter. Reading the
+global list on that page is what once made Headcount identical in every quarter
+and made a person added while viewing Q4 appear in Q3 as well;
+`src/views/Capacity/index.tsx`'s header names the one deliberate exception.
+`CopyRosterControl` carries a team forward rather than re-adding people, because
+`addResource` always mints a new id and would fork someone into two.
+
+**Areas are data, not code.** `Area` is an open string
+(`src/domain/types.ts`), and `AREAS` in `src/domain/period.ts` is a display
+**order**, not an allowlist. `src/views/Capacity/areaSections.ts` is the single
+rule: the roster decides which sections exist — the names `AREAS` knows in its
+order, then anything else alphabetically — and the Add form
+(`areaOptions`) offers every area the engagement actually uses before any
+`AREAS` name nobody is on yet.
+
+Both halves of that were bugs, one after the other, and they are the reason the
+rule is written down. As a _filter_, `AREAS.filter(...)` matched nothing the
+moment the constant was renamed, and the page rendered zero grids under a
+Headcount tile still reading 15 — every weekly cell in the database and not one
+of them reachable. Fixing only the read side then left a dropdown offering two
+areas nobody was on, so the team on screen could not be added to.

@@ -9,11 +9,14 @@
 //
 // The snapshot is now read on the server, in the request, and handed to the
 // client as props -- but NOT HERE ANY MORE. That read moved down one level, to
-// app/(cockpit)/layout.tsx, when Phase 3 added a login page. This layout wraps
-// EVERY route including `/login`, and a login form that cannot render until the
-// database answers is a login form that is unreachable on precisely the
-// deployment where you need it. The route group is that boundary; its layout
-// carries the argument in full.
+// app/(cockpit)/layout.tsx, when Phase 3 added a login page, and the reason
+// outlived the page: `/login` is gone (Phase 6 moved sign-in to Auth0 Universal
+// Login on another origin), but this layout still wraps EVERY route, including
+// the ones that must render when the database does not answer -- `/denied`,
+// `/no-access` and `/admin`. A refusal page that cannot render until the
+// database answers is unreachable on precisely the deployment where you need to
+// read it. The route group is that boundary; its layout carries the argument in
+// full.
 //
 // WHAT IS LEFT HERE is the three things every route shares: the document, the
 // one stylesheet, and the pre-paint theme script.

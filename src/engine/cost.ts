@@ -1,17 +1,43 @@
 // The cost model: WHOLE-PROJECT, ORDERED tiered pricing, computed PER CALENDAR
-// QUARTER. There is NO rate averaging — every project is billed entirely at one
-// rate per quarter.
+// QUARTER. No project's AUTO man-days are ever SPLIT ACROSS TIERS — a project is
+// baseline or flex as a whole, for the whole quarter.
+//
+// That is narrower than "one rate per project per quarter", which is what this
+// header used to claim and which the code below contradicts twice: flex is
+// per-skill (premium vs simple), so one flex project with both kinds of row
+// bills two rates in the same quarter; and a row carrying a `rateOverride`
+// bills flat at its own rate, so a project can carry as many rates as it has
+// override rows. What the tiers guarantee is that AUTO effort is not split, not
+// that a project has one rate.
 //
 // Per quarter, projects are walked in PROJECT-LIST ORDER (project.order) and
-// their AUTO man-days accumulate against a baseline budget (baselineThresholdMD,
-// e.g. 420 MD/quarter):
+// their AUTO man-days accumulate against a baseline budget
+// (rateConfig.baselineThresholdMD — data, not a constant, and editable in Data
+// & Settings, so no figure is quoted here):
 //   - while the running total INCLUDING a project stays within the budget, that
-//     whole project bills at the €baselineRate (833).
+//     whole project bills at rateConfig.baselineRate.
 //   - the first project that would push the running total OVER the budget — and
 //     EVERY project after it that quarter — bills entirely at FLEX
 //     (flexSimpleRate / flexPremiumRate by skill). HARD CUTOFF: once the budget
 //     is crossed, no later project returns to baseline, even a small one.
-// So a project is baseline-or-flex as a whole; its man-days are never split.
+//
+// FLEX IS TWO PAIRS OF RATES, chosen by the project's `createdAt` against
+// RATE_CUTOFF_ISO (src/domain/rates.ts): before it, the legacy
+// flexSimpleRate/flexPremiumRate; on or after it, the FX-corrected
+// newFlexSimpleRate/newFlexPremiumRate. A missing or empty `createdAt` sorts
+// BEFORE the cutoff, so an old project with no timestamp keeps legacy rates.
+// `resolveCellRate` is where that choice is made.
+//
+// STATUS, MEASURED — most of the above is DORMANT on the live dataset, and a
+// reader of this header would not guess it. From data/oracle-baseline.txt:
+// 55 of 70 estimate rows carry a `rateOverride` and so bill flat, bypassing the
+// tiers entirely; `flexValue` is €0.00 in every quarter; the baseline budget has
+// never been crossed (peak 144 auto MD against it); no project has ever been
+// flex-tier, so the premium/simple flex split is unexercised; and 1 project of
+// 23 is past the rate cutoff. Roughly 6.7% of portfolio cost reaches the tiering
+// code below. The tiers are correct and well-tested (cost.test.ts,
+// oracle.test.ts) — but a change here can be green in the oracle and still be
+// untested against anything a client has seen.
 //
 // Only AUTO cells (row.rateOverride === null) participate in the ordering and the
 // baseline/flex tiers. A per-row rate OVERRIDE bills FLAT (md * rateOverride),
@@ -26,8 +52,16 @@
 // A descoped project's clientEstimate is a NEGATIVE adjustment. By default it
 // reduces NET pipeline (removed opportunity). If the project sets `creditWo` to
 // an existing WO, that estimate is instead a CREDIT against the WO: it lowers
-// the WO's effective/contracted value (attributed to the WO's billing quarter)
-// and drops out of pipeline. Total portfolio is unchanged either way.
+// the WO's effective/contracted value and drops out of pipeline. Total portfolio
+// is unchanged either way.
+//
+// The credit is attributed ACROSS the WO's billing quarters by value share, not
+// to a single "the WO's billing quarter" — and when the WO is not billing
+// anywhere yet (billingTotal === 0) it falls back to `projectSpread`: the
+// descoped project's own MD share, then its WO quarters, then its earliest
+// estimate quarter, then the first quarter of the horizon. So a credit against a
+// not-yet-billing WO lands somewhere this header cannot predict in one line;
+// `applyDescopedEstimates` and `projectSpread` are the specification for it.
 
 import type {
   AppState,
