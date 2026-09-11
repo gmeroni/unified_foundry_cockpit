@@ -31,6 +31,7 @@ import {
   compareRows,
   compareSnapshots,
   describeBaselineDrift,
+  describeNotCompared,
   loadDb,
   parseArgs,
   readAllRows,
@@ -128,9 +129,10 @@ console.log(`revision ${snapshot.revision}   schema v${snapshot.data.schemaVersi
 console.log('');
 console.log('ROWS TO PUSH');
 for (const line of lines) console.log(line);
-console.log(
-  `  ${String(total).padStart(6)} = TOTAL (schema_migrations is bookkeeping, not pushed)`,
-);
+console.log(`  ${String(total).padStart(6)} = TOTAL`);
+console.log('');
+console.log('NOT PUSHED');
+for (const line of describeNotCompared()) console.log(line);
 console.log('');
 
 // Is this the store the baseline was taken from? The verification below compares

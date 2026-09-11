@@ -33,12 +33,52 @@ export async function loadDb() {
 }
 
 /**
- * `schema_migrations` is deliberately not compared. It is bookkeeping the
- * migration runner writes, so the `applied_at` timestamps differ between any two
- * databases by definition -- comparing it would report a difference on every run
- * and teach the reader to ignore the output.
+ * TABLES THE COMPARISON SKIPS, each with the reason, because the source does not
+ * own their contents.
+ *
+ * THE TEST THIS LIST HAS TO PASS is "would a difference here mean the copy is
+ * wrong?". For every other table the answer is yes: data/cockpit.db holds the
+ * rows, `writeSnapshot` writes them, and a cell that moved is a cell that moved.
+ * For these the answer is no, and comparing them would report a difference
+ * on every run -- which teaches the reader to ignore the output, and an ignored
+ * check on THIS path is a wrong push of the real client dataset.
+ *
+ * OWNERSHIP, NOT CONVENIENCE, is the criterion, and `funding_source` is the case
+ * that proves it: it is reference data owned by migration 0001, exactly like
+ * `app_user`, and it IS compared -- because both stores hold the same rows and a
+ * difference between them would be real. "Owned by the migrations" is not the
+ * reason. "The source has no such table, or a different one by definition" is.
+ *
+ * ADDING A NAME HERE IS NARROWING THE FIDELITY CHECK. `readLayout` below reads
+ * the catalogue precisely so a schema change cannot do that silently, and this
+ * set is the one hole in it -- so scripts/live-store.test.mjs holds the hole
+ * open no wider than this: every name must exist in the catalogue, must carry a
+ * reason, and must NOT be in db/snapshot.ts's `CLEAR_ORDER`. A table the push
+ * WRITES can never be silenced here, whatever it fails with.
  */
-const NOT_COMPARED = new Set(['schema_migrations']);
+export const NOT_COMPARED = {
+  schema_migrations: 'bookkeeping the migration runner writes; its timestamps differ by definition',
+  // Added when Phase 6's migration 0003 put it in Postgres and `npm run push:live`
+  // stopped working: `readAllRows` demanded `SELECT * FROM app_user` of the
+  // SQLite source, which has never had the table, and the push died at the READ.
+  //
+  // NOT FIXED AT THE OTHER END, and the difference from `resource_quarter` --
+  // which db/sqliteSource.ts DOES synthesise rather than exclude -- is the whole
+  // argument. `resource_quarter` is snapshot content: it is in `CLEAR_ORDER`, the
+  // push writes it, and the copy is wrong if it differs, so the source has to
+  // grow it. `app_user` is not written by the push at all; the `CLEAR_ORDER`
+  // header in db/snapshot.ts has why, and it is that this app autosaves, so a
+  // role table in the write path empties every permission every few seconds.
+  //
+  // Synthesising an empty one would therefore make the source claim 0 rows for a
+  // table the push never touches -- and the post-write verification in
+  // scripts/push-live-data.mjs would compare that 0 against the live users in the
+  // TARGET and report PUSHED, BUT THE VERIFICATION FAILED on every real push,
+  // after committing. A `pglite:` dry run would not catch it: migration 0003
+  // inserts no rows, so both sides are empty there and only the one target that
+  // matters would break.
+  app_user: 'owned by migration 0003; not in the source and not written by the push',
+};
 
 /**
  * A deterministic ORDER BY for a whole-table read.
@@ -70,7 +110,7 @@ export async function readLayout(pgDb) {
   );
   const tables = new Map();
   for (const r of rows) {
-    if (NOT_COMPARED.has(r.table_name)) continue;
+    if (Object.hasOwn(NOT_COMPARED, r.table_name)) continue;
     if (!tables.has(r.table_name)) tables.set(r.table_name, { columns: [], floats: new Set() });
     const table = tables.get(r.table_name);
     table.columns.push(r.column_name);
@@ -269,6 +309,29 @@ export function summarise(rows) {
     lines.push(`  ${String(n).padStart(6)} ${table}`);
   }
   return { lines, total };
+}
+
+/**
+ * The footer both scripts print under their row counts: one line per skipped
+ * table, with its reason.
+ *
+ * RENDERED FROM THE LIST rather than written out at each call site, because it
+ * was written out -- "(schema_migrations is bookkeeping, not pushed)" -- and
+ * then `app_user` joined the list and both scripts went on naming one exclusion
+ * while skipping two. A reader counting the printed tables against the schema
+ * would have come up one short and had no way to tell which.
+ *
+ * `counts` supplies a row count for any excluded table the caller actually read
+ * (`check:fidelity` reads `schema_migrations`); the rest print without one,
+ * which is the honest rendering of a table the source does not have.
+ */
+export function describeNotCompared(counts = new Map()) {
+  return Object.keys(NOT_COMPARED)
+    .sort()
+    .map((table) => {
+      const n = counts.has(table) ? String(counts.get(table)).padStart(6) : ' '.repeat(6);
+      return `  ${n} ${table} — ${NOT_COMPARED[table]}`;
+    });
 }
 
 /** A connection string with the credentials removed, for printing. */

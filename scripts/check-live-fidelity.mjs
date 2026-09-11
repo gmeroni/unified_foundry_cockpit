@@ -26,6 +26,7 @@ import {
   compareRows,
   compareSnapshots,
   describeBaselineDrift,
+  describeNotCompared,
   loadDb,
   parseArgs,
   readAllRows,
@@ -67,10 +68,16 @@ try {
   note('ROWS PER TABLE (compared)');
   for (const line of lines) note(line);
   note(`  ${String(total).padStart(6)} = subtotal`);
-  note(
-    `  ${String(migrationRows.length).padStart(6)} schema_migrations (bookkeeping, not compared)`,
-  );
-  note(`  ${String(total + migrationRows.length).padStart(6)} = TOTAL rows`);
+  note('');
+  note('NOT COMPARED');
+  // `schema_migrations` is the one excluded table this script actually reads, so
+  // it is the one that prints with a count -- and the count still lands in the
+  // TOTAL below, because those rows ARE in the source.
+  for (const line of describeNotCompared(new Map([['schema_migrations', migrationRows.length]]))) {
+    note(line);
+  }
+  note('');
+  note(`  ${String(total + migrationRows.length).padStart(6)} = TOTAL rows in the source`);
 
   // ---------------------------------------------------------------------
   // 2. against the Phase-0 baseline, so a MOVED source is caught too
