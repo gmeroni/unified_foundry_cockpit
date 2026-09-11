@@ -69,14 +69,24 @@ export function QuarterPicker({
 
   // Opening starts on the SELECTED quarter, not the first one — the list can
   // span years either side of it, and arrowing should begin from where you are.
-  useEffect(() => {
-    if (!open) return;
+  //
+  // SET IN THE EVENT, NOT IN AN EFFECT. Opening is something the user did, so
+  // the highlight is part of handling that event; an effect that watches `open`
+  // and calls setActiveIndex is a second render pass for a value already known
+  // at click time, and `react-hooks/set-state-in-effect` rejects it.
+  const openMenu = () => {
     const at = flat.indexOf(value);
     setActiveIndex(at >= 0 ? at : 0);
-    // Focus the popover so the arrow keys have somewhere to land. Without this
-    // the keys reach the document and scroll the page instead.
+    setOpen(true);
+  };
+
+  // The effect that remains touches only the DOM — focus is an external system,
+  // which is what effects are for. Without it the arrow keys reach the document
+  // and scroll the page behind the popover.
+  useEffect(() => {
+    if (!open) return;
     menuRef.current?.focus();
-  }, [open, flat, value]);
+  }, [open]);
 
   // Keep the highlight visible: the popover scrolls, and a highlight that is
   // only an ARIA attribute does not bring itself into view the way focus does.
@@ -167,14 +177,14 @@ export function QuarterPicker({
         aria-expanded={open}
         aria-controls={open ? `${baseId}-menu` : undefined}
         aria-label={`${ariaLabel}: ${value}`}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={(e) => {
           // Open on the keys the listbox pattern opens on, landing on the
           // selected quarter. Without this the only way in is Enter/Space,
           // which is a click, and ArrowDown just scrolls the page.
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
-            setOpen(true);
+            openMenu();
           }
         }}
       >
