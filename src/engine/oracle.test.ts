@@ -71,13 +71,20 @@ describe('oracle — seed horizon', () => {
 
 describe('oracle — computeCost: portfolio totals', () => {
   it('pins contracted / pipeline / baseline / flex to the cent', () => {
-    // 375.1 baseline MD × €833 + 636.8 flex MD × €520 (all seed projects are
-    // pre-cutoff, so flex is the LEGACY 520/1120 pair).
-    expect(money(cost.baselineValue)).toBe(312458.3);
-    expect(money(cost.flexValue)).toBe(331136);
-    expect(money(cost.contractedValue)).toBe(544794.3);
-    expect(money(cost.totalContractValue)).toBe(544794.3);
-    expect(money(cost.pipelineValue)).toBe(98800);
+    // 375.1 baseline MD × €800 + 636.8 flex MD × €500 (all seed projects are
+    // pre-cutoff, so flex is the LEGACY pair — and every flex row here is
+    // non-premium, so flexPremiumRate is never reached by the seed at all).
+    //
+    // These moved on 2026-09-11 when db/seed.sql's rate card was scrubbed of the
+    // real day rates. Re-derived as MD × rate rather than copied off the new
+    // output: the man-days, the tier assignments and baselineFraction are all
+    // bit-identical to what they were, so a figure here that is NOT its MD times
+    // one of the two rates means the cost engine moved, not the rate card.
+    expect(money(cost.baselineValue)).toBe(300080);
+    expect(money(cost.flexValue)).toBe(318400);
+    expect(money(cost.contractedValue)).toBe(523480);
+    expect(money(cost.totalContractValue)).toBe(523480);
+    expect(money(cost.pipelineValue)).toBe(95000);
   });
 
   it('contracted + pipeline exactly reconciles baseline + flex (no effort lost)', () => {
@@ -106,10 +113,10 @@ describe('oracle — computeCost: quarters[]', () => {
         pooledMD: 1011.9,
         baselineMD: 375.1,
         baselineFraction: 0.37068880324142706,
-        baselineValue: 312458.3,
-        flexValue: 331136,
-        contractedValue: 544794.3,
-        pipelineValue: 98800,
+        baselineValue: 300080,
+        flexValue: 318400,
+        contractedValue: 523480,
+        pipelineValue: 95000,
       },
     ]);
   });
@@ -126,25 +133,28 @@ describe('oracle — computeCost: SOWs', () => {
         effective: money(s.effective),
       })),
     ).toEqual([
-      // SOW-A1 = Gateway only (flex, 314.7 MD).
-      { code: 'SOW-A1', computed: 163644, override: null, credit: 0, effective: 163644 },
-      // SOW-B2 = the four baseline projects + Ember Gateway (flex).
-      { code: 'SOW-B2', computed: 381150.3, override: null, credit: 0, effective: 381150.3 },
+      // SOW-A1 = Harbour Onboarding only (flex, 314.7 MD × 500). The name in
+      // this comment was the pre-scrub one and had been wrong since 948b382;
+      // project.woByQuarter is the source of truth for it.
+      { code: 'SOW-A1', computed: 157350, override: null, credit: 0, effective: 157350 },
+      // SOW-B2 = the four baseline projects (375.1 × 800) + Ember Gateway
+      // (132.1 × 500), which is the project the hard cutoff pushed to flex.
+      { code: 'SOW-B2', computed: 366130, override: null, credit: 0, effective: 366130 },
     ]);
   });
 
   it('pins sowComputed and sowByQuarter', () => {
-    expect(moneyRecord(cost.sowComputed)).toEqual({ 'SOW-A1': 163644, 'SOW-B2': 381150.3 });
+    expect(moneyRecord(cost.sowComputed)).toEqual({ 'SOW-A1': 157350, 'SOW-B2': 366130 });
     expect(
       Object.fromEntries([...cost.sowByQuarter].map(([code, m]) => [code, moneyRecord(m)])),
     ).toEqual({
-      'SOW-A1': { 'Q3.26': 163644 },
-      'SOW-B2': { 'Q3.26': 381150.3 },
+      'SOW-A1': { 'Q3.26': 157350 },
+      'SOW-B2': { 'Q3.26': 366130 },
     });
   });
 
   it('pins pipelineByQuarter (GROSS) and the descoped adjustment (zero in the seed)', () => {
-    expect(moneyRecord(cost.pipelineByQuarter)).toEqual({ 'Q3.26': 98800 });
+    expect(moneyRecord(cost.pipelineByQuarter)).toEqual({ 'Q3.26': 95000 });
     // No seed project is descoped, so there is no negative pipeline adjustment.
     expect(moneyRecord(cost.descopedEstimateByQuarter)).toEqual({ 'Q3.26': 0 });
     expect(cost.descopedEstimateTotal).toBe(0);
@@ -167,14 +177,15 @@ describe('oracle — computeCost: per project', () => {
 
   it('pins projectCost for every project', () => {
     expect(byProject(cost.projectCost, money)).toEqual({
-      'Atlas Consolidation': 154438.2,
-      'Beacon Rollout': 48147.4,
-      'Cinder Migration': 19159,
-      'Delta Reporting': 90713.7,
-      'Ember Gateway': 68692,
-      'Fathom Analytics': 56628,
-      'Girder Refresh': 42172,
-      'Harbour Onboarding': 163644,
+      // baseline, MD × 800            flex, MD × 500
+      'Atlas Consolidation': 148320, // 185.4
+      'Beacon Rollout': 46240, //       57.8
+      'Cinder Migration': 18400, //     23
+      'Delta Reporting': 87120, //      108.9
+      'Ember Gateway': 66050, //        132.1
+      'Fathom Analytics': 54450, //     108.9
+      'Girder Refresh': 40550, //       81.1
+      'Harbour Onboarding': 157350, //  314.7
     });
   });
 
@@ -193,14 +204,14 @@ describe('oracle — computeCost: per project', () => {
 
   it('pins projectCostByQuarter for every project', () => {
     expect(byProject(cost.projectCostByQuarter, moneyRecord)).toEqual({
-      'Atlas Consolidation': { 'Q3.26': 154438.2 },
-      'Beacon Rollout': { 'Q3.26': 48147.4 },
-      'Cinder Migration': { 'Q3.26': 19159 },
-      'Delta Reporting': { 'Q3.26': 90713.7 },
-      'Ember Gateway': { 'Q3.26': 68692 },
-      'Fathom Analytics': { 'Q3.26': 56628 },
-      'Girder Refresh': { 'Q3.26': 42172 },
-      'Harbour Onboarding': { 'Q3.26': 163644 },
+      'Atlas Consolidation': { 'Q3.26': 148320 },
+      'Beacon Rollout': { 'Q3.26': 46240 },
+      'Cinder Migration': { 'Q3.26': 18400 },
+      'Delta Reporting': { 'Q3.26': 87120 },
+      'Ember Gateway': { 'Q3.26': 66050 },
+      'Fathom Analytics': { 'Q3.26': 54450 },
+      'Girder Refresh': { 'Q3.26': 40550 },
+      'Harbour Onboarding': { 'Q3.26': 157350 },
     });
   });
 

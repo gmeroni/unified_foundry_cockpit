@@ -161,10 +161,14 @@ const BASELINE: Readonly<Record<string, number>> = {
   'project names': 0,
   'skill labels': 0,
   'SOW codes': 0,
-  // STILL REAL, and deliberately so: these four move every euro figure in the
-  // seed and the oracle's pinned assertions with them, so they are their own
-  // change. This is the last row that keeps `npm run check:seed` non-zero.
-  'rate-card values': 4,
+  // Scrubbed 2026-09-11: the card is 400/800/500/1100/380/900, every value a
+  // round hundred so it reads as illustrative. Lowered from 4 for the same
+  // reason as the row above -- and note it was 4 of SIX real values, not four:
+  // the newFlex pair was 395/840 against a live 394/841, which this check calls
+  // clean because it tests equality, and which is a rounding rather than a
+  // scrub. All six were replaced. This was the last row keeping
+  // `npm run check:seed` non-zero; it now exits 0.
+  'rate-card values': 0,
 };
 
 /**
@@ -228,10 +232,18 @@ describe.skipIf(live === null)('the committed demo seed is served to the interne
     });
   }
 
-  it('shares no rate-card value with the live dataset', () => {
-    // The expensive half. Every one of these feeds `src/engine/cost.ts`, so
-    // changing them moves the oracle -- which is exactly why it is a separate
-    // change and why this assertion is last.
+  it(`shares no more rate-card values with the live dataset than it did`, () => {
+    // Titled like its four siblings above, which say "no MORE ... than it did".
+    // It used to read 'shares no rate-card value', which claimed zero while
+    // asserting `<= 4` -- the one title in this file that had drifted out of
+    // the convention the rest of it keeps.
+    //
+    // Every one of these feeds `src/engine/cost.ts`. Changing them moves the
+    // seed's pinned euro assertions (src/state/seed.test.ts,
+    // src/engine/oracle.test.ts) -- but NOT data/oracle-baseline.txt, which
+    // scripts/oracle-live.mjs builds from data/cockpit-state.json, the live
+    // store. The claim in this file's failure message that it moves the
+    // 587-line oracle baseline was wrong, and is corrected below.
     const seedRates = seed().rateConfig as unknown as Record<string, unknown>;
     const liveRates = dataset().rateConfig as unknown as Record<string, unknown>;
     const identical = Object.keys(seedRates).filter((k) => {
@@ -242,8 +254,10 @@ describe.skipIf(live === null)('the committed demo seed is served to the interne
       identical.length,
       `${identical.length} rate-card values in the committed seed are the REAL day rates, ` +
         `and the pinned baseline is ${BASELINE['rate-card values']}. Changing these moves ` +
-        'every euro figure in the suite and the 587-line oracle baseline, so do it ' +
-        'deliberately and diff the oracle.',
+        'every euro figure the suite pins against the seed, so re-derive each one as ' +
+        'MD x rate rather than copying the new output -- the man-days and the tier ' +
+        'assignments must not move at all. data/oracle-baseline.txt is NOT affected: ' +
+        'it is built from the live store, not from the seed.',
     ).toBeLessThanOrEqual(BASELINE['rate-card values']);
   });
 

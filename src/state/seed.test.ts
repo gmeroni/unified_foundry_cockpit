@@ -114,10 +114,17 @@ describe('seedState — cost (whole-project, ordered, per-quarter)', () => {
   };
 
   // Total non-descoped auto MD (Jul 23 / Aug 21 / Sep 22 business days) = 1011.9.
-  // The baseline budget (420 MD/quarter) is filled in project order: the first
+  // The baseline budget (400 MD/quarter) is filled in project order: the first
   // four projects (185.4 + 57.8 + 23 + 108.9 = 375.1 MD) fit and bill entirely
-  // at €833; the fifth would push to 507.2 > 420, so it and every project after
+  // at €800; the fifth would push to 507.2 > 400, so it and every project after
   // it bill entirely at flex — no project's man-days are split.
+  //
+  // Every euro below is MD × a rate from `seed.rateConfig`, and the MD are what
+  // the business-day calendar gives. The rate card was scrubbed on 2026-09-11
+  // (db/seed.sql says why) and each figure here moved by exactly its tier's
+  // ratio — 800/833 for baseline, 500/520 for flex — with no MD, tier or
+  // business-day count touched. Any future edit that moves one of these without
+  // moving a rate is a real change in the cost engine, not a re-scrub.
   it('single Q3.26 quarter; pooled auto MD ~1011.9, baseline MD ~375.1', () => {
     expect(cost.quarters).toHaveLength(1);
     expect(cost.quarters[0].quarterKey).toBe('Q3.26');
@@ -130,24 +137,28 @@ describe('seedState — cost (whole-project, ordered, per-quarter)', () => {
     expect(tier('Beacon Rollout')).toBe('baseline');
     expect(tier('Cinder Migration')).toBe('baseline');
     expect(tier('Delta Reporting')).toBe('baseline');
-    expect(tier('Ember Gateway')).toBe('flex'); // 375.1 + 132.1 = 507.2 > 420
+    expect(tier('Ember Gateway')).toBe('flex'); // 375.1 + 132.1 = 507.2 > 400
     expect(tier('Fathom Analytics')).toBe('flex');
     expect(tier('Girder Refresh')).toBe('flex');
     expect(tier('Harbour Onboarding')).toBe('flex');
   });
 
-  it('baseline value = 375.1 × 833, flex value = 636.8 × 520', () => {
-    expect(cost.baselineValue).toBeCloseTo(312458.3, 1);
-    expect(cost.flexValue).toBeCloseTo(331136, 1);
+  it('baseline value = 375.1 × 800, flex value = 636.8 × 500', () => {
+    expect(cost.baselineValue).toBeCloseTo(300080, 1);
+    expect(cost.flexValue).toBeCloseTo(318400, 1);
   });
 
   it('effective SOW + contracted vs pipeline values', () => {
-    // SOW-B2 = Platform + Warehouse + Upload + Aurora R5 (baseline) + EOS Value (flex).
-    expect(Math.abs(sow('SOW-B2') - 381150.3)).toBeLessThanOrEqual(2);
-    // SOW-A1 = Gateway (flex, 314.7 × 520).
-    expect(Math.abs(sow('SOW-A1') - 163644)).toBeLessThanOrEqual(2);
-    expect(Math.abs(cost.contractedValue - 544794.3)).toBeLessThanOrEqual(3);
-    expect(Math.abs(cost.totalContractValue - 544794.3)).toBeLessThanOrEqual(3);
+    // Read off `project.woByQuarter`, not off memory: SOW-B2 carries all four
+    // baseline projects (Atlas + Beacon + Cinder + Delta, 375.1 MD × 800) plus
+    // Ember Gateway, which is the project the cutoff pushed to flex
+    // (132.1 × 500). The names this comment used to carry were the pre-scrub
+    // ones and had been wrong since 948b382.
+    expect(Math.abs(sow('SOW-B2') - 366130)).toBeLessThanOrEqual(2); // 300080 + 66050
+    // SOW-A1 = Harbour Onboarding alone (flex, 314.7 × 500).
+    expect(Math.abs(sow('SOW-A1') - 157350)).toBeLessThanOrEqual(2);
+    expect(Math.abs(cost.contractedValue - 523480)).toBeLessThanOrEqual(3);
+    expect(Math.abs(cost.totalContractValue - 523480)).toBeLessThanOrEqual(3);
     // contracted + pipeline = baseline + flex (all auto effort is accounted for)
     expect(cost.contractedValue + cost.pipelineValue).toBeCloseTo(
       cost.baselineValue + cost.flexValue,
@@ -155,9 +166,10 @@ describe('seedState — cost (whole-project, ordered, per-quarter)', () => {
     );
   });
 
-  it('the 2 pipeline projects (both flex) produce pipelineValue ~98800', () => {
-    // Aurora Clinical (108.9) + CEE (81.1) = 190 MD × 520.
-    expect(Math.abs(cost.pipelineValue - 98800)).toBeLessThanOrEqual(3);
+  it('the 2 pipeline projects (both flex) produce pipelineValue ~95000', () => {
+    // Fathom Analytics (108.9) + Girder Refresh (81.1) = 190 MD × 500 — the two
+    // projects whose `woByQuarter` is empty, so they are pipeline not contract.
+    expect(Math.abs(cost.pipelineValue - 95000)).toBeLessThanOrEqual(3);
     expect(cost.quarters[0].pipelineValue).toBeGreaterThan(0);
   });
 

@@ -1638,12 +1638,12 @@
   ],
   "rateConfig": {
     "currency": "EUR",
-    "baselineThresholdMD": 420,
-    "baselineRate": 833,
-    "flexSimpleRate": 520,
-    "flexPremiumRate": 1120,
-    "newFlexSimpleRate": 395,
-    "newFlexPremiumRate": 840
+    "baselineThresholdMD": 400,
+    "baselineRate": 800,
+    "flexSimpleRate": 500,
+    "flexPremiumRate": 1100,
+    "newFlexSimpleRate": 380,
+    "newFlexPremiumRate": 900
   },
   "businessDayOverrides": [
     {

@@ -13,51 +13,53 @@ Each item is self-contained: problem, acceptance test, affected files. Work one 
 - **Undo / redo** — history stack over store mutations. _Files:_ `src/state/history.ts`.
 - **Charts** — capacity trend and burn-vs-commitment over quarters. _Files:_ a small chart component (no heavy dep); Quarter Financials + Cross-Reference.
 
-## BLOCKER on the public deploy (found by the Phase 6 security review)
+## CLOSED — the demo seed no longer carries real data (2026-09-11)
 
-- **The committed demo seed carries real client and personnel data, and it is
-  served to anyone at all.** `src/state/store.ts` imports
-  `src/state/seed.generated.json` at module scope, so it is in a client chunk,
-  and `server/auth/gate.ts`'s `PUBLIC_PREFIXES` serves `/_next/static/` with no
-  session, no role and no `X-Robots-Tag`. Measured by
-  `db/seedDisclosure.test.ts`, which ratchets it:
+Kept rather than deleted, because the MECHANISM is still true and is the reason
+any future leak would also be public: `src/state/store.ts` imports
+`src/state/seed.generated.json` at module scope, so the seed is in a client
+chunk, and `server/auth/gate.ts`'s `PUBLIC_PREFIXES` serves `/_next/static/`
+with no session, no role and no `X-Robots-Tag`. Anything real that reaches the
+seed is served to anyone at all.
 
-  |                | overlap with the live dataset       |
-  | -------------- | ----------------------------------- |
-  | resource names | 12 of 12 (12 of the 15 real people) |
-  | project names  | 7 of 8                              |
-  | skill labels   | 9 of 9                              |
-  | SOW codes      | 2 of 2                              |
-  | rate card      | 4 of 7 values identical             |
+- **Names — fixed 2026-09-10** (`948b382`, via `scripts/scrub-seed.mjs`).
+  Resource names, project names, skill labels and SOW codes all went from
+  12/7/9/2 overlap with the live dataset to **0**. Numerically inert, as
+  predicted: no euro figure moved.
+- **Rate card — fixed 2026-09-11.** `db/seed.sql`'s `rate_config` is now
+  `400 / 800 / 500 / 1100 / 380 / 900`, every value a round hundred so it reads
+  as illustrative. It was `420 / 833 / 520 / 1120 / 395 / 840`.
 
-  And it is no longer an inference from the seed file. `npm run check:seed`
-  now greps the BUILT chunks after `npm run build`, and reports **19 real
-  values across 1 of 26 public `.js` files** — measured on the bytes that
-  would be served, not on the JSON they come from.
+  Two corrections to what this item used to claim. **It was six real values, not
+  four:** `check:seed` tests for equality, so the `newFlex` pair at 395/840
+  against a live 394/841 counted as clean — a rounding, not a scrub, and legible
+  as the real rate to anyone who read it. All six were replaced. **And it does
+  NOT move `data/oracle-baseline.txt`:** `scripts/oracle-live.mjs` builds that
+  from `data/cockpit-state.json`, the live store, which the seed does not touch.
+  What moved was the suite's seed-pinned euro assertions —
+  `src/state/seed.test.ts`, `src/engine/oracle.test.ts`,
+  `src/state/migrations.test.ts` — 11 assertions in 3 files.
 
-  The gate's own docblock certified the opposite -- "invented throughout;
-  nothing in it identifies the engagement" -- two lines under an instruction to
-  check rather than assume. It has been corrected to state the finding.
+  Each new figure was re-derived as MD × rate rather than copied from the new
+  output, and the invariant was checked explicitly: every project bills at
+  exactly one new tier rate (800 or 500), the portfolio totals reconcile to the
+  cent, and `pooledMD`, `baselineMD`, `baselineFraction` and every
+  supply/demand/gap pin are bit-identical. A rate change must move money and
+  nothing else.
 
-  _Fix, in two halves of very different cost:_ **names are numerically inert.**
-  Renaming resources, projects, skill profiles and SOW codes in `db/seed.sql`
-  (then `npm run gen:seed`) changes no euro figure at all provided the ids and
-  numbers are untouched; it moves only the handful of accessible names
-  `e2e/money.spec.ts` and `e2e/estimate-edit.spec.ts` pin, which the suite
-  names for you. Do this half first -- it removes twelve real colleagues from a
-  public artefact. **The rate card is not inert:** four of its values are the
-  real day rates, and changing them moves every figure in the suite plus the
-  587-line oracle baseline, so it is its own change with the oracle diffed
-  deliberately.
+  _Accept (met):_ `npm run check:seed` exits 0 — "0 real values in the seed or
+  the built chunks. Safe to serve." `db/seedDisclosure.test.ts`'s ratchet is
+  lowered to 0 on every row.
 
-  _Accept:_ `npm run check:seed` exits 0. That is the zero-tolerance check and
-  it is a PRE-DEPLOY step; `db/seedDisclosure.test.ts` is the ratchet inside
-  `npm test`, green at today's numbers and red if the overlap grows, warning
-  loudly on every run either way.
-
-  _Status:_ not exploitable today -- there is no public deployment of this
-  branch. It becomes exploitable the moment there is one, which is what Phase 6
-  is for.
+- **Residual, not addressed here.** `src/state/migrations.ts`'s `migrateV8toV9`
+  backfills `newFlexSimpleRate = 395` / `newFlexPremiumRate = 840` as literals,
+  and those are real commercial figures in a file that ships in a client chunk.
+  They were deliberately left alone: that function repairs real v8 snapshots, so
+  changing the constants would silently rewrite live rate data — a correctness
+  risk worse than the disclosure. `npm run check:seed`'s chunk grep does not
+  catch them either, because it greps for the live dataset's values and 395/840
+  is not exactly 394/841. Fixing it properly means making the backfill read the
+  target's existing card or a config, not a literal — its own change.
 
 - **An admin can be socially engineered by an unverified email — mitigated, not
   closed.** Registration is open, `email_verified` is neither requested nor

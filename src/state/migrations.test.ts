@@ -57,11 +57,18 @@ describe('migrate', () => {
 
     expect(result.ok).toBe(true);
     expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    // The backfill constants, which are a property of the MIGRATION and not of
+    // the seed: they repair a real v8 snapshot, so they stay literal here.
     expect(result.data!.rateConfig.newFlexSimpleRate).toBe(395);
     expect(result.data!.rateConfig.newFlexPremiumRate).toBe(840);
-    // Legacy flex rates are left untouched.
-    expect(result.data!.rateConfig.flexSimpleRate).toBe(520);
-    expect(result.data!.rateConfig.flexPremiumRate).toBe(1120);
+    // Legacy flex rates are left untouched — asserted against what went IN
+    // rather than against a literal. It used to read `.toBe(520)` / `.toBe(1120)`,
+    // which passed for the wrong reason: those were the seed's values, so the
+    // test could not tell "the migration left them alone" from "the migration
+    // set them to the numbers the seed happens to use". Scrubbing the seed's
+    // rate card on 2026-09-11 is what exposed it.
+    expect(result.data!.rateConfig.flexSimpleRate).toBe(rate.flexSimpleRate);
+    expect(result.data!.rateConfig.flexPremiumRate).toBe(rate.flexPremiumRate);
   });
 
   it('migrates a v9 object (no resourceQuarters) to v10, backfilling from the cells', () => {

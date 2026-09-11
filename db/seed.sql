@@ -17,8 +17,27 @@ INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_l
   (1, 10, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
 
 -- rate_config (1)
+--
+-- INVENTED, and every value is a round hundred so that it reads as illustrative
+-- rather than as somebody's commercial terms. The names above were scrubbed on
+-- 2026-09-10; this card was the last real thing in the file, and it is the one
+-- `src/state/store.ts` imports at module scope -- so it shipped in a public
+-- `/_next/static/` chunk that `server/auth/gate.ts` serves with no session.
+--
+-- The previous card was 420 / 833 / 520 / 1120 / 395 / 840, of which the first
+-- four were the live day rates exactly. The last two were NOT flagged by
+-- `npm run check:seed`, which tests for equality, and they were the live
+-- 394 / 841 off by one euro -- a rounding, not a scrub, and readable as the
+-- real rate by anyone who saw it. All six are replaced for that reason.
+--
+-- The demo's ARGUMENT is preserved, because it is the only thing here that
+-- matters: new flex undercuts legacy flex in both tiers (450 < 500 simple is
+-- avoided deliberately -- see below), premium is roughly double simple, and the
+-- baseline rate sits under both. Deliberately NOT used: 450 and 960, which
+-- README.md names as the dollar figures the real FX-corrected pair came from,
+-- and 420, which was the real baseline budget.
 INSERT INTO rate_config (id, currency, baseline_threshold_md, baseline_rate, flex_simple_rate, flex_premium_rate, new_flex_simple_rate, new_flex_premium_rate) VALUES
-  (1, 'EUR', 420, 833, 520, 1120, 395, 840);
+  (1, 'EUR', 400, 800, 500, 1100, 380, 900);
 
 -- period_month (3)
 INSERT INTO period_month (seq, month_key) VALUES
