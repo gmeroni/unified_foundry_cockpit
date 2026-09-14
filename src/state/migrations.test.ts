@@ -46,10 +46,15 @@ describe('migrate', () => {
     expect(result.errors && result.errors.length).toBeGreaterThan(0);
   });
 
-  it('migrates a v8 object (no newFlex rates) to v9, backfilling 395 / 840', () => {
+  it('migrates a v8 object (no newFlex rates) to v9 by reading the card, not a literal', () => {
     const raw = rawSeed();
     raw.schemaVersion = 8;
     const rate = raw.rateConfig as Record<string, unknown>;
+    // Values that are on NO card anywhere — not the seed's, not the live one's,
+    // not the literals this step used to write. So the assertions below can only
+    // pass by the migration having actually read this snapshot's own pair.
+    rate.flexSimpleRate = 777;
+    rate.flexPremiumRate = 999;
     delete rate.newFlexSimpleRate;
     delete rate.newFlexPremiumRate;
 
@@ -57,10 +62,12 @@ describe('migrate', () => {
 
     expect(result.ok).toBe(true);
     expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-    // The backfill constants, which are a property of the MIGRATION and not of
-    // the seed: they repair a real v8 snapshot, so they stay literal here.
-    expect(result.data!.rateConfig.newFlexSimpleRate).toBe(395);
-    expect(result.data!.rateConfig.newFlexPremiumRate).toBe(840);
+    // The IDENTITY, which is the whole point: v8 had one flex pair and every
+    // flex cell billed it, so carrying it forward prices the migrated snapshot
+    // exactly as v8 priced it. The backfill used to write a fixed pair here, and
+    // any post-cutoff project in the snapshot silently repriced on import.
+    expect(result.data!.rateConfig.newFlexSimpleRate).toBe(777);
+    expect(result.data!.rateConfig.newFlexPremiumRate).toBe(999);
     // Legacy flex rates are left untouched — asserted against what went IN
     // rather than against a literal. It used to read `.toBe(520)` / `.toBe(1120)`,
     // which passed for the wrong reason: those were the seed's values, so the
@@ -69,6 +76,36 @@ describe('migrate', () => {
     // rate card on 2026-09-11 is what exposed it.
     expect(result.data!.rateConfig.flexSimpleRate).toBe(rate.flexSimpleRate);
     expect(result.data!.rateConfig.flexPremiumRate).toBe(rate.flexPremiumRate);
+  });
+
+  it('leaves an existing newFlex pair alone rather than overwriting it from the legacy one', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 8;
+    const rate = raw.rateConfig as Record<string, unknown>;
+    rate.flexSimpleRate = 777;
+    rate.newFlexSimpleRate = 111; // already split — the migration has no business here
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.rateConfig.newFlexSimpleRate).toBe(111);
+  });
+
+  it('refuses a v8 card with no flex pair to read, instead of inventing one', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 8;
+    const rate = raw.rateConfig as Record<string, unknown>;
+    delete rate.flexSimpleRate;
+    delete rate.newFlexSimpleRate;
+
+    const result = migrate(raw);
+
+    // Both fields are named, and that is the honest report: a card with no flex
+    // pair has nothing to read forward. The literal backfill made this snapshot
+    // import CLEAN, on a number its owner never set.
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain('rateConfig.flexSimpleRate must be a finite number');
+    expect(result.errors).toContain('rateConfig.newFlexSimpleRate must be a finite number');
   });
 
   it('migrates a v9 object (no resourceQuarters) to v10, backfilling from the cells', () => {

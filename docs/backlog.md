@@ -51,15 +51,37 @@ seed is served to anyone at all.
   the built chunks. Safe to serve." `db/seedDisclosure.test.ts`'s ratchet is
   lowered to 0 on every row.
 
-- **Residual, not addressed here.** `src/state/migrations.ts`'s `migrateV8toV9`
-  backfills `newFlexSimpleRate = 395` / `newFlexPremiumRate = 840` as literals,
-  and those are real commercial figures in a file that ships in a client chunk.
-  They were deliberately left alone: that function repairs real v8 snapshots, so
-  changing the constants would silently rewrite live rate data — a correctness
-  risk worse than the disclosure. `npm run check:seed`'s chunk grep does not
-  catch them either, because it greps for the live dataset's values and 395/840
-  is not exactly 394/841. Fixing it properly means making the backfill read the
-  target's existing card or a config, not a literal — its own change.
+- **The `migrateV8toV9` literals — fixed 2026-09-14.** The backfill reads the
+  snapshot's own legacy flex pair instead of writing `395` / `840`, so the last
+  real commercial figures in a file that ships in a client chunk are gone.
+
+  **The risk recorded here was backwards, and that is worth keeping.** This item
+  argued the literals had to stay because `migrateV8toV9` repairs real v8
+  snapshots, so changing the constants "would silently rewrite live rate data — a
+  correctness risk worse than the disclosure". True of changing them to a
+  DIFFERENT literal. Reading the card is the opposite: `feb6f40` introduced the
+  rate cutoff, this migration and schema v9 in one commit, so a v8 snapshot
+  predates the cutoff, held ONE flex pair, and billed every flex cell at it.
+  Carrying that pair forward is the IDENTITY — the migrated snapshot prices what
+  it priced at v8.
+
+  It was the LITERAL that rewrote rate data. Any post-cutoff project in an
+  imported v8 snapshot repriced to 395/840 — figures its owner never set, and a
+  euro either side of the live pair. And a v8 card with no `flexSimpleRate` at
+  all used to import clean, because the missing field it would have been derived
+  from was filled with a constant; it is now rejected naming both fields.
+
+  _Accept (met):_ `src/state/migrations.test.ts` pins the backfill against a card
+  of `777` / `999` — on no card anywhere, so the assertion can only pass by the
+  migration having read the snapshot. Both that test and the malformed-card one
+  fail against the previous code.
+
+- **Residual: the `RateConfig` doc comments.** `src/domain/types.ts:158-172`
+  annotates each field with a figure — `833`, `520`, `1120`, and a `395`/`840`
+  pair that is now no environment's card. Repo disclosure only, not served:
+  comments and types are erased at build, so `check:seed`'s chunk grep is right
+  not to see them. Fixing it is deleting the figures from the comments, which
+  costs nothing and was left out of the migration change on scope.
 
 - **An admin can be socially engineered by an unverified email — mitigated, not
   closed.** Registration is open, `email_verified` is neither requested nor

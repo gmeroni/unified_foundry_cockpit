@@ -222,19 +222,41 @@ function migrateV7toV8(s: RawState): RawState {
 
 /**
  * v8 -> v9: add the NEW (post-cutoff) flex rates to the global rateConfig,
- * backfilled to the corrected USD→EUR figures (395 / 840). The legacy flex rates
- * (520 / 1120) are left untouched — pre-cutoff projects still bill at them.
- * Idempotent: a rateConfig already carrying the fields is left untouched.
+ * backfilled from the snapshot's OWN legacy flex pair.
+ *
+ * READING THE CARD IS A CORRECTNESS FIX BEFORE IT IS A DISCLOSURE ONE. `feb6f40`
+ * introduced the rate cutoff, `migrateV8toV9` and schema v9 in one commit, so a
+ * v8 snapshot is by definition from before the cutoff existed: it had ONE flex
+ * pair and every flex cell billed it. Copying that pair forward is therefore the
+ * IDENTITY — the migrated snapshot prices exactly what it priced at v8.
+ *
+ * The backfill used to be the literals 395 / 840, which are neither the
+ * snapshot's figures nor any live card's (the live pair is a euro either side of
+ * them). So importing a v8 snapshot that held ANY post-cutoff project silently
+ * repriced it to numbers its owner never agreed to. A migration must not move
+ * money, and this one no longer can.
+ *
+ * Splitting the two cards is then an edit in Data & Settings rather than
+ * something the importer guesses. Until someone makes it, the Rate column offers
+ * one flex pair instead of a spurious era distinction — `rateCard` in
+ * domain/rates.ts collapses the duplicate and drops the "legacy" label with it.
+ *
+ * Idempotent: a rateConfig already carrying the fields is left untouched. One
+ * whose legacy pair is missing or non-numeric is left ALONE rather than given a
+ * made-up number — validation then rejects the snapshot naming BOTH the legacy
+ * field and the one that would have been derived from it, which is the honest
+ * report: a card with no flex pair has nothing to read forward. The literal
+ * backfill let exactly that snapshot import clean.
  */
 function migrateV8toV9(s: RawState): RawState {
   const next: RawState = { ...s };
   if (isRecord(next.rateConfig)) {
     const rate: Record<string, unknown> = { ...next.rateConfig };
-    if (typeof rate.newFlexSimpleRate !== 'number') {
-      rate.newFlexSimpleRate = 395;
+    if (typeof rate.newFlexSimpleRate !== 'number' && typeof rate.flexSimpleRate === 'number') {
+      rate.newFlexSimpleRate = rate.flexSimpleRate;
     }
-    if (typeof rate.newFlexPremiumRate !== 'number') {
-      rate.newFlexPremiumRate = 840;
+    if (typeof rate.newFlexPremiumRate !== 'number' && typeof rate.flexPremiumRate === 'number') {
+      rate.newFlexPremiumRate = rate.flexPremiumRate;
     }
     next.rateConfig = rate;
   }
