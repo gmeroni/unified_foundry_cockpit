@@ -94,10 +94,16 @@
   box-shadow: 0 0 0 2px var(--c-accent-weak);
 }
 
-/* Rate column: an editable Select (Auto / baseline / flex-simple /
-   flex-premium) plus a muted "auto €520" hint shown only while Auto is in
-   effect — once overridden the Select's own selected value is the answer,
-   emphasized via the accent color (mirrors .sow-effective--overridden). */
+/* Rate column: an editable Select (Auto, then EVERY distinct rate on the card —
+   baseline plus both eras' flex-simple / flex-premium, ascending) plus a muted
+   "auto €…" hint shown only while Auto is in effect — once pinned the Select's
+   own selected value is the answer, emphasized via the accent color (mirrors
+   .sow-effective--overridden).
+
+   The labels are money + a 4-6 char class ("€520 simple"), which is what fits
+   96px; the era and the flat-billing caveat are in each option's tooltip. Two
+   options can read alike but for the figure — that is the two cards, and the
+   figure is the discriminator. */
 .estimate-rate-cell {
   display: flex;
   flex-direction: column;

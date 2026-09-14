@@ -14,6 +14,7 @@ import { useCost, useData, useOrderedSkills } from '@/state/hooks';
 import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
 import { ROLE_LABELS, ROLE_SKILL } from '@/domain/roles';
+import { rateCard, type RateCardEntry } from '@/domain/rates';
 import { ProjectHorizonBar } from './ProjectHorizonBar';
 import { bandGroups } from '@/components/bandGroups';
 import { projectMonths } from '@/derive/project';
@@ -25,6 +26,34 @@ export interface ProjectEstimateGridProps {
 
 const overrideRateTitle =
   'Flat €/day override — bills outside the baseline pool, no baseline discount.';
+
+/**
+ * Short enough to survive the 96px Rate column: the € figure is the real
+ * discriminator (two rates can both be "simple", one per era), so the era and
+ * the flat-billing caveat live in the option's tooltip rather than its label.
+ */
+const RATE_KIND_LABEL: Record<RateCardEntry['kind'], string> = {
+  baseline: 'base',
+  flexSimple: 'simple',
+  flexPremium: 'prem',
+};
+
+const RATE_KIND_TITLE: Record<RateCardEntry['kind'], string> = {
+  baseline: 'the baseline rate',
+  flexSimple: 'the flex rate for non-premium roles',
+  flexPremium: 'the flex rate for premium roles',
+};
+
+function rateOptionTitle(entry: RateCardEntry): string {
+  const era = entry.legacy ? ' on the LEGACY card (projects created before the rate cutoff)' : '';
+  // Same number, different accounting — pinning the baseline rate is NOT being
+  // baseline-tier, and that is the one mistake a five-rate list invites.
+  const pinned =
+    entry.kind === 'baseline'
+      ? 'Pinning it is not the same as being baseline-tier: the row bills flat, outside the quarter budget — neither consuming it nor discounted by it.'
+      : 'Bills flat, outside the quarter baseline budget.';
+  return `${formatMoney(entry.rate)}/day — ${RATE_KIND_TITLE[entry.kind]}${era}. ${pinned}`;
+}
 
 /** Small controlled text field: local draft, commits (trimmed) on blur. */
 function RoleLabelInput({ row, onCommit }: { row: EstimateRow; onCommit: (next: string) => void }) {
@@ -115,8 +144,10 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
       });
 
     // The project's applicable flex floor per skill class — the same call with
-    // the flex tier forced, so the Rate dropdown can never offer a rate the
-    // engine wouldn't charge.
+    // the flex tier forced, so the "flex €…" hint on an unpriced row can never
+    // quote a rate the engine wouldn't charge it. This is era-narrow ON PURPOSE
+    // (it reports what THIS project's auto effort would bill) and is no longer
+    // what fills the Rate dropdown — see `rateOptions`.
     const flexRate = (premiumFlex: boolean): number =>
       resolveCellRate({ rateConfig, project, rateOverride: null, premiumFlex, tier: 'flex' });
 
@@ -189,22 +220,6 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
     [estimateMonths, rows, project.descoped, pricing],
   );
 
-  const rateOptions = useMemo(
-    () => [
-      { value: '', label: 'Auto' },
-      {
-        value: String(data.rateConfig.baselineRate),
-        label: formatMoney(data.rateConfig.baselineRate),
-      },
-      { value: String(flexSimpleRate), label: formatMoney(flexSimpleRate) },
-      {
-        value: String(flexPremiumRate),
-        label: formatMoney(flexPremiumRate),
-      },
-    ],
-    [data.rateConfig, flexSimpleRate, flexPremiumRate],
-  );
-
   const autoRateTitle = useMemo(
     () =>
       `Auto — pooled tiered rate. The first ${data.rateConfig.baselineThresholdMD} MD/quarter of ALL auto effort ` +
@@ -212,6 +227,30 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
       `simple / €${flexPremiumRate} premium). The hint shows the resulting blended €/day, not a flat rate. ` +
       `Set a flat rate below to bill outside the pool.`,
     [data.rateConfig, flexSimpleRate, flexPremiumRate],
+  );
+
+  /**
+   * THE WHOLE RATE CARD — not the half this project's era would auto-bill.
+   *
+   * It used to be Auto + baseline + the project's own two flex rates, so a
+   * pre-cutoff project could not be pinned to a post-cutoff rate at all, and the
+   * two cards could never be compared side by side. A pinned rate is a STATED
+   * PRICE rather than a tier, and the era rule has no claim on it: `rateCard` is
+   * deliberately wider than `resolveCellRate` is for any one project.
+   *
+   * RATE_CUTOFF_ISO still decides what an AUTO row bills, which is what the
+   * "auto €…" hint below the Select reports. Only the pinning choice widened.
+   */
+  const rateOptions = useMemo(
+    () => [
+      { value: '', label: 'Auto', title: autoRateTitle },
+      ...rateCard(data.rateConfig).map((entry) => ({
+        value: String(entry.rate),
+        label: `${formatMoney(entry.rate)} ${RATE_KIND_LABEL[entry.kind]}`,
+        title: rateOptionTitle(entry),
+      })),
+    ],
+    [data.rateConfig, autoRateTitle],
   );
 
   const monthColumns: DataGridColumn<EstimateRow>[] = useMemo(
