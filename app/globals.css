@@ -72,6 +72,7 @@
 @import '../src/views/Demand/DemandRollup.css';
 @import '../src/views/Demand/CombinedTeamModal.css';
 @import '../src/views/Demand/ProjectsSummaryDialog.css';
+@import '../src/views/Demand/projectSections.css';
 @import '../src/views/Demand/demand.css';
 
 /* ---- Contract ---- */

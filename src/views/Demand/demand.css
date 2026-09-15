@@ -70,14 +70,31 @@
   gap: var(--sp-2);
 }
 
+.demand__search {
+  width: 200px;
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-input);
+}
+
+.demand__search::placeholder {
+  color: var(--c-text-faint);
+}
+
 .demand__filter-count {
   font-size: var(--fs-xs);
   color: var(--c-text-muted);
   white-space: nowrap;
 }
 
-/* Quarter-scope indicator: shows which quarter the list is scoped to, and how
-   many projects that scope hides. */
+/* Quarter-scope indicator: which quarter the cards are scoped to. It used to
+   also carry a dead "N hidden" count; those projects are now listed in the
+   "Estimated in other quarters" section instead of merely being tallied. */
 .demand__scope {
   display: inline-flex;
   align-items: center;
@@ -93,11 +110,6 @@
   color: var(--c-accent);
   background: var(--c-accent-weak);
   border: 1px solid color-mix(in srgb, var(--c-accent) 32%, transparent);
-}
-
-.demand__scope-hidden {
-  font-size: var(--fs-xs);
-  color: var(--c-text-faint);
 }
 
 .demand__hint {

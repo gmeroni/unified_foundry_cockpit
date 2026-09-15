@@ -19,9 +19,30 @@ import { routeUrl } from './routes';
 const PROJECT = 'Atlas Consolidation';
 const CELL = 'Junior Engineer — Aug 26';
 
-/** The quarter roll-up before and after: proves the edit reached the cost engine, not just the input. */
-const ACTUAL_BEFORE = 'ACTUAL\n€643,594';
-const ACTUAL_AFTER = 'ACTUAL\n€669,834';
+/**
+ * The quarter roll-up before and after: proves the edit reached the cost engine,
+ * not just the input.
+ *
+ * THE TOTAL GOES DOWN, AND THAT IS THE MODEL WORKING. Raising this cell adds
+ * 31.5 MD to Atlas (1.5 FTE x 21 August business days), which takes the running
+ * baseline total from 375.1 to 406.6 -- past `baselineThresholdMD` (400). The
+ * hard cutoff then drops Delta Reporting, the project that used to fit, entirely
+ * into flex: its 108.9 MD reprice from the baseline rate to the flex simple
+ * rate, losing more than Atlas's extra effort adds. Atlas +EUR 25,200, Delta
+ * -EUR 32,670, net -EUR 7,470.
+ *
+ * It is counter-intuitive because the baseline rate is HIGHER than flex simple
+ * (a blended committed rate against a role-specific overflow one), which is true
+ * of the real rate card too -- not an artefact of the invented one.
+ *
+ * Before the rate card was scrubbed on 2026-09-11 this edit did NOT cross the
+ * threshold (the budget was 420 MD, and 406.6 fits), so the total went up and
+ * nothing here exercised the cutoff. It does now, which makes this spec a better
+ * test and the demo a more confusing story; db/seed.sql's rate_config is where
+ * to change it if the story matters more.
+ */
+const ACTUAL_BEFORE = 'ACTUAL\n€618,480';
+const ACTUAL_AFTER = 'ACTUAL\n€611,010';
 
 test('an estimate edit reaches the database and survives a reload', async ({
   page,

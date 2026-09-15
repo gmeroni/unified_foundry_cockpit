@@ -1,0 +1,133 @@
+/*
+ * projectSections.css — the Project Estimates list, grouped.
+ *
+ * Two things live here: the section headings that split the selected quarter's
+ * cards into Contracted / Pipeline / Descoped, and the "Estimated in other
+ * quarters" list at the foot of the page.
+ *
+ * SECTIONS ADD NO HORIZONTAL INSET, and that is a correctness rule rather than a
+ * taste one. `--pc-cols` (declared on `.demand`) sizes the collapsed card row
+ * with `fr` tracks, and an `fr` resolves against its own grid's content box —
+ * so every collapsed card lines up with every other one only because they are
+ * all stretch items of one flex column of the same width. Give two sections
+ * different padding, border or margin and the rows keep aligning WITHIN each
+ * section while silently drifting apart ACROSS them, with the fixed 116px
+ * estimate column still lining up, which reads as a bug in one column rather
+ * than in the layout. If a section ever needs an inset, every section needs the
+ * identical one.
+ *
+ * THE HEADINGS ARE NOT STICKY. `.demand__header` already is, at
+ * `calc(var(--nav-dock) + var(--sp-2))`, and `.demand__header-row` wraps — so
+ * the header's height is a function of viewport width and there is no correct
+ * static `top` for a second sticky layer underneath it. Doing it properly needs
+ * a ResizeObserver feeding a custom property; it is not worth that. Keeping them
+ * in flow also leaves `ProjectCard`'s `scroll-margin-top` correct as it stands.
+ */
+
+.demand__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.demand__section-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.demand__section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+}
+
+/* Deliberately just the number. A count rendered as "3 of 8" would collide with
+   the header's own `N of M` readout under an exact-text query, and the two mean
+   different things. */
+.demand__section-count {
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--c-text-muted);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+}
+
+.demand__section-hint {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+/* ---- Estimated in other quarters -----------------------------------------
+ * The finder, not an editor. These are projects with no effort in the selected
+ * quarter, so they carry no per-quarter chips and no estimate grid — rendering
+ * a full card for one would show a quarter's worth of empty controls and raise
+ * "which of these two cards do I edit?". A row names the project, says when it
+ * runs and what it was quoted at, and hands you the quarter it lives in. */
+.demand__section--elsewhere {
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--c-border);
+}
+
+.elsewhere {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-hair);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--c-border);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+
+.elsewhere__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 116px auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-surface);
+}
+
+.elsewhere__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.elsewhere__horizon {
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--c-pipeline);
+  background: var(--c-pipeline-weak);
+  white-space: nowrap;
+}
+
+.elsewhere__est {
+  font-size: var(--fs-sm);
+  text-align: right;
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  /* The inset stays uniform across sections — see the header. Only the
+     elsewhere ROWS reflow, and they are not card-aligned. */
+  .elsewhere__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--sp-2);
+  }
+}

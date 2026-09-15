@@ -12,11 +12,11 @@
 //
 // The figures reconcile with the engine oracle, which is the point of pinning
 // them at all:
-//   312,458 + 98,800 + 68,692 + 163,644 = 643,594  (funding sources -> total)
-//   oracle baselineValue 312,458.3 -> the EOS Core row
-//   oracle pipelineValue  98,800   -> the EOS Growth row
-//   oracle sowEffective SOW-A1 163,644 -> the D&A row
-//   oracle contracted 544,794.3 + pipeline 98,800 = 643,594.3 -> €643,594 rounded
+//   300,080 + 95,000 + 66,050 + 157,350 = 618,480  (funding sources -> total)
+//   oracle baselineValue 300,080 -> the EOS Core row
+//   oracle pipelineValue  95,000   -> the EOS Growth row
+//   oracle sowEffective SOW-A1 157,350 -> the D&A row
+//   oracle contracted 523,480 + pipeline 95,000 = 618,480 -> €618,480 rounded
 //
 // The zeroes on Contract are real and worth pinning precisely BECAUSE they are
 // surprising. deriveOfficialContract works in the CLIENT ESTIMATE, not the
@@ -33,7 +33,7 @@
 // running on db/seed.sql, which is an eight-project invented dataset; the
 // deployment's store holds 23 real client projects. Pointed at that, these
 // assertions are not flaky, they are WRONG BY CONSTRUCTION -- there is no
-// dataset for which both €643,594 and the client's real total are correct.
+// dataset for which both €618,480 and the client's real total are correct.
 //
 // So they are excluded, and by the tag rather than by a note asking someone not
 // to. The exclusion is the whole handling: nothing here is "made tolerant" of the
@@ -93,7 +93,7 @@ async function moneyOn(page: Page): Promise<string[]> {
 const MONEY: Record<RouteName, string[]> = {
   cockpit: [],
   capacity: [],
-  demand: ['€0', '€643,594', '-€643,594'],
+  demand: ['€0', '€618,480', '-€618,480'],
   contract: [
     // Hero: total portfolio, the two split parts, the split bar, the Q3.26 chip.
     '€0',
@@ -102,11 +102,11 @@ const MONEY: Record<RouteName, string[]> = {
     '€0',
     '€0',
     // Funding breakdown: the four sources, then the total.
-    '€312,458',
-    '€98,800',
-    '€68,692',
-    '€163,644',
-    '€643,594',
+    '€300,080',
+    '€95,000',
+    '€66,050',
+    '€157,350',
+    '€618,480',
   ],
   data: [],
 };
@@ -125,10 +125,10 @@ test('the funding breakdown pins each source to its share', async ({ page }) => 
   // action keeps working when the amount changes; asserting the text is what
   // makes the amount pinned.
   for (const [source, row] of [
-    ['EOS Core', 'EOS Core\n€312,458\n48.5%'],
-    ['EOS Growth', 'EOS Growth\n€98,800\n15.4%'],
-    ['EOS Value', 'EOS Value\n€68,692\n10.7%'],
-    ['D&A', 'D&A\n€163,644\n25.4%'],
+    ['EOS Core', 'EOS Core\n€300,080\n48.5%'],
+    ['EOS Growth', 'EOS Growth\n€95,000\n15.4%'],
+    ['EOS Value', 'EOS Value\n€66,050\n10.7%'],
+    ['D&A', 'D&A\n€157,350\n25.4%'],
   ]) {
     const button = page.getByRole('button', { name: `Expand ${source} projects` });
     expect(await button.innerText()).toBe(row);
@@ -148,7 +148,7 @@ test('the demand quarter summary reconciles estimate, actual and variance', asyn
   await gotoRoute(page, 'demand');
   const summary = page.getByRole('region', { name: /estimate summary/ });
   expect(await summary.innerText()).toBe(
-    'Q3.26\nacross 8 projects in view\nESTIMATE\n€0\nACTUAL\n€643,594\nVARIANCE\n-€643,594',
+    'Q3.26\nacross 8 projects in view\nESTIMATE\n€0\nACTUAL\n€618,480\nVARIANCE\n-€618,480',
   );
 });
 
@@ -156,7 +156,7 @@ test('the demand quarter summary reconciles estimate, actual and variance', asyn
  * The two shapes `src/lib/format.ts` can produce, and nothing else.
  *
  *   * `formatMoney` — `Intl.NumberFormat('en-IE', { currency: 'EUR',
- *     maximumFractionDigits: 0 })`, so `€643,594`, `€0`, `-€643,594`.
+ *     maximumFractionDigits: 0 })`, so `€618,480`, `€0`, `-€618,480`.
  *     `formatSignedMoney` prefixes a `+` on the non-negative side.
  *   * `formatMoneyK` — the compact form above €1,000: `€596k`, `€381.7k`,
  *     `-€1.2k`. One decimal at most, trailing `.0` trimmed, no thousands
@@ -175,7 +175,7 @@ test('the demand quarter summary reconciles estimate, actual and variance', asyn
  *     amount reaching `formatMoney`.
  *   * `€643594.3` — found, rejected: no thousands separator and no `k`, so the
  *     locale or the fraction-digit option was lost.
- *   * `$643,594` — NOT found, and cannot be: the scanner is anchored on `€`, and
+ *   * `$618,480` — NOT found, and cannot be: the scanner is anchored on `€`, and
  *     widening it to other currency symbols would change what the four pinned
  *     tests above scan. A wrong currency is caught one line up instead, by
  *     `figures.length` going to zero — which is why that assertion is not the
@@ -187,7 +187,7 @@ const WELL_FORMED_MONEY = /^[-+]?€(\d{1,3}(,\d{3})*|\d+(\.\d)?k)$/;
  * Every digit replaced by `#`, so a failure message is publishable.
  *
  * The whole point of running this against the deployment is that the figures are
- * a client's. `€643,594` becomes `€###,###`, which is all the assertion was ever
+ * a client's. `€618,480` becomes `€###,###`, which is all the assertion was ever
  * about — and the interesting failures survive it intact, because what is wrong
  * about `€NaN` and `€###.#####` is not in the digits. Which of them the test
  * actually REACHES is a separate question, and `WELL_FORMED_MONEY` above answers
