@@ -190,6 +190,45 @@ step is a checklist rather than a debugging session.
   quarter shows the all-red heatmap with no explanation, which is the same
   confusion in a place the default no longer sends you.
 
+## Surfaced by making project estimates findable (2026-09-15)
+
+The Project Estimates page now groups the selected quarter's cards into
+Contracted / Pipeline / Descoped and lists everything staffed in OTHER quarters
+at the foot of the page, searchable across all of them. That closed the reported
+problem -- an estimate written for Q3.26 was not merely far down a list, it was
+absent from every other quarter's page, counted in the header and reachable
+only by guessing at the quarter picker. Two things it deliberately did not do.
+
+- **An estimate has no lifecycle beyond `descoped`.** "No Work Order for this
+  quarter" currently means all four of _never sent to the client_, _sent and
+  awaiting an answer_, _quoted and lost_, and _contracted earlier, tail not yet
+  contracted_. Grouping cannot separate those; only a stored field can.
+  _The argument any proposal must answer first:_ a project-level status enum has
+  been removed from this model TWICE -- `migrateV1toV2` deleted `priced` +
+  `status` (`src/state/migrations.ts:23-48`) and `migrateV3toV4` deleted the
+  replacement `pricing` + `sowCode` (`:65-116`) -- because one project-level
+  status cannot express per-quarter contracting, which `woByQuarter` can. So a
+  flat enum is a regression to the v3 model unless it is explicitly ANNOTATION
+  ONLY: never read by `computeCost` or `demandBySkillMonth`, or it moves money.
+  _Accept:_ setting the new state changes no figure anywhere; `npm run
+oracle:live` is byte-identical before and after a project is marked.
+  _Files:_ `src/domain/types.ts`, a `migrateV10toV11` + test and the
+  `CURRENT_SCHEMA_VERSION` bump in `src/domain/schemaVersion.ts`,
+  `src/state/validation.ts`, `db/wire.ts`, both directions of `db/snapshot.ts`,
+  a forward-only `db/migrations/0004_*.sql` (0003 is already applied to
+  production and is used twice -- do NOT edit either), `db/seed.sql` +
+  `npm run gen:seed`, and a control in `ProjectAttributeBar.tsx`.
+
+- **There is no archive, and `descoped` is not one.** `removeProject`
+  (`src/state/slices/projects.ts:123`) is still the only way to get a project off
+  the page for good. `descoped` looks like the soft alternative but is a
+  COMMERCIAL state -- "was priced, removed from scope", with a client estimate
+  that becomes a negative pipeline adjustment or a WO credit -- so parking a
+  stale estimate there silently moves money. _Accept:_ an archived project leaves
+  the list, appears under a deliberate "archived" view, and changes no euro.
+  _Files:_ same surface as above; the two want designing together, not
+  separately.
+
 ## Open, from the 2026-09-11 production incident
 
 - **An orphan allocation is now INVISIBLE, and that was the cost of fixing the

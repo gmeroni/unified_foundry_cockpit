@@ -161,7 +161,8 @@ input.cell-fte:focus-visible,
 .stat-strip__estimate-input:focus-visible,
 .estimate-role__label:focus-visible,
 .estimate-grid__add-label:focus-visible,
-.desc-dialog__input:focus-visible {
+.desc-dialog__input:focus-visible,
+.demand__search:focus-visible {
   outline: none;
   border-color: var(--c-accent);
   box-shadow: 0 0 0 2px var(--c-accent-weak);

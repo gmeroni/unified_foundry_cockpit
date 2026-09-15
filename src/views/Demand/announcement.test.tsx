@@ -12,8 +12,18 @@
 // own every time a project is added or an estimate crosses the quarter boundary.
 // An announcer that fires on the count would interrupt a screen-reader user
 // mid-sentence while they type into a grid.
+//
+// SEARCH AND SORT LATER JOINED THE SAME GATE, which is why this file grew. Both
+// rewrite the list, so both have to speak; neither may speak per keystroke. The
+// search box is the sharper case — it fires an input event per character, so the
+// announcement hangs off the DEBOUNCED query and not the raw one, and the test
+// below proves the silence between characters rather than merely the sentence at
+// the end. Sort says the new ORDER and the new first item instead of a count: the
+// membership did not change, so "Showing N of M" would be a sentence about
+// nothing, and reserving that shape keeps the second test's parity check
+// unambiguous.
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Announcer } from '@/components/Announcer';
@@ -86,5 +96,59 @@ describe('Demand filter announcement', () => {
     expect(screen.getByText(/^\d+ of \d+$/).textContent).not.toBe(before);
     // …and nothing was said about it.
     expect(region).toHaveTextContent('');
+  });
+});
+
+describe('Demand search and sort announcements', () => {
+  it('announces the settled search, in the same count-bearing shape as the filter', async () => {
+    const user = userEvent.setup();
+    renderDemand();
+    const region = screen.getByRole('status');
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search projects' }), 'Atlas');
+
+    await waitFor(() =>
+      expect(region).toHaveTextContent(/^All projects\. Showing \d+ of \d+ projects?\./),
+    );
+    // Parity again: what it said is what the header shows.
+    const onScreen = screen.getByText(/^\d+ of \d+$/).textContent ?? '';
+    expect(region).toHaveTextContent(`Showing ${onScreen} project`);
+  });
+
+  it('does NOT announce once per keystroke', async () => {
+    // The failure this guards is not a wrong sentence, it is five right ones.
+    // A live region keyed on the raw input value interrupts a screen-reader
+    // user on every character — the exact interruption the header of this file
+    // is about, re-introduced through a different control.
+    const user = userEvent.setup();
+    renderDemand();
+    const region = screen.getByRole('status');
+
+    const box = screen.getByRole('searchbox', { name: 'Search projects' });
+    await user.type(box, 'Atl');
+    // Mid-word, before the debounce can have settled: still nothing said.
+    expect(region).toHaveTextContent('');
+  });
+
+  it('announces a sort as an ORDER and a first item, never as a count', async () => {
+    const user = userEvent.setup();
+    renderDemand();
+    const region = screen.getByRole('status');
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort projects' }), 'name');
+
+    expect(region).toHaveTextContent(/^Sorted by Name\./);
+    // Membership did not change, so the count-bearing shape must not appear.
+    expect(region).not.toHaveTextContent(/Showing \d+ of \d+/);
+  });
+
+  it('names the project that is now at the top, which is what the user lost', async () => {
+    const user = userEvent.setup();
+    renderDemand();
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort projects' }), 'name');
+
+    // Alphabetical over the seed puts Atlas Consolidation first.
+    expect(screen.getByRole('status')).toHaveTextContent('Atlas Consolidation first.');
   });
 });
