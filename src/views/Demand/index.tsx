@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Project } from '@/domain/types';
-import { estimatedQuartersByProject } from '@/engine';
+import { estimatedQuartersByProject, quarterMonths } from '@/engine';
 import { formatMoney, formatSignedMoney } from '@/lib/format';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { useCost, useData, useKnownWoCodes } from '@/state/hooks';
@@ -75,6 +75,28 @@ export function Demand() {
   const [mergeOpen, setMergeOpen] = useState(false);
   // The projects-summary export dialog (table of the currently-visible projects).
   const [summaryOpen, setSummaryOpen] = useState(false);
+  // The archived shelf starts CLOSED, and its cards are not mounted until it
+  // opens. That is the whole reason archiving is worth having: the point is to
+  // stop looking at these, so the default cannot be a screenful of them.
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  // The shelf keeps its OWN expansion set, and it is the mirror image of
+  // `collapsedIds`: that one lists what is explicitly collapsed (so the default
+  // is expanded, seeded shut at mount), this one lists what is explicitly
+  // expanded (so the default is collapsed, for ever).
+  //
+  // Sharing `collapsedIds` looked simpler and was wrong. You reach the Archive
+  // button by expanding the card, so a just-archived project is by definition
+  // NOT in `collapsedIds` -- it would land on the shelf fully open, grid and
+  // all, which is the opposite of putting something away.
+  const [shelfExpandedIds, setShelfExpandedIds] = useState<Set<string>>(new Set());
+  const toggleShelfExpanded = useCallback((id: string) => {
+    setShelfExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
 
   const toggleMerge = useCallback((id: string) => {
     setMergeIds((prev) => {
@@ -162,6 +184,12 @@ export function Demand() {
       Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.order - a.order;
     return data.projects
       .filter((p) => {
+        // ARCHIVED FIRST, and unconditionally: this array feeds the demand
+        // rollup, the Estimate/Actual/Variance band and the merge selection,
+        // all of which mean "the plan". A shelved project is in none of them,
+        // under any filter. It is listed in its own section at the foot of the
+        // page instead, so it is out of the way rather than out of reach.
+        if (p.archived) return false;
         if (!matchesQuery(p, normalizedQuery)) return false; // search (all quarters)
         if (!inSelectedQuarter(p.id)) return false; // quarter scope (all filters)
         if (filter === FILTER_ALL) return true;
@@ -246,10 +274,32 @@ export function Demand() {
   const otherQuarterProjects = useMemo(
     () =>
       data.projects
-        .filter((p) => !inSelectedQuarter(p.id) && matchesQuery(p, normalizedQuery))
+        .filter((p) => !p.archived && !inSelectedQuarter(p.id) && matchesQuery(p, normalizedQuery))
         .sort(comparator),
     [data.projects, inSelectedQuarter, normalizedQuery, comparator],
   );
+
+  // The shelf. DELIBERATELY NOT QUARTER-SCOPED, unlike every other list on
+  // this page: quarter scope is a planning question, and an archived project
+  // has left the plan. Scoping it would hide a shelved project behind whichever
+  // quarter it used to run in — and since archiving also removes its months
+  // from the global horizon, that quarter may no longer be offered in the
+  // picker at all, which would make it unreachable rather than tucked away.
+  //
+  // Search still applies, so a name finds it. The page filter does NOT: those
+  // buckets (pipeline / contracted / a WO) all describe a project's place in
+  // the plan, and an archived project has none.
+  const archivedProjects = useMemo(
+    () =>
+      data.projects.filter((p) => p.archived && matchesQuery(p, normalizedQuery)).sort(comparator),
+    [data.projects, normalizedQuery, comparator],
+  );
+
+  // Everything still in the plan. The denominator of "N of M" — saying "3 of
+  // 12" on a page that can only ever show 9 of them reads as a bug — and the
+  // source for the summary export, which is a client-facing artefact and must
+  // not carry a project nobody expects to happen.
+  const liveProjects = useMemo(() => data.projects.filter((p) => !p.archived), [data.projects]);
 
   // The merge selection is scoped to what is on screen: a project the active
   // filter or quarter now hides drops out of it. DERIVED rather than pruned in
@@ -349,7 +399,10 @@ export function Demand() {
   // Add a project, then jump to it (newest-first, so it renders at the top) and
   // focus its name so it can be renamed straight away.
   const handleAddProject = () => {
-    const project = addProject('New project');
+    // The quarter you are LOOKING AT, not the default capacity quarter: a card
+    // whose columns are three months you are not planning is three trims and
+    // three extends before you can type a number into it.
+    const project = addProject('New project', selectedQuarter);
     setFilter(FILTER_ALL); // make sure the new card is visible under any active filter
     // Same hazard as the filter, one control along: a new project is named
     // "New project", so adding one while a search is typed would create a card
@@ -448,7 +501,7 @@ export function Demand() {
                 ariaLabel="Sort projects"
               />
               <span className="demand__filter-count num">
-                {visibleProjects.length} of {data.projects.length}
+                {visibleProjects.length} of {liveProjects.length}
               </span>
               <span
                 className="demand__scope"
@@ -635,7 +688,16 @@ export function Demand() {
               </div>
               <ul className="elsewhere">
                 {otherQuarterProjects.map((project) => {
-                  const quarters = [...(estimatedByProject.get(project.id) ?? [])].sort();
+                  // CHRONOLOGICALLY, not lexically. A bare .sort() on quarter
+                  // KEYS puts 'Q1.27' before 'Q4.26', so a project running
+                  // Nov 26 - Jan 27 read "Q1.27 - Q4.26" and its Go-to button
+                  // jumped to the far END of the range. Invisible while the
+                  // seed spanned one quarter; the shift action makes a
+                  // year-crossing horizon ordinary. Same trap the roster
+                  // migration calls out in db/migrations/0003_resource_quarter.sql.
+                  const quarters = [...(estimatedByProject.get(project.id) ?? [])].sort((a, b) =>
+                    quarterMonths(a)[0].localeCompare(quarterMonths(b)[0]),
+                  );
                   const first = quarters[0];
                   const horizon =
                     quarters.length > 1
@@ -670,6 +732,51 @@ export function Demand() {
         </>
       )}
 
+      {/* OUTSIDE the "are there any projects" branch above, on purpose: the
+          shelf has to be reachable on a page whose live list is empty, which
+          is exactly the page you get after archiving the last of them. */}
+      {archivedProjects.length > 0 && (
+        <section
+          className="demand__section demand__section--archived"
+          aria-labelledby="demand-section-archived"
+        >
+          <div className="demand__section-head">
+            <h2 id="demand-section-archived" className="demand__section-title">
+              <button
+                type="button"
+                className="demand__disclosure"
+                aria-expanded={archiveOpen}
+                aria-controls="demand-archived-list"
+                onClick={() => setArchiveOpen((v) => !v)}
+              >
+                <span
+                  className={`demand__disclosure-chevron${archiveOpen ? ' is-open' : ''}`}
+                  aria-hidden="true"
+                />
+                Archived
+                <span className="demand__section-count num">{archivedProjects.length}</span>
+              </button>
+            </h2>
+            <p className="demand__section-hint">
+              Kept, but out of every figure &mdash; no demand, no cost, no pipeline. Unarchive to
+              put one back into the plan.
+            </p>
+          </div>
+          {archiveOpen && (
+            <div className="demand__projects" id="demand-archived-list">
+              {archivedProjects.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  collapsed={!shelfExpandedIds.has(project.id)}
+                  onToggleCollapsed={() => toggleShelfExpanded(project.id)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       <DemandSummaryDrawer projectIds={rollupProjectIds} />
 
       {mergeIds.size > 0 && (
@@ -699,7 +806,7 @@ export function Demand() {
         <ProjectsSummaryDialog
           open
           onClose={() => setSummaryOpen(false)}
-          projects={data.projects}
+          projects={liveProjects}
           sows={data.sows}
           initialLens={initialLens}
         />

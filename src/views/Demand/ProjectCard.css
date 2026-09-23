@@ -207,3 +207,37 @@
 .pc-icon-note--set {
   color: var(--c-accent);
 }
+
+/* ---- Archived ------------------------------------------------------------
+ *
+ * Quieter than descoped rather than louder. A descoped card is still a
+ * commercial statement the reader has to account for; an archived one is
+ * explicitly none of their business unless they came looking for it, and the
+ * shelf it sits in is closed by default. Opacity and not a colour, so it reads
+ * as "set aside" at any zoom and in either theme.
+ */
+.project-card--archived {
+  border-style: dashed;
+  border-color: var(--c-border);
+  background: color-mix(in srgb, var(--c-neutral) 4%, var(--glass-bg));
+  opacity: 0.82;
+}
+
+.project-card--archived:hover,
+.project-card--archived:focus-within {
+  opacity: 1;
+}
+
+/* The way back, on the COLLAPSED row, because the shelf renders cards collapsed
+   and a recovery action you have to expand a card to find is a recovery action
+   people do not find. */
+.pc-sum__unarchive {
+  flex: 0 0 auto;
+  margin-left: var(--sp-2);
+}
+
+/* The action-row toggle while the project is already archived: filled, so the
+   button reads as "on" rather than as a second chance to archive. */
+.pc-icon-archived {
+  color: var(--c-accent);
+}

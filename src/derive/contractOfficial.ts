@@ -115,7 +115,7 @@ function deriveOfficialContractUncached(
   const pipelineEstByProject = new Map<ID, Map<string, number>>();
 
   for (const p of data.projects) {
-    if (p.descoped) continue;
+    if (p.archived || p.descoped) continue;
     const {
       quarters: qs,
       actualByQuarter: actualByQ,

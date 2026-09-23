@@ -230,11 +230,11 @@ function migrateV7toV8(s: RawState): RawState {
  * pair and every flex cell billed it. Copying that pair forward is therefore the
  * IDENTITY — the migrated snapshot prices exactly what it priced at v8.
  *
- * The backfill used to be the literals 395 / 840, which are neither the
- * snapshot's figures nor any live card's (the live pair is a euro either side of
- * them). So importing a v8 snapshot that held ANY post-cutoff project silently
- * repriced it to numbers its owner never agreed to. A migration must not move
- * money, and this one no longer can.
+ * The backfill used to be a FIXED PAIR hard-coded here, and not even the live
+ * card's — a rounding of it, a euro out on either side. So importing a v8
+ * snapshot that held ANY post-cutoff project silently repriced it to numbers its
+ * owner never agreed to. A migration must not move money, and this one no longer
+ * can.
  *
  * Splitting the two cards is then an edit in Data & Settings rather than
  * something the importer guesses. Until someone makes it, the Rate column offers
@@ -328,6 +328,34 @@ function migrateV9toV10(s: RawState): RawState {
 }
 
 /**
+ * v10 -> v11: add a per-project `archived` flag. Backfilled to false — every
+ * project that exists in a pre-v11 snapshot was in the plan, and false is the
+ * only backfill that leaves the figures the file already showed untouched.
+ * Idempotent: a project already carrying a boolean `archived` is left alone.
+ *
+ * THIS IS NOT THE MIGRATION THE STORE USES. The browser never migrates a
+ * snapshot read at boot — `adoptBootSnapshot` hands it straight to `replaceAll`
+ * — so a Postgres store gains the column from
+ * db/migrations/0004_project_archived.sql, whose `DEFAULT false` is that path's
+ * backfill, and this step covers the import and fetch paths only. The two must
+ * agree, and they do: an existing project is live.
+ */
+function migrateV10toV11(s: RawState): RawState {
+  const next: RawState = { ...s };
+  if (Array.isArray(next.projects)) {
+    next.projects = next.projects.map((p: unknown) => {
+      if (!isRecord(p)) return p;
+      const project: Record<string, unknown> = { ...p };
+      if (typeof project.archived !== 'boolean') {
+        project.archived = false;
+      }
+      return project;
+    });
+  }
+  return next;
+}
+
+/**
  * The ordered migration chain, each step tagged with the version it produces.
  *
  * Every step is also individually idempotent, and until now the chain relied on
@@ -352,6 +380,7 @@ const MIGRATIONS: ReadonlyArray<MigrationStep> = [
   { to: 8, apply: migrateV7toV8 },
   { to: 9, apply: migrateV8toV9 },
   { to: 10, apply: migrateV9toV10 },
+  { to: 11, apply: migrateV10toV11 },
 ];
 
 export function migrate(raw: unknown): MigrateResult {

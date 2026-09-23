@@ -261,6 +261,7 @@ const ELEMENT: Record<
       // does not perform would be the kind of comment that outlives its code.
       e.push(`${at}.woByQuarter must be an object whose values are SOW codes`);
     }
+    if (typeof p.archived !== 'boolean') e.push(`${at}.archived must be a boolean`);
     checkFundingSplit(p.fundingSplit, `${at}.fundingSplit`, p.fundingSource, e);
   },
 

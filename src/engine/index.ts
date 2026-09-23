@@ -16,6 +16,8 @@ export {
   defaultQuarter,
   quarterMonths,
   monthShiftToQuarter,
+  shiftMonth,
+  monthsBetween,
   nextMonth,
   prevMonth,
   orderedQuarters,

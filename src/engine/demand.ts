@@ -1,7 +1,9 @@
 // T4 -> T3 demand roll-up.
 // Sum Estimate cells by their row's skillProfileId x month, EXCLUDING estimate
-// rows whose project is `descoped`. Contracted + pipeline projects both count
-// (pipeline is a prospective staffing need). Iterates skills x the passed months
+// rows whose project is `descoped` or `archived`. Contracted + pipeline projects
+// both count (pipeline is a prospective staffing need); an archived one does
+// not, because a project nobody expects to happen is not a staffing need, and
+// leaving it in would keep it red on the Cockpit's gap heatmap for ever. Iterates skills x the passed months
 // (defaults to the capacity quarter; zero cells included).
 
 import type { AppState, Estimate, EstimateRow, ID, MonthKey } from '@/domain/types';
@@ -24,7 +26,7 @@ export function demandBySkillMonth(
     const row = rowById.get(est.rowId);
     if (!row) continue;
     const project = projectById.get(row.projectId);
-    if (!project || project.descoped) continue;
+    if (!project || project.descoped || project.archived) continue;
     if (idFilter && !idFilter.has(project.id)) continue;
     const key = `${row.skillProfileId}|${est.monthKey}`;
     acc.set(key, (acc.get(key) ?? 0) + est.fte);

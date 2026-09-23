@@ -67,6 +67,7 @@
 @import '../src/views/Demand/ProjectEstimateGrid.css';
 @import '../src/views/Demand/FundingSplitBreakdown.css';
 @import '../src/views/Demand/DuplicateProjectDialog.css';
+@import '../src/views/Demand/ShiftProjectDialog.css';
 @import '../src/views/Demand/ProjectDescriptionDialog.css';
 @import '../src/views/Demand/ProjectCard.css';
 @import '../src/views/Demand/DemandRollup.css';

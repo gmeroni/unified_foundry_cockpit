@@ -416,3 +416,84 @@ describe('deriveOfficialContract — memoized on (data, cost) identity', () => {
     expect(moneyRecord(second.contractedByQuarter)).toEqual(moneyRecord(first.contractedByQuarter));
   });
 });
+
+describe('archived projects reach no official figure', () => {
+  /** One pipeline project (no WO) worth €40,000, and one contracted at €100,000. */
+  const both = (archived: { pipeline?: boolean; contracted?: boolean } = {}) =>
+    fxState({
+      estimateMonths: ['2026-07'],
+      projects: [
+        fxProject('p1', {
+          order: 0,
+          estimateMonths: ['2026-07'],
+          woByQuarter: { 'Q3.26': 'WO07' },
+          clientEstimate: 100_000,
+          archived: archived.contracted ?? false,
+        }),
+        fxProject('p2', {
+          order: 1,
+          estimateMonths: ['2026-07'],
+          woByQuarter: {},
+          clientEstimate: 40_000,
+          archived: archived.pipeline ?? false,
+        }),
+      ],
+      estimateRows: [
+        fxRow('r1', 'p1', SIMPLE, { rateOverride: 100 }),
+        fxRow('r2', 'p2', SIMPLE, { rateOverride: 100 }),
+      ],
+      estimates: [fxEstimate('r1', '2026-07', 1), fxEstimate('r2', '2026-07', 1)],
+      sows: [fxSow('WO07')],
+    });
+
+  const derive = (state: AppState) => deriveOfficialContract(state, computeCost(state));
+
+  it('leaves both figures alone while nothing is archived', () => {
+    const r = derive(both());
+    expect(money(r.grossPipelineTotal)).toBe(40_000);
+    expect(money(r.contractedTotal)).toBe(100_000);
+  });
+
+  it('takes an archived project OUT of gross and net pipeline', () => {
+    // The whole ask: a project you are sure will not happen must stop
+    // inflating the pipeline figure.
+    const r = derive(both({ pipeline: true }));
+    expect(money(r.grossPipelineTotal)).toBe(0);
+    expect(money(r.netPipelineTotal)).toBe(0);
+    expect(r.pipelineEstByProject.has('p2')).toBe(false);
+    // ...and does not disturb the contracted side.
+    expect(money(r.contractedTotal)).toBe(100_000);
+  });
+
+  it('takes an archived project out of its Work Order and its project count', () => {
+    const r = derive(both({ contracted: true }));
+    expect(money(r.contractedTotal)).toBe(0);
+    expect(money(r.sows[0].estimateComputed)).toBe(0);
+    expect(r.sows[0].projectCount).toBe(0);
+    // The pipeline side is untouched.
+    expect(money(r.grossPipelineTotal)).toBe(40_000);
+  });
+
+  it('subtracts nothing when an archived project is also descoped', () => {
+    // Descoped alone reduces net pipeline by its estimate. Archived must win,
+    // or shelving a dead project would read the portfolio LOWER than reality.
+    const state = fxState({
+      estimateMonths: ['2026-07'],
+      projects: [
+        fxProject('p1', {
+          order: 0,
+          estimateMonths: ['2026-07'],
+          descoped: true,
+          archived: true,
+          clientEstimate: 30_000,
+        }),
+      ],
+      estimateRows: [fxRow('r1', 'p1', SIMPLE)],
+      estimates: [fxEstimate('r1', '2026-07', 1)],
+      sows: [fxSow('WO07')],
+    });
+    const r = derive(state);
+    expect(money(r.descopedTotal)).toBe(0);
+    expect(money(r.netPipelineTotal)).toBe(0);
+  });
+});

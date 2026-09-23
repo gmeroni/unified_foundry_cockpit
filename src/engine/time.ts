@@ -148,6 +148,28 @@ function monthFromIndex(i: number): MonthKey {
 }
 
 /**
+ * Shift a month by a whole number of months, either direction, across year
+ * boundaries: shiftMonth('2026-09', 4) => '2027-01', shiftMonth('2026-01', -1)
+ * => '2025-12'. A delta of 0 is the identity.
+ *
+ * The plain-arithmetic sibling of {@link monthShiftToQuarter}, which can only
+ * express an offset that lands on a quarter boundary. Slipping a project from
+ * September to January is +4, and no quarter alignment says that.
+ */
+export function shiftMonth(month: MonthKey, delta: number): MonthKey {
+  return monthFromIndex(monthIndex(month) + delta);
+}
+
+/**
+ * Whole months from `from` to `to`, signed: monthsBetween('2026-09', '2027-01')
+ * is 4, and the reverse is -4. The inverse of {@link shiftMonth}, so
+ * `shiftMonth(a, monthsBetween(a, b)) === b`.
+ */
+export function monthsBetween(from: MonthKey, to: MonthKey): number {
+  return monthIndex(to) - monthIndex(from);
+}
+
+/**
  * A function that shifts any month by the offset which aligns `sourceMonths`'
  * FIRST calendar quarter onto `targetQuarterKey`, preserving each month's
  * intra-quarter position and the overall span. Used to duplicate a project's

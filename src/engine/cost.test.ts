@@ -56,6 +56,7 @@ function proj(id: string, wo: string | null, order = 0): Project {
     descoped: false,
     clientEstimate: null,
     creditWo: null,
+    archived: false,
   };
 }
 
@@ -281,6 +282,88 @@ describe('computeCost — descoped + SOW override', () => {
     expect(r.sowEffective[0].effective).toBe(9999);
     expect(r.contractedValue).toBe(9999);
     expect(r.totalContractValue).toBe(9999);
+  });
+});
+
+describe('computeCost — archived', () => {
+  it('an archived project costs nothing, is attributed nowhere, and does not tier', () => {
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        projects: [{ ...proj('p1', 'SOW-B2', 0), archived: true }],
+        estimateRows: [rowAuto('r1', 'p1', 'A')],
+        estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
+      }),
+    );
+    expect(r.projectCost.get('p1')).toBe(0);
+    expect(r.contractedValue).toBe(0);
+    expect(r.pipelineValue).toBe(0);
+    // No tier at all, which is the load-bearing half: a project that reached
+    // `priceAutoCells` with no tier would fall through the `?? 'flex'` default
+    // and bill, silently, at the most expensive rate there is.
+    expect(r.projectTierByQuarter.get('p1')?.get('Q3.26')).toBeUndefined();
+  });
+
+  it('keeps a zero entry rather than disappearing from the per-project maps', () => {
+    // `projectCost.get(id)` returning undefined instead of 0 sends
+    // projectEstimateSplit down proratedEstimateByQuarter's EVEN-SPLIT branch,
+    // so an archived card would render a per-quarter estimate the app never
+    // computed. The 0-fill is what stops that.
+    const r = computeCost(
+      costState({
+        projects: [{ ...proj('p1', 'SOW-B2', 0), archived: true }],
+        estimateRows: [rowAuto('r1', 'p1', 'A')],
+        estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
+      }),
+    );
+    expect(r.projectCost.has('p1')).toBe(true);
+    expect(r.projectCost.get('p1')).toBe(0);
+  });
+
+  it('archived beats descoped: it subtracts no client Estimate from pipeline', () => {
+    // Descoped alone would put 30000 into descopedEstimateTotal, a NEGATIVE
+    // adjustment. Archived must contribute nothing in either direction --
+    // otherwise shelving a project that never happened would read the
+    // portfolio LOWER than the truth.
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        projects: [
+          { ...proj('p1', null, 0), descoped: true, archived: true, clientEstimate: 30000 },
+        ],
+        estimateRows: [rowAuto('r1', 'p1', 'A')],
+        estimates: [{ rowId: 'r1', monthKey: '2026-07', fte: 1 }],
+      }),
+    );
+    expect(r.descopedEstimateTotal).toBe(0);
+    // 0 rather than absent: `emptyAccumulators` 0-fills every quarter key, so
+    // "contributed nothing" is a zero here, not a missing entry.
+    expect(r.descopedEstimateByQuarter.get('Q3.26')).toBe(0);
+    expect(r.projectCost.get('p1')).toBe(0);
+  });
+
+  it('returns its man-days to the baseline budget for the projects after it', () => {
+    // The budget is 10 MD. p1 takes all of it, so p2 is pushed to flex; archive
+    // p1 and p2 fits. This is the one way archiving moves ANOTHER project's
+    // money, and it is the correct direction -- a shelved project should not
+    // hold budget that live work needs.
+    const live = costState({
+      skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+      projects: [proj('p1', 'SOW-B2', 0), proj('p2', 'SOW-B2', 1)],
+      estimateRows: [rowAuto('r1', 'p1', 'A'), rowAuto('r2', 'p2', 'A')],
+      estimates: [
+        { rowId: 'r1', monthKey: '2026-07', fte: 0.5 }, // 10 MD -- fills the budget
+        { rowId: 'r2', monthKey: '2026-07', fte: 0.5 }, // 10 MD -- over it
+      ],
+    });
+    expect(computeCost(live).projectTierByQuarter.get('p2')?.get('Q3.26')).toBe('flex');
+
+    const shelved = computeCost({
+      ...live,
+      projects: [{ ...live.projects[0], archived: true }, live.projects[1]],
+    });
+    expect(shelved.projectTierByQuarter.get('p2')?.get('Q3.26')).toBe('baseline');
+    expect(shelved.projectCost.get('p2')).toBeCloseTo(1000, 6); // 10 MD x 100
   });
 });
 

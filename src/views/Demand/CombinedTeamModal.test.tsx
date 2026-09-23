@@ -34,6 +34,21 @@ function renderModal(projectIds: string[]) {
 
 // The provider picks its own default quarter from the clock and the data, so
 // read it off the header rather than hardcoding a key that expires.
+/**
+ * The modal's DOM root.
+ *
+ * NOT RTL's render `container`: `Modal` portals to `document.body`, because
+ * `.project-card` carries a `backdrop-filter` and that makes it the containing
+ * block for the backdrop's `position: fixed` — see src/components/ui/Modal.tsx.
+ * Everything here reaches for the panel by class, so the document is the right
+ * root and `container` was only ever incidentally correct.
+ */
+function panel(): HTMLElement {
+  const el = document.querySelector<HTMLElement>('.ui-modal');
+  if (!el) throw new Error('the combined-team modal is not open');
+  return el;
+}
+
 function selectedQuarterFrom(container: HTMLElement): string {
   const label = container.querySelector('.combined-team__avg-label');
   const q = label?.textContent?.replace(/^Avg\s*·\s*/, '').trim();
@@ -49,7 +64,8 @@ describe('CombinedTeamModal is scoped to the selected quarter', () => {
     expect(added).toBeTruthy();
     expect(s().data.estimateMonths.length).toBe(6);
 
-    const { container } = renderModal(['prj-01', 'prj-02']);
+    renderModal(['prj-01', 'prj-02']);
+    const container = panel();
     const quarter = selectedQuarterFrom(container);
 
     // Leaf columns only — the band row above them is scope="colgroup".
@@ -76,7 +92,8 @@ describe('CombinedTeamModal is scoped to the selected quarter', () => {
     // PARITY. The header teaser and the footer's Avg cell are now the same
     // function over the same three months, so a divergence means one of them
     // kept a stale month list.
-    const { container } = renderModal(['prj-01', 'prj-02']);
+    renderModal(['prj-01', 'prj-02']);
+    const container = panel();
 
     const teaser = container.querySelector('.combined-team__avg-value')?.textContent?.trim();
     expect(teaser).toMatch(/^[\d.]+ FTE\/mo$/);

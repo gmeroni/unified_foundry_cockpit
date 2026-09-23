@@ -108,14 +108,29 @@ export function upsertCell<T>(
 }
 
 /**
- * The global estimate horizon = the sorted, de-duplicated union of every
+ * The global estimate horizon = the sorted, de-duplicated union of every LIVE
  * project's own `estimateMonths`. Falls back to the capacity quarter's months
- * when there are no projects (so `estimateMonths` is never empty -- validation
- * requires it, and the roll-ups need at least the base quarter).
+ * when there are no live projects (so `estimateMonths` is never empty --
+ * validation requires it, and the roll-ups need at least the base quarter).
+ *
+ * ARCHIVED PROJECTS ARE SKIPPED, and that is the horizon half of "archived
+ * reaches no figure". This cache drives the cross-project roll-ups AND
+ * `planningQuarters`, which is the quarter picker -- so a shelved project left
+ * in the union would keep offering a quarter whose every view is empty, and
+ * archiving the last thing in Q1.27 would visibly not remove Q1.27. The card
+ * still renders its own `project.estimateMonths`, which archiving never
+ * touches, so un-archiving puts the months back exactly.
+ *
+ * "All projects archived" lands on the period fallback rather than on an empty
+ * array, which is the same answer as "no projects at all" -- correct, because
+ * both mean there is nothing planned.
  */
 export function unionEstimateMonths(projects: ReadonlyArray<Project>, period: Period): MonthKey[] {
   const set = new Set<MonthKey>();
-  for (const p of projects) for (const m of p.estimateMonths) set.add(m);
+  for (const p of projects) {
+    if (p.archived) continue;
+    for (const m of p.estimateMonths) set.add(m);
+  }
   const union = [...set].sort();
   return union.length > 0 ? union : [...period.months];
 }

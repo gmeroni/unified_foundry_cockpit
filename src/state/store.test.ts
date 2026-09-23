@@ -661,3 +661,158 @@ describe('no-op mutations do not produce a new snapshot', () => {
     expect(s().data.projects.find((p) => p.id === project.id)!.name).toBe(renamed);
   });
 });
+
+describe('addProject', () => {
+  it('starts on the quarter passed in, not on the default capacity quarter', () => {
+    const created = s().addProject('Q4 thing', 'Q4.26');
+    expect(created.estimateMonths).toEqual(['2026-10', '2026-11', '2026-12']);
+    // Not the default period, which is what it used to be unconditionally.
+    expect(created.estimateMonths).not.toEqual(s().data.period.months);
+  });
+
+  it('falls back to the capacity quarter when no quarter is given', () => {
+    const created = s().addProject('Whenever');
+    expect(created.estimateMonths).toEqual(s().data.period.months);
+  });
+
+  it('falls back rather than throwing on a quarter key it cannot parse', () => {
+    // `quarterMonths` throws on a bad key, and losing the project you were
+    // creating is a worse outcome than starting on the default quarter.
+    const created = s().addProject('Bad key', 'not-a-quarter');
+    expect(created.estimateMonths).toEqual(s().data.period.months);
+  });
+
+  it('creates the project live, and grows the global horizon to its quarter', () => {
+    const created = s().addProject('Q1 thing', 'Q1.28');
+    expect(created.archived).toBe(false);
+    expect(s().data.estimateMonths).toEqual(expect.arrayContaining(['2028-01', '2028-03']));
+  });
+});
+
+describe('shiftProjectHorizon', () => {
+  /** A seeded project that actually carries estimate cells. */
+  const projectWithCells = () =>
+    s().data.projects.find((p) => s().data.estimateRows.some((r) => r.projectId === p.id))!;
+
+  const cellsOf = (projectId: string) => {
+    const rowIds = new Set(
+      s()
+        .data.estimateRows.filter((r) => r.projectId === projectId)
+        .map((r) => r.id),
+    );
+    return s().data.estimates.filter((e) => rowIds.has(e.rowId));
+  };
+
+  it('moves the horizon and every cell by the same offset, keeping the FTE', () => {
+    const src = projectWithCells();
+    const before = [...src.estimateMonths].sort();
+    const cellsBefore = cellsOf(src.id).map((e) => ({ ...e }));
+
+    // Sep -> Jan is the case this exists for: four months, across a year end.
+    const first = s().shiftProjectHorizon(src.id, 4);
+
+    const after = s().data.projects.find((p) => p.id === src.id)!;
+    expect(first).toBe(after.estimateMonths[0]);
+    expect(after.estimateMonths).toHaveLength(before.length);
+
+    const idx = (mk: string) => {
+      const [y, m] = mk.split('-').map(Number);
+      return y * 12 + (m - 1);
+    };
+    after.estimateMonths.forEach((mk, i) => expect(idx(mk) - idx(before[i])).toBe(4));
+
+    // Same cells, same FTE, each four months later — the allocation shape is
+    // exactly what must survive a shift.
+    const cellsAfter = cellsOf(src.id);
+    expect(cellsAfter).toHaveLength(cellsBefore.length);
+    for (const b of cellsBefore) {
+      const a = cellsAfter.find(
+        (c) => c.rowId === b.rowId && idx(c.monthKey) === idx(b.monthKey) + 4,
+      );
+      expect(a?.fte).toBe(b.fte);
+    }
+  });
+
+  it('shifts backwards too, across a year boundary', () => {
+    const src = projectWithCells();
+    const before = [...src.estimateMonths].sort();
+    s().shiftProjectHorizon(src.id, -9);
+    const after = s().data.projects.find((p) => p.id === src.id)!;
+    const idx = (mk: string) => {
+      const [y, m] = mk.split('-').map(Number);
+      return y * 12 + (m - 1);
+    };
+    after.estimateMonths.forEach((mk, i) => expect(idx(mk) - idx(before[i])).toBe(-9));
+  });
+
+  it('leaves the Work Order assignment and the created date alone', () => {
+    // The WO is a commercial fact and createdAt picks the rate era. Neither is
+    // a consequence of the schedule, so neither moves. See the action's header.
+    const src = s().data.projects.find((p) => Object.keys(p.woByQuarter).length > 0)!;
+    const wo = { ...src.woByQuarter };
+    const createdAt = src.createdAt;
+
+    s().shiftProjectHorizon(src.id, 6);
+
+    const after = s().data.projects.find((p) => p.id === src.id)!;
+    expect(after.woByQuarter).toEqual(wo);
+    expect(after.createdAt).toBe(createdAt);
+  });
+
+  it('is a no-op for a zero delta, an unknown project, and returns null', () => {
+    const src = projectWithCells();
+    const snapshot = s().data;
+    expect(s().shiftProjectHorizon(src.id, 0)).toBeNull();
+    expect(s().shiftProjectHorizon('no-such-project', 3)).toBeNull();
+    expect(s().data).toBe(snapshot); // same reference: nothing was written
+  });
+
+  it('leaves every other project’s cells where they were', () => {
+    const src = projectWithCells();
+    const other = s().data.projects.find((p) => p.id !== src.id && cellsOf(p.id).length > 0)!;
+    const otherBefore = cellsOf(other.id)
+      .map((e) => `${e.rowId}|${e.monthKey}|${e.fte}`)
+      .sort();
+
+    s().shiftProjectHorizon(src.id, 5);
+
+    const otherAfter = cellsOf(other.id)
+      .map((e) => `${e.rowId}|${e.monthKey}|${e.fte}`)
+      .sort();
+    expect(otherAfter).toEqual(otherBefore);
+  });
+});
+
+describe('setProjectArchived', () => {
+  it('archives and un-archives, restoring the project exactly', () => {
+    const src = s().data.projects[0];
+    const before = { ...src };
+
+    s().setProjectArchived(src.id, true);
+    expect(s().data.projects.find((p) => p.id === src.id)!.archived).toBe(true);
+
+    s().setProjectArchived(src.id, false);
+    // Un-archiving is exact because archiving changed nothing else.
+    expect(s().data.projects.find((p) => p.id === src.id)).toEqual(before);
+  });
+
+  it('drops the archived project out of the global estimate horizon', () => {
+    // A project whose horizon reaches a month no live project shares, so
+    // archiving it must visibly shrink the union the quarter picker reads.
+    const created = s().addProject('Far future', 'Q1.28');
+    expect(s().data.estimateMonths).toContain('2028-01');
+
+    s().setProjectArchived(created.id, true);
+    expect(s().data.estimateMonths).not.toContain('2028-01');
+
+    s().setProjectArchived(created.id, false);
+    expect(s().data.estimateMonths).toContain('2028-01');
+  });
+
+  it('is a no-op when the flag already holds that value', () => {
+    const src = s().data.projects[0];
+    const snapshot = s().data;
+    s().setProjectArchived(src.id, false);
+    expect(s().data).toBe(snapshot);
+  });
+});

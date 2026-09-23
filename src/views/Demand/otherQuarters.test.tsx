@@ -190,3 +190,24 @@ describe('the quarter’s money is unaffected by how the list is arranged', () =
     screen.getByText(/^\d+ of \d+$/); // single match — no section may duplicate this shape
   });
 });
+
+describe('a horizon that crosses a year boundary', () => {
+  it('reads and jumps chronologically, not lexically', () => {
+    // 'Q1.27' sorts BEFORE 'Q3.26' as a string, so a bare .sort() on quarter
+    // keys printed a project running Nov 26 - Jan 27 as "Q1.27 – Q4.26" and
+    // pointed its Go-to button at the far END of the range. Unreachable while
+    // the seed spanned one quarter; `shiftProjectHorizon` makes it ordinary.
+    const project = s().data.projects.find((p) =>
+      s().data.estimateRows.some((r) => r.projectId === p.id),
+    )!;
+    // Jul-Sep 26 + 4 => Nov 26 - Jan 27, i.e. Q4.26 then Q1.27.
+    s().shiftProjectHorizon(project.id, 4);
+    renderDemand();
+
+    const section = elsewhereSection();
+    expect(within(section).getByText('Q4.26 – Q1.27')).toBeTruthy();
+    // The jump target is the EARLIER quarter, where the work actually starts.
+    expect(within(section).getByRole('button', { name: 'Go to Q4.26' })).toBeTruthy();
+    expect(within(section).queryByRole('button', { name: 'Go to Q1.27' })).toBeNull();
+  });
+});

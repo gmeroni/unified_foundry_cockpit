@@ -1,0 +1,93 @@
+/* ShiftProjectDialog — move a project's whole horizon to a new start month. */
+
+/* ---- Shift-project tile --------------------------------------------------- */
+
+.shift-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  max-width: 440px;
+}
+
+.shift-dialog__lead {
+  margin: 0;
+  color: var(--c-text);
+}
+
+.shift-dialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.shift-dialog__label {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+/* Now / After / Shift, as a three-row key-value block. `dt` is a fixed column
+   so the three values line up and the range change reads as one movement. */
+.shift-dialog__preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.shift-dialog__preview > div {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.shift-dialog__preview dt {
+  color: var(--c-text-muted);
+}
+
+.shift-dialog__preview dd {
+  margin: 0;
+  color: var(--c-text);
+}
+
+/* The stale-Work-Order notice. Amber and not red: nothing is broken and nothing
+   is lost — an assignment stops matching, which is a thing to know before you
+   confirm, not a failure. */
+.shift-dialog__warn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--c-warn);
+  border-radius: var(--r-sm);
+  background: var(--c-warn-weak);
+}
+
+.shift-dialog__warn-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  color: var(--c-warn);
+}
+
+.shift-dialog__warn-list {
+  margin: 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--c-text);
+}
+
+.shift-dialog__warn-body {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--c-text);
+}
+
+.shift-dialog__note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--c-text-muted);
+}

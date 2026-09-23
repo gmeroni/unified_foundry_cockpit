@@ -195,6 +195,9 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
       if (p.creditWo !== null && typeof p.creditWo !== 'string') {
         errors.push(`projects[${i}].creditWo must be null or a string (WO code)`);
       }
+      if (typeof p.archived !== 'boolean') {
+        errors.push(`projects[${i}].archived must be a boolean`);
+      }
     });
   }
 

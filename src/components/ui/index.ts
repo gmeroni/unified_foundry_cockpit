@@ -20,6 +20,7 @@ export { ToastProvider, useToast } from './Toast';
 export type { ToastApi, ToastItem, ToastTone } from './Toast';
 
 export {
+  ArchiveIcon,
   ChevronIcon,
   CloseIcon,
   GearIcon,
@@ -27,6 +28,7 @@ export {
   CopyIcon,
   DownloadIcon,
   NoteIcon,
+  ShiftIcon,
   TrashIcon,
 } from './icons';
 export type { ChevronDir } from './icons';

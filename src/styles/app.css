@@ -261,6 +261,17 @@ html[data-theme='dark'] body::after {
   border-color: color-mix(in srgb, var(--c-neutral) 32%, transparent);
 }
 
+/* Archived reuses the neutral descoped tone deliberately: both mean "carries no
+   money", and inventing a sixth chip colour for the second of them would spend
+   a hue on a distinction the eye does not need to make at chip size. The two
+   are told apart by their words, and by the card they sit on. */
+.chip--archived {
+  color: var(--c-neutral);
+  background: var(--c-neutral-weak);
+  border-color: color-mix(in srgb, var(--c-neutral) 32%, transparent);
+  font-style: italic;
+}
+
 /* Mono tabular numerals for numeric contexts (KPIs, grids, money, FTE) */
 .num {
   font-family: var(--font-mono);

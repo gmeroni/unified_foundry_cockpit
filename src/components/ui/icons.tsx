@@ -147,3 +147,44 @@ export function CloseIcon({ size = 16 }: { size?: number }) {
     </svg>
   );
 }
+
+/**
+ * Archive — a lidded box. Deliberately NOT a bin: the whole point of archiving
+ * is that it is not deleting, and the two actions sit side by side in the
+ * project card's action row where a second bin-shaped glyph would read as a
+ * second way to destroy the thing.
+ */
+export function ArchiveIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
+        <rect x="2" y="2.6" width="12" height="3" rx="0.8" />
+        <path d="M3.2 5.6v6.6a1.2 1.2 0 0 0 1.2 1.2h7.2a1.2 1.2 0 0 0 1.2-1.2V5.6" />
+        <path d="M6.4 8.4h3.2" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * Shift in time — a calendar with an arrow leaving its right edge. Shares the
+ * CalendarIcon frame on purpose, because the thing being moved is the months,
+ * not the project.
+ */
+export function ShiftIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M8.8 13.4H3.4A1.4 1.4 0 0 1 2 12V4.6a1.4 1.4 0 0 1 1.4-1.4h7.2A1.4 1.4 0 0 1 12 4.6v2.2" />
+        <path d="M2 6.4h10M5 2v2.4M9 2v2.4" />
+        <path d="M9.8 11h4.4m-1.8-1.8L14.2 11l-1.8 1.8" />
+      </g>
+    </svg>
+  );
+}

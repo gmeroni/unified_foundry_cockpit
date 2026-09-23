@@ -6,4 +6,4 @@
  * JSON file it would have to migrate. Bump it in the same commit as the
  * migration step that produces the new shape.
  */
-export const CURRENT_SCHEMA_VERSION = 10;
+export const CURRENT_SCHEMA_VERSION = 11;

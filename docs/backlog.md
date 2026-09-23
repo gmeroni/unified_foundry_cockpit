@@ -66,8 +66,8 @@ seed is served to anyone at all.
   it priced at v8.
 
   It was the LITERAL that rewrote rate data. Any post-cutoff project in an
-  imported v8 snapshot repriced to 395/840 — figures its owner never set, and a
-  euro either side of the live pair. And a v8 card with no `flexSimpleRate` at
+  imported v8 snapshot repriced to that fixed pair — figures its owner never set,
+  and a rounding of the live one at that. And a v8 card with no `flexSimpleRate` at
   all used to import clean, because the missing field it would have been derived
   from was filled with a constant; it is now rejected naming both fields.
 
@@ -76,12 +76,25 @@ seed is served to anyone at all.
   migration having read the snapshot. Both that test and the malformed-card one
   fail against the previous code.
 
-- **Residual: the `RateConfig` doc comments.** `src/domain/types.ts:158-172`
-  annotates each field with a figure — `833`, `520`, `1120`, and a `395`/`840`
-  pair that is now no environment's card. Repo disclosure only, not served:
-  comments and types are erased at build, so `check:seed`'s chunk grep is right
-  not to see them. Fixing it is deleting the figures from the comments, which
-  costs nothing and was left out of the migration change on scope.
+- **The `RateConfig` doc comments — fixed 2026-09-14.** `src/domain/types.ts`
+  annotated every field with its figure. The block now quotes none, and carries a
+  header saying so, on the grounds `src/engine/cost.ts` already refuses the
+  threshold: each field is DATA, editable in Data & Settings and different in
+  every environment, so a number there documents nothing and costs something. The
+  baseline rate named three times in `ProjectEstimateGrid`'s comments, and the
+  fixed pair named in `migrateV8toV9`'s, went with it.
+
+  Never a live exposure, and worth being precise about why rather than claiming a
+  save: comments and types are erased at build, so `check:seed`'s chunk grep was
+  right not to flag them, and the repository is private. The served chunk was the
+  blocker. This is hygiene.
+
+- **Residual, deliberate: this document.** The rate-card entry above writes out
+  the previous card in full, and it is the most complete copy left in the repo.
+  Kept, because an audit trail for a scrub is not worth much if it cannot say
+  what was replaced, and nothing depends on it — `check:seed` compares against
+  the gitignored live store, not against anything written here. Delete the
+  figures from it if this repository ever stops being private.
 
 - **An admin can be socially engineered by an unverified email — mitigated, not
   closed.** Registration is open, `email_verified` is neither requested nor
@@ -219,15 +232,39 @@ oracle:live` is byte-identical before and after a project is marked.
   production and is used twice -- do NOT edit either), `db/seed.sql` +
   `npm run gen:seed`, and a control in `ProjectAttributeBar.tsx`.
 
-- **There is no archive, and `descoped` is not one.** `removeProject`
-  (`src/state/slices/projects.ts:123`) is still the only way to get a project off
-  the page for good. `descoped` looks like the soft alternative but is a
-  COMMERCIAL state -- "was priced, removed from scope", with a client estimate
-  that becomes a negative pipeline adjustment or a WO credit -- so parking a
-  stale estimate there silently moves money. _Accept:_ an archived project leaves
-  the list, appears under a deliberate "archived" view, and changes no euro.
-  _Files:_ same surface as above; the two want designing together, not
-  separately.
+- **CLOSED -- there is an archive now (`Project.archived`, schema v11).** The
+  item argued that `removeProject` was the only way off the page and that
+  `descoped` was not the soft alternative, because descoped is a COMMERCIAL
+  state whose client estimate becomes a negative pipeline adjustment -- so
+  parking a stale estimate there does not zero it, it SUBTRACTS it. That
+  reasoning held and is now written into `src/domain/types.ts`'s `archived` doc
+  and `db/migrations/0004_project_archived.sql`'s header.
+
+  Archived is excluded from `computeCost` (`classifyCells` AND the descoped
+  phase, so a project that is both subtracts nothing), `demandBySkillMonth`,
+  `deriveOfficialContract`, both Contract panels, and the global
+  `estimateMonths` union. It is a shelf at the foot of Project Estimates,
+  collapsed by default, searchable, with Unarchive on the collapsed row.
+
+  _Accept (met):_ the oracle and every seed-pinned euro is unchanged -- nothing
+  in the seed is archived, and the flag is inert at `false`, so
+  `src/engine/oracle.test.ts` and the 58 e2e assertions passed untouched.
+
+  **One caveat the item did not anticipate, and it is not "changes no euro".**
+  Archiving DOES move another project's money in one case, and correctly:
+  `assignTiers` walks projects in `order` accumulating against the baseline
+  budget, so withdrawing a project returns its man-days to the pool and a later
+  project can flip flex -> baseline. Pinned in `src/engine/cost.test.ts`. It is
+  unobservable on the live dataset only because the budget has never been
+  crossed (`src/engine/cost.ts`'s measured-status block); it is observable on
+  the seed, where the cutoff lands at project five of eight.
+
+- **The remaining half: a per-quarter annotation is still unbuilt.** The item
+  above this one -- a state that distinguishes "estimated, no WO yet" from
+  "quoted and lost" -- is untouched by the archive, and its argument (a flat
+  project-level enum is a regression to the v3 model; it must be ANNOTATION
+  ONLY) still stands. `archived` is deliberately not that: it is one boolean
+  meaning "not in the plan", read by the engine on purpose.
 
 ## Open, from the 2026-09-11 production incident
 

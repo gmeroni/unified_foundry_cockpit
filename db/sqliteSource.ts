@@ -41,6 +41,13 @@
 //
 // It goes with the file: this module is deleted when data/cockpit.db is, and the
 // rule drops back to two copies then.
+//
+// ONE COLUMN IS DEFAULTED RATHER THAN READ, for the same reason one table is
+// derived: `project.archived` (schema v11) also postdates this file, so
+// `SELECT *` returns rows without it and the shared mapper reads `undefined`
+// into a `boolean NOT NULL`. MISSING_COLUMNS below supplies `false`, which is
+// what db/migrations/0004_project_archived.sql writes on the other path. The
+// two must agree, and db/sqliteSource.test.ts pins that they do.
 
 import { DatabaseSync } from 'node:sqlite';
 import type { Queryable } from './pg.ts';
@@ -48,16 +55,64 @@ import type { Queryable } from './pg.ts';
 /**
  * The columns SQLite stored as INTEGER 0/1 and Postgres stores as `boolean`.
  * Keyed by column name, which is unambiguous here: `premium_flex` exists only on
- * skill_profile and `descoped` only on project. Converting at this boundary is
- * what lets the mapper read `r.descoped` as the boolean the generated row type
- * says it is, from either store.
+ * skill_profile, and `descoped` and `archived` only on project. Converting at
+ * this boundary is what lets the mapper read `r.descoped` as the boolean the
+ * generated row type says it is, from either store.
  */
-const BOOLEAN_COLUMNS = new Set(['premium_flex', 'descoped']);
+const BOOLEAN_COLUMNS = new Set(['premium_flex', 'descoped', 'archived']);
 
-function normalise(rows: unknown[]): unknown[] {
+/**
+ * Columns this file PREDATES, and the value to present instead.
+ *
+ * The same argument as DERIVED_TABLE, one level down: `resource_quarter` was a
+ * whole table added after the file stopped being written to, and `archived` is
+ * a column added after it (schema v11, db/migrations/0004_project_archived.sql).
+ * `SELECT *` therefore returns a project row with no `archived` key at all, the
+ * mapper's `archived: r.archived` reads `undefined`, and `writeSnapshot` then
+ * offers that to a `boolean NOT NULL` column -- so `npm run push:live`, the one
+ * command that moves the real client dataset, fails on all 23 projects.
+ *
+ * `false` and not `true`, for the reason the migration's own header gives: every
+ * project in this file was in the plan, and it is the value
+ * `ALTER TABLE ... DEFAULT false` writes on the Postgres side. The two paths
+ * into the new schema have to agree, and this is the third place that rule is
+ * written -- the other two being that migration and `migrateV10toV11`.
+ *
+ * KEYED BY TABLE, unlike BOOLEAN_COLUMNS, and the difference is forced rather
+ * than stylistic. A conversion can key on the column NAME because the key being
+ * present in the row already proves which table the row came from. A default
+ * cannot: an absent key looks identical on a `sow` row and a `project` row, so
+ * a name-keyed default would staple `archived` onto every table in the file and
+ * `npm run check:fidelity` -- which compares cell by cell, per table -- would
+ * report a phantom column on all of them.
+ *
+ * Only ever ADDS a missing key. A file that does carry the column keeps its own
+ * value, and BOOLEAN_COLUMNS above converts it.
+ */
+const MISSING_COLUMNS: Record<string, Record<string, unknown>> = {
+  project: { archived: false },
+};
+
+/** The table a `SELECT * FROM <table> ORDER BY seq` reads, or null if unclear. */
+function tableOf(sql: string): string | null {
+  const match = /\bfrom\s+([a-z_][a-z0-9_]*)/i.exec(sql);
+  return match ? match[1]!.toLowerCase() : null;
+}
+
+function normalise(rows: unknown[], table: string | null): unknown[] {
+  // Looked up ONCE per result set, not per row: all but one table has no
+  // entry, so the common case is a single undefined check below.
+  const defaults = table !== null ? MISSING_COLUMNS[table] : undefined;
   return rows.map((row) => {
     const record = row as Record<string, unknown>;
     let converted: Record<string, unknown> | null = null;
+    if (defaults) {
+      for (const [key, value] of Object.entries(defaults)) {
+        if (key in record) continue; // the file has it; leave it to BOOLEAN_COLUMNS
+        converted ??= { ...record };
+        converted[key] = value;
+      }
+    }
     for (const key of Object.keys(record)) {
       if (!BOOLEAN_COLUMNS.has(key)) continue;
       converted ??= { ...record };
@@ -185,7 +240,14 @@ export interface SqliteSource extends Queryable {
 /** Open `file` for reading. Throws if it is not there -- callers check first. */
 export function openSqliteSource(file: string): SqliteSource {
   const db = new DatabaseSync(file, { readOnly: true });
-  const run = (sql: string): unknown[] => normalise(db.prepare(resolveStatement(sql)).all());
+  const run = (sql: string): unknown[] => {
+    const resolved = resolveStatement(sql);
+    // The ORIGINAL sql names the table, not the resolved one: the derived
+    // `resource_quarter` read is rewritten into a statement that selects FROM
+    // allocation, and taking the table off that would apply project defaults
+    // to the wrong rows if the map ever grew an entry for it.
+    return normalise(db.prepare(resolved).all(), tableOf(sql));
+  };
   return {
     query<T>(sql: string, params: readonly unknown[] = []): Promise<T[]> {
       if (params.length > 0) {

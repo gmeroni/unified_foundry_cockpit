@@ -358,6 +358,22 @@ function classifyCells(pass: Pass, acc: Accumulators): void {
 
     acc.projectMD.set(project.id, (acc.projectMD.get(project.id) ?? 0) + md);
 
+    // ARCHIVED FIRST, and before the descoped branch on purpose: an archived
+    // project reaches no figure at all, so it must not even record the
+    // per-quarter MD that phase 4 uses to place a descoped client Estimate. A
+    // project that is both would otherwise still SUBTRACT its estimate from
+    // pipeline -- the one outcome archiving is supposed to rule out.
+    //
+    // `continue` here and not a filter on `state.projects`: keeping the project
+    // in `projectById` and in the 0-fill at `emptyAccumulators` is what keeps
+    // `projectCost.get(id)` a 0 rather than an `undefined`, and an undefined
+    // there sends `projectEstimateSplit` down proratedEstimateByQuarter's
+    // EVEN-SPLIT branch -- so an archived card would render an estimate spread
+    // the app never computed. It also keeps it out of `autoMDByProjectQuarter`,
+    // so `assignTiers` never sees it and cannot bill it at the `?? 'flex'`
+    // fallback.
+    if (project.archived) continue;
+
     // Descoped projects are excluded from cost, but their MD per quarter decides
     // which quarter(s) their client Estimate is attributed to (phase 4).
     if (project.descoped) {
@@ -531,6 +547,11 @@ function applyDescopedEstimates(
   };
 
   for (const p of state.projects) {
+    // `p.archived` first: archived beats descoped, so a project that is both
+    // contributes no negative adjustment. classifyCells already withheld its
+    // descopedMDByProject entry, but this loop reads `state.projects` directly
+    // and would otherwise fall through to the no-MD spread below.
+    if (p.archived) continue;
     if (!p.descoped || p.clientEstimate == null || p.clientEstimate <= 0) continue;
     const est = p.clientEstimate;
     const creditWo = resolveCreditWo(p, knownWo);

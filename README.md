@@ -14,13 +14,13 @@ It answers two questions at a glance:
 
 ## The five views
 
-| View                              | What it does                                                                                                                                                                                                  |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Cockpit** (`/`)                 | Supply/demand KPI tiles, the skill × month gap heatmap, and the biggest deficits.                                                                                                                             |
-| **Team Capacity** (`/capacity`)   | The selected quarter's own roster: weekly FTE per person per area (4 weeks × 3 months), rolled up to supply by skill and month. Each quarter owns its roster — copy one forward rather than re-adding people. |
-| **Project Estimates** (`/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. Plus demand by skill.                                                                          |
-| **Contract & SOW** (`/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                                                                                                |
-| **Data & Settings** (`/data`)     | Skill profiles, rate card, SOW registry, business-day overrides, import/export/reset.                                                                                                                         |
+| View                              | What it does                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cockpit** (`/`)                 | Supply/demand KPI tiles, the skill × month gap heatmap, and the biggest deficits.                                                                                                                                                                                                                                                            |
+| **Team Capacity** (`/capacity`)   | The selected quarter's own roster: weekly FTE per person per area (4 weeks × 3 months), rolled up to supply by skill and month. Each quarter owns its roster — copy one forward rather than re-adding people.                                                                                                                                |
+| **Project Estimates** (`/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. A new project starts on the quarter you are looking at; an existing one can be **shifted** to a later start month with its monthly effort intact, or **archived** onto a shelf at the foot of the page. Plus demand by skill. |
+| **Contract & SOW** (`/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                                                                                                                                                                                                                               |
+| **Data & Settings** (`/data`)     | Skill profiles, rate card, SOW registry, business-day overrides, import/export/reset.                                                                                                                                                                                                                                                        |
 
 ## The money model
 
@@ -50,6 +50,12 @@ It answers two questions at a glance:
   absent means **pipeline**. A **descoped** project costs nothing but its client
   estimate is a negative adjustment — either a credit against a named WO, or a
   reduction of net pipeline.
+- An **archived** project reaches no figure at all: no demand, no gap, no cost,
+  no pipeline, no contracted value, and its months leave the global horizon.
+  That is the difference from descoped, and it is the whole point of having
+  both — descoped SUBTRACTS a project that was priced and cut, archived
+  contributes nothing in either direction. Archived wins wherever both apply.
+  It is reversible, and reversing it restores the project exactly.
 
 `src/engine/cost.ts` is the authority on all of the above; the header comment
 there is the specification.

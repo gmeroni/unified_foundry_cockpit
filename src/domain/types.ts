@@ -120,6 +120,25 @@ export interface Project {
    * non-descoped projects.
    */
   creditWo: string | null;
+  /**
+   * Shelved: kept in the store, excluded from EVERY figure — no demand, no gap,
+   * no cost, no pipeline, no contracted value — and left out of the global
+   * `estimateMonths` union. Reversible, and un-archiving restores the project
+   * exactly, because archiving changes nothing else about it.
+   *
+   * NOT A SECOND `descoped`, and the difference is money. Descoped is a
+   * commercial state: the project was priced, the scope was removed, and its
+   * `clientEstimate` still lands as a NEGATIVE adjustment — a credit against
+   * `creditWo`, or a reduction of net pipeline. So recording a project that
+   * simply never happened as descoped does not zero it, it SUBTRACTS it.
+   * Archived contributes nothing in either direction.
+   *
+   * The two are orthogonal, not exclusive. A project may be both, and
+   * ARCHIVED WINS everywhere, because "not in the plan at all" is the stronger
+   * statement — `src/engine/cost.ts`'s descoped phase skips archived projects
+   * for that reason.
+   */
+  archived: boolean;
 }
 
 /** A T4 role row (Project × Role). Carries a display label + the resolved skill. */
@@ -131,7 +150,8 @@ export interface EstimateRow {
   order: number;
   /**
    * Flat €/day rate override for every cell in this row.
-   * - null  => auto tiered rate (enters the quarter's 420-MD baseline pool when contracted).
+   * - null  => auto tiered rate (enters the quarter's baseline pool when contracted,
+   *   sized by `RateConfig.baselineThresholdMD`).
    * - number => bills FLAT at this rate; EXCLUDED from the baseline pool (no baseline discount).
    */
   rateOverride: number | null;
@@ -152,24 +172,35 @@ export interface Sow {
   order: number;
 }
 
+/**
+ * The rate card.
+ *
+ * NO FIGURE IS QUOTED ANYWHERE IN THIS BLOCK, deliberately. Every field below is
+ * DATA — editable in Data & Settings and different in every environment — so a
+ * number here documents nothing and commits a real day rate to a repository
+ * whose seed is served publicly. `src/engine/cost.ts`'s header refuses the
+ * threshold figure on the same grounds. The demo card is `db/seed.sql`; the live
+ * one exists only in the store, which is gitignored.
+ */
 export interface RateConfig {
   currency: string; // 'EUR'
-  baselineThresholdMD: number; // 420 — man-days billed at the baseline rate
-  baselineRate: number; // 833 €/day (all roles, within the baseline pool)
+  baselineThresholdMD: number; // man-days per quarter billed at the baseline rate
+  baselineRate: number; // €/day, all roles, within the baseline pool
   /**
    * LEGACY flex rates — apply to projects created BEFORE the rate cutoff
    * (see RATE_CUTOFF_ISO in ./rates). Retained unchanged so old projects keep
    * their original figures.
    */
-  flexSimpleRate: number; // 520 €/day (non-premium roles, flex tier) — legacy/pre-cutoff
-  flexPremiumRate: number; // 1120 €/day (premium roles, flex tier) — legacy/pre-cutoff
+  flexSimpleRate: number; // €/day, non-premium roles, flex tier — legacy/pre-cutoff
+  flexPremiumRate: number; // €/day, premium roles, flex tier — legacy/pre-cutoff
   /**
    * NEW flex rates — apply to projects created ON/AFTER the rate cutoff. Derived
-   * from the correct USD→EUR conversion of the source rates ($450 / $960 at the
-   * highest euros-per-dollar rate over Dec 2025–Aug 2026).
+   * from the correct USD→EUR conversion of the source day rates, taken at the
+   * highest euros-per-dollar rate over Dec 2025–Aug 2026. The source rates are
+   * themselves commercial figures and are not written here either.
    */
-  newFlexSimpleRate: number; // 395 €/day (non-premium roles, flex tier) — post-cutoff
-  newFlexPremiumRate: number; // 840 €/day (premium roles, flex tier) — post-cutoff
+  newFlexSimpleRate: number; // €/day, non-premium roles, flex tier — post-cutoff
+  newFlexPremiumRate: number; // €/day, premium roles, flex tier — post-cutoff
 }
 
 export interface BusinessDayOverride {

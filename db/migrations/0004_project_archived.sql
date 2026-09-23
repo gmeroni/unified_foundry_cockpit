@@ -1,0 +1,52 @@
+-- Give a project a way to be shelved without being deleted.
+--
+-- `removeProject` takes a project and every estimate row and cell with it, and
+-- there is no undo stack -- so the only way to say "this almost certainly is not
+-- happening" was to leave it in the plan, where it went on demanding people and
+-- counting as pipeline opportunity. The delivery lead's real answer to a dead
+-- project was therefore to keep inflating the forecast or to lose the work.
+--
+-- WHY NOT `descoped`, WHICH LOOKS LIKE THE SOFT ALTERNATIVE. Descoped is a
+-- COMMERCIAL state with a money meaning: the project was priced, the scope was
+-- removed, and its client estimate is still a NEGATIVE ADJUSTMENT -- a credit
+-- against a named WO, or a reduction of net pipeline (src/engine/cost.ts's
+-- header specifies it). Recording a project that never happened as descoped
+-- therefore does not zero it, it SUBTRACTS it, and the portfolio reads lower
+-- than the truth. Archived contributes nothing in either direction.
+--
+-- The two are orthogonal rather than exclusive, and the column shape says so:
+-- a project can be both, and archived wins in every figure, because "not in the
+-- plan at all" is the stronger statement. src/engine/cost.ts's descoped phase
+-- skips archived projects for exactly that reason.
+--
+-- WHAT THIS COLUMN DOES NOT DO, said out loud. It is not a workflow, an
+-- approval or an audit trail: there is no archived_at, no archived_by, and no
+-- record of what the project looked like before. Un-archiving restores the
+-- project exactly, because nothing about it was changed -- which is the whole
+-- point, and also the whole feature. If a reason or a date is ever wanted, the
+-- description field already exists and this column does not grow satellites.
+--
+-- FORWARD-ONLY, LIKE EVERY MIGRATION IN THIS CHAIN, and folded back into
+-- db/schema.sql, where `archived` is the LAST column of `project` because
+-- ALTER TABLE ADD COLUMN appends and db/schemaParity.test.ts compares the two
+-- catalogues by ordinal_position.
+
+-- THE DEFAULT IS THE BACKFILL, and then it is dropped.
+--
+-- A bare `ADD COLUMN ... NOT NULL` fails on a non-empty table, so the DEFAULT is
+-- what fills the existing rows -- every project that exists today is live, which
+-- is the only backfill that preserves what the app currently shows. The
+-- DROP DEFAULT is not tidying: schemaParity compares `column_default` out of
+-- information_schema.columns, so a default left standing here would differ from
+-- a schema.sql that declares none, and the parity test would fail. `descoped`
+-- sets the precedent of no default -- the app always writes the field.
+--
+-- This matters beyond a fresh database, where it selects nothing. The browser
+-- NEVER migrates a snapshot read at boot: app/(cockpit)/layout.tsx reads the
+-- store server-side and `adoptBootSnapshot` hands it straight to `replaceAll`.
+-- So for every database that already holds a snapshot -- Neon, a COCKPIT_PGDATA
+-- directory, a TEST_DATABASE_URL -- THIS is the migration, and
+-- `migrateV10toV11` in src/state/migrations.ts covers only the import and fetch
+-- paths. Both must agree that an existing project is not archived.
+ALTER TABLE project ADD COLUMN archived boolean NOT NULL DEFAULT false;
+ALTER TABLE project ALTER COLUMN archived DROP DEFAULT;

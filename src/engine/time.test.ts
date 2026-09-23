@@ -9,6 +9,8 @@ import {
   fiscalYearOf,
   indexBusinessDayOverrides,
   monthLabel,
+  monthShiftToQuarter,
+  monthsBetween,
   nextMonth,
   orderedFiscalYears,
   orderedQuarters,
@@ -17,6 +19,7 @@ import {
   quarterKeyOf,
   quarterMonths,
   quarterWeeks,
+  shiftMonth,
   weekKey,
   weekLabel,
   weeksOfMonth,
@@ -297,5 +300,44 @@ describe('business-day caching', () => {
     expect(businessDaysInMonthIndexed('2026-07', indexBusinessDayOverrides(dupes))).toBe(
       businessDaysInMonth('2026-07', dupes),
     );
+  });
+});
+
+describe('shiftMonth / monthsBetween', () => {
+  it('shifts forward across a year boundary — the Sep-to-Jan case', () => {
+    expect(shiftMonth('2026-09', 4)).toBe('2027-01');
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+    expect(shiftMonth('2026-01', 12)).toBe('2027-01');
+  });
+
+  it('shifts backward across a year boundary', () => {
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonth('2027-01', -4)).toBe('2026-09');
+    expect(shiftMonth('2026-03', -14)).toBe('2025-01');
+  });
+
+  it('a zero delta is the identity', () => {
+    expect(shiftMonth('2026-07', 0)).toBe('2026-07');
+  });
+
+  it('measures the signed distance, and inverts shiftMonth', () => {
+    expect(monthsBetween('2026-09', '2027-01')).toBe(4);
+    expect(monthsBetween('2027-01', '2026-09')).toBe(-4);
+    expect(monthsBetween('2026-07', '2026-07')).toBe(0);
+    for (const [a, b] of [
+      ['2026-09', '2027-01'],
+      ['2025-12', '2026-01'],
+      ['2028-03', '2026-11'],
+    ] as const) {
+      expect(shiftMonth(a, monthsBetween(a, b))).toBe(b);
+    }
+  });
+
+  it('agrees with monthShiftToQuarter when the offset is a whole quarter', () => {
+    // The two helpers must not drift: a quarter-aligned shift is just a
+    // shiftMonth of 3n, and duplicate/shift would otherwise disagree.
+    const months = ['2026-07', '2026-08', '2026-09'];
+    const viaQuarter = months.map(monthShiftToQuarter(months, 'Q1.27'));
+    expect(viaQuarter).toEqual(months.map((m) => shiftMonth(m, 6)));
   });
 });

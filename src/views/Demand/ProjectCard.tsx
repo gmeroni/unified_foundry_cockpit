@@ -10,18 +10,21 @@ import { formatDate, formatMD, formatMoney, formatMoneyK, formatSignedMoney } fr
 import { useCost, useData } from '@/state/hooks';
 import { useStore } from '@/state/store';
 import {
+  ArchiveIcon,
   Button,
   CalendarIcon,
   ConfirmDialog,
   CopyIcon,
   MoneyInput,
   NoteIcon,
+  ShiftIcon,
   TrashIcon,
 } from '@/components/ui';
 import { ProjectAttributeBar } from './ProjectAttributeBar';
 import { ProjectEstimateGrid } from './ProjectEstimateGrid';
 import { FundingSplitBreakdown } from './FundingSplitBreakdown';
 import { DuplicateProjectDialog } from './DuplicateProjectDialog';
+import { ShiftProjectDialog } from './ShiftProjectDialog';
 import { ProjectDescriptionDialog } from './ProjectDescriptionDialog';
 import { FUND_MOD } from '@/domain/funding';
 import { fundingShares, projectEstimateSplit, woFor, woLabeller } from '@/derive/project';
@@ -48,9 +51,11 @@ export function ProjectCard({
   const data = useData();
   const updateProject = useStore((s) => s.updateProject);
   const removeProject = useStore((s) => s.removeProject);
+  const setProjectArchived = useStore((s) => s.setProjectArchived);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [shiftOpen, setShiftOpen] = useState(false);
 
   // WO code -> "code — label" for the collapsed status-chip tooltip.
   const woTitle = useMemo(() => woLabeller(data.sows), [data.sows]);
@@ -73,12 +78,14 @@ export function ProjectCard({
 
   const hasDescription = project.description.trim().length > 0;
   const descoped = project.descoped;
+  const archived = project.archived;
   const className = [
     'card',
     'project-card',
     collapsed ? 'project-card--collapsed' : '',
     collapsed && mergeSelected ? 'project-card--merge-selected' : '',
     descoped ? 'project-card--descoped' : '',
+    archived ? 'project-card--archived' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -158,7 +165,20 @@ export function ProjectCard({
                 );
               })}
               {descoped && <span className="chip chip--descoped">Descoped</span>}
+              {archived && <span className="chip chip--archived">Archived</span>}
             </span>
+            {archived && (
+              <Button
+                variant="subtle"
+                size="sm"
+                className="pc-sum__unarchive"
+                aria-label={`Unarchive ${project.name}`}
+                title={`Put ${project.name} back into the plan`}
+                onClick={() => setProjectArchived(project.id, false)}
+              >
+                Unarchive
+              </Button>
+            )}
             {showMergeToggle && (
               <button
                 type="button"
@@ -212,6 +232,30 @@ export function ProjectCard({
                   onClick={() => setDuplicateOpen(true)}
                 >
                   <CopyIcon />
+                </Button>
+                <Button
+                  variant="icon"
+                  size="sm"
+                  title="Shift this project to a different start month, keeping its monthly effort"
+                  aria-label="Shift project months"
+                  onClick={() => setShiftOpen(true)}
+                >
+                  <ShiftIcon />
+                </Button>
+                <Button
+                  variant="icon"
+                  size="sm"
+                  className={archived ? 'pc-icon-archived' : undefined}
+                  title={
+                    archived
+                      ? 'Unarchive — put this project back into demand, cost and pipeline'
+                      : 'Archive — keep the project, take it out of every figure'
+                  }
+                  aria-label={archived ? 'Unarchive project' : 'Archive project'}
+                  aria-pressed={archived}
+                  onClick={() => setProjectArchived(project.id, !archived)}
+                >
+                  <ArchiveIcon />
                 </Button>
                 <Button
                   variant="icon"
@@ -322,6 +366,10 @@ export function ProjectCard({
           instead of an effect reseeding it after the first paint. */}
       {duplicateOpen && (
         <DuplicateProjectDialog project={project} open onClose={() => setDuplicateOpen(false)} />
+      )}
+
+      {shiftOpen && (
+        <ShiftProjectDialog project={project} open onClose={() => setShiftOpen(false)} />
       )}
 
       {descriptionOpen && (

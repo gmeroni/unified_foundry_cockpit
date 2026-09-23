@@ -317,6 +317,40 @@ describe('migrate', () => {
     expect(result.data!.projects.every((p) => p.description === '')).toBe(true);
   });
 
+  it('migrates a v10 object (no archived) to v11, backfilling archived=false', () => {
+    // false and not true: every project in a pre-v11 snapshot was in the plan,
+    // and this is the only backfill that leaves the figures the file already
+    // showed untouched. It must also agree with
+    // db/migrations/0004_project_archived.sql's `DEFAULT false`, which is the
+    // backfill on the path the browser never runs.
+    const raw = rawSeed();
+    raw.schemaVersion = 10;
+    raw.projects = (raw.projects as Array<Record<string, unknown>>).map((p) => {
+      const legacy = { ...p };
+      delete legacy.archived;
+      return legacy;
+    });
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(result.data!.projects.every((p) => p.archived === false)).toBe(true);
+  });
+
+  it('leaves an archived project archived when the field is already set', () => {
+    // Idempotence with a value, not just with a shape: a v11 file re-imported
+    // must not be un-shelved by a step that only checks for absence.
+    const raw = rawSeed();
+    (raw.projects as Array<Record<string, unknown>>)[0].archived = true;
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.projects[0].archived).toBe(true);
+    expect(result.data!.projects.slice(1).every((p) => p.archived === false)).toBe(true);
+  });
+
   it('rejects a missing schemaVersion', () => {
     const raw = rawSeed();
     delete raw.schemaVersion;
@@ -348,6 +382,7 @@ function maximalCurrent(): Record<string, unknown> {
   projects[1].descoped = true;
   projects[1].clientEstimate = 40_000;
   projects[1].creditWo = 'SOW-B2';
+  projects[3].archived = true; // shelved, and it must survive the chain
   projects[2].createdAt = '2026-09-15T08:30:00.000Z'; // post rate-cutoff
   projects[2].woByQuarter = { 'Q3.26': 'SOW-A1', 'Q4.26': 'SOW-B2' };
   projects[2].estimateMonths = ['2026-07', '2026-08', '2026-09', '2026-10'];

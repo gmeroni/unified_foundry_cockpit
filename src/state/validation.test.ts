@@ -253,6 +253,16 @@ describe('validateAppState — per project', () => {
     );
   });
 
+  it('archived must be a boolean, and a missing one is rejected not defaulted', () => {
+    // Defaulting here would let a v10 file in through the front door without
+    // running the migration that gives every project the field -- so the
+    // import path and the wire path would disagree about what a project is.
+    const msg = 'projects[0].archived must be a boolean';
+    expect(errs((r) => (project(r).archived = 'yes'))).toContain(msg);
+    expect(errs((r) => delete project(r).archived)).toContain(msg);
+    expect(errs((r) => (project(r).archived = true))).toEqual([]);
+  });
+
   it('woByQuarter must be an object of string -> string', () => {
     const msg = 'projects[0].woByQuarter must be an object of string -> string';
     expect(errs((r) => (project(r).woByQuarter = null))).toContain(msg);

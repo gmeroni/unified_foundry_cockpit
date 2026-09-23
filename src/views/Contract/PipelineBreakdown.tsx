@@ -197,7 +197,7 @@ export function PipelineBreakdown() {
   const activeRows = useMemo<ActiveRow[]>(() => {
     const out: ActiveRow[] = [];
     for (const project of data.projects) {
-      if (project.descoped) continue;
+      if (project.archived || project.descoped) continue;
       const estMap = official.pipelineEstByProject.get(project.id);
       if (!estMap || estMap.size === 0) continue; // no pipeline part
       const parts = new Map<string, QuarterPart>();
@@ -223,7 +223,7 @@ export function PipelineBreakdown() {
   const descopedRows = useMemo<DescopedRow[]>(
     () =>
       data.projects
-        .filter((p) => reducesNetPipeline(p, knownWo))
+        .filter((p) => !p.archived && reducesNetPipeline(p, knownWo))
         .sort((a, b) => a.order - b.order)
         .map((project) => ({
           kind: 'descoped' as const,

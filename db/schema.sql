@@ -184,6 +184,13 @@ CREATE TABLE project (
   client_estimate  double precision CHECK (client_estimate IS NULL OR client_estimate >= 0),
   -- Descoped projects only: the WO this project's estimate is credited against.
   credit_wo        text    REFERENCES sow(code),
+  -- Shelved: kept in the store, excluded from every figure. NOT a second
+  -- `descoped` -- descoped is a priced thing removed from scope, and its client
+  -- estimate still lands as a negative adjustment; archived contributes
+  -- nothing at all. LAST COLUMN ON PURPOSE: 0004 adds it with ALTER TABLE ADD
+  -- COLUMN, which appends, and db/schemaParity.test.ts compares columns by
+  -- ordinal_position. Moving it up the list breaks parity, not readability.
+  archived         boolean NOT NULL,
   CHECK ((secondary_source IS NULL) = (secondary_pct IS NULL)),
   CHECK (secondary_source IS NULL OR secondary_source <> funding_source),
   -- secondary_pct needs no `_finite` twin: its <= 100 bound already rejects

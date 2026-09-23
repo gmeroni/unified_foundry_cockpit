@@ -131,3 +131,63 @@
     row-gap: var(--sp-2);
   }
 }
+
+/* ---- The archived shelf ---------------------------------------------------
+ *
+ * Same foot-of-page treatment as "Estimated in other quarters", because it is
+ * the same kind of thing: a list that is deliberately not the plan. It shares
+ * the border-top separator for that reason and takes NO horizontal inset, per
+ * the rule at the top of this file.
+ *
+ * The heading is a disclosure BUTTON rather than a heading beside a button, so
+ * the whole "Archived 3" target is clickable and a screen reader reads the
+ * name and the state in one go.
+ */
+.demand__section--archived {
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--c-border);
+}
+
+.demand__disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.demand__disclosure:hover {
+  color: var(--c-text);
+}
+
+.demand__disclosure:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+
+/* A CSS triangle rather than an icon import: the chevron has one job and two
+   states, and rotating a border box costs no component and no bundle. */
+.demand__disclosure-chevron {
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid currentColor;
+  transition: transform 120ms ease;
+  transform-origin: 30% 50%;
+}
+
+.demand__disclosure-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demand__disclosure-chevron {
+    transition: none;
+  }
+}

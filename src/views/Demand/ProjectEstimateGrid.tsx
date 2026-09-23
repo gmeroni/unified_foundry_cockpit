@@ -121,7 +121,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
   );
 
   // The project's whole-project tier per quarter (from useCost). An auto row
-  // bills entirely at the €833 baseline when its project is baseline-tier that
+  // bills entirely at the baseline rate when its project is baseline-tier that
   // quarter, else at its flex rate — no blend.
   const tierByQuarter = cost.projectTierByQuarter.get(project.id);
 
@@ -163,7 +163,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
 
     /**
      * What an AUTO row bills. Most rows sit in a single quarter/tier, so this is
-     * a single rate (€833 baseline or its flex rate); a row spanning quarters
+     * a single rate (the baseline or its flex rate); a row spanning quarters
      * with different tiers gets an MD-weighted blend (flagged with ≈). Null when
      * the row has no priced cells yet.
      */
@@ -341,7 +341,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
                     flex {formatMoney(pricing.flexRateForSkill(row.skillProfileId))}
                   </span>
                 ) : (
-                  // The whole-project rate the engine applies (baseline €833 or flex).
+                  // The whole-project rate the engine applies (baseline or flex).
                   <span className="num estimate-rate-cell__hint">
                     auto {effective.blended ? '≈' : ''}
                     {formatMoney(effective.rate)}

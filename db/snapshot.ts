@@ -284,6 +284,7 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     descoped: r.descoped,
     clientEstimate: r.client_estimate,
     creditWo: r.credit_wo,
+    archived: r.archived,
   }));
 
   const estimateRows: EstimateRow[] = at<DbEstimateRow>(10).map((r) => ({
@@ -529,6 +530,7 @@ export async function writeSnapshot(
       ['descoped', BOOL],
       ['client_estimate', FLOAT],
       ['credit_wo', TEXT],
+      ['archived', BOOL],
     ],
     data.projects.map((p, seq) => [
       p.id,
@@ -543,6 +545,7 @@ export async function writeSnapshot(
       p.descoped,
       p.clientEstimate,
       p.creditWo,
+      p.archived,
     ]),
   );
 

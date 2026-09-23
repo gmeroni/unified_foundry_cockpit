@@ -14,7 +14,7 @@
 
 -- meta (1)
 INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_label, revision) VALUES
-  (1, 10, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
+  (1, 11, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
 
 -- rate_config (1)
 --
@@ -248,15 +248,15 @@ INSERT INTO sow (code, seq, label, override_value, ord) VALUES
   ('SOW-B2', 1, NULL, NULL, 1);
 
 -- project (8)
-INSERT INTO project (id, seq, name, description, ord, created_at, funding_source, secondary_source, secondary_pct, descoped, client_estimate, credit_wo) VALUES
-  ('prj-01', 0, 'Atlas Consolidation', 'Consolidate the legacy estate onto one platform.', 0, '2026-03-02T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
-  ('prj-02', 1, 'Beacon Rollout', 'Roll the new front end out to the remaining markets.', 1, '2026-03-08T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
-  ('prj-03', 2, 'Cinder Migration', 'Move the batch pipeline off the retiring host.', 2, '2026-03-14T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
-  ('prj-04', 3, 'Delta Reporting', 'Rebuild quarterly reporting on the shared model.', 3, '2026-03-20T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL),
-  ('prj-05', 4, 'Ember Gateway', 'Stand up the partner-facing API gateway.', 4, '2026-03-26T09:00:00.000Z', 'EOS Value', NULL, NULL, false, NULL, NULL),
-  ('prj-06', 5, 'Fathom Analytics', 'Extend the analytics layer to the new domains.', 5, '2026-04-01T09:00:00.000Z', 'EOS Growth', NULL, NULL, false, NULL, NULL),
-  ('prj-07', 6, 'Girder Refresh', 'Refresh the ageing integration middleware.', 6, '2026-04-07T09:00:00.000Z', 'EOS Growth', NULL, NULL, false, NULL, NULL),
-  ('prj-08', 7, 'Harbour Onboarding', 'Automate onboarding for new internal teams.', 7, '2026-04-13T09:00:00.000Z', 'D&A', NULL, NULL, false, NULL, NULL);
+INSERT INTO project (id, seq, name, description, ord, created_at, funding_source, secondary_source, secondary_pct, descoped, client_estimate, credit_wo, archived) VALUES
+  ('prj-01', 0, 'Atlas Consolidation', 'Consolidate the legacy estate onto one platform.', 0, '2026-03-02T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL, false),
+  ('prj-02', 1, 'Beacon Rollout', 'Roll the new front end out to the remaining markets.', 1, '2026-03-08T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL, false),
+  ('prj-03', 2, 'Cinder Migration', 'Move the batch pipeline off the retiring host.', 2, '2026-03-14T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL, false),
+  ('prj-04', 3, 'Delta Reporting', 'Rebuild quarterly reporting on the shared model.', 3, '2026-03-20T09:00:00.000Z', 'EOS Core', NULL, NULL, false, NULL, NULL, false),
+  ('prj-05', 4, 'Ember Gateway', 'Stand up the partner-facing API gateway.', 4, '2026-03-26T09:00:00.000Z', 'EOS Value', NULL, NULL, false, NULL, NULL, false),
+  ('prj-06', 5, 'Fathom Analytics', 'Extend the analytics layer to the new domains.', 5, '2026-04-01T09:00:00.000Z', 'EOS Growth', NULL, NULL, false, NULL, NULL, false),
+  ('prj-07', 6, 'Girder Refresh', 'Refresh the ageing integration middleware.', 6, '2026-04-07T09:00:00.000Z', 'EOS Growth', NULL, NULL, false, NULL, NULL, false),
+  ('prj-08', 7, 'Harbour Onboarding', 'Automate onboarding for new internal teams.', 7, '2026-04-13T09:00:00.000Z', 'D&A', NULL, NULL, false, NULL, NULL, false);
 
 -- project_estimate_month (24)
 INSERT INTO project_estimate_month (project_id, seq, month_key) VALUES

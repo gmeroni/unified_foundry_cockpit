@@ -2,7 +2,9 @@
 //
 // A project with an advanced dual-funding split contributes to BOTH its sources
 // (primary = 100−pct%, secondary = pct%); otherwise its whole cost sits on the
-// primary source. Descoped projects contribute €0 (excluded from cost).
+// primary source. Descoped and archived projects contribute €0 — both are
+// excluded from cost, and an archived one is excluded from every other figure
+// too (src/domain/types.ts's `archived` says why it is not a second descoped).
 //
 // Two controls:
 //   - Scope: "All cost" (contracted + pipeline) or "Pipeline only" (just the
@@ -50,7 +52,7 @@ export function FundingBreakdown() {
       ]),
     );
     for (const p of projects) {
-      if (p.descoped) continue;
+      if (p.archived || p.descoped) continue;
       const qmap = cost.projectCostByQuarter.get(p.id);
       // Per-quarter amounts for the split-by-quarter table, limited to the scope:
       // "all" = every quarter; "pipeline" = only quarters with no Work Order.
