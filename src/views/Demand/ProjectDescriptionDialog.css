@@ -2,11 +2,24 @@
 
 /* ---- Project description popup -------------------------------------------- */
 
+/* A proposal summary is paragraphs, not a line, so the panel is widened -- and
+   the panel is the thing that has to be widened. `.ui-modal` is `max-width:
+   560px` (components/ui/ui.css:155) and `.ui-modal__body` is `overflow-y: auto`
+   (:236), which computes `overflow-x` to `auto` too: a wider rule on the CHILD
+   does not widen the dialog, it gives the body a horizontal scrollbar and pushes
+   half of every line out of sight. Same pattern as the two modals that already
+   needed this, demand.css:246 and :254.
+
+   680px - 48px body padding - 48px textarea padding = 584px of text, which at
+   --fs-md (14px) is the ~80 characters a paragraph wants. */
+.ui-modal.desc-dialog-modal {
+  max-width: 680px;
+}
+
 .desc-dialog {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  min-width: 420px;
 }
 
 .desc-dialog__lead {
@@ -20,6 +33,12 @@
   width: 100%;
   resize: vertical;
   min-height: 96px;
+  /* A ceiling on the `resize: vertical` drag, NOT on the initial height -- 14
+     rows is ~320px and 52vh only bites below a ~615px-tall viewport. Save cannot
+     be pushed off screen either way: Modal renders the footer as a SIBLING of
+     the scrolling body (components/ui/Modal.tsx:120-121), so it is structurally
+     outside the scroll region. */
+  max-height: 52vh;
   padding: var(--sp-3);
   border: 1px solid var(--c-border);
   border-radius: var(--r-input);
@@ -41,4 +60,30 @@
   align-self: flex-end;
   font-size: var(--fs-xs);
   color: var(--c-text-faint);
+}
+
+/* The counter earns attention only as the budget runs out. It sits in
+   --c-text-faint the rest of the time, which is right for a number nobody needs
+   until they do. */
+.desc-dialog__count--near {
+  color: var(--c-text-muted);
+}
+
+.desc-dialog__count--full {
+  color: var(--c-warn);
+  font-weight: 600;
+}
+
+/* Always in the DOM so the live region is announced on change rather than on
+   insertion; empty and zero-height when there is nothing to say. */
+.desc-dialog__dropped {
+  margin: 0;
+  min-height: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  color: var(--c-warn);
+}
+
+.desc-dialog__dropped:empty {
+  display: none;
 }

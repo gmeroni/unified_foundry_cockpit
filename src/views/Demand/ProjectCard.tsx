@@ -39,6 +39,14 @@ export interface ProjectCardProps {
   onToggleMerge?: () => void;
 }
 
+const HINT_LEN = 180;
+
+/** First ~180 characters of a description, on one line, for a native tooltip. */
+function previewOf(description: string): string {
+  const flat = description.trim().replace(/\s+/g, ' ');
+  return flat.length <= HINT_LEN ? flat : `${flat.slice(0, HINT_LEN).trimEnd()}…`;
+}
+
 /** Funding source -> shared chip-tone modifier. */
 export function ProjectCard({
   project,
@@ -77,6 +85,10 @@ export function ProjectCard({
   const variance = hasEstimate ? (project.clientEstimate as number) - actual : 0;
 
   const hasDescription = project.description.trim().length > 0;
+  // A description can now run to a few paragraphs, and a native tooltip renders
+  // that as an unreadable slab. Show the opening of it and let the popup carry
+  // the rest -- that is what the button opens.
+  const descriptionHint = hasDescription ? previewOf(project.description) : 'Add a description';
   const descoped = project.descoped;
   const archived = project.archived;
   const className = [
@@ -216,7 +228,7 @@ export function ProjectCard({
                   variant="icon"
                   size="sm"
                   className={hasDescription ? 'pc-icon-note pc-icon-note--set' : 'pc-icon-note'}
-                  title={hasDescription ? project.description : 'Add a description'}
+                  title={descriptionHint}
                   aria-label={
                     hasDescription ? 'Edit project description' : 'Add project description'
                   }
