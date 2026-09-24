@@ -1,5 +1,5 @@
 /*
- * The stylesheet. All 35 sheets, in one file, in one explicit order.
+ * The stylesheet. All 36 sheets, in one file, in one explicit order.
  *
  * WHY THIS FILE EXISTS. Until now the order was implicit: src/main.tsx imported
  * the four base sheets, and the other twenty-nine arrived through co-located
@@ -75,6 +75,9 @@
 @import '../src/views/Demand/ProjectsSummaryDialog.css';
 @import '../src/views/Demand/projectSections.css';
 @import '../src/views/Demand/demand.css';
+
+/* ---- Roadmap ---- */
+@import '../src/views/Roadmap/roadmap.css';
 
 /* ---- Contract ---- */
 @import '../src/views/Contract/contract.css';

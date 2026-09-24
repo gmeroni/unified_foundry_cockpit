@@ -24,7 +24,14 @@
 
 import { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH } from '../server/auth/auth0.ts';
 
-export const ROUTE_NAMES = ['cockpit', 'capacity', 'demand', 'contract', 'data'] as const;
+export const ROUTE_NAMES = [
+  'cockpit',
+  'capacity',
+  'demand',
+  'roadmap',
+  'contract',
+  'data',
+] as const;
 export type RouteName = (typeof ROUTE_NAMES)[number];
 
 /**
@@ -58,6 +65,7 @@ const PATHS: Record<RouteName, string> = {
   cockpit: '/',
   capacity: '/capacity',
   demand: '/demand',
+  roadmap: '/roadmap',
   contract: '/contract',
   data: '/data',
 };
@@ -85,6 +93,7 @@ export const NAV_LABEL: Record<RouteName, string> = {
   cockpit: 'Cockpit',
   capacity: 'Team Capacity',
   demand: 'Project Estimates',
+  roadmap: 'Roadmap',
   contract: 'Contract & SOW',
   data: 'Data & Settings',
 };

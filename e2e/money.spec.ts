@@ -94,6 +94,11 @@ const MONEY: Record<RouteName, string[]> = {
   cockpit: [],
   capacity: [],
   demand: ['€0', '€618,480', '-€618,480'],
+  // Empty because the committed seed carries no client estimates, and the
+  // Roadmap prints `Project.clientEstimate` rather than the engine's computed
+  // cost. Not "the page is unwired": every gutter shows an em dash. Give any
+  // seed project an estimate and this pin has to grow, row order first.
+  roadmap: [],
   contract: [
     // Hero: total portfolio, the two split parts, the split bar, the Q3.26 chip.
     '€0',

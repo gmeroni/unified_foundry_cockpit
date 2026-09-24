@@ -12,13 +12,14 @@ It answers two questions at a glance:
   — computing each project's cost from its estimate, attributing it to a Work
   Order per quarter, and showing contracted against net pipeline.
 
-## The five views
+## The six views
 
 | View                              | What it does                                                                                                                                                                                                                                                                                                                                 |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Cockpit** (`/`)                 | Supply/demand KPI tiles, the skill × month gap heatmap, and the biggest deficits.                                                                                                                                                                                                                                                            |
 | **Team Capacity** (`/capacity`)   | The selected quarter's own roster: weekly FTE per person per area (4 weeks × 3 months), rolled up to supply by skill and month. Each quarter owns its roster — copy one forward rather than re-adding people.                                                                                                                                |
 | **Project Estimates** (`/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. A new project starts on the quarter you are looking at; an existing one can be **shifted** to a later start month with its monthly effort intact, or **archived** onto a shelf at the foot of the page. Plus demand by skill. |
+| **Roadmap** (`/roadmap`)          | Every project's horizon on one month axis, each bar cut at its quarter boundaries and coloured by whether that quarter is on a Work Order. Read-only, full-horizon: it is the one view the quarter picker does not scope. Shows where the contract stops.                                                                                    |
 | **Contract & SOW** (`/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                                                                                                                                                                                                                               |
 | **Data & Settings** (`/data`)     | Skill profiles, rate card, SOW registry, business-day overrides, import/export/reset.                                                                                                                                                                                                                                                        |
 
@@ -137,24 +138,24 @@ made the old boot slow.
 ## When a view throws
 
 Boot failing is one thing. A view throwing **after** the app is up used to be
-another: nothing sat above the five views, so React unmounted the tree and the
+another: nothing sat above the views, so React unmounted the tree and the
 browser showed its own blank page, with nothing written where a person would
-look for it. Seven boundaries now cover it.
+look for it. Eight boundaries now cover it.
 
-| Boundary                     | Catches                                                                                                  |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------- |
-| one per cockpit route (five) | a throw inside that view                                                                                 |
-| `app/error.tsx`              | anything under the root layout with no closer one — the cockpit layout's own body, `/admin`, `not-found` |
-| `app/global-error.tsx`       | the root layout itself                                                                                   |
+| Boundary                    | Catches                                                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| one per cockpit route (six) | a throw inside that view                                                                                 |
+| `app/error.tsx`             | anything under the root layout with no closer one — the cockpit layout's own body, `/admin`, `not-found` |
+| `app/global-error.tsx`      | the root layout itself                                                                                   |
 
-All seven render `app/route-error.tsx`, which **never renders `error.message`** —
+All eight render `app/route-error.tsx`, which **never renders `error.message`** —
 only a reference, either Next's `error.digest` (shape-checked before it is
 printed) or a locally minted twin of `db/reference.ts`. That is the same line
 `app/boot-gate.tsx` and `server/state.ts` already draw, for the same reason: a
 render throw can carry a driver string, and the panel is reachable on a
 deployment.
 
-**Only the five say your work is safe**, and the distinction is load-bearing
+**Only the six say your work is safe**, and the distinction is load-bearing
 rather than tonal. They are provably below `StateProvider`, so `reset()`
 re-renders the view and nothing else — the store is untouched and autosave stays
 armed. The other two sit above it and promise nothing about the store; the root

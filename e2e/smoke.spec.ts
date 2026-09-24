@@ -1,4 +1,4 @@
-// The floor: every route paints, and the top nav actually reaches all five.
+// The floor: every route paints, and the top nav actually reaches all six.
 //
 // Before this file the repo had no component or browser test of any kind -- the
 // jsdom Vitest project matched nothing -- so a view could throw on mount and the
@@ -8,11 +8,11 @@
 
 // EVERY TEST HERE IS `@preview`. Both assertions are about the APP, not about
 // the data: a landmark is a role and an accessible name that the view renders
-// whatever is in the store, and the nav is five links. So they hold identically
+// whatever is in the store, and the nav is six links. So they hold identically
 // against 23 real projects, and neither can print a client's anything into a CI
 // log. That makes this the one file that answers "did the deployed artefact
 // actually boot" -- which, until the preview run existed, nothing did. `npm run
-// build` proves it COMPILES; five landmarks on the deployment prove it RUNS,
+// build` proves it COMPILES; six landmarks on the deployment prove it RUNS,
 // against Neon rather than PGlite, on Vercel's runtime rather than `next dev`,
 // with the production CSP the local suite never sees. The console assertion in
 // `consoleErrors` carries most of that weight: a route that painted its landmark
@@ -29,7 +29,7 @@ for (const route of ROUTE_NAMES) {
 }
 
 test('the top nav reaches every route from the cockpit', { tag: PREVIEW }, async ({ page }) => {
-  // Clicking the app's own links rather than typing five URLs: this is the one
+  // Clicking the app's own links rather than typing six URLs: this is the one
   // test that would notice the nav and the router disagreeing, and it keeps
   // working whatever the URLs become.
   await gotoRoute(page, 'cockpit');

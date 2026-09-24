@@ -8,6 +8,15 @@
 
 import { formatMoney, formatSignedMoney } from '@/lib/format';
 import { fundModColorLiteral, type FundMod } from '@/domain/funding';
+import {
+  CANVAS_FONT,
+  CANVAS_MONO,
+  clipText,
+  downloadCanvas,
+  fontsReady,
+  prepareCanvas,
+  roundRect,
+} from '@/lib/canvasImage';
 
 export type { FundMod };
 
@@ -64,10 +73,9 @@ const BORDER = '#E4E6EC';
 const ROW_LINE = '#EEF0F4';
 const CREDIT = '#C0392B';
 
-const FONT = "'Geist Variable', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif";
-const MONO = "'Geist Mono Variable', 'Geist Variable', ui-monospace, 'Segoe UI', monospace";
+const FONT = CANVAS_FONT;
+const MONO = CANVAS_MONO;
 
-const SCALE = 2;
 const W = 960;
 const PAD = 40;
 
@@ -79,45 +87,10 @@ const COL_FUND_X = PAD + 400;
 const COL_FUND_W = COL_AMOUNT_RIGHT - COL_AMOUNT_W - 24 - COL_FUND_X;
 const COL_NAME_W = COL_FUND_X - COL_NAME_X - 20;
 
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  const rr = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
-}
-
-/** Ellipsise `text` to fit `maxWidth`. `ctx.font` must already be set. */
-function clip(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-  if (ctx.measureText(text).width <= maxWidth) return text;
-  let t = text;
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) t = t.slice(0, -1);
-  return `${t.trimEnd()}…`;
-}
-
-function download(canvas: HTMLCanvasElement, filename: string): void {
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  }, 'image/png');
-}
+/** `clip` and `roundRect` moved to @/lib/canvasImage when the Roadmap exporter
+ * became the second caller; the local name stays so the drawing code below is
+ * untouched. */
+const clip = clipText;
 
 function rowHeight(row: SummaryProjectRow): number {
   return (row.funding.length > 1 ? 56 : 42) + (row.carryNote ? 16 : 0);
@@ -130,11 +103,7 @@ export async function exportProjectsSummaryImage(params: ProjectsSummaryParams):
   const { rows, sourceRows, bySource, filterLabel, amountHeader, totalLabel, selectedQuarter } =
     params;
 
-  try {
-    await (document.fonts?.ready ?? Promise.resolve());
-  } catch {
-    /* ignore */
-  }
+  await fontsReady();
 
   const net = rows.reduce((s, r) => s + r.uncontracted, 0);
   const earlier = rows.reduce((s, r) => s + r.earlier, 0);
@@ -149,13 +118,7 @@ export async function exportProjectsSummaryImage(params: ProjectsSummaryParams):
     : rows.reduce((sum, r) => sum + rowHeight(r), 0);
   const h = Math.round(PAD * 2 + topBlock + headerH + bodyH + footerH);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = W * SCALE;
-  canvas.height = h * SCALE;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('canvas 2D context unavailable');
-  ctx.scale(SCALE, SCALE);
-  ctx.textBaseline = 'alphabetic';
+  const { canvas, ctx } = prepareCanvas(W, h);
 
   // Backdrop + card + accent stripe.
   ctx.fillStyle = CANVAS_BG;
@@ -325,5 +288,5 @@ export async function exportProjectsSummaryImage(params: ProjectsSummaryParams):
     .replace(/[^\w\d]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .toLowerCase();
-  download(canvas, `projects-summary-${slug || 'all'}.png`);
+  downloadCanvas(canvas, `projects-summary-${slug || 'all'}.png`);
 }
