@@ -16,12 +16,16 @@ import {
   buildRoadmap,
   captionParts,
   compareQuarterKeys,
+  compareRows,
   fyBands,
   lastContractedQuarter,
+  nameStem,
+  packLanes,
   quarterBands,
   segmentsFor,
   todayMarker,
   uncontractedTail,
+  type RoadmapRow,
 } from './roadmapModel';
 
 // Q2.26 clipped to two months: the axis starts mid-quarter.
@@ -59,7 +63,7 @@ function allPriced(): Map<string, Set<string>> {
   ]);
 }
 
-const LIVE = { showArchived: false, sort: 'start' } as const;
+const LIVE = { showArchived: false, groupContinuations: true } as const;
 
 describe('axisMonths', () => {
   it('fills the hole between two projects rather than skipping the columns', () => {
@@ -192,14 +196,6 @@ describe('buildRoadmap', () => {
     ]);
   });
 
-  it('sorts earliest first, longest first on a tie, then by name', () => {
-    const short = fxProject('p-short', { name: 'Bravo', estimateMonths: ['2026-05'] });
-    const alsoShort = fxProject('p-also', { name: 'Alpha', estimateMonths: ['2026-05'] });
-    const model = buildRoadmap([short, alsoShort, EARLY], NO_ESTIMATES, [], LIVE);
-    // Early spans two months and shares a start, so it leads; then A before B.
-    expect(model.rows.map((r) => r.name)).toEqual(['Early', 'Alpha', 'Bravo']);
-  });
-
   it('does not mutate the array it is given', () => {
     const input = [LATE, EARLY, CROSS];
     const before = input.map((p) => p.id);
@@ -218,7 +214,10 @@ describe('buildRoadmap', () => {
     expect(hidden.rows.map((r) => r.name)).not.toContain('Shelved');
     expect(hidden.months).toHaveLength(17);
 
-    const shown = buildRoadmap(all, NO_ESTIMATES, [], { showArchived: true, sort: 'start' });
+    const shown = buildRoadmap(all, NO_ESTIMATES, [], {
+      showArchived: true,
+      groupContinuations: true,
+    });
     expect(shown.rows.map((r) => r.name)).toContain('Shelved');
     // 2026-05 .. 2027-12.
     expect(shown.months).toHaveLength(20);
@@ -255,6 +254,8 @@ describe('buildRoadmap', () => {
       fyBands: [],
       quarterBands: [],
       rows: [],
+      laneCount: 0,
+      continuations: [],
     });
   });
 });
@@ -322,5 +323,105 @@ describe('captionParts', () => {
       .filter((p) => p.strong)
       .map((p) => p.text);
     expect(strong).toEqual(['Q4.26', '3 quarters']);
+  });
+});
+
+describe('nameStem', () => {
+  it('reads three spellings of Upload Hub as one initiative', () => {
+    const names = ['Upload Hub', 'Upload HUB - Aug + Sept Ops', 'Upload HUB - Q4.26'];
+    expect(new Set(names.map(nameStem)).size).toBe(1);
+    expect(nameStem(names[0])).toBe('upload hub');
+  });
+
+  it('splits at the FIRST separator, and takes either dash', () => {
+    expect(nameStem('Gateway - Data Visualization - Extension')).toBe('gateway');
+    expect(nameStem('Gateway – Data Reporting')).toBe('gateway');
+    expect(nameStem('CORTEX - Phase 1')).toBe('cortex');
+  });
+
+  it('leaves a hyphen that is not a separator alone', () => {
+    // No surrounding spaces, so it is part of the name rather than a suffix.
+    expect(nameStem('Multi-Channel Rollout')).toBe('multi-channel rollout');
+    expect(nameStem('  NSV  ')).toBe('nsv');
+  });
+
+  it('does not collapse two genuinely different initiatives', () => {
+    expect(nameStem('D&A EDM Support - FY27')).not.toBe(nameStem('D&A Core Assets - support'));
+  });
+});
+
+describe('packLanes', () => {
+  /** Rows are only ever packed after `compareRows`, so build them sorted. */
+  function rowsFor(...specs: [name: string, start: number, span: number][]): RoadmapRow[] {
+    return specs
+      .map(([name, startIndex, span]) => ({
+        projectId: name,
+        name,
+        fundingSource: 'D&A' as const,
+        clientEstimate: null,
+        state: 'live' as const,
+        startIndex,
+        span,
+        segments: [],
+        wos: [],
+        firstMonth: '2026-01' as const,
+        lastMonth: '2026-01' as const,
+        targetQuarter: 'Q1.26',
+        stem: nameStem(name),
+        lane: 0,
+      }))
+      .sort(compareRows);
+  }
+
+  it('puts two non-overlapping projects on one lane', () => {
+    const rows = rowsFor(['Alpha', 0, 3], ['Bravo', 3, 3]);
+    const { laneCount } = packLanes(rows, false);
+    expect(laneCount).toBe(1);
+    expect(rows.map((r) => r.lane)).toEqual([0, 0]);
+  });
+
+  it('opens a second lane only when the months actually collide', () => {
+    const rows = rowsFor(['Alpha', 0, 4], ['Bravo', 2, 4], ['Charlie', 8, 2]);
+    const { laneCount } = packLanes(rows, false);
+    expect(laneCount).toBe(2);
+    // Charlie clears Alpha, so it goes back to lane 0 rather than opening a third.
+    expect(rows.find((r) => r.name === 'Charlie')?.lane).toBe(0);
+  });
+
+  it('keeps an initiative on one lane when grouping is on', () => {
+    // Filler would otherwise take lane 0 and push the continuation down.
+    const rows = rowsFor(['Upload Hub', 0, 2], ['Filler', 2, 2], ['Upload HUB - Q4.26', 5, 2]);
+    packLanes(rows, true);
+    const lane = (name: string) => rows.find((r) => r.name === name)!.lane;
+    expect(lane('Upload HUB - Q4.26')).toBe(lane('Upload Hub'));
+  });
+
+  it('reports the gap between two parts of one initiative', () => {
+    const rows = rowsFor(['Upload Hub', 0, 2], ['Upload HUB - Q4.26', 5, 2]);
+    const { continuations } = packLanes(rows, true);
+    expect(continuations).toEqual([{ lane: 0, startIndex: 2, span: 3, stem: 'upload hub' }]);
+  });
+
+  it('reports no run when the two parts abut', () => {
+    const rows = rowsFor(['Upload Hub', 0, 3], ['Upload HUB - Q4.26', 3, 3]);
+    expect(packLanes(rows, true).continuations).toEqual([]);
+  });
+
+  it('cannot merge an initiative whose parts OVERLAP, which is why it is safe', () => {
+    // The grouping is a preference inside the packer, never a constraint: two
+    // bars that share a stem and collide in time still take separate lanes, so
+    // an over-eager stem costs a lane assignment and never a wrong picture.
+    const rows = rowsFor(['Upload Hub', 0, 4], ['Upload HUB - Q4.26', 2, 4]);
+    const { laneCount, continuations } = packLanes(rows, true);
+    expect(laneCount).toBe(2);
+    expect(continuations).toEqual([]);
+  });
+
+  it('is a no-op on grouping when the switch is off', () => {
+    const rows = rowsFor(['Upload Hub', 0, 2], ['Filler', 2, 2], ['Upload HUB - Q4.26', 5, 2]);
+    packLanes(rows, false);
+    // First-fit puts the continuation on lane 0 anyway here; what must be gone
+    // is the CLAIM that it is a continuation.
+    expect(packLanes(rows, false).continuations).toEqual([]);
   });
 });

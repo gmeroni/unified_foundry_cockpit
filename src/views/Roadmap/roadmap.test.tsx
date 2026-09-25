@@ -78,24 +78,67 @@ describe('the page', () => {
     const name = barFor(project.id).getAttribute('aria-label') ?? '';
     expect(name).toContain(project.name);
     expect(name).toContain('Open on Project Estimates');
+    // The label a sighted reader sees is clipped by the bar's width; the
+    // accessible name never is.
+    expect(barFor(project.id).querySelector('.rm-bar__label')?.textContent).toBe(project.name);
   });
 });
 
 describe('the geometry reaches the DOM', () => {
   it('places a bar on both grid axes, never letting one be auto-placed', () => {
     renderRoadmap();
-    // The seed is a single quarter, so every bar spans all three of its columns
-    // and starts at the first — column 2, because column 1 is the gutter.
+    // The seed is a single quarter, so every bar spans all three of its
+    // columns and starts at column 1 — there is no gutter column any more.
     for (const bar of bars()) {
-      expect(bar.style.gridColumn).toBe('2 / span 3');
+      expect(bar.style.gridColumn).toBe('1 / span 3');
       expect(bar.style.gridRow).not.toBe('');
     }
   });
 
-  it('gives every row a distinct grid row, so two bars never share a line', () => {
+  it('gives every seed project its own lane, because they all overlap', () => {
     renderRoadmap();
-    const rows = bars().map((b) => b.style.gridRow);
-    expect(new Set(rows).size).toBe(rows.length);
+    // Packing shares a lane only when the MONTHS do not collide. Every seed
+    // project is Q3.26, so nothing can pack and the count is unchanged — which
+    // is the case that proves packing is not merely stacking things up.
+    const lanes = bars().map((b) => b.getAttribute('data-lane'));
+    expect(new Set(lanes).size).toBe(lanes.length);
+  });
+
+  it('packs two projects onto one lane once their months stop overlapping', async () => {
+    const [first, second] = s().data.projects;
+    // Move `second` clear of the seed quarter, leaving `first` where it is.
+    s().shiftProjectHorizon(second.id, 6);
+    renderRoadmap();
+
+    const laneOf = (id: string) =>
+      document.querySelector(`.rm-bar[data-project="${id}"]`)?.getAttribute('data-lane');
+    expect(laneOf(second.id)).toBe(laneOf(first.id));
+    // And the axis grew to hold it rather than clipping the bar.
+    expect(document.querySelectorAll('.rm-head--month').length).toBeGreaterThan(3);
+  });
+
+  it('marks a continuation when the two parts share a name stem', () => {
+    const [first, second] = s().data.projects;
+    s().updateProject(first.id, { name: 'Upload Hub' });
+    s().updateProject(second.id, { name: 'Upload HUB - Q4.26' });
+    s().shiftProjectHorizon(second.id, 6);
+    renderRoadmap();
+
+    expect(document.querySelectorAll('.rm-link').length).toBe(1);
+    expect(screen.getByText('Same initiative')).toBeInTheDocument();
+  });
+
+  it('stops claiming a continuation when grouping is switched off', async () => {
+    const user = userEvent.setup();
+    const [first, second] = s().data.projects;
+    s().updateProject(first.id, { name: 'Upload Hub' });
+    s().updateProject(second.id, { name: 'Upload HUB - Q4.26' });
+    s().shiftProjectHorizon(second.id, 6);
+    renderRoadmap();
+    expect(document.querySelectorAll('.rm-link').length).toBe(1);
+
+    await user.click(screen.getByRole('switch', { name: /group continuations/i }));
+    expect(document.querySelectorAll('.rm-link').length).toBe(0);
   });
 
   it('cuts the bar at its quarter boundaries and labels each piece', async () => {

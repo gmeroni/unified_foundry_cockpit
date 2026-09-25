@@ -20,7 +20,7 @@
 // but a click DOES set the quarter, so the card it deep-links to exists.
 
 import { useCallback, useMemo, useState } from 'react';
-import { Button, DownloadIcon, EmptyState, Select, Toggle } from '@/components/ui';
+import { Button, DownloadIcon, EmptyState, Toggle } from '@/components/ui';
 import { estimatedQuartersByProject, monthLabel } from '@/engine';
 import { currentQuarterKey } from '@/engine/time';
 import { woLabeller } from '@/derive/project';
@@ -35,19 +35,13 @@ import {
   lastContractedQuarter,
   todayMarker,
   uncontractedTail,
-  type SortKey,
 } from './roadmapModel';
-
-const SORTS = [
-  { value: 'start', label: 'Start date' },
-  { value: 'name', label: 'Name' },
-];
 
 export function Roadmap() {
   const data = useData();
   const { setSelectedQuarter } = useSelectedQuarter();
   const [showArchived, setShowArchived] = useState(false);
-  const [sort, setSort] = useState<SortKey>('start');
+  const [grouped, setGrouped] = useState(true);
 
   // `new Date()` once per mount, not per render. AppTree is dynamic({ ssr:
   // false }) so this view never server-renders and there is no hydration seam.
@@ -60,8 +54,11 @@ export function Roadmap() {
 
   const model = useMemo(
     () =>
-      buildRoadmap(data.projects, estimatedQuarters, data.period.months, { showArchived, sort }),
-    [data.projects, estimatedQuarters, data.period.months, showArchived, sort],
+      buildRoadmap(data.projects, estimatedQuarters, data.period.months, {
+        showArchived,
+        groupContinuations: grouped,
+      }),
+    [data.projects, estimatedQuarters, data.period.months, showArchived, grouped],
   );
 
   const labelWo = useMemo(() => woLabeller(data.sows), [data.sows]);
@@ -87,6 +84,8 @@ export function Roadmap() {
         fyBands: model.fyBands,
         quarterBands: model.quarterBands,
         rows: model.rows,
+        laneCount: model.laneCount,
+        continuations: model.continuations,
         today,
         caption: captionText(caption),
       });
@@ -100,7 +99,7 @@ export function Roadmap() {
 
   // `1 / -1` would collapse to one row: the grid sets no `grid-template-rows`,
   // so `-1` resolves to line 1. Spell the span out. See roadmap.css.
-  const fullHeight = `1 / span ${HEADER_ROWS + model.rows.length}`;
+  const fullHeight = `1 / span ${HEADER_ROWS + model.laneCount}`;
 
   return (
     <div className="roadmap">
@@ -115,13 +114,7 @@ export function Roadmap() {
 
       <div className="roadmap__bar">
         <div className="roadmap__controls">
-          <Select
-            value={sort}
-            onChange={(next) => setSort(next as SortKey)}
-            options={SORTS}
-            ariaLabel="Sort the roadmap"
-            size="sm"
-          />
+          <Toggle checked={grouped} onChange={setGrouped} label="Group continuations" />
           <Toggle
             checked={showArchived}
             onChange={setShowArchived}
@@ -156,6 +149,12 @@ export function Roadmap() {
             <span className="rm-legend__swatch rm-legend__swatch--descoped" aria-hidden="true" />
             Descoped
           </span>
+          {model.continuations.length > 0 && (
+            <span className="rm-legend__item">
+              <span className="rm-legend__swatch rm-legend__swatch--link" aria-hidden="true" />
+              Same initiative
+            </span>
+          )}
           <span className="rm-legend__item">
             <span className="rm-legend__swatch rm-legend__swatch--today" aria-hidden="true" />
             {today.position === 'inside'
@@ -198,7 +197,7 @@ export function Roadmap() {
                   (i % 3 === 0 ? ' rm-rule--quarter' : '') +
                   (fyIndex(model, i) % 2 === 1 ? ' rm-rule--fy-alt' : '')
                 }
-                style={{ gridColumn: i + 2, gridRow: fullHeight }}
+                style={{ gridColumn: i + 1, gridRow: fullHeight }}
               />
             ))}
 
@@ -208,27 +207,23 @@ export function Roadmap() {
                 aria-hidden="true"
                 data-today-month={today.monthKey}
                 style={{
-                  gridColumn: today.index + 2,
+                  gridColumn: today.index + 1,
                   gridRow: fullHeight,
                   ['--rm-today-frac' as string]: today.fraction,
                 }}
               />
             )}
 
-            <div className="rm-head rm-head--corner" style={{ gridRow: 1, gridColumn: 1 }}>
-              {model.rows.length} {model.rows.length === 1 ? 'project' : 'projects'}
-            </div>
             {model.fyBands.map((band) => (
               <div
                 key={band.key}
                 className="rm-head rm-head--fy"
-                style={{ gridRow: 1, gridColumn: `${band.startIndex + 2} / span ${band.span}` }}
+                style={{ gridRow: 1, gridColumn: `${band.startIndex + 1} / span ${band.span}` }}
               >
                 {band.label}
               </div>
             ))}
 
-            <div className="rm-head rm-head--corner" style={{ gridRow: 2, gridColumn: 1 }} />
             {model.quarterBands.map((band) => (
               <div
                 key={band.key}
@@ -236,28 +231,38 @@ export function Roadmap() {
                   'rm-head rm-head--quarter' +
                   (band.key === thisQuarter ? ' rm-head--quarter-current' : '')
                 }
-                style={{ gridRow: 2, gridColumn: `${band.startIndex + 2} / span ${band.span}` }}
+                style={{ gridRow: 2, gridColumn: `${band.startIndex + 1} / span ${band.span}` }}
               >
                 {band.label}
               </div>
             ))}
 
-            <div className="rm-head rm-head--corner" style={{ gridRow: 3, gridColumn: 1 }} />
             {model.months.map((month, i) => (
               <div
                 key={`label-${month}`}
                 className="rm-head rm-head--month"
-                style={{ gridRow: HEADER_ROWS, gridColumn: i + 2 }}
+                style={{ gridRow: HEADER_ROWS, gridColumn: i + 1 }}
               >
                 {monthLabel(month)}
               </div>
             ))}
 
-            {model.rows.map((row, i) => (
+            {model.continuations.map((run) => (
+              <div
+                key={`link-${run.lane}-${run.startIndex}`}
+                className="rm-link"
+                aria-hidden="true"
+                style={{
+                  gridRow: run.lane + HEADER_ROWS + 1,
+                  gridColumn: `${run.startIndex + 1} / span ${run.span}`,
+                }}
+              />
+            ))}
+
+            {model.rows.map((row) => (
               <RoadmapRow
                 key={row.projectId}
                 row={row}
-                index={i}
                 woTitle={row.wos.map((code) => labelWo(code)).join(' · ')}
                 onNavigate={setSelectedQuarter}
               />
