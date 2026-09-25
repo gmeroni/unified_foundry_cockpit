@@ -305,6 +305,29 @@ oracle:live` is byte-identical before and after a project is marked.
   assertion, or a periodic integrity check, that fails when a table a migration
   populated has been emptied. _Files:_ `db/store.ts`, `db/migrate.ts`.
 
+## Surfaced by the Roadmap view (2026-09-24)
+
+- **The four-state legend now has a visible consumer, and still no field.** The
+  Op SteerCo deck's delivery-roadmap slide colours every bar SPECULATIVE /
+  QUOTED / APPROVED / IN PROGRESS. `/roadmap` reproduces the shape of that slide
+  from `woByQuarter` and can therefore say only _contracted_ or _pipeline_ —
+  which is the same gap the 2026-09-15 item above describes ("an estimate has no
+  lifecycle beyond `descoped`"), except that it is now a legend a person can look
+  at and find two keys short. That item's argument is unchanged and still
+  binding: a flat project-level enum is a regression to the v3 model, so the new
+  state must be PER QUARTER and ANNOTATION ONLY, read by no engine path.
+  _Accept, additionally:_ `/roadmap`'s legend gains the two keys and
+  `npm run oracle:live` is byte-identical before and after a quarter is marked.
+  _Files:_ as listed there, plus `src/views/Roadmap/roadmapModel.ts`'s
+  `SegmentKind` and its legend in `src/views/Roadmap/index.tsx`.
+
+- **The page cannot draw the deck's standing-team rows, and nothing says so.**
+  Slide 8 mixes projects with standing roles. In this model a person is a
+  `Resource` with `Allocation`s and an `area`; only projects have an
+  `estimateMonths` horizon, so the roadmap can only ever draw the project half.
+  Whether the baseline team belongs on the same axis is a product question, not
+  a missing function. _Surface it before building anything._
+
 ## The loop
 
 1. Pick the top item. Branch.

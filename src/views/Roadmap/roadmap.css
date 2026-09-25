@@ -1,0 +1,350 @@
+/* Roadmap — a label gutter and one column per month, as a single CSS grid.
+ *
+ * NOTHING IS AUTO-PLACED. Every item sets grid-row AND grid-column, because a
+ * roadmap row emits two children (gutter, bar) rather than one per column, and
+ * sparse auto-flow would slide project B's bar up beside project A's whenever
+ * their column ranges do not overlap. Two bars on one line is the failure mode
+ * this rule exists to make impossible; see roadmapModel.HEADER_ROWS.
+ *
+ * WHY NOT .segbar. recipes.css's proportional bar is semantically the same
+ * object — one track, N segments sized by flex-grow — and .rm-bar steals its two
+ * good ideas verbatim (overflow: hidden, a min-width on the segment). It is not
+ * reused because of border-radius: var(--r-pill). On a 26px bar that is a 13px
+ * end cap, and in a gantt the bar's edge IS the value: a pill on a three-month
+ * bar reads as "starts mid-May". Overriding radius, height and background is
+ * not a variation on .segbar, it is a different thing.
+ */
+
+.roadmap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.roadmap__header h1 {
+  margin: 0;
+}
+
+.roadmap__caption {
+  margin: var(--sp-2) 0 0;
+  max-width: 68ch;
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+}
+
+.roadmap__caption strong {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+/* ---- Toolbar and legend --------------------------------------------------- */
+
+.roadmap__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.roadmap__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.rm-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}
+
+.rm-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  white-space: nowrap;
+}
+
+.rm-legend__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.rm-legend__swatch--contracted {
+  background: var(--c-accent);
+}
+
+.rm-legend__swatch--pipeline {
+  background: var(--c-pipeline);
+}
+
+.rm-legend__swatch--unpriced {
+  background: var(--c-surface);
+  border: 1px dashed var(--c-border-strong);
+}
+
+.rm-legend__swatch--descoped {
+  background: var(--c-neutral-weak);
+  border: 1px solid var(--c-neutral);
+}
+
+.rm-legend__swatch--today {
+  width: 2px;
+  border-radius: 0;
+  background: var(--c-deficit);
+}
+
+/* ---- The grid ------------------------------------------------------------- */
+
+.rm-scroll {
+  overflow-x: auto;
+  /* room so a bar's focus ring is not clipped by the scroller */
+  margin: calc(var(--sp-1) * -1);
+  padding: var(--sp-1);
+}
+
+.rm-grid {
+  --rm-gutter: 260px;
+  --rm-col-min: 52px;
+  --rm-row-h: 44px;
+  display: grid;
+  grid-template-columns: var(--rm-gutter) repeat(var(--rm-cols), minmax(var(--rm-col-min), 1fr));
+  align-items: center;
+  row-gap: var(--sp-1);
+  position: relative;
+  min-width: min-content;
+}
+
+/* ---- Column rules, and the fiscal-year tint behind them ------------------- */
+/* One empty item per month, full height, first in DOM order so every bar and
+   header paints over it. A repeating-linear-gradient would be pixel math. */
+
+/* `grid-row` is set inline as `1 / span <total rows>`, NOT as `1 / -1`. The
+   grid declares no `grid-template-rows`, so every row is implicit and `-1`
+   resolves to the only explicit line there is — line 1. `1 / -1` therefore
+   collapses to a single row, and the measured symptom was rules and a TODAY
+   marker 26px tall sitting in the header instead of running the chart's height. */
+.rm-rule {
+  align-self: stretch;
+  border-left: 1px solid var(--c-border);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.rm-rule--fy-alt {
+  background: color-mix(in srgb, var(--c-accent) 4%, transparent);
+}
+
+.rm-rule--quarter {
+  border-left-color: var(--c-border-strong);
+}
+
+/* ---- Header bands --------------------------------------------------------- */
+
+/* NOT sticky on `top`. `.rm-scroll` is `overflow-x: auto`, and CSS coerces the
+   other axis to `auto` with it, so the scroller — not the page — is the
+   scrollport a sticky header resolves against. `top: var(--nav-dock)` then means
+   "at least 68px down from the top of the chart", which all three header rows
+   satisfy by moving DOWN onto each other: measured, all three landed at the same
+   y and only the month labels were legible, being last in paint order. The
+   gutter's `left` stickiness is the one that works in a horizontal scroller, and
+   it is the one that matters. */
+.rm-head {
+  z-index: 3;
+  background: var(--c-bg);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+  padding: var(--sp-1) var(--sp-2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.rm-head--corner {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.rm-head--fy {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-text-faint);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.rm-head--quarter {
+  font-weight: 600;
+  color: var(--c-text);
+  border-left: 1px solid var(--c-border-strong);
+}
+
+.rm-head--quarter-current {
+  background: var(--c-accent-weak);
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+
+.rm-head--month {
+  justify-content: center;
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--c-border-strong);
+}
+
+/* ---- The gutter ----------------------------------------------------------- */
+
+.rm-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 6px 1fr;
+  gap: var(--sp-2);
+  align-items: center;
+  min-height: var(--rm-row-h);
+  padding-right: var(--sp-4);
+  background: var(--c-bg);
+  /* The right edge of the sticky column, so bars scrolling under it have a seam. */
+  box-shadow: 1px 0 0 var(--c-border);
+}
+
+.rm-gutter__rail {
+  align-self: stretch;
+  border-radius: var(--r-pill);
+  background: var(--fund, var(--c-neutral));
+  margin: var(--sp-1) 0;
+}
+
+.rm-gutter__body {
+  min-width: 0;
+}
+
+.rm-gutter__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  color: var(--c-text);
+}
+
+.rm-gutter__meta {
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rm-row--descoped .rm-gutter__name,
+.rm-row--archived .rm-gutter__name {
+  text-decoration: line-through;
+  color: var(--c-text-faint);
+  font-weight: 500;
+}
+
+/* ---- The bar -------------------------------------------------------------- */
+
+.rm-bar {
+  --rm-bar-h: 26px;
+  display: flex;
+  height: var(--rm-bar-h);
+  border-radius: 3px;
+  overflow: hidden;
+  z-index: 1;
+  text-decoration: none;
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.rm-bar:hover {
+  box-shadow: var(--sh-2);
+  transform: translateY(-1px);
+}
+
+.rm-bar__seg {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+}
+
+/* A hairline between adjacent quarters, so two contracted ones still read as
+   two. The .segbar--divided idea, on --c-surface so it works on either fill. */
+.rm-bar__seg + .rm-bar__seg {
+  border-left: 1px solid var(--c-surface);
+}
+
+.rm-bar__seg--contracted {
+  background: var(--c-accent);
+}
+
+.rm-bar__seg--pipeline {
+  background: var(--c-pipeline);
+}
+
+.rm-bar__seg--unpriced {
+  background: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 4px,
+    color-mix(in srgb, var(--c-border-strong) 60%, transparent) 4px,
+    color-mix(in srgb, var(--c-border-strong) 60%, transparent) 5px
+  );
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+}
+
+.rm-row--descoped .rm-bar__seg,
+.rm-row--archived .rm-bar__seg {
+  background: var(--c-neutral-weak);
+  box-shadow: inset 0 0 0 1px var(--c-neutral);
+}
+
+.rm-row--archived .rm-bar,
+.rm-row--archived .rm-gutter {
+  opacity: 0.55;
+}
+
+/* ---- Today ---------------------------------------------------------------- */
+/* The only fractional positioning on the page, and it is scoped INSIDE one
+   month column, so it cannot drift the axis. Nothing is drawn at all when today
+   is off the axis: a full-height red line clamped to column 1 that does not
+   mean "now" is a lie. */
+
+.rm-today {
+  align-self: stretch;
+  position: relative;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.rm-today::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--rm-today-frac) * 100%);
+  width: 2px;
+  background: var(--c-deficit);
+}
+
+/* ---- Empty state ---------------------------------------------------------- */
+
+.roadmap__empty {
+  padding: var(--sp-6) 0;
+}

@@ -1,0 +1,113 @@
+// The parts of a deck-ready PNG export that are not about what is being drawn.
+//
+// Lifted verbatim out of src/views/Demand/projectsSummaryImage.ts when
+// src/views/Roadmap/roadmapImage.ts became the second exporter. Copying
+// `roundRect` and an ellipsising `measureText` loop a second time is exactly the
+// drift src/derive/ and styles/recipes.css exist to prevent, and the second time
+// is when you extract rather than the third.
+//
+// WHY THESE FOUR AND NOT THE DRAWING. What each exporter draws is entirely its
+// own — one is a table with fixed column x-positions, the other a gantt with a
+// month axis. What they share is the setup that is easy to get subtly wrong and
+// is already right: waiting for the webfont, the 2x backing store, and the
+// baseline the rest of the arithmetic assumes.
+//
+// THE PALETTE IS DELIBERATELY NOT HERE. Both exporters hardcode LIGHT-theme
+// literals, because an export is a deck slide and a deck slide is light whatever
+// theme its author happens to be using. `fundModColorLiteral` in
+// src/domain/funding.ts is the one exception and says why: it resolves
+// `--c-fund-*` from the live stylesheet, so a funding colour tracks a token edit.
+// Anything a canvas draws has to be a string, and `getComputedStyle` on the
+// SEMANTIC tokens would make a dark-theme user export a dark PNG.
+
+/** A rounded rectangle path. Radius is clamped so it cannot invert a small box. */
+export function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+/**
+ * Ellipsise `text` to fit `maxWidth`. `ctx.font` must already be set.
+ *
+ * MEASURES PIXELS, and that is the whole difference between this and
+ * `previewOf` in src/views/Demand/ProjectCard.tsx, which clamps CHARACTERS to
+ * 180 for a native tooltip. The two look like the same helper and are not
+ * interchangeable: a character budget cannot be met by a function that needs a
+ * canvas context and a font, and a pixel budget cannot be met by counting
+ * characters in a proportional face. A review on the PR that added `previewOf`
+ * asked exactly whether one could be reused for the other and concluded no —
+ * recorded here because moving this out of the exporter and into src/lib/ is
+ * what makes the resemblance visible enough to act on.
+ */
+export function clipText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
+}
+
+export function downloadCanvas(canvas: HTMLCanvasElement, filename: string): void {
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 'image/png');
+}
+
+/** The two families the app renders in, as canvas font strings. */
+export const CANVAS_FONT =
+  "'Geist Variable', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif";
+export const CANVAS_MONO =
+  "'Geist Mono Variable', 'Geist Variable', ui-monospace, 'Segoe UI', monospace";
+
+/** Backing-store multiplier. Logical px in, retina px out. */
+export const CANVAS_SCALE = 2;
+
+/**
+ * An offscreen 2D context at `CANVAS_SCALE`, with the alphabetic baseline the
+ * callers' y arithmetic assumes.
+ *
+ * Await {@link fontsReady} BEFORE this if any text is measured — `clipText`
+ * against a fallback face ellipsises at the wrong character count.
+ */
+export function prepareCanvas(
+  width: number,
+  height: number,
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+  const canvas = document.createElement('canvas');
+  canvas.width = width * CANVAS_SCALE;
+  canvas.height = height * CANVAS_SCALE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas 2D context unavailable');
+  ctx.scale(CANVAS_SCALE, CANVAS_SCALE);
+  ctx.textBaseline = 'alphabetic';
+  return { canvas, ctx };
+}
+
+/** Never rejects: a browser without `document.fonts` still gets its PNG. */
+export async function fontsReady(): Promise<void> {
+  try {
+    await (document.fonts?.ready ?? Promise.resolve());
+  } catch {
+    /* ignore */
+  }
+}

@@ -34,16 +34,18 @@ import CapacityError from './(cockpit)/capacity/error';
 import ContractError from './(cockpit)/contract/error';
 import DataError from './(cockpit)/data/error';
 import DemandError from './(cockpit)/demand/error';
+import RoadmapError from './(cockpit)/roadmap/error';
 import RootError from './error';
 import GlobalError from './global-error';
 
 const boom = () => new Error('boom') as Error & { digest?: string };
 
-/** The five that sit below StateProvider, and the heading each one claims. */
+/** The six that sit below StateProvider, and the heading each one claims. */
 const IN_SHELL = [
   ['(cockpit)/error.tsx', CockpitError, 'The Cockpit overview'],
   ['(cockpit)/capacity/error.tsx', CapacityError, 'Team Capacity'],
   ['(cockpit)/demand/error.tsx', DemandError, 'Project Estimates'],
+  ['(cockpit)/roadmap/error.tsx', RoadmapError, 'Roadmap'],
   ['(cockpit)/contract/error.tsx', ContractError, 'Contract & SOW'],
   ['(cockpit)/data/error.tsx', DataError, 'Data & Settings'],
 ] as const;

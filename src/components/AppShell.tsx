@@ -31,6 +31,7 @@ const NAV: { to: string; label: string; end?: boolean }[] = [
   { to: '/', label: 'Cockpit', end: true },
   { to: '/capacity', label: 'Team Capacity' },
   { to: '/demand', label: 'Project Estimates' },
+  { to: '/roadmap', label: 'Roadmap' },
   { to: '/contract', label: 'Contract & SOW' },
 ];
 

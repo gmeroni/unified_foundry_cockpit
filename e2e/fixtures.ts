@@ -371,6 +371,9 @@ const LANDMARK: Record<RouteName, { role: Parameters<Page['getByRole']>[0]; name
   cockpit: { role: 'table', name: 'Supply minus demand gap, by skill and month' },
   capacity: { role: 'form', name: 'Add resource' },
   demand: { role: 'heading', name: 'Project Estimates' },
+  // The <h1>. The nav link carries the same string, which is why this asks for
+  // the heading role rather than the name alone.
+  roadmap: { role: 'heading', name: 'Roadmap' },
   // The <h1>, NOT the by-quarter strip: "Contracted vs pipeline, by quarter" is
   // the only accessible name duplicated anywhere in the app (ContractSummary and
   // PipelineBreakdown both use it), and the second one appears as soon as a spec
