@@ -13,7 +13,7 @@
 // AND WHY THAT IS ENOUGH HERE, WHERE IT IS NOT ENOUGH FOR THE COCKPIT.
 // app/guarded.tsx's header explains that a layout does not re-render on a
 // client-side navigation BETWEEN SIBLINGS that share it, which is why each of
-// the five cockpit pages carries its own check. `/admin` has no siblings: one
+// the six cockpit pages carries its own check. `/admin` has no siblings: one
 // segment, one page, and every arrival at it is either a fresh document or a
 // navigation into this layout, both of which run the line below. THE DAY A
 // SECOND ROUTE APPEARS UNDER `app/admin/` -- `/admin/audit`, say -- that stops

@@ -122,7 +122,7 @@ test(
     // claim below holds either way.
     //
     // WHAT WOULD OTHERWISE BE HIDDEN IS COVERED ABOVE. A 200, or a 303 pointing
-    // somewhere other than the login route, is a hard failure in the five
+    // somewhere other than the login route, is a hard failure in the six
     // status-code tests, which follow nothing. This one adds the claim those
     // cannot make: no chrome, no nav, no dataset ever reached a real browser.
     await page.goto(routeUrl('contract')).catch(() => undefined);

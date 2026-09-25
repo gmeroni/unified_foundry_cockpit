@@ -42,8 +42,8 @@ export async function adminStore(): Promise<Awaited<ReturnType<typeof stateStore
  * The access for the current RENDER, read once no matter how many components
  * ask.
  *
- * SIX CALLERS ON ONE PAGE LOAD: app/(cockpit)/layout.tsx and each of the five
- * pages. Without `cache()` that is six `SELECT`s and six `UPDATE`s of
+ * SEVEN CALLERS ON ONE PAGE LOAD: app/(cockpit)/layout.tsx and each of the six
+ * pages. Without `cache()` that is seven `SELECT`s and seven `UPDATE`s of
  * `last_seen_at` for one navigation. With it, one -- and still one per REQUEST,
  * which is what makes a revocation land on the next click rather than the next
  * login.

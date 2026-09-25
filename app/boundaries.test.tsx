@@ -64,14 +64,14 @@ describe('the boundary modules', () => {
       render(<Boundary error={boom()} reset={() => {}} />);
       const alert = screen.getByRole('alert');
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
-      // Passed explicitly at all five call sites. RouteError defaults it to
+      // Passed explicitly at all six call sites. RouteError defaults it to
       // false so that a boundary which forgets it says LESS, not more.
       expect(alert).toHaveTextContent('autosave');
       expect(alert).toHaveTextContent('View error');
     });
 
     it('leaves the nav bar on screen, because the nav bar did not fail', () => {
-      // These five fire with AppShell's header still mounted above them. A
+      // These six fire with AppShell's header still mounted above them. A
       // 100dvh panel here pushes a working nav off-screen; `fullPage` is for
       // the two boundaries that have no chrome left to push.
       render(<Boundary error={boom()} reset={() => {}} />);
@@ -82,7 +82,7 @@ describe('the boundary modules', () => {
       // A plain `<a href="/">`, and route-error.tsx's note beside it has the
       // measurement that kept it one rather than next/link: 68.4 KB of client
       // JS on every route, against a loss window autosave closes in 500 ms
-      // while StateProvider -- an ancestor of these five, never unmounted by
+      // while StateProvider -- an ancestor of these six, never unmounted by
       // them -- keeps running.
       render(<Boundary error={boom()} reset={() => {}} />);
       expect(screen.getByRole('link', { name: /back to the cockpit/i })).toHaveAttribute(

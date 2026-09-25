@@ -2,7 +2,7 @@
 //
 // TWO SURFACES CARRY THE CLIENT DATASET, and both check here. `GET /api/state`
 // returns 23 client projects with euro contract values and 15 named people in
-// one response -- and so does the RSC payload of each of the five pages,
+// one response -- and so does the RSC payload of each of the six pages,
 // because app/(cockpit)/layout.tsx renders `readBootSnapshot()` into it (~124
 // KB). Phase 3's review caught the endpoint being re-checked while the pages
 // were not, which made the argument below true of half the bytes it was written
@@ -345,8 +345,8 @@ export function pageOutcome(access: Access, required: Requirement): PageOutcome 
  * The access for THIS request, read once however many times it is asked for.
  *
  * `cache()` FROM REACT, NOT A MODULE VARIABLE, and the difference is the whole
- * reason this function exists. Six places check the role on one page load --
- * app/(cockpit)/layout.tsx and each of the five pages -- and each check is a
+ * reason this function exists. Seven places check the role on one page load --
+ * app/(cockpit)/layout.tsx and each of the six pages -- and each check is a
  * `SELECT` plus an `UPDATE`. `cache()` dedupes them within a single render pass
  * and shares nothing between requests, which a module-scope memo on a server
  * that serves two users at once would.

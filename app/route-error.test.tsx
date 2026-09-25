@@ -1,7 +1,7 @@
 // What a view's error screen is allowed to say, and what it must not.
 //
 // THE SAME RULE src/components/Boot.test.tsx PINS FOR BootFailed, applied to
-// the boundary that replaces React's default blank screen for the five cockpit
+// the boundary that replaces React's default blank screen for the six cockpit
 // views: a thrown message can name what broke in terms specific enough to be
 // worth screenshotting (a project name, a value, a prop dump), so it must never
 // reach the page. Only a reference may -- `error.digest` when Next minted one,
@@ -31,7 +31,7 @@
 //     dropped the "nothing you entered was touched" line from all five
 //     in-shell boundaries. `false` is the default NOW -- a later review was
 //     right that the claim-making value is the wrong thing to get by
-//     forgetting a prop -- but the five pass it explicitly and
+//     forgetting a prop -- but the six pass it explicitly and
 //     app/boundaries.test.tsx is what holds them to it;
 //   * recomputing the reference on every render, which the component's comment
 //     says it deliberately does not do;
@@ -185,10 +185,10 @@ describe('RouteError', () => {
   it('promises autosave only when asked to, and a mutation run proved it', () => {
     // Both directions, because asserting the absence without the presence pins
     // half a ternary -- flipping the default left all eight original tests
-    // green while silently removing the one sentence the five in-shell
+    // green while silently removing the one sentence the six in-shell
     // boundaries exist to say. The default itself is `false` now: a boundary
     // that forgets this prop should say LESS than it can back, not more.
-    // app/boundaries.test.tsx is what holds the five to passing it.
+    // app/boundaries.test.tsx is what holds the six to passing it.
     render(
       <RouteError
         error={thrown('boom')}
@@ -202,7 +202,7 @@ describe('RouteError', () => {
 
   it('claims the viewport only when nothing survives above it, and a mutation run proved it', () => {
     // app/error.tsx and app/global-error.tsx have no chrome above them, so they
-    // centre in 100dvh the way BootFailed does. The five per-route boundaries
+    // centre in 100dvh the way BootFailed does. The six per-route boundaries
     // fire with the top nav still mounted; 100dvh there would push a working
     // nav bar off-screen for a failure that never touched it.
     const inShell = render(<RouteError error={thrown('boom')} reset={() => {}} heading="X" />);
@@ -244,7 +244,7 @@ describe('RouteError', () => {
 
   it('writes a client throw to this browser console, which is the only log it has, and a mutation run proved it', () => {
     // Deleting the console line entirely left all eight original tests green.
-    // For the five views it is the only record that exists: providers.tsx loads
+    // For the six views it is the only record that exists: providers.tsx loads
     // the whole tree with `ssr: false`, so a view throw never touched a server
     // and there is no server log line to point at.
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});

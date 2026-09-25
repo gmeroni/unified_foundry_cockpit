@@ -104,7 +104,8 @@ seed is served to anyone at all.
   decision the design depends on is no longer fed an attacker-chosen string in
   the position reserved for identity. _Residual:_ an admin can still be handed a
   `sub` out of band by the wrong person. _Full fix:_ persist `email_verified`
-  (migration 0004 — 0003 is already applied to production, so do NOT edit it)
+  (migration 0005 — 0003 is used twice and 0004 is taken, and all of them are
+  applied to production, so do NOT edit any of them)
   and render verified addresses differently, or require email verification on
   the Auth0 connection.
 
@@ -138,9 +139,11 @@ this API.` _Fix:_ create a **machine-to-machine** application in the Auth0
   `Username-Password-Authentication` connection, and a sign-in attempt offers
   only a passkey.
 
-- **`amr` has never been observed from this tenant.** `PASSKEY_AMR = ['swk',
-'hwk']` is sourced from RFC 8176 and the Auth0 skill's own table, not from a
-  real ID token — because with no Management API grant no passkey user could be
+- **`amr` has never been observed from this tenant.** `PASSKEY_AMR` lists seven
+  spellings — `passkey`, `webauthn`, `webauthn-roaming` and `webauthn-platform`
+  for Auth0's undocumented enum, plus `phr`, `swk` and `hwk` from RFC 8176 —
+  and every one of them is sourced from a specification or a vendor table, not
+  from a real ID token — because with no Management API grant no passkey user could be
   created to log in as. The direction of the failure is safe: an unrecognised
   `amr` locks everyone OUT, never in, and `describePasskeyRefusal` writes the
   actual value to the server log on the first refused sign-in. _Accept:_ one
@@ -163,11 +166,21 @@ step is a checklist rather than a debugging session.
   sign-in, or via `npm run role list`.
 - **Remove `AUTH_PASSWORD_HASH` and `AUTH_SECRET`** from all three
   environments. The code that read them is deleted, so they are a live
-  credential with no consumer.
+  credential with no consumer. _Repo side verified clean (2026-09-25):_ neither
+  name is read anywhere in `server/`, `e2e/`, `.env.example`, the Playwright
+  configs or CI — every surviving mention is a past-tense removal note. Only the
+  Vercel dashboard half is left, and it cannot be checked from here.
 
 ## Surfaced by the per-quarter capacity roster
 
-- **`QuarterPicker`'s popover has no keyboard support of its own** — it is a
+- **FIXED 2026-09-25 — `QuarterPicker`'s popover had no keyboard support of its
+  own.** Every line of the acceptance below is now met in
+  `src/components/QuarterPicker.tsx`: the menu carries `aria-activedescendant`
+  (`:210`) driven by an `activeIndex` read straight off what is rendered
+  (`:63`), `onMenuKeyDown` (`:211`) handles ArrowDown/ArrowUp/Home/End (`:150`
+  onward) with clamping, and the trigger's own `onKeyDown` (`:181`) opens the
+  popover on an arrow key rather than letting it scroll the page. The original
+  item, for the record — it is a
   `role="listbox"` with `role="option"` buttons, but nothing sets
   `aria-activedescendant` and nothing handles arrow keys, so the only way to
   reach an option today is Tab — once per quarter, in a list that can span
@@ -228,8 +241,8 @@ oracle:live` is byte-identical before and after a project is marked.
   _Files:_ `src/domain/types.ts`, a `migrateV10toV11` + test and the
   `CURRENT_SCHEMA_VERSION` bump in `src/domain/schemaVersion.ts`,
   `src/state/validation.ts`, `db/wire.ts`, both directions of `db/snapshot.ts`,
-  a forward-only `db/migrations/0004_*.sql` (0003 is already applied to
-  production and is used twice -- do NOT edit either), `db/seed.sql` +
+  a forward-only `db/migrations/0005_*.sql` (0003 is used twice and 0004 is
+  taken, and all are applied to production -- do NOT edit any), `db/seed.sql` +
   `npm run gen:seed`, and a control in `ProjectAttributeBar.tsx`.
 
 - **CLOSED -- there is an archive now (`Project.archived`, schema v11).** The
@@ -303,7 +316,7 @@ oracle:live` is byte-identical before and after a project is marked.
   client down the refetch-and-adopt path it already has. What does not exist is
   any check that a migration's EFFECT survived. _Accept:_ a post-migration
   assertion, or a periodic integrity check, that fails when a table a migration
-  populated has been emptied. _Files:_ `db/store.ts`, `db/migrate.ts`.
+  populated has been emptied. _Files:_ `db/store.ts`, `db/pg.ts` (which is where the migration runner lives).
 
 ## Surfaced by the Roadmap view (2026-09-24)
 

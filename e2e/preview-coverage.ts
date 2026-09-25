@@ -53,7 +53,7 @@ const FLOORS: Readonly<Record<string, number>> = {
  * dropping the signed-in projects, and it is printed whatever the tests did.
  */
 const UNAVAILABLE = [
-  'the deployed app SIGNED IN — that it can read Neon, render the five views and format ' +
+  'the deployed app SIGNED IN — that it can read Neon, render the six views and format ' +
     'money in a production build. This deployment accepts only passkeys, so there is no ' +
     'credential this run can hold. Every test below runs signed OUT.',
 ];

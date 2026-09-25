@@ -1,7 +1,7 @@
 // Cockpit — supply/demand KPI tiles, the skill x month gap heatmap, the biggest
 // deficits.
 //
-// This shape is all five route segments: a view wrapped in one role check, and
+// This shape is all six route segments: a view wrapped in one role check, and
 // nothing else.
 //
 // WHY THE CHECK IS HERE AND NOT ONLY IN app/(cockpit)/layout.tsx. Whether Next
