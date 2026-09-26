@@ -14,6 +14,10 @@
 // `fundModColorLiteral` is the one place that does, and it is used here for
 // exactly the one thing it is right for, the funding rail.
 //
+// BARS ARE PACKED INTO LANES, so a row is not a project and there is no label
+// gutter to put a name in — the label rides on the bar, exactly as it does on
+// screen and on the slide this is modelled on.
+//
 // A WINDOW, NOT ALWAYS THE WHOLE AXIS. `months` is passed in, so the page can
 // export its full horizon while a deck export is trimmed to the twelve columns
 // the slide has room for.
@@ -28,9 +32,9 @@ import {
 } from '@/lib/canvasImage';
 import { fundingColorLiteral } from '@/domain/funding';
 import { monthLabel } from '@/engine';
-import { formatMoneyK } from '@/lib/format';
+import { labelTone } from './roadmapModel';
 import type { MonthKey } from '@/domain/types';
-import type { Band, RoadmapRow, SegmentKind, TodayMarker } from './roadmapModel';
+import type { Band, Continuation, RoadmapRow, SegmentKind, TodayMarker } from './roadmapModel';
 
 // Mirrors the `:root` block of src/styles/tokens.css. See the header.
 const INK = '#1B1C28';
@@ -51,9 +55,10 @@ const DEFICIT = '#C6262C';
 // 1280-wide stage, so 1104 is the width it has to fill.
 const W = 1104;
 const PAD = 24;
-const GUTTER = 250;
-const ROW_H = 30;
+const ROW_H = 26;
 const BAR_H = 20;
+/** Below this many months a bar carries colour only — see RoadmapRow.tsx. */
+const MIN_LABEL_SPAN = 3;
 const HEAD_FY = 20;
 const HEAD_Q = 22;
 const HEAD_M = 24;
@@ -72,6 +77,9 @@ export interface RoadmapImageParams {
   fyBands: readonly Band[];
   quarterBands: readonly Band[];
   rows: readonly RoadmapRow[];
+  /** Lanes the rows were packed into; the image is this many bars tall. */
+  laneCount: number;
+  continuations: readonly Continuation[];
   today: TodayMarker;
   /** The line under the title, e.g. 'Contracted through Q4.26. …'. */
   caption: string;
@@ -79,13 +87,13 @@ export interface RoadmapImageParams {
 
 /** Build and download the roadmap PNG. */
 export async function exportRoadmapImage(params: RoadmapImageParams): Promise<void> {
-  const { months, fyBands, quarterBands, rows, today, caption } = params;
+  const { months, fyBands, quarterBands, rows, laneCount, continuations, today, caption } = params;
   if (months.length === 0 || rows.length === 0) return;
 
   await fontsReady();
 
   const headH = HEAD_FY + HEAD_Q + HEAD_M;
-  const bodyH = rows.length * ROW_H;
+  const bodyH = laneCount * ROW_H;
   const h = Math.round(PAD * 2 + TITLE_BLOCK + LEGEND_H + headH + bodyH + PAD);
 
   const { canvas, ctx } = prepareCanvas(W, h);
@@ -137,7 +145,7 @@ export async function exportRoadmapImage(params: RoadmapImageParams): Promise<vo
   }
 
   // ---- The axis -----------------------------------------------------------
-  const axisX = PAD + GUTTER;
+  const axisX = PAD;
   const axisW = W - PAD - axisX;
   const colW = axisW / months.length;
   const headTop = PAD + TITLE_BLOCK + LEGEND_H;
@@ -180,60 +188,67 @@ export async function exportRoadmapImage(params: RoadmapImageParams): Promise<vo
     line(ctx, x, headTop, x, bodyTop + bodyH);
   });
 
-  // ---- Rows ---------------------------------------------------------------
-  rows.forEach((row, i) => {
-    const top = bodyTop + i * ROW_H;
+  // ---- Continuation runs, under the bars ----------------------------------
+  ctx.strokeStyle = BORDER_STRONG;
+  ctx.setLineDash([2, 3]);
+  for (const run of continuations) {
+    const y = Math.round(bodyTop + run.lane * ROW_H + ROW_H / 2) + 0.5;
+    line(ctx, column(run.startIndex) + 3, y, column(run.startIndex + run.span) - 3, y);
+  }
+  ctx.setLineDash([]);
+
+  // ---- Bars ---------------------------------------------------------------
+  for (const row of rows) {
+    const top = bodyTop + row.lane * ROW_H;
     const mid = top + ROW_H / 2;
-    const descoped = row.state !== 'live';
+    const muted = row.state !== 'live';
 
-    ctx.fillStyle = fundingColorLiteral(row.fundingSource);
-    roundRect(ctx, PAD, top + 5, 3, ROW_H - 10, 1.5);
-    ctx.fill();
-
-    ctx.font = `600 11px ${CANVAS_FONT}`;
-    ctx.fillStyle = descoped ? FAINT : INK;
-    const nameW = GUTTER - 24;
-    const name = clipText(ctx, row.name, nameW);
-    ctx.fillText(name, PAD + 11, mid - 1);
-    if (descoped) {
-      const w = ctx.measureText(name).width;
-      ctx.strokeStyle = FAINT;
-      line(ctx, PAD + 11, mid - 4.5, PAD + 11 + w, mid - 4.5);
-    }
-
-    ctx.font = `9px ${CANVAS_FONT}`;
-    ctx.fillStyle = FAINT;
-    const money = row.clientEstimate === null ? '—' : formatMoneyK(row.clientEstimate);
-    const wos = row.wos.length > 0 ? row.wos.join(' · ') : 'No Work Order';
-    ctx.fillText(clipText(ctx, `${money} · ${wos}`, nameW), PAD + 11, mid + 10);
-
-    // The bar: one rounded box, clipped, with a flat rect per quarter inside.
     const barX = column(row.startIndex);
-    const barW = row.span * colW - 1;
+    const barW = row.span * colW - 2;
     const barY = mid - BAR_H / 2;
+
     ctx.save();
     roundRect(ctx, barX, barY, barW, BAR_H, 3);
     ctx.clip();
     let sx = barX;
     for (const segment of row.segments) {
       const sw = (segment.span / row.span) * barW;
-      ctx.fillStyle = descoped ? NEUTRAL_WEAK : SEGMENT_FILL[segment.kind];
+      ctx.fillStyle = muted ? NEUTRAL_WEAK : SEGMENT_FILL[segment.kind];
       ctx.fillRect(sx, barY, sw, BAR_H);
-      if (!descoped && segment.kind === 'unpriced') hatch(ctx, sx, barY, sw, BAR_H);
-      // The hairline between quarters, so two contracted ones still read as two.
+      if (!muted && segment.kind === 'unpriced') hatch(ctx, sx, barY, sw, BAR_H);
       if (sx > barX) {
         ctx.strokeStyle = CARD;
         line(ctx, Math.round(sx) + 0.5, barY, Math.round(sx) + 0.5, barY + BAR_H);
       }
       sx += sw;
     }
+    // The funding cap on the leading edge, where the gutter's rail used to be.
+    ctx.fillStyle = fundingColorLiteral(row.fundingSource);
+    ctx.fillRect(barX, barY, 3, BAR_H);
     ctx.restore();
-    if (descoped || row.segments.some((s) => s.kind === 'unpriced')) {
-      ctx.strokeStyle = descoped ? NEUTRAL : BORDER_STRONG;
+
+    if (muted || row.segments.some((seg) => seg.kind === 'unpriced')) {
+      ctx.strokeStyle = muted ? NEUTRAL : BORDER_STRONG;
       roundRect(ctx, barX + 0.5, barY + 0.5, barW - 1, BAR_H - 1, 3);
       ctx.stroke();
     }
-  });
+
+    if (row.span >= MIN_LABEL_SPAN) {
+      ctx.font = `600 10px ${CANVAS_FONT}`;
+      const label = clipText(ctx, row.name, barW - 14);
+      // A halo in the OPPOSITE tone, because the label starts on the first
+      // segment's fill and may run past it onto another. Same rule as the
+      // screen; `labelTone` is where it is decided, once.
+      const light = labelTone(row) === 'light';
+      ctx.strokeStyle = light ? 'rgba(253, 253, 254, 0.9)' : 'rgba(15, 16, 22, 0.6)';
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(label, barX + 9, mid + 3.5);
+      ctx.lineWidth = 1;
+      ctx.fillStyle = light ? INK : '#FFFFFF';
+      ctx.fillText(label, barX + 9, mid + 3.5);
+    }
+  }
 
   // ---- Today --------------------------------------------------------------
   if (today.index !== null) {

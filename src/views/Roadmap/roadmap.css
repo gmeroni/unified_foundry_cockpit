@@ -1,18 +1,23 @@
-/* Roadmap — a label gutter and one column per month, as a single CSS grid.
+/* Roadmap — one column per month, and bars PACKED into shared lanes.
  *
- * NOTHING IS AUTO-PLACED. Every item sets grid-row AND grid-column, because a
- * roadmap row emits two children (gutter, bar) rather than one per column, and
- * sparse auto-flow would slide project B's bar up beside project A's whenever
- * their column ranges do not overlap. Two bars on one line is the failure mode
- * this rule exists to make impossible; see roadmapModel.HEADER_ROWS.
+ * A LANE IS NOT A PROJECT. Any two projects whose months do not overlap share a
+ * row, which is what turns 23 rows into roughly eight. So there is no label
+ * gutter: there would be nothing for one label on the left to name. The label
+ * travels with the bar instead, and losing the 260px gutter is what buys the
+ * width that makes an in-bar label legible at all.
+ *
+ * NOTHING IS AUTO-PLACED. Every item sets grid-row AND grid-column. Packing
+ * makes this stricter, not looser: the whole point is that several bars occupy
+ * one row at different columns, which is precisely the arrangement sparse
+ * auto-flow would produce BY ACCIDENT for unrelated bars. The lane comes from
+ * roadmapModel.packLanes and nothing else.
  *
  * WHY NOT .segbar. recipes.css's proportional bar is semantically the same
  * object — one track, N segments sized by flex-grow — and .rm-bar steals its two
  * good ideas verbatim (overflow: hidden, a min-width on the segment). It is not
- * reused because of border-radius: var(--r-pill). On a 26px bar that is a 13px
+ * reused because of border-radius: var(--r-pill). On a 22px bar that is an 11px
  * end cap, and in a gantt the bar's edge IS the value: a pill on a three-month
- * bar reads as "starts mid-May". Overriding radius, height and background is
- * not a variation on .segbar, it is a different thing.
+ * bar reads as "starts mid-May".
  */
 
 .roadmap {
@@ -95,6 +100,12 @@
   border: 1px solid var(--c-neutral);
 }
 
+.rm-legend__swatch--link {
+  height: 0;
+  border-radius: 0;
+  border-top: 2px dotted var(--c-border-strong);
+}
+
 .rm-legend__swatch--today {
   width: 2px;
   border-radius: 0;
@@ -111,13 +122,12 @@
 }
 
 .rm-grid {
-  --rm-gutter: 260px;
-  --rm-col-min: 52px;
-  --rm-row-h: 44px;
+  --rm-col-min: 56px;
+  --rm-bar-h: 22px;
   display: grid;
-  grid-template-columns: var(--rm-gutter) repeat(var(--rm-cols), minmax(var(--rm-col-min), 1fr));
+  grid-template-columns: repeat(var(--rm-cols), minmax(var(--rm-col-min), 1fr));
   align-items: center;
-  row-gap: var(--sp-1);
+  row-gap: var(--sp-2);
   position: relative;
   min-width: min-content;
 }
@@ -153,9 +163,7 @@
    scrollport a sticky header resolves against. `top: var(--nav-dock)` then means
    "at least 68px down from the top of the chart", which all three header rows
    satisfy by moving DOWN onto each other: measured, all three landed at the same
-   y and only the month labels were legible, being last in paint order. The
-   gutter's `left` stickiness is the one that works in a horizontal scroller, and
-   it is the one that matters. */
+   y and only the month labels were legible, being last in paint order. */
 .rm-head {
   z-index: 3;
   background: var(--c-bg);
@@ -167,14 +175,6 @@
   padding: var(--sp-1) var(--sp-2);
   white-space: nowrap;
   overflow: hidden;
-}
-
-.rm-head--corner {
-  position: sticky;
-  left: 0;
-  z-index: 4;
-  font-weight: 600;
-  color: var(--c-text);
 }
 
 .rm-head--fy {
@@ -202,80 +202,44 @@
   border-bottom: 1px solid var(--c-border-strong);
 }
 
-/* ---- The gutter ----------------------------------------------------------- */
+/* ---- The continuation run ------------------------------------------------- */
+/* Between two bars of one initiative on one lane. Without it a shared lane
+   cannot be told from two unrelated projects that happened to fit. */
 
-.rm-gutter {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: 6px 1fr;
-  gap: var(--sp-2);
-  align-items: center;
-  min-height: var(--rm-row-h);
-  padding-right: var(--sp-4);
-  background: var(--c-bg);
-  /* The right edge of the sticky column, so bars scrolling under it have a seam. */
-  box-shadow: 1px 0 0 var(--c-border);
-}
-
-.rm-gutter__rail {
-  align-self: stretch;
-  border-radius: var(--r-pill);
-  background: var(--fund, var(--c-neutral));
-  margin: var(--sp-1) 0;
-}
-
-.rm-gutter__body {
-  min-width: 0;
-}
-
-.rm-gutter__name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: var(--lh-tight);
-  color: var(--c-text);
-}
-
-.rm-gutter__meta {
-  margin-top: 2px;
-  font-size: var(--fs-xs);
-  color: var(--c-text-faint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.rm-row--descoped .rm-gutter__name,
-.rm-row--archived .rm-gutter__name {
-  text-decoration: line-through;
-  color: var(--c-text-faint);
-  font-weight: 500;
+.rm-link {
+  height: 0;
+  border-top: 2px dotted var(--c-border-strong);
+  margin: 0 3px;
+  pointer-events: none;
+  z-index: 0;
 }
 
 /* ---- The bar -------------------------------------------------------------- */
 
 .rm-bar {
-  --rm-bar-h: 26px;
+  position: relative;
   display: flex;
   height: var(--rm-bar-h);
+  /* 2px of daylight, so two bars that ABUT on a lane still read as two. A whole
+     empty month column would read better and cost a twelfth of the axis. */
+  margin-right: 2px;
   border-radius: 3px;
   overflow: hidden;
   z-index: 1;
   text-decoration: none;
+  /* The funding source, as a cap on the leading edge — the gutter's colour rail
+     had nowhere left to live. 3px, so it marks without competing with the fill. */
+  box-shadow: inset 3px 0 0 var(--fund, transparent);
   transition:
     box-shadow 0.15s ease,
     transform 0.15s ease;
 }
 
 .rm-bar:hover {
-  box-shadow: var(--sh-2);
   transform: translateY(-1px);
+  box-shadow:
+    inset 3px 0 0 var(--fund, transparent),
+    var(--sh-2);
 }
 
 .rm-bar__seg {
@@ -298,25 +262,92 @@
   background: var(--c-pipeline);
 }
 
+.rm-bar--has-unpriced {
+  box-shadow:
+    inset 3px 0 0 var(--fund, transparent),
+    inset 0 0 0 1px var(--c-border-strong);
+}
+
+.rm-bar--has-unpriced:hover {
+  box-shadow:
+    inset 3px 0 0 var(--fund, transparent),
+    inset 0 0 0 1px var(--c-border-strong),
+    var(--sh-2);
+}
+
 .rm-bar__seg--unpriced {
-  background: repeating-linear-gradient(
+  background-color: var(--c-surface-2);
+  background-image: repeating-linear-gradient(
     45deg,
     transparent,
-    transparent 4px,
-    color-mix(in srgb, var(--c-border-strong) 60%, transparent) 4px,
-    color-mix(in srgb, var(--c-border-strong) 60%, transparent) 5px
+    transparent 3px,
+    var(--c-border-strong) 3px,
+    var(--c-border-strong) 4px
   );
   box-shadow: inset 0 0 0 1px var(--c-border-strong);
 }
 
-.rm-row--descoped .rm-bar__seg,
-.rm-row--archived .rm-bar__seg {
+/* ---- The label, riding on top of the segments ---------------------------- */
+/*
+ * A bar is several fills at once — indigo, teal, a pale hatch — so the label
+ * cannot take a colour from "the bar". It takes one from the segment it STARTS
+ * on (roadmapModel.labelTone) and carries a HALO in the opposite tone across
+ * any boundary it runs past.
+ *
+ * A crisp four-direction shadow, not a blurred one. Measured: a blurred
+ * `0 1px 2px` shadow under white text on the pale unpriced hatch was
+ * unreadable — the blur has nothing to bite on. Four 1px offsets draw an
+ * actual outline.
+ */
+
+.rm-bar__label {
+  position: absolute;
+  inset: 0 6px 0 10px;
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.rm-bar__label--dark {
+  --rm-halo: rgba(15, 16, 22, 0.65);
+  color: #fff;
+}
+
+.rm-bar__label--light {
+  --rm-halo: rgba(253, 253, 254, 0.9);
+  color: var(--c-text);
+}
+
+.rm-bar__label {
+  text-shadow:
+    1px 0 0 var(--rm-halo),
+    -1px 0 0 var(--rm-halo),
+    0 1px 0 var(--rm-halo),
+    0 -1px 0 var(--rm-halo);
+}
+
+/* ---- Descoped and archived ------------------------------------------------ */
+
+.rm-bar--descoped .rm-bar__seg,
+.rm-bar--archived .rm-bar__seg {
   background: var(--c-neutral-weak);
   box-shadow: inset 0 0 0 1px var(--c-neutral);
 }
 
-.rm-row--archived .rm-bar,
-.rm-row--archived .rm-gutter {
+.rm-bar--descoped .rm-bar__label,
+.rm-bar--archived .rm-bar__label {
+  color: var(--c-text-muted);
+  text-shadow: none;
+  text-decoration: line-through;
+}
+
+.rm-bar--archived {
   opacity: 0.55;
 }
 

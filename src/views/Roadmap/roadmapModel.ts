@@ -84,6 +84,23 @@ export interface RoadmapSegment {
  */
 export type BarState = 'archived' | 'descoped' | 'live';
 
+/**
+ * Whether a bar's label should be light text or dark.
+ *
+ * A bar is several fills at once — indigo, teal, a pale hatch — so there is no
+ * single colour the label can take from it, and a shadow alone is not enough:
+ * measured, white-on-hatch was illegible. The label starts at the bar's left
+ * edge, so the FIRST segment is the fill it actually sits on, and a crisp halo
+ * in the opposite tone carries it across any boundary it runs past.
+ *
+ * `descoped` and `archived` are drawn on a pale neutral whatever their
+ * segments say, so they are light regardless.
+ */
+export function labelTone(row: Pick<RoadmapRow, 'state' | 'segments'>): 'light' | 'dark' {
+  if (row.state !== 'live') return 'light';
+  return row.segments[0]?.kind === 'unpriced' ? 'light' : 'dark';
+}
+
 export function barState(project: Pick<Project, 'archived' | 'descoped'>): BarState {
   if (project.archived) return 'archived';
   if (project.descoped) return 'descoped';
@@ -112,9 +129,24 @@ export interface RoadmapRow {
    * {@link firstEstimatedQuarter}.
    */
   targetQuarter: string;
+  /** The initiative this belongs to — see {@link nameStem}. */
+  stem: string;
+  /** 0-based lane. Several projects share one when their months do not. */
+  lane: number;
 }
 
-export type SortKey = 'start' | 'name';
+/**
+ * The dotted run between two bars of the same initiative on one lane: "this
+ * picks up where that left off". Without it a shared lane is ambiguous — you
+ * cannot tell a continuation from two unrelated projects that happened to fit.
+ */
+export interface Continuation {
+  lane: number;
+  /** First empty column after the earlier bar. */
+  startIndex: number;
+  span: number;
+  stem: string;
+}
 
 export interface RoadmapModel {
   /** Contiguous, chronological. One grid column each. */
@@ -122,6 +154,9 @@ export interface RoadmapModel {
   fyBands: Band[];
   quarterBands: Band[];
   rows: RoadmapRow[];
+  /** How many lanes the packing needed. */
+  laneCount: number;
+  continuations: Continuation[];
 }
 
 /**
@@ -305,10 +340,9 @@ export function compareQuarterKeys(a: string, b: string): number {
 /**
  * Earliest first, longest first on a tie, then by name.
  *
- * It is a timeline: the eye follows a staircase down and to the right, and any
- * other default turns 23 bar edges into a scatter. Ties on the start month are
- * the common case — most projects are a single quarter — and putting the longer
- * bar above the shorter gives a nesting silhouette instead of alternating stubs.
+ * This is the PACKING order, not a display preference, which is why there is no
+ * sort control any more: first-fit lane packing is only tight if it places bars
+ * left to right, and longest-first on a tie fills a lane before opening one.
  *
  * Month keys are 'YYYY-MM' and so lexically safe; only quarter keys are not.
  */
@@ -320,7 +354,101 @@ export function compareRows(a: RoadmapRow, b: RoadmapRow): number {
 
 export interface RoadmapOptions {
   showArchived: boolean;
-  sort: SortKey;
+  /** Prefer to continue an initiative on the lane it already occupies. */
+  groupContinuations: boolean;
+}
+
+/**
+ * The initiative a project name belongs to: everything before the first " - ",
+ * lower-cased, whitespace collapsed.
+ *
+ * "Upload Hub", "Upload HUB - Aug + Sept Ops" and "Upload HUB - Q4.26" are one
+ * thing split three ways, and a roadmap that gives each its own lane says they
+ * are three. The suffix is where this model puts the split — a quarter, a
+ * phase, a scope note — so the text before it is the thing itself.
+ *
+ * A HEURISTIC ON CLIENT NAMES, AND THAT IS ONLY SAFE BECAUSE IT CANNOT BE
+ * LOAD-BEARING. Grouping is a PREFERENCE inside the packer, never a constraint:
+ * two projects that share a stem AND overlap in time still cannot share a lane,
+ * so an over-eager stem costs nothing but a lane assignment, and an under-eager
+ * one costs a bar sitting one lane lower than it might have. No figure, no
+ * colour and no total is computed from it. If it ever starts deciding anything,
+ * it needs to become a stored field instead.
+ *
+ * Both dash characters, because a name typed by a person uses either.
+ */
+export function nameStem(name: string): string {
+  const flat = name.trim().replace(/\s+/g, ' ');
+  const cut = flat.search(/ [-–—] /);
+  return (cut === -1 ? flat : flat.slice(0, cut)).toLowerCase();
+}
+
+/**
+ * Greedy first-fit lane packing, preferring the lane an initiative already has.
+ *
+ * `rows` must be sorted by `startIndex` — first-fit is only tight left to right.
+ * Mutates each row's `lane` and returns the lane count and the continuation
+ * runs. Two bars may touch: the 2px gutter between them is CSS, not a column,
+ * because spending a whole month column on a gap is what makes a packed chart
+ * as tall as an unpacked one.
+ */
+export function packLanes(
+  rows: RoadmapRow[],
+  groupContinuations: boolean,
+): { laneCount: number; continuations: Continuation[] } {
+  /** Last column each lane occupies, and what has been on it. */
+  const lastColumn: number[] = [];
+  const stems: Set<string>[] = [];
+  const previous: (RoadmapRow | undefined)[] = [];
+  const continuations: Continuation[] = [];
+
+  const fits = (lane: number, row: RoadmapRow) => lastColumn[lane] < row.startIndex;
+
+  for (const row of rows) {
+    let lane = -1;
+    if (groupContinuations) {
+      for (let i = 0; i < lastColumn.length; i += 1) {
+        if (stems[i].has(row.stem) && fits(i, row)) {
+          lane = i;
+          break;
+        }
+      }
+    }
+    if (lane === -1) {
+      for (let i = 0; i < lastColumn.length; i += 1) {
+        if (fits(i, row)) {
+          lane = i;
+          break;
+        }
+      }
+    }
+    if (lane === -1) {
+      lane = lastColumn.length;
+      lastColumn.push(-1);
+      stems.push(new Set());
+      previous.push(undefined);
+    }
+
+    const before = previous[lane];
+    if (before && before.stem === row.stem) {
+      const gapStart = before.startIndex + before.span;
+      if (row.startIndex > gapStart) {
+        continuations.push({
+          lane,
+          startIndex: gapStart,
+          span: row.startIndex - gapStart,
+          stem: row.stem,
+        });
+      }
+    }
+
+    row.lane = lane;
+    lastColumn[lane] = row.startIndex + row.span - 1;
+    stems[lane].add(row.stem);
+    previous[lane] = row;
+  }
+
+  return { laneCount: lastColumn.length, continuations };
 }
 
 /**
@@ -339,7 +467,16 @@ export function buildRoadmap(
 ): RoadmapModel {
   const visible = projects.filter((p) => options.showArchived || !p.archived);
   const months = axisMonths(visible, fallbackMonths);
-  if (months.length === 0) return { months, fyBands: [], quarterBands: [], rows: [] };
+  if (months.length === 0) {
+    return {
+      months,
+      fyBands: [],
+      quarterBands: [],
+      rows: [],
+      laneCount: 0,
+      continuations: [],
+    };
+  }
 
   const rows: RoadmapRow[] = [];
   for (const project of visible) {
@@ -374,11 +511,22 @@ export function buildRoadmap(
       firstMonth,
       lastMonth,
       targetQuarter: firstEstimatedQuarter(project, estimated),
+      stem: nameStem(project.name),
+      lane: 0,
     });
   }
 
-  rows.sort(options.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : compareRows);
-  return { months, fyBands: fyBands(months), quarterBands: quarterBands(months), rows };
+  // Sort BEFORE packing: first-fit is only tight when it walks left to right.
+  rows.sort(compareRows);
+  const { laneCount, continuations } = packLanes(rows, options.groupContinuations);
+  return {
+    months,
+    fyBands: fyBands(months),
+    quarterBands: quarterBands(months),
+    rows,
+    laneCount,
+    continuations,
+  };
 }
 
 /**
