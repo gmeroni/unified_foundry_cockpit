@@ -220,6 +220,14 @@
   position: relative;
   display: flex;
   height: var(--rm-bar-h);
+  /* The label's drop-out is a PIXEL question, so it is asked in pixels.
+     MIN_LABEL_SPAN was a column count, which measures the wrong thing in both
+     directions: a two-column bar on a three-column axis is ~600px and lost its
+     label, while a three-column bar on a twenty-month axis is ~168px and kept
+     one. Safe on a grid item — `.rm-bar` takes its inline size from its explicit
+     `grid-column`, not from its contents — and `contain: inline-size` still
+     establishes a containing block, so the absolute label resolves against it. */
+  container-type: inline-size;
   /* 2px of daylight, so two bars that ABUT on a lane still read as two. A whole
      empty month column would read better and cost a twelfth of the axis. */
   margin-right: 2px;
@@ -275,6 +283,31 @@
     var(--sh-2);
 }
 
+/* A pause between two parts of one initiative: no fill, a dotted rule through
+   the middle. Deliberately the SAME vocabulary as `.rm-link` below, so "one
+   initiative with a gap in it" reads the same inside a bar as it does across a
+   lane. Not `unpriced`, which means "inside a horizon, carrying no effort" —
+   here there is no horizon at all. */
+.rm-bar__seg--gap {
+  background: transparent;
+  display: flex;
+  align-items: center;
+}
+
+.rm-bar__seg--gap::before {
+  content: '';
+  width: 100%;
+  border-top: 2px dotted var(--c-border-strong);
+}
+
+/* No hairline either side of a pause. The quarter divider exists to keep two
+   adjacent contracted quarters legible as two; across a gap the gap already
+   does that, and a 1px rule at the mouth of a dotted run reads as a glitch. */
+.rm-bar__seg--gap,
+.rm-bar__seg--gap + .rm-bar__seg {
+  border-left: 0;
+}
+
 .rm-bar__seg--unpriced {
   background-color: var(--c-surface-2);
   background-image: repeating-linear-gradient(
@@ -305,31 +338,108 @@
   inset: 0 6px 0 10px;
   display: flex;
   align-items: center;
+  gap: var(--sp-2);
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Never a click target: the per-member hit zones underneath are. Above them
+     in paint order, though, or the invisible anchors would cover the text. */
+  z-index: 2;
   pointer-events: none;
-}
-
-.rm-bar__label--dark {
-  --rm-halo: rgba(15, 16, 22, 0.65);
-  color: #fff;
-}
-
-.rm-bar__label--light {
-  --rm-halo: rgba(253, 253, 254, 0.9);
-  color: var(--c-text);
-}
-
-.rm-bar__label {
+  /* ONE RULE, not two. The `text-shadow` used to live in a second
+     `.rm-bar__label` block further down, on the theory that `--rm-halo` had to
+     be declared before it was used — custom properties resolve at use time, so
+     the split bought nothing. */
   text-shadow:
     1px 0 0 var(--rm-halo),
     -1px 0 0 var(--rm-halo),
     0 1px 0 var(--rm-halo),
     0 -1px 0 var(--rm-halo);
+}
+
+/* THE ELLIPSIS NEEDS ITS OWN ELEMENT, and this is a bug fix rather than a
+   refactor. `text-overflow` applies to BLOCK containers; `.rm-bar__label` is a
+   flex container, so its text became an anonymous flex item and the property
+   had nothing to act on — long names were hard-clipped mid-glyph, with no
+   ellipsis, while RoadmapRow.tsx's header claimed they ellipsised.
+ *
+ * `min-width: 0` is the half a first attempt forgets: a flex item's
+ * `min-width: auto` resolves to its content-based minimum, so without it the
+ * text overflows the container instead of shrinking, and the fix looks inert. */
+.rm-bar__label-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "3 projects" on a merged bar. Never shrinks — if anything gives, it is the
+   name, which has a tooltip; this has nothing else to say it. */
+.rm-bar__label-count {
+  flex: none;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+/* Below this the bar is too narrow for 11px text to say anything. "G…" is not a
+   label, it is a smudge, so the whole label goes rather than being ellipsised to
+   nothing. A container query and not a media query: it is THIS bar's width that
+   decides, and bars on one axis differ by a factor of twelve. */
+@container (max-width: 92px) {
+  .rm-bar__label {
+    display: none;
+  }
+}
+
+/* Narrow but not that narrow: drop the count first, keep the name. */
+@container (max-width: 160px) {
+  .rm-bar__label-count {
+    display: none;
+  }
+}
+
+/* BOTH TONES ARE TOKENS NOW, and that is a dark-theme bug fix, not tidying.
+ *
+ * The two halos were frozen light-palette literals — `rgba(15,16,22,.65)` and
+ * `rgba(253,253,254,.9)` — plus a `#fff` that tokens.css forbids in as many
+ * words. `labelTone` picks `--light` for descoped, archived and unpriced bars
+ * because those fills are PALE. In the dark theme they are not: --c-neutral-weak
+ * is #262838 and --c-surface-2 is #20212c. So the label rendered --c-text
+ * (#ecedf4, near-white) inside a near-white halo, and the halo ate the text.
+ *
+ * Every value here flips with the theme:
+ *   --dark  ink on a SATURATED fill. --c-accent-text is the token defined as
+ *           "ink that goes on --c-accent", and it inverts (#fdfdfe / #12111a),
+ *           which is what the lighter dark-theme accent needs. Its halo is
+ *           --c-text, which inverts the other way and carries the ink across a
+ *           boundary onto the hatch.
+ *   --light ink on a PALE fill (pale in light, dark in dark). --c-text for the
+ *           ink, --c-surface for the halo; both invert, so the pair stays
+ *           opposed in either theme.
+ */
+.rm-bar__label--dark {
+  --rm-halo: color-mix(in srgb, var(--c-text) 70%, transparent);
+  color: var(--c-accent-text);
+}
+
+.rm-bar__label--light {
+  --rm-halo: color-mix(in srgb, var(--c-surface) 90%, transparent);
+  color: var(--c-text);
+}
+
+/* ---- The hit zones ------------------------------------------------------- */
+/* One per member, over that member's own stretch. See RoadmapRow.tsx: a merged
+   bar stands for several projects and Project Estimates opens one card, so the
+   region you click has to be the thing that decides which. Invisible by design
+   — the segments underneath carry the colour and the label sits on top. */
+
+.rm-bar__hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  text-decoration: none;
+  /* `left`/`width` are inline percentages of the bar. */
 }
 
 /* ---- Descoped and archived ------------------------------------------------ */

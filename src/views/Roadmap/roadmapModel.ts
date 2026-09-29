@@ -55,23 +55,84 @@ export interface Band {
 }
 
 /**
- * What one quarter of a bar says about that quarter.
+ * What one stretch of a bar says about the months under it.
  *
- * Ranked, because a quarter can be more than one of these at once and the
- * stronger fact wins: a Work Order exists (`contracted`) outranks "priced, but
- * nobody has signed" (`pipeline`), which outranks "inside the horizon and
- * carrying no effort at all" (`unpriced`). Descoped and archived are not here —
- * they are properties of the whole project, see {@link BarState}.
+ * THREE OF THESE ARE RANKED, because a quarter can be more than one at once and
+ * the stronger fact wins: a Work Order exists (`contracted`) outranks "priced,
+ * but nobody has signed" (`pipeline`), which outranks "inside the horizon and
+ * carrying no effort at all" (`unpriced`). See {@link KIND_RANK}, which is where
+ * that order lives now that a merged bar has to resolve disagreements.
+ *
+ * `gap` IS NOT RANKED, and must not be added to `KIND_RANK`. It means "no member
+ * of this initiative covers this month at all", which arises only where nothing
+ * competes — so it can never win or lose a comparison. It exists because a
+ * merged bar spans the UNION of its members' months and something has to be
+ * drawn in the hole between two of them: segments tile the bar exactly (the
+ * canvas divides by `row.span`), so leaving the hole out would desynchronise the
+ * PNG from the DOM silently.
+ *
+ * It is deliberately NOT `unpriced`. That means "inside a horizon, carrying no
+ * effort"; a gap is outside every member's horizon, and calling it unpriced
+ * would also trip `.rm-bar--has-unpriced` and stroke a solid outline across the
+ * pause.
+ *
+ * Descoped and archived are not here — they are properties of a whole project,
+ * see {@link BarState}.
  */
-export type SegmentKind = 'contracted' | 'pipeline' | 'unpriced';
+export type SegmentKind = 'contracted' | 'pipeline' | 'unpriced' | 'gap';
+
+/** Strength order for the three ranked kinds. `gap` is absent on purpose. */
+const KIND_RANK: Record<Exclude<SegmentKind, 'gap'>, number> = {
+  contracted: 2,
+  pipeline: 1,
+  unpriced: 0,
+};
+
+/**
+ * The strongest claim any covering member makes about a month.
+ *
+ * "Someone on this initiative has a Work Order for this quarter" is true if any
+ * member does, which is why `contracted` wins. Empty in means nothing covered
+ * the month, which is a `gap`.
+ */
+export function strongestKind(kinds: Iterable<SegmentKind>): SegmentKind {
+  let best: SegmentKind = 'gap';
+  for (const kind of kinds) {
+    if (kind === 'gap') continue;
+    if (best === 'gap' || KIND_RANK[kind] > KIND_RANK[best as Exclude<SegmentKind, 'gap'>]) {
+      best = kind;
+    }
+  }
+  return best;
+}
 
 export interface RoadmapSegment {
   quarterKey: string;
   kind: SegmentKind;
   /** Axis columns this segment covers. A bar's segment spans sum to its span. */
   span: number;
-  /** The Work Order code, when `kind` is 'contracted'. */
+  /** The primary Work Order code, when `kind` is 'contracted'. `wos[0] ?? null`. */
   wo: string | null;
+  /**
+   * Every distinct WO covering this stretch, in member order.
+   *
+   * One quarter of a merged bar can be contracted to two different Work Orders
+   * by two different members — Upload HUB's Q3.26 is WO06 for one project and
+   * WO07 for another. `wo` keeps naming one so `data-wo` and the canvas are
+   * unchanged; this is how the tooltip tells the whole truth instead of a
+   * silently chosen half of it.
+   */
+  wos: string[];
+  /**
+   * 0-based axis column of this segment's first month.
+   *
+   * NOT redundant with the segment order, and not decoration: once bars can
+   * merge, `quarterKey` is no longer unique within a bar — a quarter that is
+   * covered, then gapped, then covered again yields three segments all keyed
+   * `Q3.26`. React needs a distinct key and the canvas wants an exact column
+   * rather than an accumulated float.
+   */
+  startIndex: number;
 }
 
 /**
@@ -98,7 +159,12 @@ export type BarState = 'archived' | 'descoped' | 'live';
  */
 export function labelTone(row: Pick<RoadmapRow, 'state' | 'segments'>): 'light' | 'dark' {
   if (row.state !== 'live') return 'light';
-  return row.segments[0]?.kind === 'unpriced' ? 'light' : 'dark';
+  // `gap` is here defensively rather than because it happens: a merged bar's
+  // union starts at some member's first month, so its first segment can never
+  // be a pause. If that ever stops being true, a pale hole is a pale fill and
+  // wants the same treatment `unpriced` gets.
+  const first = row.segments[0]?.kind;
+  return first === 'unpriced' || first === 'gap' ? 'light' : 'dark';
 }
 
 export function barState(project: Pick<Project, 'archived' | 'descoped'>): BarState {
@@ -107,7 +173,44 @@ export function barState(project: Pick<Project, 'archived' | 'descoped'>): BarSt
   return 'live';
 }
 
-export interface RoadmapRow {
+/**
+ * One state for a merged bar: the WEAKEST, i.e. the most alive.
+ *
+ * `live` if any member is live, else `descoped` if any is, else `archived`.
+ *
+ * THIS IS THE OPPOSITE PRECEDENCE FROM {@link barState}, AND IT IS NOT A
+ * CONTRADICTION. That function ranks two facts about ONE project, and the cost
+ * engine enforces the same order; this one aggregates across several. The reason
+ * to invert it is what a state does to the drawing: `roadmapImage.ts` greys
+ * every segment of a row whose state is not `live`, and `.rm-bar--archived`
+ * drops it to 55% opacity with a line-through label. Taking the strongest state
+ * would visually delete two live, contracted projects because a third part of
+ * the initiative was descoped.
+ *
+ * It also cannot hide much. `showArchived: false` filters members out before any
+ * row is built, so in the default view an archived member is simply absent; an
+ * all-archived initiative only appears with the toggle on, and then `archived`
+ * is the right answer. What the single state does flatten is surfaced instead as
+ * `mixedState`, the per-member tooltip and each hit zone's own label.
+ *
+ * If either precedence is ever "fixed" to match the other, this paragraph and
+ * `barState`'s are the two places that say why they differ.
+ */
+export function mergedBarState(members: readonly Pick<RoadmapMember, 'state'>[]): BarState {
+  if (members.some((m) => m.state === 'live')) return 'live';
+  if (members.some((m) => m.state === 'descoped')) return 'descoped';
+  return 'archived';
+}
+
+/**
+ * One PROJECT's bar, or one project's contribution to an initiative's bar.
+ *
+ * Extracted from `RoadmapRow`, which already was exactly this shape, so that a
+ * merged row can carry its members without either a union type or a hand-written
+ * second field list. `roadmapImage.ts` reads only these fields and therefore
+ * needed no type change at all when initiatives arrived.
+ */
+export interface RoadmapMember {
   projectId: ID;
   name: string;
   fundingSource: FundingSource;
@@ -129,8 +232,28 @@ export interface RoadmapRow {
    * {@link firstEstimatedQuarter}.
    */
   targetQuarter: string;
+}
+
+/**
+ * One BAR on one lane: either a single project, or an initiative's members
+ * merged into one.
+ *
+ * `members` IS NEVER EMPTY, and a per-project row is the length-1 case rather
+ * than a separate thing. That is what lets `RoadmapRow.tsx` have one render path
+ * — a lone member spanning the whole bar produces one full-width hit zone — with
+ * no `?.` guards and no "undefined vs empty" ambiguity.
+ */
+export interface RoadmapRow extends RoadmapMember {
+  /** `initiative` only when `members.length > 1`; see {@link foldInitiatives}. */
+  kind: 'project' | 'initiative';
   /** The initiative this belongs to — see {@link nameStem}. */
   stem: string;
+  /** Chronological, by {@link compareMembers}. The first is the anchor. */
+  members: RoadmapMember[];
+  /** True when members disagree about funding source, so the cap is a lie. */
+  mixedFunding: boolean;
+  /** True when members disagree about state — see {@link mergedBarState}. */
+  mixedState: boolean;
   /** 0-based lane. Several projects share one when their months do not. */
   lane: number;
 }
@@ -157,6 +280,15 @@ export interface RoadmapModel {
   /** How many lanes the packing needed. */
   laneCount: number;
   continuations: Continuation[];
+  /**
+   * How many PROJECTS are drawn, which in initiative mode is not `rows.length`.
+   *
+   * Counted before the fold, because {@link captionParts} says "N of M
+   * projects" and that sentence goes into the PNG as well as the page.
+   */
+  projectCount: number;
+  /** Of those, how many live projects have a quarter with no Work Order. */
+  looseProjects: number;
 }
 
 /**
@@ -257,23 +389,108 @@ export function segmentsFor(
   barMonths: readonly MonthKey[],
   estimatedQuarters?: ReadonlySet<string>,
 ): RoadmapSegment[] {
-  const segments: RoadmapSegment[] = [];
-  for (const month of barMonths) {
-    const quarterKey = quarterKeyOf(month);
-    const last = segments[segments.length - 1];
-    if (last && last.quarterKey === quarterKey) {
-      last.span += 1;
-      continue;
-    }
+  return segmentsOver(barMonths, 0, (quarterKey) => {
     const contracted = isContractedIn(project, quarterKey);
     const kind: SegmentKind = contracted
       ? 'contracted'
       : estimatedQuarters && !estimatedQuarters.has(quarterKey)
         ? 'unpriced'
         : 'pipeline';
-    segments.push({ quarterKey, kind, span: 1, wo: woFor(project, quarterKey) });
-  }
+    const wo = woFor(project, quarterKey);
+    return { kind, wos: wo === null ? [] : [wo] };
+  });
+}
+
+/** What one month resolves to, before adjacent months are coalesced. */
+interface MonthFacts {
+  kind: SegmentKind;
+  wos: string[];
+}
+
+/**
+ * Cut a run of months into segments, coalescing only where nothing differs.
+ *
+ * THE COALESCING KEY IS NOT JUST THE QUARTER, and that is the change merging
+ * forced. A single project's bar has one answer per quarter, so grouping by
+ * `quarterKey` alone was right. A merged bar does not: member A can end in July
+ * and member B start in September, which makes Q3.26 covered / gapped / covered
+ * — three segments inside one quarter. So a new segment starts whenever the
+ * quarter, the kind, or the Work Order set changes.
+ *
+ * `offset` is the axis column of `barMonths[0]`, so each segment can record
+ * where it actually starts.
+ */
+function segmentsOver(
+  barMonths: readonly MonthKey[],
+  offset: number,
+  resolve: (quarterKey: string, column: number) => MonthFacts,
+): RoadmapSegment[] {
+  const segments: RoadmapSegment[] = [];
+  barMonths.forEach((month, i) => {
+    const quarterKey = quarterKeyOf(month);
+    const { kind, wos } = resolve(quarterKey, offset + i);
+    const last = segments[segments.length - 1];
+    if (
+      last &&
+      last.quarterKey === quarterKey &&
+      last.kind === kind &&
+      last.wos.length === wos.length &&
+      last.wos.every((code, j) => code === wos[j])
+    ) {
+      last.span += 1;
+      return;
+    }
+    segments.push({
+      quarterKey,
+      kind,
+      span: 1,
+      wo: wos[0] ?? null,
+      wos,
+      startIndex: offset + i,
+    });
+  });
   return segments;
+}
+
+/**
+ * The segments of a merged bar, resolved from its members.
+ *
+ * THE COVERAGE GATE COMES FIRST, and it is the rule a first draft omits: only a
+ * member whose own columns contain this one may vote on it. Without that, a
+ * member that ended in Q3 decides the colour of Q4 — the merged bar would claim
+ * a Work Order for months that project was never in.
+ *
+ * Each member's kind is read off its OWN already-computed segments rather than
+ * recomputed, which is what makes `segmentsFor`'s "`estimatedQuarters`
+ * undefined is not the same as prices nothing" rule survive for free: such a
+ * member resolves `pipeline`, `pipeline` outranks `unpriced`, and the merged
+ * quarter is pipeline. No new rule, and nothing to keep in sync.
+ */
+export function mergedSegmentsFor(
+  members: readonly RoadmapMember[],
+  startIndex: number,
+  barMonths: readonly MonthKey[],
+): RoadmapSegment[] {
+  return segmentsOver(barMonths, startIndex, (_quarterKey, column) => {
+    const kinds: SegmentKind[] = [];
+    const wos: string[] = [];
+    for (const member of members) {
+      // The coverage gate.
+      if (column < member.startIndex || column >= member.startIndex + member.span) continue;
+      const segment = member.segments.find(
+        (s) => column >= s.startIndex && column < s.startIndex + s.span,
+      );
+      if (!segment) continue;
+      kinds.push(segment.kind);
+      if (segment.kind === 'contracted') {
+        for (const code of segment.wos) if (!wos.includes(code)) wos.push(code);
+      }
+    }
+    const kind = strongestKind(kinds);
+    // A WO only means anything on a contracted stretch; carrying one onto a
+    // pipeline segment would put a code on a bar nobody has signed.
+    return { kind, wos: kind === 'contracted' ? wos : [] };
+  });
 }
 
 /**
@@ -358,35 +575,120 @@ export function compareRows(a: RoadmapRow, b: RoadmapRow): number {
   return a.name.localeCompare(b.name);
 }
 
+/**
+ * What a row IS.
+ *
+ * `initiative` merges same-stem projects into one bar spanning the union of
+ * their months; `project` draws one bar each, keeping the lane preference and
+ * the dotted continuation run that used to be the only grouping there was.
+ *
+ * TWO STATES AND NOT THREE. In `initiative` mode no two rows share a stem, so
+ * the packer's stem preference can never fire and `continuations` is always
+ * empty — a third state exposing that preference on its own would be an
+ * internal of the packer offered as a product choice.
+ */
+export type RoadmapMode = 'project' | 'initiative';
+
 export interface RoadmapOptions {
   showArchived: boolean;
-  /** Prefer to continue an initiative on the lane it already occupies. */
-  groupContinuations: boolean;
+  mode: RoadmapMode;
 }
 
 /**
- * The initiative a project name belongs to: everything before the first " - ",
- * lower-cased, whitespace collapsed.
+ * The initiative's name as a person typed it: everything before the first " - ".
  *
- * "Upload Hub", "Upload HUB - Aug + Sept Ops" and "Upload HUB - Q4.26" are one
- * thing split three ways, and a roadmap that gives each its own lane says they
- * are three. The suffix is where this model puts the split — a quarter, a
- * phase, a scope note — so the text before it is the thing itself.
- *
- * A HEURISTIC ON CLIENT NAMES, AND THAT IS ONLY SAFE BECAUSE IT CANNOT BE
- * LOAD-BEARING. Grouping is a PREFERENCE inside the packer, never a constraint:
- * two projects that share a stem AND overlap in time still cannot share a lane,
- * so an over-eager stem costs nothing but a lane assignment, and an under-eager
- * one costs a bar sitting one lane lower than it might have. No figure, no
- * colour and no total is computed from it. If it ever starts deciding anything,
- * it needs to become a stored field instead.
+ * Presentation only. {@link nameStem} lower-cases this to make a grouping key;
+ * a merged bar needs the original casing for its label, because the key is not
+ * something anyone should ever see.
  *
  * Both dash characters, because a name typed by a person uses either.
  */
-export function nameStem(name: string): string {
+export function nameHead(name: string): string {
   const flat = name.trim().replace(/\s+/g, ' ');
   const cut = flat.search(/ [-–—] /);
-  return (cut === -1 ? flat : flat.slice(0, cut)).toLowerCase();
+  return cut === -1 ? flat : flat.slice(0, cut);
+}
+
+/**
+ * The initiative a project name belongs to: {@link nameHead}, lower-cased.
+ *
+ * "Upload Hub", "Upload HUB - Aug + Sept Ops" and "Upload HUB - Q4.26" are one
+ * thing split three ways, and a roadmap that gives each its own bar says they
+ * are three. The suffix is where this model puts the split — a quarter, a
+ * phase, a scope note — so the text before it is the thing itself.
+ *
+ * A HEURISTIC ON CLIENT NAMES, AND IT NOW DECIDES MORE THAN IT USED TO. It was
+ * only a lane PREFERENCE inside the packer: two projects sharing a stem but
+ * overlapping in time still took separate lanes, so a wrong stem cost nothing
+ * but a lane assignment. In `mode: 'initiative'` it decides which projects
+ * become ONE BAR, so an over-eager stem now merges two things that are not one.
+ * That is precisely why the per-project mode is not optional — it is the escape
+ * hatch for exactly this failure, and it is one click away.
+ *
+ * WHAT IT STILL DOES NOT DECIDE IS MONEY. A merged row's `clientEstimate` is
+ * `null` by construction; no € is summed, no total is derived, and every colour
+ * on the bar still comes per-quarter from `woByQuarter` via
+ * {@link mergedSegmentsFor}. So the heuristic cannot move a figure, which is the
+ * property that makes a heuristic tolerable here at all.
+ *
+ * If it ever starts deciding a number, it needs to become a stored field.
+ */
+export function nameStem(name: string): string {
+  return nameHead(name).toLowerCase();
+}
+
+/**
+ * What to call an initiative, given the names of its parts.
+ *
+ * THE ANCHOR'S OWN NAME IS NOT GOOD ENOUGH, and the live data says why. It
+ * works when one member carries no suffix ("Upload Hub" beside "Upload HUB -
+ * Q4.26"), and it is actively wrong when every member carries one: "D&A EDM
+ * Support - FY26" and "- FY27" merge into a bar spanning Q4.26 to Q4.27, and
+ * labelling that "FY26" asserts a date range the bar contradicts.
+ *
+ * THE STEM IS NOT GOOD ENOUGH EITHER. It cuts at the FIRST separator, so
+ * "Gateway - Data Visualization" and its "- Extension" would both reduce to
+ * "Gateway", throwing away the half that identifies the thing.
+ *
+ * So: the longest prefix every member shares, compared case-insensitively
+ * because a person types "Upload Hub" one day and "Upload HUB" the next, then
+ * trimmed back to a word boundary so it cannot end mid-word ("Upload H"). The
+ * casing comes from the FIRST name, since the comparison threw it away. Falls
+ * back to the stem's own casing when the names share nothing useful.
+ */
+export function initiativeLabel(names: readonly string[]): string {
+  const first = names[0] ?? '';
+  if (names.length === 1) return first;
+
+  const lower = names.map((n) => n.toLowerCase());
+  let end = 0;
+  while (end < first.length && lower.every((n) => n[end] === lower[0][end])) end += 1;
+
+  // Back off to the last boundary, so a shared prefix cannot cut a word in half
+  // and a trailing " - " is dropped with it.
+  let cut = first.slice(0, end).replace(/[\s-–—]+$/, '');
+  if (cut.length < end) end = cut.length;
+  else if (end < first.length && !/[\s-–—]/.test(first[end])) {
+    const boundary = cut.search(/[\s-–—][^\s-–—]*$/);
+    cut = boundary === -1 ? '' : cut.slice(0, boundary);
+  }
+  cut = cut.replace(/[\s-–—]+$/, '');
+  return cut.length > 0 ? cut : nameHead(first);
+}
+
+/**
+ * Member order: earliest first, then by name.
+ *
+ * ONE COMPARATOR FOR THREE JOBS — the order members are listed in, which member
+ * is the anchor, and which Work Order is a merged quarter's primary. Sharing it
+ * is what stops "which WO" and "which project does the bar say it is" from ever
+ * disagreeing.
+ *
+ * Month keys are 'YYYY-MM' and so lexically safe.
+ */
+export function compareMembers(a: RoadmapMember, b: RoadmapMember): number {
+  if (a.firstMonth !== b.firstMonth) return a.firstMonth.localeCompare(b.firstMonth);
+  return a.name.localeCompare(b.name);
 }
 
 /**
@@ -400,7 +702,7 @@ export function nameStem(name: string): string {
  */
 export function packLanes(
   rows: RoadmapRow[],
-  groupContinuations: boolean,
+  preferInitiativeLane: boolean,
 ): { laneCount: number; continuations: Continuation[] } {
   /** Last column each lane occupies, and what has been on it. */
   const lastColumn: number[] = [];
@@ -412,7 +714,7 @@ export function packLanes(
 
   for (const row of rows) {
     let lane = -1;
-    if (groupContinuations) {
+    if (preferInitiativeLane) {
       for (let i = 0; i < lastColumn.length; i += 1) {
         if (stems[i].has(row.stem) && fits(i, row)) {
           lane = i;
@@ -481,10 +783,12 @@ export function buildRoadmap(
       rows: [],
       laneCount: 0,
       continuations: [],
+      projectCount: 0,
+      looseProjects: 0,
     };
   }
 
-  const rows: RoadmapRow[] = [];
+  let rows: RoadmapRow[] = [];
   for (const project of visible) {
     const own = projectMonths(project);
     if (own.length === 0) continue;
@@ -500,11 +804,14 @@ export function buildRoadmap(
     const to = Math.min(months.length - 1, endIndex);
 
     const estimated = estimatedQuartersByProjectId.get(project.id);
-    const segments = segmentsFor(project, months.slice(from, to + 1), estimated);
+    const segments = segmentsFor(project, months.slice(from, to + 1), estimated).map((s) => ({
+      ...s,
+      startIndex: s.startIndex + from,
+    }));
     const wos: string[] = [];
     for (const s of segments) if (s.wo && !wos.includes(s.wo)) wos.push(s.wo);
 
-    rows.push({
+    const member: RoadmapMember = {
       projectId: project.id,
       name: project.name,
       fundingSource: project.fundingSource,
@@ -517,14 +824,38 @@ export function buildRoadmap(
       firstMonth,
       lastMonth,
       targetQuarter: firstEstimatedQuarter(project, estimated),
+    };
+    rows.push({
+      ...member,
+      kind: 'project',
       stem: nameStem(project.name),
+      // A per-project row is the length-1 case, not a special case.
+      members: [member],
+      mixedFunding: false,
+      mixedState: false,
       lane: 0,
     });
   }
 
+  // THE PROJECT COUNT IS TAKEN HERE, BEFORE THE FOLD, and the caption depends on
+  // it: `captionParts` says "N of M projects", and after merging `rows.length`
+  // counts initiatives. Reading it off the rows there would make the page's
+  // headline sentence — the one that states the contract position, and the one
+  // copied verbatim into the PNG — assert a number that is not a project count.
+  const projectCount = rows.length;
+  const looseProjects = rows.filter(
+    (row) =>
+      row.state === 'live' &&
+      row.segments.some((s) => s.kind === 'pipeline' || s.kind === 'unpriced'),
+  ).length;
+
+  if (options.mode === 'initiative') rows = foldInitiatives(rows, months);
+
   // Sort BEFORE packing: first-fit is only tight when it walks left to right.
   rows.sort(compareRows);
-  const { laneCount, continuations } = packLanes(rows, options.groupContinuations);
+  // Always `true`: in initiative mode no two rows share a stem, so the
+  // preference cannot fire; in project mode it is what the mode is for.
+  const { laneCount, continuations } = packLanes(rows, true);
   return {
     months,
     fyBands: fyBands(months),
@@ -532,7 +863,78 @@ export function buildRoadmap(
     rows,
     laneCount,
     continuations,
+    projectCount,
+    looseProjects,
   };
+}
+
+/**
+ * Same-stem rows merged into one bar each, spanning the union of their months.
+ *
+ * A PURE ROWS-TO-ROWS FOLD that never touches `Project` again — everything it
+ * needs is already on the members, which is what {@link RoadmapMember} was
+ * extracted for and what makes this testable on a hand-built fixture.
+ *
+ * A stem with one member is returned UNCHANGED, `kind: 'project'` and all. That
+ * keeps the blast radius on the handful of families that are really split: a
+ * lone project keeps its full name rather than being relabelled with its own
+ * stem, which for "Gateway - Data Visualization" would lose the half that
+ * identifies it.
+ */
+export function foldInitiatives(
+  rows: readonly RoadmapRow[],
+  months: readonly MonthKey[],
+): RoadmapRow[] {
+  const byStem = new Map<string, RoadmapRow[]>();
+  for (const row of rows) {
+    const group = byStem.get(row.stem);
+    if (group) group.push(row);
+    else byStem.set(row.stem, [row]);
+  }
+
+  const merged: RoadmapRow[] = [];
+  for (const [stem, group] of byStem) {
+    if (group.length === 1) {
+      merged.push(group[0]);
+      continue;
+    }
+    const members = group.map((r) => r.members[0]).sort(compareMembers);
+    const anchor = members[0];
+    const from = Math.min(...members.map((m) => m.startIndex));
+    const to = Math.max(...members.map((m) => m.startIndex + m.span - 1));
+    const segments = mergedSegmentsFor(members, from, months.slice(from, to + 1));
+    const wos: string[] = [];
+    for (const s of segments) for (const code of s.wos) if (!wos.includes(code)) wos.push(code);
+
+    merged.push({
+      // `projectId` is the anchor's, and stays unique across rows — each project
+      // has one stem and each stem one anchor — so React keys and the deep link
+      // fallback need no special case. The NAME is not the anchor's; see
+      // initiativeLabel for the two ways that goes wrong.
+      projectId: anchor.projectId,
+      name: initiativeLabel(members.map((m) => m.name)),
+      fundingSource: anchor.fundingSource,
+      // NO € IS SUMMED. See nameStem: this is the property that keeps the
+      // grouping heuristic incapable of moving a figure. Per-member estimates
+      // are still on `members` for the tooltip.
+      clientEstimate: null,
+      state: mergedBarState(members),
+      startIndex: from,
+      span: to - from + 1,
+      segments,
+      wos,
+      firstMonth: anchor.firstMonth,
+      lastMonth: members.reduce((a, b) => (a.lastMonth >= b.lastMonth ? a : b)).lastMonth,
+      targetQuarter: anchor.targetQuarter,
+      kind: 'initiative',
+      stem,
+      members,
+      mixedFunding: new Set(members.map((m) => m.fundingSource)).size > 1,
+      mixedState: new Set(members.map((m) => m.state)).size > 1,
+      lane: 0,
+    });
+  }
+  return merged;
 }
 
 /**
@@ -594,15 +996,24 @@ export function captionParts(
       { text: ` after it — ${tail.join(', ')} — are on no Work Order at all.` },
     ];
   }
-  const loose = model.rows.filter(
-    (row) => row.state === 'live' && row.segments.some((s) => s.kind !== 'contracted'),
-  ).length;
+  // BOTH NUMBERS COME OFF THE MODEL, counted before any merging, and both used
+  // to be derived from `model.rows` right here. Two bugs lived in that:
+  //
+  //   * `rows.length` counts INITIATIVES once bars can merge, so this sentence
+  //     would say "1 of 16 projects" over a chart drawn from 23 of them — on the
+  //     one view whose job is stating the contract position, and in the PNG.
+  //   * `kind !== 'contracted'` now also catches `gap`, a stretch where no
+  //     member of an initiative exists at all. A pause is not an uncontracted
+  //     quarter, and counting it would inflate the numerator too.
+  //
+  // `buildRoadmap` computes both from the per-project rows; see RoadmapModel.
+  const loose = model.looseProjects;
   if (loose > 0) {
     return [
       { text: 'Contracted through ' },
       { text: lastContracted, strong: true },
       { text: ', but not completely: ' },
-      { text: `${loose} of ${model.rows.length}`, strong: true },
+      { text: `${loose} of ${model.projectCount}`, strong: true },
       { text: ' projects have quarters with no Work Order behind them.' },
     ];
   }

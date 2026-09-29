@@ -18,11 +18,15 @@ import {
   compareQuarterKeys,
   compareRows,
   fyBands,
+  initiativeLabel,
   lastContractedQuarter,
+  mergedBarState,
+  nameHead,
   nameStem,
   packLanes,
   quarterBands,
   segmentsFor,
+  strongestKind,
   todayMarker,
   uncontractedTail,
   type RoadmapRow,
@@ -63,7 +67,10 @@ function allPriced(): Map<string, Set<string>> {
   ]);
 }
 
-const LIVE = { showArchived: false, groupContinuations: true } as const;
+// `initiative` is the page's default, so it is what most of this file asserts.
+const LIVE = { showArchived: false, mode: 'initiative' } as const;
+/** One bar per project — the old picture, now opt-in. */
+const PER_PROJECT = { showArchived: false, mode: 'project' } as const;
 
 describe('axisMonths', () => {
   it('fills the hole between two projects rather than skipping the columns', () => {
@@ -121,15 +128,42 @@ describe('compareQuarterKeys', () => {
 describe('segmentsFor', () => {
   it('breaks a bar at the quarter boundary and carries the WO', () => {
     const segments = segmentsFor(CROSS, CROSS.estimateMonths);
+    // `wos` and `startIndex` arrived with merged bars: one quarter of a merged
+    // bar can hold two Work Orders, and `quarterKey` stopped being unique
+    // within a bar. Spelled out in full rather than partially, because the
+    // whole point of a `toEqual` here is that a new field cannot appear
+    // unnoticed.
     expect(segments).toEqual([
-      { quarterKey: 'Q4.26', kind: 'contracted', span: 3, wo: 'WO07' },
-      { quarterKey: 'Q1.27', kind: 'pipeline', span: 3, wo: null },
+      {
+        quarterKey: 'Q4.26',
+        kind: 'contracted',
+        span: 3,
+        wo: 'WO07',
+        wos: ['WO07'],
+        startIndex: 0,
+      },
+      { quarterKey: 'Q1.27', kind: 'pipeline', span: 3, wo: null, wos: [], startIndex: 3 },
     ]);
   });
 
   it('gives a mid-quarter start a short first segment', () => {
     const segments = segmentsFor(EARLY, EARLY.estimateMonths);
-    expect(segments).toEqual([{ quarterKey: 'Q2.26', kind: 'contracted', span: 2, wo: 'WO01' }]);
+    expect(segments).toEqual([
+      {
+        quarterKey: 'Q2.26',
+        kind: 'contracted',
+        span: 2,
+        wo: 'WO01',
+        wos: ['WO01'],
+        startIndex: 0,
+      },
+    ]);
+  });
+
+  it('keeps wo as the first of wos, so data-wo and the canvas are unchanged', () => {
+    for (const segment of segmentsFor(CROSS, CROSS.estimateMonths)) {
+      expect(segment.wo).toBe(segment.wos[0] ?? null);
+    }
   });
 
   it('calls a horizon quarter with no priced effort unpriced, not pipeline', () => {
@@ -216,7 +250,7 @@ describe('buildRoadmap', () => {
 
     const shown = buildRoadmap(all, NO_ESTIMATES, [], {
       showArchived: true,
-      groupContinuations: true,
+      mode: 'initiative',
     });
     expect(shown.rows.map((r) => r.name)).toContain('Shelved');
     // 2026-05 .. 2027-12.
@@ -256,6 +290,8 @@ describe('buildRoadmap', () => {
       rows: [],
       laneCount: 0,
       continuations: [],
+      projectCount: 0,
+      looseProjects: 0,
     });
   });
 });
@@ -354,22 +390,35 @@ describe('packLanes', () => {
   /** Rows are only ever packed after `compareRows`, so build them sorted. */
   function rowsFor(...specs: [name: string, start: number, span: number][]): RoadmapRow[] {
     return specs
-      .map(([name, startIndex, span]) => ({
-        projectId: name,
-        name,
-        fundingSource: 'D&A' as const,
-        clientEstimate: null,
-        state: 'live' as const,
-        startIndex,
-        span,
-        segments: [],
-        wos: [],
-        firstMonth: '2026-01' as const,
-        lastMonth: '2026-01' as const,
-        targetQuarter: 'Q1.26',
-        stem: nameStem(name),
-        lane: 0,
-      }))
+      .map(([name, startIndex, span]) => {
+        // Built member-first, the way buildRoadmap does, so `members` holds the
+        // row itself rather than being empty — `RoadmapRow.members` is
+        // documented as never empty and a fixture that breaks the invariant is
+        // a fixture that stops being evidence.
+        const member = {
+          projectId: name,
+          name,
+          fundingSource: 'D&A' as const,
+          clientEstimate: null,
+          state: 'live' as const,
+          startIndex,
+          span,
+          segments: [],
+          wos: [],
+          firstMonth: '2026-01' as const,
+          lastMonth: '2026-01' as const,
+          targetQuarter: 'Q1.26',
+        };
+        return {
+          ...member,
+          kind: 'project' as const,
+          stem: nameStem(name),
+          members: [member],
+          mixedFunding: false,
+          mixedState: false,
+          lane: 0,
+        };
+      })
       .sort(compareRows);
   }
 
@@ -423,5 +472,328 @@ describe('packLanes', () => {
     // First-fit puts the continuation on lane 0 anyway here; what must be gone
     // is the CLAIM that it is a continuation.
     expect(packLanes(rows, false).continuations).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// MERGING BY INITIATIVE
+// ---------------------------------------------------------------------------
+//
+// THE SEED CANNOT SHOW ANY OF THIS, and neither can the fixture at the top of
+// this file. The seed's eight names are Atlas, Beacon, Cinder, Delta, Ember,
+// Fathom, Girder and Harbour — eight distinct stems — so in the new default mode
+// it renders eight bars whether merging works or not, and `roadmap.test.tsx`'s
+// bar count passes either way. `EARLY`/`CROSS`/`LATE` are disjoint too. That is
+// the same trap that hid the AREAS bug and the quarter-scope bug, so the
+// fixtures below exist for no other purpose than to make the feature
+// observable.
+//
+// HUB_A and HUB_B reproduce the reported bug exactly: one stem, OVERLAPPING
+// declared months, and DIFFERENT Work Orders in the same quarter. That last
+// part is what makes the WO precedence testable rather than incidental.
+
+const HUB_A = fxProject('hub-a', {
+  name: 'Upload Hub',
+  estimateMonths: ['2026-07', '2026-08', '2026-09'],
+  woByQuarter: { 'Q3.26': 'WO06' },
+  clientEstimate: 10_000,
+});
+
+const HUB_B = fxProject('hub-b', {
+  name: 'Upload HUB - Aug + Sept Ops',
+  estimateMonths: ['2026-07', '2026-08', '2026-09'],
+  woByQuarter: { 'Q3.26': 'WO07' },
+  clientEstimate: 17_000,
+});
+
+const HUB_C = fxProject('hub-c', {
+  name: 'Upload HUB - Q4.26',
+  estimateMonths: ['2026-10', '2026-11', '2026-12'],
+  woByQuarter: { 'Q4.26': 'WO08' },
+  clientEstimate: 27_000,
+});
+
+const HUBS = [HUB_A, HUB_B, HUB_C];
+
+describe('merging by initiative', () => {
+  it('draws one bar for three same-stem projects, spanning their union', () => {
+    const model = buildRoadmap(HUBS, NO_ESTIMATES, [], LIVE);
+
+    expect(model.rows).toHaveLength(1);
+    const [row] = model.rows;
+    expect(row.kind).toBe('initiative');
+    expect(row.members).toHaveLength(3);
+    // Jul..Dec 26 — the union, not any one member's horizon.
+    expect(row.startIndex).toBe(0);
+    expect(row.span).toBe(6);
+    expect(row.firstMonth).toBe('2026-07');
+    expect(row.lastMonth).toBe('2026-12');
+    // ONE lane, which is the whole complaint: overlapping declared months meant
+    // "Upload Hub" and "Upload HUB - Aug + Sept Ops" could not share one.
+    expect(model.laneCount).toBe(1);
+  });
+
+  it('labels it with the anchor’s own name, never the stem', () => {
+    const [row] = buildRoadmap(HUBS, NO_ESTIMATES, [], LIVE).rows;
+    // The stem is lower-cased and cut at the first " - ", so it could never be
+    // shown to anyone.
+    expect(row.name).toBe('Upload Hub');
+    expect(row.stem).toBe('upload hub');
+  });
+
+  it('sums no € at all, so the name heuristic cannot move a figure', () => {
+    const [row] = buildRoadmap(HUBS, NO_ESTIMATES, [], LIVE).rows;
+    // 10k + 17k + 27k is deliberately NOT computed. See nameStem's docblock:
+    // this is the property that makes grouping on typed names tolerable.
+    expect(row.clientEstimate).toBeNull();
+    expect(row.members.map((m) => m.clientEstimate)).toEqual([10_000, 17_000, 27_000]);
+  });
+
+  it('names every Work Order in the quarter two members disagree about', () => {
+    const [row] = buildRoadmap(HUBS, NO_ESTIMATES, [], LIVE).rows;
+    const q3 = row.segments.find((s) => s.quarterKey === 'Q3.26')!;
+
+    expect(q3.kind).toBe('contracted');
+    // `wo` stays a single code so data-wo and the canvas are unchanged...
+    expect(q3.wo).toBe('WO06');
+    // ...and `wos` is how the tooltip tells the whole truth. WO06 first because
+    // compareMembers puts "Upload Hub" ahead of "Upload HUB - Aug + Sept Ops".
+    expect(q3.wos).toEqual(['WO06', 'WO07']);
+    // Bar-level: every Work Order the initiative touches, so the tooltip that
+    // names them all is complete. Three, not two — the old per-segment `wo`
+    // collection would have missed WO07 entirely.
+    expect(row.wos).toEqual(['WO06', 'WO07', 'WO08']);
+  });
+
+  it('keeps every member reachable, each with its own quarter to jump to', () => {
+    const [row] = buildRoadmap(HUBS, NO_ESTIMATES, [], LIVE).rows;
+    expect(row.members.map((m) => m.projectId)).toEqual(['hub-a', 'hub-b', 'hub-c']);
+    // The Q4 member's own target, not the anchor's — this is what makes the
+    // per-member hit zones in RoadmapRow.tsx worth having.
+    expect(row.members[2].targetQuarter).toBe('Q4.26');
+    expect(row.members[0].targetQuarter).toBe('Q3.26');
+  });
+
+  it('gives the same three projects three bars on two lanes in project mode', () => {
+    // The old, complained-about picture, now something you ask for.
+    const model = buildRoadmap(HUBS, NO_ESTIMATES, [], PER_PROJECT);
+    expect(model.rows).toHaveLength(3);
+    expect(model.laneCount).toBe(2);
+  });
+
+  it('leaves a lone project of its stem completely alone', () => {
+    // Not merely "does not merge": it keeps `kind: 'project'` and its FULL
+    // name. Relabelling "Gateway - Data Visualization" with its own stem would
+    // throw away the half that identifies it.
+    const gateway = fxProject('gw', {
+      name: 'Gateway - Data Visualization',
+      estimateMonths: ['2026-07', '2026-08', '2026-09'],
+      woByQuarter: { 'Q3.26': 'WO05' },
+      clientEstimate: 320_000,
+    });
+    const [row] = buildRoadmap([gateway], NO_ESTIMATES, [], LIVE).rows;
+    expect(row.kind).toBe('project');
+    expect(row.name).toBe('Gateway - Data Visualization');
+    expect(row.clientEstimate).toBe(320_000);
+  });
+});
+
+describe('a pause between two parts of an initiative', () => {
+  const GAP_A = fxProject('gap-a', {
+    name: 'Pulse',
+    estimateMonths: ['2026-07', '2026-08', '2026-09'],
+    woByQuarter: { 'Q3.26': 'WO06' },
+  });
+  const GAP_B = fxProject('gap-b', {
+    name: 'Pulse - Later',
+    estimateMonths: ['2027-01', '2027-02', '2027-03'],
+    woByQuarter: {},
+  });
+
+  it('draws through it as a gap, not as unpriced', () => {
+    const [row] = buildRoadmap([GAP_A, GAP_B], NO_ESTIMATES, [], LIVE).rows;
+
+    expect(row.segments.map((s) => s.kind)).toEqual([
+      'contracted', // Q3.26
+      'gap', // Q4.26 — nobody is here
+      'pipeline', // Q1.27
+    ]);
+    // `unpriced` would be a lie: that means "inside a horizon, carrying no
+    // effort", and no member's horizon covers these months at all.
+    expect(row.segments.some((s) => s.kind === 'unpriced')).toBe(false);
+  });
+
+  it('tiles the bar exactly, which the canvas divides by', () => {
+    const [row] = buildRoadmap([GAP_A, GAP_B], NO_ESTIMATES, [], LIVE).rows;
+    expect(row.segments.reduce((sum, s) => sum + s.span, 0)).toBe(row.span);
+  });
+
+  it('carries no Work Order across the pause', () => {
+    const [row] = buildRoadmap([GAP_A, GAP_B], NO_ESTIMATES, [], LIVE).rows;
+    const gap = row.segments.find((s) => s.kind === 'gap')!;
+    expect(gap.wo).toBeNull();
+    expect(gap.wos).toEqual([]);
+  });
+});
+
+describe('a quarter only partly covered by the initiative', () => {
+  // The assertion that pins the run-key change: `quarterKey` alone stopped
+  // being enough to decide where one segment ends and the next begins.
+  const SPLIT_A = fxProject('split-a', {
+    name: 'Relay',
+    estimateMonths: ['2026-07'],
+    woByQuarter: { 'Q3.26': 'WO06' },
+  });
+  const SPLIT_B = fxProject('split-b', {
+    name: 'Relay - Ops',
+    estimateMonths: ['2026-09'],
+    woByQuarter: { 'Q3.26': 'WO06' },
+  });
+
+  it('yields three segments inside ONE quarter, keyed by column', () => {
+    const [row] = buildRoadmap([SPLIT_A, SPLIT_B], NO_ESTIMATES, [], LIVE).rows;
+
+    expect(row.segments).toHaveLength(3);
+    expect(row.segments.map((s) => s.quarterKey)).toEqual(['Q3.26', 'Q3.26', 'Q3.26']);
+    expect(row.segments.map((s) => s.kind)).toEqual(['contracted', 'gap', 'contracted']);
+    // Distinct startIndex is what lets React key them and the canvas place them.
+    expect(row.segments.map((s) => s.startIndex)).toEqual([0, 1, 2]);
+  });
+});
+
+describe('strongestKind', () => {
+  it('ranks contracted over pipeline over unpriced', () => {
+    expect(strongestKind(['unpriced', 'contracted', 'pipeline'])).toBe('contracted');
+    expect(strongestKind(['unpriced', 'pipeline'])).toBe('pipeline');
+    expect(strongestKind(['unpriced'])).toBe('unpriced');
+  });
+
+  it('answers gap only when nothing covered the month', () => {
+    expect(strongestKind([])).toBe('gap');
+    expect(strongestKind(['gap'])).toBe('gap');
+    // A gap never wins against a real claim — it is not in the ranking.
+    expect(strongestKind(['gap', 'unpriced'])).toBe('unpriced');
+  });
+});
+
+describe('mergedBarState', () => {
+  it('lets the most ALIVE member decide, which inverts barState on purpose', () => {
+    expect(mergedBarState([{ state: 'live' }, { state: 'archived' }])).toBe('live');
+    expect(mergedBarState([{ state: 'descoped' }, { state: 'archived' }])).toBe('descoped');
+    expect(mergedBarState([{ state: 'archived' }, { state: 'archived' }])).toBe('archived');
+    expect(mergedBarState([{ state: 'live' }, { state: 'descoped' }])).toBe('live');
+  });
+
+  it('flags the disagreement it flattens', () => {
+    const descoped = fxProject('d-a', {
+      name: 'Split',
+      estimateMonths: ['2026-07', '2026-08', '2026-09'],
+      descoped: true,
+    });
+    const live = fxProject('d-b', {
+      name: 'Split - Two',
+      estimateMonths: ['2026-10', '2026-11', '2026-12'],
+    });
+    const [row] = buildRoadmap([descoped, live], NO_ESTIMATES, [], LIVE).rows;
+    // Greying the whole bar would visually delete a live project, so the state
+    // stays `live` and the mix is surfaced instead.
+    expect(row.state).toBe('live');
+    expect(row.mixedState).toBe(true);
+  });
+});
+
+describe('initiativeLabel', () => {
+  it('keeps the part every member shares and drops the part they differ on', () => {
+    // The case that made this a function rather than `anchor.name`: BOTH
+    // members carry a suffix, so the anchor's name labels a Q4.26–Q4.27 bar
+    // "FY26" — a date range the bar itself contradicts.
+    expect(initiativeLabel(['D&A EDM Support - FY26', 'D&A EDM Support - FY27'])).toBe(
+      'D&A EDM Support',
+    );
+  });
+
+  it('does not reduce to the stem when the stem would lose the name', () => {
+    // nameStem cuts at the FIRST separator, so both of these are "gateway".
+    expect(
+      initiativeLabel(['Gateway - Data Visualization', 'Gateway - Data Visualization - Extension']),
+    ).toBe('Gateway - Data Visualization');
+  });
+
+  it('survives a person typing the same name two ways', () => {
+    // Compared case-insensitively, or the shared prefix of "Upload Hub" and
+    // "Upload HUB" is "Upload H" — which is not a word, let alone a name.
+    expect(
+      initiativeLabel(['Upload Hub', 'Upload HUB - Aug + Sept Ops', 'Upload HUB - Q4.26']),
+    ).toBe('Upload Hub');
+  });
+
+  it('never ends mid-word or on a dangling separator', () => {
+    expect(initiativeLabel(['Alpha One', 'Alpha Onyx'])).toBe('Alpha');
+    expect(initiativeLabel(['Beta - X', 'Beta - Y'])).toBe('Beta');
+  });
+
+  it('falls back to the stem when the names share nothing', () => {
+    expect(initiativeLabel(['Solo'])).toBe('Solo');
+  });
+});
+
+describe('nameHead and nameStem', () => {
+  it('keeps the casing for display and drops it for the key', () => {
+    expect(nameHead('Upload HUB - Q4.26')).toBe('Upload HUB');
+    expect(nameStem('Upload HUB - Q4.26')).toBe('upload hub');
+  });
+
+  it('cuts at the first separator only, and takes either dash', () => {
+    expect(nameHead('Gateway - Data Visualization - Extension')).toBe('Gateway');
+    expect(nameHead('D&A EDM Support – FY27')).toBe('D&A EDM Support');
+    expect(nameHead('No Separator Here')).toBe('No Separator Here');
+  });
+});
+
+describe('a member does not vote outside its own months', () => {
+  it('does not let a project that ended decide a later quarter', () => {
+    // THE RULE A FIRST DRAFT OMITS. Without the coverage gate in
+    // mergedSegmentsFor, HUB_A's Q3.26 Work Order would colour Q1.27 too, and
+    // the merged bar would claim a contract for months it was never in.
+    const tail = fxProject('hub-d', {
+      name: 'Upload HUB - FY27',
+      estimateMonths: ['2027-01', '2027-02', '2027-03'],
+      woByQuarter: {},
+    });
+    const [row] = buildRoadmap([HUB_A, tail], NO_ESTIMATES, [], LIVE).rows;
+
+    const q1 = row.segments.find((s) => s.quarterKey === 'Q1.27')!;
+    expect(q1.kind).toBe('pipeline');
+    expect(q1.wo).toBeNull();
+  });
+});
+
+describe('the caption counts projects, not rows', () => {
+  it('keeps the denominator a project count after merging', () => {
+    // `rows.length` is 1 here and the project count is 3. Reading the caption
+    // off the rows would print "1 of 1 projects" over a chart drawn from three
+    // of them — on the view whose job is stating the contract position, and in
+    // the PNG that gets pasted into a deck.
+    const model = buildRoadmap(HUBS, NO_ESTIMATES, [], LIVE);
+    expect(model.rows).toHaveLength(1);
+    expect(model.projectCount).toBe(3);
+  });
+
+  it('does not count a pause as an uncontracted quarter', () => {
+    // `kind !== 'contracted'` used to decide this, and `gap` would have
+    // inflated the numerator the moment bars could merge.
+    const contracted = fxProject('c-a', {
+      name: 'Solid',
+      estimateMonths: ['2026-07', '2026-08', '2026-09'],
+      woByQuarter: { 'Q3.26': 'WO06' },
+    });
+    const later = fxProject('c-b', {
+      name: 'Solid - Two',
+      estimateMonths: ['2027-01', '2027-02', '2027-03'],
+      woByQuarter: { 'Q1.27': 'WO09' },
+    });
+    const model = buildRoadmap([contracted, later], NO_ESTIMATES, [], LIVE);
+    expect(model.rows[0].segments.some((s) => s.kind === 'gap')).toBe(true);
+    expect(model.looseProjects).toBe(0);
   });
 });

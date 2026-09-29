@@ -1,37 +1,9 @@
-/* GapHeatmap — the skill x month grid, its gap/demand mode switch, and the
-   tint legend. */
-
-/* ---- Segmented switch: Gap / Demand -------------------------------------- */
-.heat-switch {
-  display: inline-flex;
-  gap: var(--sp-0);
-  padding: 3px;
-  border-radius: var(--r-pill);
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
-  flex: none;
-}
-
-.heat-switch__opt {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--c-text-muted);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  padding: var(--sp-1) var(--sp-4);
-  border-radius: var(--r-pill);
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.heat-switch__opt:hover {
-  color: var(--c-text);
-}
+/* GapHeatmap — the skill x month grid and its tint legend.
+ *
+ * The gap/demand mode switch used to be here (and its active state over in
+ * cockpit.css, which is half of why it moved). It is `.seg-switch` in
+ * styles/recipes.css now, shared with the Roadmap's Per project / By initiative
+ * control. */
 
 /* ---------------------------------------------------------------------- */
 /* Heatmap — bespoke opaque rounded-tile grid (gap | demand)               */

@@ -65,14 +65,14 @@ export function Cockpit() {
                 : 'Each tile is the demand this skill needs that month, shaded by intensity.'}
             </p>
           </div>
-          <div className="heat-switch" role="tablist" aria-label="Heatmap view">
+          <div className="seg-switch" role="tablist" aria-label="Heatmap view">
             {HEAT_MODES.map((m) => (
               <button
                 key={m.value}
                 type="button"
                 role="tab"
                 aria-selected={mode === m.value}
-                className={`heat-switch__opt${mode === m.value ? ' is-active' : ''}`}
+                className={`seg-switch__opt${mode === m.value ? ' is-active' : ''}`}
                 onClick={() => setMode(m.value)}
               >
                 {m.label}

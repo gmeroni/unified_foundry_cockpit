@@ -51,18 +51,39 @@ function bars(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>('.rm-bar'));
 }
 
-/** The bar for a project, by the id it carries. */
+/**
+ * The bar a project is drawn in.
+ *
+ * `data-project` stays on `.rm-bar` for a per-project row, so this keeps
+ * working on the seed. A MERGED bar carries no single project id — it stands for
+ * several — so for those, find it through the member's hit zone instead.
+ */
 function barFor(projectId: string): HTMLElement {
-  const el = document.querySelector<HTMLElement>(`.rm-bar[data-project="${projectId}"]`);
+  const el =
+    document.querySelector<HTMLElement>(`.rm-bar[data-project="${projectId}"]`) ??
+    hitFor(projectId).closest<HTMLElement>('.rm-bar');
+  expect(el).not.toBeNull();
+  return el!;
+}
+
+/** The clickable region belonging to one project, merged bar or not. */
+function hitFor(projectId: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`.rm-bar__hit[data-project="${projectId}"]`);
   expect(el).not.toBeNull();
   return el!;
 }
 
 describe('the page', () => {
-  it('renders one bar per project in the seed', () => {
+  it('renders one bar per initiative, which on this seed is one per project', () => {
     renderRoadmap();
     expect(screen.getByRole('heading', { name: 'Roadmap' })).toBeInTheDocument();
     expect(bars()).toHaveLength(s().data.projects.length);
+    // AND SAYS WHY THE COUNT MATCHES, because it would match either way: the
+    // seed's eight names are Atlas, Beacon, Cinder, Delta, Ember, Fathom,
+    // Girder, Harbour -- eight distinct stems, so nothing can merge here even
+    // when merging is on. Stating it stops the assertion above from silently
+    // becoming evidence for something it cannot see.
+    expect(bars().every((b) => b.dataset.kind === 'project')).toBe(true);
   });
 
   it('names every legend key, so a colour is never the only carrier', () => {
@@ -72,15 +93,18 @@ describe('the page', () => {
     }
   });
 
-  it('gives each bar an accessible name carrying the project, range and money', () => {
+  it('gives each hit zone an accessible name carrying the project, range and money', () => {
     renderRoadmap();
     const project = s().data.projects[0];
-    const name = barFor(project.id).getAttribute('aria-label') ?? '';
+    // ON THE HIT ZONE, not the bar. A merged bar stands for several projects,
+    // so the thing that names one project is the link over that project's own
+    // stretch -- see RoadmapRow.tsx.
+    const name = hitFor(project.id).getAttribute('aria-label') ?? '';
     expect(name).toContain(project.name);
     expect(name).toContain('Open on Project Estimates');
     // The label a sighted reader sees is clipped by the bar's width; the
     // accessible name never is.
-    expect(barFor(project.id).querySelector('.rm-bar__label')?.textContent).toBe(project.name);
+    expect(barFor(project.id).querySelector('.rm-bar__label-text')?.textContent).toBe(project.name);
   });
 });
 
@@ -117,28 +141,65 @@ describe('the geometry reaches the DOM', () => {
     expect(document.querySelectorAll('.rm-head--month').length).toBeGreaterThan(3);
   });
 
-  it('marks a continuation when the two parts share a name stem', () => {
+  /** Rename two seed projects into one initiative, the later one shifted clear. */
+  function makeInitiative(): { first: string; second: string } {
     const [first, second] = s().data.projects;
     s().updateProject(first.id, { name: 'Upload Hub' });
     s().updateProject(second.id, { name: 'Upload HUB - Q4.26' });
     s().shiftProjectHorizon(second.id, 6);
+    return { first: first.id, second: second.id };
+  }
+
+  it('merges the two parts of one initiative into a single bar', () => {
+    const { first, second } = makeInitiative();
     renderRoadmap();
 
-    expect(document.querySelectorAll('.rm-link').length).toBe(1);
+    // One bar fewer than there are projects, and the survivor says it stands
+    // for two of them.
+    expect(bars()).toHaveLength(s().data.projects.length - 1);
+    const merged = document.querySelector('.rm-bar[data-kind="initiative"]')!;
+    expect(merged.getAttribute('data-members')).toBe('2');
+    // Both projects are still reachable, each over its own stretch.
+    expect(merged.querySelectorAll('.rm-bar__hit')).toHaveLength(2);
+    expect(merged.querySelector(`.rm-bar__hit[data-project="${first}"]`)).not.toBeNull();
+    expect(merged.querySelector(`.rm-bar__hit[data-project="${second}"]`)).not.toBeNull();
+    // The quarters between the two parts are a pause, not an uncontracted
+    // stretch of somebody's horizon.
+    expect(merged.querySelector('.rm-bar__seg--gap')).not.toBeNull();
     expect(screen.getByText('Same initiative')).toBeInTheDocument();
   });
 
-  it('stops claiming a continuation when grouping is switched off', async () => {
+  it('goes back to one bar per project, with a dotted run, on demand', async () => {
     const user = userEvent.setup();
-    const [first, second] = s().data.projects;
-    s().updateProject(first.id, { name: 'Upload Hub' });
-    s().updateProject(second.id, { name: 'Upload HUB - Q4.26' });
-    s().shiftProjectHorizon(second.id, 6);
+    makeInitiative();
     renderRoadmap();
-    expect(document.querySelectorAll('.rm-link').length).toBe(1);
+    expect(bars()).toHaveLength(s().data.projects.length - 1);
 
-    await user.click(screen.getByRole('switch', { name: /group continuations/i }));
-    expect(document.querySelectorAll('.rm-link').length).toBe(0);
+    await user.click(screen.getByRole('tab', { name: 'Per project' }));
+
+    expect(bars()).toHaveLength(s().data.projects.length);
+    expect(document.querySelector('.rm-bar[data-kind="initiative"]')).toBeNull();
+    // The dotted run between two bars on a lane -- the grouping this mode is
+    // for, and what merging replaces rather than removes.
+    expect(document.querySelectorAll('.rm-link').length).toBe(1);
+    expect(screen.getByText('Same initiative')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'By initiative' }));
+    expect(bars()).toHaveLength(s().data.projects.length - 1);
+  });
+
+  it('opens the member you clicked, not the earliest one', () => {
+    // The reason for N hit zones instead of one link on the bar. Clicking the
+    // later stretch of a merged bar must not open the project that happens to
+    // start first.
+    const { first, second } = makeInitiative();
+    renderRoadmap();
+
+    const merged = document.querySelector('.rm-bar[data-kind="initiative"]')!;
+    const later = merged.querySelector(`.rm-bar__hit[data-project="${second}"]`)!;
+    const earlier = merged.querySelector(`.rm-bar__hit[data-project="${first}"]`)!;
+    expect(later).toHaveAttribute('href', `/demand#project-card-${second}`);
+    expect(earlier).toHaveAttribute('href', `/demand#project-card-${first}`);
   });
 
   it('cuts the bar at its quarter boundaries and labels each piece', async () => {
@@ -206,13 +267,15 @@ describe('the deep link', () => {
     }
 
     renderRoadmap();
-    const bar = barFor(project.id);
-    expect(bar).toHaveAttribute('href', `/demand#project-card-${project.id}`);
+    // The href lives on the HIT ZONE now, not the bar: a bar can stand for
+    // several projects and only a region of it can say which.
+    const hit = hitFor(project.id);
+    expect(hit).toHaveAttribute('href', `/demand#project-card-${project.id}`);
 
     // jsdom implements no navigation; the handler is what is under test.
     document.addEventListener('click', preventNavigation, true);
     try {
-      await user.click(bar);
+      await user.click(hit);
     } finally {
       document.removeEventListener('click', preventNavigation, true);
     }
