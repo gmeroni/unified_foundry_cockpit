@@ -93,8 +93,9 @@
 }
 
 /* Quarter-scope indicator: which quarter the cards are scoped to. It used to
-   also carry a dead "N hidden" count; those projects are now listed in the
-   "Estimated in other quarters" section instead of merely being tallied. */
+   also carry a dead "N hidden" count — a number with no way to reach what it
+   counted. The way out of the scope is search, which spans every quarter and
+   hands the empty state a jump to the one a match lives in. */
 .demand__scope {
   display: inline-flex;
   align-items: center;

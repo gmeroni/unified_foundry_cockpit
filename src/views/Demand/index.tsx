@@ -263,21 +263,48 @@ export function Demand() {
     [showSections, visibleProjects, comparator],
   );
 
-  // THE POINT OF THE WHOLE PAGE CHANGE: the projects the quarter scope hides.
+  // THE WAY OUT OF THE QUARTER SCOPE, and it is not a list any more.
   //
-  // This used to be a number in the header and nothing else — the page told you
-  // an estimate existed and gave you no way to reach it. Search applies here
-  // too, so typing a name finds a project staffed in a quarter you are not
-  // looking at. It is deliberately NOT part of `visibleProjects`: nothing in
-  // this array may enter the demand rollup, the Estimate/Actual/Variance band,
-  // or the combined-team selection, all of which mean "this quarter".
-  const otherQuarterProjects = useMemo(
+  // The page hides projects whose priced effort lies entirely in other
+  // quarters, while the search box advertises "across every quarter, not just
+  // this one" (projectFinder.ts says why that is the whole point of it). For a
+  // while those two facts were reconciled by a standing "Estimated in other
+  // quarters" section at the foot of the page. That section is gone — it was a
+  // second, read-only rendering of a project that also has a card somewhere,
+  // and it asked "which of these two do I edit?" on every page view.
+  //
+  // What must NOT come back with it is the failure it was added to end: a
+  // search that matches only out-of-quarter projects landing on "nothing found"
+  // with the answer unreachable. So the matches are still computed — but only
+  // to aim the EMPTY STATE at the quarter they live in. Nothing renders them.
+  //
+  // Deliberately NOT part of `visibleProjects`: nothing here may enter the
+  // demand rollup, the Estimate/Actual/Variance band or the combined-team
+  // selection, all of which mean "this quarter".
+  const elsewhereMatches = useMemo(
     () =>
       data.projects
         .filter((p) => !p.archived && !inSelectedQuarter(p.id) && matchesQuery(p, normalizedQuery))
         .sort(comparator),
     [data.projects, inSelectedQuarter, normalizedQuery, comparator],
   );
+
+  // The quarter to send the user to, and the project that justifies it.
+  //
+  // CHRONOLOGICALLY, not lexically. A bare .sort() on quarter KEYS puts 'Q1.27'
+  // before 'Q4.26', so a project running Nov 26 - Jan 27 would send you to the
+  // far END of its range. Invisible while the seed spanned one quarter; the
+  // shift action makes a year-crossing horizon ordinary. Same trap the roster
+  // migration calls out in db/migrations/0003_resource_quarter.sql.
+  const elsewhereJump = useMemo(() => {
+    const first = elsewhereMatches[0];
+    if (!first) return null;
+    const quarters = [...(estimatedByProject.get(first.id) ?? [])].sort((a, b) =>
+      quarterMonths(a)[0].localeCompare(quarterMonths(b)[0]),
+    );
+    const quarter = quarters[0];
+    return quarter ? { name: first.name, quarter, others: elsewhereMatches.length - 1 } : null;
+  }, [elsewhereMatches, estimatedByProject]);
 
   // The shelf. DELIBERATELY NOT QUARTER-SCOPED, unlike every other list on
   // this page: quarter scope is a planning question, and an archived project
@@ -322,10 +349,10 @@ export function Demand() {
   // away), close it — there's nothing left to merge.
   if (mergeOpen && !canCombine) setMergeOpen(false);
 
-  // The name at the top of the list, for the sort announcement.
-  const firstDisplayed = showSections
-    ? (sections[0]?.projects[0]?.name ?? otherQuarterProjects[0]?.name)
-    : (flatProjects[0]?.name ?? otherQuarterProjects[0]?.name);
+  // The name at the top of the list, for the sort announcement. Only what is
+  // actually rendered: the out-of-quarter matches no longer appear on the page,
+  // so naming one of them as "first" would describe a list nobody can see.
+  const firstDisplayed = showSections ? sections[0]?.projects[0]?.name : flatProjects[0]?.name;
 
   // Reset a stale filter (e.g. its Work Order was deleted) so the Select never
   // shows a value that's no longer an option. During render: an effect would
@@ -380,10 +407,17 @@ export function Demand() {
     }
     const label = filterOptions.find((o) => o.value === filter)?.label ?? 'All projects';
     const n = visibleProjects.length;
-    const elsewhere = otherQuarterProjects.length;
+    const elsewhere = elsewhereMatches.length;
+    // NAMES THE QUARTER rather than just counting. The out-of-quarter matches
+    // have no section to be listed in any more, so a bare "3 more in other
+    // quarters" would be a count with nothing behind it — the very dead end the
+    // section was built to close. Saying WHERE they are is the affordance: the
+    // quarter picker is in the top bar, and the empty state offers the jump.
     announce(
       `${label}. Showing ${n} of ${data.projects.length} project${n === 1 ? '' : 's'}.` +
-        (elsewhere > 0 ? ` ${elsewhere} more in other quarters.` : ''),
+        (elsewhere > 0 && elsewhereJump
+          ? ` ${elsewhere} more outside ${selectedQuarter}, starting in ${elsewhereJump.quarter}.`
+          : ''),
     );
   }, [
     filter,
@@ -392,7 +426,9 @@ export function Demand() {
     filterOptions,
     firstDisplayed,
     visibleProjects.length,
-    otherQuarterProjects.length,
+    elsewhereMatches.length,
+    elsewhereJump,
+    selectedQuarter,
     data.projects.length,
   ]);
 
@@ -505,7 +541,7 @@ export function Demand() {
               </span>
               <span
                 className="demand__scope"
-                title={`Scoped to ${selectedQuarter} (set from the top bar). Projects staffed in other quarters are listed at the foot of the page.`}
+                title={`Scoped to ${selectedQuarter} (set from the top bar). Search reaches every quarter, and offers you the jump when a match lives outside this one.`}
               >
                 <span className="demand__scope-q num">{selectedQuarter}</span>
               </span>
@@ -540,8 +576,8 @@ export function Demand() {
       <p className="demand__hint">
         Each project sets its own month horizon — extend or trim its columns from the project’s own
         controls, and price each spanned quarter to a Work Order below. The cards are scoped to{' '}
-        <strong>{selectedQuarter}</strong> (set from the top bar); anything staffed in another
-        quarter is listed at the foot of the page, and search reaches all of them.
+        <strong>{selectedQuarter}</strong> (set from the top bar), but search reaches every quarter
+        — find a project staffed elsewhere and the page offers you the jump to it.
       </p>
 
       {visibleProjects.length > 0 && (
@@ -596,6 +632,10 @@ export function Demand() {
       ) : (
         <>
           {visibleProjects.length === 0 ? (
+            /* THE JUMP IS THE FIRST ACTION, ahead of Clear search, and that
+               ordering is the whole point. A search that matched something has
+               not failed; the page is merely pointed at the wrong quarter, and
+               the useful move is to go there, not to throw the query away. */
             <EmptyState
               title={
                 searching
@@ -605,8 +645,13 @@ export function Demand() {
                     : 'No projects match this filter'
               }
               hint={
-                otherQuarterProjects.length > 0
-                  ? 'There are matches in other quarters \u2014 they are listed below.'
+                elsewhereJump
+                  ? `${elsewhereJump.name} is estimated in ${elsewhereJump.quarter}` +
+                    (elsewhereJump.others > 0
+                      ? `, and ${elsewhereJump.others} other ${
+                          elsewhereJump.others === 1 ? 'project matches' : 'projects match'
+                        } outside ${selectedQuarter}.`
+                      : '.')
                   : searching
                     ? 'No project in any quarter matches that search.'
                     : filter === FILTER_ALL
@@ -614,7 +659,14 @@ export function Demand() {
                       : 'Try a different filter, or switch quarters from the top bar.'
               }
               action={
-                searching ? (
+                elsewhereJump ? (
+                  <Button
+                    onClick={() => setSelectedQuarter(elsewhereJump.quarter)}
+                    title={`Switch the page to ${elsewhereJump.quarter}, where ${elsewhereJump.name} is staffed`}
+                  >
+                    Go to {elsewhereJump.quarter}
+                  </Button>
+                ) : searching ? (
                   <Button variant="subtle" onClick={() => setQuery('')}>
                     Clear search
                   </Button>
@@ -666,68 +718,6 @@ export function Demand() {
                 />
               ))}
             </div>
-          )}
-
-          {/* OUTSIDE the empty-state branch above, on purpose: a search that
-              matches only projects staffed in other quarters must not land on
-              "nothing found" with the answer hidden underneath it. That is the
-              exact failure this section was added to end. */}
-          {otherQuarterProjects.length > 0 && (
-            <section
-              className="demand__section demand__section--elsewhere"
-              aria-labelledby="demand-section-elsewhere"
-            >
-              <div className="demand__section-head">
-                <h2 id="demand-section-elsewhere" className="demand__section-title">
-                  Estimated in other quarters
-                  <span className="demand__section-count num">{otherQuarterProjects.length}</span>
-                </h2>
-                <p className="demand__section-hint">
-                  No effort in {selectedQuarter}. Jump to the quarter a project runs in to edit it.
-                </p>
-              </div>
-              <ul className="elsewhere">
-                {otherQuarterProjects.map((project) => {
-                  // CHRONOLOGICALLY, not lexically. A bare .sort() on quarter
-                  // KEYS puts 'Q1.27' before 'Q4.26', so a project running
-                  // Nov 26 - Jan 27 read "Q1.27 - Q4.26" and its Go-to button
-                  // jumped to the far END of the range. Invisible while the
-                  // seed spanned one quarter; the shift action makes a
-                  // year-crossing horizon ordinary. Same trap the roster
-                  // migration calls out in db/migrations/0003_resource_quarter.sql.
-                  const quarters = [...(estimatedByProject.get(project.id) ?? [])].sort((a, b) =>
-                    quarterMonths(a)[0].localeCompare(quarterMonths(b)[0]),
-                  );
-                  const first = quarters[0];
-                  const horizon =
-                    quarters.length > 1
-                      ? `${first} \u2013 ${quarters[quarters.length - 1]}`
-                      : first;
-                  return (
-                    <li key={project.id} className="elsewhere__row">
-                      <span className="elsewhere__name">{project.name}</span>
-                      <span className="elsewhere__horizon num">{horizon}</span>
-                      {/* An em dash, not a euro zero: ProjectCard renders an
-                          unpriced project the same way, and "not priced yet" is
-                          a different statement from "worth nothing". */}
-                      <span className="elsewhere__est num">
-                        {project.clientEstimate != null
-                          ? formatMoney(project.clientEstimate)
-                          : '\u2014'}
-                      </span>
-                      <Button
-                        variant="subtle"
-                        size="sm"
-                        onClick={() => setSelectedQuarter(first)}
-                        title={`Switch the page to ${first}, where this project is staffed`}
-                      >
-                        Go to {first}
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
           )}
         </>
       )}
