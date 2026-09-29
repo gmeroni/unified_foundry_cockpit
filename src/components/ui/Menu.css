@@ -109,11 +109,18 @@
 
 /* The sentence that used to be a hover-only `title` on an icon button. That is
    the substantive win of the menu: text a mouse user had to hover and wait for
-   is now just text. */
+   is now just text.
+ *
+ * `--c-text-muted` AND NOT `--c-text-faint`, which is what a de-emphasised line
+ * wants to reach for. Measured: faint on --c-surface is 3.23:1 in the light
+ * theme and 3.88:1 in dark, and this is 11px — well inside the range WCAG asks
+ * 4.5:1 of. Muted clears it in both (6.90 / 7.62). Making text readable and
+ * then hiding it behind a colour would be the same failure as the `title` it
+ * replaces. */
 .ui-menu__item-hint {
   font-size: var(--fs-xs);
   line-height: var(--lh-normal);
-  color: var(--c-text-faint);
+  color: var(--c-text-muted);
 }
 
 /* ---- Tones --------------------------------------------------------------- */
@@ -156,5 +163,8 @@
   padding: var(--sp-2) var(--sp-3);
   border-top: 1px solid var(--c-border);
   font-size: var(--fs-xs);
-  color: var(--c-text-faint);
+  /* Muted, not faint — same measurement as the hint above. The created date is
+     the whole reason this footer exists; setting it below AA would undo the
+     move out of a hover-only tooltip. */
+  color: var(--c-text-muted);
 }
