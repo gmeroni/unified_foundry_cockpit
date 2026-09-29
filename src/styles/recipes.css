@@ -142,9 +142,14 @@
   outline-offset: 2px;
 }
 
-/* Inside a grid cell an outward ring is clipped by the cell, so it goes inward. */
+/* Inside a grid cell an outward ring is clipped by the cell, so it goes inward.
+   `.ui-menu__item` joins them for the same reason and not by analogy: its list
+   is `overflow-y: auto`, so an outward ring on the first or last row is clipped
+   by the scroll container. The inward rule also already carries the radius a
+   menu row wants. */
 .dg__cell :focus-visible,
-.contract-expand:focus-visible {
+.contract-expand:focus-visible,
+.ui-menu__item:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: -2px;
   border-radius: var(--r-sm);

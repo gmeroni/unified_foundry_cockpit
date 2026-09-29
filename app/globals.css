@@ -46,6 +46,7 @@
 
 /* ---- Shell and shared components ---- */
 @import '../src/components/ui/ui.css';
+@import '../src/components/ui/Menu.css';
 @import '../src/components/QuarterPicker.css';
 @import '../src/components/AppShell.css';
 

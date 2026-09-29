@@ -46,6 +46,18 @@ function renderDemand() {
 
 const shelf = () => screen.queryByRole('region', { name: /archived/i });
 
+/**
+ * Open an expanded card's kebab. Shift, Archive and Remove live behind it.
+ *
+ * They were six equally loud icon buttons in the header; only the description
+ * and Duplicate stayed out. The names below are the MENU's, so a query for the
+ * old `'Archive project'` button now fails on the role as well as on visibility
+ * — which is the point: it cannot be fixed by opening the menu alone.
+ */
+async function openCardMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole('button', { name: `More actions for ${name}` }));
+}
+
 describe('the archived shelf', () => {
   it('is absent entirely until something is archived', () => {
     renderDemand();
@@ -102,12 +114,18 @@ describe('the archived shelf', () => {
     renderDemand();
 
     await user.click(screen.getByRole('button', { name: `Expand ${victim.name}` }));
-    await user.click(screen.getByRole('button', { name: 'Archive project' }));
+    await openCardMenu(user, victim.name);
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Archive' }));
     await user.click(within(shelf()!).getByRole('button', { name: /archived/i }));
 
     // Collapsed: the row offers Expand, and the estimate grid is not mounted.
     expect(within(shelf()!).getByRole('button', { name: `Expand ${victim.name}` })).toBeTruthy();
-    expect(within(shelf()!).queryByRole('button', { name: 'Archive project' })).toBeNull();
+    // No kebab on a collapsed card, and therefore no way into the actions —
+    // stronger than the old "the Archive button is absent", and the same claim.
+    expect(
+      within(shelf()!).queryByRole('button', { name: `More actions for ${victim.name}` }),
+    ).toBeNull();
+    expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
 
     // ...and it still expands on demand, from its own state.
     await user.click(within(shelf()!).getByRole('button', { name: `Expand ${victim.name}` }));
@@ -158,7 +176,8 @@ describe('the shift dialog', () => {
   /** Open the shift dialog on a seeded project, returning its name. */
   async function openShift(user: ReturnType<typeof userEvent.setup>, name: string) {
     await user.click(screen.getByRole('button', { name: `Expand ${name}` }));
-    await user.click(screen.getByRole('button', { name: 'Shift project months' }));
+    await openCardMenu(user, name);
+    await user.click(screen.getByRole('menuitem', { name: 'Shift months' }));
   }
 
   it('escapes the project card, which is a containing block for position:fixed', async () => {

@@ -1,0 +1,160 @@
+/* Menu — the popover behind a kebab trigger.
+ *
+ * A SHEET OF ITS OWN rather than more of ui.css, which already carries five
+ * primitives: this one brings a popover shell, a pop keyframe, a reduced-motion
+ * guard and a danger tone, and the repo's precedent for "component with a
+ * popover" is QuarterPicker.css.
+ *
+ * THE POPOVER IS PORTALLED TO <body>, so nothing here may assume a positioned
+ * ancestor — `.ui-menu` stays in the card and only the trigger lives in it.
+ * Menu.tsx's header has the argument: `.card` sets `backdrop-filter`, which
+ * makes each card a stacking context, and a z-index inside one cannot lift a
+ * popover above the next one.
+ *
+ * NO COLOUR LITERALS. The surface comes from `.glass--strong` (glass.css scopes
+ * it to "modals, popovers over busy content" in as many words), and everything
+ * else is a token.
+ */
+
+.ui-menu {
+  /* Not for the popover — that is fixed and portalled — but so the trigger sits
+     in the actions row as one inline box. */
+  display: inline-flex;
+  position: relative;
+}
+
+/* ---- The popover --------------------------------------------------------- */
+
+.ui-menu__popover {
+  position: fixed;
+  /* Above the floating nav (30) and the merge bar (20); BELOW the modal backdrop
+     (100) and toasts (200). A menu must never draw over a dialog — and it never
+     has to, because selecting an item closes it before one mounts. */
+  z-index: 50;
+  min-width: 232px;
+  max-width: min(320px, calc(100vw - 2 * var(--sp-4)));
+  padding: var(--sp-1);
+  border-radius: var(--r-card);
+  animation: ui-menu-pop 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-menu__popover {
+    animation: none;
+  }
+}
+
+@keyframes ui-menu-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ui-menu__list {
+  display: flex;
+  flex-direction: column;
+  /* Belt and braces on Menu.tsx's flip: if the estimate is wrong the menu
+     scrolls rather than running off the screen. */
+  max-height: min(320px, calc(100vh - 2 * var(--sp-5)));
+  overflow-y: auto;
+}
+
+/* ---- One row ------------------------------------------------------------- */
+
+.ui-menu__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.ui-menu__item:hover {
+  background: var(--c-surface-2);
+}
+
+.ui-menu__item-icon {
+  display: inline-flex;
+  flex: none;
+  /* Optical centring on the label's first line, not on the whole row, which a
+     two-line hint would otherwise drag the icon down the middle of. */
+  margin-top: 1px;
+  color: var(--c-text-muted);
+}
+
+.ui-menu__item-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0);
+  min-width: 0;
+}
+
+.ui-menu__item-label {
+  font-weight: 500;
+}
+
+/* The sentence that used to be a hover-only `title` on an icon button. That is
+   the substantive win of the menu: text a mouse user had to hover and wait for
+   is now just text. */
+.ui-menu__item-hint {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  color: var(--c-text-faint);
+}
+
+/* ---- Tones --------------------------------------------------------------- */
+
+/* Danger REVEALS ON HOVER rather than sitting red. ui.css makes the same
+   argument for `--danger-ghost`: in a short menu a permanently red row shouts
+   over every other one. */
+.ui-menu__item--danger {
+  color: var(--c-text-muted);
+}
+
+.ui-menu__item--danger:hover {
+  background: var(--c-deficit-weak);
+  color: var(--c-deficit);
+}
+
+.ui-menu__item--danger:hover .ui-menu__item-icon {
+  color: var(--c-deficit);
+}
+
+/* A toggled command reads as ON, the way the filled archive icon it replaces
+   did. */
+.ui-menu__item[aria-checked='true'],
+.ui-menu__item[aria-checked='true'] .ui-menu__item-icon {
+  color: var(--c-accent);
+}
+
+.ui-menu__sep {
+  height: 1px;
+  margin: var(--sp-1) var(--sp-2);
+  background: var(--c-border);
+}
+
+/* ---- The footer ---------------------------------------------------------- */
+
+/* OUTSIDE `role="menu"` — see MenuProps.footer. It is context, not a command,
+   and a dead focus stop is exactly what this menu was built to remove. */
+.ui-menu__footer {
+  margin: var(--sp-1) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--c-border);
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
