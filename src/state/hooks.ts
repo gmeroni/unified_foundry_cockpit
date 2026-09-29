@@ -10,7 +10,6 @@ import {
   skillMonthRollup,
   supplyBySkillMonth,
   type CostBreakdown,
-  type GapCell,
   type SkillMonthCell,
   type SkillMonthRollup,
 } from '@/engine';
@@ -53,10 +52,6 @@ export function useDemandBySkillMonth(
       projectIds ? demandBySkillMonth(data, ms, projectIds) : skillMonthRollup(data, ms).demand,
     [data, ms, projectIds],
   );
-}
-
-export function useGapBySkillMonth(months?: MonthKey[]): GapCell[] {
-  return useSkillMonthRollup(months).gap;
 }
 
 export function useCost(): CostBreakdown {

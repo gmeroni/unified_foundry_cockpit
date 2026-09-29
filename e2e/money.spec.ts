@@ -1,4 +1,4 @@
-// THE BROWSER ORACLE. Pins every euro figure the five routes render off db/seed.sql.
+// THE BROWSER ORACLE. Pins every euro figure the six routes render off db/seed.sql.
 //
 // Nothing here describes intent. Every string below was READ OUT OF THE RUNNING
 // APP and written down; none of it was calculated, and none of it was copied
@@ -209,7 +209,7 @@ function redactMoney(formatted: string): string {
   return formatted.replace(/\w/g, '#');
 }
 
-// `demand` and `contract` specifically, not all five: those two ALWAYS render
+// `demand` and `contract` specifically, not all six: those two ALWAYS render
 // money whatever is in the store -- the quarter summary's estimate/actual/
 // variance triple and the portfolio hero are structural, not data-dependent --
 // so `toBeGreaterThan(0)` below is a real assertion there and would be a

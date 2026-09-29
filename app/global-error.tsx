@@ -29,7 +29,7 @@
 //
 // NO CLAIM ABOUT THE STORE, unlike app/error.tsx. Root layout renders once per
 // full document load and is not re-entered by a client-side navigation
-// between the five routes, so a failure here has no proven relationship to
+// between the six routes, so a failure here has no proven relationship to
 // whatever StateProvider was doing -- app/error.tsx's argument doesn't
 // transfer, and asserting it anyway would be exactly the kind of claim this
 // phase exists to stop making. `assureDataIsSafe={false}` renders the generic

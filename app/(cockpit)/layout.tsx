@@ -1,10 +1,10 @@
-// The five views: everything that needs a store to render, and everything that
+// The six views: everything that needs a store to render, and everything that
 // renders the client dataset into a document.
 //
 // A ROUTE GROUP RATHER THAN THE ROOT LAYOUT, and the reason is the login page.
 // `(cockpit)` is parentheses, so it contributes nothing to the URL -- `/`,
-// `/capacity`, `/demand`, `/contract` and `/data` are exactly where they were.
-// What it contributes is a boundary: the boot read below wraps THESE five and
+// `/capacity`, `/demand`, `/roadmap`, `/contract` and `/data` are all top-level.
+// What it contributes is a boundary: the boot read below wraps THESE six and
 // nothing else.
 //
 // WHY THAT BOUNDARY HAD TO EXIST. Until Phase 3 this `<Suspense><BootGate>` pair
@@ -64,7 +64,7 @@ export default async function CockpitLayout({ children }: { children: React.Reac
   // thing at the other end.
   const isAdmin = permits(await cockpitPageAccess(), 'admin');
 
-  // THE SECOND CHECK, and these five pages need it for the same reason
+  // THE SECOND CHECK, and these six pages need it for the same reason
   // /api/state does: `BootGate` below renders the whole snapshot -- 23 client
   // projects with euro contract values and 15 named people, ~124 KB -- into this
   // document's React Server Component payload. Exactly the bytes the endpoint
@@ -79,7 +79,7 @@ export default async function CockpitLayout({ children }: { children: React.Reac
   //
   // AND IT IS NOT THE LAST CHECK EITHER. Whether Next re-executes this layout
   // for a client-side navigation from `/capacity` to `/demand` is a framework
-  // scheduling detail, so each of the five pages carries its own `<Guarded>`
+  // scheduling detail, so each of the six pages carries its own `<Guarded>`
   // too; app/guarded.tsx has the whole argument and says plainly what could not
   // be verified about that detail. Both share one request-scoped decision, so
   // the pair costs one query rather than six.

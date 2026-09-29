@@ -36,7 +36,7 @@
 // A COMPONENT RATHER THAN A `requirePageAccess()` CALL, because two of the four
 // outcomes RENDER rather than redirect, and a function that throws cannot
 // render. `pageOutcome` in server/auth/access.ts is the pure decision; this is
-// the four-way switch on it, in one place, so five pages cannot each get it
+// the four-way switch on it, in one place, so six pages cannot each get it
 // slightly wrong.
 
 import { redirect } from 'next/navigation';

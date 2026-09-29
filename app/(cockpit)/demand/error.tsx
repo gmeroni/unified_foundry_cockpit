@@ -1,6 +1,6 @@
 'use client';
 
-// Catches a throw from '@/views/Demand' only -- the largest of the five by a
+// Catches a throw from '@/views/Demand' only -- the largest of the six by a
 // wide margin, around twice the next one and several times the smallest three,
 // which is why it is the first place to look if the per-route chunks are ever
 // worth splitting further. (This pointed at "this phase's bundle report" for

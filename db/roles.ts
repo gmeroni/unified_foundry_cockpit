@@ -80,7 +80,7 @@ export type Requirement = Exclude<Role, 'pending'>;
  * What a first sign-in gets: NOTHING.
  *
  * `pending` is not a weak role, it is the absence of one. The user sees an
- * "awaiting approval" page, `/api/state` answers 403, and the five cockpit
+ * "awaiting approval" page, `/api/state` answers 403, and the six cockpit
  * pages redirect -- because `atLeast('pending', 'viewer')` is false and
  * `viewer` is the weakest thing any surface requires.
  *

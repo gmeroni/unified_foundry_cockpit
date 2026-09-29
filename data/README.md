@@ -32,7 +32,7 @@ boot" has the whole of it.
 
 **And nothing on either arrow moves without a session AND a role**, including
 the render: `app/(cockpit)/layout.tsx` checks both _before_ it reaches the
-store, and each of the five pages checks again. "The wire contract" below and
+store, and each of the six pages checks again. "The wire contract" below and
 README.md's "The gate, and who may do what" are the two halves of that.
 
 ## Which Postgres
@@ -334,14 +334,14 @@ fix rather than tidying.** The `<Suspense><BootGate>` pair used to live in
 reaching the sign-in form would open the database, and an unreachable or empty
 store would take the login page down with it. That is precisely the deployment
 where someone needs to sign in and read "run `npm run push:live`". A gate must
-not depend on the thing it is gating, so the read now wraps the five cockpit
+not depend on the thing it is gating, so the read now wraps the six cockpit
 views and nothing else.
 
 **The session AND the role are checked before the store is touched.**
 [`app/(cockpit)/layout.tsx`](<../app/(cockpit)/layout.tsx>) wraps `<BootGate>`
 in `<Guarded required="viewer">`, so a request that will be refused — no
 session, no passkey, still `pending`, or revoked — causes no database read on
-its way to being refused. Each of the five pages carries the same guard, for
+its way to being refused. Each of the six pages carries the same guard, for
 the reason `app/guarded.tsx` gives. The ~124 KB of client data this render
 inlines into the RSC payload is the same payload `/api/state` returns, behind
 the same second check rather than behind `proxy.ts` alone.

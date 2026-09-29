@@ -25,8 +25,8 @@ export default function NotFound() {
         No such view
       </h1>
       <p style={{ color: 'var(--c-text-muted)', margin: 0 }}>
-        The cockpit has five: the overview, Team Capacity, Project Estimates, Contract &amp; SOW,
-        and Data &amp; Settings.
+        The cockpit has six: the overview, Team Capacity, Project Estimates, Roadmap, Contract &amp;
+        SOW, and Data &amp; Settings.
       </p>
       <p style={{ marginBottom: 0, marginTop: 'var(--sp-5)' }}>
         <Link href="/">Back to the cockpit</Link>

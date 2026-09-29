@@ -71,7 +71,7 @@
 // works: this app never sends an authorization parameter of its own, so the
 // allowed set is `returnTo` and nothing else.
 //
-// AND IT IS NOT THE ONLY CHECK. `/api/state` and the five cockpit pages each
+// AND IT IS NOT THE ONLY CHECK. `/api/state` and the six cockpit pages each
 // re-derive the decision themselves, in ./access.ts, because between them they
 // hand over the whole dataset and one file's worth of routing configuration
 // should not be all that stands in front of it. That module deliberately does
@@ -157,7 +157,7 @@ export const AUTH_PATHS: readonly string[] = Object.values(AUTH_ROUTES);
  * The LIVE dataset is still never in a chunk: it reaches the browser as React
  * Server Component props inside the document (app/boot-gate.tsx,
  * `force-dynamic`), and the document is gated -- twice, since
- * app/(cockpit)/layout.tsx and each of the five pages re-check the role.
+ * app/(cockpit)/layout.tsx and each of the six pages re-check the role.
  * That distinction survives the finding above; what does not survive is the
  * claim that the seed is a harmless stand-in for it.
  *

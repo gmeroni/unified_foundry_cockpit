@@ -4,7 +4,7 @@
 // defines.
 //
 // WHAT THIS REPLACES. Until this phase, a render-time throw anywhere in one of
-// the five views -- Cockpit, Capacity, Demand, Contract, Data -- had no
+// the six views -- Cockpit, Capacity, Demand, Roadmap, Contract, Data -- had no
 // boundary above it at all, so React unmounted the whole tree and the browser
 // showed its own blank page. Nothing was logged anywhere a person would look,
 // and nothing told the reader their edits were untouched, because nothing
@@ -27,11 +27,11 @@
 //     on the server's log keyed by that digest. Nothing to add -- showing
 //     `error.digest` here is the whole job.
 //   * A Client Component throw never reaches a server, so Next assigns no
-//     digest at all. For the five views that is not a guess about where React
+//     digest at all. For the six views that is not a guess about where React
 //     happened to render: app/providers.tsx loads the entire app tree with
 //     `dynamic(..., { ssr: false })`, so @/views/Capacity and its siblings are
 //     never rendered on a server under any circumstances -- which is why
-//     `error.digest` is ALWAYS undefined at the five per-route boundaries, and
+//     `error.digest` is ALWAYS undefined at the six per-route boundaries, and
 //     why the `digest` branch below is exercised only by app/error.tsx and
 //     app/global-error.tsx, whose subjects (a layout, app/no-access/page.tsx,
 //     app/not-found.tsx) are all server-rendered. There is no server log line
@@ -49,14 +49,14 @@
 // segment is rendered, which AppShell does deep inside
 // `<main>{children}</main>` (src/components/AppShell.tsx) -- itself inside
 // StateProvider (src/state/StateProvider.tsx), inside AppTree, inside BootGate.
-// StateProvider is an ANCESTOR of every one of these five boundaries, never a
+// StateProvider is an ANCESTOR of every one of these six boundaries, never a
 // descendant, so `reset()` here can only remount the failed view: it
 // structurally cannot reach StateProvider, the Zustand store, or a single
 // unsaved edit. app/error.tsx's header works out the one boundary where that
 // is NOT true -- the root one, which sits ABOVE StateProvider rather than below
 // it -- and the two separate reasons the store survives it anyway.
 //
-// FULLPAGE VS IN-SHELL. The five per-route boundaries fire with the top nav
+// FULLPAGE VS IN-SHELL. The six per-route boundaries fire with the top nav
 // still mounted above them (it is their ancestor, per the paragraph above), so
 // they must not claim the viewport the way BootFailed does -- a 100dvh panel
 // here would shove a working nav bar off-screen for a failure that never
@@ -114,7 +114,7 @@ export interface RouteErrorProps {
   fullPage?: boolean;
   /**
    * True exactly when the failure is provably inside ONE view, below
-   * StateProvider -- which is the five per-route boundaries and nothing else.
+   * StateProvider -- which is the six per-route boundaries and nothing else.
    * That is the only case in which the copy may say autosave is still running,
    * because it is the only case in which the store is known to exist and to
    * hold the reader's edits.
@@ -128,7 +128,7 @@ export interface RouteErrorProps {
    * DEFAULTS TO FALSE, i.e. to saying less. It defaulted to `true` until a
    * review pointed out that this makes the reassuring, claim-making value the
    * one a new boundary gets by forgetting the prop -- which is this phase's own
-   * defect class wired in as a default. The five that can back the claim now
+   * defect class wired in as a default. The six that can back the claim now
    * pass it explicitly, and app/boundaries.test.tsx checks they still do.
    */
   assureDataIsSafe?: boolean;
@@ -288,7 +288,7 @@ export function RouteError({
             Try again
           </button>
           {/* A PLAIN ANCHOR, AND THE MEASUREMENT THAT KEPT IT ONE. A review
-              argued for next/link at the five in-shell boundaries: they fire
+              argued for next/link at the six in-shell boundaries: they fire
               with StateProvider alive and the store holding unsaved edits,
               under a sentence saying those edits are safe, and a full document
               navigation tears the client runtime down and re-seeds from the
@@ -299,7 +299,7 @@ export function RouteError({
 
               The premise fails on autosave. src/state/persistence.ts debounces
               at 500 ms and that callback writes localStorage AND the PUT, and
-              at the five in-shell boundaries StateProvider is an ANCESTOR, so
+              at the six in-shell boundaries StateProvider is an ANCESTOR, so
               it is never unmounted and autosave is never disarmed. Any edit
               made before the throw is on the server within half a second --
               long before a person reads this panel and clicks anything. So a

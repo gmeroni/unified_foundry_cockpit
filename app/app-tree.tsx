@@ -9,7 +9,7 @@
 // the data.
 //
 // Loaded through next/dynamic with ssr:false (see providers.tsx), so this module
-// and everything below it -- the store, the shell, the five views -- is never
+// and everything below it -- the store, the shell, the six views -- is never
 // evaluated on the server.
 
 import type { ReactNode } from 'react';

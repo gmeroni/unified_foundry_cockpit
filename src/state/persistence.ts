@@ -161,9 +161,6 @@ export const STALE_CONFLICT_MESSAGE =
 
 /** The store revision this tab's snapshot is built on. Sent as `If-Match`. */
 let revision = 0;
-export function currentRevision(): number {
-  return revision;
-}
 
 // --- Status events -----------------------------------------------------------
 //

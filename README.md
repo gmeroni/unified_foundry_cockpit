@@ -94,7 +94,7 @@ therefore makes no `/api/state` call before its first render, and there is no
 version of this app that renders the seed and then replaces it.
 
 That read lives in a **route group** rather than in the root layout, and the
-group is a boundary rather than a folder: the five views are inside it and the
+group is a boundary rather than a folder: the six views are inside it and the
 refusal pages (`/denied`, `/no-access`) are not, so being told why you cannot
 come in neither needs the database nor touches it. Without that boundary an
 unreachable or empty store would take those pages down with it — which is
@@ -162,7 +162,7 @@ armed. The other two sit above it and promise nothing about the store; the root
 one also catches `/admin` and `not-found`, where nothing has booted and there is
 no store to promise anything about. Getting that wrong reassures someone whose edit is gone.
 
-`error.digest` is always `undefined` at the five, because `app/providers.tsx`
+`error.digest` is always `undefined` at the six, because `app/providers.tsx`
 loads the tree with `ssr: false` and those views therefore never render on a
 server. The reference they show is minted in the browser and exists nowhere else
 — which is why the copy does not claim a server log explains it.
@@ -334,13 +334,13 @@ and on **every** surface that carries client data:
 | ---------------------------- | -------- |
 | `GET`/`HEAD /api/state`      | `viewer` |
 | `PUT`/`POST /api/state`      | `editor` |
-| the five cockpit pages       | `viewer` |
+| the six cockpit pages        | `viewer` |
 | `/admin`, `/api/admin/users` | `admin`  |
 
 A viewer gets **`403` on `PUT /api/state`**, not a hidden button. The button is
 hidden too, but if the two ever disagree the endpoint is the one that decides.
 
-The five pages check **individually as well as through their shared layout**.
+The six pages check **individually as well as through their shared layout**.
 Whether Next re-executes a shared layout for a client-side navigation between
 two of its own children is a framework scheduling detail, and a check that is
 only correct while that detail holds is not a boundary — those pages render the
@@ -394,7 +394,7 @@ npm install
 cp .env.example .env.local   # then fill in AUTH0_*, APP_BASE_URL, COCKPIT_BOOTSTRAP_SUB
 npm run dev            # Next dev server + the /api/state database API
 npm test               # Vitest: engine math, state, the storage layer, the oracle
-npm run test:e2e       # Playwright: the five routes, in a real browser
+npm run test:e2e       # Playwright: the six routes, in a real browser
 npm run test:e2e:preview  # the read-only @preview subset, against a DEPLOYED preview
 npm run typecheck      # tsc over all three projects (strict, noEmit)
 npm run lint           # eslint
@@ -526,7 +526,7 @@ test-mode bypass and there must not be one: the gate is the thing under test,
 and a bypass is exactly the kind of code that survives into a deployment.
 
 A separate `chromium-unauthenticated` project runs `e2e/gate.spec.ts` with an
-explicitly empty cookie jar, which is what stops the other twenty-seven specs
+explicitly empty cookie jar, which is what stops the other fifty-odd specs
 from passing identically with the gate switched off.
 
 ### The same suite against a deployed preview
@@ -633,7 +633,7 @@ and the normalised run for **order**.
   gated.
 - **`app/`** — the Next.js App Router: the document and the pre-paint theme
   script (`layout.tsx`), the `(cockpit)` route group that holds the boot
-  sequence (`boot-gate.tsx`, `providers.tsx`, `app-tree.tsx`) and the five route
+  sequence (`boot-gate.tsx`, `providers.tsx`, `app-tree.tsx`) and the six route
   segments, the two refusal pages, the admin panel, the single stylesheet
   entry, `/api/state` and `/api/admin/users`. The route group is the boundary
   between "needs a store" and "must not need one".
@@ -661,7 +661,7 @@ and the normalised run for **order**.
   selector hooks, validation, the JSON import migration chain and persistence.
 - **`src/components/`** — the app shell, the keyboard-navigable `DataGrid`,
   editable cells and UI primitives.
-- **`src/views/`** — the five surfaces, each a thin layer over the store and the
+- **`src/views/`** — the six surfaces, each a thin layer over the store and the
   engine, with co-located per-component CSS. Each `index.tsx` carries
   `'use client'`: that is the boundary, and everything below it follows.
 

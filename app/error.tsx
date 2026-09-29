@@ -3,7 +3,7 @@
 // The boundary for everything under the root layout that has no more specific
 // one: a throw from app/(cockpit)/layout.tsx itself (the `<Guarded>` role
 // check, or anything else above BootGate), from app/no-access/page.tsx or
-// app/denied/page.tsx, or from app/not-found.tsx. A throw from any of the five views is caught first by its
+// app/denied/page.tsx, or from app/not-found.tsx. A throw from any of the six views is caught first by its
 // OWN error.tsx (app/(cockpit)/*/error.tsx and app/(cockpit)/error.tsx) and
 // never reaches here.
 //
@@ -13,7 +13,7 @@
 // Next composes app/(cockpit)/layout.tsx -- BootGate, AppProviders, AppTree,
 // StateProvider, AppShell, all of it -- as the CHILD this boundary wraps, the
 // same way that layout wraps a view for its own sibling error.tsx. So where the
-// five view-level boundaries sit BELOW StateProvider (an ancestor reset()
+// six view-level boundaries sit BELOW StateProvider (an ancestor reset()
 // cannot touch), this one sits ABOVE it: reset() here clears the boundary and
 // re-renders that whole subtree, so StateProvider can be handed a `boot` prop
 // it has not seen before.
@@ -93,7 +93,7 @@
 // WHY "TRY AGAIN" REFRESHES AS WELL AS RESETS, on this boundary only. Every
 // throw this boundary catches came off a SERVER render -- the layout's own
 // body, app/no-access/page.tsx, app/not-found.tsx, all of which are Server
-// Components (app/providers.tsx's `ssr: false` is what keeps the five views out
+// Components (app/providers.tsx's `ssr: false` is what keeps the six views out
 // of that list, and they have their own boundaries anyway). `reset()` clears
 // the boundary and re-renders its children; whether that also re-requests the
 // server payload is the Next 16 behaviour this file declines to assert above.
@@ -105,7 +105,7 @@
 // land as a single update, rather than clearing to a subtree that is still
 // waiting for its payload.
 //
-// The five per-route boundaries deliberately do NOT do this: their errors are
+// The six per-route boundaries deliberately do NOT do this: their errors are
 // client render throws, reset() genuinely re-renders the failing component, and
 // a refresh there would discard the RSC payload for a tree that never failed.
 
@@ -142,7 +142,7 @@ export default function RootError({
       fullPage
       // `false`, and this was a real correction rather than tidying. The
       // reassurance RouteError shows by default says autosave is still running
-      // underneath the failure -- true for the five per-route boundaries, which
+      // underneath the failure -- true for the six per-route boundaries, which
       // sit below StateProvider in a booted app. This boundary also catches
       // app/no-access/page.tsx and a throw from the cockpit layout's own body,
       // where nothing has booted: no store, no StateProvider, `adopted` still
