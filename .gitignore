@@ -72,5 +72,13 @@ playwright-report
 # them beats committing somebody else's documentation (cf. AGENTS.md, which is
 # committed only because `next dev` rewrites it on every run).
 /.agents/
-/.claude/skills/
+/.claude/skills/*
 /skills-lock.json
+
+# ...except the skills this repo WROTE. `/.claude/skills/*` and not
+# `/.claude/skills/` for the same reason `/data/*` is spelled that way above:
+# git never descends into an excluded DIRECTORY, so this negation would be dead
+# against the directory form. wo-check encodes how a Work Order reconciles
+# against the cockpit — the per-funding-source split that exists in no table and
+# no view — and losing it means re-deriving it under challenge.
+!/.claude/skills/wo-check/
