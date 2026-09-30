@@ -1,0 +1,213 @@
+<!doctype html>
+<!--
+  03-estimates, in the STRIPI language (DESIGN-stripe.md).
+
+  Substitution, declared: Sohne is proprietary and the brief's open fallback is
+  Inter from a CDN, which this project forbids (screenshot hangs). IBM Plex Sans
+  is already vendored here and its Light cut carries the same editorial air at
+  weight 300 with negative tracking, so it stands in. Everything else — the mesh,
+  the single indigo pill, tnum on every money cell, the navy featured card — is
+  the document.
+
+  The deficit ink is --deficit #a8113f, in stripi.css. Stripi publishes ruby as
+  #ea2261, which is 4.0:1 on white, and deficits here are TEXT, which owes 4.5.
+  Deepened to 7.46. This page originally carried it as a local --ruby-ink; when
+  the style block was extracted into stripi.css the token was renamed and ONE
+  inline reference was left behind with no fallback, so the pipeline row's red
+  border silently did not render at all. Found by an agent reading the file,
+  not by looking at it — a missing border looks like a design choice.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Q3.26 project estimates — Stripi language</title>
+    <link rel="stylesheet" href="stripi.css" />
+    <style>
+      /* page-local: only the expandable project row, which no other screen has */
+      .proj { display: flex; align-items: center; gap: 18px; padding: 16px 20px; margin-top: 10px; background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--r-lg); }
+      .proj__n { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: 400; }
+      .proj__v { font-size: 20px; font-weight: 300; letter-spacing: -.4px; min-width: 130px; text-align: right; }
+      .proj__v--none { color: var(--ink-mute); }
+      .proj--open { display: block; padding: 0; }
+      .proj--open .proj__row { display: flex; align-items: center; gap: 18px; padding: 16px 20px; }
+      .proj__body { border-top: 1px solid var(--hairline); padding: 4px 20px 18px; background: var(--canvas-soft); border-radius: 0 0 var(--r-lg) var(--r-lg); }
+      .rail { position: sticky; top: 24px; }
+    </style>
+  </head>
+  <body>
+    <header class="hero hero--compact">
+      <div class="wrap">
+        <nav class="nav">
+          <span class="mark">Unified <b>Foundry</b></span>
+          <span class="nav__links">
+            <a href="#">Overview</a><a href="#">Team</a>
+            <a href="#" aria-current="page">Estimates</a>
+            <a href="#">Roadmap</a><a href="#">Contract</a><a href="#">Data</a>
+          </span>
+          <span class="nav__end">
+            <span class="meta num">Q3.26 · rev E · saved 09:47</span>
+            <button class="btn btn--p btn--sm">Add project</button>
+          </span>
+        </nav>
+
+        <p class="eyebrow">Q3 2026 · 8 projects · 2 work orders</p>
+        <h1 class="h1">One project is doing all of the unsigned work.</h1>
+        <p class="lede">
+          Eight projects, €891,450 of estimate, and €78,400 of it has no Work Order
+          behind it. All of that gap is Girder Refresh, which means one signature
+          closes it.
+        </p>
+        <div class="cta">
+          <button class="btn btn--p">Sign Girder Refresh</button>
+          <a class="link" href="#">Open the contract →</a>
+        </div>
+
+        <div class="figs">
+          <div class="fig fig--lead">
+            <div class="fig__k">Quarter estimate</div>
+            <div class="fig__v num">€891.5k</div>
+            <div class="fig__n">6 of 8 priced</div>
+          </div>
+          <div class="fig">
+            <div class="fig__k">On a Work Order</div>
+            <div class="fig__v num">€813.1k</div>
+            <div class="fig__n">91% of the estimate</div>
+            <div class="bar"><i style="width:91%"></i></div>
+          </div>
+          <div class="fig">
+            <div class="fig__k">Estimated, unsigned</div>
+            <div class="fig__v num fig__v--neg">€78.4k</div>
+            <div class="fig__n">1 project · Girder Refresh</div>
+            <div class="bar"><i class="hatched" style="width:9%"></i></div>
+          </div>
+          <div class="fig">
+            <div class="fig__k">Demand created</div>
+            <div class="fig__v num">14.3 <span style="font-size:18px;color:var(--ink-mute)">FTE/mo</span></div>
+            <div class="fig__n num">2.5 short of the roster</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="band band--soft">
+      <div class="wrap">
+        <h2 class="h2">Estimate runs €78,400 ahead of contract</h2>
+        <p class="band__d">
+          Estimate is what the team costed. Actual is what the Work Orders carry.
+          Every project but one is fully contracted, and the one that is not is the
+          whole variance — in all three months.
+        </p>
+        <div class="card" style="margin-top: 24px">
+          <table class="num">
+            <thead>
+              <tr><th>Q3.26</th><th>Jul 26</th><th>Aug 26</th><th>Sep 26</th><th>Quarter</th><th style="width:26%">Share contracted</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Estimate</td><td>€283,500</td><td>€300,300</td><td>€307,650</td><td>€891,450</td>
+                <td rowspan="3" style="vertical-align:middle">
+                  <div class="bar" style="height:10px;margin:0"><i style="width:91.2%"></i><i class="hatched" style="width:8.8%"></i></div>
+                  <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:13px;color:var(--ink-mute)"><span>€813.1k on a Work Order</span><span class="neg">€78.4k unsigned</span></div>
+                </td>
+              </tr>
+              <tr><td>On a Work Order</td><td>€258,300</td><td>€275,100</td><td>€279,650</td><td>€813,050</td></tr>
+              <tr><td>Variance</td><td class="neg">−€25,200</td><td class="neg">−€25,200</td><td class="neg">−€28,000</td><td class="neg">−€78,400</td></tr>
+            </tbody>
+          </table>
+          <p class="cap" style="padding-bottom:14px">Every column foots. The variance line is Girder Refresh, in all three months.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap layout">
+        <div>
+          <div class="tools">
+            <input class="field field--search" placeholder="Search projects" />
+            <select class="field"><option>All funding</option><option>EOS Core</option><option>EOS Growth</option><option>EOS Value</option><option>D&amp;A</option></select>
+            <select class="field field--focus"><option>Estimate, high to low</option><option>Name, A to Z</option><option>Unsigned first</option></select>
+            <button class="btn btn--s btn--sm">Collapse all</button>
+            <button class="btn btn--s btn--sm">Export</button>
+            <span class="count num">8 of 8</span>
+          </div>
+
+          <div class="sect">
+            <div class="sect__h"><span class="sect__t">Contracted</span><span class="sect__c num">5 projects · €813,050</span><span class="sect__d">On a Work Order for this quarter.</span></div>
+
+            <div class="proj proj--open">
+              <div class="proj__row">
+                <span class="proj__n">Atlas Consolidation</span>
+                <span class="tag">CO</span>
+                <span class="qs"><i class="q">Q2.26</i><i class="q">Q3.26</i><i class="q">Q4.26</i><i class="q">Q1.27</i><i class="q q--off">Q2.27</i></span>
+                <span class="proj__v num">€267,750</span>
+              </div>
+              <div class="proj__body">
+                <p class="cap" style="padding-left:0">Five roles against three months. The rate comes from the card unless a flat rate is pinned on the row.</p>
+                <table class="num" style="margin-top:6px">
+                  <thead><tr><th>Role · skill it draws on</th><th>Rate</th><th>Jul 26</th><th>Aug 26</th><th>Sep 26</th><th>Avg FTE</th></tr></thead>
+                  <tbody>
+                    <tr><td>Solution Architect</td><td>€800 <span style="color:var(--ink-mute)">auto</span></td><td><span class="cell">0.5</span></td><td><span class="cell">0.5</span></td><td><span class="cell">0.5</span></td><td>0.5</td></tr>
+                    <tr><td>Platform Engineer</td><td>€800 <span style="color:var(--ink-mute)">auto</span></td><td><span class="cell">1</span></td><td><span class="cell cell--f">1.5</span></td><td><span class="cell">2.5</span></td><td>1.67</td></tr>
+                    <tr><td>Data Engineer</td><td>€900 <span style="color:var(--primary-press)">pinned flat</span></td><td><span class="cell">1</span></td><td><span class="cell">1</span></td><td><span class="cell">1.5</span></td><td>1.17</td></tr>
+                    <tr><td>Senior Engineer</td><td>€800 <span style="color:var(--ink-mute)">auto</span></td><td><span class="cell">1</span></td><td><span class="cell">1.5</span></td><td><span class="cell">1.5</span></td><td>1.33</td></tr>
+                    <tr><td>Test Engineer</td><td>€800 <span style="color:var(--ink-mute)">auto</span></td><td><span class="cell">0.5</span></td><td><span class="cell">0.5</span></td><td><span class="cell">0.5</span></td><td>0.5</td></tr>
+                  </tbody>
+                  <tfoot>
+                    <tr><td>Total FTE</td><td></td><td>4</td><td>5</td><td>6.5</td><td>5.17</td></tr>
+                    <tr><td>Run rate <span style="font-weight:300;color:var(--ink-mute)">21 MD/mo</span></td><td></td><td>€69,300</td><td>€86,100</td><td>€112,350</td><td>€267,750</td></tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            <div class="proj"><span class="proj__n">Beacon Rollout</span><span class="tag">GR</span><span class="qs"><i class="q q--off">Q2.26</i><i class="q">Q3.26</i><i class="q">Q4.26</i><i class="q q--off">Q1.27</i><i class="q q--off">Q2.27</i></span><span class="proj__v num">€184,800</span></div>
+            <div class="proj"><span class="proj__n">Cinder Migration</span><span class="tag">CO</span><span class="qs"><i class="q">Q2.26</i><i class="q">Q3.26</i><i class="q">Q4.26</i><i class="q">Q1.27</i><i class="q q--off">Q2.27</i></span><span class="proj__v num">€142,100</span></div>
+            <div class="proj"><span class="proj__n">Fathom Analytics</span><span class="tag">DA</span><span class="qs"><i class="q q--off">Q2.26</i><i class="q">Q3.26</i><i class="q">Q4.26</i><i class="q q--off">Q1.27</i><i class="q q--off">Q2.27</i></span><span class="proj__v num">€121,800</span></div>
+            <div class="proj"><span class="proj__n">Delta Reporting</span><span class="tag">VA</span><span class="tag">CO</span><span class="qs"><i class="q">Q2.26</i><i class="q">Q3.26</i><i class="q q--off">Q4.26</i><i class="q q--off">Q1.27</i><i class="q q--off">Q2.27</i></span><span class="proj__v num">€96,600</span></div>
+          </div>
+
+          <div class="sect">
+            <div class="sect__h"><span class="sect__t">Pipeline</span><span class="sect__c num">1 project · €78,400</span><span class="sect__d">Estimated, not yet on a Work Order. The hatch carries that, so no hue has to.</span></div>
+            <div class="proj" style="border-color: var(--deficit)"><span class="proj__n">Girder Refresh</span><span class="tag">GR</span><span class="qs"><i class="q q--off">Q2.26</i><i class="q q--pipe">Q3.26</i><i class="q q--pipe">Q4.26</i><i class="q q--pipe">Q1.27</i><i class="q q--off">Q2.27</i></span><span class="proj__v num neg">€78,400</span></div>
+          </div>
+
+          <div class="sect">
+            <div class="sect__h"><span class="sect__t">Descoped</span><span class="sect__c num">1 project</span><span class="sect__d">Was on SOW-B2, taken out of Q3.26. It comes back in Q4.</span></div>
+            <div class="proj"><span class="proj__n">Ember Gateway</span><span class="tag">CO</span><span class="qs"><i class="q">Q2.26</i><i class="q q--out">Q3.26</i><i class="q">Q4.26</i><i class="q q--off">Q1.27</i><i class="q q--off">Q2.27</i></span><span class="proj__v num proj__v--none">—</span></div>
+          </div>
+
+          <div class="sect">
+            <div class="sect__h"><span class="sect__t">Not yet priced</span><span class="sect__c num">1 project</span><span class="sect__d">No estimate entered, so it carries nothing into the quarter total.</span></div>
+            <div class="proj"><span class="proj__n">Harbour Onboarding</span><span class="tag">VA</span><span class="qs"><i class="q q--off">Q2.26</i><i class="q q--off">Q3.26</i><i class="q q--off">Q4.26</i><i class="q q--off">Q1.27</i><i class="q q--off">Q2.27</i></span><span class="proj__v num proj__v--none">—</span></div>
+          </div>
+        </div>
+
+        <aside>
+          <div class="rail">
+            <h3>These estimates outrun the team by 2.5 FTE</h3>
+            <p>Every role row on the left lands on a skill. Two break the ±0.5 tolerance across the quarter and both are engineering; by September it is three.</p>
+            <table class="num">
+              <thead><tr><th>Skill</th><th>Need</th><th>Have</th><th>Gap</th></tr></thead>
+              <tbody>
+                <tr><td>Senior Engineer</td><td>3.2</td><td>2</td><td class="neg">−1.2</td></tr>
+                <tr><td>Engineer</td><td>4</td><td>3</td><td class="neg">−1</td></tr>
+                <tr><td>Data Engineer</td><td>1.46</td><td>0.96</td><td class="neg">−0.5</td></tr>
+                <tr><td>Test Engineer</td><td>1.28</td><td>0.88</td><td>−0.4</td></tr>
+                <tr><td>Demand Analyst</td><td>0.3</td><td>0</td><td>−0.3</td></tr>
+                <tr><td>Solution Architect</td><td>1.06</td><td>0.96</td><td>−0.1</td></tr>
+                <tr><td>Squad Coordinator</td><td>1</td><td>1</td><td>0</td></tr>
+                <tr><td>Platform Engineer</td><td>1.7</td><td>2</td><td class="pos">0.3</td></tr>
+                <tr><td>Junior Engineer</td><td>0.3</td><td>1</td><td class="pos">0.7</td></tr>
+              </tbody>
+              <tfoot><tr><td>Q3.26</td><td>14.3</td><td>11.8</td><td class="neg">−2.5</td></tr></tfoot>
+            </table>
+            <button class="btn btn--p">Staff the shortfall</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <footer><div class="wrap">Unified Foundry · Q3.26 · rev E · figures are the scrubbed demo seed</div></footer>
+  </body>
+</html>

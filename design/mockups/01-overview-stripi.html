@@ -1,0 +1,503 @@
+<!doctype html>
+<!--
+  01-overview, in the STRIPI language. The quarter cockpit.
+
+  THE STRESS TEST THIS SCREEN EXISTS FOR
+  --------------------------------------
+  Stripi is a marketing system: indigo plus a decorative mesh. It has no
+  vocabulary for a divergent scale. This screen puts a red-to-green skill x month
+  heatmap roughly 700px under a hero whose mesh contains ruby and magenta.
+
+  The trap turned out to be sharper than "pink nearby". At the time this screen
+  was built, stripi.css said:
+
+      --ruby:         #ea2261     <- a MESH STOP, decoration
+      --fill-deficit: #ea2261     <- the SEMANTIC deficit fill
+
+  The same value, not merely the same family: the tool's most urgent signal was
+  specified as literally the hero's decorative pigment. This screen worked around
+  it by deriving its tints from --deficit instead.
+
+  RESOLVED UPSTREAM. --fill-deficit is now #bf1740 — no gradient stop, same hue
+  family as --deficit, 6.12:1 on canvas — and the ramp this screen needed is a
+  shared token set, --tint-deficit-1/2/3 and --tint-surplus-1/2/3. The local
+  workaround is gone; the cells, the legend swatches and the meters all resolve
+  from the shared tokens. That also closed a drift this page had already grown on
+  its own: the deepest legend swatch was still mixing at 40% after the cells had
+  moved to 46%, which a token makes impossible.
+
+  Surplus has no conflict — green is nowhere in the mesh.
+
+  Colour is never the only channel. Every cell carries its figure in tabular
+  numerals; within tolerance the figure is --ink-mute at weight 300 on bare
+  canvas, out of tolerance it is --ink at weight 500 on a tint. The Trend column
+  is a Sparkline whose grey strip IS the +/-0.5 tolerance band, so "this row left
+  the band" is a shape before it is a hue. Cover is a MeterChart.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Q3.26 overview — Stripi language</title>
+    <link rel="stylesheet" href="stripi.css" />
+    <style>
+      /* ─────────────────────────────────────────────────────────────────────
+         Page-local only. Everything structural (wrap, layout, band, figs, card,
+         table, rail, tag, bar, tools) comes from stripi.css untouched.
+         ───────────────────────────────────────────────────────────────────── */
+
+      /* ── the heatmap ──────────────────────────────────────────────────────
+         A real <table>. Percentage columns so the grid grows with the content
+         region instead of stranding the row label 1200px from the first
+         figure — the failure the region rule exists to prevent. */
+      .hm { table-layout: fixed; }
+      .hm th, .hm td { padding: 9px 12px; font-size: 14px; }
+      .hm thead th { font-size: 12px; letter-spacing: 0; white-space: nowrap; }
+      .hm thead th.hm__mon { color: var(--ink-2); }
+      .hm tbody td:first-child { font-weight: 400; }
+      .hm col.c-skill { width: 15%; }
+      .hm col.c-nh    { width: 7%; }
+      .hm col.c-cov   { width: 16%; }
+      .hm col.c-mon   { width: 9%; }
+      .hm col.c-q     { width: 11%; }
+      .hm col.c-tr    { width: 17%; }
+      .hm .sep { border-left: 1px solid var(--hairline); }
+      /* stripi.css styles tbody td / tfoot td; these rows lead with a <th> so the
+         same rules have to be extended to it or the grid loses its horizontals. */
+      .hm tbody th { border-bottom: 1px solid var(--hairline); }
+      .hm tfoot th { border-top: 1px solid var(--ink); font-weight: 500; }
+
+      /* cell state. Within tolerance: no fill, recessive ink, weight 300.
+         Out of tolerance: a tint, full ink, weight 500. Three channels before
+         hue is counted — value, weight, fill. */
+      .k    { color: var(--ink-mute); font-weight: 300; }
+      .kk   { color: var(--ink); font-weight: 500; }
+      .d1   { background: var(--tint-deficit-1); }
+      .d2   { background: var(--tint-deficit-2); }
+      .d3   { background: var(--tint-deficit-3); }
+      .s1   { background: var(--tint-surplus-1); }
+      .s2   { background: var(--tint-surplus-2); }
+      .hm tbody tr:hover th { box-shadow: inset 3px 0 0 var(--primary); }
+
+      /* ── Sparkline (Stripe Apps idiom) ────────────────────────────────────
+         Shared y-domain +1.5 .. -2.5 across all nine rows so they compare. The
+         grey strip is the tolerance band; the hairline is zero. */
+      .spark { display: block; width: 100%; max-width: 190px; height: 30px; }
+      .spark__band { fill: var(--hairline); opacity: .75; }
+      .spark__zero { stroke: var(--ink-mute); stroke-width: 1; opacity: .5; vector-effect: non-scaling-stroke; }
+      .spark__l { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+      /* The end marker is a ZERO-LENGTH round-capped line, not a <circle>. The
+         viewBox is stretched horizontally by preserveAspectRatio="none" so the
+         column can grow to 260px on an ultrawide; a circle came out of that as a
+         4:1 ellipse — visible in the first 1920 render as a dash. A non-scaling
+         stroke is immune to the stretch. */
+      .spark__d { fill: none; stroke: var(--ink-mute); stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+      .spark__l--neg { stroke: var(--deficit); }
+      .spark__d--neg { stroke: var(--deficit); }
+      .spark__l--pos { stroke: var(--surplus); }
+      .spark__d--pos { stroke: var(--surplus); }
+
+      /* ── meter rows ───────────────────────────────────────────────────────
+         The METER itself is shared now (.meter is the track, > i is the fill,
+         --deficit / --surplus / brand are the variants). What stays local is the
+         ROW it sits in: a caption, the track, and a right-aligned percentage.
+
+         A meter takes a hue ONLY when that row's quarter gap is outside ±0.5.
+         Cover % on its own lies: Demand Analyst is 0% covered and still inside
+         tolerance, because 0.3 FTE is not a decision. The first render had six
+         red meters against three red Q-gap cells and the two columns
+         contradicted each other. Plain .meter — the shared neutral — is the
+         "no decision needed" state. */
+      .mtr { display: flex; align-items: center; gap: var(--sp-s); }
+      .mtr .meter { flex: 1 1 auto; }
+      .mtr__v { flex: 0 0 auto; width: 42px; text-align: right; font-size: 12px; color: var(--ink-mute); }
+
+      /* ── the month read, in the soft band ── */
+      .mread th, .mread td { padding: 12px 16px; font-size: 15px; }
+      .mrow { display: grid; grid-template-columns: 54px minmax(0,1fr) 92px; align-items: center; gap: var(--sp-m); font-size: 13px; color: var(--ink-mute); }
+      .mrow + .mrow { margin-top: 10px; }
+
+      /* ── legend ── */
+      .key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-m); padding: 14px 16px 16px; font-size: 12px; color: var(--ink-mute); }
+      .key i { display: inline-block; width: 26px; height: 14px; border-radius: 3px; border: 1px solid var(--hairline); vertical-align: -3px; margin-right: 6px; }
+
+      /* .banner is shared now (.banner + .banner--warn). Only its position in
+         this rail is local. */
+      .layout__rail .banner { margin-top: var(--sp-l); }
+
+      /* ── deficit ranking, on the navy rail ──────────────────────────────── */
+      .rank { margin-top: var(--sp-l); }
+      .rank__r { display: grid; grid-template-columns: 22px minmax(0,1fr) 78px; align-items: baseline; gap: 0 var(--sp-m); padding: 14px 0 16px; border-top: 1px solid rgba(255,255,255,.12); }
+      .rank__r:first-child { border-top: 0; }
+      .rank__i { font-size: 12px; color: #c3c9e0; }
+      .rank__n { font-size: 15px; }
+      .rank__m { font-size: 12px; color: #c3c9e0; }
+      .rank__v { grid-column: 3; grid-row: 1; text-align: right; font-size: 17px; font-weight: 400; letter-spacing: -.34px; }
+      /* The bar is the shared .meter (.rail .meter--deficit resolves to
+         --fill-deficit-on-dark). Local: where it sits in the row, and the fact
+         that it is floated clear of the label — at 4px, flush under the name,
+         the first render read these as underlines rather than as measurements. */
+      .rank__b { grid-column: 2 / 4; margin: 10px 0 8px; }
+      .rail__note { margin-top: var(--sp-l); padding-top: var(--sp-m); border-top: 1px solid rgba(255,255,255,.22); font-size: 13px; color: #c3c9e0; }
+
+      /* ── ultrawide: the rail's own content stops growing, the heatmap does
+           not. A 700px navy card is a poster, not a list. ── */
+      @media (min-width: 2560px) {
+        .rail, .banner { max-width: 620px; }
+        .hm th, .hm td { padding: 12px 16px; font-size: 15px; }
+        .spark { max-width: 260px; height: 34px; }
+        /* The figs stacking and the `start` alignment are both in stripi.css
+           now. All that is left local is the measure of the lede, which is a
+           copy decision on this screen and not a system one. */
+        .hero__cols .lede { max-width: 66ch; font-size: 18px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <nav class="nav">
+          <span class="mark">Unified <b>Foundry</b></span>
+          <span class="nav__links">
+            <a href="#" aria-current="page">Overview</a><a href="#">Team</a>
+            <a href="03-estimates-stripi.html">Estimates</a>
+            <a href="#">Roadmap</a><a href="#">Contract</a><a href="#">Data</a>
+          </span>
+          <span class="nav__end">
+            <span class="meta num">Q3.26 · rev E · saved 09:47</span>
+            <button class="btn btn--p btn--sm">Staff a role</button>
+          </span>
+        </nav>
+
+        <div class="hero__cols">
+          <div>
+            <p class="eyebrow">Q3 2026 · Jul to Sep · 9 skills · 27 cells</p>
+            <h1 class="h1">September is short three&nbsp;skills.</h1>
+            <p class="lede">
+              Staffed supply covers 82% of what the portfolio demands, and the miss
+              is not spread evenly. Two of September's three shortfalls are the same
+              roles that were already short in August — which is one hire each,
+              not two.
+            </p>
+            <div class="cta">
+              <button class="btn btn--p">Staff September</button>
+              <a class="link" href="03-estimates-stripi.html">See the demand behind it →</a>
+            </div>
+          </div>
+
+          <div class="figs">
+            <div class="fig fig--lead">
+              <div class="fig__k">Net gap</div>
+              <div class="fig__v num">−2.5 <span style="font-size:18px;color:#c3c9e0">FTE/mo</span></div>
+              <div class="fig__n num">7 of 27 cells outside ±0.5</div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">Staffed supply</div>
+              <div class="fig__v num">11.8 <span style="font-size:18px;color:var(--ink-mute)">FTE/mo</span></div>
+              <div class="fig__n">12 people · Platform and Delivery</div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">Demand</div>
+              <div class="fig__v num">14.3 <span style="font-size:18px;color:var(--ink-mute)">FTE/mo</span></div>
+              <div class="fig__n num">8 projects · 82% covered</div>
+              <div class="bar"><i style="width:82%"></i></div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">September alone</div>
+              <div class="fig__v num fig__v--neg">−5.5 <span style="font-size:18px;color:var(--ink-mute)">FTE</span></div>
+              <div class="fig__n">The quarter's worst month, by far</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="band band--soft">
+      <div class="wrap band__cols">
+        <div>
+          <h2 class="h2">Demand climbs 55% across the quarter. The roster does not move.</h2>
+          <p class="band__d">
+            Supply is what the twelve people on the roster can actually staff. Demand
+            is what the eight projects ask for. July has slack; by September the
+            portfolio wants 17.1 FTE against 11.6 staffed, and nothing in between
+            changes that.
+          </p>
+        </div>
+        <div class="card">
+          <table class="num mread">
+            <thead>
+              <tr><th>Q3.26</th><th>Jul 26</th><th>Aug 26</th><th>Sep 26</th><th>Q average</th><th style="width:28%">Share of demand covered</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Demand</td><td>11.0</td><td>14.8</td><td>17.1</td><td>14.3</td>
+                <td rowspan="3" style="vertical-align:middle">
+                  <div class="mrow"><span>Jul 26</span><span class="meter meter--surplus"><i style="width:100%"></i></span><span class="num" style="text-align:right">109%</span></div>
+                  <div class="mrow"><span>Aug 26</span><span class="meter meter--deficit"><i style="width:80%"></i></span><span class="num" style="text-align:right">80%</span></div>
+                  <div class="mrow"><span>Sep 26</span><span class="meter meter--deficit"><i style="width:68%"></i></span><span class="num" style="text-align:right">68%</span></div>
+                </td>
+              </tr>
+              <tr><td>Staffed supply</td><td>12.0</td><td>11.8</td><td>11.6</td><td>11.8</td></tr>
+              <tr><td>Gap</td><td class="pos">+1.0</td><td class="neg">−3.0</td><td class="neg">−5.5</td><td class="neg">−2.5</td></tr>
+            </tbody>
+          </table>
+          <p class="cap" style="padding-bottom:14px">Every column foots: supply minus demand is the gap, and the three months average to the quarter.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap layout">
+        <div>
+          <div class="tools">
+            <input class="field field--search" placeholder="Search skills" />
+            <select class="field"><option>All areas</option><option>Platform</option><option>Delivery</option></select>
+            <select class="field field--focus"><option>Worst quarter gap first</option><option>Skill, A to Z</option><option>Worst single month first</option></select>
+            <button class="btn btn--s btn--sm">Hide skills in tolerance</button>
+            <button class="btn btn--s btn--sm">Export</button>
+            <span class="count num">9 of 9 skills · 27 cells</span>
+          </div>
+
+          <div class="sect">
+            <div class="sect__h">
+              <span class="sect__t">Every skill, every month</span>
+              <span class="sect__c num">7 cells outside ±0.5 FTE</span>
+              <span class="sect__d">Two roles account for four of them.</span>
+            </div>
+            <div class="card" style="margin-top:16px">
+              <table class="num hm">
+                <colgroup>
+                  <col class="c-skill" /><col class="c-nh" /><col class="c-nh" /><col class="c-cov" />
+                  <col class="c-mon" /><col class="c-mon" /><col class="c-mon" />
+                  <col class="c-q" /><col class="c-tr" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">Skill</th>
+                    <th scope="col">Need</th>
+                    <th scope="col">Have</th>
+                    <th scope="col" style="text-align:left">Cover</th>
+                    <th scope="col" class="hm__mon sep">Jul 26</th>
+                    <th scope="col" class="hm__mon">Aug 26</th>
+                    <th scope="col" class="hm__mon">Sep 26</th>
+                    <th scope="col" class="sep">Q gap</th>
+                    <th scope="col" class="sep" style="text-align:left">Trend across the quarter</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row" style="font-weight:400">Senior Engineer</th>
+                    <td>3.2</td><td>2</td>
+                    <td><span class="mtr"><span class="meter meter--deficit"><i style="width:63%"></i></span><span class="mtr__v num">63%</span></span></td>
+                    <td class="sep k">−0.4</td>
+                    <td class="d1 kk">−1.0</td>
+                    <td class="d3 kk">−2.2</td>
+                    <td class="d2 kk sep">−1.2</td>
+                    <td class="sep">
+                      <svg class="spark" viewBox="0 0 72 26" preserveAspectRatio="none" aria-hidden="true">
+                        <rect class="spark__band" x="0" y="8" width="72" height="5" /><line class="spark__zero" x1="0" y1="10.5" x2="72" y2="10.5" />
+                        <polyline class="spark__l spark__l--neg" points="6,12.5 36,15.5 66,21.5" /><line class="spark__d spark__d--neg" x1="66" y1="21.5" x2="66.01" y2="21.5" />
+                      </svg>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" style="font-weight:400">Engineer</th>
+                    <td>4</td><td>3</td>
+                    <td><span class="mtr"><span class="meter meter--deficit"><i style="width:75%"></i></span><span class="mtr__v num">75%</span></span></td>
+                    <td class="sep k">0.3</td>
+                    <td class="d1 kk">−1.0</td>
+                    <td class="d3 kk">−2.3</td>
+                    <td class="d1 kk sep">−1.0</td>
+                    <td class="sep">
+                      <svg class="spark" viewBox="0 0 72 26" preserveAspectRatio="none" aria-hidden="true">
+                        <rect class="spark__band" x="0" y="8" width="72" height="5" /><line class="spark__zero" x1="0" y1="10.5" x2="72" y2="10.5" />
+                        <polyline class="spark__l spark__l--neg" points="6,9 36,15.5 66,22" /><line class="spark__d spark__d--neg" x1="66" y1="22" x2="66.01" y2="22" />
+                      </svg>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" style="font-weight:400">Data Engineer</th>
+                    <td>1.46</td><td>0.96</td>
+                    <td><span class="mtr"><span class="meter"><i style="width:66%"></i></span><span class="mtr__v num">66%</span></span></td>
+                    <td class="sep k">−0.5</td>
+                    <td class="d1 kk">−0.8</td>
+                    <td class="k">−0.2</td>
+                    <td class="k sep">−0.5</td>
+                    <td class="sep">
+                      <svg class="spark" viewBox="0 0 72 26" preserveAspectRatio="none" aria-hidden="true">
+                        <rect class="spark__band" x="0" y="8" width="72" height="5" /><line class="spark__zero" x1="0" y1="10.5" x2="72" y2="10.5" />
+                        <polyline class="spark__l" points="6,13 36,14.5 66,11.5" /><line class="spark__d" x1="66" y1="11.5" x2="66.01" y2="11.5" />
+                      </svg>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" style="font-weight:400">Test Engineer</th>
+                    <td>1.28</td><td>0.88</td>
+                    <td><span class="mtr"><span class="meter"><i style="width:69%"></i></span><span class="mtr__v num">69%</span></span></td>
+                    <td class="sep k">0.1</td>
+                    <td class="k">−0.3</td>
+                    <td class="d1 kk">−1.0</td>
+                    <td class="k sep">−0.4</td>
+                    <td class="sep">
+                      <svg class="spark" viewBox="0 0 72 26" preserveAspectRatio="none" aria-hidden="true">
+                        <rect class="spark__band" x="0" y="8" width="72" height="5" /><line class="spark__zero" x1="0" y1="10.5" x2="72" y2="10.5" />
+                        <polyline class="spark__l spark__l--neg" points="6,10 36,12 66,15.5" /><line class="spark__d spark__d--neg" x1="66" y1="15.5" x2="66.01" y2="15.5" />
+                      </svg>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" style="font-weight:400">Demand Analyst</th>
+                    <td>0.3</td><td>0</td>
+                    <td><span class="mtr"><span class="meter"><i style="width:0%"></i></span><span class="mtr__v num">0%</span></span></td>
+                    <td class="sep k">−0.3</td>
+                    <td class="k">−0.5</td>
+                    <td class="k">−0.1</td>
+                    <td class="k sep">−0.3</td>
+                    <td class="sep">
+                      <svg class="spark" viewBox="0 0 72 26" preserveAspectRatio="none" aria-hidden="true">
+                        <rect class="spark__band" x="0" y="8" width="72" height="5" /><line class="spark__zero" x1="0" y1="10.5" x2="72" y2="10.5" />
+                        <polyline class="spark__l" points="6,12 36,13 66,11" /><line class="spark__d" x1="66" y1="11" x2="66.01" y2="11" />
+                      </svg>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" style="font-weight:400">Solution Architect</th>
+                    <td>1.06</td><td>0.96</td>
+                    <td><span class="mtr"><span class="meter"><i style="width:91%"></i></span><span class="mtr__v num">91%</span></span></td>
+                    <td class="sep k">0.1</td>
+                    <td class="k">0.0</td>
+                    <td class="k">−0.4</td>
+                    <td class="k sep">−0.1</td>
+                    <td class="sep">
+                      <svg class="spark" viewBox="0 0 72 26" preserveAspectRatio="none" aria-hidden="true">
+                        <rect class="spark__band" x="0" y="8" width="72" height="5" /><line class="spark__zero" x1="0" y1="10.5" x2="72" y2="10.5" />
+                        <polyline class="spark__l" points="6,10 36,10.5 66,12.5" /><line class="spark__d" x1="66" y1="12.5" x2="66.01" y2="12.5" />
+                      </svg>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" style="font-weight:400">Squad Coordinator</th>
+                    <td>1</td><td>1</td>
+                    <td><span class="mtr"><span class="meter"><i style="width:100%"></i></span><span class="mtr__v num">100%</span></span></td>
+                    <td class="sep k">0.0</td>
+                    <td class="k">0.0</td>
+                    <td class="k">0.0</td>
+                    <td class="k sep">0.0</td>
+                    <td class="sep">
+                      <svg class="spark" viewBox="0 0 72 26" preserveAspectRatio="none" aria-hidden="true">
+                        <rect class="spark__band" x="0" y="8" width="72" height="5" /><line class="spark__zero" x1="0" y1="10.5" x2="72" y2="10.5" />
+                        <polyline class="spark__l" points="6,10.5 36,10.5 66,10.5" /><line class="spark__d" x1="66" y1="10.5" x2="66.01" y2="10.5" />
+                      </svg>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" style="font-weight:400">Platform Engineer</th>
+                    <td>1.7</td><td>2</td>
+                    <td><span class="mtr"><span class="meter"><i style="width:100%"></i></span><span class="mtr__v num">118%</span></span></td>
+                    <td class="sep k">0.5</td>
+                    <td class="k">0.2</td>
+                    <td class="k">0.2</td>
+                    <td class="k sep">0.3</td>
+                    <td class="sep">
+                      <svg class="spark" viewBox="0 0 72 26" preserveAspectRatio="none" aria-hidden="true">
+                        <rect class="spark__band" x="0" y="8" width="72" height="5" /><line class="spark__zero" x1="0" y1="10.5" x2="72" y2="10.5" />
+                        <polyline class="spark__l" points="6,8 36,9.5 66,9.5" /><line class="spark__d" x1="66" y1="9.5" x2="66.01" y2="9.5" />
+                      </svg>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" style="font-weight:400">Junior Engineer</th>
+                    <td>0.3</td><td>1</td>
+                    <td><span class="mtr"><span class="meter meter--surplus"><i style="width:100%"></i></span><span class="mtr__v num">333%</span></span></td>
+                    <td class="sep s2 kk">1.2</td>
+                    <td class="k">0.4</td>
+                    <td class="k">0.5</td>
+                    <td class="s1 kk sep">0.7</td>
+                    <td class="sep">
+                      <svg class="spark" viewBox="0 0 72 26" preserveAspectRatio="none" aria-hidden="true">
+                        <rect class="spark__band" x="0" y="8" width="72" height="5" /><line class="spark__zero" x1="0" y1="10.5" x2="72" y2="10.5" />
+                        <polyline class="spark__l spark__l--pos" points="6,4.5 36,8.5 66,8" /><line class="spark__d spark__d--pos" x1="66" y1="8" x2="66.01" y2="8" />
+                      </svg>
+                    </td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Net gap</th>
+                    <td>14.3</td><td>11.8</td>
+                    <td><span class="mtr"><span class="meter meter--deficit"><i style="width:82%"></i></span><span class="mtr__v num" style="color:var(--ink)">82%</span></span></td>
+                    <td class="sep pos">+1.0</td>
+                    <td class="neg">−3.0</td>
+                    <td class="neg">−5.5</td>
+                    <td class="neg sep">−2.5</td>
+                    <td class="sep" style="font-weight:300;color:var(--ink-mute);font-size:13px">Widening every month</td>
+                  </tr>
+                </tfoot>
+              </table>
+              <div class="key">
+                <span><i style="background:var(--tint-deficit-3)"></i>short by more than 2</span>
+                <span><i style="background:var(--tint-deficit-2)"></i>1 to 2</span>
+                <span><i style="background:var(--tint-deficit-1)"></i>0.5 to 1</span>
+                <span><i></i>within ±0.5 FTE — no decision needed</span>
+                <span><i style="background:var(--tint-surplus-1)"></i>spare capacity</span>
+                <span>The grey strip in each Trend line is the same ±0.5 band.</span>
+              </div>
+            </div>
+            <p class="cap">Need and Have are quarter averages and match the estimates screen row for row. Every month column foots to the net gap. Cover is grey wherever the quarter gap is inside tolerance, however low the percentage looks — 0% of 0.3 FTE is not a decision.</p>
+          </div>
+        </div>
+
+        <aside>
+          <div class="layout__rail">
+            <div class="rail">
+              <h3>Two roles carry four of the five worst cells</h3>
+              <p>Ranked by single-month gap, worst first. Engineer and Senior Engineer are short in both August and September, which is why the fix is two hires and not five.</p>
+              <div class="rank">
+                <div class="rank__r">
+                  <span class="rank__i num">01</span><span class="rank__n">Engineer</span><span class="rank__v num">−2.3</span>
+                  <span class="meter meter--deficit rank__b"><i style="width:100%"></i></span>
+                  <span class="rank__m" style="grid-column:2/4">Sep 26 · 3 of 4 needed are staffed</span>
+                </div>
+                <div class="rank__r">
+                  <span class="rank__i num">02</span><span class="rank__n">Senior Engineer</span><span class="rank__v num">−2.2</span>
+                  <span class="meter meter--deficit rank__b"><i style="width:96%"></i></span>
+                  <span class="rank__m" style="grid-column:2/4">Sep 26 · 2 of 3.2 needed are staffed</span>
+                </div>
+                <div class="rank__r">
+                  <span class="rank__i num">03</span><span class="rank__n">Senior Engineer</span><span class="rank__v num">−1.0</span>
+                  <span class="meter meter--deficit rank__b"><i style="width:43%"></i></span>
+                  <span class="rank__m" style="grid-column:2/4">Aug 26 · the same role, a month earlier</span>
+                </div>
+                <div class="rank__r">
+                  <span class="rank__i num">04</span><span class="rank__n">Engineer</span><span class="rank__v num">−1.0</span>
+                  <span class="meter meter--deficit rank__b"><i style="width:43%"></i></span>
+                  <span class="rank__m" style="grid-column:2/4">Aug 26 · the same role, a month earlier</span>
+                </div>
+                <div class="rank__r">
+                  <span class="rank__i num">05</span><span class="rank__n">Test Engineer</span><span class="rank__v num">−1.0</span>
+                  <span class="meter meter--deficit rank__b"><i style="width:43%"></i></span>
+                  <span class="rank__m" style="grid-column:2/4">Sep 26 · the only other September miss</span>
+                </div>
+              </div>
+              <p class="rail__note num">7 of 27 cells break the ±0.5 tolerance. One skill, Junior Engineer, has slack.</p>
+              <button class="btn btn--p">Open the roster</button>
+            </div>
+
+            <div class="banner banner--warn">
+              <div>
+                <p class="banner__t">Q1.27 has demand and no Work Order</p>
+                <p class="banner__d">
+                  Five projects carry effort past 31 Dec 26. None of it is contracted,
+                  so none of it is in the figures above.
+                </p>
+                <p style="margin-top:10px"><a class="link" href="#">Open the contract →</a></p>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <footer><div class="wrap">Unified Foundry · Q3.26 · rev E · figures are the scrubbed demo seed</div></footer>
+  </body>
+</html>
