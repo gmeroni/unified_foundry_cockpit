@@ -21,9 +21,14 @@
 
 /* ---- product semantics, derived from Carbon's own tokens where they exist ---- */
 :root {
-  --deficit: var(--cds-support-error, #da1e28);
-  --surplus: #198038; /* green-60: support-success is too light for text on white */
-  --warn: #8e6a00; /* yellow-60: support-warning is an icon colour, not a text one */
+  /* 70-step inks, NOT Carbon's support-* tokens. support-error #da1e28 is tuned
+     for an icon and for text on #ffffff, where it clears 4.83. This app paints it
+     on layer-01 (#f4f4f4) and then tints it, and there it is 4.47 BEFORE any tint —
+     already under 4.5, so no tint percentage could ever have saved it. The fix was
+     never the mix, it was the ink. */
+  --deficit: #a2191f; /* red-70   */
+  --surplus: #0e6027; /* green-70 */
+  --warn: #684e00; /* yellow-70  */
   --pipeline-ink: var(--cds-text-secondary, #525252);
 
   /* categorical, from Carbon's data-vis palette */
@@ -36,6 +41,7 @@
   --tint-surplus: color-mix(in srgb, var(--surplus) 6%, var(--cds-layer, #fff));
 }
 [data-theme='dark'] {
+  --deficit: #ff8389; /* red-40; support-error-inverse is 3.93 on its own tint */
   --surplus: #42be65;
   --warn: #f1c21b;
   --fund-core: #be95ff;

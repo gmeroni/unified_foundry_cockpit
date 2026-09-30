@@ -88,14 +88,17 @@
         line-height: var(--cds-label-01-line-height);
         letter-spacing: var(--cds-label-01-letter-spacing);
       }
+      /* A bounded document, not a stretched one. Above 1760 the reclaimed width
+         is left alone rather than spent making a paragraph wider. */
       .index-wrap {
-        max-width: 72rem;
+        max-width: 110rem;
       }
       .facts {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
         gap: 1.5rem;
         padding: 1.5rem 0 0;
+        max-width: 72rem;
       }
     </style>
   </head>

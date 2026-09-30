@@ -81,3 +81,9 @@
   @include layout-util.emit-layout-tokens();
 }
 @include layout-util.emit-layout-context-classes();
+
+// The cds--type-* utility classes are NOT emitted by default — only the
+// --cds-<set>-font-size custom properties are. So every class="cds--type-body-01"
+// across eight screens was styling precisely nothing, and the headings were
+// falling back to the reset. One line, centrally, beats shimming eight files.
+@include type.type-classes();

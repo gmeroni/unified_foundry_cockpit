@@ -445,7 +445,9 @@
 
       /* type specimen table */
       td.spec {
-        max-inline-size: 28rem;
+        /* 20rem keeps the whole type table inside 1280 without the data-table
+           container needing to scroll; the specimen ellipsises instead. */
+        max-inline-size: 20rem;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -885,7 +887,9 @@
             then cloned into the right-hand column and put under
             <code class="cds--type-code-01">filter: grayscale(1)</code>. Nothing is redrawn
             for the greyscale copy — it is the identical DOM, so the comparison cannot be
-            flattered.
+            flattered. The gap cells drawn below use the same hue-on-tint pair that section
+            01 marks as failing. That is deliberate: this is what 4.15:1 looks like, and it
+            is why the sign and the weight are not decoration.
           </p>
 
           <div class="chan-pair">
