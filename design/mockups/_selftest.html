@@ -1,0 +1,57 @@
+<!doctype html>
+<!--
+  _selftest.html — a fixture with KNOWN ratios, so the checker can be checked.
+
+  A gate that reports zero because it is broken is worse than one that
+  over-reports, and contrast.mjs has been wrong six times. `node
+  design/contrast.mjs _selftest` must find exactly the three marked FAIL and
+  none of the three marked PASS.
+
+  The numbers below are the MEASURED ones. On the first run they were my
+  hand-computed guesses and three of the six were wrong — which is the whole
+  argument for this file existing, and the reason not to write the expected
+  value by hand anywhere else either.
+-->
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>contrast self-test</title>
+    <style>
+      body { margin: 0; font-family: sans-serif; background: #ffffff; }
+      div { font-size: 14px; padding: 6px 10px; }
+    </style>
+  </head>
+  <body>
+    <!-- 1.92 — must be caught -->
+    <div style="background: #ffffff; color: #bbbbbb">FAIL plain rgb 1.92</div>
+    <!-- 7.00 — must not be caught -->
+    <div style="background: #ffffff; color: #595959">PASS plain rgb 7.00</div>
+
+    <!-- the color-mix ground that six versions of the parser got wrong.
+         #a2191f on color-mix(#da1e28 6%, #f4f4f4) = 6.40 measured -->
+    <div style="background: color-mix(in srgb, #da1e28 6%, #f4f4f4); color: #a2191f">
+      PASS color-mix ground 6.40
+    </div>
+    <!-- same ground, deliberately too light an ink: 1.38 -->
+    <div style="background: color-mix(in srgb, #da1e28 6%, #f4f4f4); color: #c8c8c8">
+      FAIL color-mix ground 1.38
+    </div>
+
+    <!-- alpha ink over a known ground: rgba(0,0,0,.25) over #ffffff composites to #bfbfbf = 1.84 -->
+    <div style="background: #ffffff; color: rgba(0, 0, 0, 0.25)">FAIL alpha ink 1.84</div>
+
+    <!-- a scaled-away pseudo must NOT be read as the ground. The real ground is
+         white, so this passes; if the pseudo is read it reports black-on-black. -->
+    <style>
+      .scaled { position: relative; background: #ffffff; color: #595959; }
+      .scaled::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: #000000;
+        transform: scaleY(0);
+      }
+    </style>
+    <div class="scaled">PASS scaled-away pseudo ignored 7.00</div>
+  </body>
+</html>

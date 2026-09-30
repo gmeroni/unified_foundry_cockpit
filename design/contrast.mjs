@@ -33,18 +33,39 @@ const targets = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 
 const probe = () => {
   const px = (v) => parseFloat(v) || 0;
+  // STOP PARSING CSS. Paint the colour on a 1x1 canvas and read the pixel back.
+  //
+  // Six bugs in this file were one bug: a model of a value standing in for a
+  // reading of it — mixing over the assumed ground, parsing the assumed colour
+  // syntax, matching the assumed transform syntax. The trap is that
+  // getComputedStyle LOOKS like a reading while still handing back a
+  // serialisation you then have to interpret, and every regex over that string
+  // is modelling again. A positional /[\d.]+/ match cannot tell rgba(0..255)
+  // from color(srgb 0..1) from a future lab(), and each of those was, or would
+  // have been, its own bug.
+  //
+  // The canvas does not care about syntax. It accepts anything CSS can express
+  // and hands back four bytes, which is the actual thing being measured.
+  const _cv = document.createElement('canvas');
+  _cv.width = _cv.height = 1;
+  const _cx = _cv.getContext('2d', { willReadFrequently: true });
+  const _memo = new Map();
   const parse = (c) => {
-    const m = c.match(/-?[\d.]+/g);
-    if (!m) return null;
-    let [r, g, b, a] = m.map(Number);
-    // Chromium serialises a resolved color-mix() as `color(srgb 0.93 0.90 0.91)`
-    // — 0..1 floats, not 0..255. Reading those as bytes made every tinted cell
-    // measure against near-black and report ~2.7 where the true ratio is ~6.4.
-    // Fifth false report from this script, and the fourth with the same cause:
-    // a value that LOOKS like the thing it is not.
-    if (/^color\(/.test(c)) [r, g, b] = [r * 255, g * 255, b * 255];
-    return { r, g, b, a: m.length === 4 ? a : 1 };
+    if (!c) return null;
+    if (_memo.has(c)) return _memo.get(c);
+    let out = null;
+    _cx.clearRect(0, 0, 1, 1);
+    _cx.fillStyle = '#000';
+    _cx.fillStyle = c; // an unparseable value leaves fillStyle at the previous one
+    if (_cx.fillStyle !== '#000' || /^(#000000|black|rgba?\(0, ?0, ?0)/i.test(c.trim())) {
+      _cx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = _cx.getImageData(0, 0, 1, 1).data;
+      out = { r, g, b, a: a / 255 };
+    }
+    _memo.set(c, out);
+    return out;
   };
+
   const over = (fg, bg) => ({
     r: fg.r * fg.a + bg.r * (1 - fg.a),
     g: fg.g * fg.a + bg.g * (1 - fg.a),

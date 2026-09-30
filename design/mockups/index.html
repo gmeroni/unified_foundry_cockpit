@@ -122,6 +122,13 @@
       .drench__in {
         max-width: 110rem;
       }
+      /* Capping the field's measure is right — a 3300px headline is a banner,
+         not a claim — but the cap also stopped the action disc halfway across
+         a 3440 page, where it read as something that had come loose. The field
+         is full-bleed, so the disc belongs at the far edge of it. */
+      .drench__go {
+        margin-inline-start: auto;
+      }
     </style>
   </head>
   <body>
@@ -187,7 +194,8 @@
               <p class="cds--inline-notification__title">The palette does not have zero failures, and it never did</p>
               <p class="cds--inline-notification__subtitle" id="tintnote">
                 Three rounds of the standalone checker reported none. Screen 08 measures the
-                render instead and reports the real number.
+                render instead, and four of the failures it finds are on a field like the
+                one above.
               </p>
             </div>
           </div>
@@ -315,7 +323,7 @@
         const theme = document.documentElement.dataset.theme === 'dark' ? 'Gray 100' : 'White';
         document.getElementById('k-tint').textContent = d.toFixed(2);
         document.getElementById('tintnote').textContent =
-          `Read out of the live ${theme} render, the deficit hue on its own tint is ${d.toFixed(2)}:1 and the surplus hue is ${s.toFixed(2)}:1, against a threshold of 4.5:1. Those two pairs colour every gap cell in the product. Screen 08 measures a hundred more of them — including the white on the field above, which is not white — and prints the count in its own navigation rule.`;
+          `Read out of the live ${theme} render, the deficit hue on its own tint is ${d.toFixed(2)}:1 and the surplus hue is ${s.toFixed(2)}:1, against a threshold of 4.5:1. Those two pairs colour every gap cell in the product. Screen 08 measures a hundred more and prints the count in its own navigation rule — and four of the ones it fails are the small labels on the field above, which look white and are not: app.css dims the eyebrow, the figure keys and the figure units with opacity, and in the White theme that puts all three under 4.5:1.`;
       }
       read();
       new MutationObserver(read).observe(document.documentElement, {
