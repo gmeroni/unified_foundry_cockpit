@@ -75,19 +75,22 @@
         letter-spacing: 0.32px;
         color: var(--cds-text-secondary);
       }
-      /* These three are cell semantics and have to out-specify Carbon's own
-         `.cds--data-table td` colour, which is (0,1,1). A bare class is (0,1,0)
-         and loses: the defended zero was rendering in Carbon's secondary grey,
-         not in deficit red, and nothing in the markup said so. */
+      /* .ovr and .zero-hard are this screen's OWN cell semantics, so unlike
+         app.css's .c-def they are still promoted here. Same cause: Carbon's
+         `.cds--data-table td { color }` is (0,1,1) and a bare class is (0,1,0),
+         so the override and the defended zero were both rendering in Carbon's
+         secondary grey rather than in warn and deficit, and nothing in the
+         markup said so. */
       .cds--data-table td.ovr,
       .cds--data-table th.ovr {
         color: var(--warn);
         font-weight: 600;
       }
-      /* .nil is deliberately NOT promoted. text-helper (#6f6f6f) on layer-01
-         measures 4.37, under 4.5, so letting it win would trade a silent no-op
-         for a real contrast failure. The em dash is the channel here; Carbon's
-         own cell ink is the right colour for it. */
+      /* .nil is deliberately NOT promoted, but not for the reason I first
+         wrote: measured properly, text-helper on layer-01 is 4.57, which
+         passes. The real argument is that it is a drop from the 7.10 Carbon's
+         cell ink happens to give, for no semantic gain — the em dash already
+         carries "no figure here". Leaving it to lose is the better render. */
       .nil {
         color: var(--cds-text-helper);
       }
@@ -479,6 +482,12 @@
         document.documentElement.dataset.theme === 'dark' ? 'g100' : 'white';
       const eur = (v) => '€' + Math.round(v).toLocaleString('en-GB');
 
+      // Carbon's donut labels default to one decimal, so the split read 70.1%
+      // while the drench figure beside it read 70%. A reader who spots the
+      // difference assumes one of them is wrong. Whole percent, both donuts —
+      // and both still foot to 100 (70+30, 42+26+18+14).
+      const pct = (d) => Math.round(d.percentageValue) + '%';
+
       const stateScale = () => ({
         Contracted: ink('--cds-text-primary'),
         'Pipeline — net': ink('--cds-text-helper'),
@@ -497,6 +506,7 @@
             theme: themeOf(),
             height: '330px',
             resizable: true,
+            pie: { labels: { formatter: pct } },
             donut: {
               alignment: 'center',
               center: { label: 'Portfolio', numberFormatter: eur },
@@ -531,6 +541,7 @@
             theme: themeOf(),
             height: '330px',
             resizable: true,
+            pie: { labels: { formatter: pct } },
             donut: {
               alignment: 'center',
               center: { label: 'Portfolio', numberFormatter: eur },

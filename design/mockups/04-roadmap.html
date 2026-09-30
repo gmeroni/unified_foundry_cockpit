@@ -261,21 +261,6 @@
         background: var(--cds-support-error);
       }
 
-      /* app.css declares `.c-def { color: var(--deficit) }` at specificity
-         (0,1,0), and Carbon declares `.cds--data-table td { color: text-secondary }`
-         at (0,1,1). Carbon wins: every short cell in every table on this deck
-         paints the deficit TINT and then renders the figure in Carbon's grey,
-         so the ink channel is silently dead. Measured, not guessed — the cell
-         computes rgb(82,82,82). Promoted here because app.css is not this
-         screen's to change; it wants fixing at source.
-         The ratio on the tint is 6.42, so this is a legibility gain either way. */
-      .cds--data-table td.c-def {
-        color: var(--deficit);
-      }
-      .cds--data-table td.c-sur {
-        color: var(--surplus);
-      }
-
       /* the two supporting blocks under the field */
       .rm-below {
         display: grid;

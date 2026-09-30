@@ -25,46 +25,20 @@
 
       /* ═══ 2. This screen ═══ */
 
-      /* ── the nine skill series ──────────────────────────────────────────
-         A stacked area of supply by skill needs nine categorical hues, and
-         this product's palette deliberately has none spare: red means SHORT
-         and green means OVER, and neither may be spent on a category label.
+      /* ── NO NEW HUE FOR THE AREA CHART ─────────────────────────────────
+         An earlier cut of this stacked the twelve weeks by SKILL, which
+         needs nine categorical hues. It was nine bands of which eight were
+         perfectly flat, and the one fact it carried that the sorted bar
+         beside it does not — the total pinching at W31 — is not worth a
+         whole new palette dimension to maintain.
 
-         So these are Carbon's own data-visualisation palette — the same
-         source app.css draws --fund-* from, not invented hexes — with every
-         red and green step struck out, and with data-vis 8 (blue-80) struck
-         out too because IBM Blue is the chrome and means "interactive".
-         What is left is nine: purple, cyan, teal, magenta, light purple,
-         pink, yellow, light teal, orange. They are chart FILLS, non-text
-         graphics owing 3:1, so they take the brighter steps.
+         Two areas, two neutrals, no hue: red still only means short and
+         green still only means over. The two greys are far enough apart in
+         value to read as separate bands (8.8:1 against each other in White),
+         and each clears 3:1 against the chart ground as a non-text graphic
+         has to. Which skill each dip costs is the chart beside it. */
 
-         Colour is still not the only channel here: the chart is stacked in
-         roster order, the legend names every band, and the exact figures are
-         in the <details> table underneath. */
-      :root {
-        --sk-1: #6929c4; /* dv-1  purple-70  */
-        --sk-2: #1192e8; /* dv-2  cyan-50    */
-        --sk-3: #005d5d; /* dv-3  teal-70    */
-        --sk-4: #9f1853; /* dv-4  magenta-70 */
-        --sk-5: #a56eff; /* dv-14 purple-50  */
-        --sk-6: #ee5396; /* dv-9  magenta-50 */
-        --sk-7: #b28600; /* dv-10 yellow-50  */
-        --sk-8: #009d9a; /* dv-11 teal-50    */
-        --sk-9: #8a3800; /* dv-13 orange-70  */
-      }
-      [data-theme='dark'] {
-        --sk-1: #8a3ffc; /* dv-1  purple-60  */
-        --sk-2: #33b1ff; /* dv-2  cyan-40    */
-        --sk-3: #007d79; /* dv-3  teal-60    */
-        --sk-4: #ff7eb6; /* dv-4  magenta-40 */
-        --sk-5: #d4bbff; /* dv-14 purple-30  */
-        --sk-6: #d12771; /* dv-9  magenta-60 */
-        --sk-7: #d2a106; /* dv-10 yellow-40  */
-        --sk-8: #08bdba; /* dv-11 teal-40    */
-        --sk-9: #ba4e00; /* dv-13 orange-60  */
-      }
-
-      /* The twelve-week chart earns more width than the nine-bar one: the
+      /* The twelve-week chart earns more width than the ranked one: the
          first is the shape of the quarter, the second is a ranking. */
       @media (min-width: 66rem) {
         .cap-charts {
@@ -351,8 +325,9 @@
             <div>
               <h2 class="cds--type-heading-03">Supply holds at twelve until week 31, then dips three times</h2>
               <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
-                Every dip is one person out, not a change of plan. Nothing here fixes the
-                ninth skill: its band has no thickness in any week of the quarter.
+                Every dip is one person out, not a change of plan: Delivery loses its test
+                engineer across weeks 31 and 32, Platform its architect in week 34 and its
+                data engineer in week 38. What each one costs you is the chart beside it.
               </p>
             </div>
             <div class="cds--tag cds--tag--outline" style="flex: 0 0 auto"><span class="cds--tag__label">Recomputes on save</span></div>
@@ -980,8 +955,22 @@
        * Real @carbon/charts. Two charts, and neither of them duplicates the
        * editable grid above — they are what the grid ADDS UP TO.
        *
-       *   ch-weeks   stacked area, supply by skill across the twelve weeks.
-       *              Every value here is footed by the two roster tables:
+       *   ch-weeks   stacked BARS, supply by area across the twelve weeks.
+       *              Two series, because an earlier cut by skill spent nine
+       *              categorical hues to draw eight flat bands and one dip,
+       *              and the bar beside it already says which skill.
+       *
+       *              Bars and not a stacked area, which is what this was:
+       *              Carbon paints an area at opacity 0.4 AND stacks the
+       *              paths cumulatively, so the lower band is painted twice
+       *              and the two composite to within ~50 of 255 of each
+       *              other no matter what you put in the scale. Measured
+       *              #959595 against #cbcbcb from an intended #161616 and
+       *              #8d8d8d. Two neutrals cannot separate under that; bars
+       *              paint at full opacity and separate completely. A week
+       *              is a discrete bucket anyway, not a continuum.
+       *
+       *              Every value is a footer cell of a roster table below:
        *              W27 12.0, W31 11.0, W32 11.6, W34 11.5, W38 11.5. The
        *              monthly averages those produce are 12 / 11.53 / 11.88,
        *              which is exactly what the roll-up table foots to, so the
@@ -996,19 +985,15 @@
 
       const WEEKS = ['W27','W28','W29','W30','W31','W32','W33','W34','W35','W36','W37','W38'];
 
-      // Twelve weekly values per skill, summed from the people in each band.
-      // Greta Basile W36 is 1, not the rejected 1.4 — the chart shows the last
-      // SAVED value, the same thing the notification at the top says it does.
+      // These twelve pairs ARE the two "Area FTE" footer rows of the two
+      // roster tables below, in order. Nothing is restated and nothing can
+      // drift: if a week cell changes, the footer and this line change with
+      // it. Greta Basile W36 counts as 1, not the rejected 1.4 — the chart
+      // shows the last SAVED value, which is what the notification says the
+      // averages do.
       const SERIES = [
-        ['Solution Architect', [1, 1, 1, 1, 1, 1, 1, 0.5, 1, 1, 1, 1]],
-        ['Senior Engineer',    [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]],
-        ['Engineer',           [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]],
-        ['Junior Engineer',    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
-        ['Data Engineer',      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.5]],
-        ['Platform Engineer',  [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]],
-        ['Test Engineer',      [1, 1, 1, 1, 0, 0.6, 1, 1, 1, 1, 1, 1]],
-        ['Squad Coordinator',  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
-        ['Demand Analyst',     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+        ['Platform', [6, 6, 6, 6, 6, 6, 6, 5.5, 6, 6, 6, 5.5]],
+        ['Delivery', [6, 6, 6, 6, 5, 5.6, 6, 6, 6, 6, 6, 6]],
       ];
       const byWeek = SERIES.flatMap(([group, vals]) =>
         vals.map((value, i) => ({ group, key: WEEKS[i], value })),
@@ -1038,25 +1023,26 @@
         document.getElementById('ch-weeks').innerHTML = '';
         document.getElementById('ch-supply').innerHTML = '';
 
-        const skillScale = {};
-        SERIES.forEach(([group], i) => {
-          skillScale[group] = ink(`--sk-${i + 1}`);
-        });
-
-        weekChart = new C.StackedAreaChart(document.getElementById('ch-weeks'), {
+        weekChart = new C.StackedBarChart(document.getElementById('ch-weeks'), {
           data: byWeek,
           options: {
-            title: 'Staffed supply by skill, week by week',
+            title: 'Staffed supply by area, week by week',
             theme: themeOf(),
             height: '340px',
             axes: {
               left: { mapsTo: 'value', title: 'FTE', stacked: true },
               bottom: { mapsTo: 'key', scaleType: 'labels' },
             },
-            color: { scale: skillScale },
-            points: { enabled: false },
-            // nine skill names in a horizontal legend; the default clipped
-            // them to "Solution Archi…" and "Squad Coordina…"
+            // Two neutrals, no hue: 5.5:1 against each other in White and
+            // 4.6:1 in Gray 100, and each clears 3:1 against its own chart
+            // ground as a non-text graphic has to.
+            color: {
+              scale: {
+                Platform: ink('--cds-text-primary'),
+                Delivery: ink('--cds-border-strong'),
+              },
+            },
+            bars: { maxWidth: 34 },
             legend: { truncation: { type: 'none' } },
             toolbar: { enabled: false },
           },

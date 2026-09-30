@@ -1,0 +1,190 @@
+/*
+ * contrast.mjs — read the colours the browser painted. Do not model them.
+ *
+ * THIS SCRIPT WAS WRONG THREE TIMES, THE SAME WAY, AND THAT IS THE POINT.
+ *
+ * Round 1 measured every hue against the SURFACE and reported zero failures. But a
+ * gap cell paints hue on TINT, a pair nothing had measured.
+ * Round 2 measured hue-on-tint — by re-implementing the color-mix() in JavaScript.
+ * Round 3 (the system board, which reads the DOM) found that hand-written model was
+ * mixing over the wrong ground: app.css mixes over var(--cds-layer) = #f4f4f4, this
+ * script mixed over #ffffff. Deficit-on-tint really measures 4.15, not the 4.56 it
+ * was reporting. Three rounds, three claims of zero failures, three times wrong.
+ *
+ * The common cause was never arithmetic. It was writing a MODEL of a derived value
+ * instead of taking a READING of the rendered one. A token file can be read wrong,
+ * a color-mix can be mixed over the wrong ground, an rgba can be measured as if it
+ * were opaque. A painted pixel cannot lie about what it is.
+ *
+ * So this walks the real screens, finds every element that actually renders text,
+ * resolves its effective background by climbing until something is opaque, and
+ * measures that — compositing alpha rather than ignoring it.
+ *
+ *   node design/contrast.mjs [screen ...]
+ */
+import { chromium } from 'playwright';
+
+const BASE = process.env.MOCKUP_BASE ?? 'http://127.0.0.1:4321';
+const ALL = [
+  
+  '08-system',
+];
+const targets = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
+
+const probe = () => {
+  const px = (v) => parseFloat(v) || 0;
+  const parse = (c) => {
+    const m = c.match(/-?[\d.]+/g);
+    if (!m) return null;
+    let [r, g, b, a] = m.map(Number);
+    // Chromium serialises a resolved color-mix() as `color(srgb 0.93 0.90 0.91)`
+    // — 0..1 floats, not 0..255. Reading those as bytes made every tinted cell
+    // measure against near-black and report ~2.7 where the true ratio is ~6.4.
+    // Fifth false report from this script, and the fourth with the same cause:
+    // a value that LOOKS like the thing it is not.
+    if (/^color\(/.test(c)) [r, g, b] = [r * 255, g * 255, b * 255];
+    return { r, g, b, a: m.length === 4 ? a : 1 };
+  };
+  const over = (fg, bg) => ({
+    r: fg.r * fg.a + bg.r * (1 - fg.a),
+    g: fg.g * fg.a + bg.g * (1 - fg.a),
+    b: fg.b * fg.a + bg.b * (1 - fg.a),
+    a: 1,
+  });
+  const lum = ({ r, g, b }) =>
+    [r, g, b]
+      .map((v) => v / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+    return (x + 0.05) / (y + 0.05);
+  };
+
+  // Climb until something is actually opaque. A transparent background is not
+  // white; it is whatever is behind it, composited.
+  // Carbon paints several selected/active states with a ::before that covers the
+  // element — the content switcher's selected fill is one. getComputedStyle(el)
+  // .backgroundColor cannot see it, so an unaided climb reports white-on-white and
+  // invents a failure. Check the pseudo-elements at each level too.
+  const bgAt = (n) => {
+    for (const pseudo of [null, '::before', '::after']) {
+      const cs = getComputedStyle(n, pseudo);
+      if (pseudo) {
+        // A pseudo only counts as a ground if it actually covers the element.
+        // Carbon's content switcher uses ::before both as the selected FILL and,
+        // on the unselected buttons, as a 1px divider that is scaled away — and
+        // reading the divider as a ground reported white text on near-black.
+        if (cs.content === 'none') continue;
+        if (parseFloat(cs.opacity) === 0) continue;
+        if (/scale\(\s*0*\.?0*\s*[,)]/.test(cs.transform || '')) continue;
+        if (parseFloat(cs.width) < 4 || parseFloat(cs.height) < 4) continue;
+      }
+      const c = parse(cs.backgroundColor);
+      if (c && c.a > 0) return c;
+    }
+    return null;
+  };
+  const groundOf = (el) => {
+    let acc = null;
+    for (let n = el; n; n = n.parentElement) {
+      const c = bgAt(n);
+      if (!c) continue;
+      acc = acc ? over(acc, c) : c;
+      if (acc.a >= 0.999) return acc;
+    }
+    return acc ?? { r: 255, g: 255, b: 255, a: 1 };
+  };
+
+  const out = [];
+  const seen = new Set();
+  for (const el of document.querySelectorAll('body *')) {
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!own) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || px(cs.opacity) === 0) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+
+    // SCREEN-READER TEXT IS NOT ON SCREEN. Carbon hides it with the clip-rect
+    // technique — clip: rect(0,0,0,0) on a 10x1 box — which is neither display:
+    // none nor visibility:hidden nor opacity:0, so it walked straight past all
+    // three checks above and reported a failing pair for words no sighted user
+    // can ever see. Every .cds--checkbox-label-text on 06-data is this shape.
+    if (el.closest('.cds--visually-hidden, .cds--assistive-text')) continue;
+
+    // WCAG 1.4.3 exempts "inactive user interface components". A disabled
+    // button is REQUIRED to read as unavailable, and Carbon's disabled pair
+    // (#8d8d8d on #c6c6c6) is the token pair that says so. Holding it to 4.5
+    // would mean a disabled control could not look disabled. The state is on
+    // the attribute, so read the attribute rather than guess from the colour.
+    if (el.closest('[disabled], [aria-disabled="true"], fieldset[disabled]')) continue;
+
+    const fg0 = parse(cs.color);
+    if (!fg0) continue;
+    const bg = groundOf(el);
+    const fg = fg0.a < 1 ? over(fg0, bg) : fg0;
+
+    const size = px(cs.fontSize);
+    const weight = Number(cs.fontWeight) || 400;
+    const large = size >= 24 || (size >= 18.66 && weight >= 700);
+    const need = large ? 3 : 4.5;
+    const got = ratio(fg, bg);
+    if (got >= need) continue;
+
+    const key = `${cs.color}|${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)}|${need}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      got: Math.round(got * 100) / 100,
+      need,
+      size: Math.round(size),
+      weight,
+      fg: cs.color,
+      bg: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})`,
+      cls: (el.className?.baseVal ?? el.className ?? '').toString().slice(0, 44),
+      text: el.textContent.trim().slice(0, 30),
+    });
+  }
+  return out.sort((a, b) => a.got - b.got);
+};
+
+const browser = await chromium.launch();
+let total = 0;
+
+for (const screen of targets) {
+  const res = await fetch(`${BASE}/${screen}`).catch(() => null);
+  if (!res || !res.ok) { console.log(`skip ${screen}`); continue; }
+  for (const theme of ['light', 'dark']) {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    await page.goto(`${BASE}/${screen}`, { waitUntil: 'networkidle' });
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => document.fonts.ready);
+    // A FOURTH WAY TO READ THE WRONG COLOUR, and the same lesson again: this
+    // does take a reading, but it took it too early. .cds--link transitions
+    // colour over 70ms, so reading in the same tick as the theme flip returns
+    // the INTERPOLATED value — every link on a dark page measured as the White
+    // theme's #0f62fe and reported 3.03 against #262626. It settles to #78a9ff,
+    // which is 7.09. shoot.mjs already waits 300ms for exactly this reason and
+    // says so in a comment; the checker did not.
+    await page.waitForTimeout(300);
+    const fails = await page.evaluate(probe);
+    await page.close();
+    total += fails.length;
+    if (fails.length) {
+      console.log(`\n${screen} · ${theme} — ${fails.length} failing pair(s)`);
+      for (const f of fails.slice(0, 99)) {
+        console.log(
+          `  ${f.got.toFixed(2)} / ${f.need}  ${f.size}px w${f.weight}  ` +
+          `${f.fg} on ${f.bg}  "${f.text}"`,
+        );
+      }
+      if (fails.length > 10) console.log(`  … and ${fails.length - 10} more`);
+    } else {
+      console.log(`ok   ${screen} · ${theme}`);
+    }
+  }
+}
+await browser.close();
+console.log(`\n${total} failing pair(s).`);
+process.exit(total ? 1 : 0);

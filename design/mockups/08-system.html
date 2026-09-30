@@ -964,6 +964,30 @@
             </div>
           </div>
           <p class="sub cds--type-body-01" id="chromenote" style="margin-top:1rem">&nbsp;</p>
+
+          <h3 class="subhead">One source of truth, not two</h3>
+          <p class="sub cds--type-body-01">
+            <code class="cds--type-code-01">design/contrast.mjs</code> and this board disagree,
+            and they disagree in both directions. It over-reports, because it cannot tell a
+            decorative <code class="cds--type-code-01">::before</code> from a fill and reads a
+            checkbox's 16px square as the ground behind the label beside it. It under-reports,
+            because it does not composite element <code class="cds--type-code-01">opacity</code> —
+            which is why it passes the field above and this board fails four of it. Neither is
+            a reason to keep both opinions.
+          </p>
+          <p class="sub cds--type-body-01">
+            So the board publishes what it measured. After the page settles,
+            <code class="cds--type-code-01">window.__board</code> holds
+            <code class="cds--type-code-01">{ theme, width, pairs, fails, failed, chrome[],
+            textVsFill[], charts[] }</code>, with each chrome row carrying its selector, its
+            painted ink and ground, the size and weight it resolved to, the accumulated
+            opacity, the threshold applied and why. A checker that does
+            <code class="cds--type-code-01">await page.evaluate(() =&gt; window.__board)</code>
+            inherits this page's grounds, this page's opacity handling and this page's
+            thresholds, and stops having a second opinion to reconcile. The measuring belongs
+            in the browser next to the pixels; the script's job is to open the page, read the
+            object and fail the build.
+          </p>
         </section>
 
         <!-- ════════════ 02 · TEXT VS FILL ════════════ -->

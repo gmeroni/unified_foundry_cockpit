@@ -165,8 +165,20 @@ half of why it read flat.
 - `options.theme` is `white` or `g100` and is baked in at construction, so a theme
   flip must REBUILD the chart. Copy the MutationObserver from 01-overview.
 - `options.toolbar.enabled = false` unless the toolbar is wanted.
-- **Sort bars by value.** A sorted bar answers "which is worst" instantly; the same
-  numbers in a table do not.
+- **Sort bars by value** — EXCEPT a time series. Reordering a horizon destroys
+  whatever the horizon was telling you.
+- **A labels axis plots bottom-up.** An ascending array puts the largest bar at the
+  TOP, so write the array in the reverse of the reading order you want.
+- **`legend.truncation` is separate from `axes.*.truncation` and is ON by default.**
+  It shipped a legend reading "Priced, not co…" — cutting the one word carrying the
+  meaning. Set `legend: { truncation: { type: 'none' } }` on every chart.
+- **A StackedAreaChart cannot separate two low-contrast series.** Carbon paints
+  areas at opacity 0.4 AND stacks them cumulatively, so the lower region is painted
+  twice and the separation is capped at roughly `0.24 × |colour − ground|` whatever
+  you put in the scale. Two neutrals composite to ~54/255 apart and read as one
+  band. For a neutral or otherwise low-contrast pair use a StackedBarChart, which
+  paints at full opacity — and for discrete buckets like weeks it is the truer form
+  anyway.
 - `axes.left.truncation = { type: "none" }` or long labels clip silently.
 - Keep the table, demoted into `<details>`. The chart answers "where"; the table
   answers "by exactly how much", and that still has to be reachable.
