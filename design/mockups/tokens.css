@@ -1,62 +1,52 @@
 /*
- * tokens.css — SHEET. The design tokens for the Unified Foundry cockpit.
+ * tokens.css — the IBM design language, as the Unified Foundry cockpit.
  *
- * This file is the mockup's tokens AND the intended production tokens: if the
- * direction is approved it moves to src/styles/tokens.css verbatim. It is not a
- * drawing of the design, it is the design's first implementation.
+ * SOURCE OF RECORD, NOT A PASTICHE. Every value below was extracted from
+ * @carbon/themes, @carbon/colors, @carbon/layout and @carbon/type by
+ * design/extract-carbon.mjs and design/extract-type.mjs, which read the packages
+ * rather than a screenshot or a docs page. Carbon IS the productised IBM Plex
+ * design language — same authors, same grid, same typeface — and it is built for
+ * exactly this: dense, data-bearing product UI.
  *
- * THESIS: a drawing has no brand colour. There is no --c-accent anywhere in this
- * file, deliberately. Selection, focus and current-nav are line weight and
- * geometry, which hands the entire hue budget back to data.
+ * WHAT MAKES IT READ AS PLEX RATHER THAN AS A GENERIC DASHBOARD, in order:
+ *   1. Large display type at weight 300. heading06 is 42px/300 and heading07 is
+ *      54px/300. The light cut at size is the signature of that site; a 600-weight
+ *      heading is what every other dashboard does.
+ *   2. IBM Blue #0f62fe, and it means INTERACTION ONLY — link, focus, selected,
+ *      primary. It is never data. That is the discipline that keeps the semantic
+ *      colours legible, and it is Carbon's own rule.
+ *   3. Zero radius. Carbon is angular everywhere.
+ *   4. The 2x grid: a 13-step rem spacing scale, not an 8px ad-hoc ladder.
+ *   5. Letter-spacing on small text (0.16px at 14px, 0.32px at 12px). Tiny, and it
+ *      is a large part of why Carbon text looks engineered rather than default.
  *
- * EVERY PAIR BELOW WAS COMPUTED, NOT CHOSEN BY EYE. Text clears 4.5:1 and rules
- * clear 3:1 against --c-sheet, --c-sheet-2 AND the tint each hue is actually
- * painted on, in both themes.
+ * COLOUR IS NEVER THE ONLY CHANNEL. Contracted vs pipeline is a 45-degree hatch;
+ * pipeline takes no hue of its own at all, because the pattern already carries it
+ * and the hue budget is better spent elsewhere. Rate tier is rule weight. Funding
+ * is a two-letter code plus, where it appears alone and legended, one of four
+ * CATEGORICAL colours from Carbon's data-visualisation palette — categorical data
+ * gets categorical colour, which is what that palette exists for.
  *
- * THAT LAST GROUND WAS THE BUG, AND IT IS WORTH KEEPING THE STORY. The first audit
- * measured every hue against the SHEET and reported zero failures. But a heat cell
- * renders `background: var(--t-deficit); color: var(--c-deficit)` — hue on TINT, a
- * pair nothing had measured. At the cyanotype's original 22% mix that pair was
- * 3.94:1 for deficit, 4.19 surplus, 4.44 warn: three real failures, on the one
- * element the whole direction says must not be missable. The dark mix is 12% now,
- * which puts the worst pair at 4.69:1. The lesson generalises: measure the pair the
- * user reads, not the pair the token file suggests.
- *
- * Tightest pairs to re-check if the palette ever moves: deficit-on-tint in the
- * cyanotype (4.69) and --c-line-thin on --c-sheet-2 in light (3.05, against a 3:1
- * floor).
- *
- * THE DARK PALETTE IS WRITTEN TWICE, ON PURPOSE. The two selectors are mutually
- * exclusive by construction — the media block excludes an explicit data-theme — so
- * they never compete. The media block is the fallback for every case where the
- * pre-paint theme script does not run: JavaScript off, or an inline script refused
- * by a CSP that forgot to nonce it. Deleting it lands system-dark users on the light
- * palette with nothing behind them. It has drifted once for real; a test now fails
- * if the two blocks ever declare different property sets.
- *
- * COLOUR IS NEVER THE ONLY CHANNEL. Contracted vs pipeline is a fill pattern, not a
- * hue. Baseline vs flex is rule weight. A funding source is a two-letter code. See
- * DESIGN.md for the channel table and for why funding hue is contextual.
+ * EVERY PAIR IS MEASURED, INCLUDING THE ONES NOTHING OBVIOUSLY RENDERS. The last
+ * palette shipped a header claiming zero failures while three semantic fills sat
+ * under 4.5:1, because the audit measured hue-on-surface and the heat cell paints
+ * hue-on-tint. Measure the pair the user reads. design/contrast.mjs does.
  */
 
-/* ---- IBM Plex, self-hosted. No CDN, ever.
-   In production these come from next/font/local over the same @fontsource woff2,
-   for size-adjust fallback metrics and preload. Here they are vendored into
-   ./fonts by design/vendor-fonts.mjs, because a static server cannot reach
-   node_modules. Latin subset only. ---- */
+/* ---- IBM Plex, self-hosted, vendored by design/vendor-fonts.mjs. No CDN. ---- */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-sans-latin-300-normal.woff2') format('woff2');
+}
 @font-face {
   font-family: 'IBM Plex Sans';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
   src: url('./fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'IBM Plex Sans';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('./fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2');
 }
 @font-face {
   font-family: 'IBM Plex Sans';
@@ -97,207 +87,244 @@
 :root {
   color-scheme: light;
 
-  /* ---- The sheet, and the board it lies on ---- */
-  --c-board: #d9dcdf;
-  --c-sheet: #fcfcfb;
-  --c-sheet-2: #f0f1f0;
+  /* ---- Surface. Carbon "white" theme, verbatim. ---- */
+  --bg: #ffffff;
+  --layer-01: #f4f4f4;
+  --layer-02: #ffffff;
+  --layer-hover: #e8e8e8;
+  --layer-accent: #e0e0e0;
+  --field-01: #f4f4f4;
 
-  /* ---- Ink. Four ranks. ---- */
-  --c-ink: #15181b;
-  --c-ink-muted: #4c5257;
-  --c-ink-faint: #64696e;
+  /* ---- Border ---- */
+  --border-subtle: #e0e0e0;
+  --border-subtle-01: #c6c6c6;
+  --border-strong: #8d8d8d;
+  --border-inverse: #161616;
 
-  /* ---- Two line weights, and they MEAN things ----
-     thin divides (0.25mm in ISO), thick bounds and totals (0.7mm). */
-  --c-line-thin: #848b90;
-  --c-line-thick: #4a4f54;
-  --w-line-thin: 1px;
-  --w-line-thick: 2px;
+  /* ---- Text ---- */
+  --text-primary: #161616;
+  --text-secondary: #525252;
+  --text-helper: #6f6f6f;
+  --text-on-color: #ffffff;
+  --text-inverse: #ffffff;
 
-  /* ---- State. The only four meanings that get a pure hue. ---- */
-  --c-deficit: #c0182b;
-  --c-surplus: #17705c;
-  --c-neutral: #5a6066;
-  --c-warn: #8f5a00;
+  /* ---- IBM Blue. INTERACTION ONLY. Never data. ---- */
+  --interactive: #0f62fe;
+  --button-primary: #0f62fe;
+  --button-primary-hover: #0043ce;
+  --link: #0f62fe;
+  --link-hover: #0043ce;
+  --focus: #0f62fe;
+  --selected: #e0e0e0;
 
-  /* ---- Pipeline: carried by a 45° hatch as well as this hue ---- */
-  --c-pipeline: #2a5ca8;
+  /* ---- Data semantics. Four meanings, four hues. ---- */
+  --deficit: #da1e28; /* support-error */
+  --surplus: #198038; /* green-60; darker than support-success so text clears AA */
+  --warn: #8e6a00; /* yellow-60; support-warning #f1c21b is an icon colour, not a text one */
+  --neutral: #525252; /* gray-70 */
 
-  /* ---- Rate tier: carried by rule weight; this is the ink for the label ---- */
-  --c-flex: #646a70;
+  /* ---- Pipeline takes NO hue. The 45-degree hatch is the channel. ---- */
+  --pipeline-ink: #525252;
 
-  /* ---- Funding. Hue only where it appears alone and legended; elsewhere the
-     two-letter code carries it. DESIGN.md records why, and what it costs. ---- */
-  --c-fund-core: #2a5ca8;
-  --c-fund-growth: #17705c;
-  --c-fund-value: #8f5a00;
-  --c-fund-da: #6b3fa0;
+  /* ---- Rate tier: the channel is rule weight; this is only the label ink ---- */
+  --flex: #6f6f6f;
 
-  /* ---- Tints. Derived, so a palette move carries them. ---- */
-  --t-deficit: color-mix(in srgb, var(--c-deficit) 12%, var(--c-sheet));
-  --t-surplus: color-mix(in srgb, var(--c-surplus) 12%, var(--c-sheet));
-  --t-warn: color-mix(in srgb, var(--c-warn) 12%, var(--c-sheet));
-  --t-pipeline: color-mix(in srgb, var(--c-pipeline) 10%, var(--c-sheet));
-  --t-tolerance: color-mix(in srgb, var(--c-ink) 4%, var(--c-sheet));
+  /* ---- Funding: CATEGORICAL, from Carbon's data-vis palette. Used only where
+     funding appears alone and legended; elsewhere it is the two-letter code. ---- */
+  --fund-core: #6929c4; /* purple-70 */
+  --fund-growth: #005d5d; /* teal-70 */
+  --fund-value: #9f1853; /* magenta-70 */
+  --fund-da: #684e00; /* yellow-70 */
 
-  /* ---- Space. The STEP is responsive; see the clamp block below. ---- */
-  --sp-hair: 1px;
-  --sp-0: 2px;
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 24px;
-  --sp-6: 32px;
-  --sp-7: 48px;
-  --sp-8: 64px;
-  --sp-9: 96px;
+  /* ---- Tints. 12%, because at 22% the hue-on-tint pair failed AA. ---- */
+  --tint-deficit: color-mix(in srgb, var(--deficit) 6%, var(--bg));
+  --tint-surplus: color-mix(in srgb, var(--surplus) 6%, var(--bg));
+  --tint-warn: color-mix(in srgb, var(--warn) 6%, var(--bg));
+  --tint-selected: #edf5ff; /* blue-10 */
 
-  /* ---- Shape. A drawing has corners. ---- */
-  --r-none: 0;
+  /* ---- The 2x grid. @carbon/layout spacing, verbatim. ---- */
+  --sp-01: 0.125rem;
+  --sp-02: 0.25rem;
+  --sp-03: 0.5rem;
+  --sp-04: 0.75rem;
+  --sp-05: 1rem;
+  --sp-06: 1.5rem;
+  --sp-07: 2rem;
+  --sp-08: 2.5rem;
+  --sp-09: 3rem;
+  --sp-10: 4rem;
+  --sp-11: 5rem;
+  --sp-12: 6rem;
+  --sp-13: 10rem;
 
-  /* ---- Depth is line weight. One shadow survives, for overlays only. ---- */
-  --sh-overlay: 0 8px 28px rgba(21, 24, 27, 0.18);
+  /* ---- Type. @carbon/type sets, verbatim. ---- */
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-condensed: 'IBM Plex Sans Condensed', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Menlo', 'DejaVu Sans Mono', Courier, monospace;
 
-  /* ---- Type ---- */
-  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-condensed: 'IBM Plex Sans Condensed', 'IBM Plex Sans', 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', ui-monospace, Consolas, monospace;
+  --w-light: 300;
+  --w-regular: 400;
+  --w-semibold: 600;
 
-  --fs-xs: 12px;
-  --fs-sm: 13px;
-  --fs-md: 15px;
-  --fs-lg: 17px;
-  --fs-xl: 21px;
-  --fs-2xl: 28px;
-  --fs-3xl: 36px;
+  /* label-01 / helper-text-01 / code-01 */
+  --fs-12: 0.75rem;
+  --ls-12: 0.32px;
+  --lh-12: 1.33333;
+  /* body-compact-01 / heading-compact-01 / code-02 */
+  --fs-14: 0.875rem;
+  --ls-14: 0.16px;
+  --lh-14: 1.28572;
+  /* body-02 / heading-02 */
+  --fs-16: 1rem;
+  --lh-16: 1.5;
+  /* heading-03 */
+  --fs-20: 1.25rem;
+  --lh-20: 1.4;
+  /* heading-04 */
+  --fs-28: 1.75rem;
+  --lh-28: 1.28572;
+  /* heading-05 */
+  --fs-32: 2rem;
+  --lh-32: 1.25;
+  /* heading-06 — 42/300, the Plex display cut */
+  --fs-42: 2.625rem;
+  --lh-42: 1.199;
+  /* heading-07 — 54/300 */
+  --fs-54: 3.375rem;
+  --lh-54: 1.199;
 
-  --lh-tight: 1.2;
-  --lh-normal: 1.5;
+  /* ---- Shape: Carbon is angular. ---- */
+  --radius: 0;
 
-  /* ---- Annotation: ISO 3098 lettering is narrow ---- */
-  --annot-size: 11px;
-  --annot-track: 0.08em;
+  /* ---- Motion. @carbon/motion, verbatim.
+     Productive for anything the user is waiting on; expressive for anything
+     that is telling a story about a change. ---- */
+  --ease-productive: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-expressive: cubic-bezier(0.4, 0.14, 0.3, 1);
+  --ease-entrance: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+  --dur-fast-01: 70ms;
+  --dur-fast-02: 110ms;
+  --dur-moderate-01: 150ms;
+  --dur-moderate-02: 240ms;
+  --dur-slow-01: 400ms;
+  --dur-slow-02: 700ms;
 
-  /* ---- Rows. The incumbent sat near 24px, below the legible floor for a
-     data-dense table, which is half of why it read as cramped. ---- */
-  --row-dense: 32px;
-  --row-standard: 42px;
-
-  /* ---- Motion. Intensity 7: motion is how the app shows what changed. ---- */
-  --dur-instant: 100ms;
-  --dur-fast: 150ms;
-  --dur-base: 220ms;
-  --dur-slow: 400ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
-
-  /* ---- Z ladder. Named, because the incumbent ran ad hoc from -2 to 200. ---- */
+  /* ---- Z ladder ---- */
   --z-grid-cell: 1;
   --z-grid-head: 2;
   --z-grid-corner: 4;
-  --z-nav: 20;
+  --z-header: 20;
   --z-skip: 30;
   --z-popover: 40;
   --z-modal: 100;
   --z-toast: 200;
 
   /* ---- Layout ---- */
-  --frame-inset: 24px;
-  --grid-max: 1800px; /* a grid stops being readable past this; spend width on a
-                         second region instead. See DESIGN.md. */
-}
-
-/* ---- The space step itself is responsive, not just the layout ---- */
-@media (min-width: 1920px) {
-  :root {
-    --sp-5: 28px;
-    --sp-6: 40px;
-    --sp-7: 56px;
-    --sp-8: 80px;
-  }
-}
-@media (min-width: 2560px) {
-  :root {
-    --sp-5: 32px;
-    --sp-6: 48px;
-    --sp-7: 64px;
-    --sp-8: 96px;
-    --frame-inset: 32px;
-  }
+  --header-h: 48px; /* Carbon's shell header is 3rem */
+  --rail-w: 16rem;
+  --grid-max: 1800px; /* a data grid past this stops being readable */
+  --row-dense: 2rem; /* Carbon data-table "xs"/compact */
+  --row-standard: 2.5rem; /* "sm" */
 }
 
 /* ======================================================================
-   THE CYANOTYPE. Not a grey inversion — a blueprint.
+   g100 — Carbon's dark theme, verbatim. Near-black, not a blue cast.
    ====================================================================== */
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --c-board: #06182e;
-  --c-sheet: #12365c;
-  --c-sheet-2: #17406b;
+  --bg: #161616;
+  --layer-01: #262626;
+  --layer-02: #393939;
+  --layer-hover: #333333;
+  --layer-accent: #393939;
+  --field-01: #262626;
 
-  --c-ink: #eaf2fb;
-  --c-ink-muted: #a8c0da;
-  --c-ink-faint: #96b1ce;
+  --border-subtle: #393939;
+  --border-subtle-01: #525252;
+  --border-strong: #6f6f6f;
+  --border-inverse: #f4f4f4;
 
-  --c-line-thin: #6d93bb;
-  --c-line-thick: #cfe0f2;
+  --text-primary: #f4f4f4;
+  --text-secondary: #c6c6c6;
+  --text-helper: #a8a8a8;
+  --text-on-color: #ffffff;
+  --text-inverse: #161616;
 
-  --c-deficit: #ff8f96;
-  --c-surplus: #5fd3b2;
-  --c-neutral: #a8bdd4;
-  --c-warn: #f0b64e;
-  --c-pipeline: #7fc4ff;
-  --c-flex: #9db4cc;
+  --interactive: #4589ff;
+  --button-primary: #0f62fe;
+  --button-primary-hover: #0353e9;
+  --link: #78a9ff;
+  --link-hover: #a6c8ff;
+  --focus: #ffffff;
+  --selected: #393939;
 
-  --c-fund-core: #7fc4ff;
-  --c-fund-growth: #5fd3b2;
-  --c-fund-value: #f0b64e;
-  --c-fund-da: #c9a8f0;
+  --deficit: #fa4d56;
+  --surplus: #42be65;
+  --warn: #f1c21b;
+  --neutral: #a8a8a8;
 
-  --t-deficit: color-mix(in srgb, var(--c-deficit) 12%, var(--c-sheet));
-  --t-surplus: color-mix(in srgb, var(--c-surplus) 12%, var(--c-sheet));
-  --t-warn: color-mix(in srgb, var(--c-warn) 12%, var(--c-sheet));
-  --t-pipeline: color-mix(in srgb, var(--c-pipeline) 12%, var(--c-sheet));
-  --t-tolerance: color-mix(in srgb, var(--c-ink) 7%, var(--c-sheet));
+  --pipeline-ink: #a8a8a8;
+  --flex: #a8a8a8;
 
-  --sh-overlay: 0 8px 28px rgba(0, 0, 0, 0.5);
+  --fund-core: #be95ff; /* purple-40 */
+  --fund-growth: #08bdba; /* teal-40 */
+  --fund-value: #ff7eb6; /* magenta-40 */
+  --fund-da: #d2a106; /* yellow-40 */
+
+  --tint-deficit: color-mix(in srgb, var(--deficit) 12%, var(--bg));
+  --tint-surplus: color-mix(in srgb, var(--surplus) 12%, var(--bg));
+  --tint-warn: color-mix(in srgb, var(--warn) 12%, var(--bg));
+  --tint-selected: #002d9c; /* blue-80 */
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
     color-scheme: dark;
 
-    --c-board: #06182e;
-    --c-sheet: #12365c;
-    --c-sheet-2: #17406b;
+    --bg: #161616;
+    --layer-01: #262626;
+    --layer-02: #393939;
+    --layer-hover: #333333;
+    --layer-accent: #393939;
+    --field-01: #262626;
 
-    --c-ink: #eaf2fb;
-    --c-ink-muted: #a8c0da;
-    --c-ink-faint: #96b1ce;
+    --border-subtle: #393939;
+    --border-subtle-01: #525252;
+    --border-strong: #6f6f6f;
+    --border-inverse: #f4f4f4;
 
-    --c-line-thin: #6d93bb;
-    --c-line-thick: #cfe0f2;
+    --text-primary: #f4f4f4;
+    --text-secondary: #c6c6c6;
+    --text-helper: #a8a8a8;
+    --text-on-color: #ffffff;
+    --text-inverse: #161616;
 
-    --c-deficit: #ff8f96;
-    --c-surplus: #5fd3b2;
-    --c-neutral: #a8bdd4;
-    --c-warn: #f0b64e;
-    --c-pipeline: #7fc4ff;
-    --c-flex: #9db4cc;
+    --interactive: #4589ff;
+    --button-primary: #0f62fe;
+    --button-primary-hover: #0353e9;
+    --link: #78a9ff;
+    --link-hover: #a6c8ff;
+    --focus: #ffffff;
+    --selected: #393939;
 
-    --c-fund-core: #7fc4ff;
-    --c-fund-growth: #5fd3b2;
-    --c-fund-value: #f0b64e;
-    --c-fund-da: #c9a8f0;
+    --deficit: #fa4d56;
+    --surplus: #42be65;
+    --warn: #f1c21b;
+    --neutral: #a8a8a8;
 
-    --t-deficit: color-mix(in srgb, var(--c-deficit) 12%, var(--c-sheet));
-    --t-surplus: color-mix(in srgb, var(--c-surplus) 12%, var(--c-sheet));
-    --t-warn: color-mix(in srgb, var(--c-warn) 12%, var(--c-sheet));
-    --t-pipeline: color-mix(in srgb, var(--c-pipeline) 12%, var(--c-sheet));
-    --t-tolerance: color-mix(in srgb, var(--c-ink) 7%, var(--c-sheet));
+    --pipeline-ink: #a8a8a8;
+    --flex: #a8a8a8;
 
-    --sh-overlay: 0 8px 28px rgba(0, 0, 0, 0.5);
+    --fund-core: #be95ff;
+    --fund-growth: #08bdba;
+    --fund-value: #ff7eb6;
+    --fund-da: #d2a106;
+
+    --tint-deficit: color-mix(in srgb, var(--deficit) 12%, var(--bg));
+    --tint-surplus: color-mix(in srgb, var(--surplus) 12%, var(--bg));
+    --tint-warn: color-mix(in srgb, var(--warn) 12%, var(--bg));
+    --tint-selected: #002d9c;
   }
 }

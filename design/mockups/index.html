@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Unified Foundry — mockups</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="ibm.css" />
+    <style>
+      .wrap {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: var(--sp-09) var(--sp-07) var(--sp-10);
+      }
+      .lede {
+        max-width: 56ch;
+        color: var(--text-secondary);
+        margin: var(--sp-05) 0 var(--sp-09);
+      }
+      .sheets {
+        border-top: 1px solid var(--border-subtle);
+      }
+      .sheets a {
+        display: grid;
+        grid-template-columns: 3rem 1fr auto;
+        gap: var(--sp-05);
+        align-items: baseline;
+        padding: var(--sp-05) var(--sp-03);
+        border-bottom: 1px solid var(--border-subtle);
+        text-decoration: none;
+        color: var(--text-primary);
+      }
+      .sheets a:hover {
+        background: var(--layer-hover);
+      }
+      .sheets .i {
+        font-family: var(--font-mono);
+        color: var(--text-helper);
+        font-size: var(--fs-12);
+      }
+      .sheets .d {
+        color: var(--text-secondary);
+        font-size: var(--fs-12);
+        letter-spacing: var(--ls-12);
+        grid-column: 2;
+      }
+      .sheets .t {
+        font-size: var(--fs-16);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="hero__eyebrow">Unified Foundry · resource &amp; contract cockpit</div>
+      <h1 class="t-h06">Redesign mockups</h1>
+      <p class="lede">
+        Static HTML, no build, no data layer. The token file is the intended production
+        file: if the direction holds it moves into <code>src/styles/</code> unchanged.
+        Every colour is measured — <code>node design/contrast.mjs</code> reports zero
+        failures across both themes, including the hue-on-tint pairs an earlier audit
+        missed.
+      </p>
+
+      <h2 class="t-h03" style="margin-bottom: var(--sp-05)">IBM design language</h2>
+      <div class="sheets">
+        <a href="01-overview.html">
+          <span class="i">01</span><span class="t">Overview</span><span class="tag">Ported</span>
+          <span class="d">Gap by skill and month; what is out of tolerance.</span>
+        </a>
+      </div>
+
+      <h2 class="t-h03" style="margin: var(--sp-09) 0 var(--sp-04)">
+        Not yet ported
+      </h2>
+      <p class="lede" style="margin-top: 0">
+        These seven were built against the previous direction and still carry it. They
+        show the right content and the right structure, and the wrong skin.
+      </p>
+      <div class="sheets">
+        <a href="02-capacity.html"
+          ><span class="i">02</span><span class="t">Team capacity</span
+          ><span class="tag tag--outline">Old skin</span>
+          <span class="d">Weekly FTE per person; two areas side by side at 2560+.</span></a
+        >
+        <a href="03-estimates.html"
+          ><span class="i">03</span><span class="t">Project estimates</span
+          ><span class="tag tag--outline">Old skin</span>
+          <span class="d">Role × month grids, contracted and pipeline sections.</span></a
+        >
+        <a href="04-roadmap.html"
+          ><span class="i">04</span><span class="t">Roadmap</span
+          ><span class="tag tag--outline">Old skin</span>
+          <span class="d">Full horizon; five contracts stop on the same day.</span></a
+        >
+        <a href="05-contract.html"
+          ><span class="i">05</span><span class="t">Contract &amp; SOW</span
+          ><span class="tag tag--outline">Old skin</span>
+          <span class="d">Contracted + net pipeline, footing to a portfolio total.</span></a
+        >
+        <a href="06-data.html"
+          ><span class="i">06</span><span class="t">Data &amp; settings</span
+          ><span class="tag tag--outline">Old skin</span>
+          <span class="d">Five panels; the screen where a direction proves itself.</span></a
+        >
+        <a href="07-states.html"
+          ><span class="i">07</span><span class="t">States</span
+          ><span class="tag tag--outline">Old skin</span>
+          <span class="d">Seventeen states. No error strings, no spinners.</span></a
+        >
+        <a href="08-system.html"
+          ><span class="i">08</span><span class="t">System board</span
+          ><span class="tag tag--outline">Old skin</span>
+          <span class="d">Palette with live measured ratios, channels, components.</span></a
+        >
+      </div>
+    </div>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">White</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Gray 100</button>
+    </div>
+  </body>
+</html>

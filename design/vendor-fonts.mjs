@@ -13,9 +13,9 @@ await mkdir(OUT, { recursive: true });
 
 // latin subset only; the mockups are English.
 const WANT = [
-  ['@fontsource/ibm-plex-sans', ['400', '500', '600']],
+  ['@fontsource/ibm-plex-sans', ['300', '400', '600']],
   ['@fontsource/ibm-plex-sans-condensed', ['600']],
-  ['@fontsource/ibm-plex-mono', ['400', '500', '600']],
+  ['@fontsource/ibm-plex-mono', ['300', '400', '500', '600']],
 ];
 
 let n = 0;
