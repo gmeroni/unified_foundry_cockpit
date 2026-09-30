@@ -48,8 +48,10 @@
   },
   "devDependencies": {
     "@carbon/colors": "^11.59.0",
+    "@carbon/icons": "^11.89.0",
     "@carbon/layout": "^11.60.0",
     "@carbon/motion": "^11.53.0",
+    "@carbon/styles": "^1.116.0",
     "@carbon/themes": "^11.82.0",
     "@carbon/type": "^11.68.0",
     "@electric-sql/pglite": "0.5.8",
@@ -76,6 +78,7 @@
     "jsdom": "^25.0.1",
     "postcss": "^8.5.28",
     "prettier": "^3.4.2",
+    "sass": "^1.105.1",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.1",
     "vite": "^6.0.5",

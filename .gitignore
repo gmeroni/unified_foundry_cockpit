@@ -75,3 +75,4 @@ playwright-report
 /.claude/skills/
 /skills-lock.json
 design/shots/
+design/mockups/carbon.css

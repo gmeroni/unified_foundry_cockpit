@@ -1,0 +1,73 @@
+// Compile the REAL Carbon stylesheet for the mockups, rather than approximating it.
+//
+// The question "are you actually following Carbon?" had an honest answer of "no —
+// I used the tokens but wrote my own components". This pulls the actual component
+// CSS: the UI shell, tiles, the data table with its toolbar and pagination, tags,
+// notifications, form controls. The mockups then use Carbon's real class names and
+// real anatomy, so anything that looks wrong is my markup rather than my guess at
+// the spec.
+//
+//   npx sass design/carbon-entry.scss design/mockups/carbon.css --no-source-map
+
+@use '@carbon/styles/scss/config' with (
+  $font-path: './fonts',
+  $use-flexbox-grid: false,
+  $prefix: 'cds'
+);
+@use '@carbon/styles/scss/theme';
+@use '@carbon/styles/scss/themes';
+@use '@carbon/styles/scss/reset';
+@use '@carbon/styles/scss/type';
+@use '@carbon/styles/scss/breakpoint';
+@use '@carbon/styles/scss/spacing';
+@use '@carbon/styles/scss/motion';
+@use '@carbon/styles/scss/grid';
+@use '@carbon/styles/scss/layer';
+
+@use '@carbon/styles/scss/components/button';
+@use '@carbon/styles/scss/components/tile';
+@use '@carbon/styles/scss/components/data-table';
+@use '@carbon/styles/scss/components/tag';
+@use '@carbon/styles/scss/components/ui-shell';
+@use '@carbon/styles/scss/components/notification';
+@use '@carbon/styles/scss/components/content-switcher';
+@use '@carbon/styles/scss/components/breadcrumb';
+@use '@carbon/styles/scss/components/pagination';
+@use '@carbon/styles/scss/components/search';
+@use '@carbon/styles/scss/components/select';
+@use '@carbon/styles/scss/components/text-input';
+@use '@carbon/styles/scss/components/number-input';
+@use '@carbon/styles/scss/components/toggle';
+@use '@carbon/styles/scss/components/checkbox';
+@use '@carbon/styles/scss/components/skeleton-styles';
+@use '@carbon/styles/scss/components/tabs';
+@use '@carbon/styles/scss/components/modal';
+@use '@carbon/styles/scss/components/overflow-menu';
+@use '@carbon/styles/scss/components/progress-bar';
+@use '@carbon/styles/scss/components/inline-loading';
+@use '@carbon/styles/scss/components/link';
+@use '@carbon/styles/scss/components/list';
+@use '@carbon/styles/scss/components/popover';
+@use '@carbon/styles/scss/utilities';
+
+// Both themes, switched by data-theme — the same contract the app already has.
+:root {
+  @include theme.theme(themes.$white);
+}
+[data-theme='dark'] {
+  @include theme.theme(themes.$g100);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) {
+    @include theme.theme(themes.$g100);
+  }
+}
+
+// Theme zones. Carbon ships the UI shell themed g100 even on a White page —
+// that black header is the product signature, and it is a zone, not an override.
+.cds--g100 {
+  @include theme.theme(themes.$g100);
+}
+.cds--g10 {
+  @include theme.theme(themes.$g10);
+}

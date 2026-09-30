@@ -1,79 +1,101 @@
-# Mockup brief — read this first
+# Mockup brief — port to real Carbon
 
-You are building one or two static HTML mockups in `design/mockups/`. Read
-`DESIGN.md` at the repo root for the full system, and `design/mockups/01-overview.html`
-as the reference implementation. Match it.
+Read this first, then `design/mockups/01-overview.html` as the reference. Your job is
+to port one or two screens from the previous direction (a bespoke "drawing sheet"
+language) to **real IBM Carbon**.
 
-## Hard rules
+## The single most important rule
 
-1. **Do not edit `design/mockups/tokens.css` or `design/mockups/sheet.css`.** They are
-   shared, and other agents are working in parallel. If you need a new shared
-   component, put it in a `<style>` block in your own file and say so in your report —
-   I will promote it.
-2. **Never invent a hex value.** Every colour comes from a `var(--c-*)` token. The
-   palette was computed for WCAG AA and a literal will break it silently.
-3. **Zero radius. No shadows except `--sh-overlay` on overlays. No `backdrop-filter`,
-   no gradients, no translucency.** Depth is line weight: `--w-line-thin` divides,
-   `--w-line-thick` bounds and totals.
-4. **Every figure is `class="num"`** (IBM Plex Mono, tabular). Every column head,
-   label and annotation is `class="annot"` (Plex Condensed, uppercase, tracked).
-5. **Sentence case** in prose and buttons. Not Title Case. The house voice is plain
-   declarative English; claims, not labels; no hedging.
-6. Structure every page exactly like `01-overview.html`: `.board` > `.nav` +
-   `.sheet` > zones + `.sheet__body` (> `.datum` + `.sheet__work` > `.revs` +
-   content) + `.titleblock`. Copy the nav and title block verbatim, changing only
-   `aria-current`, the drawing name and the sheet number.
-7. Include the `.mockbar` theme toggle from the reference at the end of `<body>`.
+**`design/mockups/carbon.css` is compiled from `@carbon/styles`. Use Carbon's real
+class names and real component anatomy. Do not re-implement a Carbon component by
+hand.** The previous round failed review precisely because it used Carbon's tokens
+with hand-written components, and the result read as a flat white page with a black
+bar. If you find yourself writing CSS for a table, a button, a tag, a notification,
+a modal, a toolbar or a form control — stop, and find the Carbon class instead.
 
-## What the direction means, in practice
+Recompile after any change to the Sass entry (you should not need to):
 
-- **A drawing dimensions only what is out of tolerance.** Anything normal is drawn
-  and left silent — no colour, no annotation. The exception is the point.
-- **Colour is never the only channel.** Pipeline is the `.hatch` class *and* a hue.
-  Rate tier is rule weight. A funding source beside state colour is the two-letter
-  code `CO` `GR` `VA` `DA` in a `.code` chip, not a colour band — funding hue is only
-  used where it appears alone and legended (the Contract funding breakdown).
-- **The title block's `REV` letter is the save indicator**, and a save lands as a new
-  row at the top of the revision table. The toast and the audit log are one object.
-- **Read-only is a real state**: a viewer sees values, not inputs.
+```
+npx sass --load-path=node_modules design/carbon-entry.scss design/mockups/carbon.css --no-source-map
+```
+
+## Components available in carbon.css
+
+`cds--header` (+ `__name`, `__nav`, `__menu-bar`, `__menu-item`, `__global`,
+`__action`), `cds--side-nav` (+ `__items`, `__item`, `__link`, `__link--current`),
+`cds--content`, `cds--css-grid` + `cds--css-grid-column` + `cds--col-span-*` and
+`cds--lg:col-span-*` and `cds--subgrid`, `cds--tile`, `cds--data-table`
+(+ `--sm`, `--xs`, `--zebra`, `--sort`, `cds--data-table-container`,
+`cds--data-table-content`, `cds--table-header-label`), `cds--pagination`,
+`cds--btn` (+ `--primary`, `--secondary`, `--tertiary`, `--ghost`, `--danger`,
+`--sm`, `__icon`), `cds--tag` (+ `--red`, `--green`, `--blue`, `--purple`, `--teal`,
+`--magenta`, `--gray`, `--outline`), `cds--inline-notification` (+ `--error`,
+`--warning`, `--success`, `--info`), `cds--content-switcher`, `cds--breadcrumb`,
+`cds--search`, `cds--select`, `cds--text-input`, `cds--number-input`, `cds--toggle`,
+`cds--checkbox`, `cds--tabs`, `cds--modal`, `cds--overflow-menu`, `cds--link`,
+`cds--list`, `cds--progress-bar`, `cds--inline-loading`, `cds--skeleton`,
+`cds--popover`, plus the type utilities `cds--type-*` and
+`cds--type-fluid-heading-*`.
+
+**Theme zones**: `cds--g100` and `cds--g10` re-theme a subtree. The shell header
+carries `cds--g100` — that black header on a White page is the IBM product
+signature, and it is a zone, not an override. The side nav carries `cds--g10`.
+
+## Rules
+
+1. **Never invent a hex.** Use `var(--cds-*)` for anything Carbon owns and the
+   product tokens in `app.css` (`--deficit`, `--surplus`, `--warn`, `--fund-*`,
+   `--tint-*`) for the rest. Run `node design/contrast.mjs` if you add a pair.
+2. **Colour is never the only channel.** Pipeline is the `.hatch` class and takes
+   **no hue at all** — that is what keeps IBM Blue meaning "interactive" and nothing
+   else. Rate tier is rule weight. A funding source is the two-letter code
+   `CO GR VA DA` in a `cds--tag`; the four categorical hues appear only where
+   funding is alone and legended (the Contract funding breakdown).
+3. **Sentence case** in prose and buttons. Plain declarative English, claims not
+   labels, no hedging. Headlines should assert something true about the data —
+   "September is short three skills", not "Supply and demand overview".
+4. **Structure**: copy the `cds--header`, `cds--side-nav` and `app-content` wrapper
+   from the reference verbatim, changing only `aria-current`, the breadcrumb and the
+   page title.
+5. **Carbon controls are `width: 100%` by default.** In a flex row give the control
+   `flex: 0 0 auto` and an explicit `min-width`, and give the text `flex: 1 1 auto;
+   min-width: 0` — or the text collapses to its longest word and the control spans
+   the row. Use the `.sec-head` class, which already does this. Both bugs happened.
+6. Keep the `.mockbar` theme toggle at the end of `<body>`.
 
 ## Data — use this, invent nothing else
 
-From the committed demo seed, which is scrubbed and safe. **Never use a real client
-name, a real person, or anything from `docs/`.**
+Scrubbed demo seed. **Never a real client name, a real person, or anything from
+`docs/`.**
 
 - **People (12):** Ada Whitfield, Bruno Castellan, Clara Nyberg, Dmitri Halloran,
   Elena Okonkwo, Farid Lindqvist, Greta Basile, Hugo Marchetti, Ines Delacroix,
   Janek Oyelaran, Kira Svensson, Luca Fontaine. Areas: Platform, Delivery.
 - **Skills (9):** Solution Architect, Senior Engineer, Engineer, Junior Engineer,
   Data Engineer, Platform Engineer, Test Engineer, Squad Coordinator, Demand Analyst.
-  Engineer, Junior Engineer and Demand Analyst are premium-flex.
 - **Projects (8):** Atlas Consolidation, Beacon Rollout, Cinder Migration,
   Delta Reporting, Ember Gateway, Fathom Analytics, Girder Refresh,
   Harbour Onboarding.
-- **Work Orders:** SOW-A1, SOW-B2.
-- **Funding sources:** EOS Core, EOS Growth, EOS Value, D&A.
-- **Rate card (invented round hundreds, safe to show):** baseline threshold 400 MD,
-  baseline €800/day, flex simple €500, flex premium €1100, new flex simple €380,
-  new flex premium €900. Currency EUR, formatted `€381,700` / `€381.7k`.
-- **Quarters:** Q3.26 is the selected quarter (Jul/Aug/Sep 2026). The horizon runs
-  Q2.26 → Q2.27. **Author plausible client estimates** — the seed has none, so the
-  contract screens would otherwise read €0. Label nothing as real.
-- FTE is shown to one or two decimals, trailing zeros trimmed. **"Not priced yet" is
-  an em dash, never €0.**
+- **Work Orders:** SOW-A1, SOW-B2. **Funding:** EOS Core, EOS Growth, EOS Value, D&A.
+- **Rate card (invented round hundreds):** baseline 400 MD / €800 day, flex simple
+  €500, flex premium €1100, new flex €380 / €900. EUR, `€381,700` / `€381.7k`.
+- **Quarters:** Q3.26 selected (Jul–Sep 2026); horizon Q2.26 → Q2.27. Author
+  plausible client estimates — the seed has none.
+- FTE to 1–2 dp, trailing zeros trimmed. **"Not priced yet" is an em dash, never €0.**
 
 ## Deliverable
 
-Your HTML file(s), rendering at 1280, 1920 and 3440 without horizontal scroll on the
-page (a wide data grid may scroll inside its own container). Verify with:
+Render at 1280, 1920 and 3440 with no page-level horizontal scroll, in **both**
+themes:
 
 ```
-node design/shoot.mjs <your-screen-name>
+node design/shoot.mjs <screen-name>
 ```
 
-then look at the PNGs it writes to `design/shots/` and fix what you see. **Render and
-look at least twice** — the reference screen had four structural bugs that were
-invisible in the markup and obvious in the image.
+Then **look at the PNGs in `design/shots/` and fix what you see. Render and look at
+least twice** — every round of this project has found bugs that were invisible in
+markup and obvious in the image. Note that `shoot.mjs` captures the viewport, not the
+full page; for a long screen, take your own full-page capture to review it.
 
-Report back: what you built, anything you put in a local `<style>` that should be
-promoted to `sheet.css`, and anything in this brief that turned out to be wrong.
+Report: what you built, any Carbon component that did not behave as documented, and
+anything in this brief that turned out to be wrong.

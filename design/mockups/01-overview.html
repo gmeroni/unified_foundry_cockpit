@@ -4,233 +4,223 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Q3.26 overview — Unified Foundry</title>
-    <link rel="stylesheet" href="tokens.css" />
-    <link rel="stylesheet" href="ibm.css" />
+    <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
+    <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="app.css" />
   </head>
   <body>
-    <div class="shell">
-      <!-- Black header in both themes: the IBM product signature, and it gives
-           the light theme an anchor a white-on-white bar never has. -->
-      <header class="hdr">
-        <div class="hdr__brand">
-          <b>Unified Foundry</b>
-          <span>Resource &amp; contract</span>
-        </div>
-        <div class="hdr__spacer"></div>
-        <span class="hdr__rev">SAVED 09:42 · REV <b>D</b></span>
-        <button class="hdr__act" type="button">Q3.26 ▾</button>
-        <button class="hdr__act" type="button" aria-label="Settings">⚙</button>
-      </header>
-
-      <nav class="rail" aria-label="Sections">
-        <div class="rail__grp">Q3.26</div>
-        <a class="rail__item" href="01-overview.html" aria-current="page">Overview</a>
-        <a class="rail__item" href="02-capacity.html">Team capacity</a>
-        <a class="rail__item" href="03-estimates.html">Project estimates</a>
-
-        <div class="rail__grp">Full horizon</div>
-        <a class="rail__item" href="04-roadmap.html">Roadmap</a>
-        <a class="rail__item" href="05-contract.html">Contract &amp; SOW</a>
-
-        <div class="rail__grp">Setup</div>
-        <a class="rail__item" href="06-data.html">Data &amp; settings</a>
+    <!-- ══ UI Shell: Carbon's header, with global actions ══ -->
+    <header class="cds--header cds--g100" aria-label="Unified Foundry">
+      <a class="cds--header__name" href="index.html">
+        <span class="cds--header__name--prefix">Unified Foundry&nbsp;</span>
+        Resource &amp; contract
+      </a>
+      <nav class="cds--header__nav" aria-label="Scope">
+        <ul class="cds--header__menu-bar">
+          <li><a class="cds--header__menu-item cds--header__menu-item--current" href="#">Q3.26</a></li>
+          <li><a class="cds--header__menu-item" href="04-roadmap.html">Full horizon</a></li>
+        </ul>
       </nav>
+      <div class="cds--header__global">
+        <div class="cds--header__action" style="width:auto;flex:none;padding:0 1rem;display:flex;align-items:center;white-space:nowrap;cursor:default">
+          <span style="font-size: 0.75rem; font-family: 'IBM Plex Mono', monospace">
+            SAVED&nbsp;09:42&nbsp;·&nbsp;REV&nbsp;<b style="color: #42be65">D</b>
+          </span>
+        </div>
+        <button class="cds--header__action" type="button" aria-label="Change quarter">
+          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path d="M26 4h-4V2h-2v2h-8V2h-2v2H6a2 2 0 00-2 2v20a2 2 0 002 2h20a2 2 0 002-2V6a2 2 0 00-2-2zm0 22H6V12h20zm0-16H6V6h4v2h2V6h8v2h2V6h4z"/>
+          </svg>
+        </button>
+        <button class="cds--header__action" type="button" aria-label="Data and settings">
+          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path d="M27 16.76v-1.53l1.92-1.68A2 2 0 0029.3 11l-2.36-4a2 2 0 00-1.73-1 2 2 0 00-.64.1l-2.43.82a11.35 11.35 0 00-1.31-.75l-.51-2.52a2 2 0 00-2-1.61h-4.68a2 2 0 00-2 1.61l-.51 2.52a11.48 11.48 0 00-1.32.75l-2.38-.82a2 2 0 00-.64-.1 2 2 0 00-1.73 1L2.7 11a2 2 0 00.41 2.51L5 15.24v1.53L3.11 18.45A2 2 0 002.7 21l2.36 4a2 2 0 001.73 1 2 2 0 00.64-.1l2.43-.82a11.35 11.35 0 001.31.75l.51 2.52a2 2 0 002 1.61h4.72a2 2 0 002-1.61l.51-2.52a11.48 11.48 0 001.32-.75l2.42.82a2 2 0 00.64.1 2 2 0 001.73-1l2.28-4a2 2 0 00-.41-2.51zM16 22a6 6 0 116-6 6 6 0 01-6 6z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
 
-      <main class="main">
-        <!-- Large, LIGHT figures. A dashboard that sets its hero at weight 600
-             looks like every other dashboard. -->
-        <section class="hero">
-          <div class="hero__id">
-            <div class="hero__eyebrow">Q3 2026 · Jul – Sep</div>
-            <h1 class="t-h06">September is short<br />three skills</h1>
-            <p class="sec__cap">
-              Staffed supply covers 82% of what the portfolio demands this quarter.
+    <!-- ══ Side nav ══ -->
+    <nav class="cds--side-nav cds--side-nav--fixed cds--side-nav--expanded cds--g10" aria-label="Sections">
+      <ul class="cds--side-nav__items">
+        <li class="cds--side-nav__item">
+          <div class="cds--side-nav__title" style="padding: 1rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
+            This quarter
+          </div>
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link cds--side-nav__link--current" href="01-overview.html" aria-current="page">
+            <span class="cds--side-nav__link-text">Overview</span>
+          </a>
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link" href="02-capacity.html"><span class="cds--side-nav__link-text">Team capacity</span></a>
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link" href="03-estimates.html"><span class="cds--side-nav__link-text">Project estimates</span></a>
+        </li>
+        <li class="cds--side-nav__item">
+          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
+            Full horizon
+          </div>
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link" href="04-roadmap.html"><span class="cds--side-nav__link-text">Roadmap</span></a>
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link" href="05-contract.html"><span class="cds--side-nav__link-text">Contract &amp; SOW</span></a>
+        </li>
+        <li class="cds--side-nav__item">
+          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
+            Setup
+          </div>
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link" href="06-data.html"><span class="cds--side-nav__link-text">Data &amp; settings</span></a>
+        </li>
+      </ul>
+    </nav>
+
+    <main class="cds--content app-content">
+      <!-- ══ page header: breadcrumb, title, KPI row ══ -->
+      <div class="app-pagehead">
+        <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
+          <div class="cds--breadcrumb-item"><a class="cds--link" href="index.html">Unified Foundry</a></div>
+          <div class="cds--breadcrumb-item"><a class="cds--link" href="#">Q3 2026</a></div>
+          <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Overview</span></div>
+        </nav>
+
+        <div class="cds--css-grid" style="margin-top: 1rem">
+          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
+            <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
+              September is short three skills
+            </h1>
+            <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.75rem 0 0; max-width: 60ch">
+              Staffed supply covers 82% of what the portfolio demands this quarter. Two of the
+              three shortfalls are the same role in consecutive months, which is one hire
+              rather than two.
             </p>
           </div>
 
-          <div class="stat">
-            <span class="stat__k">Supply</span>
-            <span class="stat__v">11.8</span>
-            <span class="stat__u">FTE / month</span>
-          </div>
-          <div class="stat">
-            <span class="stat__k">Demand</span>
-            <span class="stat__v">14.3</span>
-            <span class="stat__u">FTE / month</span>
-          </div>
-          <div class="stat stat--deficit">
-            <span class="stat__k">Net gap</span>
-            <span class="stat__v stat__v--hero">−2.5</span>
-            <span class="stat__u">FTE / month</span>
-            <div class="meter" role="img" aria-label="Supply covers 82% of demand">
-              <span style="width: 82%"></span>
-            </div>
-          </div>
-          <div class="stat">
-            <span class="stat__k">Cells out of tolerance</span>
-            <span class="stat__v">7</span>
-            <span class="stat__u">of 27</span>
-          </div>
-        </section>
-
-        <div class="cols">
-          <section>
-            <div class="sec__hd">
-              <div>
-                <h2 class="t-h03">Supply minus demand, by skill</h2>
-                <p class="sec__cap">
-                  Tolerance is ±0.5 FTE. Cells inside it are left unmarked, so the only
-                  coloured cells on this table are the ones you have to act on.
-                </p>
+          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
+            <div class="cds--css-grid cds--subgrid cds--subgrid--wide">
+              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
+                <div class="kpi"><span class="kpi__k">Supply</span><span class="kpi__v">11.8</span><span class="kpi__u">FTE / month</span></div>
               </div>
-              <div class="cs" role="tablist" aria-label="Table view">
-                <button class="cs__o" role="tab" aria-selected="true">Gap</button>
-                <button class="cs__o" role="tab" aria-selected="false">Demand</button>
+              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
+                <div class="kpi"><span class="kpi__k">Demand</span><span class="kpi__v">14.3</span><span class="kpi__u">FTE / month</span></div>
+              </div>
+              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
+                <div class="kpi kpi--deficit">
+                  <span class="kpi__k">Net gap</span><span class="kpi__v">−2.5</span>
+                  <span class="kpi__u">FTE / month</span>
+                  <div class="cds--progress-bar cds--progress-bar--big cds--progress-bar--indented" style="margin-top: 0.25rem">
+                    <div class="cds--progress-bar__track"><div class="cds--progress-bar__bar" style="transform: scaleX(0.82); background: var(--deficit)"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
+                <div class="kpi"><span class="kpi__k">Out of tolerance</span><span class="kpi__v">7</span><span class="kpi__u">of 27 cells</span></div>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
 
-            <table class="dt" aria-label="Supply minus demand gap, by skill and month">
-              <caption>
-                Gap in FTE per skill and month for Q3.26. Negative is short.
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Skill</th>
-                  <th scope="col" class="n">Jul 26</th>
-                  <th scope="col" class="n">Aug 26</th>
-                  <th scope="col" class="n">Sep 26</th>
-                  <th scope="col" class="n col-sum">Q avg</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">Solution Architect</th>
-                  <td class="n c-in">−0.2</td>
-                  <td class="n c-in">0.0</td>
-                  <td class="n c-in">−0.3</td>
-                  <td class="n col-sum c-in">−0.2</td>
-                </tr>
-                <tr>
-                  <th scope="row">Senior Engineer</th>
-                  <td class="n c-in">−0.4</td>
-                  <td class="n c-def">−1.8</td>
-                  <td class="n c-def">−2.1</td>
-                  <td class="n col-sum c-def">−1.4</td>
-                </tr>
-                <tr>
-                  <th scope="row">Engineer</th>
-                  <td class="n c-in">0.3</td>
-                  <td class="n c-def">−2.4</td>
-                  <td class="n c-def">−3.6</td>
-                  <td class="n col-sum c-def">−1.9</td>
-                </tr>
-                <tr>
-                  <th scope="row">Junior Engineer</th>
-                  <td class="n c-sur">1.2</td>
-                  <td class="n c-in">0.4</td>
-                  <td class="n c-in">−0.1</td>
-                  <td class="n col-sum c-sur">0.5</td>
-                </tr>
-                <tr>
-                  <th scope="row">Data Engineer</th>
-                  <td class="n c-in">−0.5</td>
-                  <td class="n c-def">−1.2</td>
-                  <td class="n c-in">−0.4</td>
-                  <td class="n col-sum c-in">−0.7</td>
-                </tr>
-                <tr>
-                  <th scope="row">Platform Engineer</th>
-                  <td class="n c-sur">0.8</td>
-                  <td class="n c-in">0.2</td>
-                  <td class="n c-in">0.0</td>
-                  <td class="n col-sum c-in">0.3</td>
-                </tr>
-                <tr>
-                  <th scope="row">Test Engineer</th>
-                  <td class="n c-in">0.1</td>
-                  <td class="n c-in">−0.3</td>
-                  <td class="n c-def">−1.5</td>
-                  <td class="n col-sum c-in">−0.6</td>
-                </tr>
-                <tr>
-                  <th scope="row">Squad Coordinator</th>
-                  <td class="n c-in">0.0</td>
-                  <td class="n c-in">0.0</td>
-                  <td class="n c-in">−0.2</td>
-                  <td class="n col-sum c-in">−0.1</td>
-                </tr>
-                <tr>
-                  <th scope="row">Demand Analyst</th>
-                  <td class="n c-in">−0.3</td>
-                  <td class="n c-in">−0.5</td>
-                  <td class="n c-def">−0.9</td>
-                  <td class="n col-sum c-in">−0.6</td>
-                </tr>
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row">Net gap</th>
-                  <td class="n">1.0</td>
-                  <td class="n c-def">−5.6</td>
-                  <td class="n c-def">−9.1</td>
-                  <td class="n col-sum c-def">−2.5</td>
-                </tr>
-              </tfoot>
-            </table>
+      <!-- ══ an inline notification: Carbon's own, not a bespoke banner ══ -->
+      <div class="cds--inline-notification cds--inline-notification--warning" role="status" style="max-width: none; margin-bottom: 2rem">
+        <div class="cds--inline-notification__details">
+          <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M10,1c-5,0-9,4-9,9s4,9,9,9s9-4,9-9S15,1,10,1z M9.2,5h1.5v7H9.2V5z M10,16c-0.6,0-1-0.4-1-1s0.4-1,1-1 s1,0.4,1,1S10.6,16,10,16z"/>
+          </svg>
+          <div class="cds--inline-notification__text-wrapper">
+            <p class="cds--inline-notification__title">Q1.27 has demand and no Work Order</p>
+            <p class="cds--inline-notification__subtitle">
+              Five projects carry effort past 31 Dec 26. None of it is contracted.
+            </p>
+          </div>
+        </div>
+        <a class="cds--inline-notification__action-button cds--btn cds--btn--ghost cds--btn--sm" href="05-contract.html">View contract</a>
+      </div>
 
+      <div class="app-cols">
+        <section>
+          <div class="sec-head">
+            <div>
+              <h2 class="cds--type-heading-03">Supply minus demand, by skill</h2>
+              <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
+                Tolerance is ±0.5 FTE. Cells inside it are left unmarked, so every coloured
+                cell on this table is one you have to act on.
+              </p>
+            </div>
+            <div class="cds--content-switcher" role="tablist">
+              <button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button>
+              <button class="cds--content-switcher-btn" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button>
+            </div>
+          </div>
+
+          <div class="cds--data-table-container">
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--sm cds--data-table--zebra">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Skill</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Jul 26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Aug 26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Sep 26</span></th>
+                    <th scope="col" class="n col-sum"><span class="cds--table-header-label">Q avg</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Solution Architect</td><td class="n c-in">−0.2</td><td class="n c-in">0.0</td><td class="n c-in">−0.3</td><td class="n col-sum c-in">−0.2</td></tr>
+                  <tr><td>Senior Engineer</td><td class="n c-in">−0.4</td><td class="n c-def">−1.8</td><td class="n c-def">−2.1</td><td class="n col-sum c-def">−1.4</td></tr>
+                  <tr><td>Engineer</td><td class="n c-in">0.3</td><td class="n c-def">−2.4</td><td class="n c-def">−3.6</td><td class="n col-sum c-def">−1.9</td></tr>
+                  <tr><td>Junior Engineer</td><td class="n c-sur">1.2</td><td class="n c-in">0.4</td><td class="n c-in">−0.1</td><td class="n col-sum c-sur">0.5</td></tr>
+                  <tr><td>Data Engineer</td><td class="n c-in">−0.5</td><td class="n c-def">−1.2</td><td class="n c-in">−0.4</td><td class="n col-sum c-in">−0.7</td></tr>
+                  <tr><td>Platform Engineer</td><td class="n c-sur">0.8</td><td class="n c-in">0.2</td><td class="n c-in">0.0</td><td class="n col-sum c-in">0.3</td></tr>
+                  <tr><td>Test Engineer</td><td class="n c-in">0.1</td><td class="n c-in">−0.3</td><td class="n c-def">−1.5</td><td class="n col-sum c-in">−0.6</td></tr>
+                  <tr><td>Squad Coordinator</td><td class="n c-in">0.0</td><td class="n c-in">0.0</td><td class="n c-in">−0.2</td><td class="n col-sum c-in">−0.1</td></tr>
+                  <tr><td>Demand Analyst</td><td class="n c-in">−0.3</td><td class="n c-in">−0.5</td><td class="n c-def">−0.9</td><td class="n col-sum c-in">−0.6</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr><td>Net gap</td><td class="n">1.0</td><td class="n c-def">−5.6</td><td class="n c-def">−9.1</td><td class="n col-sum c-def">−2.5</td></tr>
+                </tfoot>
+              </table>
+            </div>
             <div class="key">
-              <span class="key__i"
-                ><span class="key__s" style="background: var(--tint-deficit)"></span>short of
-                tolerance</span
-              >
-              <span class="key__i"
-                ><span class="key__s" style="background: var(--tint-surplus)"></span>over
-                tolerance</span
-              >
+              <span class="key__i"><span class="key__s" style="background: var(--tint-deficit)"></span>short of tolerance</span>
+              <span class="key__i"><span class="key__s" style="background: var(--tint-surplus)"></span>over tolerance</span>
               <span class="key__i"><span class="key__s"></span>within ±0.5 FTE</span>
               <span class="key__i"><span class="key__s hatch"></span>pipeline, not contracted</span>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <aside>
-            <div class="sec__hd">
-              <h2 class="t-h03">Where you are short</h2>
-            </div>
-            <div class="rank">
-              <div class="rank__r">
-                <span class="rank__i">01</span><span>Engineer</span
-                ><span class="rank__m">Sep 26</span><span class="rank__v">−3.6 FTE</span>
-              </div>
-              <div class="rank__r">
-                <span class="rank__i">02</span><span>Engineer</span
-                ><span class="rank__m">Aug 26</span><span class="rank__v">−2.4 FTE</span>
-              </div>
-              <div class="rank__r">
-                <span class="rank__i">03</span><span>Senior Engineer</span
-                ><span class="rank__m">Sep 26</span><span class="rank__v">−2.1 FTE</span>
-              </div>
-              <div class="rank__r">
-                <span class="rank__i">04</span><span>Senior Engineer</span
-                ><span class="rank__m">Aug 26</span><span class="rank__v">−1.8 FTE</span>
-              </div>
-              <div class="rank__r">
-                <span class="rank__i">05</span><span>Test Engineer</span
-                ><span class="rank__m">Sep 26</span><span class="rank__v">−1.5 FTE</span>
-              </div>
-            </div>
-            <p class="sec__cap">
-              Three skills break tolerance in September. Two of them are the same role in
-              consecutive months, which is one hire rather than two.
-            </p>
-            <p style="margin-top: var(--sp-06)">
-              <a class="btn btn--primary" href="02-capacity.html"
-                >Staff September<span aria-hidden="true">→</span></a
-              >
-            </p>
-          </aside>
-        </div>
-      </main>
-    </div>
+        <aside>
+          <h2 class="cds--type-heading-03" style="margin-bottom: 1rem">Where you are short</h2>
+          <div class="app-tile app-tile--flush">
+            <div class="rank__r"><span class="rank__i">01</span><span>Engineer</span><span class="rank__m">Sep 26</span><span class="rank__v">−3.6 FTE</span></div>
+            <div class="rank__r"><span class="rank__i">02</span><span>Engineer</span><span class="rank__m">Aug 26</span><span class="rank__v">−2.4 FTE</span></div>
+            <div class="rank__r"><span class="rank__i">03</span><span>Senior Engineer</span><span class="rank__m">Sep 26</span><span class="rank__v">−2.1 FTE</span></div>
+            <div class="rank__r"><span class="rank__i">04</span><span>Senior Engineer</span><span class="rank__m">Aug 26</span><span class="rank__v">−1.8 FTE</span></div>
+            <div class="rank__r"><span class="rank__i">05</span><span>Test Engineer</span><span class="rank__m">Sep 26</span><span class="rank__v">−1.5 FTE</span></div>
+          </div>
+
+          <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap">
+            <span class="cds--tag cds--tag--red">3 skills short</span>
+            <span class="cds--tag cds--tag--green">2 skills over</span>
+            <span class="cds--tag cds--tag--outline">SOW-B2 · 5 projects</span>
+          </div>
+
+          <a class="cds--btn cds--btn--primary app-cta" href="02-capacity.html" style="margin-top: 1.5rem">
+            Staff September
+            <svg class="cds--btn__icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8.5 3L7.44 4.06 10.63 7.25H1v1.5h9.63L7.44 11.94 8.5 13 14 7.5 8.5 3z"/>
+            </svg>
+          </a>
+        </aside>
+      </div>
+    </main>
 
     <div class="mockbar">
       <button onclick="document.documentElement.dataset.theme='light'">White</button>

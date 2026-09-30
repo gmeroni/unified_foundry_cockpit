@@ -1,0 +1,258 @@
+/*
+ * app.css — the thin layer on top of real Carbon.
+ *
+ * carbon.css is compiled from @carbon/styles and owns everything Carbon owns:
+ * the UI shell, tiles, the data table, buttons, tags, the grid, both themes.
+ * This file adds ONLY what Carbon has no opinion about, which is this product's
+ * own semantics, and it defines them in terms of Carbon's own variables so there
+ * is one source of truth rather than two.
+ *
+ * COLOUR IS NEVER THE ONLY CHANNEL, and the budget is deliberately small:
+ *   deficit / surplus / warn ... hue (Carbon's support tokens)
+ *   contracted vs pipeline .... a 45-degree hatch. NO hue at all, so IBM Blue
+ *                               keeps meaning "interactive" and nothing else.
+ *   baseline vs flex tier ..... rule weight under the figure
+ *   funding source ............ a two-letter code; the four categorical hues
+ *                               appear only where funding is alone and legended
+ *
+ * Every pair is measured by design/contrast.mjs, including hue-on-tint — the class
+ * of pair an earlier audit missed while reporting zero failures.
+ */
+
+/* ---- product semantics, derived from Carbon's own tokens where they exist ---- */
+:root {
+  --deficit: var(--cds-support-error, #da1e28);
+  --surplus: #198038; /* green-60: support-success is too light for text on white */
+  --warn: #8e6a00; /* yellow-60: support-warning is an icon colour, not a text one */
+  --pipeline-ink: var(--cds-text-secondary, #525252);
+
+  /* categorical, from Carbon's data-vis palette */
+  --fund-core: #6929c4;
+  --fund-growth: #005d5d;
+  --fund-value: #9f1853;
+  --fund-da: #684e00;
+
+  --tint-deficit: color-mix(in srgb, var(--deficit) 6%, var(--cds-layer, #fff));
+  --tint-surplus: color-mix(in srgb, var(--surplus) 6%, var(--cds-layer, #fff));
+}
+[data-theme='dark'] {
+  --surplus: #42be65;
+  --warn: #f1c21b;
+  --fund-core: #be95ff;
+  --fund-growth: #08bdba;
+  --fund-value: #ff7eb6;
+  --fund-da: #d2a106;
+  --tint-deficit: color-mix(in srgb, var(--deficit) 12%, var(--cds-layer, #262626));
+  --tint-surplus: color-mix(in srgb, var(--surplus) 12%, var(--cds-layer, #262626));
+}
+
+/* ---- the page sits on the background; tiles carry the content ----
+   This is the layering that was missing: a flat white page reads as unfinished,
+   and Carbon's whole product look comes from tiles on a layer. */
+.app-content {
+  background: var(--cds-background);
+  padding: 2rem;
+  min-height: calc(100dvh - 3rem);
+}
+@media (min-width: 66rem) {
+  .app-content {
+    padding: 2rem 2rem 4rem;
+  }
+}
+
+.app-tile {
+  background: var(--cds-layer-01);
+  padding: 1.5rem;
+}
+.app-tile--flush {
+  padding: 0;
+}
+
+/* a page header, Carbon's "page header" pattern */
+.app-pagehead {
+  background: var(--cds-layer-01);
+  padding: 1.5rem 2rem 2rem;
+  margin: -2rem -2rem 2rem;
+  border-bottom: 1px solid var(--cds-border-subtle);
+}
+
+/* ---- the KPI row: fluid heading 04 at weight 300, Carbon's expressive cut ---- */
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem 0 0;
+}
+.kpi__k {
+  font-size: 0.75rem;
+  line-height: 1.33333;
+  letter-spacing: 0.32px;
+  color: var(--cds-text-secondary);
+}
+.kpi__v {
+  font-family: var(--cds-code-02-font-family, 'IBM Plex Mono', monospace);
+  font-size: 2.625rem;
+  line-height: 1.199;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.kpi__u {
+  font-size: 0.75rem;
+  letter-spacing: 0.32px;
+  color: var(--cds-text-helper);
+}
+.kpi--deficit .kpi__v {
+  color: var(--deficit);
+}
+.kpi--surplus .kpi__v {
+  color: var(--surplus);
+}
+
+/* ---- data-table cell semantics ---- */
+.n {
+  text-align: right !important;
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.c-def {
+  background: var(--tint-deficit);
+  color: var(--deficit);
+  font-weight: 600;
+}
+.c-sur {
+  background: var(--tint-surplus);
+  color: var(--surplus);
+}
+.c-in {
+  color: var(--cds-text-helper);
+}
+.col-sum {
+  border-left: 1px solid var(--cds-border-strong);
+  background: var(--cds-layer-accent-01);
+}
+.cds--data-table tfoot td,
+.cds--data-table tfoot th {
+  border-top: 2px solid var(--cds-border-inverse);
+  font-weight: 600;
+  background: var(--cds-layer-accent-01);
+}
+
+/* pipeline: the hatch is the whole channel */
+.hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--pipeline-ink) 30%, transparent) 3px 4px
+  );
+}
+
+/* ---- the ranked shortfall list ---- */
+.rank__r {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto 7rem;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--cds-border-subtle);
+}
+.rank__r:last-child {
+  border-bottom: 0;
+}
+.rank__r:hover {
+  background: var(--cds-layer-hover);
+}
+.rank__i {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--cds-text-helper);
+}
+.rank__m {
+  font-size: 0.75rem;
+  letter-spacing: 0.32px;
+  color: var(--cds-text-secondary);
+}
+.rank__v {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  color: var(--deficit);
+  text-align: right;
+}
+
+/* ---- legend ---- */
+.key {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 1rem;
+  border-top: 1px solid var(--cds-border-subtle);
+}
+.key__i {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.32px;
+  color: var(--cds-text-secondary);
+}
+.key__s {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--cds-border-subtle-01);
+}
+
+/* ---- ultrawide: reclaimed width is a SECOND REGION, never a wider grid ---- */
+.app-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+@media (min-width: 2560px) {
+  .app-cols {
+    grid-template-columns: minmax(0, 1800px) minmax(360px, 1fr);
+  }
+}
+
+/* the harness toggle; not product */
+.mockbar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  z-index: 9000;
+  display: flex;
+}
+.mockbar button {
+  border: 0;
+  background: #161616;
+  color: #f4f4f4;
+  padding: 6px 12px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* A section header: title + caption on the left, a control on the right.
+   Carbon controls are width:100% by default, so the control needs an explicit
+   flex basis and the text needs min-width:0, or the text collapses to its
+   longest word and the control spans the row. Both happened at 3440. */
+.sec-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+}
+.sec-head > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sec-head .cds--content-switcher {
+  min-width: 13rem;
+  flex: 0 0 auto;
+  width: auto;
+}
+.app-cta {
+  display: inline-flex;
+  width: auto;
+  max-width: 100%;
+}
