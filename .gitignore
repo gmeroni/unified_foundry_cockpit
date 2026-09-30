@@ -74,3 +74,4 @@ playwright-report
 /.agents/
 /.claude/skills/
 /skills-lock.json
+design/shots/

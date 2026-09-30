@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Q3.26 supply / demand — Unified Foundry</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <style>
+      /* Screen-specific. Anything that proves general moves to sheet.css. */
+      .ov {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: var(--sp-5);
+        padding: var(--sp-5);
+        min-width: 0;
+      }
+      /* At 2560+ the deficits dock BESIDE the field instead of below it.
+         Reclaimed width becomes a second region, never a wider grid. */
+      @media (min-width: 2560px) {
+        /* The field caps at the readable grid measure; the rail takes the rest,
+           so reclaimed width becomes a second region rather than dead paper. */
+        .ov {
+          grid-template-columns: minmax(0, var(--grid-max)) minmax(400px, 1fr);
+          align-items: start;
+        }
+        .ov__field {
+          grid-column: 1;
+        }
+        .ov__rail {
+          grid-column: 2;
+          position: sticky;
+          top: var(--sp-5);
+        }
+      }
+
+      .heat {
+        grid-template-columns: minmax(180px, 1.4fr) repeat(3, minmax(120px, 1fr)) minmax(110px, 0.9fr);
+        border-collapse: separate;
+      }
+      /* a real <table>, laid out on a grid */
+      table.heat {
+        display: grid;
+        border-spacing: 0;
+      }
+      table.heat thead,
+      table.heat tbody,
+      table.heat tfoot,
+      table.heat tr {
+        display: contents;
+      }
+      /* a caption is a grid item too; without this it eats the first cell and
+         every column shifts one to the left */
+      .heat caption {
+        grid-column: 1 / -1;
+        text-align: left;
+        padding-bottom: var(--sp-2);
+        color: var(--c-ink-muted);
+        font-size: var(--fs-xs);
+      }
+      .heat th,
+      .heat td {
+        font-weight: inherit;
+        text-align: inherit;
+      }
+      .cellfig {
+        font-size: var(--fs-md);
+      }
+      .cellsub {
+        font-size: 10px;
+        color: var(--c-ink-faint);
+        font-family: var(--font-mono);
+        margin-left: var(--sp-2);
+      }
+
+      .defs {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .def {
+        display: grid;
+        grid-template-columns: 22px 1fr 64px 90px;
+        gap: var(--sp-2);
+        align-items: center;
+        padding: var(--sp-2) var(--sp-3);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .def:last-child {
+        border-bottom: 0;
+      }
+      .def__n {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--c-ink-faint);
+      }
+      .def__v {
+        font-family: var(--font-mono);
+        text-align: right;
+        color: var(--c-deficit);
+        font-weight: 600;
+      }
+      .def__m {
+        font-family: var(--font-condensed);
+        font-size: var(--annot-size);
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-muted);
+      }
+      .coverage {
+        height: 6px;
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        margin-top: 6px;
+        position: relative;
+      }
+      .coverage span {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--c-deficit);
+      }
+      .mockbar {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        z-index: 999;
+        display: flex;
+        gap: 1px;
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .mockbar button {
+        border: 0;
+        background: var(--c-ink);
+        color: var(--c-sheet);
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <!-- ── navigation: the scope split is spatial, not a new route.
+           It sits OUTSIDE the frame, because a frame encloses the drawing. ── -->
+        <nav class="nav" aria-label="Sections">
+          <div class="nav__brand">
+            <div class="annot">Unified Foundry</div>
+            <div style="font-size: var(--fs-xs); color: var(--c-ink-faint)">
+              Resource &amp; contract cockpit
+            </div>
+          </div>
+
+          <div class="nav__group annot annot--faint">Q3.26</div>
+          <a class="nav__item" href="01-overview.html" aria-current="page">Overview</a>
+          <a class="nav__item" href="02-capacity.html">Team</a>
+          <a class="nav__item" href="03-estimates.html">Estimates</a>
+
+          <div class="nav__group annot annot--faint">Full horizon</div>
+          <a class="nav__item" href="04-roadmap.html">Roadmap</a>
+          <a class="nav__item" href="05-contract.html">Contract</a>
+
+          <div class="nav__group annot annot--faint">Setup</div>
+          <a class="nav__item" href="06-data.html">Data</a>
+        </nav>
+
+      <div class="sheet">
+        <!-- ── zone markers: any cell is citable as "zone D3" ── -->
+        <div class="zone zone--top" aria-hidden="true">
+          <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span
+          ><span>G</span><span>H</span>
+        </div>
+        <div class="zone zone--left" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+        <div class="zone zone--right" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+
+        <main class="sheet__body">
+          <!-- ── datum strip: figures, no tiles, no delta chips ── -->
+          <div class="datum">
+            <div class="datum__id">
+              <div class="annot annot--faint">Drawing</div>
+              <h1 class="datum__title">Q3.26 supply / demand</h1>
+              <div style="font-size: var(--fs-xs); color: var(--c-ink-muted)">
+                Where the quarter is exposed.
+              </div>
+            </div>
+
+            <div class="datum__figs">
+              <div class="fig">
+                <span class="annot annot--faint">Supply</span>
+                <span class="fig__val">11.8</span>
+                <span class="fig__unit">FTE/mo</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Demand</span>
+                <span class="fig__val">14.3</span>
+                <span class="fig__unit">FTE/mo</span>
+              </div>
+              <div class="fig fig--deficit">
+                <span class="annot annot--faint">Net gap</span>
+                <span class="fig__val fig__val--hero">−2.5</span>
+                <span class="fig__unit">FTE/mo · 82% covered</span>
+                <div class="coverage" role="img" aria-label="Staffed supply covers 82% of demand">
+                  <span style="width: 82%"></span>
+                </div>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Out of tolerance</span>
+                <span class="fig__val">7</span>
+                <span class="fig__unit">of 27 cells</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet__work">
+          <!-- ── revision table: the save log and the toast are one object ── -->
+          <aside class="revs" aria-label="Revisions">
+            <div class="revs__t annot">Revisions</div>
+            <div class="rev rev--new">
+              <span class="rev__id">D</span><span class="rev__zone">C4</span>
+              <span>Engineer Aug → 2.4</span>
+            </div>
+            <div class="rev">
+              <span class="rev__id">C</span><span class="rev__zone">D3</span>
+              <span>Sr Engineer Sep → 4.0</span>
+            </div>
+            <div class="rev">
+              <span class="rev__id">B</span><span class="rev__zone">B2</span>
+              <span>Roster copied from Q2.26</span>
+            </div>
+            <div class="rev">
+              <span class="rev__id">A</span><span class="rev__zone">—</span>
+              <span>Quarter opened</span>
+            </div>
+          </aside>
+
+          <div class="ov">
+            <section class="ov__field field" style="padding: 0">
+              <div class="field__head">
+                <div>
+                  <h2 class="field__title">Supply minus demand, by skill</h2>
+                  <p class="field__cap">
+                    Tolerance is ±0.5 FTE. Cells inside it are drawn and left unannotated — the
+                    sheet dimensions only what is out of tolerance.
+                  </p>
+                </div>
+                <div class="seg" role="tablist" aria-label="Field view">
+                  <button class="seg__opt" role="tab" aria-selected="true">Gap</button>
+                  <button class="seg__opt" role="tab" aria-selected="false">Demand</button>
+                </div>
+              </div>
+
+              <table class="grid heat" aria-label="Supply minus demand gap, by skill and month">
+                <caption>
+                  Gap in FTE per skill and month for Q3.26. Negative is short.
+                </caption>
+                <thead>
+                  <tr>
+                    <th class="grid__head grid__head--start" scope="col">Skill</th>
+                    <th class="grid__head" scope="col"><span class="grid__zone">B</span>Jul 26</th>
+                    <th class="grid__head" scope="col"><span class="grid__zone">C</span>Aug 26</th>
+                    <th class="grid__head" scope="col"><span class="grid__zone">D</span>Sep 26</th>
+                    <th class="grid__head grid__head--summary" scope="col">Q avg</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th class="grid__rowhead" scope="row">Solution Architect</th>
+                    <td class="grid__cell cell--within">−0.2</td>
+                    <td class="grid__cell cell--within">0.0</td>
+                    <td class="grid__cell cell--within">−0.3</td>
+                    <td class="grid__cell grid__cell--summary cell--within">−0.2</td>
+                  </tr>
+                  <tr>
+                    <th class="grid__rowhead" scope="row">Senior Engineer</th>
+                    <td class="grid__cell cell--within">−0.4</td>
+                    <td class="grid__cell cell--deficit"><span class="dim">−1.8</span></td>
+                    <td class="grid__cell cell--deficit"><span class="dim">−2.1</span></td>
+                    <td class="grid__cell grid__cell--summary cell--deficit">−1.4</td>
+                  </tr>
+                  <tr>
+                    <th class="grid__rowhead" scope="row">Engineer</th>
+                    <td class="grid__cell cell--within">0.3</td>
+                    <td class="grid__cell cell--deficit"><span class="dim">−2.4</span></td>
+                    <td class="grid__cell cell--deficit"><span class="dim">−3.6</span></td>
+                    <td class="grid__cell grid__cell--summary cell--deficit">−1.9</td>
+                  </tr>
+                  <tr>
+                    <th class="grid__rowhead" scope="row">Junior Engineer</th>
+                    <td class="grid__cell cell--surplus">1.2</td>
+                    <td class="grid__cell cell--within">0.4</td>
+                    <td class="grid__cell cell--within">−0.1</td>
+                    <td class="grid__cell grid__cell--summary cell--surplus">0.5</td>
+                  </tr>
+                  <tr>
+                    <th class="grid__rowhead" scope="row">Data Engineer</th>
+                    <td class="grid__cell cell--within">−0.5</td>
+                    <td class="grid__cell cell--deficit"><span class="dim">−1.2</span></td>
+                    <td class="grid__cell cell--within">−0.4</td>
+                    <td class="grid__cell grid__cell--summary cell--within">−0.7</td>
+                  </tr>
+                  <tr>
+                    <th class="grid__rowhead" scope="row">Platform Engineer</th>
+                    <td class="grid__cell cell--surplus">0.8</td>
+                    <td class="grid__cell cell--within">0.2</td>
+                    <td class="grid__cell cell--within">0.0</td>
+                    <td class="grid__cell grid__cell--summary cell--within">0.3</td>
+                  </tr>
+                  <tr>
+                    <th class="grid__rowhead" scope="row">Test Engineer</th>
+                    <td class="grid__cell cell--within">0.1</td>
+                    <td class="grid__cell cell--within">−0.3</td>
+                    <td class="grid__cell cell--deficit"><span class="dim">−1.5</span></td>
+                    <td class="grid__cell grid__cell--summary cell--within">−0.6</td>
+                  </tr>
+                  <tr>
+                    <th class="grid__rowhead" scope="row">Squad Coordinator</th>
+                    <td class="grid__cell cell--within">0.0</td>
+                    <td class="grid__cell cell--within">0.0</td>
+                    <td class="grid__cell cell--within">−0.2</td>
+                    <td class="grid__cell grid__cell--summary cell--within">−0.1</td>
+                  </tr>
+                  <tr>
+                    <th class="grid__rowhead" scope="row">Demand Analyst</th>
+                    <td class="grid__cell cell--within">−0.3</td>
+                    <td class="grid__cell cell--within">−0.5</td>
+                    <td class="grid__cell cell--deficit"><span class="dim">−0.9</span></td>
+                    <td class="grid__cell grid__cell--summary cell--within">−0.6</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th class="grid__rowhead grid__rowhead--total" scope="row">Net gap</th>
+                    <td class="grid__cell grid__cell--total">1.0</td>
+                    <td class="grid__cell grid__cell--total cell--deficit">−5.6</td>
+                    <td class="grid__cell grid__cell--total cell--deficit">−9.1</td>
+                    <td class="grid__cell grid__cell--total grid__cell--summary cell--deficit">
+                      −2.5
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+
+              <div class="legend">
+                <span class="legend__k"
+                  ><span class="legend__sw" style="background: var(--t-deficit)"></span>out of
+                  tolerance, short</span
+                >
+                <span class="legend__k"
+                  ><span class="legend__sw" style="background: var(--t-surplus)"></span>out of
+                  tolerance, over</span
+                >
+                <span class="legend__k"
+                  ><span class="legend__sw"></span>within ±0.5 FTE, unannotated</span
+                >
+                <span class="legend__k"><span class="dim" style="width: 16px"></span> dimensioned</span>
+              </div>
+            </section>
+
+            <!-- ── at 2560+ this docks beside the field, not below it ── -->
+            <aside class="ov__rail">
+              <div class="field__head">
+                <h2 class="field__title">Out of tolerance</h2>
+              </div>
+              <div class="defs">
+                <div class="def">
+                  <span class="def__n">01</span><span>Engineer</span
+                  ><span class="def__m">Sep 26</span><span class="def__v">−3.6 FTE</span>
+                </div>
+                <div class="def">
+                  <span class="def__n">02</span><span>Engineer</span
+                  ><span class="def__m">Aug 26</span><span class="def__v">−2.4 FTE</span>
+                </div>
+                <div class="def">
+                  <span class="def__n">03</span><span>Senior Engineer</span
+                  ><span class="def__m">Sep 26</span><span class="def__v">−2.1 FTE</span>
+                </div>
+                <div class="def">
+                  <span class="def__n">04</span><span>Senior Engineer</span
+                  ><span class="def__m">Aug 26</span><span class="def__v">−1.8 FTE</span>
+                </div>
+                <div class="def">
+                  <span class="def__n">05</span><span>Test Engineer</span
+                  ><span class="def__m">Sep 26</span><span class="def__v">−1.5 FTE</span>
+                </div>
+              </div>
+              <p class="field__cap" style="margin-top: var(--sp-3)">
+                September is the exposure: three skills break tolerance in the same month.
+              </p>
+            </aside>
+          </div>
+          </div>
+        </main>
+
+        <!-- ── title block: REV is the save indicator ── -->
+        <div class="titleblock">
+          <div class="tb__cell">
+            <span class="tb__k">Drawing</span><span class="tb__v">Q3.26 SUP/DEM</span>
+          </div>
+          <div class="tb__cell">
+            <span class="tb__k">Scale</span><span class="tb__v">1 MO : 1 COL</span>
+          </div>
+          <div class="tb__cell"><span class="tb__k">Rev</span><span class="tb__v tb__v--rev">D</span></div>
+          <div class="tb__cell"><span class="tb__k">Sheet</span><span class="tb__v">1 OF 6</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Cyanotype</button>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,237 @@
+/*
+ * tokens.css — SHEET. The design tokens for the Unified Foundry cockpit.
+ *
+ * This file is the mockup's tokens AND the intended production tokens: if the
+ * direction is approved it moves to src/styles/tokens.css verbatim. It is not a
+ * drawing of the design, it is the design's first implementation.
+ *
+ * THESIS: a drawing has no brand colour. There is no --c-accent anywhere in this
+ * file, deliberately. Selection, focus and current-nav are line weight and
+ * geometry, which hands the entire hue budget back to data.
+ *
+ * EVERY PAIR BELOW WAS COMPUTED, NOT CHOSEN BY EYE. Text clears 4.5:1 and rules
+ * clear 3:1 against both --c-sheet and --c-sheet-2, in both themes. Ten live
+ * meanings, zero failures. The tightest pair in either theme is deficit red on the
+ * cyanotype sheet at 4.85:1 — which was the risk that could have killed this
+ * direction, so it is the number to re-check if the palette ever moves.
+ *
+ * THE DARK PALETTE IS WRITTEN TWICE, ON PURPOSE. The two selectors are mutually
+ * exclusive by construction — the media block excludes an explicit data-theme — so
+ * they never compete. The media block is the fallback for every case where the
+ * pre-paint theme script does not run: JavaScript off, or an inline script refused
+ * by a CSP that forgot to nonce it. Deleting it lands system-dark users on the light
+ * palette with nothing behind them. It has drifted once for real; a test now fails
+ * if the two blocks ever declare different property sets.
+ *
+ * COLOUR IS NEVER THE ONLY CHANNEL. Contracted vs pipeline is a fill pattern, not a
+ * hue. Baseline vs flex is rule weight. A funding source is a two-letter code. See
+ * DESIGN.md for the channel table and for why funding hue is contextual.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ---- The sheet, and the board it lies on ---- */
+  --c-board: #d9dcdf;
+  --c-sheet: #fcfcfb;
+  --c-sheet-2: #f0f1f0;
+
+  /* ---- Ink. Four ranks. ---- */
+  --c-ink: #15181b;
+  --c-ink-muted: #4c5257;
+  --c-ink-faint: #64696e;
+
+  /* ---- Two line weights, and they MEAN things ----
+     thin divides (0.25mm in ISO), thick bounds and totals (0.7mm). */
+  --c-line-thin: #848b90;
+  --c-line-thick: #4a4f54;
+  --w-line-thin: 1px;
+  --w-line-thick: 2px;
+
+  /* ---- State. The only four meanings that get a pure hue. ---- */
+  --c-deficit: #c0182b;
+  --c-surplus: #17705c;
+  --c-neutral: #5a6066;
+  --c-warn: #8f5a00;
+
+  /* ---- Pipeline: carried by a 45° hatch as well as this hue ---- */
+  --c-pipeline: #2a5ca8;
+
+  /* ---- Rate tier: carried by rule weight; this is the ink for the label ---- */
+  --c-flex: #646a70;
+
+  /* ---- Funding. Hue only where it appears alone and legended; elsewhere the
+     two-letter code carries it. DESIGN.md records why, and what it costs. ---- */
+  --c-fund-core: #2a5ca8;
+  --c-fund-growth: #17705c;
+  --c-fund-value: #8f5a00;
+  --c-fund-da: #6b3fa0;
+
+  /* ---- Tints. Derived, so a palette move carries them. ---- */
+  --t-deficit: color-mix(in srgb, var(--c-deficit) 12%, var(--c-sheet));
+  --t-surplus: color-mix(in srgb, var(--c-surplus) 12%, var(--c-sheet));
+  --t-warn: color-mix(in srgb, var(--c-warn) 12%, var(--c-sheet));
+  --t-pipeline: color-mix(in srgb, var(--c-pipeline) 10%, var(--c-sheet));
+  --t-tolerance: color-mix(in srgb, var(--c-ink) 4%, var(--c-sheet));
+
+  /* ---- Space. The STEP is responsive; see the clamp block below. ---- */
+  --sp-hair: 1px;
+  --sp-0: 2px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --sp-9: 96px;
+
+  /* ---- Shape. A drawing has corners. ---- */
+  --r-none: 0;
+
+  /* ---- Depth is line weight. One shadow survives, for overlays only. ---- */
+  --sh-overlay: 0 8px 28px rgba(21, 24, 27, 0.18);
+
+  /* ---- Type ---- */
+  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-condensed: 'IBM Plex Sans Condensed', 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', ui-monospace, Consolas, monospace;
+
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 21px;
+  --fs-2xl: 28px;
+  --fs-3xl: 36px;
+
+  --lh-tight: 1.2;
+  --lh-normal: 1.5;
+
+  /* ---- Annotation: ISO 3098 lettering is narrow ---- */
+  --annot-size: 11px;
+  --annot-track: 0.08em;
+
+  /* ---- Rows. The incumbent sat near 24px, below the legible floor for a
+     data-dense table, which is half of why it read as cramped. ---- */
+  --row-dense: 32px;
+  --row-standard: 42px;
+
+  /* ---- Motion. Intensity 7: motion is how the app shows what changed. ---- */
+  --dur-instant: 100ms;
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 400ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---- Z ladder. Named, because the incumbent ran ad hoc from -2 to 200. ---- */
+  --z-grid-cell: 1;
+  --z-grid-head: 2;
+  --z-grid-corner: 4;
+  --z-nav: 20;
+  --z-skip: 30;
+  --z-popover: 40;
+  --z-modal: 100;
+  --z-toast: 200;
+
+  /* ---- Layout ---- */
+  --frame-inset: 24px;
+  --grid-max: 1800px; /* a grid stops being readable past this; spend width on a
+                         second region instead. See DESIGN.md. */
+}
+
+/* ---- The space step itself is responsive, not just the layout ---- */
+@media (min-width: 1920px) {
+  :root {
+    --sp-5: 28px;
+    --sp-6: 40px;
+    --sp-7: 56px;
+    --sp-8: 80px;
+  }
+}
+@media (min-width: 2560px) {
+  :root {
+    --sp-5: 32px;
+    --sp-6: 48px;
+    --sp-7: 64px;
+    --sp-8: 96px;
+    --frame-inset: 32px;
+  }
+}
+
+/* ======================================================================
+   THE CYANOTYPE. Not a grey inversion — a blueprint.
+   ====================================================================== */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --c-board: #06182e;
+  --c-sheet: #12365c;
+  --c-sheet-2: #17406b;
+
+  --c-ink: #eaf2fb;
+  --c-ink-muted: #a8c0da;
+  --c-ink-faint: #96b1ce;
+
+  --c-line-thin: #6d93bb;
+  --c-line-thick: #cfe0f2;
+
+  --c-deficit: #ff8f96;
+  --c-surplus: #5fd3b2;
+  --c-neutral: #a8bdd4;
+  --c-warn: #f0b64e;
+  --c-pipeline: #7fc4ff;
+  --c-flex: #9db4cc;
+
+  --c-fund-core: #7fc4ff;
+  --c-fund-growth: #5fd3b2;
+  --c-fund-value: #f0b64e;
+  --c-fund-da: #c9a8f0;
+
+  --t-deficit: color-mix(in srgb, var(--c-deficit) 22%, var(--c-sheet));
+  --t-surplus: color-mix(in srgb, var(--c-surplus) 22%, var(--c-sheet));
+  --t-warn: color-mix(in srgb, var(--c-warn) 22%, var(--c-sheet));
+  --t-pipeline: color-mix(in srgb, var(--c-pipeline) 18%, var(--c-sheet));
+  --t-tolerance: color-mix(in srgb, var(--c-ink) 7%, var(--c-sheet));
+
+  --sh-overlay: 0 8px 28px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) {
+    color-scheme: dark;
+
+    --c-board: #06182e;
+    --c-sheet: #12365c;
+    --c-sheet-2: #17406b;
+
+    --c-ink: #eaf2fb;
+    --c-ink-muted: #a8c0da;
+    --c-ink-faint: #96b1ce;
+
+    --c-line-thin: #6d93bb;
+    --c-line-thick: #cfe0f2;
+
+    --c-deficit: #ff8f96;
+    --c-surplus: #5fd3b2;
+    --c-neutral: #a8bdd4;
+    --c-warn: #f0b64e;
+    --c-pipeline: #7fc4ff;
+    --c-flex: #9db4cc;
+
+    --c-fund-core: #7fc4ff;
+    --c-fund-growth: #5fd3b2;
+    --c-fund-value: #f0b64e;
+    --c-fund-da: #c9a8f0;
+
+    --t-deficit: color-mix(in srgb, var(--c-deficit) 22%, var(--c-sheet));
+    --t-surplus: color-mix(in srgb, var(--c-surplus) 22%, var(--c-sheet));
+    --t-warn: color-mix(in srgb, var(--c-warn) 22%, var(--c-sheet));
+    --t-pipeline: color-mix(in srgb, var(--c-pipeline) 18%, var(--c-sheet));
+    --t-tolerance: color-mix(in srgb, var(--c-ink) 7%, var(--c-sheet));
+
+    --sh-overlay: 0 8px 28px rgba(0, 0, 0, 0.5);
+  }
+}
