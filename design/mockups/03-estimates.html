@@ -8,6 +8,15 @@
     <link rel="stylesheet" href="carbon.css" />
     <link rel="stylesheet" href="app.css" />
     <style>
+      /* Carbon's grid is a PAGE grid: it caps at max-inline-size 99rem and
+         adds a 1.5rem margin. Inside an app frame that already pads, that
+         throws the headline 48px right of its own breadcrumb at 1920 and
+         1100px right of it at 3440. --full-width, --narrow and Carbon's own
+         --cds-grid-margin knob put the two back on one edge. */
+      .pagehead {
+        --cds-grid-margin: 0rem;
+      }
+
       /* This screen. Everything Carbon owns — the shell, tiles, the data
          table, tags, form controls, the grid — comes from carbon.css; what
          follows is only this product's own semantics and this page's layout. */
@@ -259,7 +268,22 @@
         font-weight: 400;
       }
 
-      /* the money band */
+      /* The money band. Auto layout hands every spare pixel to the widest
+         column, which at 1920 made "Quarter" twice the width of a month;
+         a fixed layout keeps the three months reading as a set. */
+      .band table {
+        table-layout: fixed;
+        inline-size: 100%;
+      }
+      .band col.c-k {
+        inline-size: 26%;
+      }
+      .band col.c-m {
+        inline-size: 15%;
+      }
+      .band col.c-q {
+        inline-size: 29%;
+      }
       .band .c-var td {
         color: var(--deficit);
         font-weight: 600;
@@ -367,7 +391,7 @@
           <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Project estimates</span></div>
         </nav>
 
-        <div class="cds--css-grid" style="margin-top: 1rem">
+        <div class="cds--css-grid cds--css-grid--full-width cds--css-grid--narrow pagehead" style="margin-top: 1rem">
           <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
             <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
               One project is doing all of the unsigned work
@@ -495,6 +519,9 @@
             <div class="cds--data-table-container band">
               <div class="cds--data-table-content">
                 <table class="cds--data-table cds--data-table--sm" aria-label="Q3.26 estimate against contract">
+                  <colgroup>
+                    <col class="c-k" /><col class="c-m" /><col class="c-m" /><col class="c-m" /><col class="c-q" />
+                  </colgroup>
                   <thead>
                     <tr>
                       <th scope="col"><span class="cds--table-header-label">Q3.26</span></th>
@@ -735,7 +762,7 @@
                             <td class="n money">€69,300</td>
                             <td class="n money">€86,100</td>
                             <td class="n money">€112,350</td>
-                            <td class="n col-sum money">€267,750</td>
+                            <td class="n col-sum money">€267,750<span class="band__sub">the quarter, not an average</span></td>
                           </tr>
                         </tfoot>
                       </table>

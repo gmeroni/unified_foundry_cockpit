@@ -24,6 +24,15 @@
 
       /* ═══ 2. This screen ═══ */
 
+      /* Carbon's grid is a PAGE grid: it caps at max-inline-size 99rem and
+         adds a 1.5rem margin. Inside an app frame that already pads, that
+         throws the headline 48px right of its own breadcrumb at 1920 and
+         1100px right of it at 3440. --full-width, --narrow and Carbon's own
+         --cds-grid-margin knob put the two back on one edge. */
+      .pagehead {
+        --cds-grid-margin: 0rem;
+      }
+
       /* Carbon's grid caps at 99rem and adds a 1.5rem page margin. Both are
          right for a marketing page and wrong inside an app frame that already
          pads; --cds-grid-margin is Carbon's own knob for it. */
@@ -312,7 +321,7 @@
           <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Team capacity</span></div>
         </nav>
 
-        <div class="cds--css-grid" style="margin-top: 1rem">
+        <div class="cds--css-grid cds--css-grid--full-width cds--css-grid--narrow pagehead" style="margin-top: 1rem">
           <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
             <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
               Nobody on this roster is a demand analyst

@@ -84,13 +84,16 @@
     <main class="cds--content app-content">
       <!-- ══ page header: breadcrumb, title, KPI row ══ -->
       <div class="app-pagehead">
-        <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
+        <!-- full-width: a bare cds--css-grid caps at 99rem (1584px), which at 3440
+             centres the whole header in half the frame. -->
+        <div class="cds--css-grid cds--css-grid--full-width">
+        <div class="cds--css-grid-column cds--col-span-100" style="margin-bottom:1rem">
+            <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
           <div class="cds--breadcrumb-item"><a class="cds--link" href="index.html">Unified Foundry</a></div>
           <div class="cds--breadcrumb-item"><a class="cds--link" href="#">Q3 2026</a></div>
           <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Overview</span></div>
         </nav>
-
-        <div class="cds--css-grid" style="margin-top: 1rem">
+          </div>
           <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
             <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
               September is short three skills
@@ -140,7 +143,7 @@
             </p>
           </div>
         </div>
-        <a class="cds--inline-notification__action-button cds--btn cds--btn--ghost cds--btn--sm" href="05-contract.html">View contract</a>
+        <a class="cds--inline-notification__action-button cds--btn cds--btn--ghost cds--btn--sm cds--layout--size-sm" href="05-contract.html">View contract</a>
       </div>
 
       <div class="app-cols">
@@ -209,7 +212,7 @@
           <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap">
             <span class="cds--tag cds--tag--red">3 skills short</span>
             <span class="cds--tag cds--tag--green">2 skills over</span>
-            <span class="cds--tag cds--tag--outline">SOW-B2 · 5 projects</span>
+            <div class="cds--tag cds--tag--outline">SOW-B2 · 5 projects</div>
           </div>
 
           <a class="cds--btn cds--btn--primary app-cta" href="02-capacity.html" style="margin-top: 1.5rem">
