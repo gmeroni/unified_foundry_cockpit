@@ -408,12 +408,18 @@ td.c-in,
   gap: 2rem;
 }
 .drench__in { flex: 1; min-width: 0; }
+/* NO OPACITY ON TEXT OVER THE FIELD. Pure white on --chrome-field is 5.00:1 and
+   passes; dimmed white does not, and these four sat at 3.47-4.47 on every
+   drenched screen while the checker reported clean, because it read the
+   DECLARED rgb(255,255,255) and never the element opacity. Size and
+   letter-spacing already carry the hierarchy the dimming was signalling, so
+   this costs nothing. Gray 100 passed throughout: #0043ce is dark enough to
+   absorb it, which is exactly why one theme testing clean proves nothing. */
 .drench__eyebrow {
   margin: 0 0 1.5rem;
   font-family: "IBM Plex Mono", monospace;
   font-size: 0.75rem;
   letter-spacing: 0.32px;
-  opacity: 0.8;
 }
 /* The signature: huge, and LIGHT. A hero set at 600 is every other dashboard. */
 .drench__h {
@@ -429,7 +435,6 @@ td.c-in,
   max-width: 58ch;
   font-size: 1rem;
   line-height: 1.5;
-  opacity: 0.92;
 }
 /* Three shared rows, so a --lead figure grows without dropping its unit line a
    row below its neighbours — which reads as a layout bug rather than emphasis.
@@ -448,7 +453,7 @@ td.c-in,
   border-top: 1px solid rgba(255, 255, 255, 0.35);
 }
 .dfig { display: grid; grid-template-rows: subgrid; grid-row: span 3; }
-.dfig__k { font-size: 0.75rem; letter-spacing: 0.32px; opacity: 0.85; }
+.dfig__k { font-size: 0.75rem; letter-spacing: 0.32px; }
 .dfig__v {
   font-family: "IBM Plex Mono", monospace;
   font-size: 2.25rem;
@@ -457,7 +462,7 @@ td.c-in,
   font-variant-numeric: tabular-nums lining-nums;
 }
 .dfig--lead .dfig__v { font-size: 3.25rem; }
-.dfig__u { font-size: 0.75rem; letter-spacing: 0.32px; opacity: 0.75; }
+.dfig__u { font-size: 0.75rem; letter-spacing: 0.32px; }
 
 /* the white disc, straight off the reference */
 .drench__go {

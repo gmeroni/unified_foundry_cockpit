@@ -28,6 +28,7 @@ const BASE = process.env.MOCKUP_BASE ?? 'http://127.0.0.1:4321';
 const ALL = [
   '01-overview', '02-capacity', '03-estimates', '04-roadmap',
   '05-contract', '06-data', '07-states', '08-system',
+  'index', // was missing, so the index had never been checked at all
 ];
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 
@@ -154,7 +155,19 @@ const probe = () => {
     const fg0 = parse(cs.color);
     if (!fg0) continue;
     const bg = groundOf(el);
-    const fg = fg0.a < 1 ? over(fg0, bg) : fg0;
+
+    // ELEMENT OPACITY IS PART OF THE INK, and ignoring it made this checker
+    // UNDER-report — the failure mode that actually matters, because it reports
+    // clean. The drench labels compute rgb(255,255,255) and pass as pure white,
+    // while carrying opacity 0.75-0.92: four real failures on every drenched
+    // screen, waved through. Opacity multiplies down the ancestor chain, so
+    // accumulate it and composite before measuring.
+    let alpha = fg0.a;
+    for (let n = el; n && n !== document.body.parentElement; n = n.parentElement) {
+      const o = parseFloat(getComputedStyle(n).opacity);
+      if (!Number.isNaN(o) && o < 1) alpha *= o;
+    }
+    const fg = alpha < 1 ? over({ ...fg0, a: alpha }, bg) : fg0;
 
     const size = px(cs.fontSize);
     const weight = Number(cs.fontWeight) || 400;
@@ -163,7 +176,10 @@ const probe = () => {
     const got = ratio(fg, bg);
     if (got >= need) continue;
 
-    const key = `${cs.color}|${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)}|${need}`;
+    // Key on the EFFECTIVE ink, not the declared one: four drench labels all
+    // declare rgb(255,255,255) and differ only in opacity, so keying on the
+    // declaration collapsed four distinct failures into one report.
+    const key = `${Math.round(fg.r)},${Math.round(fg.g)},${Math.round(fg.b)}|${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)}|${need}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({
@@ -199,6 +215,24 @@ for (const screen of targets) {
     // which is 7.09. shoot.mjs already waits 300ms for exactly this reason and
     // says so in a comment; the checker did not.
     await page.waitForTimeout(300);
+    // ONE SOURCE OF TRUTH, NOT TWO. The system board measures its own pairs at
+    // paint time and publishes them. It is also a CATALOGUE: it renders disabled
+    // controls, forced states and deliberately-failing Carbon tokens as exhibits,
+    // so a generic DOM sweep reads its documentation as defects. Where a page
+    // publishes its own measurements, believe them instead of forming a second
+    // opinion — the measuring belongs next to the pixels.
+    const board = await page.evaluate(() => window.__board ?? null);
+    if (board) {
+      await page.close();
+      console.log(
+        `note ${screen} · ${theme} — ${board.pairs} pairs measured on the page, ` +
+          `${board.fails} documented below threshold`,
+      );
+      for (const f of (board.failed ?? []).slice(0, 4)) console.log(`       ${f}`);
+      // Not counted: these are Carbon's own token pairs, catalogued on purpose.
+      continue;
+    }
+
     const fails = await page.evaluate(probe);
     await page.close();
     total += fails.length;
