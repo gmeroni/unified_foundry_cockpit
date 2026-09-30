@@ -6,131 +6,47 @@
     <title>Q3.26 overview — Unified Foundry</title>
     <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
     <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="vendor/carbon-charts.css" />
     <link rel="stylesheet" href="app.css" />
   </head>
   <body>
     <!-- ══ UI Shell: Carbon's header, with global actions ══ -->
-    <header class="cds--header cds--g100" aria-label="Unified Foundry">
-      <a class="cds--header__name" href="index.html">
-        <span class="cds--header__name--prefix">Unified Foundry&nbsp;</span>
-        Resource &amp; contract
-      </a>
-      <nav class="cds--header__nav" aria-label="Scope">
-        <ul class="cds--header__menu-bar">
-          <li><a class="cds--header__menu-item cds--header__menu-item--current" href="#">Q3.26</a></li>
-          <li><a class="cds--header__menu-item" href="04-roadmap.html">Full horizon</a></li>
-        </ul>
-      </nav>
-      <div class="cds--header__global">
-        <div class="cds--header__action" style="width:auto;flex:none;padding:0 1rem;display:flex;align-items:center;white-space:nowrap;cursor:default">
-          <span style="font-size: 0.75rem; font-family: 'IBM Plex Mono', monospace">
-            SAVED&nbsp;09:42&nbsp;·&nbsp;REV&nbsp;<b style="color: #42be65">D</b>
-          </span>
-        </div>
-        <button class="cds--header__action" type="button" aria-label="Change quarter">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M26 4h-4V2h-2v2h-8V2h-2v2H6a2 2 0 00-2 2v20a2 2 0 002 2h20a2 2 0 002-2V6a2 2 0 00-2-2zm0 22H6V12h20zm0-16H6V6h4v2h2V6h8v2h2V6h4z"/>
-          </svg>
-        </button>
-        <button class="cds--header__action" type="button" aria-label="Data and settings">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M27 16.76v-1.53l1.92-1.68A2 2 0 0029.3 11l-2.36-4a2 2 0 00-1.73-1 2 2 0 00-.64.1l-2.43.82a11.35 11.35 0 00-1.31-.75l-.51-2.52a2 2 0 00-2-1.61h-4.68a2 2 0 00-2 1.61l-.51 2.52a11.48 11.48 0 00-1.32.75l-2.38-.82a2 2 0 00-.64-.1 2 2 0 00-1.73 1L2.7 11a2 2 0 00.41 2.51L5 15.24v1.53L3.11 18.45A2 2 0 002.7 21l2.36 4a2 2 0 001.73 1 2 2 0 00.64-.1l2.43-.82a11.35 11.35 0 001.31.75l.51 2.52a2 2 0 002 1.61h4.72a2 2 0 002-1.61l.51-2.52a11.48 11.48 0 001.32-.75l2.42.82a2 2 0 00.64.1 2 2 0 001.73-1l2.28-4a2 2 0 00-.41-2.51zM16 22a6 6 0 116-6 6 6 0 01-6 6z"/>
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- ══ Side nav ══ -->
-    <nav class="cds--side-nav cds--side-nav--fixed cds--side-nav--expanded cds--g10" aria-label="Sections">
-      <ul class="cds--side-nav__items">
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            This quarter
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link cds--side-nav__link--current" href="01-overview.html" aria-current="page">
-            <span class="cds--side-nav__link-text">Overview</span>
-          </a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="02-capacity.html"><span class="cds--side-nav__link-text">Team capacity</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="03-estimates.html"><span class="cds--side-nav__link-text">Project estimates</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            Full horizon
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="04-roadmap.html"><span class="cds--side-nav__link-text">Roadmap</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="05-contract.html"><span class="cds--side-nav__link-text">Contract &amp; SOW</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            Setup
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="06-data.html"><span class="cds--side-nav__link-text">Data &amp; settings</span></a>
-        </li>
-      </ul>
+    <!-- ══ THE PLEX SITE'S OWN STRUCTURE, applied to a cockpit ══
+         A coral rule of numbered sections, then a drenched blue field carrying
+         enormous light Plex. The reference uses a lighter coral; white on it does
+         not clear AA, so this is Carbon red-60, which reads the same and does. -->
+    <nav class="railbar" aria-label="Sections">
+      <a class="railbar__i railbar__i--on" href="01-overview.html" aria-current="page"><b>01</b> Overview</a>
+      <a class="railbar__i" href="02-capacity.html"><b>02</b> Team</a>
+      <a class="railbar__i" href="03-estimates.html"><b>03</b> Estimates</a>
+      <a class="railbar__i" href="04-roadmap.html"><b>04</b> Roadmap</a>
+      <a class="railbar__i" href="05-contract.html"><b>05</b> Contract</a>
+      <a class="railbar__i" href="06-data.html"><b>06</b> Data</a>
+      <span class="railbar__sp"></span>
+      <span class="railbar__i railbar__i--quiet">Q3.26 &middot; rev D &middot; saved 09:42</span>
     </nav>
 
     <main class="cds--content app-content">
-      <!-- ══ page header: breadcrumb, title, KPI row ══ -->
-      <div class="app-pagehead">
-        <!-- full-width: a bare cds--css-grid caps at 99rem (1584px), which at 3440
-             centres the whole header in half the frame. -->
-        <div class="cds--css-grid cds--css-grid--full-width">
-        <div class="cds--css-grid-column cds--col-span-100" style="margin-bottom:1rem">
-            <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="index.html">Unified Foundry</a></div>
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="#">Q3 2026</a></div>
-          <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Overview</span></div>
-        </nav>
-          </div>
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
-            <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
-              September is short three skills
-            </h1>
-            <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.75rem 0 0; max-width: 60ch">
-              Staffed supply covers 82% of what the portfolio demands this quarter. Two of the
-              three shortfalls are the same role in consecutive months, which is one hire
-              rather than two.
-            </p>
-          </div>
+      <section class="drench">
+        <div class="drench__in">
+          <p class="drench__eyebrow">01 &mdash; Q3 2026 &middot; Jul to Sep</p>
+          <h1 class="drench__h">September is short three&nbsp;skills.</h1>
+          <p class="drench__lede">
+            Staffed supply covers 82% of what the portfolio demands. Two of the three
+            shortfalls are the same role in consecutive months, which is one hire rather
+            than two.
+          </p>
 
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
-            <div class="cds--css-grid cds--subgrid cds--subgrid--wide">
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Supply</span><span class="kpi__v">11.8</span><span class="kpi__u">FTE / month</span></div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Demand</span><span class="kpi__v">14.3</span><span class="kpi__u">FTE / month</span></div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi kpi--deficit">
-                  <span class="kpi__k">Net gap</span><span class="kpi__v">−2.5</span>
-                  <span class="kpi__u">FTE / month</span>
-                  <div class="cds--progress-bar cds--progress-bar--big cds--progress-bar--indented" style="margin-top: 0.25rem">
-                    <div class="cds--progress-bar__track"><div class="cds--progress-bar__bar" style="transform: scaleX(0.82); background: var(--deficit)"></div></div>
-                  </div>
-                </div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Out of tolerance</span><span class="kpi__v">7</span><span class="kpi__u">of 27 cells</span></div>
-              </div>
-            </div>
+          <div class="drench__figs">
+            <div class="dfig"><span class="dfig__k">Supply</span><span class="dfig__v">11.8</span><span class="dfig__u">FTE / month</span></div>
+            <div class="dfig"><span class="dfig__k">Demand</span><span class="dfig__v">14.3</span><span class="dfig__u">FTE / month</span></div>
+            <div class="dfig dfig--lead"><span class="dfig__k">Net gap</span><span class="dfig__v">&minus;2.5</span><span class="dfig__u">FTE / month</span></div>
+            <div class="dfig"><span class="dfig__k">Out of tolerance</span><span class="dfig__v">7</span><span class="dfig__u">of 27 cells</span></div>
           </div>
         </div>
-      </div>
+        <a class="drench__go" href="02-capacity.html">Staff<br />September</a>
+      </section>
 
-      <!-- ══ an inline notification: Carbon's own, not a bespoke banner ══ -->
       <div class="cds--inline-notification cds--inline-notification--warning" role="status" style="max-width: none; margin-bottom: 2rem">
         <div class="cds--inline-notification__details">
           <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -150,10 +66,10 @@
         <section>
           <div class="sec-head">
             <div>
-              <h2 class="cds--type-heading-03">Supply minus demand, by skill</h2>
+              <h2 class="cds--type-heading-03">Where the quarter is short</h2>
               <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
-                Tolerance is ±0.5 FTE. Cells inside it are left unmarked, so every coloured
-                cell on this table is one you have to act on.
+                Demand climbs through the quarter and staffed supply does not. Tolerance is
+                &plusmn;0.5&nbsp;FTE; only the bars past it need a decision.
               </p>
             </div>
             <div class="cds--content-switcher" role="tablist">
@@ -162,7 +78,13 @@
             </div>
           </div>
 
-          <div class="cds--data-table-container">
+          <div class="chartrow">
+            <div class="chartbox"><div id="ch-month"></div></div>
+            <div class="chartbox"><div id="ch-skill"></div></div>
+          </div>
+
+          <details class="figures">
+            <summary>The figures behind the chart</summary>
             <div class="cds--data-table-content">
               <table class="cds--data-table cds--data-table--sm cds--data-table--zebra">
                 <thead>
@@ -196,7 +118,7 @@
               <span class="key__i"><span class="key__s"></span>within ±0.5 FTE</span>
               <span class="key__i"><span class="key__s hatch"></span>pipeline, not contracted</span>
             </div>
-          </div>
+          </details>
         </section>
 
         <aside>
@@ -225,6 +147,101 @@
         </aside>
       </div>
     </main>
+
+    <script src="vendor/carbon-charts.js"></script>
+    <script>
+      /*
+       * Real @carbon/charts, not a hand-drawn SVG. Two charts replace what used to
+       * be a 9x5 table of decimals as the hero: a tool about quantities over time
+       * was rendering every one of them as a number in a grey row.
+       *
+       * The table is not deleted — it moved into <details> underneath, because the
+       * exact figure still has to be reachable. The chart answers "where am I
+       * short", the table answers "by exactly how much".
+       */
+      const C = window.Charts;
+
+      // supply 11.8 avg, demand 14.3 avg, gap +1.0 / -3.0 / -5.5 — the same
+      // figures the table foots to, so the graphic cannot drift from it.
+      const byMonth = [
+        { group: 'Supply', key: 'Jul 26', value: 12.0 },
+        { group: 'Supply', key: 'Aug 26', value: 11.8 },
+        { group: 'Supply', key: 'Sep 26', value: 11.6 },
+        { group: 'Demand', key: 'Jul 26', value: 11.0 },
+        { group: 'Demand', key: 'Aug 26', value: 14.8 },
+        { group: 'Demand', key: 'Sep 26', value: 17.1 },
+      ];
+
+      // Sorted, so the answer is the top of the chart rather than a hunt across
+      // 27 cells. Grouped by SIGN so colour carries short-vs-over and nothing else.
+      const bySkill = [
+        { group: 'Short', key: 'Senior Engineer', value: -1.2 },
+        { group: 'Short', key: 'Engineer', value: -1.0 },
+        { group: 'Short', key: 'Data Engineer', value: -0.5 },
+        { group: 'Short', key: 'Test Engineer', value: -0.4 },
+        { group: 'Short', key: 'Demand Analyst', value: -0.3 },
+        { group: 'Short', key: 'Solution Architect', value: -0.1 },
+        { group: 'Within', key: 'Squad Coordinator', value: 0.0 },
+        { group: 'Over', key: 'Platform Engineer', value: 0.3 },
+        { group: 'Over', key: 'Junior Engineer', value: 0.7 },
+      ];
+
+      const ink = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const themeOf = () =>
+        document.documentElement.dataset.theme === 'dark' ? 'g100' : 'white';
+
+      let monthChart, skillChart;
+      function draw() {
+        document.getElementById('ch-month').innerHTML = '';
+        document.getElementById('ch-skill').innerHTML = '';
+
+        monthChart = new C.GroupedBarChart(document.getElementById('ch-month'), {
+          data: byMonth,
+          options: {
+            title: 'Supply against demand, by month',
+            theme: themeOf(),
+            height: '320px',
+            axes: {
+              left: { mapsTo: 'value', title: 'FTE per month' },
+              bottom: { mapsTo: 'key', scaleType: 'labels' },
+            },
+            color: { scale: { Supply: ink('--cds-text-secondary'), Demand: ink('--deficit') } },
+            toolbar: { enabled: false },
+          },
+        });
+
+        skillChart = new C.SimpleBarChart(document.getElementById('ch-skill'), {
+          data: bySkill,
+          options: {
+            title: 'Quarter gap by skill',
+            theme: themeOf(),
+            height: '320px',
+            axes: {
+              // default truncation clipped "Platform Engin…" and "Solution Archi…"
+              left: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'value', title: 'FTE short (−) or spare (+)' },
+            },
+            bars: { maxWidth: 18 },
+            color: {
+              scale: {
+                Short: ink('--deficit'),
+                Within: ink('--cds-text-helper'),
+                Over: ink('--surplus'),
+              },
+            },
+            toolbar: { enabled: false },
+          },
+        });
+      }
+      draw();
+
+      // Carbon charts bake the theme in at construction, so a theme flip has to
+      // rebuild them. Watching the attribute keeps the toggle honest.
+      new MutationObserver(draw).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+    </script>
 
     <div class="mockbar">
       <button onclick="document.documentElement.dataset.theme='light'">White</button>
