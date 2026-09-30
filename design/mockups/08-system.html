@@ -386,7 +386,7 @@
          show that is to put the two bars on the same ground side by side. */
       .tf {
         display: grid;
-        grid-template-columns: minmax(8rem, 12rem) repeat(3, minmax(11rem, 1fr));
+        grid-template-columns: minmax(10rem, 14rem) repeat(3, minmax(11rem, 1fr));
         border-top: 1px solid var(--cds-border-subtle);
         background: var(--cds-layer-01);
       }
@@ -433,6 +433,12 @@
         color: var(--cds-text-primary);
         font-weight: 600;
       }
+      /* the board marks its own failures the way it tells everyone else to */
+      .tf__r.is-fail,
+      .tf__r.is-fail b {
+        color: var(--cds-text-error);
+        font-weight: 600;
+      }
       .tf--wrong {
         background: var(--cds-layer-01);
       }
@@ -448,7 +454,10 @@
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
       }
-      @media (min-width: 160rem) {
+      /* THREE cards, so the track count wants to be three as soon as a chart
+         still reads at a third of the page. Two tracks left the stacked bar
+         alone in row 2 beside an empty cell at every width above 1056. */
+      @media (min-width: 100rem) {
         .chartgrid {
           grid-template-columns: repeat(3, minmax(0, 1fr));
         }
@@ -2999,10 +3008,26 @@
         attributes: true,
         attributeFilter: ['data-theme'],
       });
+      /* A FULL-PAGE SCREENSHOT RESIZES THE VIEWPORT, and that used to rebuild
+         every chart mid-capture: Chromium photographed them in the state
+         Carbon paints before its enter animation runs, so all three charts
+         came out flat grey in the full-page PNG and correct on screen. The
+         markup was right, the fills were right, getComputedStyle said red, and
+         the image said grey — which is exactly the kind of bug this project
+         keeps finding only by looking at the picture.
+         The charts depend on the container WIDTH. A height-only resize is a
+         capture, not a layout change, and must not touch them. */
       let t;
+      let lastW = window.innerWidth;
       addEventListener('resize', () => {
         clearTimeout(t);
-        t = setTimeout(all, 100);
+        t = setTimeout(() => {
+          render();
+          if (window.innerWidth !== lastW) {
+            lastW = window.innerWidth;
+            drawCharts();
+          }
+        }, 100);
       });
       /* indeterminate is a property, not an attribute */
       document.querySelectorAll('[data-indeterminate]').forEach((n) => (n.indeterminate = true));

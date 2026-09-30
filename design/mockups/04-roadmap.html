@@ -35,15 +35,17 @@
           grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
         }
       }
+      /* At 3440 a 1fr rail is over a thousand pixels and the label ended up a
+         screen away from its figure. Capping the CONTENT left a tile half
+         empty, which reads as a bug; capping the TRACK is the actual fix. */
+      @media (min-width: 2560px) {
+        .rm-cliff {
+          grid-template-columns: minmax(0, 1fr) 36rem;
+        }
+      }
       .rm-read {
         background: var(--cds-layer-01);
         padding: 1.5rem;
-      }
-      /* At 3440 this column is over a thousand pixels wide and the label ended
-         up a screen away from its figure. The tile still fills the column; its
-         contents stop at a readable measure. */
-      .rm-read > * {
-        max-inline-size: 34rem;
       }
       .rm-read__r {
         display: flex;

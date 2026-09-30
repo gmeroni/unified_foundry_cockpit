@@ -36,7 +36,13 @@ const probe = () => {
   const parse = (c) => {
     const m = c.match(/-?[\d.]+/g);
     if (!m) return null;
-    const [r, g, b, a] = m.map(Number);
+    let [r, g, b, a] = m.map(Number);
+    // Chromium serialises a resolved color-mix() as `color(srgb 0.93 0.90 0.91)`
+    // — 0..1 floats, not 0..255. Reading those as bytes made every tinted cell
+    // measure against near-black and report ~2.7 where the true ratio is ~6.4.
+    // Fifth false report from this script, and the fourth with the same cause:
+    // a value that LOOKS like the thing it is not.
+    if (/^color\(/.test(c)) [r, g, b] = [r * 255, g * 255, b * 255];
     return { r, g, b, a: m.length === 4 ? a : 1 };
   };
   const over = (fg, bg) => ({
@@ -64,7 +70,16 @@ const probe = () => {
   const bgAt = (n) => {
     for (const pseudo of [null, '::before', '::after']) {
       const cs = getComputedStyle(n, pseudo);
-      if (pseudo && cs.content === 'none') continue;
+      if (pseudo) {
+        // A pseudo only counts as a ground if it actually covers the element.
+        // Carbon's content switcher uses ::before both as the selected FILL and,
+        // on the unselected buttons, as a 1px divider that is scaled away — and
+        // reading the divider as a ground reported white text on near-black.
+        if (cs.content === 'none') continue;
+        if (parseFloat(cs.opacity) === 0) continue;
+        if (/scale\(\s*0*\.?0*\s*[,)]/.test(cs.transform || '')) continue;
+        if (parseFloat(cs.width) < 4 || parseFloat(cs.height) < 4) continue;
+      }
       const c = parse(cs.backgroundColor);
       if (c && c.a > 0) return c;
     }

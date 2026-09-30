@@ -23,10 +23,6 @@
          app.css owns everything else about .drench; these are the two things a
          measured page needs that a full-width page does not. */
       .drench {
-        /* butt the black rule. app-content's 2rem top padding was leaving a
-           white band between the chrome and the field, which reads as a gap
-           rather than as a masthead. */
-        margin-block-start: -2rem;
         /* The 2rem term is not padding taste, it is the bleed. .drench is pulled
            2rem wider than its containing block on each side, so a percentage
            inside it resolves against a box 4rem NARROWER than the field. Without
@@ -38,26 +34,6 @@
         .drench {
           padding-inline: max(2rem, calc(2rem + (100% - 1400px) / 2));
         }
-      }
-      /* The lead figure is set half as big again, which pushed its unit line a
-         row below the other three and read as a misalignment rather than as
-         emphasis. Three shared rows put every label, every value and every unit
-         on one line, and the size difference is then the only thing that shows. */
-      .drench__figs {
-        display: grid;
-        grid-auto-flow: column;
-        justify-content: start;
-        grid-template-rows: auto auto auto;
-        /* app.css sets gap:2.5rem, which as a GRID gap applies to both axes and
-           blew the three lines of each figure 40px apart. Columns keep 2.5rem;
-           rows take the 0.25rem .dfig was already using. */
-        row-gap: 0.25rem;
-      }
-      .dfig {
-        display: grid;
-        grid-row: 1 / span 3;
-        grid-template-rows: subgrid;
-        align-items: end;
       }
 
       /* (b) PAGE LAYOUT. One ~1000px measure at every width, because this

@@ -45,12 +45,39 @@
          not something you find a screen in. */
       .screens {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         /* The 1px gap is the divider and the page shows through it, so a row
            that does not fill leaves page rather than a phantom ninth tile. */
         gap: 1px;
         background: var(--cds-background);
         max-width: 110rem;
+      }
+      /* FOUR, not auto-fill. auto-fill gave five tracks at 1920 and eight
+         tiles then made a row of five and a row of three, so the contents of
+         the document ended in two holes. Eight items want a factor of eight. */
+      @media (min-width: 66rem) {
+        .screens {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+      /* The prose that follows is a measure, not a column of a layout. Left as
+         one column it left 1400px of empty page beside it at 1920. Two columns
+         keep the measure and use the page. */
+      .howto {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0 4rem;
+        max-width: 100rem;
+      }
+      @media (min-width: 66rem) {
+        .howto {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .howto p {
+        color: var(--cds-text-secondary);
+        margin: 0 0 1.25rem;
+        max-width: 68ch;
       }
       a.screen {
         display: grid;
@@ -212,32 +239,34 @@
         </div>
 
         <h2 class="cds--type-heading-03" style="margin: 3rem 0 1rem">How to read these</h2>
-        <p class="cds--type-body-01" style="color: var(--cds-text-secondary); max-width: 68ch; margin: 0 0 1rem">
-          Every screen is a numbered rule, a drenched field carrying one claim, and a
-          neutral ground under everything that has to be read. Colour goes on at page
-          scale where the page is telling you something and comes off entirely where a
-          number is. The field has exactly two hues — Carbon's shell black and IBM Blue —
-          and neither of them is red.
-        </p>
-        <p class="cds--type-body-01" style="color: var(--cds-text-secondary); max-width: 68ch; margin: 0 0 1rem">
-          Colour is never the only channel. Deficit, surplus and warning get a hue and also
-          a sign and a weight; pipeline gets a 45&deg; hatch and no hue at all, which is what
-          keeps IBM Blue meaning "interactive" and nothing else; a rate tier is rule weight;
-          a funding source is a two-letter code. Screen 08 proves it by drawing the whole
-          channel table twice, the second time desaturated — and by desaturating the chart
-          series too, which is where the argument is currently thinnest.
-        </p>
-        <p class="cds--type-body-01" style="color: var(--cds-text-secondary); max-width: 68ch; margin: 0 0 1rem">
-          Text and fill are different thresholds, and conflating them is what made the first
-          charts look muddy. A label owes 4.5:1 and takes the 70-step ink. A bar owes 3:1
-          and takes the brighter fill. Section 02 of the board draws both on the same ground
-          with their live ratios, and the third column next to the fourth is the argument.
-        </p>
-        <p class="cds--type-body-01" style="color: var(--cds-text-secondary); max-width: 68ch">
-          Every screen renders at 1280, 1920 and 3440 with no page-level horizontal scroll,
-          in both the White and the Gray 100 theme. Reclaimed width above 2560 becomes a
-          second region, never a wider grid.
-        </p>
+        <div class="howto cds--type-body-01">
+          <p>
+            Every screen is a numbered rule, a drenched field carrying one claim, and a
+            neutral ground under everything that has to be read. Colour goes on at page
+            scale where the page is telling you something and comes off entirely where a
+            number is. The chrome has exactly two hues — Carbon's shell black and IBM Blue —
+            and neither of them is red.
+          </p>
+          <p>
+            Colour is never the only channel. Deficit, surplus and warning get a hue and also
+            a sign and a weight; pipeline gets a 45&deg; hatch and no hue at all, which is what
+            keeps IBM Blue meaning "interactive" and nothing else; a rate tier is rule weight;
+            a funding source is a two-letter code. Screen 08 proves it by drawing the whole
+            channel table twice, the second time desaturated — and by desaturating the chart
+            series too, which is where the argument is currently thinnest.
+          </p>
+          <p>
+            Text and fill are different thresholds, and conflating them is what made the first
+            charts look muddy. A label owes 4.5:1 and takes the 70-step ink. A bar owes 3:1
+            and takes the brighter fill. Section 02 of the board draws both on the same ground
+            with their live ratios, and the third column next to the fourth is the argument.
+          </p>
+          <p>
+            Every screen renders at 1280, 1920 and 3440 with no page-level horizontal scroll,
+            in both the White and the Gray 100 theme. Reclaimed width above 2560 becomes a
+            second region, never a wider grid.
+          </p>
+        </div>
 
         <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:2rem">
           <a class="cds--btn cds--btn--primary app-cta" href="01-overview.html">Start at the overview</a>

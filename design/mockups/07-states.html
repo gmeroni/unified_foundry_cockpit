@@ -19,34 +19,11 @@
          the same 1680px measure as the catalogue below, so there is one
          vertical spine down the page instead of two. app.css owns the rest. */
       .drench {
-        /* butt the black rule; app-content's 2rem top padding was leaving a
-           white band between chrome and field, which reads as a gap. */
-        margin-block-start: -2rem;
         /* The 2rem term is not padding taste, it is the bleed. .drench is pulled
            2rem wider than its containing block on each side, so a percentage
            inside it resolves against a box 4rem NARROWER than the field, and the
            headline lands 32px left of the catalogue edge below it. */
         padding-inline: max(2rem, calc(2rem + (100% - 1680px) / 2));
-      }
-      /* The lead figure is set half as big again, which pushed its unit line a
-         row below the other three and read as a misalignment rather than as
-         emphasis. Three shared rows put every label, every value and every unit
-         on one line, and the size difference is then the only thing that shows. */
-      .drench__figs {
-        display: grid;
-        grid-auto-flow: column;
-        justify-content: start;
-        grid-template-rows: auto auto auto;
-        /* app.css sets gap:2.5rem, which as a GRID gap applies to both axes and
-           blew the three lines of each figure 40px apart. Columns keep 2.5rem;
-           rows take the 0.25rem .dfig was already using. */
-        row-gap: 0.25rem;
-      }
-      .dfig {
-        display: grid;
-        grid-row: 1 / span 3;
-        grid-template-rows: subgrid;
-        align-items: end;
       }
 
       /* (b) CATALOGUE LAYOUT */
@@ -175,25 +152,28 @@
         block-size: 3rem;
         margin-block-end: 0.75rem;
       }
+      /* The same three shared rows app.css gives .drench__figs, so the skeleton
+         bottoms out on the lines the real figures will land on. Kept in step
+         with .drench__figs by hand; if that anatomy changes, this follows. */
       .sk-figs {
-        /* the same three shared rows the real .drench__figs uses, so the
-           skeleton bottoms out on the same lines the figures will */
         display: grid;
         grid-auto-flow: column;
-        justify-content: start;
+        /* max-content, not auto: auto tracks stretch to fill the field and the
+           four figures drifted apart across the whole width instead of
+           clustering at the left the way the real ones do. */
+        grid-auto-columns: max-content;
         grid-template-rows: auto auto auto;
-        /* a grid gap is BOTH axes. 2.5rem between the figures, 0.25rem between
-           a figure's three lines — the same 0.25rem .dfig itself uses. */
-        gap: 0.25rem 2.5rem;
+        align-items: end;
+        column-gap: 2.5rem;
+        row-gap: 0.25rem;
         margin-block-start: 2rem;
         padding-block-start: 1.5rem;
         border-block-start: 1px solid rgba(255, 255, 255, 0.35);
       }
       .sk-figs > div {
         display: grid;
-        grid-row: 1 / span 3;
         grid-template-rows: subgrid;
-        align-items: end;
+        grid-row: span 3;
         inline-size: 7.5rem;
       }
       .sk-figs .cds--skeleton__text {

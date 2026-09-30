@@ -155,17 +155,37 @@
   font-family: 'IBM Plex Mono', monospace;
   font-variant-numeric: tabular-nums lining-nums;
 }
+/* ══ THESE MUST OUT-SPECIFY CARBON, AND FOR A LONG TIME THEY DID NOT ══
+ * Carbon declares `.cds--data-table td { color: text-secondary }` at (0,1,1).
+ * A bare `.c-def` is (0,1,0) and loses. So every short cell on every screen
+ * painted its tint correctly and then rendered the FIGURE in Carbon's grey —
+ * measured rgb(82,82,82) where #a2191f was intended. The ink channel, which is
+ * the whole point of the semantic palette, was dead in every table in the deck
+ * and had been since the tokens landed. Nothing in the markup or the token file
+ * showed it; only reading the computed colour off a painted cell did.
+ *
+ * `.c-in` is deliberately NOT just promoted. Its intended --cds-text-helper is
+ * 4.57 on layer-01, while the Carbon grey it was accidentally getting is 7.10.
+ * Promoting it as-written would have traded a silent no-op for a worse ratio, so
+ * it takes text-secondary on purpose and keeps the better number.
+ */
+.cds--data-table td.c-def,
+td.c-def,
 .c-def {
   background: var(--tint-deficit);
   color: var(--deficit);
   font-weight: 600;
 }
+.cds--data-table td.c-sur,
+td.c-sur,
 .c-sur {
   background: var(--tint-surplus);
   color: var(--surplus);
 }
+.cds--data-table td.c-in,
+td.c-in,
 .c-in {
-  color: var(--cds-text-helper);
+  color: var(--cds-text-secondary);
 }
 /* .col-sum is a COLUMN marker and .c-def/.c-sur are CELL semantics. Declared in
    this order the summary grey won on equal specificity and erased the deficit
