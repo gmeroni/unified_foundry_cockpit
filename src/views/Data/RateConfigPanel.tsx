@@ -89,7 +89,7 @@ export function RateConfigPanel() {
   });
 
   return (
-    <section className="card glass data-panel">
+    <section className="card panel data-panel">
       <h2 className="data-panel__heading">Rate Card</h2>
       <p className="data-panel__hint">
         Man-days within the baseline threshold bill at the baseline rate; the remainder bills at

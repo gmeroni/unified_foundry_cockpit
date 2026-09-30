@@ -1,11 +1,20 @@
 /*
- * app.css — modern reset, base typography/color, body mesh backdrop,
- * root layout helpers, scrollbar, and small shared primitives
- * (.card, .chip, .num, focus-visible ring).
+ * app.css — modern reset, base typography/color, root layout helpers,
+ * scrollbar, and small shared primitives (.panel, .card, .chip, .num,
+ * focus-visible ring).
+ *
+ * NO BODY BACKDROP ANY MORE, and its removal is part of the palette port
+ * rather than housekeeping. `body::before` painted a three-stop accent/surplus
+ * mesh and `body::after` a 4% turbulence grain, both sized for a frosted shell
+ * that has been deleted: the grain existed so "flat surfaces and the frosted
+ * glass pick up a subtle film texture", and the mesh existed so there was
+ * something for the blur to blur. With an opaque keyline panel over them, a
+ * tinted page is no longer depth — it is just a tint under every card, and it
+ * spends the one chromatic signal this direction has on decoration. The page
+ * is --c-bg and nothing else.
  */
 
 @import './tokens.css';
-@import './glass.css';
 
 /* ---- Reset ---- */
 *,
@@ -91,6 +100,11 @@ body {
   line-height: var(--lh-normal);
   color: var(--c-text);
   background-color: var(--c-bg);
+  /* ON :root RATHER THAN PER COMPONENT, and the omission had a cost. The
+     heatmap is a bespoke div grid rather than a DataGrid, so it never picked
+     up `.num` — the one surface in the app entirely about comparing
+     magnitudes down a column was set in proportional figures. */
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 h1,
@@ -121,71 +135,6 @@ h3 {
   font-size: var(--fs-lg);
 }
 
-/* ---- Body backdrop: calm layered mesh, low-saturation ---- */
-/* Rendered on a fixed, pointer-transparent pseudo-element behind everything
-   (z-index -1) rather than `background-attachment: fixed`, which forces an
-   expensive per-scroll repaint and composites badly under backdrop-filter
-   (scroll jank + headless-render stalls). The pseudo-element pins cheaply. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background-color: var(--c-bg);
-  background-image:
-    radial-gradient(
-      760px 520px at 12% -8%,
-      color-mix(in srgb, var(--c-accent) 16%, transparent),
-      transparent 60%
-    ),
-    radial-gradient(
-      680px 560px at 108% 12%,
-      color-mix(in srgb, var(--c-surplus) 12%, transparent),
-      transparent 65%
-    ),
-    radial-gradient(
-      900px 700px at 50% 118%,
-      color-mix(in srgb, var(--c-accent) 8%, transparent),
-      transparent 70%
-    );
-  background-repeat: no-repeat;
-}
-
-/* Fine grain over the ambient backdrop (behind all content) so flat surfaces
-   and the frosted glass pick up a subtle film texture, not digital flatness.
-   Opaque data grids sit above it, so legibility is untouched. */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.04;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-/* Slightly stronger grain in dark mode.
- *
- * WRITTEN TWICE, for the reason tokens.css's header gives at length: the
- * explicit selector is what app/theme-script.tsx sets before first paint, and
- * the media block is the fallback for every case where that script does not run
- * — JavaScript off, or an inline script refused by a CSP that forgot to nonce
- * it. With only the first rule, those users got a dark page wearing the light
- * theme's grain. Small, but it is the same drift that once shipped a near-white
- * pipeline chip on a #0f1016 surface, and the same fix.
- *
- * The media block excludes both explicit values, so the two can never compete. */
-html[data-theme='dark'] body::after {
-  opacity: 0.055;
-}
-
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme='light']):not([data-theme='dark']) body::after {
-    opacity: 0.055;
-  }
-}
-
 /* ---- Focus ring ---- */
 :focus-visible {
   outline: 2px solid var(--c-accent);
@@ -193,23 +142,41 @@ html[data-theme='dark'] body::after {
   border-radius: var(--r-sm);
 }
 
-/* ---- Shared primitives ---- */
-.card {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+/* ---- The panel: this app's one containment primitive ----------------------
+ *
+ * REPLACES styles/glass.css, WHICH IS DELETED, AND THE CLASS WAS RENAMED
+ * RATHER THAN REDEFINED. `.glass` drew a translucent fill, a blur, a light
+ * inner highlight and a tinted 32px shadow. All four are gone: Stripe Apps —
+ * the product half of this direction, and the half every surface with a
+ * number on it follows — publishes no elevation scale at all, because
+ * containment is a 1px rule. Keeping the NAME on a rule that draws a keyline
+ * would have been the quiet lie this codebase spends its comments hunting,
+ * and `.glass` is a class in markup rather than a token, so a rename is
+ * mechanical and complete. Nineteen files, no compound selector left behind.
+ *
+ * THE BLUR'S REMOVAL IS ALSO AN UNBLOCKING. scripts/css-parity.mjs records
+ * that backdrop-filter panels "hang headless screenshotting", which is why
+ * this repo could never hold screenshot baselines. Nothing here blurs now.
+ */
+.panel {
+  background: var(--c-surface);
+  border: var(--keyline);
   border-radius: var(--r-card);
-  box-shadow: var(--sh-glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-  padding: var(--sp-5);
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .card {
-    background: var(--c-surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+/* For the three surfaces that genuinely float OVER content and therefore owe
+   the reader a depth cue a keyline cannot give: the sticky nav, a modal, a
+   popover. Everywhere else, a shadow is decoration. */
+.panel--raised {
+  box-shadow: var(--sh-2);
+}
+
+/* A panel with the standard interior. */
+.card {
+  background: var(--c-surface);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  padding: var(--sp-5);
 }
 
 .chip {
@@ -257,7 +224,11 @@ html[data-theme='dark'] body::after {
 .chip--value,
 .chip--da {
   color: var(--fund);
-  background: color-mix(in srgb, var(--fund) 13%, var(--c-surface));
+  /* 8% AND NOT 13%. The dark funding hues are lighter than the light ones by
+     design, so the same tint percentage lands a lighter chip ground under a
+     lighter ink: --c-fund-core measured 4.42:1 on a 13% wash in dark, which is
+     a miss nobody would see. 8% clears AA on all four in both themes, worst 4.52. */
+  background: color-mix(in srgb, var(--fund) 8%, var(--c-surface));
   border-color: color-mix(in srgb, var(--fund) 32%, transparent);
 }
 .chip--contracted {

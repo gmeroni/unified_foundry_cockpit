@@ -1,7 +1,7 @@
 /*
  * cockpit.css — the hero, read-only surface. Restrained/premium/exec-facing
- * (VARIANCE 4 / MOTION 3 / DENSITY 7). Chrome (.card/.glass) frames the page;
- * heatmap cells stay OPAQUE per the design-tokens contract — never .glass.
+ * (VARIANCE 4 / MOTION 3 / DENSITY 7). Chrome (.card/.panel) frames the page;
+ * heatmap cells stay OPAQUE per the design-tokens contract — never .panel.
  */
 
 .cockpit {

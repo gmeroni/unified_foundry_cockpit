@@ -161,12 +161,25 @@ Stripi's document describes a dashboard track that flips polarity, and
   painting on it. No new pigment enters in dark, so the collision rule above
   cannot be broken by a theme.
 
-### One indigo cannot do both jobs on a dark page
+### One indigo cannot do both jobs on a dark page — *if the label is white*
 
 A link owes 4.5:1 **against** the navy page, needing luminance ≥ .208. The same
-colour carrying a white button label owes 4.5:1 the **other way**, needing
-≤ .183. **No value exists in that gap at any page darkness** — set the page to
-pure black and the constraints still cross.
+colour carrying a **white** button label owes 4.5:1 the other way, needing
+≤ .183. No value exists in that gap at any page darkness — set the page to pure
+black and the constraints still cross.
+
+**The premise is the white label, and it is contingent.** The mockups hit this
+wall because `.btn--p` hard-codes `color: #fff`. The app does not: it has
+`--c-accent-text`, which inverts with the theme, so a light indigo carrying
+*navy* text is both a 7.34 link and a 7.34 button. **The constraint dissolves
+the moment the label is allowed to invert too.** Stated as a law in an earlier
+draft of this file; it is a law about two-colour systems with a fixed label,
+which is a smaller claim and the honest one.
+
+The ladder and the role indirection stay regardless — they carry the hover
+state and the dark accent, and they are what stopped a default and a hover
+button rendering identically. But do not split the pill's role from the link's
+role in the app unless something forces it.
 
 So the five `--indigo-*` rungs are **frozen** at Stripi's published values and
 never change, and `--primary`, `--primary-deep`, `--primary-press`,

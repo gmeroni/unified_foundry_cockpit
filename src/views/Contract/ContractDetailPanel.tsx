@@ -21,7 +21,7 @@ const VIEWS: { id: ContractDetailView; label: string }[] = [
 
 export function ContractDetailPanel({ view, onView }: ContractDetailPanelProps) {
   return (
-    <section className="contract-detail-card glass" aria-label="Contract detail">
+    <section className="contract-detail-card panel" aria-label="Contract detail">
       <div className="contract-detail-card__head">
         <span className="contract-detail-card__eyebrow">
           {view === 'contracted' ? 'Contracted — Work Orders' : 'Pipeline — by quarter'}

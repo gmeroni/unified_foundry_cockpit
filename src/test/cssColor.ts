@@ -26,31 +26,74 @@ export type Rgb = [number, number, number];
 
 const TOKENS = readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8');
 
-/**
- * The custom properties of one theme's block, as a map.
- *
- * The dark values appear twice — an explicit `[data-theme='dark']` block and a
- * `prefers-color-scheme` fallback — and scripts/tokens.test.mjs is what proves
- * they are identical, so taking the FIRST match of each name after the marker is
- * enough here.
- */
-export function tokensFor(theme: Theme): Map<string, string> {
-  const marker = theme === 'light' ? ':root {' : "[data-theme='dark'] {";
-  const from = TOKENS.indexOf(marker);
-  if (from < 0) throw new Error(`no ${theme} token block in tokens.css`);
-  const body = TOKENS.slice(from);
+/** The custom properties declared inside the block a marker opens. */
+function blockProps(marker: string): Map<string, string> {
+  const bare = TOKENS.replace(/\/\*[\s\S]*?\*\//g, '');
+  const from = bare.indexOf(marker);
+  if (from < 0) throw new Error(`no block for ${marker} in tokens.css`);
+  const open = bare.indexOf('{', from);
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < bare.length; i++) {
+    if (bare[i] === '{') depth++;
+    else if (bare[i] === '}' && --depth === 0) {
+      close = i;
+      break;
+    }
+  }
+  if (close < 0) throw new Error(`unbalanced braces after ${marker}`);
   const map = new Map<string, string>();
-  for (const [, name, value] of body.matchAll(/(--[\w-]+):\s*([^;]+);/g)) {
-    if (!map.has(name)) map.set(name, value.trim());
+  for (const [, name, value] of bare.slice(open + 1, close).matchAll(/(--[\w-]+):\s*([^;]+);/g)) {
+    map.set(name, value.trim());
   }
   return map;
 }
 
-/** The declarations inside one CSS rule of a given sheet, by selector. */
+/**
+ * The custom properties in force under one theme, as a map.
+ *
+ * DARK INHERITS LIGHT, AND MODELLING THAT IS THE POINT. `[data-theme='dark']`
+ * sets an attribute on the same `<html>` that `:root` matches, so a token the
+ * dark block does not mention keeps its `:root` value — and after the Stripi
+ * port several deliberately do not mention one. Every `-weak` companion that
+ * is not pinned by a canvas exporter is a `color-mix()` over its own solid and
+ * its own surface, so it re-derives itself when those flip; redeclaring it in
+ * dark would be the second set of numbers the whole arrangement exists to
+ * avoid. This function used to slice from the dark marker to the end of the
+ * file and take the first match of each name, which silently reported those
+ * tokens as UNDEFINED in dark — it only ever worked because the pre-port
+ * palette redeclared literally everything.
+ *
+ * The dark values appear twice — an explicit block and a `prefers-color-scheme`
+ * fallback — and scripts/tokens.test.mjs is what proves they are identical, so
+ * reading only the explicit one is enough.
+ */
+export function tokensFor(theme: Theme): Map<string, string> {
+  const light = blockProps(':root {');
+  if (theme === 'light') return light;
+  return new Map([...light, ...blockProps("[data-theme='dark'] {")]);
+}
+
+/**
+ * The declarations inside one CSS rule of a given sheet, by selector.
+ *
+ * COMMENTS ARE STRIPPED FIRST, and that is a bug fix rather than tidying —
+ * twice over. `declaration` below anchors its match to a `{` or a `;` so that
+ * asking for `color` cannot return `border-color`, and a comment sitting
+ * between the brace and the declaration breaks that anchor: AppShell.css's
+ * `.savestate--saved` explains itself in three lines before setting
+ * `--savestate-ink`, and the property read as absent. The anchor is worth
+ * keeping, so the comment goes. Stripping also removes the hazard
+ * scripts/tokens.test.mjs shipped for one commit — a selector NAMED IN PROSE
+ * being found before the rule that declares it — which several sheets here
+ * are one edit away from (roadmap.css discusses `.rm-bar__label` above the
+ * rule that defines it).
+ */
 export function ruleBody(css: string, selector: string): string {
-  const at = css.indexOf(`${selector} {`);
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const at = bare.indexOf(`${selector} {`);
   if (at < 0) throw new Error(`no rule for ${selector}`);
-  return css.slice(at, css.indexOf('}', at));
+  return bare.slice(at, bare.indexOf('}', at));
 }
 
 export function declaration(css: string, selector: string, prop: string): string | null {

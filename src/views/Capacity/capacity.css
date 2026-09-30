@@ -1,6 +1,6 @@
 /* capacity.css — Team Capacity view: page spacing, add-resource bar, section
    headings. Grids (DataGrid) stay opaque; the add-resource bar is chrome, so
-   it may use the shared .glass primitive. */
+   it may use the shared .panel primitive. */
 
 .capacity {
   display: flex;

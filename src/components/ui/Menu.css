@@ -7,13 +7,14 @@
  *
  * THE POPOVER IS PORTALLED TO <body>, so nothing here may assume a positioned
  * ancestor — `.ui-menu` stays in the card and only the trigger lives in it.
- * Menu.tsx's header has the argument: `.card` sets `backdrop-filter`, which
- * makes each card a stacking context, and a z-index inside one cannot lift a
- * popover above the next one.
+ * Menu.tsx's header has the argument, and it outlived the reason it gave:
+ * `.card` used to set `backdrop-filter`, which made each card a stacking
+ * context so a z-index inside one could not lift a popover above the next.
+ * The frost is gone, but portalling is still right — an `overflow: hidden`
+ * ancestor clips just as well as a stacking context traps.
  *
- * NO COLOUR LITERALS. The surface comes from `.glass--strong` (glass.css scopes
- * it to "modals, popovers over busy content" in as many words), and everything
- * else is a token.
+ * NO COLOUR LITERALS. The surface comes from `.panel.panel--raised`
+ * (styles/app.css), and everything else is a token.
  */
 
 .ui-menu {

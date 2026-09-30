@@ -19,28 +19,27 @@
  * cascade, but the parity harness compares position, so they stay put.
  *
  * ONE DIFFERENCE FROM THE VITE BUNDLE, and it is the compiler's, not this file's.
- * glass.css and app.css carry `@import` lines of their own. postcss-import
- * inlined them per parent, so the Vite bundle held THREE copies of tokens.css
- * and TWO of glass.css — 40 KB of repetition. Turbopack resolves each module
- * once, so each appears here exactly once, at its first position. The imports
- * stay in those two files: they are true statements about what those sheets need,
- * and a bundler that honours them once is the bundler behaving.
+ * app.css carries an `@import` line of its own. postcss-import inlined it per
+ * parent, so the Vite bundle held several copies of tokens.css — tens of KB of
+ * repetition. Turbopack resolves each module once, so it appears here exactly
+ * once, at its first position. The import stays in that file: it is a true
+ * statement about what the sheet needs, and a bundler that honours it once is
+ * the bundler behaving.
  *
- * That collapse moves `.glass` from after recipes.css to before it, which is the
- * only cascade change in the whole migration. It is inert, and checked rather
- * than assumed: recipes.css is the only sheet whose position relative to `.glass`
- * changed, and no element in the app carries `glass` (or `glass--strong`)
- * together with any selector recipes.css defines — every co-occurrence is with
- * ui.css, AppShell.css, KpiStrip.css, capacity.css, app.css or a Contract sheet,
- * all of which sit after both copies either way.
+ * ONE SHEET FEWER THAN THIRTY-SIX. styles/glass.css is deleted with the frost
+ * and `.panel` in app.css replaces it, which moves the primitive one slot
+ * later — from before recipes.css to after it. Inert for the same reason the
+ * migration's own move was: no element in the app carries `panel` together
+ * with any selector recipes.css defines. Every co-occurrence is with ui.css,
+ * AppShell.css, KpiStrip.css, capacity.css, app.css or a Contract sheet, all
+ * of which sit after app.css either way.
  */
 
 @import '@fontsource-variable/geist/wght.css';
 @import '@fontsource-variable/geist-mono/wght.css';
 
-/* ---- Base: tokens, the glass primitive, shared recipes, reset + layout ---- */
+/* ---- Base: tokens, shared recipes, reset + layout + the panel primitive ---- */
 @import '../src/styles/tokens.css';
-@import '../src/styles/glass.css';
 @import '../src/styles/recipes.css';
 @import '../src/styles/app.css';
 

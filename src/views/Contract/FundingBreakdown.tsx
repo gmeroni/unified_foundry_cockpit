@@ -103,7 +103,7 @@ export function FundingBreakdown() {
   };
 
   return (
-    <div className="funding-breakdown glass">
+    <div className="funding-breakdown panel">
       <div className="funding-breakdown__head">
         <div>
           <h2 className="funding-breakdown__title">Funding Breakdown</h2>

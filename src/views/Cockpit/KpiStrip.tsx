@@ -89,7 +89,7 @@ export function KpiStrip({ months, prevMonths = NO_MONTHS }: KpiStripProps) {
 
   return (
     <div className="kpi-strip">
-      <div className="kpi-tile glass">
+      <div className="kpi-tile panel">
         <span className="kpi-tile__label">Supply</span>
         <span className="kpi-tile__value num">
           {formatFte(model.avgSupply)}
@@ -98,7 +98,7 @@ export function KpiStrip({ months, prevMonths = NO_MONTHS }: KpiStripProps) {
         {hasPrev && <DeltaBadge delta={model.dSupply} kind="plain" />}
       </div>
 
-      <div className="kpi-tile glass">
+      <div className="kpi-tile panel">
         <span className="kpi-tile__label">Demand</span>
         <span className="kpi-tile__value num">
           {formatFte(model.avgDemand)}
@@ -107,7 +107,7 @@ export function KpiStrip({ months, prevMonths = NO_MONTHS }: KpiStripProps) {
         {hasPrev && <DeltaBadge delta={model.dDemand} kind="plain" />}
       </div>
 
-      <div className={`kpi-tile kpi-tile--hero glass kpi-tile--${model.netTone}`}>
+      <div className={`kpi-tile kpi-tile--hero panel kpi-tile--${model.netTone}`}>
         <span className="kpi-tile__label">Net Gap</span>
         <span
           className={
@@ -135,7 +135,7 @@ export function KpiStrip({ months, prevMonths = NO_MONTHS }: KpiStripProps) {
         {hasPrev && <DeltaBadge delta={model.dNetGap} kind="gap" />}
       </div>
 
-      <div className="kpi-tile glass">
+      <div className="kpi-tile panel">
         <span className="kpi-tile__label">Deficit Cells</span>
         <span className="kpi-tile__value num">{model.deficitCells}</span>
         <span className="kpi-tile__sub num">of {model.totalCells} this quarter</span>

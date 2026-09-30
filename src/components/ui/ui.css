@@ -47,11 +47,14 @@
   box-shadow: var(--sh-1);
 }
 
-/* Hover shifts colour (toward the foreground) instead of fading opacity, so the
-   CTA keeps full contrast and gains a little lift. */
+/* Hover moves to the next rung of the indigo ladder rather than mixing toward
+   the foreground, so the CTA keeps full contrast and the direction of travel
+   is a decision rather than an arithmetic side effect. It deepens in light and
+   lightens in dark, because the label (--c-accent-text) inverts and the ground
+   has to move AWAY from it. */
 .ui-btn--primary:hover {
-  background: color-mix(in srgb, var(--c-accent) 88%, var(--c-text));
-  border-color: color-mix(in srgb, var(--c-accent) 88%, var(--c-text));
+  background: var(--c-accent-hover);
+  border-color: var(--c-accent-hover);
   box-shadow: var(--sh-2);
 }
 
@@ -143,9 +146,13 @@
   align-items: center;
   justify-content: center;
   padding: var(--sp-5);
-  background: color-mix(in srgb, var(--c-text) 42%, transparent);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+  /* --c-scrim, NOT `color-mix(var(--c-text) 42%, transparent)`, WHICH WAS A
+     REAL DARK-THEME BUG. --c-text is near-white in dark, so that expression
+     laid a MILKY VEIL over a navy app instead of darkening it — the same
+     declaration reading as the quietest mark in one theme and the loudest in
+     the other, with every contrast pair still passing. A scrim has to darken
+     in both themes, which is a job no text token can hold. */
+  background: var(--c-scrim);
   animation: ui-backdrop-in 160ms ease both;
 }
 
@@ -160,13 +167,10 @@
   animation: ui-modal-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* A modal sits over busy content (cards, tables), so the panel is OPAQUE for
-   readability rather than the see-through glass fill — the glass border + shadow
-   still give it a lifted, frosted edge. Higher specificity than `.glass--strong`
-   so it wins regardless of stylesheet order. */
-.ui-modal.glass {
-  background: var(--c-surface);
-}
+/* NO OPAQUE-FILL OVERRIDE HERE ANY MORE. `.ui-modal.glass { background:
+   var(--c-surface) }` existed to cancel the frost on the one surface that
+   could not afford it. `.panel` is opaque by default now, so the override is
+   the default and the rule is gone rather than restated. */
 
 @keyframes ui-backdrop-in {
   from {
@@ -469,7 +473,7 @@
 }
 .ui-toast--info {
   border-left-color: var(--c-accent);
-  background: color-mix(in srgb, var(--c-accent) 8%, var(--glass-bg));
+  background: color-mix(in srgb, var(--c-accent) 8%, var(--c-surface));
 }
 .ui-toast--info .ui-toast__icon {
   color: var(--c-accent);
@@ -477,7 +481,7 @@
 
 .ui-toast--success {
   border-left-color: var(--c-surplus);
-  background: color-mix(in srgb, var(--c-surplus) 9%, var(--glass-bg));
+  background: color-mix(in srgb, var(--c-surplus) 9%, var(--c-surface));
 }
 .ui-toast--success .ui-toast__icon {
   color: var(--c-surplus);
@@ -485,7 +489,7 @@
 
 .ui-toast--error {
   border-left-color: var(--c-deficit);
-  background: color-mix(in srgb, var(--c-deficit) 9%, var(--glass-bg));
+  background: color-mix(in srgb, var(--c-deficit) 9%, var(--c-surface));
 }
 .ui-toast--error .ui-toast__icon {
   color: var(--c-deficit);

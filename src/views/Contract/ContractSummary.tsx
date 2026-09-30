@@ -69,7 +69,7 @@ export function ContractSummary() {
     <div className="contract-summary">
       {/* Hero — Total portfolio as the visible sum of Contracted + Pipeline */}
       <section
-        className="contract-hero glass"
+        className="contract-hero panel"
         aria-label={`Total portfolio ${formatMoney(portfolio)}`}
       >
         <div className="contract-hero__head">
@@ -156,7 +156,7 @@ export function ContractSummary() {
       )}
 
       {/* Slim by-quarter strip — a preview of the panel's full grid. */}
-      <section className="contract-strip glass" aria-label="Contracted vs pipeline, by quarter">
+      <section className="contract-strip panel" aria-label="Contracted vs pipeline, by quarter">
         <div className="contract-strip__head">
           <span className="contract-strip__title">By quarter</span>
           <span className="contract-strip__legend" aria-hidden="true">

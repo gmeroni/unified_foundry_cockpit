@@ -76,14 +76,14 @@ export interface ProjectsSummaryParams {
 // Hardcoded on purpose — see src/lib/canvasImage.ts for why an exporter must
 // not read the live stylesheet. Held in step with tokens.css by
 // scripts/tokens.test.mjs.
-const INK = '#1b1c28'; // --c-text
-const MUTED = '#55586b'; // --c-text-muted
-const FAINT = '#8a8da0'; // --c-text-faint
-const CARD = '#fdfdfe'; // --c-surface
-const CANVAS_BG = '#f3f4f8'; // --c-bg
-const BORDER = '#e1e2ea'; // --c-border
-const ROW_LINE = '#f7f7fb'; // --c-surface-2, the zebra/rule tone
-const CREDIT = '#c6262c'; // --c-deficit
+const INK = '#0d253d'; // --c-text
+const MUTED = '#273951'; // --c-text-muted
+const FAINT = '#616f88'; // --c-text-faint
+const CARD = '#ffffff'; // --c-surface
+const CANVAS_BG = '#f6f9fc'; // --c-bg
+const BORDER = '#e3e8ee'; // --c-border
+const ROW_LINE = '#f6f9fc'; // --c-surface-2, the zebra/rule tone
+const CREDIT = '#a8113f'; // --c-deficit
 
 const FONT = CANVAS_FONT;
 const MONO = CANVAS_MONO;

@@ -20,7 +20,7 @@
 .project-card--descoped {
   border-style: dashed;
   border-color: var(--c-border-strong);
-  background: color-mix(in srgb, var(--c-neutral) 5%, var(--glass-bg));
+  background: color-mix(in srgb, var(--c-neutral) 5%, var(--c-surface));
 }
 
 .project-card__header {
@@ -71,7 +71,7 @@
    to make the (soft, muted-accent) selected border actually win. */
 .project-card.project-card--merge-selected {
   border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-border-strong));
-  background: color-mix(in srgb, var(--c-accent) 5%, var(--glass-bg));
+  background: color-mix(in srgb, var(--c-accent) 5%, var(--c-surface));
 }
 
 .pc-merge {
@@ -208,7 +208,7 @@
 .project-card--archived {
   border-style: dashed;
   border-color: var(--c-border);
-  background: color-mix(in srgb, var(--c-neutral) 4%, var(--glass-bg));
+  background: color-mix(in srgb, var(--c-neutral) 4%, var(--c-surface));
   opacity: 0.82;
 }
 

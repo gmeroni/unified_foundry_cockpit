@@ -31,20 +31,22 @@ export function fundingColorVar(source: FundingSource): string {
  * exactly that ground. It tracked the THEME too, which is the failure the very
  * next sentence there forbids: an export is a deck slide and a deck slide is
  * light whatever theme its author happens to be in. Measured — a dark-theme
- * user exported a PNG whose card was #FDFDFE and whose canvas was #F3F4F8, with
- * funding bars in the DARK palette's pastels (#7b8ae8, #2fbfa8, #e0a542,
- * #b48aea) sitting on top of it. Lower contrast than intended, and inconsistent
- * with every other literal in the same image.
+ * user exported a PNG whose card and canvas were the light palette's, with
+ * funding bars in the DARK palette's pastels sitting on top of them. Lower
+ * contrast than intended, and inconsistent with every other literal in the
+ * same image. (The exact hexes that story quoted are gone: the Stripi port
+ * replaced every one of them, which is itself the point — the failure was
+ * structural, not about those four values.)
  *
  * The "tracks a token edit" benefit is kept by a TEST rather than by reading the
  * DOM: scripts/tokens.test.mjs asserts this map equals the `:root` block's
  * `--c-fund-*` values, so editing one without the other fails the suite.
  */
 const FUND_HEX: Record<FundMod, string> = {
-  core: '#3b5bdb',
-  growth: '#0d7d6f',
-  value: '#9a5b00',
-  da: '#7a4fb5',
+  core: '#2a5b9e',
+  growth: '#0f766e',
+  value: '#8a5a2b',
+  da: '#7c3aed',
 };
 
 export function fundModColorLiteral(mod: FundMod): string {

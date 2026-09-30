@@ -20,12 +20,16 @@
   padding: var(--sp-4) var(--sp-5);
   transition:
     transform 160ms ease,
-    box-shadow 160ms ease;
+    border-color 160ms ease;
 }
 
+/* THE LIFT IS A KEYLINE NOW, not a shadow. A tile does not float over
+   anything — it sits in a strip beside four others — so the hover cue is the
+   rule going from quiet to identifying, which is the same 1px it already had.
+   The 2px translate stays; it is the part that read as "this responds". */
 .kpi-tile:hover {
   transform: translateY(-2px);
-  box-shadow: var(--sh-glass), var(--sh-2);
+  border-color: var(--c-border-strong);
 }
 
 /* Net Gap — the money number. Spans two tracks and leads with an accent rule. */

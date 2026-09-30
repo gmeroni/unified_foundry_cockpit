@@ -1,7 +1,7 @@
 /* FundingBreakdown — self-contained styles.
  * Ported from contract.css (`.funding-*` rules were stripped there) plus the
  * click-to-expand disclosure that replaced the old hover/focus tooltip.
- * Shared primitives reused, not redefined here: .glass (styles/glass.css),
+ * Shared primitives reused, not redefined here: .panel (styles/app.css),
  * .chip / .chip__dot / .chip--core|growth|value|da and .num (styles/app.css).
  */
 

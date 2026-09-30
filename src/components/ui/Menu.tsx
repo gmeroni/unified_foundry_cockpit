@@ -324,7 +324,7 @@ export function Menu({
       {open &&
         anchor &&
         createPortal(
-          <div ref={popoverRef} className="ui-menu__popover glass glass--strong" style={anchor}>
+          <div ref={popoverRef} className="ui-menu__popover panel panel--raised" style={anchor}>
             {/* The keys are handled HERE, on the element that carries the role,
                 rather than on the popover wrapper: every key this menu cares
                 about originates on a row inside it, and a bare <div> with an

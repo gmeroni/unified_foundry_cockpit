@@ -100,7 +100,7 @@ export function SkillProfilesPanel() {
   };
 
   return (
-    <section className="card glass data-panel">
+    <section className="card panel data-panel">
       <h2 className="data-panel__heading">Skill Profiles</h2>
       <p className="data-panel__hint">
         Skills drive the capacity/demand heatmap and the rate card. Premium-flex skills bill the

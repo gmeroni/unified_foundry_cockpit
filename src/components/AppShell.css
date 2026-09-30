@@ -60,8 +60,15 @@
 }
 
 /* ---- Top navigator: a FLOATING pill bar (brand · sections · quarter · admin ·
-   theme) that detaches from the edges and rides over the ambient mesh as you
-   scroll. Centered to the content width; glass + soft elevation sell the float. */
+   theme) that detaches from the edges and rides over the page as you scroll.
+   Centered to the content width.
+
+   ONE OF THE THREE SURFACES THAT STILL CARRY A SHADOW. The depth model is a
+   keyline everywhere else, but this bar passes OVER content rather than
+   sitting beside it, and a 1px rule cannot say which of two overlapping
+   things is in front. It is an opaque `.panel` now, not a frosted one: with
+   the body mesh gone there was nothing behind it worth blurring, and the
+   blur is what made this repo unable to hold a headless screenshot. */
 .topnav {
   position: sticky;
   top: var(--sp-3);
@@ -74,9 +81,9 @@
   gap: var(--sp-5);
   min-height: var(--topbar-h);
   padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-3);
-  border: 1px solid var(--glass-border);
+  border: var(--keyline);
   border-radius: var(--r-pill);
-  box-shadow: var(--sh-glass), var(--sh-2);
+  box-shadow: var(--sh-2);
 }
 
 .topnav__brand {
@@ -159,7 +166,7 @@
    failed WCAG 1.4.3: `color-mix(tone 15%, surface)` lands lighter than the
    `-weak` token the palette was actually built against, and at --fs-xs (11px,
    600) the large-text exemption does not apply — needs >=18.66px bold. Measured
-   against the glass pill these sit on, five of the six states were under 4.5:1
+   against the nav panel these sit on, five of the six states were under 4.5:1
    in the light theme, `saved` worst at 3.15.
 
    So each state now uses the palette's OWN designed pairing: the solid semantic

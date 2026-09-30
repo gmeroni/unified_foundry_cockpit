@@ -150,7 +150,7 @@ export function AppShell({
       <Announcer />
 
       {/* One cohesive top bar: brand · sections · quarter · admin · theme. */}
-      <header className="topnav glass">
+      <header className="topnav panel">
         <div className="topnav__brand">
           <span className="topnav__mark" aria-hidden="true" />
           <div className="topnav__brandtext">

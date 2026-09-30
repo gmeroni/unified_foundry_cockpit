@@ -110,7 +110,7 @@ export function BusinessDaysPanel() {
   }, [data.businessDayOverrides]);
 
   return (
-    <section className="card glass data-panel">
+    <section className="card panel data-panel">
       <h2 className="data-panel__heading">Business Days</h2>
       <p className="data-panel__hint">
         An override wins over the computed Mon&ndash;Fri count. Used for man-day cost only.

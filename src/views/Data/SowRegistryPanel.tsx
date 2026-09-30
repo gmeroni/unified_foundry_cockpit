@@ -94,7 +94,7 @@ export function SowRegistryPanel() {
   };
 
   return (
-    <section className="card glass data-panel">
+    <section className="card panel data-panel">
       <h2 className="data-panel__heading">SOW Registry</h2>
       <p className="data-panel__hint">
         Statements of Work group projects for contract-value roll-ups. A SOW&apos;s value is the sum

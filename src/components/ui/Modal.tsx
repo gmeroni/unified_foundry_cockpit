@@ -103,7 +103,7 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
     >
       <div
         ref={panelRef}
-        className={'ui-modal glass glass--strong' + (className ? ` ${className}` : '')}
+        className={'ui-modal panel panel--raised' + (className ? ` ${className}` : '')}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title != null ? titleId : undefined}

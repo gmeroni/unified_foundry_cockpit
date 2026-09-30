@@ -2,7 +2,7 @@
  * demand.css — Project Estimates view: project cards (attribute bar + stat
  * strip + collapsible T4 estimate grid) and the T3 demand-by-skill rollup.
  *
- * Cards use the shared `.card` (glass) surface; the DataGrid inside each
+ * Cards use the shared `.card` keyline surface; the DataGrid inside each
  * card stays opaque per the grid contract. Each attribute (funding, one WO
  * select per quarter, descoped) is a SINGLE control — tone is carried by the
  * control itself via a colored left border (--chip-tone) rather than a
@@ -251,7 +251,7 @@
 /* ---- Combined-team popup -------------------------------------------------- */
 
 /* Wider than the default modal so the skill × month grid fits without
-   horizontal scroll. (The opaque panel is handled globally by .ui-modal.glass.) */
+   horizontal scroll. (The panel surface is handled globally by .panel.) */
 .ui-modal.combined-team-modal {
   max-width: 960px;
 }

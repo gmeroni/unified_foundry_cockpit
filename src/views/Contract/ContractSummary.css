@@ -3,7 +3,7 @@
  *
  * Owns everything this panel needs; does NOT depend on contract.css. Tokens only
  * (never hardcode hex). Contracted = var(--c-accent); Pipeline = var(--c-pipeline)
- * (cyan, never the warn amber). Chrome uses the shared .glass primitive.
+ * (cyan, never the warn amber). Chrome uses the shared .panel primitive.
  */
 
 .contract-summary {

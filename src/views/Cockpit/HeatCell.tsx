@@ -1,4 +1,4 @@
-// One heatmap tile, mode-aware. Opaque by design (never .glass) — see cockpit.css.
+// One heatmap tile, mode-aware. Opaque by design (never .panel) — see cockpit.css.
 //
 //  - Gap mode: supply−demand, tinted on a DIVERGING scale (deficit red ↔
 //    balanced ↔ surplus teal). The signed gap is the hero figure; supply·demand

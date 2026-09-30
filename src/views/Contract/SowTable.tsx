@@ -180,7 +180,7 @@ export function SowTable() {
   ];
 
   return (
-    <div className="sow-table glass">
+    <div className="sow-table panel">
       <div className="sow-table__head">
         <h2 className="sow-table__title">Work Orders</h2>
         <div className="sow-fy-filter">

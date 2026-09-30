@@ -1,6 +1,6 @@
 /*
  * ContractDetailPanel.css — the inline drill-in card (segmented toggle +
- * Work-Orders table / by-quarter breakdown). A glass card like the others.
+ * Work-Orders table / by-quarter breakdown). A keyline panel like the others.
  * Tokens only.
  */
 
@@ -81,12 +81,6 @@
 
 .contract-detail-seg__dot--pipeline {
   background: var(--c-pipeline);
-}
-
-/* The WO table brings its own .glass panel; inside this card the extra lift
-   reads as a card-in-a-card, so drop the shadow. */
-.contract-detail-card .sow-table.glass {
-  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

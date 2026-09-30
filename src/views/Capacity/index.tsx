@@ -155,18 +155,18 @@ export function Capacity() {
       </header>
 
       <div className="capacity__summary">
-        <div className="capacity__stat glass">
+        <div className="capacity__stat panel">
           <span className="capacity__stat-label">Headcount</span>
           <span className="capacity__stat-value num">{roster.length}</span>
         </div>
-        <div className="capacity__stat glass">
+        <div className="capacity__stat panel">
           <span className="capacity__stat-label">Team FTE · Q avg</span>
           <span className="capacity__stat-value num">
             {formatFte(teamFteQAvg)}
             <span className="capacity__stat-unit">FTE</span>
           </span>
         </div>
-        <div className="capacity__stat glass">
+        <div className="capacity__stat panel">
           <span className="capacity__stat-label">Areas staffed</span>
           <span className="capacity__stat-value num">{areasWithResources.length}</span>
         </div>

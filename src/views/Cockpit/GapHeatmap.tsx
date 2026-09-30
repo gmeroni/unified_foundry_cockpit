@@ -1,5 +1,5 @@
 // The hero surface: a bespoke opaque-tile heatmap of the quarter, by skill ×
-// month. Two modes (never a <table>, never .glass):
+// month. Two modes (never a <table>, never .panel):
 //   - 'gap'    — supply − demand on a diverging scale.
 //   - 'demand' — demand FTE on a sequential accent ramp.
 // Each row carries a trailing per-skill quarter average; a totals row closes it.

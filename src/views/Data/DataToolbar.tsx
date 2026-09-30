@@ -43,7 +43,7 @@ export function DataToolbar() {
   };
 
   return (
-    <section className="card glass data-panel">
+    <section className="card panel data-panel">
       <h2 className="data-panel__heading">Dataset</h2>
       <p className="data-panel__hint">
         Export a backup, import a previously exported file, or reset everything to the seed dataset.

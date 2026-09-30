@@ -37,19 +37,21 @@ import type { MonthKey } from '@/domain/types';
 import type { Band, Continuation, RoadmapRow, SegmentKind, TodayMarker } from './roadmapModel';
 
 // Mirrors the `:root` block of src/styles/tokens.css. See the header.
-const INK = '#1B1C28';
-const MUTED = '#55586B';
-const FAINT = '#8A8DA0';
-const CARD = '#FDFDFE';
-const CANVAS_BG = '#F3F4F8';
-const BORDER = '#E1E2EA';
-const BORDER_STRONG = '#C9CBD8';
-const ACCENT = '#5B5BD6';
-const ACCENT_WEAK = '#E7E7FA';
-const PIPELINE = '#0E7490';
-const NEUTRAL = '#5B5D6E';
-const NEUTRAL_WEAK = '#E7E8EF';
-const DEFICIT = '#C6262C';
+const INK = '#0D253D';
+const MUTED = '#273951';
+const FAINT = '#616F88';
+const CARD = '#FFFFFF';
+const CANVAS_BG = '#F6F9FC';
+const BORDER = '#E3E8EE';
+const BORDER_STRONG = '#6B8FB5';
+const ACCENT = '#533AFD';
+const ACCENT_WEAK = '#EAE7FF';
+const PIPELINE = '#273951';
+const NEUTRAL = '#4D5A70';
+const NEUTRAL_WEAK = '#EAEBEE';
+const DEFICIT = '#A8113F';
+/** --c-accent-text: the ink that goes on a saturated fill. */
+const ON_FILL = '#FFFFFF';
 
 // Deck geometry: slide 8 of the Op SteerCo deck places its chart at x≈88 on a
 // 1280-wide stage, so 1104 is the width it has to fill.
@@ -273,12 +275,20 @@ export async function exportRoadmapImage(params: RoadmapImageParams): Promise<vo
       // segment's fill and may run past it onto another. Same rule as the
       // screen; `labelTone` is where it is decided, once.
       const light = labelTone(row) === 'light';
-      ctx.strokeStyle = light ? 'rgba(253, 253, 254, 0.9)' : 'rgba(15, 16, 22, 0.6)';
+      // These two were `rgba(253, 253, 254, .9)` and `rgba(15, 16, 22, .6)` —
+      // the PREVIOUS palette's --c-surface and --c-bg, as alpha'd literals.
+      // Neither hex exists in tokens.css any more, and nothing in the suite
+      // pins them, so they would have survived the port unnoticed as the only
+      // two off-palette colours in either exporter. They mirror roadmap.css's
+      // `--rm-halo` at its LIGHT-theme values, which is what an export owes:
+      // --c-surface at 90% under the dark ink, --c-text at 70% under the pale
+      // one. ON_FILL is --c-accent-text, light.
+      ctx.strokeStyle = light ? 'rgba(255, 255, 255, 0.9)' : 'rgba(13, 37, 61, 0.7)';
       ctx.lineWidth = 2.5;
       ctx.lineJoin = 'round';
       ctx.strokeText(label, barX + 9, mid + 3.5);
       ctx.lineWidth = 1;
-      ctx.fillStyle = light ? INK : '#FFFFFF';
+      ctx.fillStyle = light ? INK : ON_FILL;
       ctx.fillText(label, barX + 9, mid + 3.5);
     }
 
