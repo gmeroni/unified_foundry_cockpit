@@ -178,7 +178,9 @@ half of why it read flat.
   you put in the scale. Two neutrals composite to ~54/255 apart and read as one
   band. For a neutral or otherwise low-contrast pair use a StackedBarChart, which
   paints at full opacity — and for discrete buckets like weeks it is the truer form
-  anyway.
+  anyway. **This is not a ban on stacked areas.** Series that differ in HUE clear
+  the 0.4 ceiling comfortably; the constraint bites only when the separation was
+  going to come from lightness alone.
 - `axes.left.truncation = { type: "none" }` or long labels clip silently.
 - Keep the table, demoted into `<details>`. The chart answers "where"; the table
   answers "by exactly how much", and that still has to be reachable.
