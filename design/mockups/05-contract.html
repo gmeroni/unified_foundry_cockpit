@@ -6,14 +6,20 @@
     <title>Contract &amp; SOW — Unified Foundry</title>
     <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
     <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="vendor/carbon-charts.css" />
     <link rel="stylesheet" href="app.css" />
     <style>
       /* ─────────────────────────────────────────────────────────────────────
-         LOCAL to this screen. Both tables are real cds--data-table, the hero is
-         a real cds--tile, the notification and every tag are Carbon. What is
-         local is only the three things Carbon has no component for: the two
-         column regions, the footing hero layout, and the proportional stacked
-         funding bar. Every colour is a var(--cds-*) or an app.css token.
+         LOCAL to this screen. Every table is a real cds--data-table, every
+         chart is a real @carbon/charts chart, the notification and every tag
+         are Carbon. What is local is only what Carbon has no component for:
+         the two column regions and the funding chart/table pairing. Every
+         colour is a var(--cds-*) or an app.css token.
+
+         GONE from the previous pass: the hand-built .hero footing row and the
+         hand-built .fbar stacked bar. The drench figures now carry the footing
+         and a real DonutChart carries the funding split, so both were a
+         component re-implemented by hand for no remaining reason.
          ───────────────────────────────────────────────────────────────────── */
 
       /* reclaimed width is a SECOND REGION, not a wider grid */
@@ -32,92 +38,19 @@
         margin-top: 2.5rem;
       }
 
-      /* ── the portfolio hero: three figures that foot ── */
-      .hero {
+      /* ── funding: the ONE place the four categorical hues appear, so the
+         chart and the figures it draws sit side by side rather than one
+         hiding under the other. ── */
+      .ct-fund {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         gap: 1rem;
         align-items: start;
       }
-      @media (min-width: 42rem) {
-        .hero {
-          grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
-          gap: 1.5rem;
-          align-items: start;
+      @media (min-width: 66rem) {
+        .ct-fund {
+          grid-template-columns: minmax(22rem, 1fr) minmax(0, 1fr);
         }
-        .hero__op {
-          margin-block-start: 2.9rem;
-        }
-      }
-      .hero__op {
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 1.5rem;
-        font-weight: 300;
-        color: var(--cds-text-helper);
-      }
-      .hero__f {
-        display: flex;
-        flex-direction: column;
-        gap: 0.375rem;
-        min-width: 0;
-      }
-      .hero__k {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: 0.75rem;
-        line-height: 1.33333;
-        letter-spacing: 0.32px;
-        color: var(--cds-text-secondary);
-      }
-      .hero__v {
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 2.25rem;
-        line-height: 1.199;
-        font-weight: 300;
-        font-variant-numeric: tabular-nums lining-nums;
-        white-space: nowrap;
-      }
-      .hero__u {
-        font-size: 0.75rem;
-        letter-spacing: 0.32px;
-        color: var(--cds-text-helper);
-      }
-      /* the accounting rule: the total sits under a strong line, like a tfoot.
-         The other two carry the same transparent rule so all three align. */
-      .hero__f {
-        border-block-start: 2px solid transparent;
-        padding-block-start: 1rem;
-      }
-      .hero__f--total {
-        border-block-start-color: var(--cds-border-inverse);
-      }
-      .hero__f--total .hero__v {
-        font-size: 2.625rem;
-        font-weight: 400;
-      }
-      .hero__sw {
-        inline-size: 14px;
-        block-size: 14px;
-        flex: 0 0 auto;
-        border: 1px solid var(--cds-border-subtle-01);
-      }
-
-      /* ── funding: the ONE place the four categorical hues appear ── */
-      .fbar {
-        display: flex;
-        block-size: 2.75rem;
-        margin-block: 0.5rem 1.25rem;
-      }
-      .fbar__s {
-        display: grid;
-        place-items: center;
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 0.75rem;
-        letter-spacing: 0.32px;
-        /* text-inverse flips with the theme: white on White, gray-100 on Gray 100 */
-        color: var(--cds-text-inverse);
-        overflow: hidden;
       }
       .fsw {
         display: inline-block;
@@ -130,24 +63,36 @@
         padding-inline-end: 0 !important;
       }
 
-      /* second line inside a data-table row header */
+      /* Second line inside a data-table row header. This took text-helper, but a
+         Carbon row header is painted on layer-accent (#e0e0e0 on White) rather
+         than on the layer, and #6f6f6f on #e0e0e0 measures 3.81 — under 4.5 and
+         invisible in markup. The secondary ink clears it on both grounds. */
       .rh2 {
         display: block;
         margin-top: 0.125rem;
         font-weight: 400;
         font-size: 0.75rem;
         letter-spacing: 0.32px;
-        color: var(--cds-text-helper);
+        color: var(--cds-text-secondary);
       }
-      .ovr {
+      /* These three are cell semantics and have to out-specify Carbon's own
+         `.cds--data-table td` colour, which is (0,1,1). A bare class is (0,1,0)
+         and loses: the defended zero was rendering in Carbon's secondary grey,
+         not in deficit red, and nothing in the markup said so. */
+      .cds--data-table td.ovr,
+      .cds--data-table th.ovr {
         color: var(--warn);
         font-weight: 600;
       }
+      /* .nil is deliberately NOT promoted. text-helper (#6f6f6f) on layer-01
+         measures 4.37, under 4.5, so letting it win would trade a silent no-op
+         for a real contrast failure. The em dash is the channel here; Carbon's
+         own cell ink is the right colour for it. */
       .nil {
         color: var(--cds-text-helper);
       }
       /* a defended zero is not a missing figure: it gets the deficit tint */
-      .zero-hard {
+      .cds--data-table td.zero-hard {
         background: var(--tint-deficit);
         color: var(--deficit);
         font-weight: 600;
@@ -171,120 +116,46 @@
     </style>
   </head>
   <body>
-    <!-- ══ UI Shell: Carbon's header, with global actions ══ -->
-    <header class="cds--header cds--g100" aria-label="Unified Foundry">
-      <a class="cds--header__name" href="index.html">
-        <span class="cds--header__name--prefix">Unified Foundry&nbsp;</span>
-        Resource &amp; contract
-      </a>
-      <nav class="cds--header__nav" aria-label="Scope">
-        <ul class="cds--header__menu-bar">
-          <li><a class="cds--header__menu-item" href="01-overview.html">Q3.26</a></li>
-          <li><a class="cds--header__menu-item cds--header__menu-item--current" href="#">Full horizon</a></li>
-        </ul>
-      </nav>
-      <div class="cds--header__global">
-        <div class="cds--header__action" style="width:auto;flex:none;padding:0 1rem;display:flex;align-items:center;white-space:nowrap;cursor:default">
-          <span style="font-size: 0.75rem; font-family: 'IBM Plex Mono', monospace">
-            SAVED&nbsp;09:42&nbsp;·&nbsp;REV&nbsp;<b style="color: #42be65">C</b>
-          </span>
-        </div>
-        <button class="cds--header__action" type="button" aria-label="Change quarter">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M26 4h-4V2h-2v2h-8V2h-2v2H6a2 2 0 00-2 2v20a2 2 0 002 2h20a2 2 0 002-2V6a2 2 0 00-2-2zm0 22H6V12h20zm0-16H6V6h4v2h2V6h8v2h2V6h4z"/>
-          </svg>
-        </button>
-        <button class="cds--header__action" type="button" aria-label="Data and settings">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M27 16.76v-1.53l1.92-1.68A2 2 0 0029.3 11l-2.36-4a2 2 0 00-1.73-1 2 2 0 00-.64.1l-2.43.82a11.35 11.35 0 00-1.31-.75l-.51-2.52a2 2 0 00-2-1.61h-4.68a2 2 0 00-2 1.61l-.51 2.52a11.48 11.48 0 00-1.32.75l-2.38-.82a2 2 0 00-.64-.1 2 2 0 00-1.73 1L2.7 11a2 2 0 00.41 2.51L5 15.24v1.53L3.11 18.45A2 2 0 002.7 21l2.36 4a2 2 0 001.73 1 2 2 0 00.64-.1l2.43-.82a11.35 11.35 0 001.31.75l.51 2.52a2 2 0 002 1.61h4.72a2 2 0 002-1.61l.51-2.52a11.48 11.48 0 001.32-.75l2.42.82a2 2 0 00.64.1 2 2 0 001.73-1l2.28-4a2 2 0 00-.41-2.51zM16 22a6 6 0 116-6 6 6 0 01-6 6z"/>
-          </svg>
-        </button>
-      </div>
-    </header>
+    <!-- ══ THE PLEX SITE'S OWN STRUCTURE, applied to a cockpit ══
+         A black rule of numbered sections, then a drenched blue field carrying
+         enormous light Plex. The Carbon side nav and cds--header are gone; the
+         numbered rule is the whole of the navigation.
 
-    <!-- ══ Side nav ══ -->
-    <nav class="cds--side-nav cds--side-nav--fixed cds--side-nav--expanded cds--g10" aria-label="Sections">
-      <ul class="cds--side-nav__items">
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            This quarter
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="01-overview.html"><span class="cds--side-nav__link-text">Overview</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="02-capacity.html"><span class="cds--side-nav__link-text">Team capacity</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="03-estimates.html"><span class="cds--side-nav__link-text">Project estimates</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            Full horizon
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="04-roadmap.html"><span class="cds--side-nav__link-text">Roadmap</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link cds--side-nav__link--current" href="05-contract.html" aria-current="page">
-            <span class="cds--side-nav__link-text">Contract &amp; SOW</span>
-          </a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            Setup
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="06-data.html"><span class="cds--side-nav__link-text">Data &amp; settings</span></a>
-        </li>
-      </ul>
+         The drench figures ARE the footing that used to be a hand-built tile
+         below: contracted plus net pipeline equals the portfolio total. The
+         page now states it at the size the number deserves, and the tile that
+         re-implemented it by hand is gone. ══ -->
+    <nav class="railbar" aria-label="Sections">
+      <a class="railbar__i" href="01-overview.html"><b>01</b> Overview</a>
+      <a class="railbar__i" href="02-capacity.html"><b>02</b> Team</a>
+      <a class="railbar__i" href="03-estimates.html"><b>03</b> Estimates</a>
+      <a class="railbar__i" href="04-roadmap.html"><b>04</b> Roadmap</a>
+      <a class="railbar__i railbar__i--on" href="05-contract.html" aria-current="page"><b>05</b> Contract</a>
+      <a class="railbar__i" href="06-data.html"><b>06</b> Data</a>
+      <span class="railbar__sp"></span>
+      <span class="railbar__i railbar__i--quiet">Full horizon &middot; rev C &middot; saved 09:42</span>
     </nav>
 
     <main class="cds--content app-content">
-      <!-- ══ page header ══ -->
-      <div class="app-pagehead">
-        <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="index.html">Unified Foundry</a></div>
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="#">Full horizon</a></div>
-          <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Contract &amp; SOW</span></div>
-        </nav>
+      <section class="drench">
+        <div class="drench__in">
+          <p class="drench__eyebrow">05 &mdash; Full horizon &middot; contract and SOW</p>
+          <h1 class="drench__h">&euro;639,600 is priced and nobody has signed&nbsp;it.</h1>
+          <p class="drench__lede">
+            Contracted is what a Work Order signs for. Net pipeline is everything else that
+            has been priced. The two foot to the portfolio total, and the contracted line
+            stops on 31 December 2026.
+          </p>
 
-        <div class="cds--css-grid" style="margin-top: 1rem">
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-9">
-            <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
-              €639,600 is priced and nobody has signed it
-            </h1>
-            <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.75rem 0 0; max-width: 64ch">
-              Contracted is what a Work Order signs for. Net pipeline is everything else that
-              has been priced. The two foot to the portfolio total, and the contracted line
-              stops on 31 December 2026.
-            </p>
-          </div>
-
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-7">
-            <div class="cds--css-grid cds--subgrid cds--subgrid--wide">
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Work orders</span><span class="kpi__v">2</span><span class="kpi__u">SOW-A1, SOW-B2</span></div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Projects priced</span><span class="kpi__v">7</span><span class="kpi__u">of 8 on the horizon</span></div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-3">
-                <div class="kpi kpi--deficit">
-                  <span class="kpi__k">Quarters covered</span><span class="kpi__v">3</span>
-                  <span class="kpi__u">of 5 on the horizon</span>
-                  <div class="cds--progress-bar cds--progress-bar--big cds--progress-bar--indented" style="margin-top: 0.25rem">
-                    <div class="cds--progress-bar__track"><div class="cds--progress-bar__bar" style="transform: scaleX(0.6); background: var(--deficit)"></div></div>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div class="drench__figs">
+            <div class="dfig"><span class="dfig__k">Contracted</span><span class="dfig__v">&euro;1,501,600</span><span class="dfig__u">SOW-A1 and SOW-B2 &middot; 70%</span></div>
+            <div class="dfig dfig--lead"><span class="dfig__k">Pipeline &mdash; net</span><span class="dfig__v">&euro;639,600</span><span class="dfig__u">priced, on no Work Order</span></div>
+            <div class="dfig"><span class="dfig__k">Total portfolio</span><span class="dfig__v">&euro;2,141,200</span><span class="dfig__u">Q2.26 &rarr; Q2.27</span></div>
+            <div class="dfig"><span class="dfig__k">Quarters covered</span><span class="dfig__v">3</span><span class="dfig__u">of 5 on the horizon</span></div>
           </div>
         </div>
-      </div>
+        <a class="drench__go" href="04-roadmap.html">Raise a<br />Work&nbsp;Order</a>
+      </section>
 
       <div class="cds--inline-notification cds--inline-notification--warning" role="status" style="max-width: none; margin-bottom: 2rem">
         <div class="cds--inline-notification__details">
@@ -294,7 +165,7 @@
           <div class="cds--inline-notification__text-wrapper">
             <p class="cds--inline-notification__title">Q1.27 and Q2.27 carry value on no Work Order</p>
             <p class="cds--inline-notification__subtitle">
-              €385.3k and €254.3k are priced past the contract. Five projects are affected and
+              &euro;385.3k and &euro;254.3k are priced past the contract. Five projects are affected and
               they all stop on the same date.
             </p>
           </div>
@@ -303,28 +174,88 @@
       </div>
 
       <div class="ct-cols">
-        <!-- ══════════════ main: the hero footing and the Work Orders ══════════ -->
+        <!-- ════════ main: the portfolio split, then the Work Orders ════════ -->
         <div>
           <section>
-            <div class="cds--tile hero" style="padding: 1.5rem 2rem">
-              <div class="hero__f">
-                <span class="hero__k">Contracted</span>
-                <span class="hero__v">€1,501,600</span>
-                <span class="hero__u">Signed on SOW-A1 and SOW-B2 · 70% of the portfolio</span>
+            <div class="sec-head">
+              <div>
+                <h2 class="cds--type-heading-03">Seven euros in ten are contracted, and none of them land after December</h2>
+                <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 78ch">
+                  The donut is the split: how much of the portfolio a Work Order actually covers.
+                  The bars are when that money lands, and the contracted series ends with the Work
+                  Orders on 31 December 2026. Both read the same figures as the table underneath.
+                </p>
               </div>
-              <span class="hero__op" aria-hidden="true">+</span>
-              <div class="hero__f">
-                <span class="hero__k"><span class="hero__sw hatch"></span>Pipeline — net</span>
-                <span class="hero__v">€639,600</span>
-                <span class="hero__u">Priced, on no Work Order</span>
-              </div>
-              <span class="hero__op" aria-hidden="true">=</span>
-              <div class="hero__f hero__f--total">
-                <span class="hero__k">Total portfolio</span>
-                <span class="hero__v">€2,141,200</span>
-                <span class="hero__u">Q2.26 → Q2.27, full horizon</span>
+              <div style="display: flex; gap: 0.25rem; flex-wrap: wrap; flex: 0 0 auto">
+                <span class="cds--tag cds--tag--gray">2 work orders</span>
+                <span class="cds--tag cds--tag--red">2 quarters uncovered</span>
               </div>
             </div>
+
+            <div class="chartrow">
+              <div class="chartbox"><div id="ch-split"></div></div>
+              <div class="chartbox"><div id="ch-quarter"></div></div>
+            </div>
+
+            <!-- The charts above ARE this matrix. It is not deleted — the exact
+                 euro still has to be reachable — but it is no longer the lede. -->
+            <details class="figures">
+              <summary>The same figures, quarter by quarter</summary>
+              <div class="cds--data-table-container">
+                <div class="cds--data-table-content">
+                  <table class="cds--data-table cds--data-table--sm">
+                    <caption>Figures in €k. Every row and every column foots.</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col"><span class="cds--table-header-label">Value</span></th>
+                        <th scope="col" class="n"><span class="cds--table-header-label">Q2.26</span></th>
+                        <th scope="col" class="n"><span class="cds--table-header-label">Q3.26</span></th>
+                        <th scope="col" class="n"><span class="cds--table-header-label">Q4.26</span></th>
+                        <th scope="col" class="n"><span class="cds--table-header-label">Q1.27</span></th>
+                        <th scope="col" class="n"><span class="cds--table-header-label">Q2.27</span></th>
+                        <th scope="col" class="n col-sum"><span class="cds--table-header-label">Total</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">Contracted</th>
+                        <td class="n">€412.0k</td>
+                        <td class="n">€586.4k</td>
+                        <td class="n">€503.2k</td>
+                        <td class="n zero-hard">€0</td>
+                        <td class="n zero-hard">€0</td>
+                        <td class="n col-sum">€1,501.6k</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Pipeline — net</th>
+                        <td class="n c-in">€0</td>
+                        <td class="n c-in">€0</td>
+                        <td class="n c-in">€0</td>
+                        <td class="n">€385.3k</td>
+                        <td class="n">€254.3k</td>
+                        <td class="n col-sum">€639.6k</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td>Total portfolio</td>
+                        <td class="n">€412.0k</td>
+                        <td class="n">€586.4k</td>
+                        <td class="n">€503.2k</td>
+                        <td class="n">€385.3k</td>
+                        <td class="n">€254.3k</td>
+                        <td class="n col-sum">€2,141.2k</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            </details>
+
+            <p class="note">
+              Two project-quarters — Girder Refresh in Q1.27, Ember Gateway in Q2.27 — carry no
+              priced effort and are in none of these figures, chart or table.
+            </p>
           </section>
 
           <section>
@@ -406,75 +337,8 @@
           </section>
         </div>
 
-        <!-- ══════════════ rail: the two breakdowns that defend the total ═════ -->
+        <!-- ════════ rail: the one place funding is a colour ════════ -->
         <div>
-          <section>
-            <div class="sec-head">
-              <div>
-                <h2 class="cds--type-heading-03">The contracted row goes to zero in January</h2>
-                <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
-                  Read the first and last rows together. They are the same number for three
-                  quarters, and then the contracted row is nothing at all.
-                </p>
-              </div>
-            </div>
-
-            <div class="cds--data-table-container">
-              <div class="cds--data-table-content">
-                <table class="cds--data-table cds--data-table--sm">
-                  <caption>Figures in €k. Every row and every column foots.</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col"><span class="cds--table-header-label">Value</span></th>
-                      <th scope="col" class="n"><span class="cds--table-header-label">Q2.26</span></th>
-                      <th scope="col" class="n"><span class="cds--table-header-label">Q3.26</span></th>
-                      <th scope="col" class="n"><span class="cds--table-header-label">Q4.26</span></th>
-                      <th scope="col" class="n"><span class="cds--table-header-label">Q1.27</span></th>
-                      <th scope="col" class="n"><span class="cds--table-header-label">Q2.27</span></th>
-                      <th scope="col" class="n col-sum"><span class="cds--table-header-label">Total</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <th scope="row">Contracted</th>
-                      <td class="n">€412.0k</td>
-                      <td class="n">€586.4k</td>
-                      <td class="n">€503.2k</td>
-                      <td class="n zero-hard">€0</td>
-                      <td class="n zero-hard">€0</td>
-                      <td class="n col-sum">€1,501.6k</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Pipeline — net</th>
-                      <td class="n c-in">€0</td>
-                      <td class="n c-in">€0</td>
-                      <td class="n c-in">€0</td>
-                      <td class="n">€385.3k</td>
-                      <td class="n">€254.3k</td>
-                      <td class="n col-sum">€639.6k</td>
-                    </tr>
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td>Total portfolio</td>
-                      <td class="n">€412.0k</td>
-                      <td class="n">€586.4k</td>
-                      <td class="n">€503.2k</td>
-                      <td class="n">€385.3k</td>
-                      <td class="n">€254.3k</td>
-                      <td class="n col-sum">€2,141.2k</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </div>
-
-            <p class="note">
-              Two project-quarters — Girder Refresh in Q1.27, Ember Gateway in Q2.27 — carry no
-              priced effort and are in none of these figures.
-            </p>
-          </section>
-
           <section>
             <div class="sec-head">
               <div>
@@ -487,69 +351,63 @@
               </div>
             </div>
 
-            <div
-              class="fbar"
-              role="img"
-              aria-label="Funding split of the €2,141,200 portfolio: EOS Core 42%, EOS Growth 26%, EOS Value 18%, D&amp;A 14%"
-            >
-              <span class="fbar__s" style="width: 42%; background: var(--fund-core)">CO</span>
-              <span class="fbar__s" style="width: 26%; background: var(--fund-growth)">GR</span>
-              <span class="fbar__s" style="width: 18%; background: var(--fund-value)">VA</span>
-              <span class="fbar__s" style="width: 14%; background: var(--fund-da)">DA</span>
-            </div>
-
-            <div class="cds--data-table-container">
-              <div class="cds--data-table-content">
-                <table class="cds--data-table cds--data-table--sm">
-                  <thead>
-                    <tr>
-                      <th scope="col" class="fcell"><span class="cds--table-header-label"><span class="cds--visually-hidden">Colour</span></span></th>
-                      <th scope="col"><span class="cds--table-header-label">Funding source</span></th>
-                      <th scope="col"><span class="cds--table-header-label">Code</span></th>
-                      <th scope="col" class="n"><span class="cds--table-header-label">Amount</span></th>
-                      <th scope="col" class="n col-sum"><span class="cds--table-header-label">Share</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td class="fcell"><span class="fsw" style="background: var(--fund-core)"></span></td>
-                      <th scope="row">EOS Core</th>
-                      <td><span class="cds--tag" style="margin:0">CO</span></td>
-                      <td class="n">€899,300</td>
-                      <td class="n col-sum">42%</td>
-                    </tr>
-                    <tr>
-                      <td class="fcell"><span class="fsw" style="background: var(--fund-growth)"></span></td>
-                      <th scope="row">EOS Growth</th>
-                      <td><span class="cds--tag" style="margin:0">GR</span></td>
-                      <td class="n">€556,700</td>
-                      <td class="n col-sum">26%</td>
-                    </tr>
-                    <tr>
-                      <td class="fcell"><span class="fsw" style="background: var(--fund-value)"></span></td>
-                      <th scope="row">EOS Value</th>
-                      <td><span class="cds--tag" style="margin:0">VA</span></td>
-                      <td class="n">€385,400</td>
-                      <td class="n col-sum">18%</td>
-                    </tr>
-                    <tr>
-                      <td class="fcell"><span class="fsw" style="background: var(--fund-da)"></span></td>
-                      <th scope="row">D&amp;A</th>
-                      <td><span class="cds--tag" style="margin:0">DA</span></td>
-                      <td class="n">€299,800</td>
-                      <td class="n col-sum">14%</td>
-                    </tr>
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td class="fcell"></td>
-                      <td>Total portfolio</td>
-                      <td></td>
-                      <td class="n">€2,141,200</td>
-                      <td class="n col-sum">100%</td>
-                    </tr>
-                  </tfoot>
-                </table>
+            <div class="ct-fund">
+              <div class="chartbox"><div id="ch-fund"></div></div>
+              <div>
+                <div class="cds--data-table-container">
+                  <div class="cds--data-table-content">
+                    <table class="cds--data-table cds--data-table--sm">
+                      <thead>
+                        <tr>
+                          <th scope="col" class="fcell"><span class="cds--table-header-label"><span class="cds--visually-hidden">Colour</span></span></th>
+                          <th scope="col"><span class="cds--table-header-label">Funding source</span></th>
+                          <th scope="col"><span class="cds--table-header-label">Code</span></th>
+                          <th scope="col" class="n"><span class="cds--table-header-label">Amount</span></th>
+                          <th scope="col" class="n col-sum"><span class="cds--table-header-label">Share</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td class="fcell"><span class="fsw" style="background: var(--fund-core)"></span></td>
+                          <th scope="row">EOS Core</th>
+                          <td><span class="cds--tag" style="margin:0">CO</span></td>
+                          <td class="n">€899,300</td>
+                          <td class="n col-sum">42%</td>
+                        </tr>
+                        <tr>
+                          <td class="fcell"><span class="fsw" style="background: var(--fund-growth)"></span></td>
+                          <th scope="row">EOS Growth</th>
+                          <td><span class="cds--tag" style="margin:0">GR</span></td>
+                          <td class="n">€556,700</td>
+                          <td class="n col-sum">26%</td>
+                        </tr>
+                        <tr>
+                          <td class="fcell"><span class="fsw" style="background: var(--fund-value)"></span></td>
+                          <th scope="row">EOS Value</th>
+                          <td><span class="cds--tag" style="margin:0">VA</span></td>
+                          <td class="n">€385,400</td>
+                          <td class="n col-sum">18%</td>
+                        </tr>
+                        <tr>
+                          <td class="fcell"><span class="fsw" style="background: var(--fund-da)"></span></td>
+                          <th scope="row">D&amp;A</th>
+                          <td><span class="cds--tag" style="margin:0">DA</span></td>
+                          <td class="n">€299,800</td>
+                          <td class="n col-sum">14%</td>
+                        </tr>
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td class="fcell"></td>
+                          <td>Total portfolio</td>
+                          <td></td>
+                          <td class="n">€2,141,200</td>
+                          <td class="n col-sum">100%</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -563,6 +421,142 @@
         </div>
       </div>
     </main>
+
+    <script src="vendor/carbon-charts.js"></script>
+    <script>
+      /*
+       * Real @carbon/charts. This is the screen that most needed them: the money
+       * model is a split and a time series, and the previous pass rendered both as
+       * matrices of €k in a grey row. A reader had to do the arithmetic to see that
+       * the contracted row stops.
+       *
+       * THREE CHARTS, THREE DIFFERENT COLOUR RULES, DELIBERATELY:
+       *
+       *   ch-split, ch-quarter — contracted vs pipeline. Pipeline takes NO hue
+       *     anywhere in this product, so these are ink against mid grey. That is
+       *     what keeps IBM Blue meaning "interactive" and red meaning "short".
+       *   ch-fund — funding source. This is the ONE place the four categorical
+       *     hues are allowed, because funding appears alone here and is legended,
+       *     with no state hue beside it to be confused with.
+       *
+       * EVERYTHING TIES. 1,501,600 + 639,600 = 2,141,200 in the donut. The
+       * quarterly bars are the matrix in the <details> directly beneath, to the
+       * hundred euro. The four funding slices foot to the same portfolio total.
+       */
+      const C = window.Charts;
+
+      const CONTRACTED = 1501600;
+      const PIPELINE = 639600;
+
+      const split = [
+        { group: 'Contracted', value: CONTRACTED },
+        { group: 'Pipeline — net', value: PIPELINE },
+      ];
+
+      // €k, exactly as the matrix below prints them.
+      const byQuarter = [
+        { group: 'Contracted', key: 'Q2.26', value: 412.0 },
+        { group: 'Contracted', key: 'Q3.26', value: 586.4 },
+        { group: 'Contracted', key: 'Q4.26', value: 503.2 },
+        { group: 'Contracted', key: 'Q1.27', value: 0 },
+        { group: 'Contracted', key: 'Q2.27', value: 0 },
+        { group: 'Pipeline — net', key: 'Q2.26', value: 0 },
+        { group: 'Pipeline — net', key: 'Q3.26', value: 0 },
+        { group: 'Pipeline — net', key: 'Q4.26', value: 0 },
+        { group: 'Pipeline — net', key: 'Q1.27', value: 385.3 },
+        { group: 'Pipeline — net', key: 'Q2.27', value: 254.3 },
+      ];
+
+      const funding = [
+        { group: 'EOS Core', value: 899300 },
+        { group: 'EOS Growth', value: 556700 },
+        { group: 'EOS Value', value: 385400 },
+        { group: 'D&A', value: 299800 },
+      ];
+
+      const ink = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const themeOf = () =>
+        document.documentElement.dataset.theme === 'dark' ? 'g100' : 'white';
+      const eur = (v) => '€' + Math.round(v).toLocaleString('en-GB');
+
+      const stateScale = () => ({
+        Contracted: ink('--cds-text-primary'),
+        'Pipeline — net': ink('--cds-text-helper'),
+      });
+
+      let splitChart, quarterChart, fundChart;
+      function draw() {
+        for (const id of ['ch-split', 'ch-quarter', 'ch-fund']) {
+          document.getElementById(id).innerHTML = '';
+        }
+
+        splitChart = new C.DonutChart(document.getElementById('ch-split'), {
+          data: split,
+          options: {
+            title: 'Portfolio split',
+            theme: themeOf(),
+            height: '330px',
+            resizable: true,
+            donut: {
+              alignment: 'center',
+              center: { label: 'Portfolio', numberFormatter: eur },
+            },
+            legend: { alignment: 'center', truncation: { type: 'none' } },
+            color: { scale: stateScale() },
+            toolbar: { enabled: false },
+          },
+        });
+
+        quarterChart = new C.StackedBarChart(document.getElementById('ch-quarter'), {
+          data: byQuarter,
+          options: {
+            title: 'Where the value lands, by quarter',
+            theme: themeOf(),
+            height: '330px',
+            axes: {
+              left: { mapsTo: 'value', title: '€ thousands', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+            },
+            color: { scale: stateScale() },
+            bars: { maxWidth: 64 },
+            legend: { truncation: { type: 'none' } },
+            toolbar: { enabled: false },
+          },
+        });
+
+        fundChart = new C.DonutChart(document.getElementById('ch-fund'), {
+          data: funding,
+          options: {
+            title: 'Funding source',
+            theme: themeOf(),
+            height: '330px',
+            resizable: true,
+            donut: {
+              alignment: 'center',
+              center: { label: 'Portfolio', numberFormatter: eur },
+            },
+            legend: { alignment: 'center', truncation: { type: 'none' } },
+            color: {
+              scale: {
+                'EOS Core': ink('--fund-core'),
+                'EOS Growth': ink('--fund-growth'),
+                'EOS Value': ink('--fund-value'),
+                'D&A': ink('--fund-da'),
+              },
+            },
+            toolbar: { enabled: false },
+          },
+        });
+      }
+      draw();
+
+      // Carbon charts bake the theme in at construction, so a theme flip has to
+      // rebuild them. Watching the attribute keeps the toggle honest.
+      new MutationObserver(draw).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+    </script>
 
     <div class="mockbar">
       <button onclick="document.documentElement.dataset.theme='light'">White</button>

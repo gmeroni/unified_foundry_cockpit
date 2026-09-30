@@ -29,12 +29,6 @@
         line-height: var(--cds-heading-03-line-height);
         letter-spacing: var(--cds-heading-03-letter-spacing);
       }
-      .cds--type-fluid-heading-05 {
-        font-size: var(--cds-fluid-heading-05-font-size);
-        font-weight: var(--cds-fluid-heading-05-font-weight);
-        line-height: var(--cds-fluid-heading-05-line-height);
-        letter-spacing: var(--cds-fluid-heading-05-letter-spacing);
-      }
       .cds--type-code-01 {
         font-family: 'IBM Plex Mono', monospace;
         font-size: var(--cds-code-01-font-size);
@@ -42,7 +36,13 @@
         letter-spacing: var(--cds-code-01-letter-spacing);
       }
 
-      /* the screen list: a Carbon tile per screen, clickable */
+      /* ── the eight screens, on a light ground ──────────────────────────
+         THE RULE THE ADDENDUM SETS: drench the chrome, keep the data crisp.
+         The field above is saturated at page scale because it is making a
+         claim. This list is the contents of a document — it is read, not
+         declaimed — so it sits on the neutral ground like every table in the
+         product does. A drenched index would be a poster, and a poster is
+         not something you find a screen in. */
       .screens {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
@@ -89,74 +89,62 @@
         letter-spacing: var(--cds-label-01-letter-spacing);
       }
       /* A bounded document, not a stretched one. Above 1760 the reclaimed width
-         is left alone rather than spent making a paragraph wider. */
-      .index-wrap {
+         is left alone rather than spent making a paragraph wider. That applies
+         to the field's copy too: full-bleed colour, bounded measure. */
+      .index-wrap,
+      .drench__in {
         max-width: 110rem;
-      }
-      .facts {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-        gap: 1.5rem;
-        padding: 1.5rem 0 0;
-        max-width: 72rem;
       }
     </style>
   </head>
   <body>
-    <!-- ══ UI Shell ══ -->
-    <header class="cds--header cds--g100" aria-label="Unified Foundry">
-      <a class="cds--header__name" href="index.html">
-        <span class="cds--header__name--prefix">Unified Foundry&nbsp;</span>
-        Resource &amp; contract
-      </a>
-      <nav class="cds--header__nav" aria-label="Scope">
-        <ul class="cds--header__menu-bar">
-          <li><a class="cds--header__menu-item" href="01-overview.html">Q3.26</a></li>
-          <li><a class="cds--header__menu-item" href="04-roadmap.html">Full horizon</a></li>
-        </ul>
-      </nav>
-      <div class="cds--header__global">
-        <div
-          class="cds--header__action"
-          style="width:auto;flex:none;padding:0 1rem;display:flex;align-items:center;white-space:nowrap;cursor:default"
-        >
-          <span style="font-size: 0.75rem; font-family: 'IBM Plex Mono', monospace">
-            SAVED&nbsp;09:42&nbsp;·&nbsp;REV&nbsp;<b style="color: #42be65">D</b>
-          </span>
-        </div>
-      </div>
-    </header>
+    <!-- ══ THE NUMBERED RULE ══
+         The Carbon header and side nav are gone; one black rule of numbered
+         sections carries the whole cockpit. This page adds 00, 07 and 08 to the
+         six the reference carries, because otherwise the index cannot mark
+         itself current and no screen has a way back to it. Nine items and a
+         status still fit inside 1280 without a page-level scroll — section 07
+         of the system board measures exactly that and prints the slack. -->
+    <nav class="railbar" aria-label="Sections">
+      <a class="railbar__i railbar__i--on" href="index.html" aria-current="page"><b>00</b> Index</a>
+      <a class="railbar__i" href="01-overview.html"><b>01</b> Overview</a>
+      <a class="railbar__i" href="02-capacity.html"><b>02</b> Team</a>
+      <a class="railbar__i" href="03-estimates.html"><b>03</b> Estimates</a>
+      <a class="railbar__i" href="04-roadmap.html"><b>04</b> Roadmap</a>
+      <a class="railbar__i" href="05-contract.html"><b>05</b> Contract</a>
+      <a class="railbar__i" href="06-data.html"><b>06</b> Data</a>
+      <a class="railbar__i" href="07-states.html"><b>07</b> States</a>
+      <a class="railbar__i" href="08-system.html"><b>08</b> System</a>
+      <span class="railbar__sp"></span>
+      <span class="railbar__i railbar__i--quiet">Q3.26 &middot; rev D &middot; saved 09:42</span>
+    </nav>
 
-    <main class="cds--content app-content" style="margin-left: 0">
-      <div class="app-pagehead">
-        <p class="cds--type-label-01" style="color: var(--cds-text-helper); margin: 0">
-          Unified Foundry · resource &amp; contract cockpit
-        </p>
-        <div class="index-wrap" style="margin-top: 0.75rem">
-          <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
-            Eight screens, one design language, every colour measured
-          </h1>
-          <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.75rem 0 0; max-width: 64ch">
-            Static HTML, no build, no data layer. The components are IBM Carbon's own —
-            <code class="cds--type-code-01">carbon.css</code> is compiled from
-            <code class="cds--type-code-01">@carbon/styles</code>, so what you are looking at
-            is the real anatomy rather than an impression of it. The only stylesheet this
-            project writes is <code class="cds--type-code-01">app.css</code>, and it holds
-            nothing but the semantics Carbon has no opinion about.
+    <main class="cds--content app-content">
+      <!-- ══ THE DRENCHED FIELD ══
+           The first thing anyone sees. It makes the claim; the list below
+           delivers on it. The headline is the one rule of this palette stated
+           as a fact about the product rather than as a policy: red is a
+           semantic, it means short, and nothing — not the navigation, not a
+           chart series, not a hover state — is allowed to borrow it. -->
+      <section class="drench">
+        <div class="drench__in">
+          <p class="drench__eyebrow">00 &mdash; Unified Foundry &middot; resource &amp; contract cockpit</p>
+          <h1 class="drench__h">Eight screens, and red means exactly one&nbsp;thing.</h1>
+          <p class="drench__lede">
+            Red means short. It is never a heading, never a brand accent, never the
+            navigation. That one restraint is what lets a number go red and be believed,
+            and holding it across eight screens is most of what this system is.
           </p>
 
-          <div class="facts">
-            <div class="kpi"><span class="kpi__k">Screens</span><span class="kpi__v">8</span><span class="kpi__u">all in Carbon</span></div>
-            <div class="kpi"><span class="kpi__k">Product colour tokens</span><span class="kpi__v">8</span><span class="kpi__u">everything else is Carbon's</span></div>
-            <div class="kpi kpi--deficit">
-              <span class="kpi__k">Deficit hue on its own tint</span>
-              <span class="kpi__v" id="k-tint">—</span>
-              <span class="kpi__u">needs 4.5:1 · measured here, now</span>
-            </div>
-            <div class="kpi"><span class="kpi__k">Target widths</span><span class="kpi__v">3</span><span class="kpi__u">1280 · 1920 · 3440</span></div>
+          <div class="drench__figs">
+            <div class="dfig dfig--lead"><span class="dfig__k">Screens</span><span class="dfig__v">8</span><span class="dfig__u">every one in real Carbon</span></div>
+            <div class="dfig"><span class="dfig__k">Chrome hues</span><span class="dfig__v">2</span><span class="dfig__u">a black rule, a blue field</span></div>
+            <div class="dfig"><span class="dfig__k">Semantic hues</span><span class="dfig__v">3</span><span class="dfig__u">short, over, approaching</span></div>
+            <div class="dfig"><span class="dfig__k">Deficit on its own tint</span><span class="dfig__v" id="k-tint">&mdash;</span><span class="dfig__u">needs 4.5 &middot; measured here, now</span></div>
           </div>
         </div>
-      </div>
+        <a class="drench__go" href="01-overview.html">Start at<br />the overview</a>
+      </section>
 
       <div class="index-wrap">
         <div
@@ -171,9 +159,8 @@
             <div class="cds--inline-notification__text-wrapper">
               <p class="cds--inline-notification__title">The palette does not have zero failures, and it never did</p>
               <p class="cds--inline-notification__subtitle" id="tintnote">
-                <code>design/contrast.mjs</code> reports zero because it models the tint
-                recipe by hand and mixes over the wrong ground. Screen 08 reads the tint out
-                of the live render instead.
+                Three rounds of the standalone checker reported none. Screen 08 measures the
+                render instead and reports the real number.
               </p>
             </div>
           </div>
@@ -220,17 +207,31 @@
           <a class="screen" href="08-system.html">
             <span class="screen__i">08</span>
             <span class="screen__t">System board</span>
-            <span class="screen__d">Palette, channels, type, every component state and the grid — all measured in the browser at paint time, all re-measured on a theme switch.</span>
+            <span class="screen__d">The chrome palette, text against fill, the chart fills, every component state and the grid — all measured in the browser at paint time, all re-measured on a theme switch.</span>
           </a>
         </div>
 
         <h2 class="cds--type-heading-03" style="margin: 3rem 0 1rem">How to read these</h2>
         <p class="cds--type-body-01" style="color: var(--cds-text-secondary); max-width: 68ch; margin: 0 0 1rem">
+          Every screen is a numbered rule, a drenched field carrying one claim, and a
+          neutral ground under everything that has to be read. Colour goes on at page
+          scale where the page is telling you something and comes off entirely where a
+          number is. The field has exactly two hues — Carbon's shell black and IBM Blue —
+          and neither of them is red.
+        </p>
+        <p class="cds--type-body-01" style="color: var(--cds-text-secondary); max-width: 68ch; margin: 0 0 1rem">
           Colour is never the only channel. Deficit, surplus and warning get a hue and also
           a sign and a weight; pipeline gets a 45&deg; hatch and no hue at all, which is what
           keeps IBM Blue meaning "interactive" and nothing else; a rate tier is rule weight;
           a funding source is a two-letter code. Screen 08 proves it by drawing the whole
-          channel table twice, the second time desaturated.
+          channel table twice, the second time desaturated — and by desaturating the chart
+          series too, which is where the argument is currently thinnest.
+        </p>
+        <p class="cds--type-body-01" style="color: var(--cds-text-secondary); max-width: 68ch; margin: 0 0 1rem">
+          Text and fill are different thresholds, and conflating them is what made the first
+          charts look muddy. A label owes 4.5:1 and takes the 70-step ink. A bar owes 3:1
+          and takes the brighter fill. Section 02 of the board draws both on the same ground
+          with their live ratios, and the third column next to the fourth is the argument.
         </p>
         <p class="cds--type-body-01" style="color: var(--cds-text-secondary); max-width: 68ch">
           Every screen renders at 1280, 1920 and 3440 with no page-level horizontal scroll,
@@ -253,7 +254,13 @@
     <script>
       /* The headline ratio on this page is measured, not typed, for the same
          reason the whole of screen 08 is: a transcribed number is a number that
-         will be wrong one day and will still look confident. */
+         will be wrong one day and will still look confident.
+
+         This page reads two tokens against each other. The board reads the
+         rendered pixels, which is strictly better and catches things this
+         cannot — including, on the very field above, three labels that app.css
+         dims with `opacity` and that a token lookup therefore reports as pure
+         white. The board is the authority; this figure is a doorbell. */
       const probe = document.createElement('span');
       probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
       document.body.appendChild(probe);
@@ -279,7 +286,7 @@
         const theme = document.documentElement.dataset.theme === 'dark' ? 'Gray 100' : 'White';
         document.getElementById('k-tint').textContent = d.toFixed(2);
         document.getElementById('tintnote').textContent =
-          `design/contrast.mjs reports zero because it models the tint recipe by hand and mixes over white instead of over the layer the cell is actually painted on. Read out of the live ${theme} render, the deficit hue on its own tint is ${d.toFixed(2)}:1 and the surplus hue is ${s.toFixed(2)}:1, against a threshold of 4.5:1. Those two pairs colour every gap cell in the product.`;
+          `Read out of the live ${theme} render, the deficit hue on its own tint is ${d.toFixed(2)}:1 and the surplus hue is ${s.toFixed(2)}:1, against a threshold of 4.5:1. Those two pairs colour every gap cell in the product. Screen 08 measures a hundred more of them — including the white on the field above, which is not white — and prints the count in its own navigation rule.`;
       }
       read();
       new MutationObserver(read).observe(document.documentElement, {

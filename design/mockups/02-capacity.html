@@ -6,6 +6,7 @@
     <title>Q3.26 team capacity — Unified Foundry</title>
     <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
     <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="vendor/carbon-charts.css" />
     <link rel="stylesheet" href="app.css" />
     <style>
       /* ═══ 1. State pins, for the screenshot only ═══
@@ -24,13 +25,57 @@
 
       /* ═══ 2. This screen ═══ */
 
-      /* Carbon's grid is a PAGE grid: it caps at max-inline-size 99rem and
-         adds a 1.5rem margin. Inside an app frame that already pads, that
-         throws the headline 48px right of its own breadcrumb at 1920 and
-         1100px right of it at 3440. --full-width, --narrow and Carbon's own
-         --cds-grid-margin knob put the two back on one edge. */
-      .pagehead {
-        --cds-grid-margin: 0rem;
+      /* ── the nine skill series ──────────────────────────────────────────
+         A stacked area of supply by skill needs nine categorical hues, and
+         this product's palette deliberately has none spare: red means SHORT
+         and green means OVER, and neither may be spent on a category label.
+
+         So these are Carbon's own data-visualisation palette — the same
+         source app.css draws --fund-* from, not invented hexes — with every
+         red and green step struck out, and with data-vis 8 (blue-80) struck
+         out too because IBM Blue is the chrome and means "interactive".
+         What is left is nine: purple, cyan, teal, magenta, light purple,
+         pink, yellow, light teal, orange. They are chart FILLS, non-text
+         graphics owing 3:1, so they take the brighter steps.
+
+         Colour is still not the only channel here: the chart is stacked in
+         roster order, the legend names every band, and the exact figures are
+         in the <details> table underneath. */
+      :root {
+        --sk-1: #6929c4; /* dv-1  purple-70  */
+        --sk-2: #1192e8; /* dv-2  cyan-50    */
+        --sk-3: #005d5d; /* dv-3  teal-70    */
+        --sk-4: #9f1853; /* dv-4  magenta-70 */
+        --sk-5: #a56eff; /* dv-14 purple-50  */
+        --sk-6: #ee5396; /* dv-9  magenta-50 */
+        --sk-7: #b28600; /* dv-10 yellow-50  */
+        --sk-8: #009d9a; /* dv-11 teal-50    */
+        --sk-9: #8a3800; /* dv-13 orange-70  */
+      }
+      [data-theme='dark'] {
+        --sk-1: #8a3ffc; /* dv-1  purple-60  */
+        --sk-2: #33b1ff; /* dv-2  cyan-40    */
+        --sk-3: #007d79; /* dv-3  teal-60    */
+        --sk-4: #ff7eb6; /* dv-4  magenta-40 */
+        --sk-5: #d4bbff; /* dv-14 purple-30  */
+        --sk-6: #d12771; /* dv-9  magenta-60 */
+        --sk-7: #d2a106; /* dv-10 yellow-40  */
+        --sk-8: #08bdba; /* dv-11 teal-40    */
+        --sk-9: #ba4e00; /* dv-13 orange-60  */
+      }
+
+      /* The twelve-week chart earns more width than the nine-bar one: the
+         first is the shape of the quarter, the second is a ranking. */
+      @media (min-width: 66rem) {
+        .cap-charts {
+          grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        }
+      }
+      /* The page is two halves — read the quarter, then edit it. Below 2560
+         the read half is one column, so its last child is a tag row that
+         landed hard against the "Add a person" label. Separate the halves. */
+      .cap-read {
+        margin-bottom: 3rem;
       }
 
       /* Carbon's grid caps at 99rem and adds a 1.5rem page margin. Both are
@@ -240,117 +285,42 @@
     </style>
   </head>
   <body>
-    <!-- ══ UI Shell: Carbon's header, with global actions ══ -->
-    <header class="cds--header cds--g100" aria-label="Unified Foundry">
-      <a class="cds--header__name" href="index.html">
-        <span class="cds--header__name--prefix">Unified Foundry&nbsp;</span>
-        Resource &amp; contract
-      </a>
-      <nav class="cds--header__nav" aria-label="Scope">
-        <ul class="cds--header__menu-bar">
-          <li><a class="cds--header__menu-item cds--header__menu-item--current" href="#">Q3.26</a></li>
-          <li><a class="cds--header__menu-item" href="04-roadmap.html">Full horizon</a></li>
-        </ul>
-      </nav>
-      <div class="cds--header__global">
-        <div class="cds--header__action" style="width:auto;flex:none;padding:0 1rem;display:flex;align-items:center;white-space:nowrap;cursor:default">
-          <span style="font-size: 0.75rem; font-family: 'IBM Plex Mono', monospace">
-            SAVED&nbsp;09:42&nbsp;·&nbsp;REV&nbsp;<b style="color: #42be65">F</b>
-          </span>
-        </div>
-        <button class="cds--header__action" type="button" aria-label="Change quarter">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M26 4h-4V2h-2v2h-8V2h-2v2H6a2 2 0 00-2 2v20a2 2 0 002 2h20a2 2 0 002-2V6a2 2 0 00-2-2zm0 22H6V12h20zm0-16H6V6h4v2h2V6h8v2h2V6h4z"/>
-          </svg>
-        </button>
-        <button class="cds--header__action" type="button" aria-label="Data and settings">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M27 16.76v-1.53l1.92-1.68A2 2 0 0029.3 11l-2.36-4a2 2 0 00-1.73-1 2 2 0 00-.64.1l-2.43.82a11.35 11.35 0 00-1.31-.75l-.51-2.52a2 2 0 00-2-1.61h-4.68a2 2 0 00-2 1.61l-.51 2.52a11.48 11.48 0 00-1.32.75l-2.38-.82a2 2 0 00-.64-.1 2 2 0 00-1.73 1L2.7 11a2 2 0 00.41 2.51L5 15.24v1.53L3.11 18.45A2 2 0 002.7 21l2.36 4a2 2 0 001.73 1 2 2 0 00.64-.1l2.43-.82a11.35 11.35 0 001.31.75l.51 2.52a2 2 0 002 1.61h4.72a2 2 0 002-1.61l.51-2.52a11.48 11.48 0 001.32-.75l2.42.82a2 2 0 00.64.1 2 2 0 001.73-1l2.28-4a2 2 0 00-.41-2.51zM16 22a6 6 0 116-6 6 6 0 01-6 6z"/>
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- ══ Side nav ══ -->
-    <nav class="cds--side-nav cds--side-nav--fixed cds--side-nav--expanded cds--g10" aria-label="Sections">
-      <ul class="cds--side-nav__items">
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            This quarter
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="01-overview.html"><span class="cds--side-nav__link-text">Overview</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link cds--side-nav__link--current" href="02-capacity.html" aria-current="page">
-            <span class="cds--side-nav__link-text">Team capacity</span>
-          </a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="03-estimates.html"><span class="cds--side-nav__link-text">Project estimates</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            Full horizon
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="04-roadmap.html"><span class="cds--side-nav__link-text">Roadmap</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="05-contract.html"><span class="cds--side-nav__link-text">Contract &amp; SOW</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            Setup
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="06-data.html"><span class="cds--side-nav__link-text">Data &amp; settings</span></a>
-        </li>
-      </ul>
+    <!-- ══ THE PLEX SITE'S OWN STRUCTURE, applied to a cockpit ══
+         A black rule of numbered sections, then a drenched blue field
+         carrying enormous light Plex. Copied from 01-overview; only --on and
+         the quiet status move. The Carbon header and side nav are gone. -->
+    <nav class="railbar" aria-label="Sections">
+      <a class="railbar__i" href="01-overview.html"><b>01</b> Overview</a>
+      <a class="railbar__i railbar__i--on" href="02-capacity.html" aria-current="page"><b>02</b> Team</a>
+      <a class="railbar__i" href="03-estimates.html"><b>03</b> Estimates</a>
+      <a class="railbar__i" href="04-roadmap.html"><b>04</b> Roadmap</a>
+      <a class="railbar__i" href="05-contract.html"><b>05</b> Contract</a>
+      <a class="railbar__i" href="06-data.html"><b>06</b> Data</a>
+      <span class="railbar__sp"></span>
+      <span class="railbar__i railbar__i--quiet">Q3.26 &middot; rev F &middot; saved 09:42</span>
     </nav>
 
     <main class="cds--content app-content">
-      <!-- ══ page header: breadcrumb, the claim, the four figures ══ -->
-      <div class="app-pagehead">
-        <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="index.html">Unified Foundry</a></div>
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="#">Q3 2026</a></div>
-          <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Team capacity</span></div>
-        </nav>
+      <!-- ══ the drenched field: the claim this page makes about its data ══ -->
+      <section class="drench">
+        <div class="drench__in">
+          <p class="drench__eyebrow">02 &mdash; Q3 2026 &middot; W27 to W38 &middot; 12 people</p>
+          <h1 class="drench__h">Nobody on this roster is a demand&nbsp;analyst.</h1>
+          <p class="drench__lede">
+            Twelve people cover eight of the nine skills Q3 needs. The ninth has no one
+            against it. It is only 0.3 FTE of demand, but nobody here can absorb it, so it
+            is a hire rather than a reshuffle.
+          </p>
 
-        <div class="cds--css-grid cds--css-grid--full-width cds--css-grid--narrow pagehead" style="margin-top: 1rem">
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
-            <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
-              Nobody on this roster is a demand analyst
-            </h1>
-            <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.75rem 0 0; max-width: 60ch">
-              Twelve people cover eight of the nine skills Q3 needs. The ninth has no one
-              against it. It is only 0.3 FTE of demand, but nobody here can absorb it, so it
-              is a hire rather than a reshuffle.
-            </p>
-          </div>
-
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
-            <div class="cds--css-grid cds--subgrid cds--subgrid--wide">
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">On the roster</span><span class="kpi__v">12</span><span class="kpi__u">people · 2 areas</span></div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Team FTE</span><span class="kpi__v">11.8</span><span class="kpi__u">Q3 average</span></div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Thinnest month</span><span class="kpi__v">11.53</span><span class="kpi__u">August · 0.47 under July</span></div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi kpi--deficit"><span class="kpi__k">Skills with nobody</span><span class="kpi__v">1</span><span class="kpi__u">of 9 · Demand Analyst</span></div>
-              </div>
-            </div>
+          <div class="drench__figs">
+            <div class="dfig"><span class="dfig__k">On the roster</span><span class="dfig__v">12</span><span class="dfig__u">people &middot; 2 areas</span></div>
+            <div class="dfig"><span class="dfig__k">Team FTE</span><span class="dfig__v">11.8</span><span class="dfig__u">Q3 average</span></div>
+            <div class="dfig"><span class="dfig__k">Thinnest month</span><span class="dfig__v">11.53</span><span class="dfig__u">August &middot; 0.47 under July</span></div>
+            <div class="dfig dfig--lead"><span class="dfig__k">Skills with nobody</span><span class="dfig__v">1</span><span class="dfig__u">of 9 &middot; Demand Analyst</span></div>
           </div>
         </div>
-      </div>
+        <a class="drench__go" href="#roster-tools">Add a<br />demand analyst</a>
+      </section>
 
       <!-- ══ the rejected cell, named. Carbon's own notification, not a banner ══ -->
       <div class="cds--inline-notification cds--inline-notification--error" role="status" style="max-width: none; margin-bottom: 2rem">
@@ -369,8 +339,166 @@
         <button class="cds--inline-notification__action-button cds--btn cds--btn--ghost cds--btn--sm" type="button">Go to cell</button>
       </div>
 
+      <!-- ══ the shape of the quarter, BEFORE anyone reads a cell ══
+           This page is 144 editable numbers. Two charts carry what those
+           numbers add up to; the roll-up table they replace moves into the
+           <details> underneath, because the exact figure still has to be
+           reachable. The chart answers "when and who", the table answers
+           "by exactly how much". -->
+      <div class="app-cols cap-read">
+        <section>
+          <div class="sec-head">
+            <div>
+              <h2 class="cds--type-heading-03">Supply holds at twelve until week 31, then dips three times</h2>
+              <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
+                Every dip is one person out, not a change of plan. Nothing here fixes the
+                ninth skill: its band has no thickness in any week of the quarter.
+              </p>
+            </div>
+            <div class="cds--tag cds--tag--outline" style="flex: 0 0 auto"><span class="cds--tag__label">Recomputes on save</span></div>
+          </div>
+
+          <div class="chartrow cap-charts">
+            <div class="chartbox"><div id="ch-weeks"></div></div>
+            <div class="chartbox"><div id="ch-supply"></div></div>
+          </div>
+
+          <details class="figures">
+            <summary>The figures behind the charts</summary>
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--sm cds--data-table--zebra" aria-label="Supply in FTE by skill and month, Q3.26">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Skill</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">People</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Jul 26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Aug 26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Sep 26</span></th>
+                    <th scope="col" class="n col-sum"><span class="cds--table-header-label">Q avg</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="">Solution Architect</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">0.88</td>
+                    <td class="n">1</td>
+                    <td class="n col-sum">0.96</td>
+                  </tr>
+                  <tr>
+                    <td class="">Senior Engineer</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n col-sum">2</td>
+                  </tr>
+                  <tr>
+                    <td class="">Engineer</td>
+                    <td class="n">3</td>
+                    <td class="n">3</td>
+                    <td class="n">3</td>
+                    <td class="n">3</td>
+                    <td class="n col-sum">3</td>
+                  </tr>
+                  <tr>
+                    <td class="">Junior Engineer</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n col-sum">1</td>
+                  </tr>
+                  <tr>
+                    <td class="">Data Engineer</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">0.88</td>
+                    <td class="n col-sum">0.96</td>
+                  </tr>
+                  <tr>
+                    <td class="">Platform Engineer</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n col-sum">2</td>
+                  </tr>
+                  <tr>
+                    <td class="">Test Engineer</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">0.65</td>
+                    <td class="n">1</td>
+                    <td class="n col-sum">0.88</td>
+                  </tr>
+                  <tr>
+                    <td class="">Squad Coordinator</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n col-sum">1</td>
+                  </tr>
+                  <tr>
+                    <td class="c-def">Demand Analyst</td>
+                    <td class="n c-def">0</td>
+                    <td class="n c-def">0</td>
+                    <td class="n c-def">0</td>
+                    <td class="n c-def">0</td>
+                    <td class="n col-sum c-def">0</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total supply</td>
+                    <td class="n">12</td>
+                    <td class="n">12</td>
+                    <td class="n">11.53</td>
+                    <td class="n">11.88</td>
+                    <td class="n col-sum">11.8</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <aside class="cap-aside">
+          <h2 class="cds--type-heading-03" style="margin-bottom: 1rem">What changed</h2>
+          <div class="app-tile app-tile--flush">
+            <div class="chg"><span class="chg__r">F</span><span>Delacroix W31 set to 0</span><span class="chg__t">09:42</span></div>
+            <div class="chg"><span class="chg__r">E</span><span>Delacroix W32 set to 0.6</span><span class="chg__t">09:41</span></div>
+            <div class="chg"><span class="chg__r">D</span><span>Lindqvist W38 set to 0.5</span><span class="chg__t">09:38</span></div>
+            <div class="chg"><span class="chg__r">C</span><span>Whitfield W34 set to 0.5</span><span class="chg__t">09:36</span></div>
+            <div class="chg"><span class="chg__r">B</span><span>Roster copied from Q2.26</span><span class="chg__t">09:12</span></div>
+            <div class="chg"><span class="chg__r">A</span><span>Quarter opened</span><span class="chg__t">09:11</span></div>
+          </div>
+
+          <div class="note" style="margin-top: 1.5rem">
+            <p class="cds--type-body-01">
+              August is the thin month and it is two people, not a trend: the solution
+              architect is out for week 34 and the test engineer for the whole of week 31
+              and most of week 32.
+            </p>
+            <p class="cds--type-body-01">
+              Nothing on this page fixes the demand analyst, because no one on the roster
+              can take it. Engineering is the bigger number — 2.2 FTE short across senior
+              and mid — and that one the estimates can move.
+            </p>
+          </div>
+
+          <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap">
+            <span class="cds--tag cds--tag--red">1 skill unstaffed</span>
+            <span class="cds--tag cds--tag--gray">2 absences in August</span>
+          </div>
+        </aside>
+      </div>
+
       <!-- ══ toolbar: the two things this screen exists to do ══ -->
-      <div class="tools">
+      <div class="tools" id="roster-tools">
         <div class="tools__grp">
         <div class="cds--form-item tools__f tools__f--name">
           <label class="cds--label" for="new-name">Add a person</label>
@@ -837,161 +965,134 @@
         <span class="key__i"><span class="key__s col-sum"></span>computed, read-only</span>
       </div>
 
-      <!-- ══ the roll-up, and the reading ══ -->
-      <div class="app-cols">
-        <section>
-          <div class="sec-head">
-            <div>
-              <h2 class="cds--type-heading-03">Eight skills have a body against them, one has none</h2>
-              <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
-                Derived from the two rosters above, so it is read-only. The Demand Analyst row
-                is the only figure on this page drawn in red, and it is zero in every month.
-              </p>
-            </div>
-            <!-- a div, not a span: Carbon scopes .cds--tag--outline :not(span) -->
-            <div class="cds--tag cds--tag--outline" style="flex: 0 0 auto"><span class="cds--tag__label">Recomputes on save</span></div>
-          </div>
-
-          <div class="cds--data-table-container">
-            <div class="cds--data-table-content">
-              <table class="cds--data-table cds--data-table--sm cds--data-table--zebra" aria-label="Supply in FTE by skill and month, Q3.26">
-                <thead>
-                  <tr>
-                    <th scope="col"><span class="cds--table-header-label">Skill</span></th>
-                    <th scope="col" class="n"><span class="cds--table-header-label">People</span></th>
-                    <th scope="col" class="n"><span class="cds--table-header-label">Jul 26</span></th>
-                    <th scope="col" class="n"><span class="cds--table-header-label">Aug 26</span></th>
-                    <th scope="col" class="n"><span class="cds--table-header-label">Sep 26</span></th>
-                    <th scope="col" class="n col-sum"><span class="cds--table-header-label">Q avg</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="">Solution Architect</td>
-                    <td class="n">1</td>
-                    <td class="n">1</td>
-                    <td class="n">0.88</td>
-                    <td class="n">1</td>
-                    <td class="n col-sum">0.96</td>
-                  </tr>
-                  <tr>
-                    <td class="">Senior Engineer</td>
-                    <td class="n">2</td>
-                    <td class="n">2</td>
-                    <td class="n">2</td>
-                    <td class="n">2</td>
-                    <td class="n col-sum">2</td>
-                  </tr>
-                  <tr>
-                    <td class="">Engineer</td>
-                    <td class="n">3</td>
-                    <td class="n">3</td>
-                    <td class="n">3</td>
-                    <td class="n">3</td>
-                    <td class="n col-sum">3</td>
-                  </tr>
-                  <tr>
-                    <td class="">Junior Engineer</td>
-                    <td class="n">1</td>
-                    <td class="n">1</td>
-                    <td class="n">1</td>
-                    <td class="n">1</td>
-                    <td class="n col-sum">1</td>
-                  </tr>
-                  <tr>
-                    <td class="">Data Engineer</td>
-                    <td class="n">1</td>
-                    <td class="n">1</td>
-                    <td class="n">1</td>
-                    <td class="n">0.88</td>
-                    <td class="n col-sum">0.96</td>
-                  </tr>
-                  <tr>
-                    <td class="">Platform Engineer</td>
-                    <td class="n">2</td>
-                    <td class="n">2</td>
-                    <td class="n">2</td>
-                    <td class="n">2</td>
-                    <td class="n col-sum">2</td>
-                  </tr>
-                  <tr>
-                    <td class="">Test Engineer</td>
-                    <td class="n">1</td>
-                    <td class="n">1</td>
-                    <td class="n">0.65</td>
-                    <td class="n">1</td>
-                    <td class="n col-sum">0.88</td>
-                  </tr>
-                  <tr>
-                    <td class="">Squad Coordinator</td>
-                    <td class="n">1</td>
-                    <td class="n">1</td>
-                    <td class="n">1</td>
-                    <td class="n">1</td>
-                    <td class="n col-sum">1</td>
-                  </tr>
-                  <tr>
-                    <td class="c-def">Demand Analyst</td>
-                    <td class="n c-def">0</td>
-                    <td class="n c-def">0</td>
-                    <td class="n c-def">0</td>
-                    <td class="n c-def">0</td>
-                    <td class="n col-sum c-def">0</td>
-                  </tr>
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <td>Total supply</td>
-                    <td class="n">12</td>
-                    <td class="n">12</td>
-                    <td class="n">11.53</td>
-                    <td class="n">11.88</td>
-                    <td class="n col-sum">11.8</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <aside class="cap-aside">
-          <h2 class="cds--type-heading-03" style="margin-bottom: 1rem">What changed</h2>
-          <div class="app-tile app-tile--flush">
-            <div class="chg"><span class="chg__r">F</span><span>Delacroix W31 set to 0</span><span class="chg__t">09:42</span></div>
-            <div class="chg"><span class="chg__r">E</span><span>Delacroix W32 set to 0.6</span><span class="chg__t">09:41</span></div>
-            <div class="chg"><span class="chg__r">D</span><span>Lindqvist W38 set to 0.5</span><span class="chg__t">09:38</span></div>
-            <div class="chg"><span class="chg__r">C</span><span>Whitfield W34 set to 0.5</span><span class="chg__t">09:36</span></div>
-            <div class="chg"><span class="chg__r">B</span><span>Roster copied from Q2.26</span><span class="chg__t">09:12</span></div>
-            <div class="chg"><span class="chg__r">A</span><span>Quarter opened</span><span class="chg__t">09:11</span></div>
-          </div>
-
-          <div class="note" style="margin-top: 1.5rem">
-            <p class="cds--type-body-01">
-              August is the thin month and it is two people, not a trend: the solution
-              architect is out for week 34 and the test engineer for the whole of week 31
-              and most of week 32.
-            </p>
-            <p class="cds--type-body-01">
-              Nothing on this page fixes the demand analyst, because no one on the roster
-              can take it. Engineering is the bigger number — 2.2 FTE short across senior
-              and mid — and that one the estimates can move.
-            </p>
-          </div>
-
-          <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap">
-            <span class="cds--tag cds--tag--red">1 skill unstaffed</span>
-            <span class="cds--tag cds--tag--gray">2 absences in August</span>
-          </div>
-
-          <a class="cds--btn cds--btn--primary app-cta" href="03-estimates.html" style="margin-top: 1.5rem">
-            See what the projects demand
-            <svg class="cds--btn__icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <path d="M8.5 3L7.44 4.06 10.63 7.25H1v1.5h9.63L7.44 11.94 8.5 13 14 7.5 8.5 3z"/>
-            </svg>
-          </a>
-        </aside>
-      </div>
+      <!-- ══ the forward move: what these rosters have to answer to ══ -->
+      <a class="cds--btn cds--btn--primary app-cta" href="03-estimates.html">
+        See what the projects demand
+        <svg class="cds--btn__icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8.5 3L7.44 4.06 10.63 7.25H1v1.5h9.63L7.44 11.94 8.5 13 14 7.5 8.5 3z"/>
+        </svg>
+      </a>
     </main>
+
+    <script src="vendor/carbon-charts.js"></script>
+    <script>
+      /*
+       * Real @carbon/charts. Two charts, and neither of them duplicates the
+       * editable grid above — they are what the grid ADDS UP TO.
+       *
+       *   ch-weeks   stacked area, supply by skill across the twelve weeks.
+       *              Every value here is footed by the two roster tables:
+       *              W27 12.0, W31 11.0, W32 11.6, W34 11.5, W38 11.5. The
+       *              monthly averages those produce are 12 / 11.53 / 11.88,
+       *              which is exactly what the roll-up table foots to, so the
+       *              graphic cannot drift from the numbers.
+       *
+       *   ch-supply  Q3 average supply by skill, SORTED, worst first. A sorted
+       *              bar answers "which skill is thinnest" instantly; the same
+       *              nine numbers in a table do not. Demand Analyst is a zero
+       *              bar, which is the headline drawn.
+       */
+      const C = window.Charts;
+
+      const WEEKS = ['W27','W28','W29','W30','W31','W32','W33','W34','W35','W36','W37','W38'];
+
+      // Twelve weekly values per skill, summed from the people in each band.
+      // Greta Basile W36 is 1, not the rejected 1.4 — the chart shows the last
+      // SAVED value, the same thing the notification at the top says it does.
+      const SERIES = [
+        ['Solution Architect', [1, 1, 1, 1, 1, 1, 1, 0.5, 1, 1, 1, 1]],
+        ['Senior Engineer',    [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]],
+        ['Engineer',           [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]],
+        ['Junior Engineer',    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
+        ['Data Engineer',      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.5]],
+        ['Platform Engineer',  [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]],
+        ['Test Engineer',      [1, 1, 1, 1, 0, 0.6, 1, 1, 1, 1, 1, 1]],
+        ['Squad Coordinator',  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
+        ['Demand Analyst',     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+      ];
+      const byWeek = SERIES.flatMap(([group, vals]) =>
+        vals.map((value, i) => ({ group, key: WEEKS[i], value })),
+      );
+
+      // Sorted, thinnest skill at the top of the chart. Carbon plots a labels
+      // axis from the BOTTOM up, so the array runs largest-first to put the
+      // smallest bar on the first row — the answer, at the top.
+      const bySkill = [
+        { group: 'Staffed', key: 'Engineer', value: 3 },
+        { group: 'Staffed', key: 'Platform Engineer', value: 2 },
+        { group: 'Staffed', key: 'Senior Engineer', value: 2 },
+        { group: 'Staffed', key: 'Squad Coordinator', value: 1 },
+        { group: 'Staffed', key: 'Junior Engineer', value: 1 },
+        { group: 'Staffed', key: 'Data Engineer', value: 0.96 },
+        { group: 'Staffed', key: 'Solution Architect', value: 0.96 },
+        { group: 'Staffed', key: 'Test Engineer', value: 0.88 },
+        { group: 'Unstaffed', key: 'Demand Analyst', value: 0 },
+      ];
+
+      const ink = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const themeOf = () =>
+        document.documentElement.dataset.theme === 'dark' ? 'g100' : 'white';
+
+      let weekChart, supplyChart;
+      function draw() {
+        document.getElementById('ch-weeks').innerHTML = '';
+        document.getElementById('ch-supply').innerHTML = '';
+
+        const skillScale = {};
+        SERIES.forEach(([group], i) => {
+          skillScale[group] = ink(`--sk-${i + 1}`);
+        });
+
+        weekChart = new C.StackedAreaChart(document.getElementById('ch-weeks'), {
+          data: byWeek,
+          options: {
+            title: 'Staffed supply by skill, week by week',
+            theme: themeOf(),
+            height: '340px',
+            axes: {
+              left: { mapsTo: 'value', title: 'FTE', stacked: true },
+              bottom: { mapsTo: 'key', scaleType: 'labels' },
+            },
+            color: { scale: skillScale },
+            points: { enabled: false },
+            // nine skill names in a horizontal legend; the default clipped
+            // them to "Solution Archi…" and "Squad Coordina…"
+            legend: { truncation: { type: 'none' } },
+            toolbar: { enabled: false },
+          },
+        });
+
+        supplyChart = new C.SimpleBarChart(document.getElementById('ch-supply'), {
+          data: bySkill,
+          options: {
+            title: 'Q3 average supply by skill',
+            theme: themeOf(),
+            height: '340px',
+            axes: {
+              // without this Carbon clips "Solution Archi…" and "Platform Engin…"
+              left: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'value', title: 'FTE per month' },
+            },
+            bars: { maxWidth: 18 },
+            color: {
+              scale: {
+                Staffed: ink('--cds-border-strong'),
+                Unstaffed: ink('--fill-deficit'),
+              },
+            },
+            toolbar: { enabled: false },
+          },
+        });
+      }
+      draw();
+
+      // Carbon charts bake the theme in at construction, so a theme flip has
+      // to rebuild them. Watching the attribute keeps the toggle honest.
+      new MutationObserver(draw).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+    </script>
 
     <div class="mockbar">
       <button onclick="document.documentElement.dataset.theme='light'">White</button>

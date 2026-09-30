@@ -99,3 +99,81 @@ full page; for a long screen, take your own full-page capture to review it.
 
 Report: what you built, any Carbon component that did not behave as documented, and
 anything in this brief that turned out to be wrong.
+
+---
+
+# ADDENDUM — the drenched direction (supersedes the flat-Carbon pass)
+
+Read `design/mockups/01-overview.html` as the reference. It has changed substantially.
+
+## The rule
+
+**Drench the chrome, keep the data crisp.** Colour at page scale where the page is
+telling you something; a legible neutral ground everywhere a number has to be read.
+A drenched data table is unreadable; a grey hero is what made the last pass dull.
+
+## The structure every screen now takes
+
+1. `.railbar` — a black rule of NUMBERED sections (`<b>01</b> Overview` …), current
+   item marked, right-aligned quiet status. Copy it verbatim, change `--on`.
+   The Carbon side nav and `cds--header` are GONE. Do not reinstate them.
+2. `.drench` — a full-bleed IBM Blue field: `.drench__eyebrow` (mono, small),
+   `.drench__h` (the headline, `clamp(2.75rem, 5.2vw, 6rem)`, **weight 300**),
+   `.drench__lede`, `.drench__figs` of `.dfig` (one `.dfig--lead`), and a
+   `.drench__go` white disc for the primary action.
+3. Everything below the field is normal Carbon on a light ground.
+
+**Two traps in `.drench`, both found by rendering:**
+- Its `margin: -2rem -2rem 2rem` cancels `.app-content`'s padding so the field runs
+  straight off the black rule. Without the negative top it sits under a white band
+  and reads as a gap, not a masthead.
+- On a page with a fixed content measure, the field is 4rem WIDER than its
+  containing block, so a `%` inside it resolves against a narrower box and the
+  headline lands left of the content below it. The term that works is
+  `max(2rem, calc(2rem + (100% - <measure>) / 2))`.
+
+**The headline asserts something true about the data.** "September is short three
+skills", not "Supply and demand overview". Every screen gets one.
+
+## Palette — do not add a hue
+
+- `--chrome-rule` (black) and `--chrome-field` (IBM Blue) are the ONLY chrome hues.
+- **Red is a semantic. It means short.** Nothing in the chrome may borrow it — that
+  was the bug in the last pass.
+- **Text and fill are different thresholds.** A label owes 4.5:1 → use `--deficit` /
+  `--surplus` / `--warn` (70-step inks). A bar, a chart series or a swatch is a
+  non-text graphic owing 3:1 → use `--fill-deficit` / `--fill-surplus` /
+  `--fill-warn`. Using the text ink for a bar is what made the charts look muddy.
+- Pipeline still takes no hue: `.hatch`.
+- The four categorical funding hues appear only where funding is alone and legended.
+
+## Charts — on the four screens that are about quantities
+
+**NOT on Data & settings or States.** Those are forms and a catalogue; a chart there
+carries no information and is just more to look at. This heading previously read
+"mandatory" with no exception and that was wrong.
+
+`vendor/carbon-charts.js` (global `window.Charts`) and `vendor/carbon-charts.css`,
+both linked after `carbon.css`. This is a tool about quantities over time and the
+last pass rendered every one of them as a number in a grey row — that is the other
+half of why it read flat.
+
+- Data shape `{ group, key, value }`. `new Charts.SimpleBarChart(el, {data, options})`.
+- Available: SimpleBarChart, GroupedBarChart, StackedBarChart, LineChart, AreaChart,
+  StackedAreaChart, DonutChart, MeterChart, GaugeChart, ComboChart, BubbleChart,
+  HeatmapChart, AlluvialChart, BoxplotChart.
+- `options.theme` is `white` or `g100` and is baked in at construction, so a theme
+  flip must REBUILD the chart. Copy the MutationObserver from 01-overview.
+- `options.toolbar.enabled = false` unless the toolbar is wanted.
+- **Sort bars by value.** A sorted bar answers "which is worst" instantly; the same
+  numbers in a table do not.
+- `axes.left.truncation = { type: "none" }` or long labels clip silently.
+- Keep the table, demoted into `<details>`. The chart answers "where"; the table
+  answers "by exactly how much", and that still has to be reachable.
+
+## Still true from above
+
+Real Carbon components everywhere else. Never invent a hex. Sentence case. Verify
+with `node design/shoot.mjs <screen>` (viewport + full page, both themes, three
+widths), then LOOK at the PNGs and fix what you see. `node design/measure.mjs` and
+`node design/contrast.mjs` must both stay clean.

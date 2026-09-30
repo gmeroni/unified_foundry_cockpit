@@ -379,7 +379,9 @@
 .drench {
   background: var(--chrome-field);
   color: #fff;
-  margin: 0 -2rem 2rem;
+  /* -2rem at the top cancels .app-content's padding. Without it the field sits
+     under a 2rem white band and reads as a gap rather than a masthead. */
+  margin: -2rem -2rem 2rem;
   padding: 3rem 2rem 2.5rem;
   display: flex;
   align-items: flex-end;
@@ -409,15 +411,23 @@
   line-height: 1.5;
   opacity: 0.92;
 }
+/* Three shared rows, so a --lead figure grows without dropping its unit line a
+   row below its neighbours — which reads as a layout bug rather than emphasis.
+   row-gap must be set explicitly: the 2.5rem column gap applies to both axes on
+   a grid and blows the three lines of each figure apart. */
 .drench__figs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2.5rem;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  grid-template-rows: auto auto auto;
+  align-items: end;
+  column-gap: 2.5rem;
+  row-gap: 0.25rem;
   margin-top: 2.5rem;
   padding-top: 1.5rem;
   border-top: 1px solid rgba(255, 255, 255, 0.35);
 }
-.dfig { display: flex; flex-direction: column; gap: 0.25rem; }
+.dfig { display: grid; grid-template-rows: subgrid; grid-row: span 3; }
 .dfig__k { font-size: 0.75rem; letter-spacing: 0.32px; opacity: 0.85; }
 .dfig__v {
   font-family: "IBM Plex Mono", monospace;

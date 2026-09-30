@@ -6,17 +6,9 @@
     <title>Q3.26 project estimates — Unified Foundry</title>
     <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
     <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="vendor/carbon-charts.css" />
     <link rel="stylesheet" href="app.css" />
     <style>
-      /* Carbon's grid is a PAGE grid: it caps at max-inline-size 99rem and
-         adds a 1.5rem margin. Inside an app frame that already pads, that
-         throws the headline 48px right of its own breadcrumb at 1920 and
-         1100px right of it at 3440. --full-width, --narrow and Carbon's own
-         --cds-grid-margin knob put the two back on one edge. */
-      .pagehead {
-        --cds-grid-margin: 0rem;
-      }
-
       /* This screen. Everything Carbon owns — the shell, tiles, the data
          table, tags, form controls, the grid — comes from carbon.css; what
          follows is only this product's own semantics and this page's layout. */
@@ -295,13 +287,27 @@
         color: var(--deficit);
         font-weight: 600;
       }
+      /* --cds-text-helper measured 3.81 on --cds-layer-accent-01, the grey the
+         quarter column carries. The sub-label is the same size and weight as
+         every other 12px caption on the page, so it owes the same 4.5; the
+         secondary ink clears it at 5.35 on that ground. */
       .band__sub {
         display: block;
-        color: var(--cds-text-helper);
+        color: var(--cds-text-secondary);
         font-family: 'IBM Plex Sans', system-ui, sans-serif;
         font-size: 0.75rem;
         font-weight: 400;
         letter-spacing: 0.32px;
+      }
+
+      /* The money band was four rows of euros. It is a picture now, and the
+         rows moved into a <details> under it. Two charts, because the band
+         answered two different questions in one table: WHICH project carries
+         the unsigned work, and WHEN in the quarter it lands. */
+      @media (min-width: 66rem) {
+        .est-charts {
+          grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+        }
       }
 
       .est__rail h2 {
@@ -318,124 +324,43 @@
     </style>
   </head>
   <body>
-    <!-- ══ UI Shell: Carbon's header, with global actions ══ -->
-    <header class="cds--header cds--g100" aria-label="Unified Foundry">
-      <a class="cds--header__name" href="index.html">
-        <span class="cds--header__name--prefix">Unified Foundry&nbsp;</span>
-        Resource &amp; contract
-      </a>
-      <nav class="cds--header__nav" aria-label="Scope">
-        <ul class="cds--header__menu-bar">
-          <li><a class="cds--header__menu-item cds--header__menu-item--current" href="#">Q3.26</a></li>
-          <li><a class="cds--header__menu-item" href="04-roadmap.html">Full horizon</a></li>
-        </ul>
-      </nav>
-      <div class="cds--header__global">
-        <div class="cds--header__action" style="width:auto;flex:none;padding:0 1rem;display:flex;align-items:center;white-space:nowrap;cursor:default">
-          <span style="font-size: 0.75rem; font-family: 'IBM Plex Mono', monospace">
-            SAVED&nbsp;09:47&nbsp;·&nbsp;REV&nbsp;<b style="color: #42be65">E</b>
-          </span>
-        </div>
-        <button class="cds--header__action" type="button" aria-label="Change quarter">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M26 4h-4V2h-2v2h-8V2h-2v2H6a2 2 0 00-2 2v20a2 2 0 002 2h20a2 2 0 002-2V6a2 2 0 00-2-2zm0 22H6V12h20zm0-16H6V6h4v2h2V6h8v2h2V6h4z"/>
-          </svg>
-        </button>
-        <button class="cds--header__action" type="button" aria-label="Data and settings">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M27 16.76v-1.53l1.92-1.68A2 2 0 0029.3 11l-2.36-4a2 2 0 00-1.73-1 2 2 0 00-.64.1l-2.43.82a11.35 11.35 0 00-1.31-.75l-.51-2.52a2 2 0 00-2-1.61h-4.68a2 2 0 00-2 1.61l-.51 2.52a11.48 11.48 0 00-1.32.75l-2.38-.82a2 2 0 00-.64-.1 2 2 0 00-1.73 1L2.7 11a2 2 0 00.41 2.51L5 15.24v1.53L3.11 18.45A2 2 0 002.7 21l2.36 4a2 2 0 001.73 1 2 2 0 00.64-.1l2.43-.82a11.35 11.35 0 001.31.75l.51 2.52a2 2 0 002 1.61h4.72a2 2 0 002-1.61l.51-2.52a11.48 11.48 0 001.32-.75l2.42.82a2 2 0 00.64.1 2 2 0 001.73-1l2.28-4a2 2 0 00-.41-2.51zM16 22a6 6 0 116-6 6 6 0 01-6 6z"/>
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- ══ Side nav ══ -->
-    <nav class="cds--side-nav cds--side-nav--fixed cds--side-nav--expanded cds--g10" aria-label="Sections">
-      <ul class="cds--side-nav__items">
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            This quarter
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="01-overview.html"><span class="cds--side-nav__link-text">Overview</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="02-capacity.html"><span class="cds--side-nav__link-text">Team capacity</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link cds--side-nav__link--current" href="03-estimates.html" aria-current="page">
-            <span class="cds--side-nav__link-text">Project estimates</span>
-          </a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            Full horizon
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="04-roadmap.html"><span class="cds--side-nav__link-text">Roadmap</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="05-contract.html"><span class="cds--side-nav__link-text">Contract &amp; SOW</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            Setup
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="06-data.html"><span class="cds--side-nav__link-text">Data &amp; settings</span></a>
-        </li>
-      </ul>
+    <!-- ══ THE PLEX SITE'S OWN STRUCTURE, applied to a cockpit ══
+         A black rule of numbered sections, then a drenched blue field
+         carrying enormous light Plex. Copied from 01-overview; only --on and
+         the quiet status move. The Carbon header and side nav are gone. -->
+    <nav class="railbar" aria-label="Sections">
+      <a class="railbar__i" href="01-overview.html"><b>01</b> Overview</a>
+      <a class="railbar__i" href="02-capacity.html"><b>02</b> Team</a>
+      <a class="railbar__i railbar__i--on" href="03-estimates.html" aria-current="page"><b>03</b> Estimates</a>
+      <a class="railbar__i" href="04-roadmap.html"><b>04</b> Roadmap</a>
+      <a class="railbar__i" href="05-contract.html"><b>05</b> Contract</a>
+      <a class="railbar__i" href="06-data.html"><b>06</b> Data</a>
+      <span class="railbar__sp"></span>
+      <span class="railbar__i railbar__i--quiet">Q3.26 &middot; rev E &middot; saved 09:47</span>
     </nav>
 
     <main class="cds--content app-content">
-      <div class="app-pagehead">
-        <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="index.html">Unified Foundry</a></div>
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="#">Q3 2026</a></div>
-          <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Project estimates</span></div>
-        </nav>
+      <!-- ══ the drenched field: the claim this page makes about its data ══ -->
+      <section class="drench">
+        <div class="drench__in">
+          <p class="drench__eyebrow">03 &mdash; Q3 2026 &middot; 8 projects &middot; 2 Work Orders</p>
+          <h1 class="drench__h">One project is doing all of the unsigned&nbsp;work.</h1>
+          <p class="drench__lede">
+            Eight projects, &euro;891,450 of estimate, and &euro;78,400 of it has no Work Order
+            behind it. All of that gap is Girder Refresh, which means one signature closes
+            it.
+          </p>
 
-        <div class="cds--css-grid cds--css-grid--full-width cds--css-grid--narrow pagehead" style="margin-top: 1rem">
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
-            <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
-              One project is doing all of the unsigned work
-            </h1>
-            <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.75rem 0 0; max-width: 60ch">
-              Eight projects, €891,450 of estimate, and €78,400 of it has no Work Order behind
-              it. All of that gap is Girder Refresh, which means one signature closes it.
-            </p>
-          </div>
-
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
-            <div class="cds--css-grid cds--subgrid cds--subgrid--wide">
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Quarter estimate</span><span class="kpi__v">€891.5k</span><span class="kpi__u">6 of 8 priced</span></div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi">
-                  <span class="kpi__k">On a Work Order</span><span class="kpi__v">€813.1k</span>
-                  <span class="kpi__u">91% of the estimate</span>
-                  <div class="cds--progress-bar cds--progress-bar--big cds--progress-bar--indented" style="margin-top: 0.25rem">
-                    <div class="cds--progress-bar__track"><div class="cds--progress-bar__bar" style="transform: scaleX(0.912); background: var(--surplus)"></div></div>
-                  </div>
-                </div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi kpi--deficit">
-                  <span class="kpi__k">Estimated, unsigned</span><span class="kpi__v">€78.4k</span>
-                  <span class="kpi__u">1 project · Girder Refresh</span>
-                </div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Demand created</span><span class="kpi__v">14.3</span><span class="kpi__u">FTE / month · 2.5 short</span></div>
-              </div>
-            </div>
+          <div class="drench__figs">
+            <div class="dfig"><span class="dfig__k">Quarter estimate</span><span class="dfig__v">&euro;891.5k</span><span class="dfig__u">6 of 8 priced</span></div>
+            <div class="dfig"><span class="dfig__k">On a Work Order</span><span class="dfig__v">&euro;813.1k</span><span class="dfig__u">91% of the estimate</span></div>
+            <div class="dfig dfig--lead"><span class="dfig__k">Estimated, unsigned</span><span class="dfig__v">&euro;78.4k</span><span class="dfig__u">1 project &middot; Girder Refresh</span></div>
+            <div class="dfig"><span class="dfig__k">Demand created</span><span class="dfig__v">14.3</span><span class="dfig__u">FTE / month &middot; 2.5 short</span></div>
           </div>
         </div>
-      </div>
+        <a class="drench__go" href="05-contract.html">Sign<br />Girder Refresh</a>
+      </section>
+
 
       <!-- ══ Carbon's own notification, not a bespoke banner ══ -->
       <div class="cds--inline-notification cds--inline-notification--warning" role="status" style="max-width: none; margin-bottom: 2rem">
@@ -517,12 +442,20 @@
               <div>
                 <h2 class="cds--type-heading-03" id="band-t">Estimate runs €78,400 ahead of contract</h2>
                 <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
-                  Estimate is what the team costed. Actual is what the Work Orders carry. The
-                  variance is Girder Refresh, and it is the whole of it.
+                  Estimate is what the team costed. Actual is what the Work Orders carry. Every
+                  bar but one is fully contracted, and the one that is not is the whole
+                  variance — in all three months.
                 </p>
               </div>
             </div>
 
+            <div class="chartrow est-charts">
+              <div class="chartbox"><div id="ch-proj"></div></div>
+              <div class="chartbox"><div id="ch-month"></div></div>
+            </div>
+
+            <details class="figures">
+              <summary>The figures behind the charts</summary>
             <div class="cds--data-table-container band">
               <div class="cds--data-table-content">
                 <table class="cds--data-table cds--data-table--sm" aria-label="Q3.26 estimate against contract">
@@ -564,6 +497,7 @@
                 </table>
               </div>
             </div>
+            </details>
           </section>
 
           <!-- ══════════════════════════════════════════════ CONTRACTED ══ -->
@@ -765,7 +699,9 @@
                           </tr>
                           <tr>
                             <td>Run rate</td>
-                            <td class="n money" style="color: var(--cds-text-helper); font-size: 0.75rem">21 MD/mo</td>
+                            <!-- helper ink measured 3.81 on the tfoot's accent grey; secondary
+                                 clears it at 5.35 on the same ground -->
+                            <td class="n money" style="color: var(--cds-text-secondary); font-size: 0.75rem">21 MD/mo</td>
                             <td class="n money">€69,300</td>
                             <td class="n money">€86,100</td>
                             <td class="n money">€112,350</td>
@@ -993,6 +929,127 @@
         </aside>
       </div>
     </main>
+
+    <script src="vendor/carbon-charts.js"></script>
+    <script>
+      /*
+       * Real @carbon/charts. The money band used to be twelve euro figures in
+       * a three-row table, which is the shape a spreadsheet has, not the shape
+       * an answer has. Both charts stack the SAME two parts of every estimate:
+       *
+       *   on a Work Order   what the contract already carries
+       *   not contracted    what it does not — the variance, and nothing else
+       *
+       * Stacked rather than grouped because contracted + uncontracted IS the
+       * estimate; side-by-side bars would imply two independent quantities.
+       *
+       *   ch-proj   by project, sorted by estimate. One bar has a second
+       *             segment. That is the whole argument of the page.
+       *   ch-month  by month. The gap is in all three, so it is not a
+       *             September problem that can be waited out.
+       *
+       * Both foot to the table in the <details>: 813,050 contracted,
+       * 78,400 not, 891,450 estimated.
+       */
+      const C = window.Charts;
+
+      const CONTRACTED = 'On a Work Order';
+      const OPEN = 'Not contracted';
+
+      // Sorted by estimate. Carbon plots a labels axis from the bottom up, so
+      // the array runs smallest-first to put the largest bar on top.
+      // Ember Gateway is descoped and Harbour Onboarding is not priced yet;
+      // neither carries a euro into this quarter, so neither gets a bar.
+      const byProject = [
+        // group order decides BOTH the stack order and the legend order, so
+        // the contracted part is listed first here and in byMonth: the two
+        // charts have to read as one pair, not as two conventions.
+        { group: CONTRACTED, key: 'Girder Refresh', value: 0 },
+        { group: CONTRACTED, key: 'Delta Reporting', value: 96600 },
+        { group: CONTRACTED, key: 'Fathom Analytics', value: 121800 },
+        { group: CONTRACTED, key: 'Cinder Migration', value: 142100 },
+        { group: CONTRACTED, key: 'Beacon Rollout', value: 184800 },
+        { group: CONTRACTED, key: 'Atlas Consolidation', value: 267750 },
+        { group: OPEN, key: 'Girder Refresh', value: 78400 },
+        { group: OPEN, key: 'Delta Reporting', value: 0 },
+        { group: OPEN, key: 'Fathom Analytics', value: 0 },
+        { group: OPEN, key: 'Cinder Migration', value: 0 },
+        { group: OPEN, key: 'Beacon Rollout', value: 0 },
+        { group: OPEN, key: 'Atlas Consolidation', value: 0 },
+      ];
+
+      const byMonth = [
+        { group: CONTRACTED, key: 'Jul 26', value: 258300 },
+        { group: CONTRACTED, key: 'Aug 26', value: 275100 },
+        { group: CONTRACTED, key: 'Sep 26', value: 279650 },
+        { group: OPEN, key: 'Jul 26', value: 25200 },
+        { group: OPEN, key: 'Aug 26', value: 25200 },
+        { group: OPEN, key: 'Sep 26', value: 28000 },
+      ];
+
+      const ink = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const themeOf = () =>
+        document.documentElement.dataset.theme === 'dark' ? 'g100' : 'white';
+      // "€78.4k", not "78400" — the axis has to read like the rest of the page.
+      const euro = (v) =>
+        v >= 1000 ? `€${Math.round(v / 100) / 10}k` : `€${v}`;
+
+      // A bar is a non-text graphic owing 3:1, so it takes --fill-deficit, not
+      // the --deficit ink a label would take. The neutral is the same helper
+      // grey 01-overview gives Supply, so contracted money reads the same way
+      // on both screens.
+      const scale = () => ({
+        [CONTRACTED]: ink('--cds-text-helper'),
+        [OPEN]: ink('--fill-deficit'),
+      });
+
+      let projChart, monthChart;
+      function draw() {
+        document.getElementById('ch-proj').innerHTML = '';
+        document.getElementById('ch-month').innerHTML = '';
+
+        projChart = new C.StackedBarChart(document.getElementById('ch-proj'), {
+          data: byProject,
+          options: {
+            title: 'Estimate by project, and how much of it is signed',
+            theme: themeOf(),
+            height: '360px',
+            axes: {
+              // default truncation clipped "Atlas Consolidat…" and "Harbour On…"
+              left: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'value', stacked: true, ticks: { formatter: (t) => euro(t) } },
+            },
+            bars: { maxWidth: 20 },
+            color: { scale: scale() },
+            toolbar: { enabled: false },
+          },
+        });
+
+        monthChart = new C.StackedBarChart(document.getElementById('ch-month'), {
+          data: byMonth,
+          options: {
+            title: 'The same money, month by month',
+            theme: themeOf(),
+            height: '360px',
+            axes: {
+              left: { mapsTo: 'value', stacked: true, ticks: { formatter: (t) => euro(t) } },
+              bottom: { mapsTo: 'key', scaleType: 'labels' },
+            },
+            bars: { maxWidth: 56 },
+            color: { scale: scale() },
+            toolbar: { enabled: false },
+          },
+        });
+      }
+      draw();
+
+      // Carbon charts bake the theme in at construction, so a theme flip has
+      // to rebuild them. Watching the attribute keeps the toggle honest.
+      new MutationObserver(draw).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+    </script>
 
     <div class="mockbar">
       <button onclick="document.documentElement.dataset.theme='light'">White</button>

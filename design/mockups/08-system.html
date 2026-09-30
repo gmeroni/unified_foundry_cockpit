@@ -6,6 +6,7 @@
     <title>System board — Unified Foundry</title>
     <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
     <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="vendor/carbon-charts.css" />
     <link rel="stylesheet" href="app.css" />
     <style>
       /* ═══════════════════════════════════════════════════════════════════
@@ -251,12 +252,11 @@
       .board > section {
         margin-bottom: 4rem;
       }
-      /* Ultrawide. Carbon's grid centres itself inside a 99rem cap, which on a
-         3440 page leaves the headline floating in the middle while the
-         breadcrumb and every section below sit hard left. Anchor it left
-         instead — the cap stays, so the KPI row keeps its shape. */
-      .app-pagehead .cds--css-grid {
-        margin-inline: 0;
+      /* Ultrawide. The drenched field is full-bleed by design, but its CONTENT
+         must not be: a 3400px measure is not a headline, it is a banner. The
+         same 110rem cap the tables take applies to the field's text. */
+      .drench__in {
+        max-inline-size: 110rem;
       }
       /* A 3300px-wide table is not a wider table, it is an unreadable one. The
          component grids below tile, so they are left to use the full width. */
@@ -338,6 +338,17 @@
         padding-left: 1.25rem;
         color: var(--cds-text-secondary);
       }
+      td.note b {
+        font-weight: 600;
+        color: var(--cds-text-primary);
+      }
+      td.note .on {
+        display: block;
+        color: var(--cds-text-secondary);
+      }
+      #chromebody td.note:first-child {
+        min-inline-size: 12rem;
+      }
       #pairbody td.note {
         min-inline-size: 11rem;
       }
@@ -365,6 +376,131 @@
       }
       .verdict-quiet {
         color: var(--cds-text-secondary);
+      }
+
+      /* ── text vs fill: the rule that caused a real defect ──────────────
+         A label owes 4.5:1 and takes the 70-step ink. A bar is a non-text
+         graphic, owes 3:1, and takes --fill-*. The fourth column draws the
+         defect: the same bar in the text ink. It is not a contrast failure —
+         it clears 3:1 easily — it is a VALUE failure, and the only way to
+         show that is to put the two bars on the same ground side by side. */
+      .tf {
+        display: grid;
+        grid-template-columns: minmax(8rem, 12rem) repeat(3, minmax(11rem, 1fr));
+        border-top: 1px solid var(--cds-border-subtle);
+        background: var(--cds-layer-01);
+      }
+      .tf > div {
+        padding: 0.875rem 1rem;
+        border-bottom: 1px solid var(--cds-border-subtle);
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        justify-content: center;
+      }
+      .tf__h {
+        font-size: var(--cds-label-01-font-size);
+        line-height: var(--cds-label-01-line-height);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        color: var(--cds-text-secondary);
+        background: var(--cds-layer-accent-01);
+      }
+      .tf__h b {
+        color: var(--cds-text-primary);
+        font-weight: 600;
+        display: block;
+      }
+      .tf__m {
+        font-weight: 600;
+      }
+      .tf__tok {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.6875rem;
+        color: var(--cds-text-secondary);
+      }
+      /* the bar specimen: a non-text graphic, drawn at a real chart width */
+      .tf__bar {
+        display: block;
+        block-size: 1rem;
+      }
+      .tf__r {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums lining-nums;
+        color: var(--cds-text-secondary);
+      }
+      .tf__r b {
+        color: var(--cds-text-primary);
+        font-weight: 600;
+      }
+      .tf--wrong {
+        background: var(--cds-layer-01);
+      }
+
+      /* ── charts ─────────────────────────────────────────────────────── */
+      .chartgrid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.5rem;
+      }
+      @media (min-width: 66rem) {
+        .chartgrid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (min-width: 160rem) {
+        .chartgrid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      .chartcard {
+        background: var(--cds-layer-01);
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .chartcard__k {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--cds-text-secondary);
+      }
+      .chartcard__w {
+        font-size: var(--cds-label-01-font-size);
+        line-height: var(--cds-label-01-line-height);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        color: var(--cds-text-secondary);
+      }
+      .chartcard .cds--cc--chart-wrapper text {
+        font-family: var(--cds-charts-font-family, 'IBM Plex Sans'), sans-serif;
+      }
+      .serieslist {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.25rem;
+        border-top: 1px solid var(--cds-border-subtle);
+        padding-top: 0.75rem;
+      }
+      .series {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.75rem;
+      }
+      .series i {
+        inline-size: 1rem;
+        block-size: 1rem;
+        border: 1px solid var(--cds-border-subtle-01);
+        flex: none;
+      }
+      .series span {
+        font-family: 'IBM Plex Mono', monospace;
+        font-variant-numeric: tabular-nums lining-nums;
+        color: var(--cds-text-secondary);
+      }
+      .series span.is-fail {
+        color: var(--cds-text-error);
+        font-weight: 600;
       }
 
       /* the channel drawing */
@@ -637,163 +773,64 @@
     </style>
   </head>
   <body>
-    <!-- ══ UI Shell ══ -->
-    <header class="cds--header cds--g100" aria-label="Unified Foundry">
-      <a class="cds--header__name" href="index.html">
-        <span class="cds--header__name--prefix">Unified Foundry&nbsp;</span>
-        Resource &amp; contract
-      </a>
-      <nav class="cds--header__nav" aria-label="Scope">
-        <ul class="cds--header__menu-bar">
-          <li><a class="cds--header__menu-item" href="01-overview.html">Q3.26</a></li>
-          <li><a class="cds--header__menu-item" href="04-roadmap.html">Full horizon</a></li>
-        </ul>
-      </nav>
-      <div class="cds--header__global">
-        <div
-          class="cds--header__action"
-          style="width:auto;flex:none;padding:0 1rem;display:flex;align-items:center;white-space:nowrap;cursor:default"
-        >
-          <span style="font-size: 0.75rem; font-family: 'IBM Plex Mono', monospace">
-            SAVED&nbsp;09:42&nbsp;·&nbsp;REV&nbsp;<b style="color: #42be65">D</b>
-          </span>
-        </div>
-        <button class="cds--header__action" type="button" aria-label="Change quarter">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M26 4h-4V2h-2v2h-8V2h-2v2H6a2 2 0 00-2 2v20a2 2 0 002 2h20a2 2 0 002-2V6a2 2 0 00-2-2zm0 22H6V12h20zm0-16H6V6h4v2h2V6h8v2h2V6h4z"/>
-          </svg>
-        </button>
-        <button class="cds--header__action" type="button" aria-label="Data and settings">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M27 16.76v-1.53l1.92-1.68A2 2 0 0029.3 11l-2.36-4a2 2 0 00-1.73-1 2 2 0 00-.64.1l-2.43.82a11.35 11.35 0 00-1.31-.75l-.51-2.52a2 2 0 00-2-1.61h-4.68a2 2 0 00-2 1.61l-.51 2.52a11.48 11.48 0 00-1.32.75l-2.38-.82a2 2 0 00-.64-.1 2 2 0 00-1.73 1L2.7 11a2 2 0 00.41 2.51L5 15.24v1.53L3.11 18.45A2 2 0 002.7 21l2.36 4a2 2 0 001.73 1 2 2 0 00.64-.1l2.43-.82a11.35 11.35 0 001.31.75l.51 2.52a2 2 0 002 1.61h4.72a2 2 0 002-1.61l.51-2.52a11.48 11.48 0 001.32-.75l2.42.82a2 2 0 00.64.1 2 2 0 001.73-1l2.28-4a2 2 0 00-.41-2.51zM16 22a6 6 0 116-6 6 6 0 01-6 6z"/>
-          </svg>
-        </button>
-      </div>
-    </header>
+    <!-- ══ THE NUMBERED RULE ══
+         The Carbon header and side nav are gone. One black rule of numbered
+         sections carries navigation for the whole cockpit.
 
-    <!-- ══ Side nav ══ -->
-    <nav
-      class="cds--side-nav cds--side-nav--fixed cds--side-nav--expanded cds--g10"
-      aria-label="Sections"
-    >
-      <ul class="cds--side-nav__items">
-        <li class="cds--side-nav__item">
-          <div
-            class="cds--side-nav__title"
-            style="padding: 1rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)"
-          >
-            This quarter
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="01-overview.html"><span class="cds--side-nav__link-text">Overview</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="02-capacity.html"><span class="cds--side-nav__link-text">Team capacity</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="03-estimates.html"><span class="cds--side-nav__link-text">Project estimates</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div
-            class="cds--side-nav__title"
-            style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)"
-          >
-            Full horizon
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="04-roadmap.html"><span class="cds--side-nav__link-text">Roadmap</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="05-contract.html"><span class="cds--side-nav__link-text">Contract &amp; SOW</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div
-            class="cds--side-nav__title"
-            style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)"
-          >
-            Setup
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="06-data.html"><span class="cds--side-nav__link-text">Data &amp; settings</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div
-            class="cds--side-nav__title"
-            style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)"
-          >
-            Reference
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="07-states.html"><span class="cds--side-nav__link-text">States</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link cds--side-nav__link--current" href="08-system.html" aria-current="page">
-            <span class="cds--side-nav__link-text">System board</span>
-          </a>
-        </li>
-      </ul>
+         DELIBERATE DIVERGENCE FROM 01-overview, and the reason is on this page:
+         the reference rail lists 01–06 only, so neither this board nor the index
+         can mark itself current and no screen has a way back to the index. 00 and
+         07/08 are added here. At 1280 the whole rule measures ~1160px, so it still
+         fits without a page-level scroll — section 07 of this board measures it. -->
+    <nav class="railbar" aria-label="Sections">
+      <a class="railbar__i" href="index.html"><b>00</b> Index</a>
+      <a class="railbar__i" href="01-overview.html"><b>01</b> Overview</a>
+      <a class="railbar__i" href="02-capacity.html"><b>02</b> Team</a>
+      <a class="railbar__i" href="03-estimates.html"><b>03</b> Estimates</a>
+      <a class="railbar__i" href="04-roadmap.html"><b>04</b> Roadmap</a>
+      <a class="railbar__i" href="05-contract.html"><b>05</b> Contract</a>
+      <a class="railbar__i" href="06-data.html"><b>06</b> Data</a>
+      <a class="railbar__i" href="07-states.html"><b>07</b> States</a>
+      <a class="railbar__i railbar__i--on" href="08-system.html" aria-current="page"><b>08</b> System</a>
+      <span class="railbar__sp"></span>
+      <span class="railbar__i railbar__i--quiet" id="railstat">measuring…</span>
     </nav>
 
+
     <main class="cds--content app-content">
-      <!-- ══ page header ══ -->
-      <div class="app-pagehead">
-        <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="index.html">Unified Foundry</a></div>
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="index.html">Design system</a></div>
-          <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">System board</span></div>
-        </nav>
+      <!-- ══ THE DRENCHED FIELD ══
+           The grey page header is gone. Everything numeric in this field is
+           measured at paint time like the rest of the board, including the
+           field's OWN legibility: section 01 takes white-on-field off these
+           exact elements rather than off the token, which is how the opacity
+           defect below was found.
 
-        <div class="cds--css-grid" style="margin-top: 1rem">
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
-            <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
-              Nothing on this page is transcribed
-            </h1>
-            <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.75rem 0 0; max-width: 62ch">
-              Every hex, every ratio, every spacing bar is read out of the live render at
-              paint time. Switch the theme and all of them are measured again. The pair
-              that caught this project out — a hue on its own tint rather than on the
-              surface — is measured first, in section 01.
-            </p>
-          </div>
+           Note what the field does NOT do: the failure count stays white. The
+           red ink that marks a failure everywhere else in this product would be
+           a chrome hue borrowing a semantic, and on this blue it would be
+           illegible as well as wrong. Colour is not the only channel, so the
+           count is spelled out in the notification underneath instead. -->
+      <section class="drench">
+        <div class="drench__in">
+          <p class="drench__eyebrow">08 &mdash; System board &middot; read at paint time</p>
+          <h1 class="drench__h">Two defects here were invisible to the&nbsp;scripts.</h1>
+          <p class="drench__lede">
+            Every hex, ratio, box and bar on this page is read out of the live render.
+            Nothing is transcribed, so nothing can quietly go stale, and a theme switch
+            measures all of it again. Twice now that has caught a pair the standalone
+            checker reported as passing.
+          </p>
 
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
-            <div class="cds--css-grid cds--subgrid cds--subgrid--wide">
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi">
-                  <span class="kpi__k">Colour tokens</span>
-                  <span class="kpi__v" data-count="tokens">—</span>
-                  <span class="kpi__u">read from the render</span>
-                </div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi">
-                  <span class="kpi__k">Pairs measured</span>
-                  <span class="kpi__v" data-count="pairs">—</span>
-                  <span class="kpi__u">this theme</span>
-                </div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi" id="failkpi">
-                  <span class="kpi__k">Below threshold</span>
-                  <span class="kpi__v" data-count="fails">—</span>
-                  <span class="kpi__u" data-count="failsub">&nbsp;</span>
-                </div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi">
-                  <span class="kpi__k">Theme</span>
-                  <span class="kpi__v" id="themeflag" style="font-size: 1.75rem">—</span>
-                  <span class="kpi__u" id="wflag">&nbsp;</span>
-                </div>
-              </div>
-            </div>
+          <div class="drench__figs">
+            <div class="dfig"><span class="dfig__k">Pairs measured</span><span class="dfig__v" data-count="pairs">&mdash;</span><span class="dfig__u">this theme, this width</span></div>
+            <div class="dfig dfig--lead"><span class="dfig__k">Below threshold</span><span class="dfig__v" data-count="fails">&mdash;</span><span class="dfig__u" data-count="failsub">&nbsp;</span></div>
+            <div class="dfig"><span class="dfig__k">Chrome hues</span><span class="dfig__v">2</span><span class="dfig__u">a black rule, a blue field</span></div>
+            <div class="dfig"><span class="dfig__k">Theme</span><span class="dfig__v" id="themeflag" style="font-size: 1.75rem">&mdash;</span><span class="dfig__u" id="wflag">&nbsp;</span></div>
           </div>
         </div>
-      </div>
+        <a class="drench__go" href="#s01">See the<br />failures</a>
+      </section>
+
 
       <div
         class="cds--inline-notification cds--inline-notification--info"
@@ -814,19 +851,21 @@
 
       <div class="board">
         <!-- ════════════ 01 · PALETTE ════════════ -->
-        <section>
+        <section id="s01">
           <div class="sec-n">
             <span class="sec-n__i">01</span>
             <h2 class="cds--type-heading-04">Palette, measured against what it is actually painted on</h2>
           </div>
           <p class="lede cds--type-body-01">
-            Two tables. The first takes every token against the two grounds it is set on:
+            Three tables. The first takes every token against the two grounds it is set on:
             the page and the layer. The second takes the pairs a token table cannot see —
             a label on its own pill, a figure on its own tint, on-colour text on a filled
             button. An earlier audit ran the first table only, reported zero failures, and
-            shipped three semantic fills that were unreadable in a heat cell. A failure is
-            marked three ways here — the word <b>Fail</b>, a red tag, and bold weight —
-            because that is the rule this board documents and it applies to the board too.
+            shipped three semantic fills that were unreadable in a heat cell. The third
+            takes the chrome, and it does not read tokens at all: it reads the pixels of
+            the field at the top of this page. A failure is marked three ways here — the
+            word <b>Fail</b>, a red tag, and bold weight — because that is the rule this
+            board documents and it applies to the board too.
           </p>
 
           <h3 class="subhead">Token on the page and on the layer</h3>
@@ -874,12 +913,85 @@
               </table>
             </div>
           </div>
+
+          <h3 class="subhead">The chrome, and the two thresholds it straddles</h3>
+          <p class="sub cds--type-body-01">
+            The chrome has exactly two hues: <code class="cds--type-code-01">--chrome-rule</code>,
+            Carbon's shell black, and <code class="cds--type-code-01">--chrome-field</code>,
+            IBM Blue. Red is excluded by rule — it is a semantic, it means short, and the
+            first pass spent it on a navigation bar. Every row below is read off the
+            <em>rendered element</em> named in the first column, not off a token: the
+            computed colour, the accumulated element opacity, the ground climbed to until
+            something is opaque, and the font size and weight as the browser resolved them.
+          </p>
+          <p class="sub cds--type-body-01">
+            <b>Which threshold, and why.</b> WCAG 1.4.3 defines large text as 24px, or
+            18.66px at weight 700 or above, and gives it 3:1 instead of 4.5:1. A drenched
+            field is mostly large text — the headline resolves past 60px at this width, and
+            the lead figure past 50 — so most of the white on that blue is judged at 3:1 and
+            clears it by a wide margin. The eyebrow, the figure keys and the figure units are
+            12px. They are body text, they owe 4.5:1, and reading them off the render rather
+            than off the token is the only way to see what they actually are, because
+            <code class="cds--type-code-01">app.css</code> dims each of them with
+            <code class="cds--type-code-01">opacity</code> and a token cannot show that.
+          </p>
+          <div class="cds--data-table-container">
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--xs">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Specimen</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Element</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Painted hex</span></th>
+                    <th scope="col"><span class="cds--table-header-label">As rendered</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Threshold, and why</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Ratio</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Needs</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Verdict</span></th>
+                  </tr>
+                </thead>
+                <tbody id="chromebody"></tbody>
+              </table>
+            </div>
+          </div>
+          <p class="sub cds--type-body-01" id="chromenote" style="margin-top:1rem">&nbsp;</p>
         </section>
 
-        <!-- ════════════ 02 · CHANNELS ════════════ -->
-        <section>
+        <!-- ════════════ 02 · TEXT VS FILL ════════════ -->
+        <section id="s02">
           <div class="sec-n">
             <span class="sec-n__i">02</span>
+            <h2 class="cds--type-heading-04">A label and a bar owe different numbers, and that is why the first charts were muddy</h2>
+          </div>
+          <p class="lede cds--type-body-01">
+            This is the newest rule in the system and it is the one that caused a real
+            defect. A label is <b>text</b>: it owes 4.5:1, and it takes the 70-step ink —
+            <code class="cds--type-code-01">--deficit</code>,
+            <code class="cds--type-code-01">--surplus</code>,
+            <code class="cds--type-code-01">--warn</code>. A bar, a chart series or a swatch
+            is a <b>non-text graphic</b>: WCAG 1.4.11 asks it for 3:1, and it takes
+            <code class="cds--type-code-01">--fill-deficit</code>,
+            <code class="cds--type-code-01">--fill-surplus</code>,
+            <code class="cds--type-code-01">--fill-warn</code>. Both are drawn below on the
+            same ground with their live ratios, and so is the mistake.
+          </p>
+          <p class="sub cds--type-body-01">
+            The fourth column is the defect as it shipped, and the honest version of the
+            argument is not that it fails. It passes: the text ink on a light layer clears
+            3:1 with room. It is a <em>value</em> failure. The ink is tuned to be readable
+            as 14px letters, which on a light ground means nearly black with a red cast —
+            and nine of those in a row is a bar chart drawn in maroon, which is what "muddy"
+            meant. The two ratio figures under each bar are the whole argument: more
+            contrast is correct for a letterform and wrong for a 16px slab.
+          </p>
+          <div class="tf" id="tf"></div>
+          <p class="sub cds--type-body-01" id="tfnote" style="margin-top:1rem">&nbsp;</p>
+        </section>
+
+        <!-- ════════════ 03 · CHANNELS ════════════ -->
+        <section id="s03">
+          <div class="sec-n">
+            <span class="sec-n__i">03</span>
             <h2 class="cds--type-heading-04">Take the colour out and the table still reads</h2>
           </div>
           <p class="lede cds--type-body-01">
@@ -974,10 +1086,56 @@
           </div>
         </section>
 
-        <!-- ════════════ 03 · TYPE ════════════ -->
-        <section>
+        <!-- ════════════ 04 · CHARTS ════════════ -->
+        <section id="s04">
           <div class="sec-n">
-            <span class="sec-n__i">03</span>
+            <span class="sec-n__i">04</span>
+            <h2 class="cds--type-heading-04">Three chart types carry the cockpit, and nobody had measured a chart fill</h2>
+          </div>
+          <p class="lede cds--type-body-01">
+            Charts arrived after the palette was signed off, so until this section no fill
+            in any of them had been measured against anything. These are the three
+            <code class="cds--type-code-01">@carbon/charts</code> types actually in use —
+            not a catalogue of what the bundle can draw. Each one is rebuilt here with the
+            same colour scale the screen uses, and then interrogated: every series colour
+            is read back out of the rendered SVG and taken against the plot background it
+            sits on <em>and</em> against the series next to it.
+          </p>
+          <p class="sub cds--type-body-01">
+            Both readings matter and they catch different things. A series against the plot
+            background is whether you can see the bar at all. A series against its
+            neighbour is whether you can tell two stacked segments apart, which 1.4.11 also
+            asks for at 3:1 and which a background check cannot see. The stacked bars are
+            the case in point: they carry no hue by design, so the entire distinction rests
+            on that adjacency figure.
+          </p>
+          <div class="chartgrid" id="chartgrid">
+            <div class="chartcard">
+              <div class="chartcard__k">SimpleBarChart</div>
+              <div class="chartcard__w">01 Overview &middot; quarter gap by skill, sorted by value. Hue carries sign and nothing else.</div>
+              <div id="cc-simple"></div>
+              <div class="serieslist" id="cs-simple"></div>
+            </div>
+            <div class="chartcard">
+              <div class="chartcard__k">GroupedBarChart</div>
+              <div class="chartcard__w">01 Overview &middot; supply against demand by month. Demand takes the deficit fill; supply is neutral.</div>
+              <div id="cc-grouped"></div>
+              <div class="serieslist" id="cs-grouped"></div>
+            </div>
+            <div class="chartcard">
+              <div class="chartcard__k">StackedBarChart</div>
+              <div class="chartcard__w">04 Roadmap &middot; contracted against priced-only. No hue at all, so the adjacency figure is the whole channel.</div>
+              <div id="cc-stacked"></div>
+              <div class="serieslist" id="cs-stacked"></div>
+            </div>
+          </div>
+          <p class="sub cds--type-body-01" id="chartnote" style="margin-top:1.5rem">&nbsp;</p>
+        </section>
+
+        <!-- ════════════ 05 · TYPE ════════════ -->
+        <section id="s05">
+          <div class="sec-n">
+            <span class="sec-n__i">05</span>
             <h2 class="cds--type-heading-04">Ten type sets do the whole cockpit</h2>
           </div>
           <p class="lede cds--type-body-01">
@@ -1042,10 +1200,10 @@
           </div>
         </section>
 
-        <!-- ════════════ 04 · COMPONENTS ════════════ -->
-        <section>
+        <!-- ════════════ 06 · COMPONENTS ════════════ -->
+        <section id="s06">
           <div class="sec-n">
-            <span class="sec-n__i">04</span>
+            <span class="sec-n__i">06</span>
             <h2 class="cds--type-heading-04">Every state a control can be in, photographed at once</h2>
           </div>
           <p class="lede cds--type-body-01">
@@ -1612,11 +1770,11 @@
           </div>
         </section>
 
-        <!-- ════════════ 05 · SPACING AND GRID ════════════ -->
-        <section>
+        <!-- ════════════ 07 · SPACING AND GRID ════════════ -->
+        <section id="s07">
           <div class="sec-n">
-            <span class="sec-n__i">05</span>
-            <h2 class="cds--type-heading-04">Thirteen spacing steps and a sixteen-column grid</h2>
+            <span class="sec-n__i">07</span>
+            <h2 class="cds--type-heading-04">Thirteen spacing steps, a sixteen-column grid, and a rule that has to fit</h2>
           </div>
           <p class="lede cds--type-body-01">
             Each bar below is set to <code class="cds--type-code-01">width: var(--cds-spacing-NN)</code>
@@ -1645,6 +1803,22 @@
             <div><span>One column</span><span id="g-col">—</span></div>
             <div><span>Grid width</span><span id="g-width">—</span></div>
           </div>
+
+          <h3 class="subhead">The numbered rule has to fit at 1280, and that is a measurement</h3>
+          <p class="sub cds--type-body-01">
+            The rail is one row of <code class="cds--type-code-01">white-space: nowrap</code>
+            items with a spacer between the sections and the status. Add one section too
+            many and it does not wrap — it overflows the document and every screen gets a
+            page-level horizontal scrollbar, which is the one thing the brief forbids
+            outright. This board carries nine items where the reference carries six, so the
+            figure below is the check that paid for that.
+          </p>
+          <div class="gridfacts">
+            <div><span>Rail content</span><span id="r-content">—</span></div>
+            <div><span>Rail track</span><span id="r-track">—</span></div>
+            <div><span>Slack at this width</span><span id="r-slack">—</span></div>
+            <div><span>Slack at 1280</span><span id="r-1280">—</span></div>
+          </div>
           <div class="gridrule">
             <div class="cds--css-grid" id="g16" style="margin-bottom: 1.5rem"></div>
             <div class="cds--css-grid" style="margin-bottom: 1.5rem">
@@ -1667,6 +1841,7 @@
       <button onclick="document.documentElement.dataset.theme='dark'">Gray 100</button>
     </div>
 
+    <script src="vendor/carbon-charts.js"></script>
     <script>
       /* ══════════════════════════════════════════════════════════════════
          Everything numeric on this page is MEASURED from the live render.
@@ -1723,6 +1898,67 @@
       };
       const fmt = (n) => n.toFixed(2);
 
+      /* ══ READING THE RENDER, not the stylesheet ══════════════════════════
+         Three things a token lookup cannot do, all of which this page needs:
+
+         1. CLIMB TO AN OPAQUE GROUND. A transparent background is not white,
+            it is whatever is behind it, composited. Carbon also paints several
+            selected states with a ::before that covers the element, which
+            getComputedStyle(el).backgroundColor cannot see, so the pseudos are
+            checked at each level too.
+         2. ACCUMULATE `opacity`. This is the one that mattered. `opacity` on an
+            element composites the whole element — text included — over its
+            ground, and it is inherited multiplicatively through the tree. A
+            white label at opacity 0.75 on IBM Blue is not white on IBM Blue.
+            design/contrast.mjs reads cs.color, sees rgb(255,255,255), and
+            passes it. This does not.
+         3. APPLY THE RIGHT THRESHOLD. WCAG 1.4.3 exempts large text — 24px, or
+            18.66px at weight 700 — down to 3:1, and the drenched field is
+            mostly large text. Guessing which is which from a class name is how
+            a board starts lying; the size and weight are read off the box.  */
+      const bgAt = (n) => {
+        for (const pseudo of [null, '::before', '::after']) {
+          const cs = getComputedStyle(n, pseudo);
+          if (pseudo && cs.content === 'none') continue;
+          const c = parse(cs.backgroundColor);
+          if (c && c[3] > 0) return c;
+        }
+        return null;
+      };
+      /* the painted colour of the backdrop stack from this node upward, with
+         each level's own `opacity` applied as it composites */
+      const paintedBackdrop = (n) => {
+        if (!n || n.nodeType !== 1) return rgba('--cds-background').slice(0, 3);
+        const behind = paintedBackdrop(n.parentElement);
+        const c = bgAt(n);
+        if (!c) return behind;
+        const o = parseFloat(getComputedStyle(n).opacity);
+        const a = c[3] * (Number.isNaN(o) ? 1 : o);
+        return [0, 1, 2].map((i) => c[i] * a + behind[i] * (1 - a));
+      };
+      /* the product of every `opacity` from this element up to the document */
+      const opacityOf = (el) => {
+        let a = 1;
+        for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+          const o = parseFloat(getComputedStyle(n).opacity);
+          if (!Number.isNaN(o)) a *= o;
+        }
+        return a;
+      };
+      const largeText = (size, weight) => size >= 24 || (size >= 18.66 && weight >= 700);
+      /* read one rendered element: painted ink, painted ground, threshold */
+      const readPainted = (el) => {
+        const cs = getComputedStyle(el);
+        const ground = paintedBackdrop(el);
+        const raw = parse(cs.color);
+        const alpha = raw[3] * opacityOf(el);
+        const ink = [0, 1, 2].map((i) => raw[i] * alpha + ground[i] * (1 - alpha));
+        const size = parseFloat(cs.fontSize);
+        const weight = Number(cs.fontWeight) || 400;
+        const large = largeText(size, weight);
+        return { ink, ground, size, weight, large, need: large ? 3 : 4.5, alpha, r: ratio(ink, ground) };
+      };
+
       /* ── what gets measured ───────────────────────────────────────────
          need:  number → judged against it
                 0      → measured, but WCAG exempts it; never called a pass
@@ -1768,15 +2004,24 @@
           ['--cds-button-primary', 3, 'Primary button fill'],
           ['--cds-button-danger-primary', 3, 'Danger button fill'],
         ]],
-        ['This product — the semantics Carbon has no opinion about', [
-          ['--deficit', 4.5, 'Short of tolerance'],
-          ['--surplus', 4.5, 'Over tolerance'],
-          ['--warn', 4.5, 'Approaching a threshold'],
+        ['This product, as TEXT — 4.5:1. These are the 70-step inks', [
+          ['--deficit', 4.5, 'Short of tolerance — the label, never the bar'],
+          ['--surplus', 4.5, 'Over tolerance — the label, never the bar'],
+          ['--warn', 4.5, 'Approaching a threshold — the label, never the bar'],
           ['--pipeline-ink', 4.5, 'Pipeline annotation — the hatch carries it too'],
           ['--fund-core', 4.5, 'EOS Core · CO'],
           ['--fund-growth', 4.5, 'EOS Growth · GR'],
           ['--fund-value', 4.5, 'EOS Value · VA'],
           ['--fund-da', 4.5, 'D&A · DA'],
+        ]],
+        ['This product, as FILL — 3:1, because a bar is not a letterform', [
+          ['--fill-deficit', 3, 'Every deficit bar and chart series. Section 02 draws the difference'],
+          ['--fill-surplus', 3, 'Every surplus bar and chart series'],
+          ['--fill-warn', 3, 'Every warning bar. Yellow needs the 3:1 threshold to exist at all'],
+        ]],
+        ['Chrome — two hues, and red is not one of them', [
+          ['--chrome-rule', null, 'The numbered rule. Carbon shell black'],
+          ['--chrome-field', null, 'The drenched field. IBM Blue. Section 01 measures the text on it'],
         ]],
       ];
 
@@ -1814,6 +2059,67 @@
           ['--deficit', '--cds-layer-accent-01', 4.5, '−2.5', 'The net gap in the total row'],
           ['--surplus', '--cds-layer-accent-01', 4.5, '0.5', 'A positive total'],
         ]],
+      ];
+
+      /* ── the chrome, read off the RENDER rather than off a token ───────
+         Every other table on this page resolves a custom property and does
+         arithmetic on it. This one does not, and the difference is the whole
+         point: app.css dims the eyebrow, the figure keys and the figure units
+         with `opacity`, and a token cannot show that. Resolve --chrome-field
+         and white and you get 5.05:1 and a clean bill of health. Read the
+         pixels and three of these rows are below threshold.
+
+         selector, what it is, where it is used                             */
+      const CHROME = [
+        ['.drench__eyebrow', 'The field eyebrow', 'Section number and scope, top of every screen'],
+        ['.drench__h', 'The field headline', 'The claim the screen is making'],
+        ['.drench__lede', 'The field lede', 'Two sentences of prose on the blue'],
+        ['.dfig--lead .dfig__v', 'The lead figure', 'The one number the screen is about'],
+        ['.dfig:not(.dfig--lead) .dfig__v', 'A supporting figure', 'The other three figures in the field'],
+        ['.dfig__k', 'A figure key', 'The label above every figure'],
+        ['.dfig__u', 'A figure unit', 'The unit under every figure'],
+        ['.drench__go', 'The action disc', 'White disc, field-blue label — the inverse pair'],
+        ['.railbar__i--on', 'The current section', 'The marked item in the numbered rule'],
+        ['.railbar__i:not(.railbar__i--on):not(.railbar__i--quiet)', 'An unmarked section', 'The other eight items'],
+        ['.railbar__i b', 'A section number', 'The two digits, dimmed to 0.65'],
+        ['.railbar__i--quiet', 'The rail status', 'Right-aligned mono, dimmed to 0.85'],
+      ];
+
+      /* ── text vs fill ──────────────────────────────────────────────────
+         ink token, fill token, tint token, meaning, the figure a label shows */
+      const TF = [
+        ['--deficit', '--fill-deficit', '--tint-deficit', 'Short of tolerance', '−2.2', 0.92],
+        ['--surplus', '--fill-surplus', '--tint-surplus', 'Over tolerance', '0.7', 0.38],
+        ['--warn', '--fill-warn', '--tint-warn', 'Approaching tolerance', '−0.5', 0.24],
+      ];
+
+      /* ── charts ────────────────────────────────────────────────────────
+         Only the types actually in use. A catalogue of what the bundle can
+         draw would be a lie about this product by the end of the week. */
+      const gapBySkill = [
+        { group: 'Short', key: 'Senior Engineer', value: -1.2 },
+        { group: 'Short', key: 'Engineer', value: -1.0 },
+        { group: 'Short', key: 'Data Engineer', value: -0.5 },
+        { group: 'Short', key: 'Test Engineer', value: -0.4 },
+        { group: 'Within', key: 'Squad Coordinator', value: 0.0 },
+        { group: 'Over', key: 'Platform Engineer', value: 0.3 },
+        { group: 'Over', key: 'Junior Engineer', value: 0.7 },
+      ];
+      const byMonth = [
+        { group: 'Supply', key: 'Jul 26', value: 12.0 },
+        { group: 'Supply', key: 'Aug 26', value: 11.8 },
+        { group: 'Supply', key: 'Sep 26', value: 11.6 },
+        { group: 'Demand', key: 'Jul 26', value: 11.0 },
+        { group: 'Demand', key: 'Aug 26', value: 14.8 },
+        { group: 'Demand', key: 'Sep 26', value: 17.1 },
+      ];
+      const cliff = [
+        { group: 'On a Work Order', key: 'Q3.26', value: 8 },
+        { group: 'On a Work Order', key: 'Q4.26', value: 7 },
+        { group: 'On a Work Order', key: 'Q1.27', value: 0 },
+        { group: 'Priced, not contracted', key: 'Q3.26', value: 1 },
+        { group: 'Priced, not contracted', key: 'Q4.26', value: 2 },
+        { group: 'Priced, not contracted', key: 'Q1.27', value: 5 },
       ];
 
       const SPACE = Array.from({ length: 13 }, (_, i) => '--cds-spacing-' + String(i + 1).padStart(2, '0'));
@@ -1883,6 +2189,35 @@
           td.textContent = 'Ground';
         }
         return td;
+      }
+
+      /* the counts render() publishes, so the async chart pass can add to them
+         rather than overwrite them or — worse — quietly be left out */
+      let base = { theme: 'White', pairs: 0, fails: 0, failed: [] };
+      function publish(extraFails, extraMsgs) {
+        const { theme, pairs, failed } = base;
+        const fails = base.fails + extraFails;
+        const all = failed.concat(extraMsgs);
+        document.querySelector('[data-count="pairs"]').textContent = String(pairs);
+        document.querySelector('[data-count="fails"]').textContent = String(fails);
+        document.querySelector('[data-count="failsub"]').textContent =
+          fails === 0 ? 'in the ' + theme + ' theme' : 'in the ' + theme + ' theme — listed below';
+        /* Kept short on purpose. The rule is one nowrap row and section 07
+           measures its slack at 1280; a chattier status eats that slack, and
+           the theme is already a figure in the field. */
+        document.getElementById('railstat').textContent = `${fails} of ${pairs} below threshold`;
+
+        const note = document.getElementById('topnote');
+        note.classList.toggle('cds--inline-notification--error', fails > 0);
+        note.classList.toggle('cds--inline-notification--info', fails === 0);
+        document.getElementById('palverdict').textContent =
+          fails === 0
+            ? `All ${pairs} measured pairs clear their threshold in the ${theme} theme`
+            : `${fails} of ${pairs} pairs are below threshold in the ${theme} theme`;
+        document.getElementById('palnote').textContent =
+          fails === 0
+            ? 'Switch the theme with the control at the bottom right and every one of them is measured again.'
+            : all.join('. ') + '. These are real, and they are not rounded in this page’s favour.';
       }
 
       function render() {
@@ -1991,30 +2326,108 @@
           }
         }
 
-        /* ── the datum strip ── */
+        /* ── table C: the chrome, read off the render ── */
+        const cb = document.getElementById('chromebody');
+        cb.textContent = '';
+        let chromeBad = 0;
+        const chromeRows = [];
+        for (const [sel, what, where] of CHROME) {
+          const node = document.querySelector(sel);
+          const tr = el('tr');
+          if (!node) {
+            tr.appendChild(cell('note', what));
+            tr.appendChild(cell('tok', sel));
+            tr.appendChild(cell('hexv', '—'));
+            tr.appendChild(cell('note', 'not on this page'));
+            tr.appendChild(cell('note', '—'));
+            tr.appendChild(cell('rat is-fail', 'missing'));
+            tr.appendChild(cell('need', '—'));
+            tr.appendChild(verdictCell('fail'));
+            cb.appendChild(tr);
+            chromeBad++;
+            fails++;
+            failed.push(`${sel} is not on this page, so the chrome could not be measured`);
+            continue;
+          }
+          const m = readPainted(node);
+          pairs++;
+          const bad = m.r < m.need;
+          if (bad) {
+            fails++;
+            chromeBad++;
+            failed.push(`${sel} ${fmt(m.r)}:1 on the field (needs ${m.need}:1)`);
+          }
+          chromeRows.push({ sel, what, ...m });
+
+          const sw = el('td', 'note');
+          sw.appendChild(el('b', null, what));
+          sw.appendChild(el('span', 'on', where));
+          tr.appendChild(sw);
+          tr.appendChild(cell('tok', sel));
+          const hx = el('td', 'hexv');
+          hx.appendChild(el('span', null, hex(m.ink)));
+          hx.appendChild(el('span', 'on', 'on ' + hex(m.ground)));
+          tr.appendChild(hx);
+          const asr = el('td', 'note');
+          asr.textContent =
+            Math.round(m.size * 10) / 10 + 'px · w' + m.weight +
+            (m.alpha < 0.999 ? ' · opacity ' + Math.round(m.alpha * 100) + '%' : '');
+          tr.appendChild(asr);
+          tr.appendChild(
+            cell(
+              'note',
+              m.large
+                ? `3:1 — ${Math.round(m.size)}px clears the 1.4.3 large-text exemption`
+                : m.alpha < 0.999
+                  ? `4.5:1 — ${Math.round(m.size)}px is body text, and the opacity is part of the colour`
+                  : `4.5:1 — ${Math.round(m.size)}px is body text`,
+            ),
+          );
+          tr.appendChild(cell('rat' + (bad ? ' is-fail' : ''), fmt(m.r)));
+          tr.appendChild(cell('need', m.need + ':1'));
+          tr.appendChild(verdictCell(bad ? 'fail' : 'pass'));
+          cb.appendChild(tr);
+        }
+
+        const dimFails = chromeRows.filter((c) => c.r < c.need && c.alpha < 0.999);
+        const whiteOnField = ratio([255, 255, 255], rgba('--chrome-field').slice(0, 3));
+        let chromeMsg;
+        if (chromeBad === 0) {
+          chromeMsg =
+            `All ${chromeRows.length} chrome pairs clear the threshold this reading assigns them. ` +
+            `The ones that clear it most easily are the ones the field exists for: the headline and the ` +
+            `lead figure are large text, judged at 3:1, and nowhere near it. Pure white on this field is ` +
+            `${fmt(whiteOnField)}:1, which is the number a token lookup would give every row — the ` +
+            `dimmed rows above are lower than that, and this theme is simply dark enough to absorb it.`;
+        } else {
+          chromeMsg =
+            `${chromeBad} of ${chromeRows.length} chrome pairs are below threshold. ` +
+            (dimFails.length
+              ? `${dimFails.length} of them fail only because of opacity. Resolve --chrome-field against ` +
+                `white and the pair reads ${fmt(whiteOnField)}:1 and passes; but app.css dims ` +
+                dimFails.map((c) => `${c.sel} to ${Math.round(c.alpha * 100)}%`).join(', ') +
+                `, and at that size they are body text owing 4.5:1. This is exactly the class of defect ` +
+                `design/contrast.mjs cannot see: it reads getComputedStyle().color, gets rgb(255,255,255), ` +
+                `and passes the row. Raising those ${dimFails.length} declarations to full opacity clears every one of ` +
+                `them and costs the field nothing — size and letter-spacing already carry the hierarchy ` +
+                `that the opacity was there to signal.`
+              : `None of them are an opacity problem.`);
+        }
+        document.getElementById('chromenote').textContent = chromeMsg;
+
+        /* ── text vs fill, drawn ── */
+        renderTF();
+
+        /* ── the datum strip ──
+           The chart fills settle a few frames after this runs, so the totals
+           are published as a base that measureCharts() adds to. A count that
+           quietly excluded the charts would be the exact failure mode this
+           board exists to prevent. */
         const theme = document.documentElement.dataset.theme === 'dark' ? 'Gray 100' : 'White';
         document.getElementById('themeflag').textContent = theme;
         document.getElementById('wflag').textContent = 'measured at ' + window.innerWidth + 'px';
-        const tokenCount = GROUPS.reduce((n, g) => n + g[1].length, 0) + PAIRS.reduce((n, g) => n + g[1].length, 0);
-        document.querySelector('[data-count="tokens"]').textContent = String(tokenCount);
-        document.querySelector('[data-count="pairs"]').textContent = String(pairs);
-        document.querySelector('[data-count="fails"]').textContent = String(fails);
-        document.querySelector('[data-count="failsub"]').textContent =
-          fails === 0 ? 'in the ' + theme + ' theme' : 'in the ' + theme + ' theme — listed above';
-        document.getElementById('failkpi').classList.toggle('kpi--deficit', fails > 0);
-        document.getElementById('failkpi').classList.toggle('kpi--surplus', fails === 0);
-
-        const note = document.getElementById('topnote');
-        note.classList.toggle('cds--inline-notification--error', fails > 0);
-        note.classList.toggle('cds--inline-notification--info', fails === 0);
-        document.getElementById('palverdict').textContent =
-          fails === 0
-            ? `All ${pairs} measured pairs clear their threshold in the ${theme} theme`
-            : `${fails} of ${pairs} pairs are below threshold in the ${theme} theme`;
-        document.getElementById('palnote').textContent =
-          fails === 0
-            ? 'Switch the theme with the control at the bottom right and every one of them is measured again.'
-            : failed.join('. ') + '. These are real, and they are not rounded in this page’s favour.';
+        base = { theme, pairs, fails, failed };
+        publish(0, []);
 
         /* ── greyscale honesty: what the desaturated copy actually loses ── */
         const gd1 = grey(over(rgba('--tint-deficit'), bg));
@@ -2148,10 +2561,421 @@
         document.getElementById('g-cols').textContent = tracks.length;
         document.getElementById('g-gutter').textContent =
           Math.round(parseFloat(tracks[0]) - colBox) + 'px';
-        document.getElementById('g-margin').textContent =
-          parseFloat(getComputedStyle(document.querySelector('.app-pagehead .cds--css-grid')).paddingLeft) + 'px';
+        /* The grid's page margin WAS read off the page header's grid. The page
+           header is gone — the drenched field replaced it — so it is read off
+           the token the grid's padding-inline resolves from instead, which is
+           the same number and one indirection closer to the source. */
+        document.getElementById('g-margin').textContent = px('--cds-grid-margin') + 'px';
         document.getElementById('g-col').textContent = Math.round(colBox * 10) / 10 + 'px';
         document.getElementById('g-width').textContent = Math.round(g16.getBoundingClientRect().width) + 'px';
+
+        /* ── does the numbered rule fit? ──
+           Nine items and a status in one nowrap row. One more and the document
+           gets a horizontal scrollbar on every screen, which is the one thing
+           the brief rules out flatly. So it is measured, not eyeballed. */
+        const rail = document.querySelector('.railbar');
+        const items = [...rail.children].filter((n) => !n.classList.contains('railbar__sp'));
+        const content = items.reduce((s, n) => s + n.getBoundingClientRect().width, 0);
+        const track = rail.getBoundingClientRect().width;
+        document.getElementById('r-content').textContent = Math.ceil(content) + 'px';
+        document.getElementById('r-track').textContent = Math.round(track) + 'px';
+        const slack = document.getElementById('r-slack');
+        slack.textContent = Math.round(track - content) + 'px';
+        slack.style.color = track - content < 0 ? 'var(--cds-text-error)' : '';
+        const s1280 = document.getElementById('r-1280');
+        s1280.textContent = Math.round(1280 - content) + 'px';
+        s1280.style.color = 1280 - content < 0 ? 'var(--cds-text-error)' : '';
+        s1280.style.fontWeight = 1280 - content < 0 ? '600' : '';
+
+        /* ── ONE SOURCE OF TRUTH, EXPORTED ──
+           design/contrast.mjs walks the rendered screens and reports every
+           painted text pair it can find. It over-reports, because it cannot
+           always tell a decorative ::before from a fill, and it under-reports,
+           because it does not composite element `opacity` — which is how three
+           chrome pairs on this very page pass it and fail here. Rather than
+           keep two half-right checkers, this board publishes what it measured
+           in a shape a script can read:
+
+             await page.evaluate(() => window.__board)
+
+           A script that reads this gets the board's thresholds, the board's
+           opacity handling and the board's grounds, for free, and there stops
+           being a second opinion to reconcile. */
+        window.__board = {
+          theme,
+          width: window.innerWidth,
+          pairs,
+          fails,
+          failed,
+          chrome: chromeRows.map((c) => ({
+            selector: c.sel,
+            what: c.what,
+            ink: hex(c.ink),
+            ground: hex(c.ground),
+            size: c.size,
+            weight: c.weight,
+            opacity: Math.round(c.alpha * 1000) / 1000,
+            large: c.large,
+            need: c.need,
+            got: Math.round(c.r * 100) / 100,
+            pass: c.r >= c.need,
+          })),
+          textVsFill: window.__boardTF ?? [],
+          charts: window.__boardCharts ?? [],
+          geometry: geoBad,
+        };
+      }
+
+      /* ══ SECTION 02 · text vs fill, drawn ═══════════════════════════════
+         Four columns per meaning: what it means, the label at 4.5:1, the bar
+         at 3:1, and the bar drawn with the text ink. The fourth is the defect
+         and it is drawn at full size on the same ground as the third, because
+         the argument is comparative and a ratio alone will not make it. */
+      function renderTF() {
+        const host = document.getElementById('tf');
+        host.textContent = '';
+        const layer = rgba('--cds-layer-01');
+        const layerRGB = over(layer, rgba('--cds-background'));
+
+        const head = (t, sub) => {
+          const d = el('div', 'tf__h');
+          d.appendChild(el('b', null, t));
+          d.appendChild(el('span', null, sub));
+          return d;
+        };
+        host.appendChild(head('Meaning', 'and the ground it is drawn on'));
+        host.appendChild(head('Label — text', 'WCAG 1.4.3 · 4.5:1 · the 70-step ink'));
+        host.appendChild(head('Bar — non-text graphic', 'WCAG 1.4.11 · 3:1 · the --fill-* token'));
+        host.appendChild(head('The defect: the text ink as a bar', 'passes 3:1 and is still wrong'));
+
+        const rows = [];
+        for (const [inkTok, fillTok, tintTok, meaning, figure, frac] of TF) {
+          const tint = over(rgba(tintTok), layerRGB);
+          const ink = over(rgba(inkTok), tint);
+          const fill = over(rgba(fillTok), layerRGB);
+          const inkOnLayer = over(rgba(inkTok), layerRGB);
+          const rInkTint = ratio(ink, tint);
+          const rFill = ratio(fill, layerRGB);
+          const rInkFill = ratio(inkOnLayer, layerRGB);
+          rows.push({ meaning, inkTok, fillTok, rInkTint, rFill, rInkFill });
+
+          const m = el('div');
+          m.appendChild(el('span', 'tf__m', meaning));
+          m.appendChild(el('span', 'tf__tok', 'on ' + hex(layerRGB) + ' layer-01'));
+          host.appendChild(m);
+
+          /* the label, on its own tint, exactly as a gap cell paints it */
+          const lab = el('div');
+          const chip = el('span', 'cell');
+          chip.textContent = figure + ' FTE';
+          chip.style.background = `var(${tintTok})`;
+          chip.style.color = `var(${inkTok})`;
+          chip.style.fontWeight = '600';
+          chip.style.minInlineSize = '6rem';
+          lab.appendChild(chip);
+          lab.appendChild(tfRatio(rInkTint, 4.5, inkTok + ' on ' + tintTok));
+          host.appendChild(lab);
+
+          /* the bar, at the fill token */
+          const barOk = el('div');
+          const b1 = el('span', 'tf__bar');
+          b1.style.background = `var(${fillTok})`;
+          b1.style.inlineSize = Math.round(frac * 100) + '%';
+          barOk.appendChild(b1);
+          barOk.appendChild(tfRatio(rFill, 3, fillTok + ' on layer-01'));
+          host.appendChild(barOk);
+
+          /* the same bar, at the text ink */
+          const barBad = el('div', 'tf--wrong');
+          const b2 = el('span', 'tf__bar');
+          b2.style.background = `var(${inkTok})`;
+          b2.style.inlineSize = Math.round(frac * 100) + '%';
+          barBad.appendChild(b2);
+          barBad.appendChild(tfRatio(rInkFill, 3, inkTok + ' on layer-01'));
+          host.appendChild(barBad);
+        }
+
+        const avgFill = rows.reduce((s, r) => s + r.rFill, 0) / rows.length;
+        const avgInk = rows.reduce((s, r) => s + r.rInkFill, 0) / rows.length;
+        const belowFill = rows.filter((r) => r.rFill < 3);
+        /* how many of the three meanings actually resolve to two colours */
+        const split = rows.filter((r) => hex(over(rgba(r.inkTok), layerRGB)) !== hex(over(rgba(r.fillTok), layerRGB)));
+        const dark = document.documentElement.dataset.theme === 'dark';
+
+        let msg =
+          `Read the third and fourth columns together. Against the same layer the fill tokens average ` +
+          `${fmt(avgFill)}:1 and the text inks average ${fmt(avgInk)}:1.`;
+        if (dark) {
+          /* Be honest about the theme. In Gray 100 the two sets very nearly
+             collapse into one, and pretending otherwise would be selling the
+             rule rather than measuring it. */
+          msg +=
+            ` In the Gray 100 theme the rule barely bites: the ink and the fill resolve to two different ` +
+            `colours for only ${split.length} of the ${rows.length} meanings — app.css gives --warn and --fill-warn the ` +
+            `same hex, and --surplus and --fill-surplus the same hex, so the ink and the fill are one ` +
+            `colour and the ratio between the columns is ${fmt(avgInk / avgFill)}. That is not the rule ` +
+            `failing. On a dark ground a colour bright enough to read as 14px letters is already bright ` +
+            `enough to read as a bar; the split exists for the White theme, where it does not hold. ` +
+            `Switch the theme and the two columns come apart.`;
+        } else {
+          msg +=
+            ` Both clear 3:1, so neither column is a contrast failure and this board will not call one. ` +
+            `What the fourth column is, is ${fmt(avgInk / avgFill)} times the contrast the shape needs — ` +
+            `and on a light ground surplus contrast is not legibility, it is darkness. That is the whole ` +
+            `of "muddy", and it is why the system carries two tokens per meaning rather than one.`;
+        }
+        if (belowFill.length) {
+          msg +=
+            ` One thing here genuinely does fail, and it is in the correct column: ` +
+            belowFill
+              .map((r) => `${r.fillTok} is ${fmt(r.rFill)}:1 against the layer, against a threshold of 3:1`)
+              .join(', ') +
+            `. A yellow bright enough to read as yellow cannot reach 3:1 on a light ground — Carbon has ` +
+            `the same problem with --cds-support-warning and solves it by drawing a dark glyph inside ` +
+            `the disc rather than by changing the yellow. A warning bar needs the same treatment: a ` +
+            `--warn outline around the --fill-warn body. Until it has one, this row is the board ` +
+            `reporting a defect in its own palette.`;
+        }
+        document.getElementById('tfnote').textContent = msg;
+        window.__boardTF = rows;
+      }
+      function tfRatio(got, need, what) {
+        const s = el('span', 'tf__r' + (got < need ? ' is-fail' : ''));
+        s.appendChild(el('b', null, fmt(got) + ':1'));
+        s.appendChild(document.createTextNode(' / ' + need + ' · ' + what));
+        return s;
+      }
+
+      /* ══ SECTION 04 · charts ════════════════════════════════════════════
+         Carbon bakes options.theme in at construction, so a theme flip has to
+         REBUILD every chart. The series colours are then read back out of the
+         rendered SVG rather than out of the scale object that was handed in —
+         which is the same discipline as the rest of this page, and it is the
+         only way to catch a scale entry Carbon silently ignored. */
+      const CH = window.Charts;
+      const ink = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const chartTheme = () =>
+        document.documentElement.dataset.theme === 'dark' ? 'g100' : 'white';
+      let chartTimer = null;
+
+      function drawCharts() {
+        if (!CH) return;
+        for (const id of ['cc-simple', 'cc-grouped', 'cc-stacked']) {
+          document.getElementById(id).innerHTML = '';
+        }
+        const common = { theme: chartTheme(), height: '260px', toolbar: { enabled: false } };
+
+        new CH.SimpleBarChart(document.getElementById('cc-simple'), {
+          data: gapBySkill,
+          options: {
+            ...common,
+            title: 'Quarter gap by skill',
+            axes: {
+              left: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'value', title: 'FTE' },
+            },
+            bars: { maxWidth: 14 },
+            color: {
+              scale: {
+                Short: ink('--fill-deficit'),
+                Within: ink('--cds-border-strong'),
+                Over: ink('--fill-surplus'),
+              },
+            },
+          },
+        });
+
+        new CH.GroupedBarChart(document.getElementById('cc-grouped'), {
+          data: byMonth,
+          options: {
+            ...common,
+            title: 'Supply against demand',
+            axes: {
+              left: { mapsTo: 'value', title: 'FTE per month' },
+              bottom: { mapsTo: 'key', scaleType: 'labels' },
+            },
+            color: { scale: { Supply: ink('--cds-text-helper'), Demand: ink('--fill-deficit') } },
+          },
+        });
+
+        new CH.StackedBarChart(document.getElementById('cc-stacked'), {
+          data: cliff,
+          options: {
+            ...common,
+            title: 'Priced project-quarters',
+            axes: {
+              left: { mapsTo: 'value', title: 'Project-quarters', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+            },
+            bars: { maxWidth: 48 },
+            legend: { truncation: { type: 'none' } },
+            color: {
+              scale: {
+                'On a Work Order': ink('--cds-text-primary'),
+                'Priced, not contracted': ink('--cds-text-helper'),
+              },
+            },
+          },
+        });
+
+        /* Carbon renders on a frame and animates in, so a reading taken in the
+           same tick finds an empty <svg>. Poll until the bars exist. */
+        clearTimeout(chartTimer);
+        let tries = 0;
+        const attempt = () => {
+          const found = measureCharts();
+          if (!found && ++tries < 25) chartTimer = setTimeout(attempt, 120);
+        };
+        chartTimer = setTimeout(attempt, 120);
+      }
+
+      /* returns false while the SVG is still empty, so the poller keeps going */
+      function measureCharts() {
+        const specs = [
+          ['cc-simple', 'cs-simple', 'SimpleBarChart'],
+          ['cc-grouped', 'cs-grouped', 'GroupedBarChart'],
+          ['cc-stacked', 'cs-stacked', 'StackedBarChart'],
+        ];
+        const all = [];
+        const greys = [];
+        let anyFound = false;
+        for (const [src, dst, type] of specs) {
+          const host = document.getElementById(src);
+          const list = document.getElementById(dst);
+
+          /* The bars are `path.bar`. Do NOT sweep [class*="bar"]: that also
+             takes the <g> wrappers, whose computed fill is the SVG default
+             black, and a phantom series is a convincing one. The bars confirm
+             the chart has painted; the LEGEND is what names the colours, and
+             it names them the way a reader sees them. */
+          const bars = host.querySelectorAll('path.bar, rect.bar, path.line, path.area');
+          const legend = [...host.querySelectorAll('.legend-item')];
+          if (!bars.length || !legend.length) return false;
+
+          /* THE PLOT GROUND IS NOT THE CARD. Carbon charts paint their own
+             backdrop rect inside the SVG — white in the White theme — so a
+             series measured against this card's layer-01 would be measured
+             against a ground it never touches. Read the rect. */
+          const backdropEl = host.querySelector('rect.chart-grid-backdrop');
+          const plot = backdropEl
+            ? over(parse(getComputedStyle(backdropEl).fill), paintedBackdrop(host))
+            : paintedBackdrop(host);
+
+          const entries = legend
+            .map((li) => {
+              const box = li.querySelector('.checkbox');
+              const label = (li.querySelector('p') ?? li).textContent.trim();
+              if (!box) return null;
+              const c = parse(getComputedStyle(box).backgroundColor);
+              if (!c || c[3] === 0) return null;
+              return { label, rgb: over(c, plot) };
+            })
+            .filter(Boolean);
+          if (!entries.length) return false;
+          anyFound = true;
+
+          /* ADJACENCY IS NOT UNIVERSAL, and pretending it is produces nonsense.
+             Two series only sit against each other where the marks touch, which
+             here is the stacked bar and nothing else: a simple bar's rows are
+             separated by plot, and a grouped bar's pair is separated by a gap.
+             What DOES apply to all three is this product's own rule — colour is
+             never the only channel — so every chart also gets the desaturated
+             separation between its series, and has to name the channel that
+             survives when that number collapses. */
+          const stacked = type === 'StackedBarChart';
+          list.textContent = '';
+          entries.forEach((e, i) => {
+            const rBg = ratio(e.rgb, plot);
+            const neighbour = stacked ? entries[i + 1] : null;
+            const rAdj = neighbour ? ratio(e.rgb, neighbour.rgb) : null;
+            all.push({
+              type,
+              series: e.label,
+              hex: hex(e.rgb),
+              plot: hex(plot),
+              onPlot: Math.round(rBg * 100) / 100,
+              onNeighbour: rAdj === null ? null : Math.round(rAdj * 100) / 100,
+            });
+
+            const s = el('span', 'series');
+            const sw = el('i');
+            sw.style.background = hex(e.rgb);
+            s.appendChild(sw);
+            s.appendChild(document.createTextNode(e.label));
+            const v = el('span', rBg < 3 ? 'is-fail' : '');
+            v.textContent = `${hex(e.rgb)} · ${fmt(rBg)} on plot`;
+            s.appendChild(v);
+            if (rAdj !== null) {
+              const a = el('span', rAdj < 3 ? 'is-fail' : '');
+              a.textContent = `· ${fmt(rAdj)} against the segment above`;
+              s.appendChild(a);
+            }
+            list.appendChild(s);
+          });
+
+          /* the desaturated separation, worst pair in this chart */
+          let worst = null;
+          for (let i = 0; i < entries.length; i++) {
+            for (let j = i + 1; j < entries.length; j++) {
+              const g = ratio(grey(entries[i].rgb), grey(entries[j].rgb));
+              if (!worst || g < worst.g) worst = { g, a: entries[i].label, b: entries[j].label };
+            }
+          }
+          if (worst) {
+            const s = el('span', 'series');
+            const v = el('span', worst.g < 1.2 ? 'is-fail' : '');
+            v.textContent = `desaturated, ${worst.a} and ${worst.b} differ by ${fmt(worst.g)}:1`;
+            s.appendChild(v);
+            list.appendChild(s);
+            greys.push({ type, ...worst });
+          }
+        }
+        window.__boardCharts = all;
+        /* charts settle after render() has already published, so patch it */
+        if (window.__board) window.__board.charts = all;
+
+        const badPlot = all.filter((a) => a.onPlot < 3);
+        const badAdj = all.filter((a) => a.onNeighbour !== null && a.onNeighbour < 3);
+        const adj = all.filter((a) => a.onNeighbour !== null);
+        const tightest = adj.length ? adj.reduce((m, a) => (a.onNeighbour < m.onNeighbour ? a : m)) : null;
+        const collapse = greys.length ? greys.reduce((m, g) => (g.g < m.g ? g : m)) : null;
+
+        /* the chart fails join the page total. They arrive late; they do not
+           arrive quietly. */
+        publish(
+          badPlot.length + badAdj.length,
+          badPlot
+            .map((a) => `${a.type} "${a.series}" ${fmt(a.onPlot)}:1 on the plot (needs 3:1)`)
+            .concat(
+              badAdj.map(
+                (a) => `${a.type} "${a.series}" ${fmt(a.onNeighbour)}:1 against the segment it touches (needs 3:1)`,
+              ),
+            ),
+        );
+
+        /* what survives desaturation is not the same channel in every chart,
+           and saying "position" for all three would be three-quarters false */
+        const RESCUE = {
+          SimpleBarChart:
+            'the bars are sorted and signed, so a shortfall points left of the zero line and a surplus points right — direction carries short-versus-over without any hue at all',
+          GroupedBarChart:
+            'the pair appears in the same order inside every group, so position carries it — but only for as long as there are exactly two series',
+          StackedBarChart:
+            'nothing but the legend and the order of the stack, which is why the adjacency figure above is the one that has to hold',
+        };
+        document.getElementById('chartnote').textContent =
+          (badPlot.length
+            ? `${badPlot.length} of ${all.length} series fills are below 3:1 against their plot background and are red above. `
+            : `All ${all.length} series fills in use clear 3:1 against their plot background. Note which ground that is: Carbon paints its own backdrop rect inside the SVG, so a bar inside this tile is on ${all[0] ? all[0].plot : 'white'} and not on the tile's layer. Measuring it against the tile would have been measuring it against a colour it never touches. `) +
+          (tightest
+            ? (badAdj.length
+                ? `${badAdj.length} stacked segment pair${badAdj.length > 1 ? 's are' : ' is'} below 3:1 against the segment it touches, at ${fmt(tightest.onNeighbour)}:1. That is a real failure and it is in a screen that ships: the stacked pair carries no hue by design, so the ratio between the two greys IS the channel, and here it does not clear. `
+                : `The tightest true adjacency is ${fmt(tightest.onNeighbour)}:1, between the two stacked segments — they carry no hue at all, so that single figure is the entire difference between contracted and priced-only. It has no margin to give. `)
+            : '') +
+          (collapse
+            ? `Separately, and not a WCAG failure: desaturated, ${collapse.a} and ${collapse.b} in the ${collapse.type} differ by ${fmt(collapse.g)}:1 — they are the same grey. Each was chosen for its ratio against the plot and nobody checked them against each other. What rescues it: ${RESCUE[collapse.type] ?? 'the legend alone'}. That is this product's own rule rather than the standard's, and it is the rule the greyscale column in section 03 exists to enforce.`
+            : '');
+        return anyFound;
       }
 
       /* the greyscale column is a CLONE, so the comparison cannot be flattered */
@@ -2165,16 +2989,20 @@
         dst.appendChild(copy);
       }
 
+      function all() {
+        render();
+        drawCharts();
+      }
       mirrorChannels();
-      render();
-      new MutationObserver(render).observe(document.documentElement, {
+      all();
+      new MutationObserver(all).observe(document.documentElement, {
         attributes: true,
         attributeFilter: ['data-theme'],
       });
       let t;
       addEventListener('resize', () => {
         clearTimeout(t);
-        t = setTimeout(render, 100);
+        t = setTimeout(all, 100);
       });
       /* indeterminate is a property, not an attribute */
       document.querySelectorAll('[data-indeterminate]').forEach((n) => (n.indeterminate = true));

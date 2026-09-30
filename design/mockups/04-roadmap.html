@@ -6,15 +6,67 @@
     <title>Full horizon roadmap — Unified Foundry</title>
     <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
     <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="vendor/carbon-charts.css" />
     <link rel="stylesheet" href="app.css" />
     <style>
       /* ─────────────────────────────────────────────────────────────────────
          LOCAL to this screen. Carbon has no gantt, so the field is a CSS grid
          of 15 month columns and nothing else here re-implements a component:
-         the legend reuses app.css .key, the axis labels are type tokens, and
-         every control, tag, table and notification on the page is real Carbon.
+         the legend reuses app.css .key, the axis labels are type tokens, the
+         cliff chart is a real @carbon/charts StackedBarChart, and every
+         control, tag, table and notification on the page is real Carbon.
          Every colour is a var(--cds-*) or an app.css product token.
          ───────────────────────────────────────────────────────────────────── */
+
+      /* ── the cliff: the one shape the gantt cannot draw ──
+         The gantt shows five bars that happen to stop in the same column, which
+         you have to notice. Stacked by quarter, the same 18 priced
+         project-quarters show the cover running 3, 4, 5 and then nothing —
+         the cut-off as a silhouette rather than as five separate marks. ── */
+      .rm-cliff {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+        align-items: stretch;
+        margin-bottom: 2.5rem;
+      }
+      @media (min-width: 66rem) {
+        .rm-cliff {
+          grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+        }
+      }
+      .rm-read {
+        background: var(--cds-layer-01);
+        padding: 1.5rem;
+      }
+      /* At 3440 this column is over a thousand pixels wide and the label ended
+         up a screen away from its figure. The tile still fills the column; its
+         contents stop at a readable measure. */
+      .rm-read > * {
+        max-inline-size: 34rem;
+      }
+      .rm-read__r {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-block: 0.5rem;
+        border-block-end: 1px solid var(--cds-border-subtle);
+        font-size: 0.875rem;
+        line-height: 1.28572;
+      }
+      .rm-read__r:last-of-type {
+        border-block-end: 0;
+      }
+      .rm-read__v {
+        font-family: 'IBM Plex Mono', monospace;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums lining-nums;
+        flex: 0 0 auto;
+      }
+      .rm-read__v--cut {
+        color: var(--deficit);
+      }
 
       .gantt {
         display: grid;
@@ -207,6 +259,21 @@
         background: var(--cds-support-error);
       }
 
+      /* app.css declares `.c-def { color: var(--deficit) }` at specificity
+         (0,1,0), and Carbon declares `.cds--data-table td { color: text-secondary }`
+         at (0,1,1). Carbon wins: every short cell in every table on this deck
+         paints the deficit TINT and then renders the figure in Carbon's grey,
+         so the ink channel is silently dead. Measured, not guessed — the cell
+         computes rgb(82,82,82). Promoted here because app.css is not this
+         screen's to change; it wants fixing at source.
+         The ratio on the tint is 6.42, so this is a legibility gain either way. */
+      .cds--data-table td.c-def {
+        color: var(--deficit);
+      }
+      .cds--data-table td.c-sur {
+        color: var(--surplus);
+      }
+
       /* the two supporting blocks under the field */
       .rm-below {
         display: grid;
@@ -233,141 +300,77 @@
     </style>
   </head>
   <body>
-    <!-- ══ UI Shell: Carbon's header, with global actions ══ -->
-    <header class="cds--header cds--g100" aria-label="Unified Foundry">
-      <a class="cds--header__name" href="index.html">
-        <span class="cds--header__name--prefix">Unified Foundry&nbsp;</span>
-        Resource &amp; contract
-      </a>
-      <nav class="cds--header__nav" aria-label="Scope">
-        <ul class="cds--header__menu-bar">
-          <li><a class="cds--header__menu-item" href="01-overview.html">Q3.26</a></li>
-          <li><a class="cds--header__menu-item cds--header__menu-item--current" href="#">Full horizon</a></li>
-        </ul>
-      </nav>
-      <div class="cds--header__global">
-        <div class="cds--header__action" style="width:auto;flex:none;padding:0 1rem;display:flex;align-items:center;white-space:nowrap;cursor:default">
-          <span style="font-size: 0.75rem; font-family: 'IBM Plex Mono', monospace">
-            SAVED&nbsp;09:42&nbsp;·&nbsp;REV&nbsp;<b style="color: #42be65">F</b>
-          </span>
-        </div>
-        <button class="cds--header__action" type="button" aria-label="Change quarter">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M26 4h-4V2h-2v2h-8V2h-2v2H6a2 2 0 00-2 2v20a2 2 0 002 2h20a2 2 0 002-2V6a2 2 0 00-2-2zm0 22H6V12h20zm0-16H6V6h4v2h2V6h8v2h2V6h4z"/>
-          </svg>
-        </button>
-        <button class="cds--header__action" type="button" aria-label="Data and settings">
-          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M27 16.76v-1.53l1.92-1.68A2 2 0 0029.3 11l-2.36-4a2 2 0 00-1.73-1 2 2 0 00-.64.1l-2.43.82a11.35 11.35 0 00-1.31-.75l-.51-2.52a2 2 0 00-2-1.61h-4.68a2 2 0 00-2 1.61l-.51 2.52a11.48 11.48 0 00-1.32.75l-2.38-.82a2 2 0 00-.64-.1 2 2 0 00-1.73 1L2.7 11a2 2 0 00.41 2.51L5 15.24v1.53L3.11 18.45A2 2 0 002.7 21l2.36 4a2 2 0 001.73 1 2 2 0 00.64-.1l2.43-.82a11.35 11.35 0 001.31.75l.51 2.52a2 2 0 002 1.61h4.72a2 2 0 002-1.61l.51-2.52a11.48 11.48 0 001.32-.75l2.42.82a2 2 0 00.64.1 2 2 0 001.73-1l2.28-4a2 2 0 00-.41-2.51zM16 22a6 6 0 116-6 6 6 0 01-6 6z"/>
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- ══ Side nav ══ -->
-    <nav class="cds--side-nav cds--side-nav--fixed cds--side-nav--expanded cds--g10" aria-label="Sections">
-      <ul class="cds--side-nav__items">
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            This quarter
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="01-overview.html"><span class="cds--side-nav__link-text">Overview</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="02-capacity.html"><span class="cds--side-nav__link-text">Team capacity</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="03-estimates.html"><span class="cds--side-nav__link-text">Project estimates</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            Full horizon
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link cds--side-nav__link--current" href="04-roadmap.html" aria-current="page">
-            <span class="cds--side-nav__link-text">Roadmap</span>
-          </a>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="05-contract.html"><span class="cds--side-nav__link-text">Contract &amp; SOW</span></a>
-        </li>
-        <li class="cds--side-nav__item">
-          <div class="cds--side-nav__title" style="padding: 1.5rem 1rem 0.25rem; font-size: 0.75rem; letter-spacing: 0.32px; color: var(--cds-text-helper)">
-            Setup
-          </div>
-        </li>
-        <li class="cds--side-nav__item">
-          <a class="cds--side-nav__link" href="06-data.html"><span class="cds--side-nav__link-text">Data &amp; settings</span></a>
-        </li>
-      </ul>
+    <!-- ══ THE PLEX SITE'S OWN STRUCTURE, applied to a cockpit ══
+         A black rule of numbered sections, then a drenched blue field carrying
+         enormous light Plex. The Carbon side nav and cds--header are gone; the
+         numbered rule is the whole of the navigation. ══ -->
+    <nav class="railbar" aria-label="Sections">
+      <a class="railbar__i" href="01-overview.html"><b>01</b> Overview</a>
+      <a class="railbar__i" href="02-capacity.html"><b>02</b> Team</a>
+      <a class="railbar__i" href="03-estimates.html"><b>03</b> Estimates</a>
+      <a class="railbar__i railbar__i--on" href="04-roadmap.html" aria-current="page"><b>04</b> Roadmap</a>
+      <a class="railbar__i" href="05-contract.html"><b>05</b> Contract</a>
+      <a class="railbar__i" href="06-data.html"><b>06</b> Data</a>
+      <span class="railbar__sp"></span>
+      <span class="railbar__i railbar__i--quiet">Full horizon &middot; rev F &middot; saved 09:42</span>
     </nav>
 
     <main class="cds--content app-content">
-      <!-- ══ page header ══ -->
-      <div class="app-pagehead">
-        <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="index.html">Unified Foundry</a></div>
-          <div class="cds--breadcrumb-item"><a class="cds--link" href="#">Full horizon</a></div>
-          <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Roadmap</span></div>
-        </nav>
+      <section class="drench">
+        <div class="drench__in">
+          <p class="drench__eyebrow">04 &mdash; Full horizon &middot; Q2.26 to Q2.27</p>
+          <h1 class="drench__h">Five projects cross the same contract&nbsp;date.</h1>
+          <p class="drench__lede">
+            Every Work Order ends 31 December 2026, and Atlas, Beacon, Girder, Delta and
+            Harbour all carry effort past it. &euro;639,600 of that work is priced and
+            unsigned. One renegotiation, not five.
+          </p>
 
-        <div class="cds--css-grid" style="margin-top: 1rem">
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
-            <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
-              Five projects cross the same contract date
-            </h1>
-            <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.75rem 0 0; max-width: 62ch">
-              Every Work Order ends 31 December 2026. Atlas, Beacon, Girder, Delta and Harbour
-              all carry effort into 2027, and all five stop at the same column. That is one
-              renegotiation, not five.
+          <div class="drench__figs">
+            <div class="dfig"><span class="dfig__k">Projects</span><span class="dfig__v">8</span><span class="dfig__u">across 5 lanes</span></div>
+            <div class="dfig"><span class="dfig__k">On a Work Order</span><span class="dfig__v">12</span><span class="dfig__u">project-quarters</span></div>
+            <div class="dfig dfig--lead"><span class="dfig__k">Not contracted</span><span class="dfig__v">9</span><span class="dfig__u">of 21 project-quarters</span></div>
+            <div class="dfig"><span class="dfig__k">Horizon</span><span class="dfig__v">15</span><span class="dfig__u">months, Q2.26 &rarr; Q2.27</span></div>
+          </div>
+        </div>
+        <a class="drench__go" href="05-contract.html">Price<br />Q1.27</a>
+      </section>
+
+      <!-- ══ the cliff, above the gantt: the shape before the detail ══ -->
+      <section>
+        <div class="sec-head">
+          <div>
+            <h2 class="cds--type-heading-03">Contract cover runs 3, 4, 5, then nothing</h2>
+            <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 76ch">
+              Eighteen priced project-quarters, stacked by quarter. Everything left of the
+              cut-off is signed and everything right of it is not &mdash; and the colour changes
+              on the same column the height does. Two further quarters carry no priced effort
+              and one is descoped; the table under the gantt has all&nbsp;21.
             </p>
           </div>
+        </div>
 
-          <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-8">
-            <div class="cds--css-grid cds--subgrid cds--subgrid--wide">
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Projects</span><span class="kpi__v">8</span><span class="kpi__u">across 5 lanes</span></div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">On a Work Order</span><span class="kpi__v">12</span><span class="kpi__u">project-quarters</span></div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi kpi--deficit">
-                  <span class="kpi__k">Not contracted</span><span class="kpi__v">9</span>
-                  <span class="kpi__u">of 21 project-quarters</span>
-                  <div class="cds--progress-bar cds--progress-bar--big cds--progress-bar--indented" style="margin-top: 0.25rem">
-                    <div class="cds--progress-bar__track"><div class="cds--progress-bar__bar" style="transform: scaleX(0.43); background: var(--deficit)"></div></div>
-                  </div>
-                </div>
-              </div>
-              <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
-                <div class="kpi"><span class="kpi__k">Horizon</span><span class="kpi__v">15</span><span class="kpi__u">months, Q2.26 → Q2.27</span></div>
-              </div>
+        <div class="rm-cliff">
+          <div class="chartbox"><div id="ch-cliff"></div></div>
+          <div class="rm-read">
+            <p class="cds--type-body-01" style="margin: 0 0 1rem; color: var(--cds-text-secondary)">
+              What the shape says
+            </p>
+            <div class="rm-read__r"><span>Signed cover, Q2.26 &rarr; Q4.26</span><span class="rm-read__v">12</span></div>
+            <div class="rm-read__r"><span>Signed cover, Q1.27 &rarr; Q2.27</span><span class="rm-read__v rm-read__v--cut">0</span></div>
+            <div class="rm-read__r"><span>Priced and unsigned</span><span class="rm-read__v">6</span></div>
+            <div class="rm-read__r"><span>No effort priced</span><span class="rm-read__v">2</span></div>
+            <div class="rm-read__r"><span>Descoped</span><span class="rm-read__v">1</span></div>
+            <div style="display: flex; gap: 0.25rem; flex-wrap: wrap; margin-top: 1.25rem">
+              <span class="cds--tag cds--tag--red">5 cut-offs on 31 Dec 26</span>
+              <span class="cds--tag cds--tag--gray">SOW-A1 &middot; 4 projects</span>
+              <span class="cds--tag cds--tag--gray">SOW-B2 &middot; 3 projects</span>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- ══ the finding, in Carbon's own notification ══ -->
-      <div class="cds--inline-notification cds--inline-notification--error" role="status" style="max-width: none; margin-bottom: 2rem">
-        <div class="cds--inline-notification__details">
-          <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <path d="M10,1c-4.9,0-9,4-9,9s4,9,9,9s9-4,9-9S15,1,10,1z M13.5,14.5l-8-8l1-1l8,8L13.5,14.5z"/>
-          </svg>
-          <div class="cds--inline-notification__text-wrapper">
-            <p class="cds--inline-notification__title">Nothing is contracted past 31 December 2026</p>
-            <p class="cds--inline-notification__subtitle">
-              Nine of 21 project-quarters sit beyond the cut-off. €639,600 of that is priced and
-              unsigned; the rest is not priced at all.
-            </p>
-          </div>
-        </div>
-        <a class="cds--inline-notification__action-button cds--btn cds--btn--ghost cds--btn--sm cds--layout--size-sm" href="05-contract.html">Open the contract</a>
-      </div>
-
+      <!-- ══ the field itself: where the cliff falls, project by project ══ -->
       <section>
         <div class="sec-head">
           <div>
@@ -408,9 +411,8 @@
             </label>
           </div>
           <div style="display: flex; gap: 0.25rem; flex-wrap: wrap; margin-inline-start: auto">
-            <span class="cds--tag cds--tag--red">5 cut-offs on 31 Dec 26</span>
-            <span class="cds--tag cds--tag--gray">SOW-A1 · 4 projects</span>
-            <span class="cds--tag cds--tag--gray">SOW-B2 · 3 projects</span>
+            <span class="cds--tag cds--tag--gray">8 projects</span>
+            <span class="cds--tag cds--tag--gray">5 lanes</span>
           </div>
         </div>
 
@@ -554,14 +556,57 @@
         <section>
           <div class="sec-head">
             <div>
-              <h2 class="cds--type-heading-03">Contract cover goes to zero in Q1.27</h2>
-              <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
-                Twenty-one project-quarters on the horizon. Read the first row: it runs 3, 4, 5,
-                then stops.
+              <h2 class="cds--type-heading-03">What moved the horizon</h2>
+              <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0">
+                Six changes since the horizon opened.
               </p>
             </div>
           </div>
-          <div class="cds--data-table-container">
+          <div class="app-tile">
+            <ul class="cds--list cds--list--unordered cds--list--nested chg" style="list-style: none; margin: 0">
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--red">New</span>Girder Refresh has no priced effort in Q1.27
+              </li>
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--gray">Scope</span>Fathom Analytics descoped from Q3.26
+              </li>
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--gray">Link</span>Beacon and Girder tied into one programme
+              </li>
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--gray">Scope</span>Harbour Onboarding extended to Jun 27
+              </li>
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--gray">Scope</span>Ember Gateway added, not yet priced
+              </li>
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--gray">Base</span>Horizon opened at Q2.26
+              </li>
+            </ul>
+          </div>
+
+          <a class="cds--btn cds--btn--primary app-cta" href="05-contract.html" style="margin-top: 1.5rem">
+            Price Q1.27
+            <svg class="cds--btn__icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8.5 3L7.44 4.06 10.63 7.25H1v1.5h9.63L7.44 11.94 8.5 13 14 7.5 8.5 3z"/>
+            </svg>
+          </a>
+        </section>
+
+        <section>
+          <div class="sec-head">
+            <div>
+              <h2 class="cds--type-heading-03">Contract cover goes to zero in Q1.27</h2>
+              <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
+                Twenty-one project-quarters on the horizon, all four states. The chart at the top
+                answers where the cover stops; this answers by exactly how many.
+              </p>
+            </div>
+          </div>
+          <!-- The chart above is these same figures. The table is not deleted — the
+               exact count still has to be reachable — but it is no longer the lede. -->
+          <details class="figures" style="margin-top: 0; border-top: 0; padding-top: 0">
+            <summary>All 21 project-quarters, by state</summary>
             <div class="cds--data-table-content">
               <table class="cds--data-table cds--data-table--sm">
                 <thead>
@@ -611,50 +656,85 @@
                 </tfoot>
               </table>
             </div>
-          </div>
-        </section>
-
-        <section>
-          <div class="sec-head">
-            <div>
-              <h2 class="cds--type-heading-03">What moved the horizon</h2>
-              <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0">
-                Six changes since the horizon opened.
-              </p>
-            </div>
-          </div>
-          <div class="app-tile">
-            <ul class="cds--list cds--list--unordered cds--list--nested chg" style="list-style: none; margin: 0">
-              <li class="cds--list__item">
-                <span class="cds--tag cds--tag--red">New</span>Girder Refresh has no priced effort in Q1.27
-              </li>
-              <li class="cds--list__item">
-                <span class="cds--tag cds--tag--gray">Scope</span>Fathom Analytics descoped from Q3.26
-              </li>
-              <li class="cds--list__item">
-                <span class="cds--tag cds--tag--gray">Link</span>Beacon and Girder tied into one programme
-              </li>
-              <li class="cds--list__item">
-                <span class="cds--tag cds--tag--gray">Scope</span>Harbour Onboarding extended to Jun 27
-              </li>
-              <li class="cds--list__item">
-                <span class="cds--tag cds--tag--gray">Scope</span>Ember Gateway added, not yet priced
-              </li>
-              <li class="cds--list__item">
-                <span class="cds--tag cds--tag--gray">Base</span>Horizon opened at Q2.26
-              </li>
-            </ul>
-          </div>
-
-          <a class="cds--btn cds--btn--primary app-cta" href="05-contract.html" style="margin-top: 1.5rem">
-            Price Q1.27
-            <svg class="cds--btn__icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <path d="M8.5 3L7.44 4.06 10.63 7.25H1v1.5h9.63L7.44 11.94 8.5 13 14 7.5 8.5 3z"/>
-            </svg>
-          </a>
+          </details>
         </section>
       </div>
     </main>
+
+    <script src="vendor/carbon-charts.js"></script>
+    <script>
+      /*
+       * Real @carbon/charts. The gantt is still the detail view — it is the only
+       * thing that says WHICH project stops WHEN — but it renders the finding as
+       * five bar-ends that happen to line up, and you have to notice them. Stacked
+       * by quarter, the cover is a silhouette: 3, 4, 5, and then the column is
+       * entirely the other series.
+       *
+       * COLOUR. Contracted takes the ink, pipeline takes the mid grey, and neither
+       * takes a hue — pipeline carries no hue anywhere in this product, which is
+       * what keeps IBM Blue meaning "interactive" and red meaning "short". The
+       * series are separated by value and by lightness, not by colour.
+       *
+       * TIES. These are the table's own figures, transposed: contracted 3/4/5/0/0
+       * foots to 12, pipeline 0/0/0/4/2 foots to 6. The remaining three of the 21
+       * (two unpriced, one descoped) are not priced work and are not in the stack;
+       * the <details> table below the gantt carries all four states.
+       */
+      const C = window.Charts;
+
+      const cliff = [
+        { group: 'On a Work Order', key: 'Q2.26', value: 3 },
+        { group: 'On a Work Order', key: 'Q3.26', value: 4 },
+        { group: 'On a Work Order', key: 'Q4.26', value: 5 },
+        { group: 'On a Work Order', key: 'Q1.27', value: 0 },
+        { group: 'On a Work Order', key: 'Q2.27', value: 0 },
+        { group: 'Priced, not contracted', key: 'Q2.26', value: 0 },
+        { group: 'Priced, not contracted', key: 'Q3.26', value: 0 },
+        { group: 'Priced, not contracted', key: 'Q4.26', value: 0 },
+        { group: 'Priced, not contracted', key: 'Q1.27', value: 4 },
+        { group: 'Priced, not contracted', key: 'Q2.27', value: 2 },
+      ];
+
+      const ink = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const themeOf = () =>
+        document.documentElement.dataset.theme === 'dark' ? 'g100' : 'white';
+
+      let cliffChart;
+      function draw() {
+        document.getElementById('ch-cliff').innerHTML = '';
+        cliffChart = new C.StackedBarChart(document.getElementById('ch-cliff'), {
+          data: cliff,
+          options: {
+            title: 'Priced project-quarters, by quarter',
+            theme: themeOf(),
+            height: '330px',
+            axes: {
+              left: { mapsTo: 'value', title: 'Project-quarters', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+            },
+            color: {
+              scale: {
+                'On a Work Order': ink('--cds-text-primary'),
+                'Priced, not contracted': ink('--cds-text-helper'),
+              },
+            },
+            bars: { maxWidth: 96 },
+            // The legend truncates by default and shipped as "Priced, not co…",
+            // which is the one word in the label that carries the meaning.
+            legend: { truncation: { type: 'none' } },
+            toolbar: { enabled: false },
+          },
+        });
+      }
+      draw();
+
+      // Carbon charts bake the theme in at construction, so a theme flip has to
+      // rebuild them. Watching the attribute keeps the toggle honest.
+      new MutationObserver(draw).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+    </script>
 
     <div class="mockbar">
       <button onclick="document.documentElement.dataset.theme='light'">White</button>

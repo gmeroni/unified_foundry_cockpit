@@ -91,6 +91,20 @@ const probe = () => {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
 
+    // SCREEN-READER TEXT IS NOT ON SCREEN. Carbon hides it with the clip-rect
+    // technique — clip: rect(0,0,0,0) on a 10x1 box — which is neither display:
+    // none nor visibility:hidden nor opacity:0, so it walked straight past all
+    // three checks above and reported a failing pair for words no sighted user
+    // can ever see. Every .cds--checkbox-label-text on 06-data is this shape.
+    if (el.closest('.cds--visually-hidden, .cds--assistive-text')) continue;
+
+    // WCAG 1.4.3 exempts "inactive user interface components". A disabled
+    // button is REQUIRED to read as unavailable, and Carbon's disabled pair
+    // (#8d8d8d on #c6c6c6) is the token pair that says so. Holding it to 4.5
+    // would mean a disabled control could not look disabled. The state is on
+    // the attribute, so read the attribute rather than guess from the colour.
+    if (el.closest('[disabled], [aria-disabled="true"], fieldset[disabled]')) continue;
+
     const fg0 = parse(cs.color);
     if (!fg0) continue;
     const bg = groundOf(el);
@@ -131,6 +145,14 @@ for (const screen of targets) {
     await page.goto(`${BASE}/${screen}`, { waitUntil: 'networkidle' });
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await page.evaluate(() => document.fonts.ready);
+    // A FOURTH WAY TO READ THE WRONG COLOUR, and the same lesson again: this
+    // does take a reading, but it took it too early. .cds--link transitions
+    // colour over 70ms, so reading in the same tick as the theme flip returns
+    // the INTERPOLATED value — every link on a dark page measured as the White
+    // theme's #0f62fe and reported 3.03 against #262626. It settles to #78a9ff,
+    // which is 7.09. shoot.mjs already waits 300ms for exactly this reason and
+    // says so in a comment; the checker did not.
+    await page.waitForTimeout(300);
     const fails = await page.evaluate(probe);
     await page.close();
     total += fails.length;
