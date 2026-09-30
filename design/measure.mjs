@@ -29,6 +29,12 @@ const ALL = [
   '06-data',
   '07-states',
   '08-system',
+  // the direction that replaced the eight above. 404s harmlessly until built.
+  '01-overview-stripi',
+  '03-estimates-stripi',
+  '04-roadmap-stripi',
+  '08-system-stripi',
+  '03-estimates-cohere',
 ];
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 
@@ -73,31 +79,52 @@ for (const screen of targets) {
     }
 
     // --- structure: things a render shows happily and a reviewer misses
+    // ROWSPAN IS A COLUMN THIS ROW DOES NOT DECLARE. The first version of this
+    // check summed colSpan alone, so a cell carrying rowspan="3" made the two
+    // rows beneath it look one column short and it reported a correct table as
+    // broken — on the very first screen of the new direction. A gate that cries
+    // wolf on valid markup gets switched off, so this walks the section the way
+    // a table layout does: cells carried down from earlier rows occupy their
+    // columns whether or not this row mentions them.
+    const widths = (section) => {
+      const carried = []; // {cols, rowsLeft}
+      const out2 = [];
+      for (const row of section.rows) {
+        let carry = 0;
+        for (const c of carried) if (c.rowsLeft > 0) carry += c.cols;
+        // Spend the carry BEFORE this row's own cells are registered, or a
+        // rowspan=3 gets decremented in the row that created it and runs out
+        // one row early.
+        for (const c of carried) if (c.rowsLeft > 0) c.rowsLeft -= 1;
+        let own = 0;
+        for (const cell of row.children) {
+          const cols = cell.colSpan || 1;
+          own += cols;
+          // rowSpan 0 means "to the end of this section" per the HTML spec.
+          const rs = cell.rowSpan === 0 ? section.rows.length : cell.rowSpan || 1;
+          if (rs > 1) carried.push({ cols, rowsLeft: rs - 1 });
+        }
+        out2.push(carry + own);
+      }
+      return out2;
+    };
+
     document.querySelectorAll('table').forEach((t, i) => {
-      const span = (row) =>
-        [...row.children].reduce((n, c) => n + (c.colSpan || 1), 0);
-      const head = t.tHead?.rows[0];
-      if (!head) return;
-      const want = span(head);
-      for (const body of t.tBodies) {
-        for (const row of body.rows) {
-          if (span(row) !== want) {
+      if (!t.tHead?.rows.length) return;
+      const want = Math.max(...widths(t.tHead));
+      const check = (section, what) => {
+        for (const w of widths(section)) {
+          if (w !== want) {
             out.structure.push(
-              `table ${i + 1}: a body row spans ${span(row)} cells, header spans ${want}`,
+              `table ${i + 1}: a ${what} row spans ${w} cells, header spans ${want}`,
             );
-            return;
+            return true;
           }
         }
-      }
-      for (const foot of t.tFoot ? [t.tFoot] : []) {
-        for (const row of foot.rows) {
-          if (span(row) !== want) {
-            out.structure.push(
-              `table ${i + 1}: a footer row spans ${span(row)} cells, header spans ${want}`,
-            );
-          }
-        }
-      }
+        return false;
+      };
+      for (const body of t.tBodies) if (check(body, 'body')) return;
+      if (t.tFoot) check(t.tFoot, 'footer');
     });
 
     const ids = new Map();

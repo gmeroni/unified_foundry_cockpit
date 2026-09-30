@@ -3,9 +3,9 @@
   _selftest.html — a fixture with KNOWN ratios, so the checker can be checked.
 
   A gate that reports zero because it is broken is worse than one that
-  over-reports, and contrast.mjs has been wrong six times. `node
-  design/contrast.mjs _selftest` must find exactly the three marked FAIL and
-  none of the three marked PASS.
+  over-reports, and contrast.mjs has been wrong seven times. `node
+  design/contrast.mjs _selftest` must find exactly the four marked FAIL and
+  none of the four marked PASS.
 
   The numbers below are the MEASURED ones. On the first run they were my
   hand-computed guesses and three of the six were wrong — which is the whole
@@ -53,5 +53,21 @@
       }
     </style>
     <div class="scaled">PASS scaled-away pseudo ignored 7.00</div>
+
+    <!-- THE GRADIENT GROUND. A gradient has no background-color, so before the
+         fix the climb walked past it to <body> and scored this pair against
+         white at 4.58 — a pass. Against the indigo stop actually under it, it
+         is 2.00, sampled under the glyphs themselves. The box is given a fixed 320px width on purpose: at full content width the text never reaches the indigo, the sample came back 4.12, and the case stopped testing what it claims to test. This is the Stripi hero's exact shape and the gate was blind
+         to every one of them. -->
+    <div style="width: 320px; background: linear-gradient(90deg, #ffffff 0%, #533afd 100%); color: #64748d">
+      FAIL gradient ground 2.00
+    </div>
+
+    <!-- And the fix must not simply fail everything with a gradient in it. Both
+         stops here are dark, so white on the worst of them is fine. This is the
+         .q--pipe hatch, which the unfixed gate reported as white on white. -->
+    <div style="width: 320px; background: repeating-linear-gradient(45deg, #0d253d 0 3px, #4a5b70 3px 6px); color: #ffffff">
+      PASS dark hatch, worst stop still clears
+    </div>
   </body>
 </html>
