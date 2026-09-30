@@ -3,9 +3,9 @@
   _selftest.html — a fixture with KNOWN ratios, so the checker can be checked.
 
   A gate that reports zero because it is broken is worse than one that
-  over-reports, and contrast.mjs has been wrong seven times. `node
-  design/contrast.mjs _selftest` must find exactly the four marked FAIL and
-  none of the four marked PASS.
+  over-reports, and contrast.mjs has been wrong eight times. `node
+  design/contrast.mjs _selftest` must find exactly the five marked FAIL and
+  none of the five marked PASS.
 
   The numbers below are the MEASURED ones. On the first run they were my
   hand-computed guesses and three of the six were wrong — which is the whole
@@ -62,6 +62,17 @@
     <div style="width: 320px; background: linear-gradient(90deg, #ffffff 0%, #533afd 100%); color: #64748d">
       FAIL gradient ground 2.00
     </div>
+
+    <!-- AN INPUT'S VALUE IS NOT A TEXT NODE. Before the probe learned about
+         form controls it skipped these two elements entirely and reported the
+         page clean — which is how a whole editable grid rendered blank on a
+         dark ground with every pair green. The passing one matters as much as
+         the failing one: a probe that flags every input is as useless as one
+         that flags none. -->
+    <input value="FAIL input value 2.43" size="26"
+           style="color: #a6a6a6; background: #ffffff; border: 0; font-size: 14px" />
+    <input value="PASS input value 7.00" size="26"
+           style="color: #595959; background: #ffffff; border: 0; font-size: 14px" />
 
     <!-- And the fix must not simply fail everything with a gradient in it. Both
          stops here are dark, so white on the worst of them is fine. This is the

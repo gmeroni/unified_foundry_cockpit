@@ -15,8 +15,7 @@ import path from 'node:path';
 const BASE = process.env.MOCKUP_BASE ?? 'http://127.0.0.1:4321/design/mockups';
 const OUT = path.join('design', 'shots');
 const WIDTH = Number(process.env.SHOT_WIDTH ?? 1920);
-// The stripi screens carry no .mockbar toggle, so until they do this is the
-// only way to see the dark theme at all — including for a human reviewing it.
+// The screens carry a .mockbar now, but a screenshot cannot click it.
 const THEME = process.env.SHOT_THEME ?? 'light';
 
 const screens = process.argv.slice(2);

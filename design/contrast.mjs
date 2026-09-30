@@ -53,9 +53,17 @@ const ALL = [
   '01-overview', '02-capacity', '03-estimates', '04-roadmap',
   '05-contract', '06-data', '07-states', '08-system',
   'index', // was missing, so the index had never been checked at all
-  '01-overview-stripi', '03-estimates-stripi', '04-roadmap-stripi',
-  '08-system-stripi', '03-estimates-cohere',
+  '01-overview-stripi', '02-capacity-stripi', '03-estimates-stripi',
+  '04-roadmap-stripi', '05-contract-stripi', '06-data-stripi',
+  '07-states-stripi', '08-system-stripi', 'index-stripi',
 ];
+// 03-estimates-cohere is NOT in the sweep, and that is a decision rather than
+// an oversight. It is the losing candidate from the bake-off, kept as dated
+// evidence of why the other one won, and it fails six pairs drawn straight
+// from Cohere's own published tokens — coral at 2.21, muted at 2.57, slate at
+// 3.81. Those failures are the evidence. Leaving it in ALL would mean a bare
+// run of this gate is permanently red, and a gate that is always red is a gate
+// nobody reads. Check it deliberately: `node design/contrast.mjs 03-estimates-cohere`.
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 
 const probe = () => {
@@ -213,7 +221,20 @@ const probe = () => {
   const pending = [];
   const seen = new Set();
   for (const el of document.querySelectorAll('body *')) {
-    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    // AN INPUT'S VALUE IS NOT A TEXT NODE, so every figure a user actually
+    // types was invisible to this checker — it skipped the element entirely
+    // and reported the screen clean. A mockup can paint those values with a
+    // <span> and pass while the real control, which takes its colour from the
+    // UA stylesheet rather than inheriting, renders a whole grid blank on a
+    // dark ground. That is what happened: 144 near-black figures on navy, all
+    // pairs green. Third time a failure has been structurally unreachable by
+    // this gate; the lesson keeps being that "no finding" and "nothing to
+    // find" are different claims.
+    const isField = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    const fieldText = isField ? (el.value ?? '') : '';
+    const own =
+      [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) ||
+      (isField && fieldText.trim());
     if (!own) continue;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || px(cs.opacity) === 0) continue;
@@ -307,6 +328,12 @@ const probe = () => {
           }
         }
       }
+      // A form control has no text node to range over, so its own box is the
+      // best available approximation of where its glyphs are. It over-samples
+      // the padding, which is the conservative direction.
+      if (!rects.length && isField) {
+        rects.push({ x: r.x + scrollX, y: r.y + scrollY, w: r.width, h: r.height });
+      }
       if (!rects.length) continue;
       const id = String(pending.length);
       el.setAttribute('data-cg', id);
@@ -316,7 +343,7 @@ const probe = () => {
         rects,
         size: Math.round(size), weight, fg: cs.color,
         cls: (el.className?.baseVal ?? el.className ?? '').toString().slice(0, 44),
-        text: el.textContent.trim().slice(0, 30),
+        text: (isField ? fieldText : el.textContent).trim().slice(0, 30),
       });
       continue;
     }
@@ -329,7 +356,7 @@ const probe = () => {
       fg: cs.color,
       bg: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})`,
       cls: (el.className?.baseVal ?? el.className ?? '').toString().slice(0, 44),
-      text: el.textContent.trim().slice(0, 30),
+      text: (isField ? fieldText : el.textContent).trim().slice(0, 30),
       onGradient,
     });
   }

@@ -626,6 +626,10 @@ h1, h2, h3, p { margin: 0; }
 .banner--caution, .banner--warn { border-left-color: var(--fill-warn); }
 .banner--critical, .banner--error { border-left-color: var(--fill-deficit); }
 .banner--success { border-left-color: var(--fill-surplus); }
+/* A BANNER NEEDS A MEASURE. At 3440 an unbounded one set a warning as a single
+   2,400px line: perfect contrast, unreadable prose. Prose is the one thing on
+   these screens that does not want the reclaimed width. */
+.banner__t, .banner__d { max-width: 92ch; }
 .banner__t { font-size: 15px; font-weight: 400; }
 .banner--caution .banner__t, .banner--warn .banner__t { color: var(--warn); }
 .banner--critical .banner__t, .banner--error .banner__t { color: var(--deficit); }
@@ -667,9 +671,20 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
 .field--search { width: 260px; }
 .field--focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
 .tools .count { margin-left: auto; font-size: 13px; letter-spacing: -.39px; color: var(--ink-mute); }
-.cell { display: inline-block; width: 68px; text-align: right; padding: 5px 9px; background: var(--canvas); border: 1px solid var(--hairline-input); border-radius: var(--r-sm); font-size: 14px; }
+/* `font-family: inherit` AND `color` ARE NOT OPTIONAL HERE, and leaving them
+   out produced a whole empty roster in dark. This rule was written for the
+   <span> one screen uses, and a span inherits both. The app renders an
+   <input>, which takes its colour and face from the UA stylesheet instead — so
+   144 near-black figures painted themselves on a navy ground and the grid was
+   blank. EVERY CONTRAST PAIR PASSED: an input's value is not a text node, so
+   the checker never sees it at all. .field, sixteen lines up, sets both, which
+   is how you can tell this was an omission rather than a decision. */
+.cell { display: inline-block; width: 68px; text-align: right; padding: 5px 9px; background: var(--canvas); border: 1px solid var(--hairline-input); border-radius: var(--r-sm); font-family: inherit; font-size: 14px; color: var(--ink); }
 .cell--f { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
 .cell--ro { border-color: transparent; background: transparent; }
+/* Stripe Apps' TextField documents an error state and this had focus and
+   nothing else. Built from ramp tokens only, so it flips by construction. */
+.cell--bad { border-color: var(--fill-deficit); background: var(--tint-deficit-1); color: var(--deficit); }
 
 /* ── sections and rows ── */
 .sect { margin-top: 36px; }
@@ -709,7 +724,11 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
 .leg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-s) var(--sp-l); }
 .leg--box { padding: var(--sp-m) var(--sp-l); border: var(--keyline); border-radius: var(--r-md); }
 .leg__i { display: inline-flex; align-items: center; gap: var(--sp-s); font-size: 13px; color: var(--ink-2); }
-.leg__s { flex: 0 0 auto; width: 22px; height: 8px; border-radius: 2px; background: var(--ink); }
+/* `font-style: normal` because the deck writes these on <i>, which is a
+   perfectly reasonable element for a swatch and an italic one for a chip —
+   every quarter chip in the approved screen was rendering italic 10px
+   uppercase and nobody saw it for three rounds. */
+.leg__s { flex: 0 0 auto; width: 22px; height: 8px; border-radius: 2px; background: var(--ink); font-style: normal; }
 .leg__s--gone { background: var(--hairline); position: relative; }
 .leg__s--gone::after { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--ink-mute); }
 .leg__s--today { width: 0; height: 18px; border-radius: 0; background: none; border-left: 1px dashed var(--ink-mute); }
@@ -720,7 +739,7 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
 .leg__s--def { background: var(--fill-deficit); }
 .leg__s--sur { background: var(--fill-surplus); }
 .qs { display: flex; gap: 4px; }
-.q { width: 54px; text-align: center; font-size: 10px; letter-spacing: .1px; padding: 5px 0; border-radius: var(--r-xs); background: var(--surface-inv); color: var(--on-solid); }
+.q { font-style: normal; width: 54px; text-align: center; font-size: 10px; letter-spacing: .1px; padding: 5px 0; border-radius: var(--r-xs); background: var(--surface-inv); color: var(--on-solid); }
 .q--off { background: transparent; color: var(--ink-mute); box-shadow: inset 0 0 0 1px var(--hairline); }
 .q--pipe { background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px); color: var(--on-solid); }
 .q--out { background: transparent; color: var(--ink-mute); box-shadow: inset 0 0 0 1px var(--hairline); text-decoration: line-through; }
@@ -736,7 +755,15 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
 .bar { height: 6px; margin-top: 10px; }
 .meter > i, .bar > i { display: block; height: 100%; background: var(--ink-mute); }
 .bar > i { background: var(--primary); }
-.bar > i.hatched { background: repeating-linear-gradient(45deg, var(--fill-deficit) 0 4px, #e0698c 4px 8px); }
+/* THE SAME MEANING WAS DRAWN TWO WAYS AND THIS ONE WAS THE WRONG WAY. .q--pipe
+   and .leg__s--pipe hatch in neutral, per the rule that pipeline takes no hue
+   at all; this hatched in RED, for the same meaning, and two screens put both
+   on one page eighteen inches apart. It also held the only bare literal in
+   this file, which is usually what an unreconciled rule looks like.
+   Hatch is the CATEGORY, red ink is the JUDGEMENT: an unsigned bar is neutral
+   and the money figure beside it carries --deficit. That is the two-channel
+   rule working rather than being asserted. */
+.bar > i.hatched { background: repeating-linear-gradient(45deg, var(--surface-inv) 0 4px, var(--hatch-2) 4px 8px); }
 
 /* ── the navy rail ── */
 .rail { background: var(--brand-dark); color: #fff; border-radius: var(--r-lg); padding: 28px; }

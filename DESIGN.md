@@ -255,6 +255,17 @@ one region to three.
 **A height dividend is a legitimate answer to "too dense".** Do not assume the
 win is horizontal.
 
+And there is a third case, from Capacity: sometimes it is **neither axis nor
+height, but room inside a single instrument.** That screen gets *taller* from
+1920 to 3440. What the width buys is the grid going from ~1222px to 1800, the
+name column from ~183px to 270px — the difference between "Solution Archi…"
+and the skill — and the revision log finding somewhere to live. Seventeen week
+columns fit at 1280, so nobody should claim that grid needs an ultrawide to
+fit. It needs one to be comfortable.
+
+Two rosters side by side at 3440 is not available: 1800 ÷ 2 puts a week column
+under the minimum cell box. They stay stacked.
+
 ### A sticky rail needs somewhere to travel
 
 `align-items: start` collapses a grid item to its content, so a sticky rail

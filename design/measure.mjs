@@ -31,10 +31,15 @@ const ALL = [
   '08-system',
   // the direction that replaced the eight above. 404s harmlessly until built.
   '01-overview-stripi',
+  '02-capacity-stripi',
   '03-estimates-stripi',
   '04-roadmap-stripi',
+  '05-contract-stripi',
+  '06-data-stripi',
+  '07-states-stripi',
   '08-system-stripi',
-  '03-estimates-cohere',
+  'index-stripi',
+  // 03-estimates-cohere excluded from the sweep — see contrast.mjs for why.
 ];
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 
