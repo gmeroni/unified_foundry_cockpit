@@ -1132,20 +1132,25 @@
                     <h3 class="cds--modal-header__heading" id="rm-heading">
                       Remove Hugo Marchetti from the Q3.26 roster?
                     </h3>
-                    <button class="cds--modal-close" type="button" aria-label="Close">
-                      <svg
-                        class="cds--modal-close__icon"
-                        width="20"
-                        height="20"
-                        viewBox="0 0 32 32"
-                        fill="currentColor"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M24 9.4L22.6 8 16 14.6 9.4 8 8 9.4l6.6 6.6L8 22.6 9.4 24l6.6-6.6 6.6 6.6 1.4-1.4-6.6-6.6L24 9.4z"
-                        />
-                      </svg>
-                    </button>
+                    <!-- The X is positioned by its wrapper, .cds--modal-close-button,
+                         not by .cds--modal-close itself. Without the wrapper it
+                         renders in the flow, under the heading. -->
+                    <div class="cds--modal-close-button">
+                      <button class="cds--modal-close" type="button" aria-label="Close">
+                        <svg
+                          class="cds--modal-close__icon"
+                          width="20"
+                          height="20"
+                          viewBox="0 0 32 32"
+                          fill="currentColor"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M24 9.4L22.6 8 16 14.6 9.4 8 8 9.4l6.6 6.6L8 22.6 9.4 24l6.6-6.6 6.6 6.6 1.4-1.4-6.6-6.6L24 9.4z"
+                          />
+                        </svg>
+                      </button>
+                    </div>
                   </div>
                   <div class="cds--modal-content">
                     <p>

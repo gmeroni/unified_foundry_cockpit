@@ -4,120 +4,283 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Unified Foundry — mockups</title>
-    <link rel="stylesheet" href="tokens.css" />
-    <link rel="stylesheet" href="ibm.css" />
+    <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
+    <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="app.css" />
     <style>
-      .wrap {
-        max-width: 60rem;
-        margin: 0 auto;
-        padding: var(--sp-09) var(--sp-07) var(--sp-10);
+      /* The compiled bundle emits every `--cds-<set>-font-size` token and no
+         `.cds--type-*` utility class. Rebuild the handful this page uses from
+         the tokens Carbon does ship; delete when the Sass entry emits them. */
+      .cds--type-label-01 {
+        font-size: var(--cds-label-01-font-size);
+        font-weight: var(--cds-label-01-font-weight);
+        line-height: var(--cds-label-01-line-height);
+        letter-spacing: var(--cds-label-01-letter-spacing);
       }
-      .lede {
-        max-width: 56ch;
-        color: var(--text-secondary);
-        margin: var(--sp-05) 0 var(--sp-09);
+      .cds--type-body-01 {
+        font-size: var(--cds-body-01-font-size);
+        font-weight: var(--cds-body-01-font-weight);
+        line-height: var(--cds-body-01-line-height);
+        letter-spacing: var(--cds-body-01-letter-spacing);
       }
-      .sheets {
-        border-top: 1px solid var(--border-subtle);
+      .cds--type-heading-03 {
+        font-size: var(--cds-heading-03-font-size);
+        font-weight: var(--cds-heading-03-font-weight);
+        line-height: var(--cds-heading-03-line-height);
+        letter-spacing: var(--cds-heading-03-letter-spacing);
       }
-      .sheets a {
+      .cds--type-fluid-heading-05 {
+        font-size: var(--cds-fluid-heading-05-font-size);
+        font-weight: var(--cds-fluid-heading-05-font-weight);
+        line-height: var(--cds-fluid-heading-05-line-height);
+        letter-spacing: var(--cds-fluid-heading-05-letter-spacing);
+      }
+      .cds--type-code-01 {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: var(--cds-code-01-font-size);
+        line-height: var(--cds-code-01-line-height);
+        letter-spacing: var(--cds-code-01-letter-spacing);
+      }
+
+      /* the screen list: a Carbon tile per screen, clickable */
+      .screens {
         display: grid;
-        grid-template-columns: 3rem 1fr auto;
-        gap: var(--sp-05);
-        align-items: baseline;
-        padding: var(--sp-05) var(--sp-03);
-        border-bottom: 1px solid var(--border-subtle);
+        grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+        gap: 1px;
+        background: var(--cds-border-subtle);
+        border: 1px solid var(--cds-border-subtle);
+      }
+      a.screen {
+        display: grid;
+        grid-template-columns: 2rem 1fr;
+        gap: 0.25rem 1rem;
+        align-content: start;
+        padding: 1.25rem 1.5rem 1.5rem;
+        background: var(--cds-layer-01);
         text-decoration: none;
-        color: var(--text-primary);
+        color: var(--cds-text-primary);
+        transition: background 70ms cubic-bezier(0.2, 0, 0.38, 0.9);
+        outline: 2px solid transparent;
+        outline-offset: -2px;
       }
-      .sheets a:hover {
-        background: var(--layer-hover);
+      a.screen:hover {
+        background: var(--cds-layer-hover-01);
       }
-      .sheets .i {
-        font-family: var(--font-mono);
-        color: var(--text-helper);
-        font-size: var(--fs-12);
+      a.screen:focus {
+        outline: 2px solid var(--cds-focus);
       }
-      .sheets .d {
-        color: var(--text-secondary);
-        font-size: var(--fs-12);
-        letter-spacing: var(--ls-12);
-        grid-column: 2;
+      .screen__i {
+        grid-row: 1 / span 2;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--cds-text-helper);
+        padding-top: 0.25rem;
       }
-      .sheets .t {
-        font-size: var(--fs-16);
+      .screen__t {
+        font-size: var(--cds-heading-compact-01-font-size, 0.875rem);
+        font-weight: 600;
+      }
+      .screen__d {
+        color: var(--cds-text-secondary);
+        font-size: var(--cds-label-01-font-size);
+        line-height: var(--cds-label-01-line-height);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+      }
+      .index-wrap {
+        max-width: 72rem;
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+        gap: 1.5rem;
+        padding: 1.5rem 0 0;
       }
     </style>
   </head>
   <body>
-    <div class="wrap">
-      <div class="hero__eyebrow">Unified Foundry · resource &amp; contract cockpit</div>
-      <h1 class="t-h06">Redesign mockups</h1>
-      <p class="lede">
-        Static HTML, no build, no data layer. The token file is the intended production
-        file: if the direction holds it moves into <code>src/styles/</code> unchanged.
-        Every colour is measured — <code>node design/contrast.mjs</code> reports zero
-        failures across both themes, including the hue-on-tint pairs an earlier audit
-        missed.
-      </p>
+    <!-- ══ UI Shell ══ -->
+    <header class="cds--header cds--g100" aria-label="Unified Foundry">
+      <a class="cds--header__name" href="index.html">
+        <span class="cds--header__name--prefix">Unified Foundry&nbsp;</span>
+        Resource &amp; contract
+      </a>
+      <nav class="cds--header__nav" aria-label="Scope">
+        <ul class="cds--header__menu-bar">
+          <li><a class="cds--header__menu-item" href="01-overview.html">Q3.26</a></li>
+          <li><a class="cds--header__menu-item" href="04-roadmap.html">Full horizon</a></li>
+        </ul>
+      </nav>
+      <div class="cds--header__global">
+        <div
+          class="cds--header__action"
+          style="width:auto;flex:none;padding:0 1rem;display:flex;align-items:center;white-space:nowrap;cursor:default"
+        >
+          <span style="font-size: 0.75rem; font-family: 'IBM Plex Mono', monospace">
+            SAVED&nbsp;09:42&nbsp;·&nbsp;REV&nbsp;<b style="color: #42be65">D</b>
+          </span>
+        </div>
+      </div>
+    </header>
 
-      <h2 class="t-h03" style="margin-bottom: var(--sp-05)">IBM design language</h2>
-      <div class="sheets">
-        <a href="01-overview.html">
-          <span class="i">01</span><span class="t">Overview</span><span class="tag">Ported</span>
-          <span class="d">Gap by skill and month; what is out of tolerance.</span>
-        </a>
+    <main class="cds--content app-content" style="margin-left: 0">
+      <div class="app-pagehead">
+        <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
+          <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Unified Foundry</span></div>
+        </nav>
+        <div class="index-wrap" style="margin-top: 1rem">
+          <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
+            Eight screens, one design language, every colour measured
+          </h1>
+          <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.75rem 0 0; max-width: 64ch">
+            Static HTML, no build, no data layer. The components are IBM Carbon's own —
+            <code class="cds--type-code-01">carbon.css</code> is compiled from
+            <code class="cds--type-code-01">@carbon/styles</code>, so what you are looking at
+            is the real anatomy rather than an impression of it. The only stylesheet this
+            project writes is <code class="cds--type-code-01">app.css</code>, and it holds
+            nothing but the semantics Carbon has no opinion about.
+          </p>
+
+          <div class="facts">
+            <div class="kpi"><span class="kpi__k">Screens</span><span class="kpi__v">8</span><span class="kpi__u">all in Carbon</span></div>
+            <div class="kpi"><span class="kpi__k">Product colour tokens</span><span class="kpi__v">8</span><span class="kpi__u">everything else is Carbon's</span></div>
+            <div class="kpi kpi--deficit">
+              <span class="kpi__k">Deficit hue on its own tint</span>
+              <span class="kpi__v" id="k-tint">—</span>
+              <span class="kpi__u">needs 4.5:1 · measured here, now</span>
+            </div>
+            <div class="kpi"><span class="kpi__k">Target widths</span><span class="kpi__v">3</span><span class="kpi__u">1280 · 1920 · 3440</span></div>
+          </div>
+        </div>
       </div>
 
-      <h2 class="t-h03" style="margin: var(--sp-09) 0 var(--sp-04)">
-        Not yet ported
-      </h2>
-      <p class="lede" style="margin-top: 0">
-        These seven were built against the previous direction and still carry it. They
-        show the right content and the right structure, and the wrong skin.
-      </p>
-      <div class="sheets">
-        <a href="02-capacity.html"
-          ><span class="i">02</span><span class="t">Team capacity</span
-          ><span class="tag tag--outline">Old skin</span>
-          <span class="d">Weekly FTE per person; two areas side by side at 2560+.</span></a
+      <div class="index-wrap">
+        <div
+          class="cds--inline-notification cds--inline-notification--warning"
+          role="status"
+          style="max-width: none; margin-bottom: 2.5rem"
         >
-        <a href="03-estimates.html"
-          ><span class="i">03</span><span class="t">Project estimates</span
-          ><span class="tag tag--outline">Old skin</span>
-          <span class="d">Role × month grids, contracted and pipeline sections.</span></a
-        >
-        <a href="04-roadmap.html"
-          ><span class="i">04</span><span class="t">Roadmap</span
-          ><span class="tag tag--outline">Old skin</span>
-          <span class="d">Full horizon; five contracts stop on the same day.</span></a
-        >
-        <a href="05-contract.html"
-          ><span class="i">05</span><span class="t">Contract &amp; SOW</span
-          ><span class="tag tag--outline">Old skin</span>
-          <span class="d">Contracted + net pipeline, footing to a portfolio total.</span></a
-        >
-        <a href="06-data.html"
-          ><span class="i">06</span><span class="t">Data &amp; settings</span
-          ><span class="tag tag--outline">Old skin</span>
-          <span class="d">Five panels; the screen where a direction proves itself.</span></a
-        >
-        <a href="07-states.html"
-          ><span class="i">07</span><span class="t">States</span
-          ><span class="tag tag--outline">Old skin</span>
-          <span class="d">Seventeen states. No error strings, no spinners.</span></a
-        >
-        <a href="08-system.html"
-          ><span class="i">08</span><span class="t">System board</span
-          ><span class="tag tag--outline">Old skin</span>
-          <span class="d">Palette with live measured ratios, channels, components.</span></a
-        >
+          <div class="cds--inline-notification__details">
+            <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path d="M10,1c-5,0-9,4-9,9s4,9,9,9s9-4,9-9S15,1,10,1z M9.2,5h1.5v7H9.2V5z M10,16c-0.6,0-1-0.4-1-1s0.4-1,1-1 s1,0.4,1,1S10.6,16,10,16z"/>
+            </svg>
+            <div class="cds--inline-notification__text-wrapper">
+              <p class="cds--inline-notification__title">The palette does not have zero failures, and it never did</p>
+              <p class="cds--inline-notification__subtitle" id="tintnote">
+                <code>design/contrast.mjs</code> reports zero because it models the tint
+                recipe by hand and mixes over the wrong ground. Screen 08 reads the tint out
+                of the live render instead.
+              </p>
+            </div>
+          </div>
+          <a class="cds--inline-notification__action-button cds--btn cds--btn--ghost cds--btn--sm" href="08-system.html">Open the board</a>
+        </div>
+
+        <h2 class="cds--type-heading-03" style="margin-bottom: 1rem">The eight screens</h2>
+        <div class="screens">
+          <a class="screen" href="01-overview.html">
+            <span class="screen__i">01</span>
+            <span class="screen__t">Overview</span>
+            <span class="screen__d">Gap by skill and month. Seven of twenty-seven cells are out of tolerance, and two of the three shortfalls are one hire.</span>
+          </a>
+          <a class="screen" href="02-capacity.html">
+            <span class="screen__i">02</span>
+            <span class="screen__t">Team capacity</span>
+            <span class="screen__d">Weekly FTE for twelve people across two areas. Side by side above 2560.</span>
+          </a>
+          <a class="screen" href="03-estimates.html">
+            <span class="screen__i">03</span>
+            <span class="screen__t">Project estimates</span>
+            <span class="screen__d">Role by month for eight projects, contracted and pipeline kept visibly apart.</span>
+          </a>
+          <a class="screen" href="04-roadmap.html">
+            <span class="screen__i">04</span>
+            <span class="screen__t">Roadmap</span>
+            <span class="screen__d">Q2.26 to Q2.27. Five contracts stop on the same day and the demand does not.</span>
+          </a>
+          <a class="screen" href="05-contract.html">
+            <span class="screen__i">05</span>
+            <span class="screen__t">Contract &amp; SOW</span>
+            <span class="screen__d">Contracted plus net pipeline, footing to a portfolio total of €381,700.</span>
+          </a>
+          <a class="screen" href="06-data.html">
+            <span class="screen__i">06</span>
+            <span class="screen__t">Data &amp; settings</span>
+            <span class="screen__d">Five panels of dense forms and tables — the screen where a direction proves itself.</span>
+          </a>
+          <a class="screen" href="07-states.html">
+            <span class="screen__i">07</span>
+            <span class="screen__t">States</span>
+            <span class="screen__d">Seventeen states with no error strings and no spinners. Empty is a sentence, not a shrug.</span>
+          </a>
+          <a class="screen" href="08-system.html">
+            <span class="screen__i">08</span>
+            <span class="screen__t">System board</span>
+            <span class="screen__d">Palette, channels, type, every component state and the grid — all measured in the browser at paint time, all re-measured on a theme switch.</span>
+          </a>
+        </div>
+
+        <h2 class="cds--type-heading-03" style="margin: 3rem 0 1rem">How to read these</h2>
+        <p class="cds--type-body-01" style="color: var(--cds-text-secondary); max-width: 68ch; margin: 0 0 1rem">
+          Colour is never the only channel. Deficit, surplus and warning get a hue and also
+          a sign and a weight; pipeline gets a 45&deg; hatch and no hue at all, which is what
+          keeps IBM Blue meaning "interactive" and nothing else; a rate tier is rule weight;
+          a funding source is a two-letter code. Screen 08 proves it by drawing the whole
+          channel table twice, the second time desaturated.
+        </p>
+        <p class="cds--type-body-01" style="color: var(--cds-text-secondary); max-width: 68ch">
+          Every screen renders at 1280, 1920 and 3440 with no page-level horizontal scroll,
+          in both the White and the Gray 100 theme. Reclaimed width above 2560 becomes a
+          second region, never a wider grid.
+        </p>
+
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:2rem">
+          <a class="cds--btn cds--btn--primary app-cta" href="01-overview.html">Start at the overview</a>
+          <a class="cds--btn cds--btn--tertiary app-cta" href="08-system.html">Read the system board</a>
+        </div>
       </div>
-    </div>
+    </main>
 
     <div class="mockbar">
       <button onclick="document.documentElement.dataset.theme='light'">White</button>
       <button onclick="document.documentElement.dataset.theme='dark'">Gray 100</button>
     </div>
+
+    <script>
+      /* The headline ratio on this page is measured, not typed, for the same
+         reason the whole of screen 08 is: a transcribed number is a number that
+         will be wrong one day and will still look confident. */
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+      document.body.appendChild(probe);
+      const parse = (v) => {
+        const m = v.match(/-?[\d.]+(?:e-?\d+)?%?/g) ?? [0, 0, 0];
+        const n = m.map((s) => (s.endsWith('%') ? parseFloat(s) / 100 : parseFloat(s)));
+        return v.startsWith('color(') ? [n[0] * 255, n[1] * 255, n[2] * 255] : [n[0], n[1], n[2]];
+      };
+      const rgb = (t) => {
+        probe.style.color = '';
+        probe.style.color = `var(${t})`;
+        return parse(getComputedStyle(probe).color);
+      };
+      const lin = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+      const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+      const ratio = (a, b) => {
+        const x = lum(a), y = lum(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+      };
+      function read() {
+        const d = ratio(rgb('--deficit'), rgb('--tint-deficit'));
+        const s = ratio(rgb('--surplus'), rgb('--tint-surplus'));
+        const theme = document.documentElement.dataset.theme === 'dark' ? 'Gray 100' : 'White';
+        document.getElementById('k-tint').textContent = d.toFixed(2);
+        document.getElementById('tintnote').textContent =
+          `design/contrast.mjs reports zero because it models the tint recipe by hand and mixes over white instead of over the layer the cell is actually painted on. Read out of the live ${theme} render, the deficit hue on its own tint is ${d.toFixed(2)}:1 and the surplus hue is ${s.toFixed(2)}:1, against a threshold of 4.5:1. Those two pairs colour every gap cell in the product.`;
+      }
+      read();
+      new MutationObserver(read).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+    </script>
   </body>
 </html>

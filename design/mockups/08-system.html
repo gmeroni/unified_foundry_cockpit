@@ -251,6 +251,23 @@
       .board > section {
         margin-bottom: 4rem;
       }
+      /* Ultrawide. Carbon's grid centres itself inside a 99rem cap, which on a
+         3440 page leaves the headline floating in the middle while the
+         breadcrumb and every section below sit hard left. Anchor it left
+         instead — the cap stays, so the KPI row keeps its shape. */
+      .app-pagehead .cds--css-grid {
+        margin-inline: 0;
+      }
+      /* A 3300px-wide table is not a wider table, it is an unreadable one. The
+         component grids below tile, so they are left to use the full width. */
+      .board .cds--data-table-container,
+      .board .app-tile,
+      .board .modal-frame,
+      .board > section > .lede,
+      .board .cds--inline-notification,
+      #topnote {
+        max-inline-size: 110rem;
+      }
       .sec-n {
         display: flex;
         align-items: baseline;
@@ -315,13 +332,17 @@
         white-space: nowrap;
       }
       /* a pair reads as two lines rather than as a ragged wrap */
-      td.tok .on {
+      td.tok .on,
+      td.hexv .on {
         display: block;
         padding-left: 1.25rem;
         color: var(--cds-text-secondary);
       }
-      td.note {
+      #pairbody td.note {
         min-inline-size: 11rem;
+      }
+      #palbody td.note {
+        max-inline-size: 18rem;
       }
       td.rat,
       td.need {
@@ -1374,7 +1395,7 @@
             <div><span class="st__l">Checked</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb2" checked /><label class="cds--checkbox-label" for="cb2"><span class="cds--checkbox-label-text">Beacon Rollout</span></label></div></div>
             <div><span class="st__l">Indeterminate</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb3" data-indeterminate /><label class="cds--checkbox-label" for="cb3"><span class="cds--checkbox-label-text">Cinder Migration</span></label></div></div>
             <div><span class="st__l">Focus</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb4" checked /><label class="cds--checkbox-label cds--checkbox-label__focus" for="cb4"><span class="cds--checkbox-label-text">Delta Reporting</span></label></div></div>
-            <div><span class="st__l">Active</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb5" /><label class="cds--checkbox-label cds--checkbox-label__focus" for="cb5"><span class="cds--checkbox-label-text">Ember Gateway</span></label></div></div>
+            <div><span class="st__l">Active</span><div class="st__b"><span class="st__na">Carbon styles no <code>:active</code> on a checkbox. Pressing one shows the focus ring and nothing more.</span></div></div>
             <div><span class="st__l">Disabled</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb6" disabled /><label class="cds--checkbox-label" for="cb6"><span class="cds--checkbox-label-text">Fathom Analytics</span></label></div></div>
             <div><span class="st__l">Checked, disabled</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb7" checked disabled /><label class="cds--checkbox-label" for="cb7"><span class="cds--checkbox-label-text">Girder Refresh</span></label></div></div>
             <div><span class="st__l">Read-only</span><div class="cds--form-item cds--checkbox-wrapper cds--checkbox-wrapper--readonly"><input type="checkbox" class="cds--checkbox" id="cb8" checked /><label class="cds--checkbox-label" for="cb8"><span class="cds--checkbox-label-text">Harbour Onboarding</span></label></div></div>
@@ -1394,7 +1415,7 @@
             <div><span class="st__l">Hover, unselected</span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn is-hover" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button></div></div>
             <div><span class="st__l">Focus, unselected</span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn is-focus" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button></div></div>
             <div><span class="st__l">Focus, selected</span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected is-focus" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button></div></div>
-            <div><span class="st__l">Active</span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn is-active" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button></div></div>
+            <div><span class="st__l">Active <span style="font-weight:400">— Carbon draws it exactly as hover</span></span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn is-active" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button></div></div>
             <div><span class="st__l">Disabled</span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true" disabled><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn" role="tab" aria-selected="false" disabled><span class="cds--content-switcher__label">Demand</span></button></div></div>
             <div><span class="st__l">Read-only / invalid</span><div class="st__b"><span class="st__na">Neither exists. A content switcher chooses a view, so it has no value to validate.</span></div></div>
           </div>
@@ -1607,9 +1628,10 @@
 
           <h3 class="subhead">The 2x grid, drawn at this window width</h3>
           <p class="sub cds--type-body-01">
-            Carbon's CSS grid puts the gutter inside the column as horizontal padding, so
-            the filled blocks below are column content boxes and the white channels between
-            them are the gutters. All three figures are measured from the drawing itself.
+            Carbon's CSS grid puts the gutter on the column as horizontal <em>margin</em>,
+            not padding — so a column box is narrower than its track, and the white channel
+            between the filled blocks below is the gutter. Every figure here is the
+            difference between the track and the box, measured off this drawing.
           </p>
           <div class="gridfacts">
             <div><span>Columns</span><span id="g-cols">—</span></div>
@@ -1732,10 +1754,10 @@
         ['Support and interactive — graphics, so 3:1', [
           ['--cds-support-error', 3, 'Error icon and fill'],
           ['--cds-support-success', 3, 'Success icon. NOT a text colour — see --surplus'],
-          ['--cds-support-warning', 3, 'Warning disc. Carbon draws a dark glyph inside it, which is what keeps the icon legible — the disc alone does not clear 3:1 on white'],
+          ['--cds-support-warning', 3, 'Warning disc. Legible only because Carbon draws a dark glyph inside it'],
           ['--cds-support-info', 3, 'Info icon'],
-          ['--cds-support-caution-major', 3, 'Major caution. Same mitigation as the warning disc, same shortfall without it'],
-          ['--cds-support-caution-minor', 3, 'Minor caution. Same yellow as the warning disc'],
+          ['--cds-support-caution-major', 3, 'Major caution. Same mitigation, same shortfall without it'],
+          ['--cds-support-caution-minor', 3, 'Minor caution. The warning yellow again'],
           ['--cds-focus', 3, 'The focus ring, on every control'],
           ['--cds-interactive', 3, 'Active control boundary'],
           ['--cds-button-primary', 3, 'Primary button fill'],

@@ -38,6 +38,10 @@ for (const theme of ['light', 'dark']) {
       space: [...document.querySelectorAll('.sp__r')].map((r) => r.children[0].textContent + '=' + r.children[1].textContent).join('  '),
       failRows: fails,
       hscroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      innerOverflow: [...document.querySelectorAll('.cds--data-table-content, .st, .chan')]
+        .map((n, i) => (n.scrollWidth > n.clientWidth + 1 ? `${n.className.split(' ')[0]}#${i}:+${n.scrollWidth - n.clientWidth}` : null))
+        .filter(Boolean),
+      geo: (document.querySelector('#geonote')?.textContent ?? '').slice(0, 120),
       pageH: document.documentElement.scrollHeight,
     };
   });

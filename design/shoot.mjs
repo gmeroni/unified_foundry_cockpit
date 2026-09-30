@@ -1,12 +1,21 @@
 /*
  * shoot.mjs — render every mockup at every target width, in both themes.
  *
- * Not a toy: this is the harness Phase 5 needs. The incumbent could not do it at
- * all, because scripts/css-parity.mjs records that headless screenshotting HANGS on
- * backdrop-filter glass panels. SHEET has no translucency anywhere, so this works —
- * which is the practical argument for the direction, not just the aesthetic one.
+ * Not a toy: this is the harness the redesign needs to be verifiable at all. The
+ * incumbent could not do it, because scripts/css-parity.mjs records that headless
+ * screenshotting HANGS on backdrop-filter glass panels. Nothing here is translucent,
+ * so this works — a practical argument for the direction, not just an aesthetic one.
  *
- *   node design/shoot.mjs [screen ...]
+ * VIEWPORT AND FULL PAGE, BOTH, BECAUSE THEY ANSWER DIFFERENT QUESTIONS. The
+ * viewport shot is what the user actually sees on open and is the one to judge
+ * hierarchy from. The full-page shot is the only way to review a long screen at all:
+ * 06-data is ~3090px tall and 07-states ~2570px, so a viewport capture verified
+ * roughly the first third of each and three separate agents had to hand-roll their
+ * own full-page script to see their own work. That is a harness defect, not their
+ * problem.
+ *
+ *   node design/shoot.mjs [screen ...]        both captures
+ *   node design/shoot.mjs --viewport [screen] viewport only, for a quick loop
  */
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -22,7 +31,9 @@ const WIDTHS = [
   { name: '1280', width: 1280, height: 900 },
 ];
 
-const screens = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const viewportOnly = argv.includes('--viewport');
+const screens = argv.filter((a) => !a.startsWith('--'));
 const ALL = [
   '01-overview',
   '02-capacity',
@@ -64,9 +75,23 @@ for (const screen of targets) {
       await page.waitForTimeout(300);
       const file = path.join(OUT, `${screen}-${vp.name}-${theme}.png`);
       await page.screenshot({ path: file, fullPage: false });
-      await page.close();
       shot++;
       console.log(file);
+
+      if (!viewportOnly) {
+        const full = path.join(OUT, `${screen}-${vp.name}-${theme}-full.png`);
+        await page.screenshot({ path: full, fullPage: true });
+        shot++;
+        const h = await page.evaluate(() => document.documentElement.scrollHeight);
+        // A page much taller than its viewport is not a bug, but it IS the thing a
+        // viewport capture silently hides, so say how much went unseen.
+        if (h > vp.height * 1.2) {
+          console.log(`${full}   (${h}px tall — ${Math.round((1 - vp.height / h) * 100)}% below the fold)`);
+        } else {
+          console.log(full);
+        }
+      }
+      await page.close();
     }
   }
 }
