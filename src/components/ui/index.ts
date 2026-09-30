@@ -19,6 +19,15 @@ export type { EmptyStateProps } from './EmptyState';
 export { ToastProvider, useToast } from './Toast';
 export type { ToastApi, ToastItem, ToastTone } from './Toast';
 
+export { Menu } from './Menu';
+export type {
+  MenuActionItem,
+  MenuItem,
+  MenuProps,
+  MenuSeparatorItem,
+  MenuToggleItem,
+} from './Menu';
+
 export {
   ArchiveIcon,
   ChevronIcon,
@@ -27,6 +36,7 @@ export {
   CalendarIcon,
   CopyIcon,
   DownloadIcon,
+  MoreIcon,
   NoteIcon,
   ShiftIcon,
   TrashIcon,

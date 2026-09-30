@@ -14,11 +14,17 @@
 //
 // THE PALETTE IS DELIBERATELY NOT HERE. Both exporters hardcode LIGHT-theme
 // literals, because an export is a deck slide and a deck slide is light whatever
-// theme its author happens to be using. `fundModColorLiteral` in
-// src/domain/funding.ts is the one exception and says why: it resolves
-// `--c-fund-*` from the live stylesheet, so a funding colour tracks a token edit.
-// Anything a canvas draws has to be a string, and `getComputedStyle` on the
-// SEMANTIC tokens would make a dark-theme user export a dark PNG.
+// theme its author happens to be using. Anything a canvas draws has to be a
+// string, and `getComputedStyle` on the tokens would make a dark-theme user
+// export a dark PNG.
+//
+// THERE USED TO BE AN EXCEPTION, AND IT WAS THE BUG THE RULE PREDICTS.
+// `fundModColorLiteral` in src/domain/funding.ts resolved `--c-fund-*` from the
+// live stylesheet, justified as tracking a token edit. It tracked the theme as
+// well, so a dark-theme export put the dark palette's pastel funding bars on a
+// hardcoded white card. It returns the light literals now, and
+// scripts/tokens.test.mjs keeps them honest — which is how a value stays in
+// step with a token without reading the document it is not part of.
 
 /** A rounded rectangle path. Radius is clamped so it cannot invert a small box. */
 export function roundRect(

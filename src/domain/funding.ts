@@ -22,26 +22,33 @@ export function fundingColorVar(source: FundingSource): string {
 }
 
 /**
- * A funding colour as a literal, for the canvas exporter — which cannot read CSS
- * custom properties. Resolved from the live stylesheet at call time so it tracks
- * the current THEME as well as any token edit; the fallbacks are the light-theme
- * values from tokens.css and are only reached outside a browser.
+ * A funding colour as a literal, for the canvas exporters — which cannot read
+ * CSS custom properties.
+ *
+ * THE LIGHT-THEME VALUES, ALWAYS, AND THIS USED TO READ THE LIVE STYLESHEET.
+ * `getComputedStyle(document.documentElement)` was sold as tracking a token
+ * edit, and src/lib/canvasImage.ts's header names it as "the one exception" on
+ * exactly that ground. It tracked the THEME too, which is the failure the very
+ * next sentence there forbids: an export is a deck slide and a deck slide is
+ * light whatever theme its author happens to be in. Measured — a dark-theme
+ * user exported a PNG whose card was #FDFDFE and whose canvas was #F3F4F8, with
+ * funding bars in the DARK palette's pastels (#7b8ae8, #2fbfa8, #e0a542,
+ * #b48aea) sitting on top of it. Lower contrast than intended, and inconsistent
+ * with every other literal in the same image.
+ *
+ * The "tracks a token edit" benefit is kept by a TEST rather than by reading the
+ * DOM: scripts/tokens.test.mjs asserts this map equals the `:root` block's
+ * `--c-fund-*` values, so editing one without the other fails the suite.
  */
-const FUND_HEX_FALLBACK: Record<FundMod, string> = {
-  core: '#3B5BDB',
-  growth: '#0D7D6F',
-  value: '#9A5B00',
-  da: '#7A4FB5',
+const FUND_HEX: Record<FundMod, string> = {
+  core: '#3b5bdb',
+  growth: '#0d7d6f',
+  value: '#9a5b00',
+  da: '#7a4fb5',
 };
 
 export function fundModColorLiteral(mod: FundMod): string {
-  if (typeof document !== 'undefined') {
-    const resolved = getComputedStyle(document.documentElement)
-      .getPropertyValue(`--c-fund-${mod}`)
-      .trim();
-    if (resolved) return resolved;
-  }
-  return FUND_HEX_FALLBACK[mod];
+  return FUND_HEX[mod];
 }
 
 export function fundingColorLiteral(source: FundingSource): string {

@@ -21,8 +21,17 @@ import { fundingColorVar } from '@/domain/funding';
 
 export interface ProjectAttributeBarProps {
   project: Project;
-  /** Right-aligned actions for the top row (created date, Duplicate, Remove). */
+  /** Right-aligned actions for the top row (Duplicate, and the kebab menu). */
   actions?: ReactNode;
+  /**
+   * Rendered immediately after the name input — the description control.
+   *
+   * A SECOND SLOT rather than more `actions`, because the description is about
+   * the project's identity and nothing else in that row is. Sitting beside the
+   * name is what makes "this project carries a note" readable at a glance;
+   * sitting in a row of verbs made it one more thing to aim at.
+   */
+  titleAdornment?: ReactNode;
 }
 
 /** Per-quarter WO select tone: contracted (has a WO) vs pipeline (none). */
@@ -145,7 +154,11 @@ function FundingControl({ project }: { project: Project }) {
   );
 }
 
-export function ProjectAttributeBar({ project, actions }: ProjectAttributeBarProps) {
+export function ProjectAttributeBar({
+  project,
+  actions,
+  titleAdornment,
+}: ProjectAttributeBarProps) {
   const data = useData();
   const updateProject = useStore((s) => s.updateProject);
   const setProjectQuarterWO = useStore((s) => s.setProjectQuarterWO);
@@ -193,7 +206,13 @@ export function ProjectAttributeBar({ project, actions }: ProjectAttributeBarPro
 
   return (
     <div className="attr-bar">
-      <input className="attr-bar__name" aria-label="Project name" {...nameField.inputProps} />
+      {/* `.attr-bar__name` KEEPS ITS CLASS wherever this markup goes: Demand's
+          index.tsx queries it directly to focus-and-select a freshly added
+          project's name, and recipes.css and demand.css both name it. */}
+      <div className="attr-bar__title">
+        <input className="attr-bar__name" aria-label="Project name" {...nameField.inputProps} />
+        {titleAdornment}
+      </div>
 
       <FundingControl project={project} />
 

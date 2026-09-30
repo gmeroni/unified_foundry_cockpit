@@ -35,13 +35,35 @@ import {
   lastContractedQuarter,
   todayMarker,
   uncontractedTail,
+  type RoadmapMode,
 } from './roadmapModel';
+
+/** The two ways a row can mean something. See RoadmapOptions.mode. */
+const MODES: { value: RoadmapMode; label: string; title: string }[] = [
+  {
+    value: 'initiative',
+    label: 'By initiative',
+    title:
+      'Projects whose names share a stem draw as one bar — Upload HUB’s three parts, not three rows',
+  },
+  {
+    value: 'project',
+    label: 'Per project',
+    title: 'One bar per project, with a dotted run joining the parts of one initiative',
+  },
+];
 
 export function Roadmap() {
   const data = useData();
   const { setSelectedQuarter } = useSelectedQuarter();
   const [showArchived, setShowArchived] = useState(false);
-  const [grouped, setGrouped] = useState(true);
+  // BY INITIATIVE BY DEFAULT. On the live dataset "Upload Hub", "Upload HUB -
+  // Aug + Sept Ops" and "Upload HUB - Q4.26" are one thing, and the first two
+  // declare the same Jul-Sep horizon — so they overlap, cannot share a lane,
+  // and stacked one above the other they read as a single wrapped label. Per
+  // project is the escape hatch for a wrong stem, which is a heuristic on names
+  // and therefore will sometimes be wrong. See roadmapModel.nameStem.
+  const [mode, setMode] = useState<RoadmapMode>('initiative');
 
   // `new Date()` once per mount, not per render. AppTree is dynamic({ ssr:
   // false }) so this view never server-renders and there is no hydration seam.
@@ -54,11 +76,8 @@ export function Roadmap() {
 
   const model = useMemo(
     () =>
-      buildRoadmap(data.projects, estimatedQuarters, data.period.months, {
-        showArchived,
-        groupContinuations: grouped,
-      }),
-    [data.projects, estimatedQuarters, data.period.months, showArchived, grouped],
+      buildRoadmap(data.projects, estimatedQuarters, data.period.months, { showArchived, mode }),
+    [data.projects, estimatedQuarters, data.period.months, showArchived, mode],
   );
 
   const labelWo = useMemo(() => woLabeller(data.sows), [data.sows]);
@@ -96,6 +115,9 @@ export function Roadmap() {
 
   const archivedCount = data.projects.filter((p) => p.archived).length;
   const empty = model.rows.length === 0;
+  const hasDottedRun =
+    model.continuations.length > 0 ||
+    model.rows.some((row) => row.segments.some((s) => s.kind === 'gap'));
 
   // `1 / -1` would collapse to one row: the grid sets no `grid-template-rows`,
   // so `-1` resolves to line 1. Spell the span out. See roadmap.css.
@@ -114,7 +136,26 @@ export function Roadmap() {
 
       <div className="roadmap__bar">
         <div className="roadmap__controls">
-          <Toggle checked={grouped} onChange={setGrouped} label="Group continuations" />
+          {/* FIRST in the row, because it is the strongest statement about what
+              the chart is showing — a row is not always a project.
+              `role="tablist"` and not a Toggle: "Merge initiatives" reads as a
+              feature flag, whereas naming both states says what the choice is.
+              Same object the Cockpit's heatmap switch uses; see .seg-switch. */}
+          <div className="seg-switch" role="tablist" aria-label="Row grouping">
+            {MODES.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                role="tab"
+                aria-selected={mode === m.value}
+                className={`seg-switch__opt${mode === m.value ? ' is-active' : ''}`}
+                title={m.title}
+                onClick={() => setMode(m.value)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
           <Toggle
             checked={showArchived}
             onChange={setShowArchived}
@@ -149,7 +190,11 @@ export function Roadmap() {
             <span className="rm-legend__swatch rm-legend__swatch--descoped" aria-hidden="true" />
             Descoped
           </span>
-          {model.continuations.length > 0 && (
+          {/* The dotted vocabulary now appears in two places — between two bars
+              on a lane (per project) and inside one merged bar where no member
+              covers those months (by initiative) — so the key has to cover
+              both, or it goes missing in the mode that is on by default. */}
+          {hasDottedRun && (
             <span className="rm-legend__item">
               <span className="rm-legend__swatch rm-legend__swatch--link" aria-hidden="true" />
               Same initiative

@@ -63,15 +63,27 @@ export interface ProjectsSummaryParams {
   selectedQuarter: string;
 }
 
-// Light-theme funding palette (mirrors --c-fund-* in styles/tokens.css).
-const INK = '#161629';
-const MUTED = '#6B7280';
-const FAINT = '#9CA3AF';
-const CARD = '#FFFFFF';
-const CANVAS_BG = '#F4F5F8';
-const BORDER = '#E4E6EC';
-const ROW_LINE = '#EEF0F4';
-const CREDIT = '#C0392B';
+// The LIGHT-theme palette, and these are now the actual token values.
+//
+// Seven of them were near-misses of the real thing — #161629 for --c-text
+// (#1b1c28), #6B7280 for --c-text-muted (#55586b), #9CA3AF for --c-text-faint
+// (#8a8da0), #F4F5F8 for --c-bg (#f3f4f8), #E4E6EC for --c-border (#e1e2ea).
+// Tailwind greys, left over from before this project had tokens, close enough
+// that nobody spotted them and far enough that an exported slide did not match
+// the app it came from. src/views/Roadmap/roadmapImage.ts already used the
+// correct values; this file now agrees with it.
+//
+// Hardcoded on purpose — see src/lib/canvasImage.ts for why an exporter must
+// not read the live stylesheet. Held in step with tokens.css by
+// scripts/tokens.test.mjs.
+const INK = '#1b1c28'; // --c-text
+const MUTED = '#55586b'; // --c-text-muted
+const FAINT = '#8a8da0'; // --c-text-faint
+const CARD = '#fdfdfe'; // --c-surface
+const CANVAS_BG = '#f3f4f8'; // --c-bg
+const BORDER = '#e1e2ea'; // --c-border
+const ROW_LINE = '#f7f7fb'; // --c-surface-2, the zebra/rule tone
+const CREDIT = '#c6262c'; // --c-deficit
 
 const FONT = CANVAS_FONT;
 const MONO = CANVAS_MONO;

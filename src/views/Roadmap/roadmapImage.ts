@@ -57,18 +57,36 @@ const W = 1104;
 const PAD = 24;
 const ROW_H = 26;
 const BAR_H = 20;
-/** Below this many months a bar carries colour only — see RoadmapRow.tsx. */
-const MIN_LABEL_SPAN = 3;
+/**
+ * Below this many PIXELS a bar carries colour only.
+ *
+ * It used to be a column count mirroring a constant in RoadmapRow.tsx, which
+ * measured the wrong thing: three columns is ~168px on a twenty-month axis and
+ * ~900px on a three-month one. Here the column width is already known, so the
+ * question can be asked in the units it is actually about. The screen asks it
+ * with a container query; there is nothing left to keep in sync.
+ */
+const MIN_LABEL_PX = 64;
 const HEAD_FY = 20;
 const HEAD_Q = 22;
 const HEAD_M = 24;
 const TITLE_BLOCK = 58;
 const LEGEND_H = 26;
 
+/**
+ * `gap` HAS NO FILL, and the type is what forced this file to say so.
+ *
+ * `Record<SegmentKind, string>` stopped compiling the moment `gap` joined
+ * SegmentKind, which is the arrangement that keeps this canvas from drifting
+ * away from the DOM in silence. A pause inside a merged bar is drawn as a dashed
+ * run instead — see `dashedRun` — so the value here is only ever painted as the
+ * background a dash sits on.
+ */
 const SEGMENT_FILL: Record<SegmentKind, string> = {
   contracted: ACCENT,
   pipeline: PIPELINE,
   unpriced: CARD,
+  gap: CARD,
 };
 
 export interface RoadmapImageParams {
@@ -189,13 +207,10 @@ export async function exportRoadmapImage(params: RoadmapImageParams): Promise<vo
   });
 
   // ---- Continuation runs, under the bars ----------------------------------
-  ctx.strokeStyle = BORDER_STRONG;
-  ctx.setLineDash([2, 3]);
   for (const run of continuations) {
     const y = Math.round(bodyTop + run.lane * ROW_H + ROW_H / 2) + 0.5;
-    line(ctx, column(run.startIndex) + 3, y, column(run.startIndex + run.span) - 3, y);
+    dashedRun(ctx, column(run.startIndex) + 3, column(run.startIndex + run.span) - 3, y);
   }
-  ctx.setLineDash([]);
 
   // ---- Bars ---------------------------------------------------------------
   for (const row of rows) {
@@ -210,30 +225,48 @@ export async function exportRoadmapImage(params: RoadmapImageParams): Promise<vo
     ctx.save();
     roundRect(ctx, barX, barY, barW, BAR_H, 3);
     ctx.clip();
-    let sx = barX;
     for (const segment of row.segments) {
+      // From the segment's own column rather than an accumulated float, now
+      // that it carries one. Same arithmetic, no drift down a long bar.
+      const sx = column(segment.startIndex);
       const sw = (segment.span / row.span) * barW;
+      if (segment.kind === 'gap') {
+        // Nothing of this initiative exists here. The page draws the same dotted
+        // rule; drawing a fill would claim a project that is not there.
+        dashedRun(ctx, sx + 2, sx + sw - 2, Math.round(mid) + 0.5);
+        continue;
+      }
       ctx.fillStyle = muted ? NEUTRAL_WEAK : SEGMENT_FILL[segment.kind];
       ctx.fillRect(sx, barY, sw, BAR_H);
       if (!muted && segment.kind === 'unpriced') hatch(ctx, sx, barY, sw, BAR_H);
-      if (sx > barX) {
+      // No divider at the mouth of a pause: the pause already separates them.
+      const previous = row.segments[row.segments.indexOf(segment) - 1];
+      if (sx > barX && previous && previous.kind !== 'gap') {
         ctx.strokeStyle = CARD;
         line(ctx, Math.round(sx) + 0.5, barY, Math.round(sx) + 0.5, barY + BAR_H);
       }
-      sx += sw;
     }
     // The funding cap on the leading edge, where the gutter's rail used to be.
-    ctx.fillStyle = fundingColorLiteral(row.fundingSource);
-    ctx.fillRect(barX, barY, 3, BAR_H);
+    // Skipped on a mixed initiative: a funding colour is a commercial claim, and
+    // the anchor's would be asserted of members funded elsewhere.
+    if (!row.mixedFunding) {
+      ctx.fillStyle = fundingColorLiteral(row.fundingSource);
+      ctx.fillRect(barX, barY, 3, BAR_H);
+    }
     ctx.restore();
 
+    // THE OUTLINE IS STROKED PER RUN, not once around the whole bar. A single
+    // rounded rect would draw a continuous border straight through a pause and
+    // undo the gap entirely — the one thing the merged bar has to show.
     if (muted || row.segments.some((seg) => seg.kind === 'unpriced')) {
       ctx.strokeStyle = muted ? NEUTRAL : BORDER_STRONG;
-      roundRect(ctx, barX + 0.5, barY + 0.5, barW - 1, BAR_H - 1, 3);
-      ctx.stroke();
+      for (const [from, to] of solidRuns(row, column, barX, barW)) {
+        roundRect(ctx, from + 0.5, barY + 0.5, to - from - 1, BAR_H - 1, 3);
+        ctx.stroke();
+      }
     }
 
-    if (row.span >= MIN_LABEL_SPAN) {
+    if (barW >= MIN_LABEL_PX) {
       ctx.font = `600 10px ${CANVAS_FONT}`;
       const label = clipText(ctx, row.name, barW - 14);
       // A halo in the OPPOSITE tone, because the label starts on the first
@@ -248,6 +281,11 @@ export async function exportRoadmapImage(params: RoadmapImageParams): Promise<vo
       ctx.fillStyle = light ? INK : '#FFFFFF';
       ctx.fillText(label, barX + 9, mid + 3.5);
     }
+
+    // DELIBERATELY NO "3 projects" COUNT. The screen carries one; a slide is a
+    // deck artefact rather than a pixel twin of the page (see this file's
+    // header), and 10px of secondary text on a 20px bar is noise at projector
+    // distance. The bar's name is the claim; the count is a UI affordance.
   }
 
   // ---- Today --------------------------------------------------------------
@@ -270,6 +308,51 @@ function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number,
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
+}
+
+/**
+ * The dotted rule that means "same initiative, nothing here".
+ *
+ * ONE IMPLEMENTATION FOR TWO PLACES — between two bars on a lane, and inside a
+ * merged bar where no member covers those months. Spelled twice, the two dotted
+ * runs would drift apart, and they are supposed to read as the same statement.
+ * Saves and restores the dash pattern rather than leaving it set, which is how
+ * the continuation loop used to leak `[2, 3]` into whatever drew next.
+ */
+function dashedRun(ctx: CanvasRenderingContext2D, x1: number, x2: number, y: number): void {
+  if (x2 <= x1) return;
+  ctx.save();
+  ctx.strokeStyle = BORDER_STRONG;
+  ctx.setLineDash([2, 3]);
+  line(ctx, x1, y, x2, y);
+  ctx.restore();
+}
+
+/**
+ * The contiguous non-gap stretches of a bar, in pixels: `[from, to]` pairs.
+ *
+ * So the outline can be stroked around each part of a merged bar instead of
+ * once around the union, which would run a border through the pause.
+ */
+function solidRuns(
+  row: RoadmapRow,
+  column: (i: number) => number,
+  barX: number,
+  barW: number,
+): [number, number][] {
+  const runs: [number, number][] = [];
+  let start: number | null = null;
+  for (const segment of row.segments) {
+    const sx = column(segment.startIndex);
+    if (segment.kind === 'gap') {
+      if (start !== null) runs.push([start, sx]);
+      start = null;
+      continue;
+    }
+    if (start === null) start = sx;
+  }
+  if (start !== null) runs.push([start, barX + barW]);
+  return runs;
 }
 
 /** The 45-degree fill that means "in the horizon, carrying no effort". */

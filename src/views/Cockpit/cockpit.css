@@ -60,18 +60,6 @@
   color: var(--c-text-muted);
 }
 
-.heat-switch__opt.is-active {
-  background: var(--c-surface);
-  color: var(--c-accent);
-  box-shadow: var(--sh-1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .heat-switch__opt {
-    transition: none;
-  }
-}
-
 @media (max-width: 900px) {
   .kpi-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));

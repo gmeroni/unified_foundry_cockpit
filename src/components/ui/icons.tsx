@@ -188,3 +188,25 @@ export function ShiftIcon({ size = 15 }: { size?: number }) {
     </svg>
   );
 }
+
+/**
+ * More actions — a vertical kebab, for the button that opens a menu.
+ *
+ * THE ONLY FILLED MARK IN THIS SET, which the header's "stroked" claim does not
+ * cover, so: at 15px a 1.4-width stroked ring of radius 1.35 renders as three
+ * grey smudges rather than three dots. Solid discs are the only way this reads.
+ *
+ * VERTICAL AND NOT HORIZONTAL. A horizontal ellipsis reads as truncated text,
+ * and this one sits at the end of a header row that is full of text.
+ */
+export function MoreIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g fill="currentColor">
+        <circle cx="8" cy="3.4" r="1.35" />
+        <circle cx="8" cy="8" r="1.35" />
+        <circle cx="8" cy="12.6" r="1.35" />
+      </g>
+    </svg>
+  );
+}
