@@ -79,6 +79,33 @@ for (const screen of targets) {
       console.log(file);
 
       if (!viewportOnly) {
+        // Chromium's full-page capture RESIZES the viewport rather than scrolling,
+        // so every position:fixed element paints once, at its viewport position —
+        // the side nav stops a third of the way down a tall page and the theme
+        // toggle floats in the middle of the content. That reads as a layout bug
+        // in the PNG and is not one. Pinning them to the document photographs the
+        // page instead of the artifact. The harness toggle is not product, so it
+        // just goes.
+        await page.evaluate(() => {
+          document.querySelectorAll('.mockbar').forEach((el) => (el.style.display = 'none'));
+          const docH = document.documentElement.scrollHeight;
+          document.querySelectorAll('*').forEach((el) => {
+            const cs = getComputedStyle(el);
+            if (cs.position !== 'fixed') return;
+            const wasFullHeight = el.getBoundingClientRect().height >= window.innerHeight - 1;
+            el.style.position = 'absolute';
+            // A fixed full-height rail measured 100% of the VIEWPORT. Absolute, that
+            // same 100% is now a fraction of a tall page, so it paints short and
+            // reads as a half-drawn sidebar. Give it the document instead.
+            if (wasFullHeight) el.style.height = `${docH}px`;
+          });
+          // The side nav is content-height, not viewport-height, so the rule above
+          // does not catch it — un-fixed it paints as a short grey stub beside a
+          // 5000px page and reads as broken. It is a rail; give it the page.
+          document.querySelectorAll('.cds--side-nav').forEach((el) => {
+            el.style.height = `${docH}px`;
+          });
+        });
         const full = path.join(OUT, `${screen}-${vp.name}-${theme}-full.png`);
         await page.screenshot({ path: full, fullPage: true });
         shot++;

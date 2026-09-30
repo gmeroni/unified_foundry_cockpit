@@ -796,7 +796,7 @@
       <div
         class="cds--inline-notification cds--inline-notification--info"
         role="status"
-        style="max-width: none; margin-bottom: 2.5rem"
+        style="max-inline-size: 110rem; margin-bottom: 2.5rem"
         id="topnote"
       >
         <div class="cds--inline-notification__details">
@@ -956,7 +956,7 @@
           <div
             class="cds--inline-notification cds--inline-notification--warning"
             role="status"
-            style="max-width: none; margin-top: 1.5rem"
+            style="max-inline-size: 110rem; margin-top: 1.5rem"
           >
             <div class="cds--inline-notification__details">
               <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -1424,7 +1424,7 @@
           <div class="st st--wide" style="grid-template-columns: minmax(0,1fr)">
             <div>
               <span class="st__l">Error</span>
-              <div class="cds--inline-notification cds--inline-notification--error" role="alert" style="max-width:none">
+              <div class="cds--inline-notification cds--inline-notification--error" role="alert" style="max-inline-size:110rem">
                 <div class="cds--inline-notification__details">
                   <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1a9 9 0 109 9 9 9 0 00-9-9zm3.5 11.1l-1.4 1.4L10 11.4l-2.1 2.1-1.4-1.4L8.6 10 6.5 7.9l1.4-1.4L10 8.6l2.1-2.1 1.4 1.4L11.4 10z"/></svg>
                   <div class="cds--inline-notification__text-wrapper">
@@ -1439,7 +1439,7 @@
             </div>
             <div>
               <span class="st__l">Warning</span>
-              <div class="cds--inline-notification cds--inline-notification--warning" role="status" style="max-width:none">
+              <div class="cds--inline-notification cds--inline-notification--warning" role="status" style="max-inline-size:110rem">
                 <div class="cds--inline-notification__details">
                   <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10,1c-5,0-9,4-9,9s4,9,9,9s9-4,9-9S15,1,10,1z M9.2,5h1.5v7H9.2V5z M10,16c-0.6,0-1-0.4-1-1s0.4-1,1-1 s1,0.4,1,1S10.6,16,10,16z"/></svg>
                   <div class="cds--inline-notification__text-wrapper">
@@ -1452,7 +1452,7 @@
             </div>
             <div>
               <span class="st__l">Success</span>
-              <div class="cds--inline-notification cds--inline-notification--success" role="status" style="max-width:none">
+              <div class="cds--inline-notification cds--inline-notification--success" role="status" style="max-inline-size:110rem">
                 <div class="cds--inline-notification__details">
                   <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1a9 9 0 109 9 9 9 0 00-9-9zM8.7 13.5L5.5 10.3l1-1 2.2 2.2 4.8-4.8 1 1z"/></svg>
                   <div class="cds--inline-notification__text-wrapper">
@@ -1464,7 +1464,7 @@
             </div>
             <div>
               <span class="st__l">Info</span>
-              <div class="cds--inline-notification cds--inline-notification--info" role="status" style="max-width:none">
+              <div class="cds--inline-notification cds--inline-notification--info" role="status" style="max-inline-size:110rem">
                 <div class="cds--inline-notification__details">
                   <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1a9 9 0 109 9 9 9 0 00-9-9zm1 14H9V8h2zm-1-9.2a1.1 1.1 0 111.1-1.1A1.1 1.1 0 0110 5.8z"/></svg>
                   <div class="cds--inline-notification__text-wrapper">
@@ -1527,8 +1527,9 @@
                 </div>
                 <div class="cds--modal-content">
                   <p class="cds--type-body-01">
-                    40 MD across two skills, none of it contracted. Deleting it moves the
-                    portfolio total to €341,700 and leaves SOW-B2 over-contracted by €40,000.
+                    40 MD across two skills, all of it already on SOW-B2. Deleting the
+                    estimate moves the portfolio total to €341,700 and leaves that Work
+                    Order holding €40,000 with nothing behind it.
                   </p>
                 </div>
                 <div class="cds--modal-footer">
@@ -2018,12 +2019,14 @@
         const gTagRed = grey(over(rgba('--cds-tag-background-red'), bg));
         const gTagGray = grey(over(rgba('--cds-tag-background-gray'), bg));
         document.getElementById('greynote').textContent =
-          `Desaturated, the deficit and surplus tints differ by ${fmt(ratio(gd1, gs1))}:1 and the warn tint sits ` +
-          `${fmt(ratio(gd1, gw1))}:1 from deficit — all three are the same pale grey, so the FILL carries nothing ` +
-          `on its own. What survives intact: the minus sign, the bold weight, the 45° hatch, the single versus ` +
-          `double rule under a rate, and the two-letter funding code. The red tag against the grey tag differs by ` +
-          `only ${fmt(ratio(gTagRed, gTagGray))}:1, which is why a failure is also spelled "Fail" in bold rather ` +
-          `than left to the pill colour. The link loses IBM Blue and keeps its underline and its verb.`;
+          `Survives: the minus sign, the bold weight, the 45° hatch, the single versus double rule under a rate, ` +
+          `and the two-letter funding code. Does not survive: the fills. Desaturated, the deficit and surplus ` +
+          `tints differ by ${fmt(ratio(gd1, gs1))}:1 and the warn tint sits ${fmt(ratio(gd1, gw1))}:1 from ` +
+          `deficit, so a cell's colour tells a reader nothing and the sign and the weight are doing all the work. ` +
+          `The red tag against the grey tag differs by ${fmt(ratio(gTagRed, gTagGray))}:1, which is why a failure ` +
+          `is also spelled "Fail" in bold rather than left to the pill. And one thing genuinely fails here: ` +
+          `Carbon's link carries no underline at rest, so desaturated it is ordinary text. Position and an ` +
+          `imperative verb are the only channels left, and that is thinner than this page would like.`;
 
         /* ── spacing bars, at their live computed width ── */
         const sp = document.getElementById('sp');

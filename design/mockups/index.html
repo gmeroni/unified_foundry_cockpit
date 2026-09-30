@@ -46,9 +46,11 @@
       .screens {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+        /* The 1px gap is the divider and the page shows through it, so a row
+           that does not fill leaves page rather than a phantom ninth tile. */
         gap: 1px;
-        background: var(--cds-border-subtle);
-        border: 1px solid var(--cds-border-subtle);
+        background: var(--cds-background);
+        max-width: 110rem;
       }
       a.screen {
         display: grid;
@@ -124,10 +126,10 @@
 
     <main class="cds--content app-content" style="margin-left: 0">
       <div class="app-pagehead">
-        <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
-          <div class="cds--breadcrumb-item cds--breadcrumb-item--current"><span class="cds--link">Unified Foundry</span></div>
-        </nav>
-        <div class="index-wrap" style="margin-top: 1rem">
+        <p class="cds--type-label-01" style="color: var(--cds-text-helper); margin: 0">
+          Unified Foundry · resource &amp; contract cockpit
+        </p>
+        <div class="index-wrap" style="margin-top: 0.75rem">
           <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
             Eight screens, one design language, every colour measured
           </h1>
