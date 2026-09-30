@@ -38,6 +38,10 @@ for (const screen of screens) {
     // as a theme flip returns interpolated mid-transition colours.
     await page.waitForTimeout(300);
   }
+  // The toggle is a mockup affordance, not part of the design. shoot.mjs hides
+  // it for the other deck and this one has to as well, or every screenshot
+  // ships with a control that will not exist in the app.
+  await page.addStyleTag({ content: '.mockbar { display: none !important; }' });
   const suffix = THEME === 'light' ? '' : `-${THEME}`;
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.screenshot({ path: path.join(OUT, `${screen}-${WIDTH}${suffix}-full.png`), fullPage: true });
