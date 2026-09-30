@@ -19,6 +19,41 @@
  * of pair an earlier audit missed while reporting zero failures.
  */
 
+/* ══════════ THE PALETTE, AND THE ONE RULE THAT SHAPES IT ══════════
+ *
+ * RED IS A SEMANTIC. It means "short", and nothing else may borrow it. The first
+ * pass put Carbon red-60 in the navigation rule because the Plex site's bar is
+ * coral — which set a full-saturation red against a full-saturation blue (they
+ * are near-complementary, so they vibrate) AND spent the one hue the data needs
+ * on decoration. Both problems have the same fix: the chrome gets no hue the data
+ * is using.
+ *
+ * So the chrome is ONE family — IBM Blue over Carbon's shell black. That is IBM's
+ * own product chrome plus the Plex site's field, and it leaves red and green free
+ * to mean only what they mean.
+ *
+ * TEXT AND FILL ARE DIFFERENT THRESHOLDS, and conflating them is what made the
+ * charts muddy. A label is text and owes 4.5:1, so it takes the 70-step ink. A bar
+ * is a non-text graphic and owes 3:1, so it can take the brighter 50/60 step and
+ * look like a colour rather than a stain.
+ */
+:root {
+  --chrome-rule: #161616; /* Carbon shell black */
+  --chrome-field: #0f62fe; /* IBM Blue 60 */
+
+  /* fills — non-text, 3:1 */
+  --fill-deficit: #da1e28;
+  --fill-surplus: #24a148;
+  --fill-warn: #f1c21b;
+}
+[data-theme='dark'] {
+  --chrome-rule: #000000;
+  --chrome-field: #0043ce;
+  --fill-deficit: #fa4d56;
+  --fill-surplus: #42be65;
+  --fill-warn: #f1c21b;
+}
+
 /* ---- product semantics, derived from Carbon's own tokens where they exist ---- */
 :root {
   /* 70-step inks, NOT Carbon's support-* tokens. support-error #da1e28 is tuned
@@ -317,7 +352,7 @@
 .railbar {
   display: flex;
   align-items: stretch;
-  background: #da1e28;
+  background: var(--chrome-rule);
   color: #fff;
   position: sticky;
   top: 0;
@@ -342,7 +377,7 @@
 .railbar__sp { flex: 1; }
 
 .drench {
-  background: #0f62fe;
+  background: var(--chrome-field);
   color: #fff;
   margin: 0 -2rem 2rem;
   padding: 3rem 2rem 2.5rem;
@@ -401,7 +436,7 @@
   height: 9.5rem;
   border-radius: 50%;
   background: #fff;
-  color: #0f62fe;
+  color: var(--chrome-field);
   display: grid;
   place-content: center;
   text-align: center;

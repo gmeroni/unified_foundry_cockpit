@@ -205,7 +205,7 @@
               left: { mapsTo: 'value', title: 'FTE per month' },
               bottom: { mapsTo: 'key', scaleType: 'labels' },
             },
-            color: { scale: { Supply: ink('--cds-text-secondary'), Demand: ink('--deficit') } },
+            color: { scale: { Supply: ink('--cds-text-helper'), Demand: ink('--fill-deficit') } },
             toolbar: { enabled: false },
           },
         });
@@ -224,9 +224,9 @@
             bars: { maxWidth: 18 },
             color: {
               scale: {
-                Short: ink('--deficit'),
-                Within: ink('--cds-text-helper'),
-                Over: ink('--surplus'),
+                Short: ink('--fill-deficit'),
+                Within: ink('--cds-border-strong'),
+                Over: ink('--fill-surplus'),
               },
             },
             toolbar: { enabled: false },
