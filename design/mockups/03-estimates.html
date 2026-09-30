@@ -1,0 +1,1222 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Q3.26 project estimates — Unified Foundry</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <style>
+      /* Screen-specific. Anything that proves general moves to sheet.css. */
+      .est {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--sp-5);
+        padding: var(--sp-5);
+        min-width: 0;
+        align-content: start;
+      }
+      /* At 2560+ the freed width becomes a PERSISTENT demand rail, never a
+         second column of cards. A project card is a form; two forms abreast is
+         two reading orders. DESIGN.md's layout table, Estimates row. */
+      @media (min-width: 2560px) {
+        /* A card is a FORM, and a form has a measure. Letting it run to the
+           1800px grid maximum gives a five-role grid 270px month columns to
+           hold "0.5" in. What is left over is sheet margin, which a drawing
+           is allowed to have. */
+        .est {
+          grid-template-columns: minmax(0, 1500px) minmax(380px, 1fr);
+          align-items: start;
+        }
+        .est__main {
+          grid-column: 1;
+        }
+        .est__rail {
+          grid-column: 2;
+          position: sticky;
+          top: var(--sp-5);
+        }
+      }
+      .est__main {
+        display: grid;
+        gap: var(--sp-5);
+        min-width: 0;
+      }
+
+      /* ---------------------------------------------------------- toolbar */
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--sp-3);
+        padding-bottom: var(--sp-4);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .bar__grp {
+        display: flex;
+        align-items: flex-end;
+        gap: var(--sp-2);
+      }
+      .bar__sp {
+        margin-left: auto;
+      }
+      .fieldset {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .inp,
+      .sel {
+        padding: 5px var(--sp-2);
+        background: var(--c-sheet);
+        color: var(--c-ink);
+        border: var(--w-line-thin) solid var(--c-line-thick);
+        border-radius: var(--r-none);
+        font-family: var(--font-sans);
+        font-size: var(--fs-xs);
+        min-height: 28px;
+      }
+      .inp::placeholder {
+        color: var(--c-ink-faint);
+      }
+      .inp:focus-visible,
+      .sel:focus-visible {
+        outline: var(--w-line-thick) solid var(--c-ink);
+        outline-offset: 2px;
+      }
+      .sel {
+        font-family: var(--font-condensed);
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        font-weight: 600;
+        font-size: var(--annot-size);
+      }
+      .sel--mini {
+        min-height: 24px;
+        padding: 2px var(--sp-1);
+        font-size: 10px;
+      }
+      .count {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+        padding-bottom: 6px;
+      }
+
+      /* -------------------------------------------- the quarter money band */
+      /* Three rows against four columns. The thick rule under Actual is the
+         boundary: everything above it is signed. */
+      .band {
+        display: grid;
+        grid-template-columns: minmax(140px, 1fr) repeat(3, minmax(110px, 1fr)) minmax(
+            130px,
+            1.1fr
+          );
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        border-right: 0;
+        border-bottom: 0;
+        max-width: var(--grid-max);
+      }
+      .band__c {
+        border-right: var(--w-line-thin) solid var(--c-line-thin);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+        padding: var(--sp-2) var(--sp-3);
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+      .band__h {
+        background: var(--c-sheet-2);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        font-family: var(--font-condensed);
+        font-size: var(--annot-size);
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-muted);
+        align-items: flex-end;
+        justify-content: center;
+      }
+      .band__h:first-child {
+        align-items: flex-start;
+      }
+      .band__k {
+        font-family: var(--font-condensed);
+        font-size: var(--annot-size);
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-muted);
+        justify-content: center;
+      }
+      .band__v {
+        font-family: var(--font-mono);
+        font-size: var(--fs-md);
+        text-align: right;
+      }
+      .band__sub {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--c-ink-faint);
+        text-align: right;
+      }
+      .band__c--q {
+        border-left: var(--w-line-thick) solid var(--c-line-thick);
+        background: var(--c-sheet-2);
+      }
+      .band__c--q .band__v {
+        font-weight: 600;
+      }
+      .band__r--var .band__c {
+        border-top: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .band__r--var .band__v {
+        color: var(--c-deficit);
+        font-weight: 600;
+      }
+      .band__r--var .band__sub {
+        color: var(--c-deficit);
+      }
+
+      /* ------------------------------------------------------ the sections */
+      .sec {
+        min-width: 0;
+      }
+      .sec__h {
+        display: flex;
+        align-items: baseline;
+        gap: var(--sp-3);
+        padding-bottom: var(--sp-2);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        margin-bottom: var(--sp-3);
+      }
+      .sec__t {
+        font-size: var(--fs-md);
+        font-weight: 600;
+      }
+      /* A count is a figure in a box, not a coloured pill. */
+      .badge {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        padding: 0 6px;
+        border: var(--w-line-thin) solid var(--c-line-thick);
+        line-height: 1.5;
+      }
+      .sec__d {
+        color: var(--c-ink-muted);
+        font-size: var(--fs-xs);
+      }
+      .sec__list {
+        display: grid;
+        gap: var(--sp-3);
+        min-width: 0;
+      }
+
+      /* ---------------------------------------------------------- the card */
+      .card {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        background: var(--c-sheet);
+        min-width: 0;
+      }
+      .card--open {
+        border: var(--w-line-thick) solid var(--c-line-thick);
+      }
+
+      /* Collapsed: one line, and it still carries every channel. */
+      .row {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr) auto auto auto;
+        align-items: center;
+        gap: var(--sp-3);
+        width: 100%;
+        padding: 0 var(--sp-3);
+        min-height: var(--row-standard);
+        background: transparent;
+        border: 0;
+        text-align: left;
+        cursor: pointer;
+        color: inherit;
+        font: inherit;
+      }
+      .row:hover {
+        background: var(--c-sheet-2);
+      }
+      .row:focus-visible {
+        outline: var(--w-line-thick) solid var(--c-ink);
+        outline-offset: -2px;
+      }
+      /* sheet.css's button reset sets font and color but NOT background, so a
+         bare <button> keeps the UA ButtonFace fill — a grey slab in light and a
+         mid-grey one in cyanotype. Every new button has to remember this. */
+      .tw {
+        background: transparent;
+        font-family: var(--font-mono);
+        font-size: var(--fs-md);
+        color: var(--c-ink-muted);
+        width: 18px;
+        height: 18px;
+        border: var(--w-line-thin) solid var(--c-line-thick);
+        display: grid;
+        place-items: center;
+        line-height: 1;
+      }
+      .row__n {
+        font-size: var(--fs-sm);
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .row__v {
+        font-family: var(--font-mono);
+        font-size: var(--fs-sm);
+        text-align: right;
+        min-width: 100px;
+      }
+      .row__v--none {
+        color: var(--c-ink-faint);
+      }
+      .codes {
+        display: flex;
+        gap: var(--sp-1);
+      }
+
+      /* Per-quarter state. Pipeline is the HATCH first, the hue second. */
+      .qs {
+        display: flex;
+        gap: 2px;
+      }
+      .qchip {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        letter-spacing: 0.02em;
+        padding: 2px 5px;
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        color: var(--c-ink-faint);
+        white-space: nowrap;
+        min-width: 48px;
+        text-align: center;
+      }
+      .qchip--on {
+        border: var(--w-line-thin) solid var(--c-line-thick);
+        background: var(--c-sheet-2);
+        color: var(--c-ink);
+        font-weight: 600;
+      }
+      .qchip--pipe {
+        border: var(--w-line-thin) dashed var(--c-pipeline);
+        color: var(--c-pipeline);
+        font-weight: 600;
+      }
+      .qchip--off {
+        border-style: dashed;
+      }
+      .qchip--out {
+        border-style: dashed;
+        text-decoration: line-through;
+      }
+
+      /* Expanded: the attribute bar, then the grid. */
+      .card__bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--sp-4);
+        padding: var(--sp-3);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .card__title {
+        display: flex;
+        align-items: center;
+        gap: var(--sp-3);
+      }
+      .inp--name {
+        font-size: var(--fs-md);
+        font-weight: 600;
+        min-width: 260px;
+        border-width: var(--w-line-thin);
+      }
+      .wos {
+        display: flex;
+        gap: var(--sp-2);
+      }
+      .wo {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .card__body {
+        padding: var(--sp-3);
+        min-width: 0;
+      }
+      .scroller {
+        overflow-x: auto;
+        min-width: 0;
+        /* room for the focus ticks, which sit 5px outside their cell */
+        padding: 6px;
+        margin: -6px;
+      }
+
+      /* ------------------------------------------------- the estimate grid */
+      table.estgrid {
+        display: grid;
+        border-spacing: 0;
+        border-collapse: separate;
+        min-width: min-content;
+        grid-template-columns:
+          minmax(220px, 1.5fr) minmax(112px, 0.8fr)
+          repeat(3, minmax(84px, 0.9fr)) minmax(92px, 0.95fr);
+      }
+      table.estgrid thead,
+      table.estgrid tbody,
+      table.estgrid tfoot,
+      table.estgrid tr {
+        display: contents;
+      }
+      .estgrid caption {
+        grid-column: 1 / -1;
+        text-align: left;
+        padding-bottom: var(--sp-2);
+        color: var(--c-ink-muted);
+        font-size: var(--fs-xs);
+      }
+      .estgrid th,
+      .estgrid td {
+        font-weight: inherit;
+        text-align: inherit;
+      }
+      /* A role row is two lines: the editable label, and what skill it draws on. */
+      .role {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        gap: 1px;
+        padding: var(--sp-1) var(--sp-2);
+      }
+      .role__i {
+        background: transparent;
+        border: var(--w-line-thin) dashed transparent;
+        padding: 2px 4px;
+        font-size: var(--fs-sm);
+        width: 100%;
+        /* An editable label is a name, not a paragraph. Left to stretch it
+           reaches 560px on a 3440 sheet and the row loses its left edge. */
+        max-width: 340px;
+        min-width: 0;
+      }
+      .role__i:hover,
+      .role.is-hover .role__i {
+        border-color: var(--c-line-thick);
+      }
+      .role__i:focus-visible {
+        outline: var(--w-line-thick) solid var(--c-ink);
+        outline-offset: 1px;
+        border-color: transparent;
+      }
+      .role__m {
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-faint);
+        padding-left: 4px;
+      }
+      /* The rate. Tier is RULE WEIGHT under the figure, not a colour:
+         single = baseline, and a pinned flat rate carries no tier rule at all. */
+      .rate {
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 0;
+      }
+      .rate__k {
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-faint);
+      }
+      .rate__v {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+      }
+      .rate__v--base {
+        border-bottom: var(--w-line-thin) solid var(--c-line-thick);
+      }
+      .rate__v--pin {
+        font-weight: 600;
+      }
+
+      /* ---- The editable cell. Same three states as the capacity sheet. ---- */
+      .cellin {
+        position: relative;
+        cursor: text;
+      }
+      .cellin::before {
+        content: '';
+        position: absolute;
+        inset: 3px;
+        border: var(--w-line-thin) dashed var(--c-line-thick);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity var(--dur-fast) var(--ease-standard);
+      }
+      .cellin:hover::before,
+      .cellin.is-hover::before {
+        opacity: 1;
+      }
+      .cellin:focus-visible,
+      .cellin.is-focus {
+        outline: none;
+        z-index: var(--z-grid-corner);
+      }
+      .cellin:focus-visible::before,
+      .cellin.is-focus::before {
+        opacity: 1;
+        inset: 2px;
+        border: var(--w-line-thick) solid var(--c-ink);
+      }
+      .ticks {
+        position: absolute;
+        inset: -5px;
+        pointer-events: none;
+      }
+      .ticks i {
+        position: absolute;
+        width: 7px;
+        height: 7px;
+      }
+      .ticks i:nth-child(1) {
+        top: 0;
+        left: 0;
+        border-top: var(--w-line-thick) solid var(--c-ink);
+        border-left: var(--w-line-thick) solid var(--c-ink);
+      }
+      .ticks i:nth-child(2) {
+        top: 0;
+        right: 0;
+        border-top: var(--w-line-thick) solid var(--c-ink);
+        border-right: var(--w-line-thick) solid var(--c-ink);
+      }
+      .ticks i:nth-child(3) {
+        bottom: 0;
+        right: 0;
+        border-bottom: var(--w-line-thick) solid var(--c-ink);
+        border-right: var(--w-line-thick) solid var(--c-ink);
+      }
+      .ticks i:nth-child(4) {
+        bottom: 0;
+        left: 0;
+        border-bottom: var(--w-line-thick) solid var(--c-ink);
+        border-left: var(--w-line-thick) solid var(--c-ink);
+      }
+      .cellin__v {
+        position: relative;
+      }
+      .is-committed .cellin__v {
+        border-bottom: var(--w-line-thick) solid var(--c-surplus);
+        padding-bottom: 1px;
+      }
+      .money {
+        font-family: var(--font-mono);
+      }
+
+      /* ------------------------------------------------------- the rail */
+      .rail__rows {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        max-width: 760px;
+      }
+      .rl {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 54px 54px 62px;
+        gap: var(--sp-2);
+        align-items: center;
+        padding: var(--sp-2) var(--sp-3);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+        font-size: var(--fs-xs);
+      }
+      .rl:last-child {
+        border-bottom: 0;
+      }
+      .rl--h {
+        background: var(--c-sheet-2);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        font-family: var(--font-condensed);
+        font-size: var(--annot-size);
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-muted);
+      }
+      .rl--t {
+        border-top: var(--w-line-thick) solid var(--c-line-thick);
+        border-bottom: 0;
+        font-weight: 600;
+      }
+      .rl span:not(:first-child) {
+        font-family: var(--font-mono);
+        text-align: right;
+      }
+      .rl--h span:not(:first-child) {
+        font-family: var(--font-condensed);
+      }
+      .rl__gap--short {
+        color: var(--c-deficit);
+        font-weight: 600;
+      }
+      .rl__gap--within {
+        color: var(--c-ink-faint);
+      }
+
+      .mockbar {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        z-index: 999;
+        display: flex;
+        gap: 1px;
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .mockbar button {
+        border: 0;
+        background: var(--c-ink);
+        color: var(--c-sheet);
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+
+      @media (max-width: 1420px) {
+        .qchip {
+          min-width: 42px;
+          padding: 2px 3px;
+        }
+        .inp--name {
+          min-width: 200px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <!-- ── navigation: the scope split is spatial, not a new route.
+           It sits OUTSIDE the frame, because a frame encloses the drawing. ── -->
+        <nav class="nav" aria-label="Sections">
+          <div class="nav__brand">
+            <div class="annot">Unified Foundry</div>
+            <div style="font-size: var(--fs-xs); color: var(--c-ink-faint)">
+              Resource &amp; contract cockpit
+            </div>
+          </div>
+
+          <div class="nav__group annot annot--faint">Q3.26</div>
+          <a class="nav__item" href="01-overview.html">Overview</a>
+          <a class="nav__item" href="02-capacity.html">Team</a>
+          <a class="nav__item" href="03-estimates.html" aria-current="page">Estimates</a>
+
+          <div class="nav__group annot annot--faint">Full horizon</div>
+          <a class="nav__item" href="04-roadmap.html">Roadmap</a>
+          <a class="nav__item" href="05-contract.html">Contract</a>
+
+          <div class="nav__group annot annot--faint">Setup</div>
+          <a class="nav__item" href="06-data.html">Data</a>
+        </nav>
+
+      <div class="sheet">
+        <!-- ── zone markers: any cell is citable as "zone D3" ── -->
+        <div class="zone zone--top" aria-hidden="true">
+          <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span
+          ><span>G</span><span>H</span>
+        </div>
+        <div class="zone zone--left" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+        <div class="zone zone--right" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+
+        <main class="sheet__body">
+          <!-- ── datum strip: figures, no tiles, no delta chips ── -->
+          <div class="datum">
+            <div class="datum__id">
+              <div class="annot annot--faint">Drawing</div>
+              <h1 class="datum__title">Q3.26 project estimates</h1>
+              <div style="font-size: var(--fs-xs); color: var(--c-ink-muted)">
+                What the quarter costs, and how much of it is signed.
+              </div>
+            </div>
+
+            <div class="datum__figs">
+              <div class="fig">
+                <span class="annot annot--faint">Projects</span>
+                <span class="fig__val">8</span>
+                <span class="fig__unit">6 priced · 1 out · 1 blank</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">On a Work Order</span>
+                <span class="fig__val">€813,050</span>
+                <span class="fig__unit">SOW-A1 + SOW-B2</span>
+              </div>
+              <div class="fig fig--deficit">
+                <span class="annot annot--faint">Estimated, unsigned</span>
+                <span class="fig__val fig__val--hero">€78,400</span>
+                <span class="fig__unit">1 project · 8.8% of the quarter</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet__work">
+          <!-- ── revision table: the save log and the toast are one object ── -->
+          <aside class="revs" aria-label="Revisions">
+            <div class="revs__t annot">Revisions</div>
+            <div class="rev rev--new">
+              <span class="rev__id">E</span><span class="rev__zone">C3</span>
+              <span>Atlas · Platform build Sep → 2.0</span>
+            </div>
+            <div class="rev">
+              <span class="rev__id">D</span><span class="rev__zone">C3</span>
+              <span>Atlas · Data migration pinned €900</span>
+            </div>
+            <div class="rev">
+              <span class="rev__id">C</span><span class="rev__zone">B4</span>
+              <span>Ember Gateway descoped from Q3.26</span>
+            </div>
+            <div class="rev">
+              <span class="rev__id">B</span><span class="rev__zone">B2</span>
+              <span>Girder Refresh added to pipeline</span>
+            </div>
+            <div class="rev">
+              <span class="rev__id">A</span><span class="rev__zone">—</span>
+              <span>Quarter opened</span>
+            </div>
+          </aside>
+
+          <div class="est">
+            <div class="est__main">
+              <!-- ── toolbar ── -->
+              <div class="bar">
+                <div class="bar__grp">
+                  <div class="fieldset">
+                    <label class="annot annot--faint" for="q">Search</label>
+                    <input class="inp" id="q" type="search" placeholder="Project or role" size="18" />
+                  </div>
+                  <div class="fieldset">
+                    <label class="annot annot--faint" for="f">Funding</label>
+                    <select class="sel" id="f">
+                      <option selected>All funding</option>
+                      <option>EOS Core</option>
+                      <option>EOS Growth</option>
+                      <option>EOS Value</option>
+                      <option>D&amp;A</option>
+                    </select>
+                  </div>
+                  <div class="fieldset">
+                    <label class="annot annot--faint" for="s">Sort</label>
+                    <select class="sel" id="s">
+                      <option selected>Estimate, high to low</option>
+                      <option>Name, A to Z</option>
+                      <option>Funding source</option>
+                      <option>Unsigned first</option>
+                    </select>
+                  </div>
+                  <span class="count">8 of 8</span>
+                </div>
+
+                <div class="bar__grp bar__sp">
+                  <button class="btn" type="button">Collapse all</button>
+                  <button class="btn" type="button">Expand all</button>
+                  <button class="btn" type="button">Export</button>
+                  <button class="btn btn--primary" type="button">Add project</button>
+                </div>
+              </div>
+
+              <!-- ── the quarter money band ── -->
+              <section aria-labelledby="band-t">
+                <div class="field__head">
+                  <div>
+                    <h2 class="field__title" id="band-t">
+                      €78,400 of this quarter is estimated but unsigned
+                    </h2>
+                    <p class="field__cap">
+                      Estimate is what the team costed. Actual is what the Work Orders carry.
+                      The variance is Girder Refresh, and it is the whole of it.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="band" role="table" aria-label="Q3.26 estimate against contract">
+                  <div class="band__c band__h" role="columnheader">Q3.26</div>
+                  <div class="band__c band__h" role="columnheader">Jul 26</div>
+                  <div class="band__c band__h" role="columnheader">Aug 26</div>
+                  <div class="band__c band__h" role="columnheader">Sep 26</div>
+                  <div class="band__c band__h band__c--q" role="columnheader">Quarter</div>
+
+                  <div class="band__c band__k" role="rowheader">Estimate</div>
+                  <div class="band__c"><span class="band__v">€283,500</span></div>
+                  <div class="band__c"><span class="band__v">€300,300</span></div>
+                  <div class="band__c"><span class="band__v">€307,650</span></div>
+                  <div class="band__c band__c--q">
+                    <span class="band__v">€891,450</span>
+                    <span class="band__sub">6 projects priced</span>
+                  </div>
+
+                  <div class="band__c band__k" role="rowheader">Actual</div>
+                  <div class="band__c"><span class="band__v">€258,300</span></div>
+                  <div class="band__c"><span class="band__v">€275,100</span></div>
+                  <div class="band__c"><span class="band__v">€279,650</span></div>
+                  <div class="band__c band__c--q">
+                    <span class="band__v">€813,050</span>
+                    <span class="band__sub">on a Work Order</span>
+                  </div>
+
+                  <div class="band__r--var" style="display: contents">
+                    <div class="band__c band__k" role="rowheader">Variance</div>
+                    <div class="band__c"><span class="band__v">−€25,200</span></div>
+                    <div class="band__c"><span class="band__v">−€25,200</span></div>
+                    <div class="band__c"><span class="band__v">−€28,000</span></div>
+                    <div class="band__c band__c--q">
+                      <span class="band__v">−€78,400</span>
+                      <span class="band__sub">Girder Refresh</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ══════════════════════════════════════════ CONTRACTED ══ -->
+              <section class="sec" aria-labelledby="sec-con">
+                <div class="sec__h">
+                  <h2 class="sec__t" id="sec-con">Contracted</h2>
+                  <span class="badge">5</span>
+                  <span class="sec__d">On a Work Order for this quarter.</span>
+                </div>
+
+                <div class="sec__list">
+                  <!-- ── the one expanded card ── -->
+                  <article class="card card--open">
+                    <div class="card__bar">
+                      <div class="card__title">
+                        <button class="tw" type="button" aria-expanded="true" aria-label="Collapse Atlas Consolidation">−</button>
+                        <div class="fieldset">
+                          <label class="annot annot--faint" for="p1">Project</label>
+                          <input class="inp inp--name" id="p1" type="text" value="Atlas Consolidation" />
+                        </div>
+                      </div>
+
+                      <div class="fieldset">
+                        <label class="annot annot--faint" for="p1f">Funding</label>
+                        <select class="sel" id="p1f">
+                          <option selected>EOS Core — CO</option>
+                          <option>EOS Growth — GR</option>
+                          <option>EOS Value — VA</option>
+                          <option>D&amp;A — DA</option>
+                        </select>
+                      </div>
+
+                      <div class="wos">
+                        <div class="wo">
+                          <span class="annot annot--faint">Q2.26</span>
+                          <select class="sel sel--mini" aria-label="Work Order for Q2.26">
+                            <option selected>SOW-B2</option><option>SOW-A1</option><option>—</option>
+                          </select>
+                        </div>
+                        <div class="wo">
+                          <span class="annot annot--faint">Q3.26</span>
+                          <select class="sel sel--mini" aria-label="Work Order for Q3.26">
+                            <option selected>SOW-B2</option><option>SOW-A1</option><option>—</option>
+                          </select>
+                        </div>
+                        <div class="wo">
+                          <span class="annot annot--faint">Q4.26</span>
+                          <select class="sel sel--mini" aria-label="Work Order for Q4.26">
+                            <option selected>SOW-B2</option><option>SOW-A1</option><option>—</option>
+                          </select>
+                        </div>
+                        <div class="wo">
+                          <span class="annot annot--faint">Q1.27</span>
+                          <select class="sel sel--mini" aria-label="Work Order for Q1.27">
+                            <option selected>—</option><option>SOW-A1</option><option>SOW-B2</option>
+                          </select>
+                        </div>
+                        <div class="wo">
+                          <span class="annot annot--faint">Q2.27</span>
+                          <select class="sel sel--mini" aria-label="Work Order for Q2.27">
+                            <option selected>—</option><option>SOW-A1</option><option>SOW-B2</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div class="fieldset" style="margin-left: auto; align-items: flex-end">
+                        <span class="annot annot--faint">Status</span>
+                        <span class="qchip qchip--on">Contracted</span>
+                      </div>
+                    </div>
+
+                    <div class="card__body">
+                      <div class="scroller">
+                      <table class="grid estgrid" aria-label="Atlas Consolidation estimate by role and month">
+                        <caption>
+                          Five roles against three months. Rate is the rate card unless a flat rate
+                          is pinned on the row.
+                        </caption>
+                        <thead>
+                          <tr>
+                            <th class="grid__head grid__head--start" scope="col">Role · skill it draws on</th>
+                            <th class="grid__head" scope="col">Rate</th>
+                            <th class="grid__head" scope="col">Jul 26</th>
+                            <th class="grid__head" scope="col">Aug 26</th>
+                            <th class="grid__head" scope="col">Sep 26</th>
+                            <th class="grid__head grid__head--summary" scope="col">Avg FTE</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <th class="grid__rowhead role" scope="row">
+                              <input class="role__i" type="text" value="Solution lead" aria-label="Role name" />
+                              <span class="role__m">Solution Architect</span>
+                            </th>
+                            <td class="grid__cell rate">
+                              <span class="rate__k">Auto</span>
+                              <span class="rate__v rate__v--base">€800</span>
+                            </td>
+                            <td class="grid__cell cellin"><span class="cellin__v">0.5</span></td>
+                            <td class="grid__cell cellin"><span class="cellin__v">0.5</span></td>
+                            <td class="grid__cell cellin"><span class="cellin__v">0.5</span></td>
+                            <td class="grid__cell grid__cell--summary">0.5</td>
+                          </tr>
+                          <tr>
+                            <th class="grid__rowhead role" scope="row">
+                              <input class="role__i" type="text" value="Platform build" aria-label="Role name" />
+                              <span class="role__m">Platform Engineer</span>
+                            </th>
+                            <td class="grid__cell rate">
+                              <span class="rate__k">Auto</span>
+                              <span class="rate__v rate__v--base">€800</span>
+                            </td>
+                            <td class="grid__cell cellin"><span class="cellin__v">1.5</span></td>
+                            <td class="grid__cell cellin"><span class="cellin__v">1.5</span></td>
+                            <td class="grid__cell cellin is-focus" tabindex="0">
+                              <span class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                              <span class="cellin__v">2</span>
+                            </td>
+                            <td class="grid__cell grid__cell--summary">1.67</td>
+                          </tr>
+                          <tr>
+                            <th class="grid__rowhead role is-hover" scope="row">
+                              <input class="role__i" type="text" value="Data migration" aria-label="Role name" />
+                              <span class="role__m">Data Engineer</span>
+                            </th>
+                            <td class="grid__cell rate">
+                              <span class="rate__k">Pinned flat</span>
+                              <span class="rate__v rate__v--pin">€900</span>
+                            </td>
+                            <td class="grid__cell cellin"><span class="cellin__v">1</span></td>
+                            <td class="grid__cell cellin is-committed"><span class="cellin__v">1</span></td>
+                            <td class="grid__cell cellin"><span class="cellin__v">1.5</span></td>
+                            <td class="grid__cell grid__cell--summary">1.17</td>
+                          </tr>
+                          <tr>
+                            <th class="grid__rowhead role" scope="row">
+                              <input class="role__i" type="text" value="Integration squad" aria-label="Role name" />
+                              <span class="role__m">Senior Engineer</span>
+                            </th>
+                            <td class="grid__cell rate">
+                              <span class="rate__k">Auto</span>
+                              <span class="rate__v rate__v--base">€800</span>
+                            </td>
+                            <td class="grid__cell cellin"><span class="cellin__v">1</span></td>
+                            <td class="grid__cell cellin is-hover"><span class="cellin__v">1.5</span></td>
+                            <td class="grid__cell cellin"><span class="cellin__v">1.5</span></td>
+                            <td class="grid__cell grid__cell--summary">1.33</td>
+                          </tr>
+                          <tr>
+                            <th class="grid__rowhead role" scope="row">
+                              <input class="role__i" type="text" value="Regression testing" aria-label="Role name" />
+                              <span class="role__m">Test Engineer</span>
+                            </th>
+                            <td class="grid__cell rate">
+                              <span class="rate__k">Auto</span>
+                              <span class="rate__v rate__v--base">€800</span>
+                            </td>
+                            <td class="grid__cell cellin"><span class="cellin__v">0</span></td>
+                            <td class="grid__cell cellin"><span class="cellin__v">0.5</span></td>
+                            <td class="grid__cell cellin"><span class="cellin__v">1</span></td>
+                            <td class="grid__cell grid__cell--summary">0.5</td>
+                          </tr>
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <th class="grid__rowhead grid__rowhead--total" scope="row">Totals (FTE)</th>
+                            <td class="grid__cell grid__cell--total"></td>
+                            <td class="grid__cell grid__cell--total">4</td>
+                            <td class="grid__cell grid__cell--total">5</td>
+                            <td class="grid__cell grid__cell--total">6.5</td>
+                            <td class="grid__cell grid__cell--total grid__cell--summary">5.17</td>
+                          </tr>
+                          <tr>
+                            <th class="grid__rowhead" scope="row">Run rate</th>
+                            <td class="grid__cell money" style="font-size: var(--fs-xs); color: var(--c-ink-faint)">21 MD/mo</td>
+                            <td class="grid__cell money">€69,300</td>
+                            <td class="grid__cell money">€86,100</td>
+                            <td class="grid__cell money">€112,350</td>
+                            <td class="grid__cell grid__cell--summary money">€89,250</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                      </div>
+
+                      <div class="legend">
+                        <span class="legend__k"><span class="legend__sw" style="border-style: dashed; border-color: var(--c-line-thick)"></span>hover — a field to be filled</span>
+                        <span class="legend__k"><span class="legend__sw" style="border-width: var(--w-line-thick); border-color: var(--c-ink)"></span>focus — the box, with ticks outside</span>
+                        <span class="legend__k"><span class="legend__sw" style="border: 0; border-bottom: var(--w-line-thick) solid var(--c-surplus); height: 12px"></span>committed this session</span>
+                        <span class="legend__k"><span class="legend__sw" style="border: 0; border-bottom: var(--w-line-thin) solid var(--c-line-thick); height: 12px"></span>baseline tier, €800 a day</span>
+                        <span class="legend__k">Quarter €267,750</span>
+                      </div>
+                    </div>
+                  </article>
+
+                  <!-- ── the other four, collapsed ── -->
+                  <article class="card">
+                    <button class="row" type="button" aria-expanded="false">
+                      <span class="tw" aria-hidden="true">+</span>
+                      <span class="row__n">Beacon Rollout</span>
+                      <span class="row__v">€184,800</span>
+                      <span class="codes"><span class="code code--contracted">GR</span></span>
+                      <span class="qs">
+                        <span class="qchip qchip--on">Q2.26</span>
+                        <span class="qchip qchip--on">Q3.26</span>
+                        <span class="qchip qchip--off">Q4.26</span>
+                        <span class="qchip qchip--off">Q1.27</span>
+                        <span class="qchip qchip--off">Q2.27</span>
+                      </span>
+                    </button>
+                  </article>
+
+                  <article class="card">
+                    <button class="row" type="button" aria-expanded="false">
+                      <span class="tw" aria-hidden="true">+</span>
+                      <span class="row__n">Cinder Migration</span>
+                      <span class="row__v">€142,100</span>
+                      <span class="codes"><span class="code code--contracted">CO</span></span>
+                      <span class="qs">
+                        <span class="qchip qchip--off">Q2.26</span>
+                        <span class="qchip qchip--on">Q3.26</span>
+                        <span class="qchip qchip--on">Q4.26</span>
+                        <span class="qchip qchip--on">Q1.27</span>
+                        <span class="qchip qchip--off">Q2.27</span>
+                      </span>
+                    </button>
+                  </article>
+
+                  <article class="card">
+                    <button class="row" type="button" aria-expanded="false">
+                      <span class="tw" aria-hidden="true">+</span>
+                      <span class="row__n">Fathom Analytics</span>
+                      <span class="row__v">€121,800</span>
+                      <span class="codes"><span class="code code--contracted">DA</span></span>
+                      <span class="qs">
+                        <span class="qchip qchip--on">Q2.26</span>
+                        <span class="qchip qchip--on">Q3.26</span>
+                        <span class="qchip qchip--on">Q4.26</span>
+                        <span class="qchip qchip--on">Q1.27</span>
+                        <span class="qchip qchip--off">Q2.27</span>
+                      </span>
+                    </button>
+                  </article>
+
+                  <article class="card">
+                    <button class="row" type="button" aria-expanded="false">
+                      <span class="tw" aria-hidden="true">+</span>
+                      <span class="row__n">Delta Reporting</span>
+                      <span class="row__v">€96,600</span>
+                      <span class="codes"
+                        ><span class="code code--contracted">VA</span
+                        ><span class="code code--contracted">CO</span></span
+                      >
+                      <span class="qs">
+                        <span class="qchip qchip--on">Q2.26</span>
+                        <span class="qchip qchip--on">Q3.26</span>
+                        <span class="qchip qchip--off">Q4.26</span>
+                        <span class="qchip qchip--off">Q1.27</span>
+                        <span class="qchip qchip--off">Q2.27</span>
+                      </span>
+                    </button>
+                  </article>
+                </div>
+              </section>
+
+              <!-- ══════════════════════════════════════════════ PIPELINE ══ -->
+              <section class="sec" aria-labelledby="sec-pipe">
+                <div class="sec__h">
+                  <h2 class="sec__t" id="sec-pipe">Pipeline</h2>
+                  <span class="badge">1</span>
+                  <span class="sec__d">Estimated for this quarter, not yet on a Work Order.</span>
+                </div>
+
+                <div class="sec__list">
+                  <article class="card">
+                    <button class="row" type="button" aria-expanded="false">
+                      <span class="tw" aria-hidden="true">+</span>
+                      <span class="row__n">Girder Refresh</span>
+                      <span class="row__v">€78,400</span>
+                      <!-- funding stays INK even here: pipeline is already
+                           carried by the hatch on the quarter chips, and two
+                           meanings must not share one hue. -->
+                      <span class="codes"><span class="code">GR</span></span>
+                      <span class="qs">
+                        <span class="qchip qchip--off">Q2.26</span>
+                        <span class="qchip qchip--pipe hatch">Q3.26</span>
+                        <span class="qchip qchip--pipe hatch">Q4.26</span>
+                        <span class="qchip qchip--pipe hatch">Q1.27</span>
+                        <span class="qchip qchip--off">Q2.27</span>
+                      </span>
+                    </button>
+                  </article>
+                </div>
+              </section>
+
+              <!-- ══════════════════════════════════════════════ DESCOPED ══ -->
+              <section class="sec" aria-labelledby="sec-out">
+                <div class="sec__h">
+                  <h2 class="sec__t" id="sec-out">Descoped</h2>
+                  <span class="badge">1</span>
+                  <span class="sec__d">Was on SOW-B2, taken out of Q3.26. It returns in Q4.</span>
+                </div>
+
+                <div class="sec__list">
+                  <article class="card">
+                    <button class="row" type="button" aria-expanded="false">
+                      <span class="tw" aria-hidden="true">+</span>
+                      <span class="row__n">Ember Gateway</span>
+                      <span class="row__v row__v--none">—</span>
+                      <span class="codes"><span class="code code--contracted">CO</span></span>
+                      <span class="qs">
+                        <span class="qchip qchip--on">Q2.26</span>
+                        <span class="qchip qchip--out">Q3.26</span>
+                        <span class="qchip qchip--on">Q4.26</span>
+                        <span class="qchip qchip--off">Q1.27</span>
+                        <span class="qchip qchip--off">Q2.27</span>
+                      </span>
+                    </button>
+                  </article>
+                </div>
+              </section>
+
+              <!-- ═══════════════════════════════════════ NOT YET PRICED ══ -->
+              <section class="sec" aria-labelledby="sec-new">
+                <div class="sec__h">
+                  <h2 class="sec__t" id="sec-new">Not yet priced</h2>
+                  <span class="badge">1</span>
+                  <span class="sec__d">No estimate entered, so it carries nothing into the quarter total.</span>
+                </div>
+
+                <div class="sec__list">
+                  <article class="card">
+                    <button class="row" type="button" aria-expanded="false">
+                      <span class="tw" aria-hidden="true">+</span>
+                      <span class="row__n">Harbour Onboarding</span>
+                      <span class="row__v row__v--none">—</span>
+                      <span class="codes"><span class="code">VA</span></span>
+                      <span class="qs">
+                        <span class="qchip qchip--off">Q2.26</span>
+                        <span class="qchip qchip--pipe hatch">Q3.26</span>
+                        <span class="qchip qchip--off">Q4.26</span>
+                        <span class="qchip qchip--off">Q1.27</span>
+                        <span class="qchip qchip--off">Q2.27</span>
+                      </span>
+                    </button>
+                  </article>
+                </div>
+              </section>
+            </div>
+
+            <!-- ── at 2560+ this docks beside the cards and stays there ── -->
+            <aside class="est__rail" aria-labelledby="rail-t">
+              <div class="field__head">
+                <div>
+                  <h2 class="field__title" id="rail-t">Demand these estimates create</h2>
+                  <p class="field__cap">
+                    Every role row above lands on a skill. Three skills cannot absorb what has
+                    been estimated; the rest are inside ±0.5 FTE and are left unannotated.
+                  </p>
+                </div>
+              </div>
+
+              <div class="rail__rows">
+                <div class="rl rl--h">
+                  <span>Skill</span><span>Need</span><span>Have</span><span>Gap</span>
+                </div>
+                <div class="rl">
+                  <span>Senior Engineer</span><span>2.9</span><span>2</span>
+                  <span class="rl__gap--short"><span class="dim">−0.9</span></span>
+                </div>
+                <div class="rl">
+                  <span>Engineer</span><span>3.8</span><span>3</span>
+                  <span class="rl__gap--short"><span class="dim">−0.8</span></span>
+                </div>
+                <div class="rl">
+                  <span>Demand Analyst</span><span>0.6</span><span>0</span>
+                  <span class="rl__gap--short"><span class="dim">−0.6</span></span>
+                </div>
+                <div class="rl">
+                  <span>Data Engineer</span><span>1.4</span><span>0.96</span>
+                  <span class="rl__gap--within">−0.4</span>
+                </div>
+                <div class="rl">
+                  <span>Test Engineer</span><span>1.2</span><span>0.88</span>
+                  <span class="rl__gap--within">−0.3</span>
+                </div>
+                <div class="rl">
+                  <span>Solution Architect</span><span>1.2</span><span>0.96</span>
+                  <span class="rl__gap--within">−0.2</span>
+                </div>
+                <div class="rl">
+                  <span>Squad Coordinator</span><span>0.9</span><span>1</span>
+                  <span class="rl__gap--within">0.1</span>
+                </div>
+                <div class="rl">
+                  <span>Platform Engineer</span><span>1.7</span><span>2</span>
+                  <span class="rl__gap--within">0.3</span>
+                </div>
+                <div class="rl">
+                  <span>Junior Engineer</span><span>0.6</span><span>1</span>
+                  <span class="rl__gap--within">0.4</span>
+                </div>
+                <div class="rl rl--t">
+                  <span>Q3.26</span><span>14.3</span><span>11.8</span>
+                  <span class="rl__gap--short">−2.5</span>
+                </div>
+              </div>
+
+              <p class="field__cap" style="margin-top: var(--sp-3)">
+                Adding a Senior Engineer row to any card moves the top line of this rail before
+                the card is even saved.
+              </p>
+            </aside>
+          </div>
+          </div>
+        </main>
+
+        <!-- ── title block: REV is the save indicator ── -->
+        <div class="titleblock">
+          <div class="tb__cell">
+            <span class="tb__k">Drawing</span><span class="tb__v">Q3.26 ESTIMATES</span>
+          </div>
+          <div class="tb__cell">
+            <span class="tb__k">Scale</span><span class="tb__v">1 MO : 1 COL</span>
+          </div>
+          <div class="tb__cell"><span class="tb__k">Rev</span><span class="tb__v tb__v--rev">E</span></div>
+          <div class="tb__cell"><span class="tb__k">Sheet</span><span class="tb__v">3 OF 6</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Cyanotype</button>
+    </div>
+  </body>
+</html>

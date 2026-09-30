@@ -1,0 +1,1333 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Data &amp; settings — Unified Foundry</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <style>
+      /* Screen-specific. Anything that proves general moves to sheet.css. */
+
+      /* ── THE FIXED MEASURE ─────────────────────────────────────────────
+         Every other view spends reclaimed width on a second region. This one
+         does not: it is prose and forms, and a 2400px-wide label/field pair is
+         not a feature. So the MEASURE is pinned at 1000px and the SHEET itself
+         stops too — a smaller sheet format on the same board, which reads as a
+         chosen paper size rather than an unfinished layout. ───────────────── */
+      .dt {
+        width: 100%;
+        max-width: 1000px;
+        margin-inline: auto;
+        padding: var(--sp-5);
+        min-width: 0;
+      }
+      /* The sheet is a smaller paper size here. Nav AND sheet centre on the board
+         as one object, so the spare board reads as a chosen format rather than a
+         layout that ran out — and the nav stays next to the thing it navigates. */
+      @media (min-width: 1421px) {
+        .board {
+          grid-template-columns: auto auto;
+          justify-content: center;
+        }
+        .sheet {
+          width: 1340px;
+        }
+      }
+
+      /* ── panel: the thick rule bounds a subject ─────────────────────── */
+      .panel {
+        border: var(--w-line-thick) solid var(--c-line-thick);
+        margin-bottom: var(--sp-5);
+      }
+      .panel:last-child {
+        margin-bottom: 0;
+      }
+      .panel__head {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        gap: var(--sp-3);
+        align-items: baseline;
+        padding: var(--sp-3) var(--sp-4);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+        background: var(--c-sheet-2);
+      }
+      .panel__n {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-faint);
+      }
+      .panel__t {
+        font-size: var(--fs-md);
+        font-weight: 600;
+      }
+      .panel__cap {
+        grid-column: 2 / -1;
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+        max-width: 72ch;
+      }
+      .panel__body {
+        padding: var(--sp-4);
+      }
+      .panel__body--flush {
+        padding: 0;
+      }
+      .panel__foot {
+        padding: var(--sp-2) var(--sp-4) var(--sp-3);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+        border-top: var(--w-line-thin) solid var(--c-line-thin);
+      }
+
+      /* ── editable field: no chrome at rest, dashed on hover, ticked on
+           focus. The dashed box is ISO's "field to be filled". ─────────── */
+      .inp {
+        appearance: none;
+        width: 100%;
+        min-width: 0;
+        background: transparent;
+        border: var(--w-line-thin) dashed transparent;
+        padding: 5px var(--sp-2);
+        font-size: var(--fs-sm);
+        transition: border-color var(--dur-fast) var(--ease-standard);
+      }
+      .inp:hover,
+      .is-hover .inp,
+      .inp.is-hover {
+        border-color: var(--c-line-thin);
+      }
+      .inp::placeholder {
+        color: var(--c-ink-faint);
+      }
+      .inp:disabled {
+        color: var(--c-ink-faint);
+        border-color: transparent;
+        cursor: not-allowed;
+      }
+
+      /* focus is geometry: a 2px ink box with corner ticks OUTSIDE it */
+      .fwrap {
+        position: relative;
+        min-width: 0;
+      }
+      .fwrap:focus-within,
+      .fwrap.is-focus {
+        outline: var(--w-line-thick) solid var(--c-ink);
+        outline-offset: 0;
+      }
+      .fwrap:focus-within .inp,
+      .fwrap.is-focus .inp {
+        border-color: transparent;
+      }
+      .fwrap:focus-within::after,
+      .fwrap.is-focus::after {
+        content: '';
+        position: absolute;
+        inset: -5px;
+        pointer-events: none;
+        background:
+          linear-gradient(var(--c-ink) 0 0) 0 0 / 7px 2px no-repeat,
+          linear-gradient(var(--c-ink) 0 0) 0 0 / 2px 7px no-repeat,
+          linear-gradient(var(--c-ink) 0 0) 100% 0 / 7px 2px no-repeat,
+          linear-gradient(var(--c-ink) 0 0) 100% 0 / 2px 7px no-repeat,
+          linear-gradient(var(--c-ink) 0 0) 0 100% / 7px 2px no-repeat,
+          linear-gradient(var(--c-ink) 0 0) 0 100% / 2px 7px no-repeat,
+          linear-gradient(var(--c-ink) 0 0) 100% 100% / 7px 2px no-repeat,
+          linear-gradient(var(--c-ink) 0 0) 100% 100% / 2px 7px no-repeat;
+      }
+      .inp:focus,
+      .inp:focus-visible {
+        outline: none;
+      }
+
+      /* a figure field: affix + input, right aligned, mono */
+      .fld {
+        display: flex;
+        align-items: baseline;
+        gap: 2px;
+        justify-content: flex-end;
+        padding-bottom: 2px;
+      }
+      .fld .inp {
+        text-align: right;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums lining-nums;
+        width: 86px;
+        flex: 0 0 auto;
+      }
+      .fld__affix {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-faint);
+      }
+      /* rule weight IS the rate tier: one rule baseline, two rules flex */
+      .fld--baseline {
+        border-bottom: var(--w-line-thin) solid var(--c-line-thick);
+      }
+      .fld--flex {
+        border-bottom: 4px double var(--c-line-thick);
+      }
+      .fld--error {
+        outline: var(--w-line-thick) solid var(--c-deficit);
+        outline-offset: 1px;
+      }
+      .err {
+        margin: var(--sp-2) 0 0;
+        text-align: right;
+        font-size: var(--fs-xs);
+        color: var(--c-deficit);
+      }
+
+      /* ── select: appearance stripped, caret is a glyph, never a gradient ── */
+      .sel {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        border: var(--w-line-thin) solid var(--c-line-thick);
+      }
+      .sel select {
+        appearance: none;
+        background: transparent;
+        border: 0;
+        padding: 5px 30px 5px var(--sp-3);
+        font-family: var(--font-mono);
+        font-size: var(--fs-sm);
+        cursor: pointer;
+      }
+      .sel select:focus-visible {
+        outline: var(--w-line-thick) solid var(--c-ink);
+        outline-offset: 2px;
+      }
+      .sel::after {
+        content: '▾';
+        position: absolute;
+        right: var(--sp-2);
+        pointer-events: none;
+        color: var(--c-ink-muted);
+        font-size: 11px;
+      }
+
+      /* ── the switch is a square that fills. Geometry, not a pill. ────── */
+      .check {
+        width: 16px;
+        height: 16px;
+        padding: 0;
+        background: transparent;
+        border: var(--w-line-thick) solid var(--c-line-thick);
+        display: inline-grid;
+        place-items: center;
+        cursor: pointer;
+      }
+      .check::after {
+        content: '';
+        width: 8px;
+        height: 8px;
+      }
+      .check[aria-checked='true']::after {
+        background: var(--c-ink);
+      }
+      .check:hover,
+      .check.is-hover {
+        background: var(--c-sheet-2);
+      }
+      .check:focus-visible {
+        outline: var(--w-line-thick) solid var(--c-ink);
+        outline-offset: 3px;
+      }
+
+      /* ── tiny framed glyph button: reorder, remove ───────────────────── */
+      .icb {
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        line-height: 1;
+        background: transparent;
+        color: var(--c-ink-muted);
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        cursor: pointer;
+      }
+      .icb:hover,
+      .icb.is-hover {
+        background: var(--c-sheet-2);
+        color: var(--c-ink);
+        border-color: var(--c-line-thick);
+      }
+      .icb:active,
+      .icb.is-active {
+        background: var(--c-ink);
+        color: var(--c-sheet);
+      }
+      .icb:focus-visible {
+        outline: var(--w-line-thick) solid var(--c-ink);
+        outline-offset: 2px;
+      }
+      .icb:disabled {
+        border-style: dashed;
+        color: var(--c-ink-faint);
+        background: transparent;
+        cursor: not-allowed;
+      }
+      .icb--danger:hover {
+        background: var(--c-deficit);
+        color: var(--c-sheet);
+        border-color: var(--c-deficit);
+      }
+
+      /* forced-state demonstrations, so all six states are on one sheet */
+      .btn.is-hover {
+        background: var(--c-sheet-2);
+      }
+      .btn.is-active {
+        background: var(--c-ink);
+        color: var(--c-sheet);
+        transform: translateY(1px);
+      }
+      .btn--danger {
+        border-color: var(--c-deficit);
+        color: var(--c-deficit);
+      }
+      .btn--danger:hover {
+        background: var(--c-deficit);
+        color: var(--c-sheet);
+      }
+      .statetag {
+        font-family: var(--font-condensed);
+        font-size: 9px;
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-faint);
+        border: var(--w-line-thin) dashed var(--c-line-thin);
+        padding: 0 3px;
+        white-space: nowrap;
+      }
+      .statetag--error {
+        color: var(--c-deficit);
+        border-color: var(--c-deficit);
+      }
+
+      /* ── 1. skill profiles ─────────────────────────────────────────────
+         A name field is 280px because a name is 280px long. The last column is
+         the drawing's right margin: forced-state notes live there, the way a
+         drawing's notes sit outside the view. */
+      .srow {
+        display: grid;
+        grid-template-columns: 26px 280px minmax(0, 1fr) 96px 92px 48px 48px 178px;
+        gap: var(--sp-3);
+        align-items: center;
+        min-height: var(--row-standard);
+        padding: 0 var(--sp-4);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .srow__note {
+        display: flex;
+        justify-content: flex-end;
+      }
+      .numr {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-faint);
+        text-align: right;
+      }
+      .srow--head {
+        min-height: var(--row-dense);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        background: var(--c-sheet);
+      }
+      .srow:last-child {
+        border-bottom: 0;
+      }
+      .srow__n {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-faint);
+      }
+      .srow__c {
+        display: flex;
+        justify-content: center;
+      }
+      .srow__mv {
+        display: flex;
+        gap: 4px;
+        justify-content: center;
+      }
+      .srow__x {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        justify-content: flex-end;
+      }
+      .head-c {
+        text-align: center;
+      }
+      .head-r {
+        text-align: right;
+      }
+
+      /* ── 2. rate card ────────────────────────────────────────────────── */
+      .sub {
+        border-top: var(--w-line-thin) solid var(--c-line-thin);
+        padding-top: var(--sp-3);
+        margin-top: var(--sp-3);
+      }
+      .sub:first-child {
+        border-top: 0;
+        padding-top: 0;
+        margin-top: 0;
+      }
+      .sub__t {
+        display: flex;
+        align-items: baseline;
+        gap: var(--sp-3);
+        margin-bottom: var(--sp-1);
+      }
+      .frow {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 190px;
+        gap: var(--sp-4);
+        align-items: center;
+        padding: var(--sp-2) 0;
+      }
+      .frow--top {
+        align-items: start;
+      }
+      .frow__h {
+        font-size: var(--fs-sm);
+      }
+      .frow__d {
+        font-size: var(--fs-xs);
+        color: var(--c-ink-faint);
+      }
+
+      /* ── 3. business days: 15 months in three columns ────────────────── */
+      .bd {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        border-top: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .bdc {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 42px 70px;
+        gap: var(--sp-2);
+        align-items: center;
+        padding: 3px var(--sp-3);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+        min-height: 34px;
+      }
+      .bd > :nth-child(3n + 2),
+      .bd > :nth-child(3n + 3) {
+        border-left: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .bdc--head {
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        min-height: var(--row-dense);
+      }
+      .bdc--closed {
+        color: var(--c-ink-faint);
+      }
+      .bdc__m {
+        font-family: var(--font-condensed);
+        font-size: var(--annot-size);
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+      }
+      .bdc__real {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-faint);
+        text-align: right;
+      }
+      .bdc__real--replaced {
+        text-decoration: line-through;
+      }
+      .bdc .inp {
+        width: 100%;
+        text-align: right;
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        padding: 3px var(--sp-2);
+      }
+      .bdc--override .inp {
+        border-bottom: var(--w-line-thin) solid var(--c-line-thick);
+      }
+      /* A locked month says so in words. It deliberately does NOT take a dashed
+         box: dashed already means "a field to be filled", and a locked month is
+         the opposite of one. */
+      .bdc .inp:disabled::placeholder {
+        font-family: var(--font-condensed);
+        font-size: 9px;
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-faint);
+      }
+
+      /* ── 4. SOW registry ─────────────────────────────────────────────── */
+      .sowrow {
+        display: grid;
+        grid-template-columns: 78px minmax(0, 1fr) 110px;
+        gap: var(--sp-3);
+        align-items: center;
+        min-height: var(--row-standard);
+        padding: 0 var(--sp-4);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .sowrow--head {
+        min-height: var(--row-dense);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .sowrow:last-child {
+        border-bottom: 0;
+      }
+      .sowrow__u {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-faint);
+        text-align: right;
+      }
+
+      /* ── 5. dataset ──────────────────────────────────────────────────── */
+      .act {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--sp-4);
+        align-items: center;
+        padding: var(--sp-3) 0;
+        border-top: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .act:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      .act__h {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+      .act__d {
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+        max-width: 66ch;
+      }
+      .act__b {
+        display: flex;
+        align-items: center;
+        gap: var(--sp-2);
+      }
+      .note {
+        margin: var(--sp-4) 0 0;
+        padding: var(--sp-3);
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        border-left: var(--w-line-thick) solid var(--c-line-thick);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+        max-width: 78ch;
+      }
+
+      .mockbar {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        z-index: 999;
+        display: flex;
+        gap: 1px;
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .mockbar button {
+        border: 0;
+        background: var(--c-ink);
+        color: var(--c-sheet);
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <nav class="nav" aria-label="Sections">
+        <div class="nav__brand">
+          <div class="annot">Unified Foundry</div>
+          <div style="font-size: var(--fs-xs); color: var(--c-ink-faint)">
+            Resource &amp; contract cockpit
+          </div>
+        </div>
+
+        <div class="nav__group annot annot--faint">Q3.26</div>
+        <a class="nav__item" href="01-overview.html">Overview</a>
+        <a class="nav__item" href="02-capacity.html">Team</a>
+        <a class="nav__item" href="03-estimates.html">Estimates</a>
+
+        <div class="nav__group annot annot--faint">Full horizon</div>
+        <a class="nav__item" href="04-roadmap.html">Roadmap</a>
+        <a class="nav__item" href="05-contract.html">Contract</a>
+
+        <div class="nav__group annot annot--faint">Setup</div>
+        <a class="nav__item" href="06-data.html" aria-current="page">Data</a>
+      </nav>
+
+      <div class="sheet">
+        <div class="zone zone--top" aria-hidden="true">
+          <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span
+          ><span>G</span><span>H</span>
+        </div>
+        <div class="zone zone--left" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+        <div class="zone zone--right" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+
+        <main class="sheet__body">
+          <div class="datum">
+            <div class="datum__id">
+              <div class="annot annot--faint">Drawing</div>
+              <h1 class="datum__title">Data &amp; settings</h1>
+              <div style="font-size: var(--fs-xs); color: var(--c-ink-muted)">
+                Change one of these and every figure in the cockpit moves.
+              </div>
+            </div>
+
+            <div class="datum__figs">
+              <div class="fig">
+                <span class="annot annot--faint">Skills</span>
+                <span class="fig__val num">9</span>
+                <span class="fig__unit">3 premium flex</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Rates</span>
+                <span class="fig__val num">5</span>
+                <span class="fig__unit">EUR per day</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Months on file</span>
+                <span class="fig__val num">15</span>
+                <span class="fig__unit">2 overridden</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Dataset</span>
+                <span class="fig__val num">84</span>
+                <span class="fig__unit">KB · saved 3 min ago</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet__work">
+            <aside class="revs" aria-label="Revisions">
+              <div class="revs__t annot">Revisions</div>
+              <div class="rev rev--new">
+                <span class="rev__id">D</span><span class="rev__zone">C3</span>
+                <span>Aug 26 business days → 15</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">C</span><span class="rev__zone">C2</span>
+                <span>New flex premium → 900</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">B</span><span class="rev__zone">—</span>
+                <span>Dataset exported</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">A</span><span class="rev__zone">—</span>
+                <span>Demo dataset loaded</span>
+              </div>
+            </aside>
+
+            <div class="dt">
+              <p
+                class="field__cap"
+                style="max-width: none; margin: 0 0 var(--sp-5); border-bottom: var(--w-line-thin) solid var(--c-line-thin); padding-bottom: var(--sp-3)"
+              >
+                This sheet keeps one 1000&nbsp;px column at every screen width. It is prose and
+                forms, not data — a label and a field stretched across 3440&nbsp;px is harder to
+                read, not easier. Control states below are forced so that default, hover, focus,
+                active, disabled and error all appear at once; each forced one is tagged.
+              </p>
+
+              <!-- ══ 1. Skill profiles ══════════════════════════════════ -->
+              <section class="panel" aria-labelledby="p1">
+                <div class="panel__head">
+                  <span class="panel__n">01</span>
+                  <h2 class="panel__t" id="p1">Skill profiles</h2>
+                  <span class="annot annot--faint">Zone A1</span>
+                  <p class="panel__cap">
+                    The order here is the order every grid in the cockpit uses. A premium-flex
+                    skill bills at the premium rate once a project passes its baseline threshold.
+                  </p>
+                </div>
+                <div class="panel__body panel__body--flush">
+                  <div class="srow srow--head">
+                    <span class="annot annot--faint">#</span>
+                    <span class="annot">Skill</span>
+                    <span></span>
+                    <span class="annot head-c">Premium flex</span>
+                    <span class="annot head-c">Order</span>
+                    <span class="annot head-r">People</span>
+                    <span class="annot head-r">Del</span>
+                    <span class="annot annot--faint head-r">State shown</span>
+                  </div>
+
+                  <div class="srow">
+                    <span class="srow__n">01</span>
+                    <div class="fwrap">
+                      <input class="inp" value="Solution Architect" aria-label="Skill 1 name" />
+                    </div>
+                    <span></span>
+                    <span class="srow__c"
+                      ><button
+                        class="check"
+                        role="switch"
+                        aria-checked="false"
+                        aria-label="Solution Architect premium flex"
+                      ></button
+                    ></span>
+                    <span class="srow__mv">
+                      <button class="icb" disabled aria-label="Move Solution Architect up">
+                        ▲
+                      </button>
+                      <button class="icb" aria-label="Move Solution Architect down">▼</button>
+                    </span>
+                    <span class="numr">2</span>
+                    <span class="srow__x"
+                      ><button class="icb icb--danger" aria-label="Remove Solution Architect">
+                        ✕
+                      </button></span
+                    >
+                    <span class="srow__note"
+                      ><span class="statetag">Disabled — top row</span></span
+                    >
+                  </div>
+
+                  <div class="srow">
+                    <span class="srow__n">02</span>
+                    <div class="fwrap">
+                      <input class="inp" value="Senior Engineer" aria-label="Skill 2 name" />
+                    </div>
+                    <span></span>
+                    <span class="srow__c"
+                      ><button
+                        class="check"
+                        role="switch"
+                        aria-checked="false"
+                        aria-label="Senior Engineer premium flex"
+                      ></button
+                    ></span>
+                    <span class="srow__mv">
+                      <button class="icb" aria-label="Move Senior Engineer up">▲</button>
+                      <button class="icb" aria-label="Move Senior Engineer down">▼</button>
+                    </span>
+                    <span class="numr">3</span>
+                    <span class="srow__x"
+                      ><button class="icb icb--danger" aria-label="Remove Senior Engineer">
+                        ✕
+                      </button></span
+                    >
+                    <span class="srow__note"
+                      ><span class="statetag" style="border-style: solid; border-color: transparent"
+                        >Default</span
+                      ></span
+                    >
+                  </div>
+
+                  <div class="srow">
+                    <span class="srow__n">03</span>
+                    <div class="fwrap">
+                      <input class="inp is-hover" value="Engineer" aria-label="Skill 3 name" />
+                    </div>
+                    <span></span>
+                    <span class="srow__c"
+                      ><button
+                        class="check"
+                        role="switch"
+                        aria-checked="true"
+                        aria-label="Engineer premium flex"
+                      ></button
+                    ></span>
+                    <span class="srow__mv">
+                      <button class="icb" aria-label="Move Engineer up">▲</button>
+                      <button class="icb" aria-label="Move Engineer down">▼</button>
+                    </span>
+                    <span class="numr">4</span>
+                    <span class="srow__x"
+                      ><button class="icb icb--danger" aria-label="Remove Engineer">
+                        ✕
+                      </button></span
+                    >
+                    <span class="srow__note"><span class="statetag">Hover — name</span></span>
+                  </div>
+
+                  <div class="srow">
+                    <span class="srow__n">04</span>
+                    <div class="fwrap">
+                      <input class="inp" value="Junior Engineer" aria-label="Skill 4 name" />
+                    </div>
+                    <span></span>
+                    <span class="srow__c"
+                      ><button
+                        class="check"
+                        role="switch"
+                        aria-checked="true"
+                        aria-label="Junior Engineer premium flex"
+                      ></button
+                    ></span>
+                    <span class="srow__mv">
+                      <button class="icb" aria-label="Move Junior Engineer up">▲</button>
+                      <button class="icb" aria-label="Move Junior Engineer down">▼</button>
+                    </span>
+                    <span class="numr">1</span>
+                    <span class="srow__x"
+                      ><button class="icb icb--danger" aria-label="Remove Junior Engineer">
+                        ✕
+                      </button></span
+                    >
+                    <span class="srow__note"></span>
+                  </div>
+
+                  <div class="srow">
+                    <span class="srow__n">05</span>
+                    <div class="fwrap is-focus">
+                      <input class="inp" value="Data Engineer" aria-label="Skill 5 name" />
+                    </div>
+                    <span></span>
+                    <span class="srow__c"
+                      ><button
+                        class="check"
+                        role="switch"
+                        aria-checked="false"
+                        aria-label="Data Engineer premium flex"
+                      ></button
+                    ></span>
+                    <span class="srow__mv">
+                      <button class="icb" aria-label="Move Data Engineer up">▲</button>
+                      <button class="icb" aria-label="Move Data Engineer down">▼</button>
+                    </span>
+                    <span class="numr">1</span>
+                    <span class="srow__x"
+                      ><button class="icb icb--danger" aria-label="Remove Data Engineer">
+                        ✕
+                      </button></span
+                    >
+                    <span class="srow__note"><span class="statetag">Focus — name</span></span>
+                  </div>
+
+                  <div class="srow">
+                    <span class="srow__n">06</span>
+                    <div class="fwrap">
+                      <input class="inp" value="Platform Engineer" aria-label="Skill 6 name" />
+                    </div>
+                    <span></span>
+                    <span class="srow__c"
+                      ><button
+                        class="check"
+                        role="switch"
+                        aria-checked="false"
+                        aria-label="Platform Engineer premium flex"
+                      ></button
+                    ></span>
+                    <span class="srow__mv">
+                      <button class="icb is-hover" aria-label="Move Platform Engineer up">
+                        ▲
+                      </button>
+                      <button class="icb is-active" aria-label="Move Platform Engineer down">
+                        ▼
+                      </button>
+                    </span>
+                    <span class="numr">1</span>
+                    <span class="srow__x"
+                      ><button class="icb icb--danger" aria-label="Remove Platform Engineer">
+                        ✕
+                      </button></span
+                    >
+                    <span class="srow__note"
+                      ><span class="statetag">Hover · active — order</span></span
+                    >
+                  </div>
+
+                  <div class="srow">
+                    <span class="srow__n">07</span>
+                    <div class="fwrap">
+                      <input class="inp" value="Test Engineer" aria-label="Skill 7 name" />
+                    </div>
+                    <span></span>
+                    <span class="srow__c"
+                      ><button
+                        class="check"
+                        role="switch"
+                        aria-checked="false"
+                        aria-label="Test Engineer premium flex"
+                      ></button
+                    ></span>
+                    <span class="srow__mv">
+                      <button class="icb" aria-label="Move Test Engineer up">▲</button>
+                      <button class="icb" aria-label="Move Test Engineer down">▼</button>
+                    </span>
+                    <span class="numr">0</span>
+                    <span class="srow__x"
+                      ><button class="icb icb--danger" aria-label="Remove Test Engineer">
+                        ✕
+                      </button></span
+                    >
+                    <span class="srow__note"></span>
+                  </div>
+
+                  <div class="srow">
+                    <span class="srow__n">08</span>
+                    <div class="fwrap">
+                      <input class="inp" value="Squad Coordinator" aria-label="Skill 8 name" />
+                    </div>
+                    <span></span>
+                    <span class="srow__c"
+                      ><button
+                        class="check"
+                        role="switch"
+                        aria-checked="false"
+                        aria-label="Squad Coordinator premium flex"
+                      ></button
+                    ></span>
+                    <span class="srow__mv">
+                      <button class="icb" aria-label="Move Squad Coordinator up">▲</button>
+                      <button class="icb" aria-label="Move Squad Coordinator down">▼</button>
+                    </span>
+                    <span class="numr">0</span>
+                    <span class="srow__x"
+                      ><button class="icb icb--danger" aria-label="Remove Squad Coordinator">
+                        ✕
+                      </button></span
+                    >
+                    <span class="srow__note"></span>
+                  </div>
+
+                  <div class="srow">
+                    <span class="srow__n">09</span>
+                    <div class="fwrap">
+                      <input class="inp" value="Demand Analyst" aria-label="Skill 9 name" />
+                    </div>
+                    <span></span>
+                    <span class="srow__c"
+                      ><button
+                        class="check"
+                        role="switch"
+                        aria-checked="true"
+                        aria-label="Demand Analyst premium flex"
+                      ></button
+                    ></span>
+                    <span class="srow__mv">
+                      <button class="icb" aria-label="Move Demand Analyst up">▲</button>
+                      <button class="icb" disabled aria-label="Move Demand Analyst down">▼</button>
+                    </span>
+                    <span class="numr">0</span>
+                    <span class="srow__x"
+                      ><button class="icb icb--danger" disabled aria-label="Remove Demand Analyst">
+                        ✕
+                      </button></span
+                    >
+                    <span class="srow__note"
+                      ><span class="statetag">Disabled — in use</span></span
+                    >
+                  </div>
+                </div>
+                <p class="panel__foot">
+                  Demand Analyst cannot be removed: three estimates still ask for it. Clear those
+                  first and the control turns on.
+                </p>
+              </section>
+
+              <!-- ══ 2. Rate card ═══════════════════════════════════════ -->
+              <section class="panel" aria-labelledby="p2">
+                <div class="panel__head">
+                  <span class="panel__n">02</span>
+                  <h2 class="panel__t" id="p2">Rate card</h2>
+                  <span class="annot annot--faint">Zone C2</span>
+                  <p class="panel__cap">
+                    A project bills at the baseline rate until it passes the threshold. Every day
+                    beyond it bills at a flex rate — premium if the skill is marked premium flex,
+                    simple if it is not. Projects signed before the contract switch keep the old
+                    flex rates.
+                  </p>
+                </div>
+                <div class="panel__body">
+                  <div class="sub">
+                    <div class="frow">
+                      <div>
+                        <div class="frow__h">Currency</div>
+                        <div class="frow__d">
+                          Every euro figure in the cockpit is formatted from this.
+                        </div>
+                      </div>
+                      <div style="display: flex; justify-content: flex-end">
+                        <span class="sel"
+                          ><select aria-label="Currency">
+                            <option>EUR</option>
+                            <option>USD</option>
+                            <option>GBP</option>
+                          </select></span
+                        >
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="sub">
+                    <div class="sub__t">
+                      <span class="annot">Baseline</span>
+                      <span class="frow__d">One rule under the figure.</span>
+                    </div>
+                    <div class="frow">
+                      <div>
+                        <div class="frow__h">Threshold</div>
+                        <div class="frow__d">Days of one skill on one project before flex.</div>
+                      </div>
+                      <div class="fld fld--baseline">
+                        <div class="fwrap">
+                          <input class="inp" value="400" aria-label="Baseline threshold" />
+                        </div>
+                        <span class="fld__affix">MD</span>
+                      </div>
+                    </div>
+                    <div class="frow">
+                      <div>
+                        <div class="frow__h">Baseline rate</div>
+                        <div class="frow__d">Charged for every day up to the threshold.</div>
+                      </div>
+                      <div class="fld fld--baseline">
+                        <span class="fld__affix">€</span>
+                        <div class="fwrap">
+                          <input class="inp" value="800" aria-label="Baseline rate" />
+                        </div>
+                        <span class="fld__affix">/day</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="sub">
+                    <div class="sub__t">
+                      <span class="annot">Flex — projects signed before the switch</span>
+                      <span class="frow__d">Two rules under the figure.</span>
+                    </div>
+                    <div class="frow">
+                      <div>
+                        <div class="frow__h">Flex simple</div>
+                        <div class="frow__d">Skills not marked premium flex.</div>
+                      </div>
+                      <div class="fld fld--flex">
+                        <span class="fld__affix">€</span>
+                        <div class="fwrap">
+                          <input class="inp" value="500" aria-label="Old flex simple rate" />
+                        </div>
+                        <span class="fld__affix">/day</span>
+                      </div>
+                    </div>
+                    <div class="frow">
+                      <div>
+                        <div class="frow__h">Flex premium</div>
+                        <div class="frow__d">
+                          Engineer, Junior Engineer and Demand Analyst.
+                        </div>
+                      </div>
+                      <div class="fld fld--flex">
+                        <span class="fld__affix">€</span>
+                        <div class="fwrap">
+                          <input class="inp" value="1100" aria-label="Old flex premium rate" />
+                        </div>
+                        <span class="fld__affix">/day</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="sub">
+                    <div class="sub__t">
+                      <span class="annot">Flex — projects signed after the switch</span>
+                      <span class="frow__d">Two rules under the figure.</span>
+                    </div>
+                    <div class="frow">
+                      <div>
+                        <div class="frow__h">Flex simple</div>
+                        <div class="frow__d">Skills not marked premium flex.</div>
+                      </div>
+                      <div class="fld fld--flex">
+                        <span class="fld__affix">€</span>
+                        <div class="fwrap">
+                          <input class="inp" value="380" aria-label="New flex simple rate" />
+                        </div>
+                        <span class="fld__affix">/day</span>
+                      </div>
+                    </div>
+                    <div class="frow frow--top">
+                      <div>
+                        <div class="frow__h">Flex premium</div>
+                        <div class="frow__d">
+                          Engineer, Junior Engineer and Demand Analyst.
+                        </div>
+                      </div>
+                      <div>
+                        <div class="fld fld--flex fld--error" aria-describedby="rate-err">
+                          <span class="fld__affix">€</span>
+                          <div class="fwrap">
+                            <input
+                              class="inp"
+                              value="90"
+                              aria-invalid="true"
+                              aria-label="New flex premium rate"
+                            />
+                          </div>
+                          <span class="fld__affix">/day</span>
+                        </div>
+                        <p class="err" id="rate-err">
+                          <span class="statetag statetag--error">Error</span> Premium flex cannot
+                          sit below simple flex, €380.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p class="panel__foot">
+                  Rates apply from the next save. Contract figures already exported keep the rate
+                  they were exported with.
+                </p>
+              </section>
+
+              <!-- ══ 3. Business days ═══════════════════════════════════ -->
+              <section class="panel" aria-labelledby="p3">
+                <div class="panel__head">
+                  <span class="panel__n">03</span>
+                  <h2 class="panel__t" id="p3">Business days</h2>
+                  <span class="annot annot--faint">Zone C3</span>
+                  <p class="panel__cap">
+                    One FTE-month is one person for all the business days in that month. Override a
+                    month when a shutdown or a public holiday run means the calendar is wrong.
+                  </p>
+                </div>
+                <div class="panel__body panel__body--flush">
+                  <div class="bd">
+                    <div class="bdc bdc--head">
+                      <span class="annot">Month</span><span class="annot head-r">Real</span
+                      ><span class="annot head-r">Override</span>
+                    </div>
+                    <div class="bdc bdc--head">
+                      <span class="annot">Month</span><span class="annot head-r">Real</span
+                      ><span class="annot head-r">Override</span>
+                    </div>
+                    <div class="bdc bdc--head">
+                      <span class="annot">Month</span><span class="annot head-r">Real</span
+                      ><span class="annot head-r">Override</span>
+                    </div>
+
+                    <div class="bdc bdc--closed">
+                      <span class="bdc__m">Apr 26</span><span class="bdc__real">22</span>
+                      <input class="inp" disabled placeholder="Locked" aria-label="Apr 26 override" />
+                    </div>
+                    <div class="bdc bdc--closed">
+                      <span class="bdc__m">May 26</span><span class="bdc__real">21</span>
+                      <input class="inp" disabled placeholder="Locked" aria-label="May 26 override" />
+                    </div>
+                    <div class="bdc bdc--closed">
+                      <span class="bdc__m">Jun 26</span><span class="bdc__real">22</span>
+                      <input class="inp" disabled placeholder="Locked" aria-label="Jun 26 override" />
+                    </div>
+
+                    <div class="bdc">
+                      <span class="bdc__m">Jul 26</span><span class="bdc__real">23</span>
+                      <input class="inp" placeholder="—" aria-label="Jul 26 override" />
+                    </div>
+                    <div class="bdc bdc--override">
+                      <span class="bdc__m">Aug 26</span
+                      ><span class="bdc__real bdc__real--replaced">21</span>
+                      <input class="inp" value="15" aria-label="Aug 26 override" />
+                    </div>
+                    <div class="bdc">
+                      <span class="bdc__m">Sep 26</span><span class="bdc__real">22</span>
+                      <input class="inp" placeholder="—" aria-label="Sep 26 override" />
+                    </div>
+
+                    <div class="bdc">
+                      <span class="bdc__m">Oct 26</span><span class="bdc__real">22</span>
+                      <input class="inp" placeholder="—" aria-label="Oct 26 override" />
+                    </div>
+                    <div class="bdc">
+                      <span class="bdc__m">Nov 26</span><span class="bdc__real">21</span>
+                      <input class="inp" placeholder="—" aria-label="Nov 26 override" />
+                    </div>
+                    <div class="bdc bdc--override">
+                      <span class="bdc__m">Dec 26</span
+                      ><span class="bdc__real bdc__real--replaced">23</span>
+                      <input class="inp" value="17" aria-label="Dec 26 override" />
+                    </div>
+
+                    <div class="bdc">
+                      <span class="bdc__m">Jan 27</span><span class="bdc__real">21</span>
+                      <input class="inp" placeholder="—" aria-label="Jan 27 override" />
+                    </div>
+                    <div class="bdc">
+                      <span class="bdc__m">Feb 27</span><span class="bdc__real">20</span>
+                      <input class="inp" placeholder="—" aria-label="Feb 27 override" />
+                    </div>
+                    <div class="bdc">
+                      <span class="bdc__m">Mar 27</span><span class="bdc__real">23</span>
+                      <input class="inp" placeholder="—" aria-label="Mar 27 override" />
+                    </div>
+
+                    <div class="bdc">
+                      <span class="bdc__m">Apr 27</span><span class="bdc__real">22</span>
+                      <input class="inp" placeholder="—" aria-label="Apr 27 override" />
+                    </div>
+                    <div class="bdc">
+                      <span class="bdc__m">May 27</span><span class="bdc__real">21</span>
+                      <input class="inp" placeholder="—" aria-label="May 27 override" />
+                    </div>
+                    <div class="bdc">
+                      <span class="bdc__m">Jun 27</span><span class="bdc__real">22</span>
+                      <input class="inp" placeholder="—" aria-label="Jun 27 override" />
+                    </div>
+                  </div>
+                </div>
+                <p class="panel__foot">
+                  Q2.26 is closed, so its three months are locked. An overridden month strikes the
+                  calendar figure and rules the one that replaced it.
+                </p>
+              </section>
+
+              <!-- ══ 4. SOW registry ════════════════════════════════════ -->
+              <section class="panel" aria-labelledby="p4">
+                <div class="panel__head">
+                  <span class="panel__n">04</span>
+                  <h2 class="panel__t" id="p4">Work Order registry</h2>
+                  <span class="annot annot--faint">Zone E4</span>
+                  <p class="panel__cap">
+                    The code is fixed: estimates, contracts and every export point at it. The label
+                    is yours, and it is what the cockpit shows on screen.
+                  </p>
+                </div>
+                <div class="panel__body panel__body--flush">
+                  <div class="sowrow sowrow--head">
+                    <span class="annot">Code</span><span class="annot">Label</span
+                    ><span class="annot head-r">Projects</span>
+                  </div>
+                  <div class="sowrow">
+                    <span class="code code--contracted">SOW-A1</span>
+                    <div class="fwrap">
+                      <input
+                        class="inp"
+                        value="Platform consolidation"
+                        aria-label="SOW-A1 label"
+                      />
+                    </div>
+                    <span class="sowrow__u">4</span>
+                  </div>
+                  <div class="sowrow">
+                    <span class="code code--contracted">SOW-B2</span>
+                    <div class="fwrap">
+                      <input
+                        class="inp"
+                        value="Reporting and analytics"
+                        aria-label="SOW-B2 label"
+                      />
+                    </div>
+                    <span class="sowrow__u">4</span>
+                  </div>
+                </div>
+                <p class="panel__foot">
+                  Codes come from the signed paperwork and cannot be edited here. To retire one,
+                  move its projects first.
+                </p>
+              </section>
+
+              <!-- ══ 5. Dataset ═════════════════════════════════════════ -->
+              <section class="panel" aria-labelledby="p5">
+                <div class="panel__head">
+                  <span class="panel__n">05</span>
+                  <h2 class="panel__t" id="p5">Dataset</h2>
+                  <span class="annot annot--faint">Zone G5</span>
+                  <p class="panel__cap">
+                    Everything on every sheet — roster, allocations, estimates, contracts,
+                    settings — is one file.
+                  </p>
+                </div>
+                <div class="panel__body">
+                  <div class="act">
+                    <div>
+                      <div class="act__h">Export</div>
+                      <p class="act__d" style="margin: 2px 0 0">
+                        Downloads the whole dataset as one JSON file, stamped with today's date.
+                      </p>
+                    </div>
+                    <div class="act__b">
+                      <span class="statetag">Active</span>
+                      <button class="btn is-active">Export</button>
+                    </div>
+                  </div>
+
+                  <div class="act">
+                    <div>
+                      <div class="act__h">Import</div>
+                      <p class="act__d" style="margin: 2px 0 0">
+                        Replaces everything with the contents of a file you choose. The cockpit
+                        shows you what will change before it writes.
+                      </p>
+                    </div>
+                    <div class="act__b">
+                      <span class="statetag">Hover</span>
+                      <button class="btn is-hover">Choose a file</button>
+                    </div>
+                  </div>
+
+                  <div class="act">
+                    <div>
+                      <div class="act__h">Reset to the demo dataset</div>
+                      <p class="act__d" style="margin: 2px 0 0">
+                        Throws away every change and loads the twelve demo people, eight demo
+                        projects and the rate card above. Export first if you want any of it back.
+                      </p>
+                    </div>
+                    <div class="act__b">
+                      <button class="btn btn--danger">Reset to seed</button>
+                    </div>
+                  </div>
+
+                  <div class="act">
+                    <div>
+                      <div class="act__h">Undo the last import</div>
+                      <p class="act__d" style="margin: 2px 0 0">
+                        Nothing has been imported in this session, so there is nothing to undo.
+                      </p>
+                    </div>
+                    <div class="act__b">
+                      <span class="statetag">Disabled</span>
+                      <button class="btn" disabled>Undo import</button>
+                    </div>
+                  </div>
+
+                  <p class="note">
+                    Your data lives in the cockpit's database, and this browser keeps the last
+                    saved copy so a dropped connection does not cost you an edit. Two tabs on the
+                    same quarter both write; the second save wins and the first is recorded as
+                    lost in the revision table. An export is the only copy you control.
+                  </p>
+                </div>
+              </section>
+            </div>
+          </div>
+        </main>
+
+        <div class="titleblock">
+          <div class="tb__cell">
+            <span class="tb__k">Drawing</span><span class="tb__v">DATA &amp; SETTINGS</span>
+          </div>
+          <div class="tb__cell"><span class="tb__k">Scale</span><span class="tb__v">1 : 1</span></div>
+          <div class="tb__cell">
+            <span class="tb__k">Rev</span><span class="tb__v tb__v--rev">D</span>
+          </div>
+          <div class="tb__cell"><span class="tb__k">Sheet</span><span class="tb__v">6 OF 6</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Cyanotype</button>
+    </div>
+  </body>
+</html>

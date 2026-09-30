@@ -1,0 +1,2738 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design system — Unified Foundry</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <style>
+      /* ==================================================================
+         08-system.html — the reference sheet.
+         Everything below is either (a) page furniture for this sheet only,
+         or (b) a PROPOSED component that does not exist in sheet.css yet
+         and is marked "proposed" in the markup. See the report.
+         Every colour is a var(). No literal hex anywhere in this file.
+         ================================================================== */
+
+      /* ---- page furniture ---- */
+      .sys {
+        padding: 0;
+        min-width: 0;
+      }
+      .sect {
+        border-top: var(--w-line-thick) solid var(--c-line-thick);
+        padding: var(--sp-5);
+        min-width: 0;
+      }
+      .sect:first-child {
+        border-top: 0;
+      }
+      .sect__head {
+        display: flex;
+        align-items: baseline;
+        gap: var(--sp-3);
+        margin-bottom: var(--sp-4);
+        flex-wrap: wrap;
+      }
+      .sect__n {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-faint);
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        padding: 0 5px;
+      }
+      .sect__t {
+        font-size: var(--fs-md);
+        font-weight: 600;
+      }
+      .sect__cap {
+        color: var(--c-ink-muted);
+        font-size: var(--fs-xs);
+        max-width: 96ch;
+        margin: 0;
+      }
+      .note {
+        color: var(--c-ink-muted);
+        font-size: var(--fs-xs);
+        max-width: 96ch;
+        margin: var(--sp-3) 0 0;
+      }
+      .note--tight {
+        margin-top: var(--sp-2);
+      }
+      /* two regions at width, never a wider table */
+      .cols2 {
+        display: grid;
+        gap: var(--sp-5);
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 1920px) {
+        .cols2 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          align-items: start;
+        }
+      }
+
+      /* a flag saying whether a thing is real yet — honesty, not decoration */
+      .flag {
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        padding: 1px 5px;
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        color: var(--c-ink-muted);
+        white-space: nowrap;
+      }
+      .flag--live {
+        border-color: var(--c-line-thick);
+        color: var(--c-ink);
+      }
+      .flag--proposed {
+        border-style: dashed;
+        color: var(--c-warn);
+        border-color: var(--c-warn);
+      }
+
+      /* ---- 1. palette ---- */
+      /* A grid stops being readable past ~1800px because the eye has to travel
+         from the token name to the verdict. At 2560+ the reclaimed width becomes
+         a second region — the notes dock beside the table — never a wider grid. */
+      .palwrap {
+        display: grid;
+        gap: var(--sp-5);
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 2560px) {
+        .palwrap {
+          grid-template-columns: minmax(0, var(--grid-max)) minmax(360px, 1fr);
+          align-items: start;
+        }
+      }
+      .pal {
+        max-width: var(--grid-max);
+        display: grid;
+        grid-template-columns: 30px minmax(200px, 1fr) 82px 104px 116px 54px 50px;
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        border-right: 0;
+        border-bottom: 0;
+        min-width: 0;
+      }
+      .pal > * {
+        border-right: var(--w-line-thin) solid var(--c-line-thin);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+        padding: 0 var(--sp-2);
+        min-height: 26px;
+        display: flex;
+        align-items: center;
+        min-width: 0;
+      }
+      .pal__grp {
+        grid-column: 1 / -1;
+        background: var(--c-sheet-2);
+        border-top: var(--w-line-thick) solid var(--c-line-thick);
+        font-family: var(--font-condensed);
+        font-size: var(--annot-size);
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink);
+        gap: var(--sp-2);
+      }
+      .pal__h {
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-faint);
+        justify-content: flex-end;
+      }
+      .pal__h--start {
+        justify-content: flex-start;
+      }
+      .pal__sw {
+        padding: 0;
+        justify-content: center;
+      }
+      .pal__sw i {
+        display: block;
+        width: 100%;
+        height: 100%;
+        min-height: 26px;
+        border-right: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .pal__tok {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+      }
+      .pal__hex,
+      .pal__r {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        justify-content: flex-end;
+        color: var(--c-ink-muted);
+      }
+      .pal__need {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        justify-content: flex-end;
+        color: var(--c-ink-faint);
+      }
+      .pal__v {
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        justify-content: flex-end;
+      }
+      .is-pass {
+        color: var(--c-ink-muted);
+      }
+      /* a failure is a word, a weight and a hue — three channels */
+      .is-fail {
+        color: var(--c-deficit);
+        font-weight: 700;
+        background: var(--t-deficit);
+      }
+      .is-na {
+        color: var(--c-ink-faint);
+      }
+
+      /* ---- 2. the channel table, drawn ---- */
+      .chan {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        min-width: 0;
+        max-width: 1000px;
+      }
+      .chan__t {
+        display: flex;
+        align-items: center;
+        gap: var(--sp-2);
+        padding: var(--sp-2) var(--sp-3);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        background: var(--c-sheet-2);
+      }
+      .chan__row {
+        display: grid;
+        grid-template-columns: minmax(96px, 150px) minmax(0, 1fr);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .chan__row:last-child {
+        border-bottom: 0;
+      }
+      .chan__k {
+        padding: var(--sp-2) var(--sp-3);
+        border-right: var(--w-line-thin) solid var(--c-line-thin);
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        justify-content: center;
+      }
+      .chan__ch {
+        font-size: 10px;
+        color: var(--c-ink-faint);
+        font-family: var(--font-condensed);
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+      }
+      .chan__d {
+        padding: var(--sp-2) var(--sp-3);
+        display: flex;
+        align-items: center;
+        gap: var(--sp-3);
+        flex-wrap: wrap;
+        min-width: 0;
+      }
+      .grey {
+        filter: grayscale(1);
+      }
+      /* the four state cells, exactly as the heatmap renders them */
+      .scell {
+        min-width: 62px;
+        min-height: var(--row-dense);
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 var(--sp-2);
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        font-family: var(--font-mono);
+        font-size: var(--fs-md);
+      }
+      /* contracted vs pipeline, as bars */
+      .bar {
+        height: 18px;
+        width: 92px;
+        border: var(--w-line-thin) solid var(--c-line-thick);
+      }
+      .bar--solid {
+        background: var(--c-neutral);
+      }
+      .bar--pipe {
+        background: var(--c-sheet);
+      }
+      /* baseline vs flex tier: single vs double underline (PROPOSED) */
+      .tier {
+        font-family: var(--font-mono);
+        font-size: var(--fs-md);
+        padding-bottom: 5px;
+        border-bottom: var(--w-line-thin) solid var(--c-ink);
+      }
+      .tier--flex {
+        border-bottom-style: double;
+        border-bottom-width: 3px;
+      }
+
+      /* ---- 3. type ---- */
+      .spec {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        max-width: 860px;
+      }
+      .spec__r {
+        display: grid;
+        grid-template-columns: 116px 64px minmax(0, 1fr);
+        gap: var(--sp-3);
+        align-items: baseline;
+        padding: var(--sp-2) var(--sp-3);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .spec__r:last-child {
+        border-bottom: 0;
+      }
+      .spec__tok {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+      }
+      .spec__px {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-faint);
+        text-align: right;
+      }
+      .fam {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        max-width: 860px;
+        padding: var(--sp-3);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        border-bottom: 0;
+      }
+      .fam:last-child {
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .fam__s {
+        font-size: var(--fs-lg);
+      }
+      .tnum {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        max-width: 620px;
+      }
+      .tnum__c {
+        padding: var(--sp-2) var(--sp-3);
+        border-right: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .tnum__c:last-child {
+        border-right: 0;
+      }
+      .tnum__l {
+        text-align: right;
+        font-size: var(--fs-md);
+        line-height: 1.45;
+      }
+      /* A genuinely proportional face. The fallback standing in for Plex Sans on
+         Windows is Segoe UI, whose figures are already tabular, so asking for
+         font-variant-numeric: normal there proves nothing — the two columns come
+         out identical and the demonstration lies. A serif with old-style figures
+         makes the real failure visible. */
+      .tnum__l--prop {
+        font-family: Georgia, 'Times New Roman', 'Liberation Serif', serif;
+        font-variant-numeric: proportional-nums oldstyle-nums;
+        font-feature-settings: 'pnum' 1, 'onum' 1;
+      }
+
+      /* ---- 4. line weights ---- */
+      .lw {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        max-width: 1280px;
+      }
+      .lw__r {
+        display: grid;
+        grid-template-columns: 172px minmax(0, 1fr);
+        gap: var(--sp-3);
+        align-items: center;
+        padding: var(--sp-2) var(--sp-3);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .lw__r:last-child {
+        border-bottom: 0;
+      }
+      .lw__m {
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+      }
+      .lw__m b {
+        color: var(--c-ink);
+        font-weight: 600;
+      }
+
+      /* ---- 5. components ---- */
+      .comp {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        margin-bottom: var(--sp-4);
+        min-width: 0;
+        max-width: var(--grid-max);
+      }
+      .comp__t {
+        display: flex;
+        align-items: center;
+        gap: var(--sp-2);
+        padding: var(--sp-2) var(--sp-3);
+        background: var(--c-sheet-2);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        flex-wrap: wrap;
+      }
+      .comp__t h3 {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+      .states {
+        display: flex;
+        flex-wrap: wrap;
+      }
+      .st {
+        border-right: var(--w-line-thin) solid var(--c-line-thin);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+        padding: var(--sp-2) var(--sp-3) var(--sp-3);
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-2);
+        min-width: 132px;
+        flex: 0 0 auto;
+      }
+      .st__k {
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-faint);
+      }
+      .st__b {
+        display: flex;
+        align-items: center;
+        gap: var(--sp-2);
+        min-height: 30px;
+        flex-wrap: wrap;
+      }
+      /* the corner ticks stand 9px outside the control; give them room */
+      .st--roomy {
+        padding: var(--sp-2) var(--sp-5) var(--sp-5);
+      }
+      .st--na .st__b {
+        color: var(--c-ink-faint);
+        font-size: var(--fs-xs);
+      }
+
+      /* forced visual states — these mirror the real pseudo-class rules 1:1 */
+      .btn.is-hover {
+        background: var(--c-sheet-2);
+      }
+      .btn--primary.is-hover {
+        background: var(--c-ink-muted);
+      }
+      .btn.is-active {
+        transform: translateY(1px);
+        background: var(--c-sheet-2);
+      }
+      .btn--primary.is-active {
+        transform: translateY(1px);
+        background: var(--c-ink-muted);
+      }
+      .is-focus {
+        outline: var(--w-line-thick) solid var(--c-ink);
+        outline-offset: 2px;
+      }
+      /* PROPOSED: DESIGN.md specifies 4px corner ticks OUTSIDE the focus box.
+         sheet.css ships the box only. This is the missing half. */
+      .focus-ticks {
+        position: relative;
+      }
+      /* Four L-shaped ticks standing 9px outside the focus box. This needs four
+         elements: a clip-path cannot cut four disjoint corners out of one ring
+         (it has no holes and the zero-area-bridge trick fills the edges in), and
+         a border-image would have to hardcode the ink as a literal inside an SVG
+         data URI, which the palette rule forbids. Four spans is the honest cost. */
+      .tick {
+        position: absolute;
+        width: 9px;
+        height: 9px;
+        pointer-events: none;
+      }
+      .tick:nth-of-type(1) {
+        top: -9px;
+        left: -9px;
+        border-top: var(--w-line-thick) solid var(--c-ink);
+        border-left: var(--w-line-thick) solid var(--c-ink);
+      }
+      .tick:nth-of-type(2) {
+        top: -9px;
+        right: -9px;
+        border-top: var(--w-line-thick) solid var(--c-ink);
+        border-right: var(--w-line-thick) solid var(--c-ink);
+      }
+      .tick:nth-of-type(3) {
+        bottom: -9px;
+        right: -9px;
+        border-bottom: var(--w-line-thick) solid var(--c-ink);
+        border-right: var(--w-line-thick) solid var(--c-ink);
+      }
+      .tick:nth-of-type(4) {
+        bottom: -9px;
+        left: -9px;
+        border-bottom: var(--w-line-thick) solid var(--c-ink);
+        border-left: var(--w-line-thick) solid var(--c-ink);
+      }
+      /* PROPOSED: error on a control */
+      .btn.is-error,
+      .in.is-error {
+        border-color: var(--c-deficit);
+        border-width: var(--w-line-thick);
+        border-style: solid;
+        color: var(--c-deficit);
+      }
+      .err {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: var(--fs-xs);
+        color: var(--c-deficit);
+      }
+      .err b {
+        font-family: var(--font-mono);
+        font-weight: 700;
+      }
+      /* PROPOSED: loading. A 2px rule sweeping the control's width — the
+         drawing's own idiom, no spinner, compositor-only. */
+      .load {
+        position: relative;
+      }
+      .load::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -4px;
+        height: var(--w-line-thick);
+        background: var(--c-ink);
+        transform-origin: left;
+        animation: sweep 1.1s var(--ease-standard) infinite;
+      }
+      @keyframes sweep {
+        0% {
+          transform: scaleX(0.05);
+        }
+        50% {
+          transform: scaleX(1);
+        }
+        100% {
+          transform: scaleX(0.05);
+        }
+      }
+      /* reduced motion is a second design, not a frozen frame */
+      @media (prefers-reduced-motion: reduce) {
+        .load::after {
+          animation: none;
+          transform: scaleX(0.45);
+        }
+      }
+
+      /* PROPOSED: text + money input */
+      .in {
+        font-family: var(--font-sans);
+        font-size: var(--fs-sm);
+        padding: 5px var(--sp-2);
+        background: var(--c-sheet);
+        color: var(--c-ink);
+        border: var(--w-line-thin) solid var(--c-line-thick);
+        border-radius: var(--r-none);
+        width: 128px;
+        min-width: 0;
+      }
+      .in.is-hover {
+        background: var(--c-sheet-2);
+      }
+      .in:disabled,
+      .in.is-disabled {
+        border-style: dashed;
+        border-width: var(--w-line-thin);
+        color: var(--c-ink-faint);
+        background: transparent;
+      }
+      .in--money {
+        font-family: var(--font-mono);
+        text-align: right;
+        font-variant-numeric: tabular-nums lining-nums;
+        width: 118px;
+      }
+      .money {
+        display: inline-flex;
+        align-items: stretch;
+        border: var(--w-line-thin) solid var(--c-line-thick);
+      }
+      .money__cur {
+        display: flex;
+        align-items: center;
+        padding: 0 6px;
+        border-right: var(--w-line-thin) solid var(--c-line-thin);
+        background: var(--c-sheet-2);
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+      }
+      .money .in {
+        border: 0;
+      }
+      .money.is-error {
+        border-color: var(--c-deficit);
+        border-width: var(--w-line-thick);
+      }
+      .money.is-disabled {
+        border-style: dashed;
+      }
+      .money.is-disabled .money__cur {
+        background: transparent;
+        color: var(--c-ink-faint);
+      }
+
+      /* PROPOSED: select */
+      .sel {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        border: var(--w-line-thin) solid var(--c-line-thick);
+        background: var(--c-sheet);
+      }
+      .sel select {
+        appearance: none;
+        background: transparent;
+        border: 0;
+        outline: 0;
+        padding: 5px 26px 5px var(--sp-2);
+        font-family: var(--font-sans);
+        font-size: var(--fs-sm);
+        color: inherit;
+        width: 148px;
+      }
+      .sel__c {
+        position: absolute;
+        right: 7px;
+        pointer-events: none;
+        display: flex;
+      }
+      .sel.is-hover {
+        background: var(--c-sheet-2);
+      }
+      .sel.is-open {
+        border-width: var(--w-line-thick);
+      }
+      .sel.is-disabled {
+        border-style: dashed;
+        color: var(--c-ink-faint);
+      }
+      .sel.is-error {
+        border-color: var(--c-deficit);
+        border-width: var(--w-line-thick);
+      }
+      .pop {
+        border: var(--w-line-thick) solid var(--c-line-thick);
+        background: var(--c-sheet);
+        box-shadow: var(--sh-overlay);
+        width: 172px;
+      }
+      .pop__o {
+        display: block;
+        padding: 5px var(--sp-2);
+        font-size: var(--fs-sm);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .pop__o:last-child {
+        border-bottom: 0;
+      }
+      .pop__o[aria-selected='true'] {
+        background: var(--c-ink);
+        color: var(--c-sheet);
+      }
+
+      /* PROPOSED: toggle. Square, because a drawing has corners. The label is
+         the redundant channel — position alone is not enough. */
+      .tg {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--sp-2);
+      }
+      .tg__t {
+        width: 38px;
+        height: 20px;
+        border: var(--w-line-thin) solid var(--c-line-thick);
+        display: flex;
+        align-items: center;
+        padding: 2px;
+        background: var(--c-sheet);
+      }
+      .tg__k {
+        width: 14px;
+        height: 14px;
+        background: var(--c-line-thick);
+        transform: translateX(0);
+        transition: transform var(--dur-fast) var(--ease-standard);
+      }
+      .tg.is-on .tg__t {
+        background: var(--c-ink);
+      }
+      .tg.is-on .tg__k {
+        background: var(--c-sheet);
+        transform: translateX(16px);
+      }
+      .tg__l {
+        font-family: var(--font-condensed);
+        font-size: var(--annot-size);
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-muted);
+      }
+      .tg.is-hover .tg__t {
+        background: var(--c-sheet-2);
+      }
+      .tg.is-on.is-hover .tg__t {
+        background: var(--c-ink-muted);
+      }
+      .tg.is-disabled .tg__t {
+        border-style: dashed;
+      }
+      .tg.is-disabled .tg__k {
+        background: var(--c-ink-faint);
+      }
+      .tg.is-disabled .tg__l {
+        color: var(--c-ink-faint);
+      }
+      .tg.is-error .tg__t {
+        border-color: var(--c-deficit);
+        border-width: var(--w-line-thick);
+      }
+
+      /* PROPOSED: the editable grid cell. No chrome at rest. */
+      .ec {
+        width: 92px;
+        height: var(--row-dense);
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 var(--sp-2);
+        font-family: var(--font-mono);
+        font-size: var(--fs-md);
+        border: var(--w-line-thin) solid transparent;
+        background: var(--c-sheet);
+      }
+      .ec-wrap {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        display: inline-block;
+      }
+      .ec.is-hover {
+        border: var(--w-line-thin) dashed var(--c-line-thick);
+      }
+      .ec.is-focus {
+        border: var(--w-line-thick) solid var(--c-ink);
+        outline: 0;
+      }
+      .ec.is-commit {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-thickness: var(--w-line-thick);
+      }
+      .ec.is-disabled {
+        color: var(--c-ink-faint);
+      }
+      .ec.is-error {
+        border: var(--w-line-thick) solid var(--c-deficit);
+        background: var(--t-deficit);
+        color: var(--c-deficit);
+      }
+
+      /* PROPOSED: modal / confirm. Overlays escape their container in the real
+         app (<dialog> or the popover API); drawn inline here. */
+      .modal {
+        width: 100%;
+        max-width: 360px;
+        background: var(--c-sheet);
+        border: var(--w-line-thick) solid var(--c-line-thick);
+        box-shadow: var(--sh-overlay);
+      }
+      .modal__t {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--sp-3);
+        padding: var(--sp-2) var(--sp-3);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .modal__b {
+        padding: var(--sp-3);
+        font-size: var(--fs-sm);
+        color: var(--c-ink-muted);
+      }
+      .modal__f {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--sp-2);
+        padding: var(--sp-2) var(--sp-3);
+        border-top: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .modal--confirm .modal__t {
+        border-bottom-color: var(--c-deficit);
+      }
+
+      /* PROPOSED: empty state. ISO's phantom line: a field to be filled. */
+      .empty {
+        border: var(--w-line-thin) dashed var(--c-line-thin);
+        padding: var(--sp-5) var(--sp-4);
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--sp-2);
+        max-width: 360px;
+      }
+      .empty p {
+        margin: 0;
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+        max-width: 42ch;
+      }
+
+      /* ---- 6. space and rows ---- */
+      .sp {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .sp__r {
+        display: grid;
+        grid-template-columns: 78px 54px minmax(0, 1fr);
+        gap: var(--sp-3);
+        align-items: center;
+        padding: 3px var(--sp-3);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .sp__r:last-child {
+        border-bottom: 0;
+      }
+      .sp__bar {
+        height: 9px;
+        background: var(--c-neutral);
+      }
+      .rows {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--sp-4);
+        flex-wrap: wrap;
+      }
+      .rowdemo {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        min-width: 210px;
+      }
+      .rowdemo div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--sp-3);
+        padding: 0 var(--sp-3);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+        font-family: var(--font-mono);
+        font-size: var(--fs-sm);
+      }
+      .rowdemo div:last-child {
+        border-bottom: 0;
+      }
+      .rowdemo--dense div {
+        height: var(--row-dense);
+      }
+      .rowdemo--std div {
+        height: var(--row-standard);
+      }
+
+      .mockbar {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        z-index: 999;
+        display: flex;
+        gap: 1px;
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .mockbar button {
+        border: 0;
+        background: var(--c-ink);
+        color: var(--c-sheet);
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <nav class="nav" aria-label="Sections">
+        <div class="nav__brand">
+          <div class="annot">Unified Foundry</div>
+          <div style="font-size: var(--fs-xs); color: var(--c-ink-faint)">
+            Resource &amp; contract cockpit
+          </div>
+        </div>
+
+        <div class="nav__group annot annot--faint">Q3.26</div>
+        <a class="nav__item" href="01-overview.html">Overview</a>
+        <a class="nav__item" href="02-capacity.html">Team</a>
+        <a class="nav__item" href="03-estimates.html">Estimates</a>
+
+        <div class="nav__group annot annot--faint">Full horizon</div>
+        <a class="nav__item" href="04-roadmap.html">Roadmap</a>
+        <a class="nav__item" href="05-contract.html">Contract</a>
+
+        <div class="nav__group annot annot--faint">Setup</div>
+        <a class="nav__item" href="06-data.html">Data</a>
+      </nav>
+
+      <div class="sheet">
+        <div class="zone zone--top" aria-hidden="true">
+          <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span
+          ><span>G</span><span>H</span>
+        </div>
+        <div class="zone zone--left" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+        <div class="zone zone--right" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+
+        <main class="sheet__body">
+          <div class="datum">
+            <div class="datum__id">
+              <div class="annot annot--faint">Drawing</div>
+              <h1 class="datum__title">Design system</h1>
+              <div style="font-size: var(--fs-xs); color: var(--c-ink-muted)">
+                Read this instead of guessing.
+              </div>
+            </div>
+
+            <div class="datum__figs">
+              <div class="fig">
+                <span class="annot annot--faint">Colour tokens</span>
+                <span class="fig__val" data-count="tokens">—</span>
+                <span class="fig__unit">incl. 5 derived tints</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Pairs measured</span>
+                <span class="fig__val" data-count="pairs">—</span>
+                <span class="fig__unit">live, this theme</span>
+              </div>
+              <div class="fig" id="failfig">
+                <span class="annot annot--faint">Below threshold</span>
+                <span class="fig__val fig__val--hero" data-count="fails">—</span>
+                <span class="fig__unit" data-count="failsub">—</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Components</span>
+                <span class="fig__val">12</span>
+                <span class="fig__unit">4 shipped · 8 proposed</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet__work">
+            <aside class="revs" aria-label="Revisions">
+              <div class="revs__t annot">Revisions</div>
+              <div class="rev">
+                <span class="rev__id">A</span><span class="rev__zone">—</span>
+                <span>Sheet issued</span>
+              </div>
+            </aside>
+
+            <div class="sys">
+              <!-- ============================================ 1. PALETTE -->
+              <section class="sect">
+                <div class="sect__head">
+                  <span class="sect__n">01</span>
+                  <h2 class="sect__t">Every colour token, measured against the sheet it sits on</h2>
+                  <span class="flag flag--live" id="themeflag">Theme: light</span>
+                </div>
+                <p class="sect__cap">
+                  Ratios are computed in the browser from the rendered colour, not copied from a
+                  table, so they change the moment you switch theme. Text owes 4.5:1, a rule owes
+                  3:1. A ground carries no threshold of its own. The two ratio columns are against
+                  <span class="num">--c-sheet</span> and the recessed
+                  <span class="num">--c-sheet-2</span>; for the derived tints they are ink-on-tint
+                  and own-hue-on-tint, because a tint is only ever a background.
+                </p>
+
+                <div class="palwrap">
+                <div class="pal" id="pal">
+                  <!-- rows injected; see the script. Nothing here is hand-typed. -->
+                </div>
+
+                <div>
+                <p class="note" id="palnote" style="margin-top: 0"></p>
+                <p class="note note--tight">
+                  Why the tint rows carry a 4.5:1 threshold and not 3:1: a heatmap figure is 15px
+                  at weight 600, and 17px above 1920. WCAG's large-text relaxation starts at
+                  18.66px bold, so neither qualifies. <span class="num">.cell--deficit</span> and
+                  its three siblings set <span class="num">background: var(--t-*)</span> with
+                  <span class="num">color: var(--c-*)</span>, which makes hue-on-tint the pair the
+                  user actually reads — not hue-on-sheet, which is the pair the palette was signed
+                  off against.
+                </p>
+                </div>
+                </div>
+              </section>
+
+              <!-- ==================================== 2. THE CHANNEL TABLE -->
+              <section class="sect">
+                <div class="sect__head">
+                  <span class="sect__n">02</span>
+                  <h2 class="sect__t">Colour is never the only channel — and here is the proof</h2>
+                </div>
+                <p class="sect__cap">
+                  Four meanings, four channels. The right-hand panel is the identical markup with
+                  <span class="num">filter: grayscale(1)</span> over it. Anything still legible on
+                  the right is carried by something other than hue. Read the two panels against each
+                  other: that comparison is the whole argument.
+                </p>
+
+                <div class="cols2">
+                  <div class="chan">
+                    <div class="chan__t">
+                      <span class="annot">As rendered</span>
+                      <span class="flag">Hue available</span>
+                    </div>
+
+                    <div class="chan__row">
+                      <div class="chan__k">
+                        <span class="annot">Gap state</span>
+                        <span class="chan__ch">Hue + sign + dimension</span>
+                      </div>
+                      <div class="chan__d">
+                        <span class="scell cell--deficit"><span class="dim">−2.4</span></span>
+                        <span class="scell cell--surplus">1.2</span>
+                        <span class="scell cell--within">−0.3</span>
+                        <span class="scell" style="background: var(--t-warn); color: var(--c-warn)"
+                          >0.5</span
+                        >
+                      </div>
+                    </div>
+
+                    <div class="chan__row">
+                      <div class="chan__k">
+                        <span class="annot">Contracted / pipeline</span>
+                        <span class="chan__ch">Fill pattern, then hue</span>
+                      </div>
+                      <div class="chan__d">
+                        <span class="bar bar--solid"></span>
+                        <span class="code code--contracted">SOW-A1</span>
+                        <span class="bar bar--pipe hatch"></span>
+                        <span class="code code--pipeline">PIPE</span>
+                      </div>
+                    </div>
+
+                    <div class="chan__row">
+                      <div class="chan__k">
+                        <span class="annot">Baseline / flex</span>
+                        <span class="chan__ch">Rule weight</span>
+                      </div>
+                      <div class="chan__d">
+                        <span class="tier">€800</span>
+                        <span class="annot annot--faint">Baseline</span>
+                        <span class="tier tier--flex">€1,100</span>
+                        <span class="annot annot--faint">Premium flex</span>
+                      </div>
+                    </div>
+
+                    <div class="chan__row">
+                      <div class="chan__k">
+                        <span class="annot">Funding source</span>
+                        <span class="chan__ch">Two-letter code</span>
+                      </div>
+                      <div class="chan__d">
+                        <span class="code">CO</span><span class="code">GR</span
+                        ><span class="code">VA</span><span class="code">DA</span>
+                        <span class="annot annot--faint">Core · growth · value · D&amp;A</span>
+                      </div>
+                    </div>
+
+                    <div class="chan__row">
+                      <div class="chan__k">
+                        <span class="annot">Funding, alone</span>
+                        <span class="chan__ch">Hue + code + legend</span>
+                      </div>
+                      <div class="chan__d">
+                        <span class="bar" style="background: var(--c-fund-core); width: 52px"></span>
+                        <span class="bar" style="background: var(--c-fund-growth); width: 38px"></span>
+                        <span class="bar" style="background: var(--c-fund-value); width: 30px"></span>
+                        <span class="bar" style="background: var(--c-fund-da); width: 22px"></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="chan grey" aria-hidden="true">
+                    <div class="chan__t">
+                      <span class="annot">Greyscale</span>
+                      <span class="flag">Hue removed</span>
+                    </div>
+
+                    <div class="chan__row">
+                      <div class="chan__k">
+                        <span class="annot">Gap state</span>
+                        <span class="chan__ch">Sign + dimension survive</span>
+                      </div>
+                      <div class="chan__d">
+                        <span class="scell cell--deficit"><span class="dim">−2.4</span></span>
+                        <span class="scell cell--surplus">1.2</span>
+                        <span class="scell cell--within">−0.3</span>
+                        <span class="scell" style="background: var(--t-warn); color: var(--c-warn)"
+                          >0.5</span
+                        >
+                      </div>
+                    </div>
+
+                    <div class="chan__row">
+                      <div class="chan__k">
+                        <span class="annot">Contracted / pipeline</span>
+                        <span class="chan__ch">Pattern survives intact</span>
+                      </div>
+                      <div class="chan__d">
+                        <span class="bar bar--solid"></span>
+                        <span class="code code--contracted">SOW-A1</span>
+                        <span class="bar bar--pipe hatch"></span>
+                        <span class="code code--pipeline">PIPE</span>
+                      </div>
+                    </div>
+
+                    <div class="chan__row">
+                      <div class="chan__k">
+                        <span class="annot">Baseline / flex</span>
+                        <span class="chan__ch">Weight survives intact</span>
+                      </div>
+                      <div class="chan__d">
+                        <span class="tier">€800</span>
+                        <span class="annot annot--faint">Baseline</span>
+                        <span class="tier tier--flex">€1,100</span>
+                        <span class="annot annot--faint">Premium flex</span>
+                      </div>
+                    </div>
+
+                    <div class="chan__row">
+                      <div class="chan__k">
+                        <span class="annot">Funding source</span>
+                        <span class="chan__ch">Code survives intact</span>
+                      </div>
+                      <div class="chan__d">
+                        <span class="code">CO</span><span class="code">GR</span
+                        ><span class="code">VA</span><span class="code">DA</span>
+                        <span class="annot annot--faint">Core · growth · value · D&amp;A</span>
+                      </div>
+                    </div>
+
+                    <div class="chan__row">
+                      <div class="chan__k">
+                        <span class="annot">Funding, alone</span>
+                        <span class="chan__ch">Collapses — needs its legend</span>
+                      </div>
+                      <div class="chan__d">
+                        <span class="bar" style="background: var(--c-fund-core); width: 52px"></span>
+                        <span class="bar" style="background: var(--c-fund-growth); width: 38px"></span>
+                        <span class="bar" style="background: var(--c-fund-value); width: 30px"></span>
+                        <span class="bar" style="background: var(--c-fund-da); width: 22px"></span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <p class="note">
+                  Rows 2, 3 and 4 read the same on both sides — pattern, rule weight and a code do
+                  not depend on hue. Row 1 narrows to four near-identical greys, which is the
+                  honest result: the diverging state scale <em>is</em> hue, and its redundant
+                  channels are the sign of the figure and the arrowheaded dimension line under an
+                  out-of-tolerance value. Row 5 collapses outright, which is exactly why funding
+                  hue is only allowed where it appears alone beside a legend. Project status —
+                  open ring, half, filled, struck — is designed and not built; there is no status
+                  field, so it is not drawn here.
+                </p>
+              </section>
+
+              <!-- =============================================== 3. TYPE -->
+              <section class="sect">
+                <div class="sect__head">
+                  <span class="sect__n">03</span>
+                  <h2 class="sect__t">Three cuts of IBM Plex, and every figure is tabular</h2>
+                </div>
+                <p class="sect__cap">
+                  Self-hosted, never a CDN. The family was chosen for one reason nothing else
+                  satisfied: true <span class="num">tnum</span>/<span class="num">lnum</span>, a
+                  condensed cut in the same family, and an engineering heritage doing literal work.
+                </p>
+
+                <div class="cols2">
+                  <div>
+                    <div style="margin-bottom: var(--sp-4)">
+                      <div class="fam">
+                        <span class="spec__tok">--font-sans · IBM Plex Sans</span>
+                        <span class="fam__s">Prose, labels and copy. Sentence case, always.</span>
+                      </div>
+                      <div class="fam">
+                        <span class="spec__tok">--font-condensed · IBM Plex Sans Condensed</span>
+                        <span class="fam__s annot" style="font-size: var(--annot-size)"
+                          >Every annotation, column head and zone marker</span
+                        >
+                      </div>
+                      <div class="fam">
+                        <span class="spec__tok">--font-mono · IBM Plex Mono</span>
+                        <span class="fam__s num">€381,700 · −2.5 FTE · 1,100/day</span>
+                      </div>
+                    </div>
+
+                    <div class="spec">
+                      <div class="spec__r">
+                        <span class="spec__tok">--annot-size</span>
+                        <span class="spec__px">11px</span>
+                        <span class="annot">Annotation · condensed, tracked</span>
+                      </div>
+                      <div class="spec__r">
+                        <span class="spec__tok">--fs-xs</span>
+                        <span class="spec__px">12px</span>
+                        <span style="font-size: var(--fs-xs)">Caption, unit, title block</span>
+                      </div>
+                      <div class="spec__r">
+                        <span class="spec__tok">--fs-sm</span>
+                        <span class="spec__px">13px</span>
+                        <span style="font-size: var(--fs-sm)">Body — the default</span>
+                      </div>
+                      <div class="spec__r">
+                        <span class="spec__tok">--fs-md</span>
+                        <span class="spec__px">15px</span>
+                        <span style="font-size: var(--fs-md)">Section title, grid figure</span>
+                      </div>
+                      <div class="spec__r">
+                        <span class="spec__tok">--fs-lg</span>
+                        <span class="spec__px">17px</span>
+                        <span style="font-size: var(--fs-lg)">Drawing name</span>
+                      </div>
+                      <div class="spec__r">
+                        <span class="spec__tok">--fs-xl</span>
+                        <span class="spec__px">21px</span>
+                        <span style="font-size: var(--fs-xl)">Datum figure at 1280</span>
+                      </div>
+                      <div class="spec__r">
+                        <span class="spec__tok">--fs-2xl</span>
+                        <span class="spec__px">28px</span>
+                        <span style="font-size: var(--fs-2xl)">Datum figure</span>
+                      </div>
+                      <div class="spec__r">
+                        <span class="spec__tok">--fs-3xl</span>
+                        <span class="spec__px">36px</span>
+                        <span style="font-size: var(--fs-3xl)">Hero figure</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="tnum">
+                      <div class="tnum__c">
+                        <div class="annot" style="margin-bottom: var(--sp-2)">
+                          Tabular — every figure is the same width
+                        </div>
+                        <div class="tnum__l num">€111,111</div>
+                        <div class="tnum__l num">€888,888</div>
+                        <div class="tnum__l num">€404,040</div>
+                        <div class="tnum__l num">€737,373</div>
+                        <div class="tnum__l num">€161,616</div>
+                        <div class="tnum__l num">€595,959</div>
+                        <div class="tnum__l num">€282,828</div>
+                        <div
+                          class="tnum__l num"
+                          style="
+                            border-top: var(--w-line-thick) solid var(--c-line-thick);
+                            font-weight: 600;
+                            margin-top: 4px;
+                            padding-top: 4px;
+                          "
+                        >
+                          €3,181,715
+                        </div>
+                      </div>
+                      <div class="tnum__c">
+                        <div class="annot annot--faint" style="margin-bottom: var(--sp-2)">
+                          A proportional face — the same figures, ragged
+                        </div>
+                        <div class="tnum__l tnum__l--prop">€111,111</div>
+                        <div class="tnum__l tnum__l--prop">€888,888</div>
+                        <div class="tnum__l tnum__l--prop">€404,040</div>
+                        <div class="tnum__l tnum__l--prop">€737,373</div>
+                        <div class="tnum__l tnum__l--prop">€161,616</div>
+                        <div class="tnum__l tnum__l--prop">€595,959</div>
+                        <div class="tnum__l tnum__l--prop">€282,828</div>
+                        <div
+                          class="tnum__l tnum__l--prop"
+                          style="
+                            border-top: var(--w-line-thick) solid var(--c-line-thick);
+                            font-weight: 600;
+                            margin-top: 4px;
+                            padding-top: 4px;
+                          "
+                        >
+                          €3,181,715
+                        </div>
+                      </div>
+                    </div>
+                    <p class="note note--tight">
+                      Same seven figures, same character count, both right-aligned. On the left the
+                      left edge is flush and the thousands separators stack, so the eye can compare
+                      digit places straight down the column; on the right the same figures go ragged
+                      because the glyphs are different widths. That is the entire reason
+                      <span class="num">font-variant-numeric: tabular-nums lining-nums</span> is
+                      declared once on <span class="num">:root</span> rather than per component —
+                      declaring it per component is how the heatmap ended up without it.
+                    </p>
+                    <p class="note">
+                      <strong>Caveat, and it is visible above.</strong> IBM Plex is not vendored
+                      into <span class="num">design/mockups/</span> and a CDN is banned, so these
+                      mockups render the fallback stack: Segoe UI for sans and condensed, Consolas
+                      for mono. Production loads the real cuts through
+                      <span class="num">next/font/local</span>. Two consequences — Plex Sans
+                      Condensed is genuinely narrower than the Segoe UI standing in for it, so
+                      every annotation on these sheets is wider than it will ship; and Segoe UI's
+                      own figures are already tabular, so the right-hand column above had to be set
+                      in a serif to make the failure visible at all.
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ====================================== 4. LINE WEIGHTS -->
+              <section class="sect">
+                <div class="sect__head">
+                  <span class="sect__n">04</span>
+                  <h2 class="sect__t">Five lines, five meanings — this is what replaces shadow</h2>
+                </div>
+                <p class="sect__cap">
+                  ISO 5457 and ISO 128 supply a line-weight grammar with semantics attached. Each
+                  one maps onto something this product already needed a symbol for, which is why
+                  depth here is weight and not elevation.
+                </p>
+
+                <div class="lw">
+                  <div class="lw__r">
+                    <svg width="164" height="18" aria-hidden="true" shape-rendering="crispEdges">
+                      <line
+                        x1="2"
+                        y1="9"
+                        x2="162"
+                        y2="9"
+                        stroke="var(--c-line-thin)"
+                        stroke-width="1"
+                      />
+                    </svg>
+                    <span class="lw__m"
+                      ><b>Thin, 1px — divides.</b> Cell from cell, row from row. It separates
+                      without claiming anything.
+                      <span class="num">--w-line-thin</span> /
+                      <span class="num">--c-line-thin</span></span
+                    >
+                  </div>
+                  <div class="lw__r">
+                    <svg width="164" height="18" aria-hidden="true" shape-rendering="crispEdges">
+                      <line
+                        x1="2"
+                        y1="9"
+                        x2="162"
+                        y2="9"
+                        stroke="var(--c-line-thick)"
+                        stroke-width="2"
+                      />
+                    </svg>
+                    <span class="lw__m"
+                      ><b>Thick, 2px — bounds and totals.</b> The sheet frame, a section edge, and
+                      the rule above a total: everything above adds up to this.
+                      <span class="num">--w-line-thick</span></span
+                    >
+                  </div>
+                  <div class="lw__r">
+                    <svg width="164" height="18" aria-hidden="true" shape-rendering="crispEdges">
+                      <line
+                        x1="2"
+                        y1="9"
+                        x2="162"
+                        y2="9"
+                        stroke="var(--c-line-thick)"
+                        stroke-width="1"
+                        stroke-dasharray="5 4"
+                      />
+                    </svg>
+                    <span class="lw__m"
+                      ><b>Dashed — a field to be filled.</b> ISO's phantom line: shown for
+                      reference, not to be manufactured. A hovered editable cell, a disabled button,
+                      an empty state.</span
+                    >
+                  </div>
+                  <div class="lw__r">
+                    <svg width="164" height="18" aria-hidden="true" shape-rendering="crispEdges">
+                      <line
+                        x1="2"
+                        y1="9"
+                        x2="162"
+                        y2="9"
+                        stroke="var(--c-neutral)"
+                        stroke-width="1"
+                        stroke-dasharray="14 4 3 4"
+                      />
+                    </svg>
+                    <span class="lw__m"
+                      ><b>Chain-dash — a datum.</b> The zero line the gap is measured from, and the
+                      ±0.5 FTE tolerance corridor's centre. You measure against it; you never read a
+                      value off it.</span
+                    >
+                  </div>
+                  <div class="lw__r">
+                    <svg width="164" height="18" aria-hidden="true" shape-rendering="crispEdges">
+                      <polyline
+                        points="2,9 62,9 70,3 78,15 86,9 162,9"
+                        fill="none"
+                        stroke="var(--c-line-thick)"
+                        stroke-width="1"
+                      />
+                    </svg>
+                    <span class="lw__m"
+                      ><b>Zigzag break — continues, not drawn.</b> The horizon runs Q2.26 to Q2.27
+                      but the sheet shows three months; the break says the rest exists and was
+                      omitted, which a scrollbar never says.</span
+                    >
+                  </div>
+                  <div class="lw__r">
+                    <svg width="164" height="18" aria-hidden="true" shape-rendering="crispEdges">
+                      <line
+                        x1="2"
+                        y1="9"
+                        x2="160"
+                        y2="9"
+                        stroke="var(--c-deficit)"
+                        stroke-width="1"
+                      />
+                      <polygon points="2,9 8,6 8,12" fill="var(--c-deficit)" />
+                      <polygon points="160,9 154,6 154,12" fill="var(--c-deficit)" />
+                    </svg>
+                    <span class="lw__m"
+                      ><b>Arrowheaded dimension — this one is out of tolerance.</b> It appears under
+                      a figure only when the figure breaks the corridor, and it is the only
+                      annotation the sheet volunteers.</span
+                    >
+                  </div>
+                </div>
+              </section>
+
+              <!-- ========================================= 5. COMPONENTS -->
+              <section class="sect">
+                <div class="sect__head">
+                  <span class="sect__n">05</span>
+                  <h2 class="sect__t">Twelve components, and a component with four states is not done</h2>
+                  <span class="flag flag--live">Shipped in sheet.css</span>
+                  <span class="flag flag--proposed">Proposed here</span>
+                </div>
+                <p class="sect__cap">
+                  Every state below is forced with an <span class="num">.is-*</span> class that
+                  mirrors the real pseudo-class rule one-for-one, so a static screenshot shows all
+                  of them. Where a state does not exist for a component, it says so rather than
+                  inventing one.
+                </p>
+
+                <!-- button -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Button</h3>
+                    <span class="flag flag--live">sheet.css</span>
+                    <span class="flag flag--proposed">loading, error</span>
+                    <span class="annot annot--faint">A framed label, never a filled pill</span>
+                  </div>
+                  <div class="states">
+                    <div class="st">
+                      <span class="st__k">Default</span>
+                      <span class="st__b"><button class="btn">Save quarter</button></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Hover</span>
+                      <span class="st__b"><button class="btn is-hover">Save quarter</button></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Focus</span>
+                      <span class="st__b"><button class="btn is-focus">Save quarter</button></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Active</span>
+                      <span class="st__b"><button class="btn is-active">Save quarter</button></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Disabled</span>
+                      <span class="st__b"><button class="btn" disabled>Save quarter</button></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Loading</span>
+                      <span class="st__b"
+                        ><button class="btn load" aria-busy="true">Saving</button></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Error</span>
+                      <span class="st__b"
+                        ><button class="btn is-error">Save failed — retry</button></span
+                      >
+                    </div>
+                  </div>
+                  <div class="states">
+                    <div class="st">
+                      <span class="st__k">Primary · default</span>
+                      <span class="st__b"><button class="btn btn--primary">Commit</button></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Primary · hover</span>
+                      <span class="st__b"
+                        ><button class="btn btn--primary is-hover">Commit</button></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Primary · focus</span>
+                      <span class="st__b"
+                        ><button class="btn btn--primary is-focus">Commit</button></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Primary · active</span>
+                      <span class="st__b"
+                        ><button class="btn btn--primary is-active">Commit</button></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Primary · disabled</span>
+                      <span class="st__b">
+                        <button class="btn btn--primary" disabled>Commit</button>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Primary · loading</span>
+                      <span class="st__b"
+                        ><button class="btn btn--primary load" aria-busy="true">
+                          Committing
+                        </button></span
+                      >
+                    </div>
+                    <div class="st st--roomy">
+                      <span class="st__k">Focus + corner ticks</span>
+                      <span class="st__b"
+                        ><button class="btn is-focus focus-ticks">
+                          Commit<i class="tick"></i><i class="tick"></i><i class="tick"></i
+                          ><i class="tick"></i>
+                        </button></span
+                      >
+                    </div>
+                  </div>
+                  <p class="note" style="padding: var(--sp-2) var(--sp-3)">
+                    DESIGN.md specifies focus as a 2px ink box <em>with 4px corner ticks outside
+                    it</em>. sheet.css ships the box only — the last cell above is the missing half,
+                    drawn here as a proposal, and it costs four extra child elements: CSS cannot
+                    cut four disjoint corners out of one ring without hardcoding the ink inside an
+                    SVG, which the palette rule forbids. Disabled keeps a dashed frame and
+                    <span class="num">--c-ink-faint</span>, which still clears 4.5:1, because a
+                    disabled label is still information.
+                  </p>
+                </div>
+
+                <!-- segmented control -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Segmented control</h3>
+                    <span class="flag flag--live">sheet.css</span>
+                    <span class="flag flag--proposed">disabled, loading, error</span>
+                  </div>
+                  <div class="states">
+                    <div class="st">
+                      <span class="st__k">Default</span>
+                      <span class="st__b">
+                        <span class="seg" role="tablist">
+                          <button class="seg__opt" role="tab" aria-selected="true">Gap</button>
+                          <button class="seg__opt" role="tab" aria-selected="false">Demand</button>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Hover on unselected</span>
+                      <span class="st__b">
+                        <span class="seg" role="tablist">
+                          <button class="seg__opt" role="tab" aria-selected="true">Gap</button>
+                          <button
+                            class="seg__opt"
+                            role="tab"
+                            aria-selected="false"
+                            style="background: var(--c-sheet-2); color: var(--c-ink)"
+                          >
+                            Demand
+                          </button>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Focus</span>
+                      <span class="st__b">
+                        <span class="seg" role="tablist">
+                          <button class="seg__opt" role="tab" aria-selected="true">Gap</button>
+                          <button class="seg__opt is-focus" role="tab" aria-selected="false">
+                            Demand
+                          </button>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Active (pressing)</span>
+                      <span class="st__b">
+                        <span class="seg" role="tablist">
+                          <button class="seg__opt" role="tab" aria-selected="true">Gap</button>
+                          <button
+                            class="seg__opt"
+                            role="tab"
+                            aria-selected="false"
+                            style="background: var(--c-sheet-2); transform: translateY(1px)"
+                          >
+                            Demand
+                          </button>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Disabled</span>
+                      <span class="st__b">
+                        <span class="seg" role="tablist" style="border-style: dashed">
+                          <button class="seg__opt" role="tab" aria-selected="false" disabled
+                            style="color: var(--c-ink-faint); cursor: not-allowed">Gap</button>
+                          <button class="seg__opt" role="tab" aria-selected="false" disabled
+                            style="color: var(--c-ink-faint); cursor: not-allowed">Demand</button>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Loading</span>
+                      <span class="st__b">
+                        <span class="seg load" role="tablist" aria-busy="true">
+                          <button class="seg__opt" role="tab" aria-selected="true">Gap</button>
+                          <button class="seg__opt" role="tab" aria-selected="false">Demand</button>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Error</span>
+                      <span class="st__b">
+                        <span class="seg" role="tablist" style="border-color: var(--c-deficit); border-width: var(--w-line-thick)">
+                          <button class="seg__opt" role="tab" aria-selected="true">Gap</button>
+                          <button class="seg__opt" role="tab" aria-selected="false">Demand</button>
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- select -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Select</h3>
+                    <span class="flag flag--proposed">not in sheet.css</span>
+                    <span class="annot annot--faint">The open list portals to the body</span>
+                  </div>
+                  <div class="states">
+                    <div class="st">
+                      <span class="st__k">Default</span>
+                      <span class="st__b">
+                        <span class="sel"
+                          ><select aria-label="Work order">
+                            <option>SOW-A1</option></select
+                          ><span class="sel__c"
+                            ><svg width="9" height="6" aria-hidden="true">
+                              <polygon points="0,0 9,0 4.5,6" fill="var(--c-ink-muted)" /></svg
+                          ></span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Hover</span>
+                      <span class="st__b">
+                        <span class="sel is-hover"
+                          ><select aria-label="Work order">
+                            <option>SOW-A1</option></select
+                          ><span class="sel__c"
+                            ><svg width="9" height="6" aria-hidden="true">
+                              <polygon points="0,0 9,0 4.5,6" fill="var(--c-ink)" /></svg
+                          ></span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Focus</span>
+                      <span class="st__b">
+                        <span class="sel is-focus"
+                          ><select aria-label="Work order">
+                            <option>SOW-A1</option></select
+                          ><span class="sel__c"
+                            ><svg width="9" height="6" aria-hidden="true">
+                              <polygon points="0,0 9,0 4.5,6" fill="var(--c-ink)" /></svg
+                          ></span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 190px">
+                      <span class="st__k">Active (open)</span>
+                      <span class="st__b" style="flex-direction: column; align-items: flex-start; gap: 0">
+                        <span class="sel is-open"
+                          ><select aria-label="Work order">
+                            <option>SOW-A1</option></select
+                          ><span class="sel__c"
+                            ><svg width="9" height="6" aria-hidden="true">
+                              <polygon points="0,6 9,6 4.5,0" fill="var(--c-ink)" /></svg
+                          ></span>
+                        </span>
+                        <span class="pop">
+                          <span class="pop__o" aria-selected="true">SOW-A1</span>
+                          <span class="pop__o">SOW-B2</span>
+                          <span class="pop__o">Unassigned</span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Disabled</span>
+                      <span class="st__b">
+                        <span class="sel is-disabled"
+                          ><select aria-label="Work order" disabled>
+                            <option>SOW-A1</option></select
+                          ><span class="sel__c"
+                            ><svg width="9" height="6" aria-hidden="true">
+                              <polygon points="0,0 9,0 4.5,6" fill="var(--c-ink-faint)" /></svg
+                          ></span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Loading</span>
+                      <span class="st__b">
+                        <span class="sel load" aria-busy="true"
+                          ><select aria-label="Work order">
+                            <option>Loading…</option></select
+                          ><span class="sel__c"
+                            ><svg width="9" height="6" aria-hidden="true">
+                              <polygon points="0,0 9,0 4.5,6" fill="var(--c-ink-faint)" /></svg
+                          ></span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 186px">
+                      <span class="st__k">Error</span>
+                      <span class="st__b" style="flex-direction: column; align-items: flex-start">
+                        <span class="sel is-error"
+                          ><select aria-label="Work order">
+                            <option>Choose…</option></select
+                          ><span class="sel__c"
+                            ><svg width="9" height="6" aria-hidden="true">
+                              <polygon points="0,0 9,0 4.5,6" fill="var(--c-deficit)" /></svg
+                          ></span>
+                        </span>
+                        <span class="err"><b>!</b> A work order is required</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- toggle -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Toggle</h3>
+                    <span class="flag flag--proposed">not in sheet.css</span>
+                    <span class="annot annot--faint"
+                      >Square, and the word is the redundant channel</span
+                    >
+                  </div>
+                  <div class="states">
+                    <div class="st">
+                      <span class="st__k">Default · off</span>
+                      <span class="st__b"
+                        ><span class="tg"
+                          ><span class="tg__t"><span class="tg__k"></span></span>
+                          <span class="tg__l">Off</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Default · on</span>
+                      <span class="st__b"
+                        ><span class="tg is-on"
+                          ><span class="tg__t"><span class="tg__k"></span></span>
+                          <span class="tg__l">On</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Hover</span>
+                      <span class="st__b"
+                        ><span class="tg is-on is-hover"
+                          ><span class="tg__t"><span class="tg__k"></span></span>
+                          <span class="tg__l">On</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Focus</span>
+                      <span class="st__b"
+                        ><span class="tg"
+                          ><span class="tg__t is-focus"><span class="tg__k"></span></span>
+                          <span class="tg__l">Off</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Active</span>
+                      <span class="st__b"
+                        ><span class="tg"
+                          ><span class="tg__t" style="background: var(--c-sheet-2)"
+                            ><span class="tg__k" style="transform: translateX(8px)"></span></span>
+                          <span class="tg__l">Off</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Disabled</span>
+                      <span class="st__b"
+                        ><span class="tg is-disabled"
+                          ><span class="tg__t"><span class="tg__k"></span></span>
+                          <span class="tg__l">Off</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Loading</span>
+                      <span class="st__b"
+                        ><span class="tg" aria-busy="true"
+                          ><span class="tg__t load"><span class="tg__k"></span></span>
+                          <span class="tg__l">Saving</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="st" style="min-width: 168px">
+                      <span class="st__k">Error</span>
+                      <span class="st__b" style="flex-direction: column; align-items: flex-start">
+                        <span class="tg is-error"
+                          ><span class="tg__t"><span class="tg__k"></span></span>
+                          <span class="tg__l">Off</span></span
+                        >
+                        <span class="err"><b>!</b> Could not reach the server</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- text input -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Text input</h3>
+                    <span class="flag flag--proposed">not in sheet.css</span>
+                  </div>
+                  <div class="states">
+                    <div class="st">
+                      <span class="st__k">Default</span>
+                      <span class="st__b"
+                        ><input class="in" aria-label="Person" value="Ada Whitfield"
+                      /></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Hover</span>
+                      <span class="st__b"
+                        ><input class="in is-hover" aria-label="Person" value="Ada Whitfield"
+                      /></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Focus</span>
+                      <span class="st__b"
+                        ><input class="in is-focus" aria-label="Person" value="Ada Whitfield"
+                      /></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Active (typing)</span>
+                      <span class="st__b"
+                        ><input class="in is-focus" aria-label="Person" value="Ada Whitfiel"
+                      /></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Disabled</span>
+                      <span class="st__b"
+                        ><input class="in" aria-label="Person" value="Ada Whitfield" disabled
+                      /></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Loading</span>
+                      <span class="st__b"
+                        ><input class="in load" aria-label="Person" value="Checking…" aria-busy="true"
+                      /></span>
+                    </div>
+                    <div class="st" style="min-width: 190px">
+                      <span class="st__k">Error</span>
+                      <span class="st__b" style="flex-direction: column; align-items: flex-start">
+                        <input class="in is-error" aria-label="Person" value="" />
+                        <span class="err"><b>!</b> A name is required</span>
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 190px">
+                      <span class="st__k">Read-only (viewer)</span>
+                      <span class="st__b"
+                        ><span style="font-size: var(--fs-sm)">Ada Whitfield</span>
+                        <span class="flag">View only</span></span
+                      >
+                    </div>
+                  </div>
+                  <p class="note" style="padding: var(--sp-2) var(--sp-3)">
+                    Read-only is a real state, not a disabled input: a viewer sees the value, not a
+                    control. The title block carries one line saying why.
+                  </p>
+                </div>
+
+                <!-- money input -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Money input</h3>
+                    <span class="flag flag--proposed">not in sheet.css</span>
+                    <span class="annot annot--faint">Not priced yet is an em dash, never €0</span>
+                  </div>
+                  <div class="states">
+                    <div class="st" style="min-width: 158px">
+                      <span class="st__k">Default</span>
+                      <span class="st__b"
+                        ><span class="money"
+                          ><span class="money__cur">€</span
+                          ><input class="in in--money" aria-label="Estimate" value="381,700"
+                        /></span></span
+                      >
+                    </div>
+                    <div class="st" style="min-width: 158px">
+                      <span class="st__k">Hover</span>
+                      <span class="st__b"
+                        ><span class="money"
+                          ><span class="money__cur">€</span
+                          ><input
+                            class="in in--money is-hover"
+                            aria-label="Estimate"
+                            value="381,700"
+                        /></span></span
+                      >
+                    </div>
+                    <div class="st" style="min-width: 158px">
+                      <span class="st__k">Focus</span>
+                      <span class="st__b"
+                        ><span class="money is-focus"
+                          ><span class="money__cur">€</span
+                          ><input class="in in--money" aria-label="Estimate" value="381,700"
+                        /></span></span
+                      >
+                    </div>
+                    <div class="st" style="min-width: 158px">
+                      <span class="st__k">Empty — not priced</span>
+                      <span class="st__b"
+                        ><span class="money"
+                          ><span class="money__cur">€</span
+                          ><input class="in in--money" aria-label="Estimate" value="—"
+                        /></span></span
+                      >
+                    </div>
+                    <div class="st" style="min-width: 158px">
+                      <span class="st__k">Disabled</span>
+                      <span class="st__b"
+                        ><span class="money is-disabled"
+                          ><span class="money__cur">€</span
+                          ><input
+                            class="in in--money"
+                            aria-label="Estimate"
+                            value="381,700"
+                            disabled
+                        /></span></span
+                      >
+                    </div>
+                    <div class="st" style="min-width: 158px">
+                      <span class="st__k">Loading</span>
+                      <span class="st__b"
+                        ><span class="money load" aria-busy="true"
+                          ><span class="money__cur">€</span
+                          ><input class="in in--money" aria-label="Estimate" value="381,700"
+                        /></span></span
+                      >
+                    </div>
+                    <div class="st" style="min-width: 200px">
+                      <span class="st__k">Error</span>
+                      <span class="st__b" style="flex-direction: column; align-items: flex-start">
+                        <span class="money is-error"
+                          ><span class="money__cur">€</span
+                          ><input class="in in--money" aria-label="Estimate" value="-1,200"
+                        /></span>
+                        <span class="err"><b>!</b> An estimate cannot be negative</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- editable grid cell -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Editable grid cell</h3>
+                    <span class="flag flag--proposed">not in sheet.css</span>
+                    <span class="annot annot--faint">No chrome at rest — the grid stays a grid</span>
+                  </div>
+                  <div class="states">
+                    <div class="st">
+                      <span class="st__k">Default</span>
+                      <span class="st__b"
+                        ><span class="ec-wrap"><span class="ec">2.4</span></span></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Hover</span>
+                      <span class="st__b"
+                        ><span class="ec-wrap"><span class="ec is-hover">2.4</span></span></span
+                      >
+                    </div>
+                    <div class="st st--roomy">
+                      <span class="st__k">Focus (editing)</span>
+                      <span class="st__b"
+                        ><span class="ec-wrap"
+                          ><span class="ec is-focus focus-ticks"
+                            >2.4<i class="tick"></i><i class="tick"></i><i class="tick"></i
+                            ><i class="tick"></i></span
+                          ></span
+                        ></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Active (committed)</span>
+                      <span class="st__b"
+                        ><span class="ec-wrap"><span class="ec is-commit">2.6</span></span></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Disabled / read-only</span>
+                      <span class="st__b"
+                        ><span class="ec-wrap"><span class="ec is-disabled">2.4</span></span></span
+                      >
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Loading</span>
+                      <span class="st__b"
+                        ><span class="ec-wrap"
+                          ><span class="ec load" aria-busy="true">2.4</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="st" style="min-width: 190px">
+                      <span class="st__k">Error</span>
+                      <span class="st__b" style="flex-direction: column; align-items: flex-start">
+                        <span class="ec-wrap"><span class="ec is-error">99</span></span>
+                        <span class="err"><b>!</b> Above the 20 FTE ceiling</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- code chip -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Code chip</h3>
+                    <span class="flag flag--live">sheet.css</span>
+                    <span class="annot annot--faint"
+                      >Not interactive — it has variants, not states</span
+                    >
+                  </div>
+                  <div class="states">
+                    <div class="st">
+                      <span class="st__k">Default</span>
+                      <span class="st__b"><span class="code">CO</span></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Contracted</span>
+                      <span class="st__b"><span class="code code--contracted">SOW-A1</span></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Pipeline</span>
+                      <span class="st__b"><span class="code code--pipeline">PIPE</span></span>
+                    </div>
+                    <div class="st">
+                      <span class="st__k">Funding set</span>
+                      <span class="st__b"
+                        ><span class="code">CO</span><span class="code">GR</span
+                        ><span class="code">VA</span><span class="code">DA</span></span
+                      >
+                    </div>
+                    <div class="st st--na">
+                      <span class="st__k">Hover · focus · active</span>
+                      <span class="st__b">Not applicable — it is a label, not a control.</span>
+                    </div>
+                    <div class="st st--na">
+                      <span class="st__k">Disabled · loading · error</span>
+                      <span class="st__b">Not applicable. It renders or it is absent.</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- revision row -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Revision row</h3>
+                    <span class="flag flag--live">sheet.css</span>
+                    <span class="flag flag--proposed">pending, failed</span>
+                    <span class="annot annot--faint">The toast and the audit log are one object</span>
+                  </div>
+                  <div class="states">
+                    <div class="st" style="min-width: 220px">
+                      <span class="st__k">Just saved (3s tint)</span>
+                      <span class="st__b" style="display: block">
+                        <span class="revs" style="padding: 0; border: 0; display: block">
+                          <span class="rev rev--new" style="display: grid"
+                            ><span class="rev__id">E</span><span class="rev__zone">C4</span>
+                            <span>Engineer Aug → 2.6</span></span
+                          >
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 220px">
+                      <span class="st__k">Settled</span>
+                      <span class="st__b" style="display: block">
+                        <span class="rev" style="display: grid"
+                          ><span class="rev__id">D</span><span class="rev__zone">C4</span>
+                          <span>Engineer Aug → 2.4</span></span
+                        >
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 220px">
+                      <span class="st__k">Pending (in flight)</span>
+                      <span class="st__b" style="display: block">
+                        <span class="rev load" style="display: grid" aria-busy="true"
+                          ><span class="rev__id" style="color: var(--c-ink-faint)">·</span
+                          ><span class="rev__zone" style="color: var(--c-ink-faint)">C4</span>
+                          <span style="color: var(--c-ink-faint)">Saving…</span></span
+                        >
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 240px">
+                      <span class="st__k">Failed</span>
+                      <span class="st__b" style="display: block">
+                        <span
+                          class="rev"
+                          style="display: grid; background: var(--t-deficit); color: var(--c-deficit)"
+                          ><span class="rev__id" style="color: var(--c-deficit)">!</span
+                          ><span class="rev__zone" style="color: var(--c-deficit)">C4</span>
+                          <span>Rejected — stale tab</span></span
+                        >
+                      </span>
+                    </div>
+                    <div class="st st--na">
+                      <span class="st__k">Focus · disabled</span>
+                      <span class="st__b">Not applicable — a log line is not a control.</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- modal -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Modal</h3>
+                    <span class="flag flag--proposed">not in sheet.css</span>
+                    <span class="annot annot--faint"
+                      >The one place --sh-overlay is allowed</span
+                    >
+                  </div>
+                  <div class="states">
+                    <div class="st" style="min-width: 300px">
+                      <span class="st__k">Default</span>
+                      <span class="st__b" style="display: block">
+                        <span class="modal" style="display: block">
+                          <span class="modal__t" style="display: flex">
+                            <span style="font-weight: 600; font-size: var(--fs-sm)"
+                              >Copy roster from Q2.26</span
+                            >
+                            <button class="btn" style="padding: 2px 6px">Close</button>
+                          </span>
+                          <span class="modal__b" style="display: block"
+                            >Twelve people and their allocations move into Q3.26. Anything already
+                            entered for Q3.26 stays.</span
+                          >
+                          <span class="modal__f" style="display: flex">
+                            <button class="btn">Cancel</button>
+                            <button class="btn btn--primary">Copy roster</button>
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 300px">
+                      <span class="st__k">Loading (submitting)</span>
+                      <span class="st__b" style="display: block">
+                        <span class="modal" style="display: block" aria-busy="true">
+                          <span class="modal__t" style="display: flex">
+                            <span style="font-weight: 600; font-size: var(--fs-sm)"
+                              >Copy roster from Q2.26</span
+                            >
+                            <button class="btn" style="padding: 2px 6px" disabled>Close</button>
+                          </span>
+                          <span class="modal__b" style="display: block"
+                            >Twelve people and their allocations move into Q3.26. Anything already
+                            entered for Q3.26 stays.</span
+                          >
+                          <span class="modal__f" style="display: flex">
+                            <button class="btn" disabled>Cancel</button>
+                            <button class="btn btn--primary load">Copying</button>
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 300px">
+                      <span class="st__k">Error</span>
+                      <span class="st__b" style="display: block">
+                        <span class="modal" style="display: block">
+                          <span class="modal__t" style="display: flex">
+                            <span style="font-weight: 600; font-size: var(--fs-sm)"
+                              >Copy roster from Q2.26</span
+                            >
+                            <button class="btn" style="padding: 2px 6px">Close</button>
+                          </span>
+                          <span class="modal__b" style="display: block">
+                            <span class="err" style="margin-bottom: var(--sp-2)"
+                              ><b>!</b> Another tab saved Q3.26 while this was open</span
+                            >
+                            <span style="display: block"
+                              >Reload before copying, or this overwrites what they entered.</span
+                            >
+                          </span>
+                          <span class="modal__f" style="display: flex">
+                            <button class="btn">Cancel</button>
+                            <button class="btn btn--primary">Reload</button>
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st st--na">
+                      <span class="st__k">Hover · focus · active · disabled</span>
+                      <span class="st__b"
+                        >Not applicable to the surface. Its buttons carry all seven.</span
+                      >
+                    </div>
+                  </div>
+                </div>
+
+                <!-- confirm dialog -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Confirm dialog</h3>
+                    <span class="flag flag--proposed">not in sheet.css</span>
+                    <span class="annot annot--faint">Destructive only — a thick deficit rule</span>
+                  </div>
+                  <div class="states">
+                    <div class="st" style="min-width: 300px">
+                      <span class="st__k">Default</span>
+                      <span class="st__b" style="display: block">
+                        <span class="modal modal--confirm" style="display: block">
+                          <span class="modal__t" style="display: flex">
+                            <span style="font-weight: 600; font-size: var(--fs-sm)"
+                              >Delete Cinder Migration?</span
+                            >
+                          </span>
+                          <span class="modal__b" style="display: block"
+                            >Its four estimates and its roadmap bar go with it. This cannot be
+                            undone.</span
+                          >
+                          <span class="modal__f" style="display: flex">
+                            <button class="btn">Keep</button>
+                            <button
+                              class="btn"
+                              style="
+                                border-width: var(--w-line-thick);
+                                border-color: var(--c-deficit);
+                                color: var(--c-deficit);
+                              "
+                            >
+                              Delete
+                            </button>
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 300px">
+                      <span class="st__k">Disabled until typed</span>
+                      <span class="st__b" style="display: block">
+                        <span class="modal modal--confirm" style="display: block">
+                          <span class="modal__t" style="display: flex">
+                            <span style="font-weight: 600; font-size: var(--fs-sm)"
+                              >Delete Cinder Migration?</span
+                            >
+                          </span>
+                          <span class="modal__b" style="display: block">
+                            <span style="display: block; margin-bottom: var(--sp-2)"
+                              >Type the project name to confirm.</span
+                            >
+                            <input class="in" aria-label="Confirm name" value="Cinder Mig" />
+                          </span>
+                          <span class="modal__f" style="display: flex">
+                            <button class="btn">Keep</button>
+                            <button class="btn" disabled>Delete</button>
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 300px">
+                      <span class="st__k">Loading</span>
+                      <span class="st__b" style="display: block">
+                        <span class="modal modal--confirm" style="display: block" aria-busy="true">
+                          <span class="modal__t" style="display: flex">
+                            <span style="font-weight: 600; font-size: var(--fs-sm)"
+                              >Delete Cinder Migration?</span
+                            >
+                          </span>
+                          <span class="modal__b" style="display: block"
+                            >Its four estimates and its roadmap bar go with it. This cannot be
+                            undone.</span
+                          >
+                          <span class="modal__f" style="display: flex">
+                            <button class="btn" disabled>Keep</button>
+                            <button
+                              class="btn load"
+                              style="
+                                border-width: var(--w-line-thick);
+                                border-color: var(--c-deficit);
+                                color: var(--c-deficit);
+                              "
+                            >
+                              Deleting
+                            </button>
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- empty state -->
+                <div class="comp">
+                  <div class="comp__t">
+                    <h3>Empty state</h3>
+                    <span class="flag flag--proposed">not in sheet.css</span>
+                    <span class="annot annot--faint">A dashed frame is a field to be filled</span>
+                  </div>
+                  <div class="states">
+                    <div class="st" style="min-width: 300px">
+                      <span class="st__k">Nothing entered yet</span>
+                      <span class="st__b" style="display: block">
+                        <span class="empty" style="display: flex">
+                          <span class="annot">No estimates in Q3.26</span>
+                          <p>Add one, or copy the eight estimates from Q2.26 and edit them.</p>
+                          <button class="btn btn--primary">Add estimate</button>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 300px">
+                      <span class="st__k">Loading</span>
+                      <span class="st__b" style="display: block">
+                        <span class="empty load" style="display: flex" aria-busy="true">
+                          <span class="annot annot--faint">Reading the quarter</span>
+                          <p>Eight projects and twelve people.</p>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st" style="min-width: 300px">
+                      <span class="st__k">Error</span>
+                      <span class="st__b" style="display: block">
+                        <span
+                          class="empty"
+                          style="display: flex; border-color: var(--c-deficit); border-width: var(--w-line-thick)"
+                        >
+                          <span class="err"><b>!</b> The quarter would not load</span>
+                          <p>The server answered 503. Nothing was changed.</p>
+                          <button class="btn">Try again</button>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="st st--na">
+                      <span class="st__k">Read-only</span>
+                      <span class="st__b">Same frame, no button — a viewer has nothing to add.</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ==================================== 6. SPACE AND ROWS -->
+              <section class="sect">
+                <div class="sect__head">
+                  <span class="sect__n">06</span>
+                  <h2 class="sect__t">The space step is itself responsive, and rows have a floor</h2>
+                  <span class="flag flag--live" id="wflag">Measured at this width</span>
+                </div>
+                <p class="sect__cap">
+                  The bars below are drawn at the token's live computed width, so
+                  <span class="num">--sp-5</span> through <span class="num">--sp-8</span> grow as
+                  the viewport crosses 1920 and 2560. Tight at 1280, loose at 3440 — the layout is
+                  not the only thing that breathes.
+                </p>
+
+                <div class="cols2">
+                  <div class="sp" id="sp"></div>
+
+                  <div>
+                    <div class="rows">
+                      <div>
+                        <div class="annot" style="margin-bottom: var(--sp-2)">
+                          Dense · <span class="num">--row-dense</span> · 32px
+                        </div>
+                        <div class="rowdemo rowdemo--dense">
+                          <div><span>Engineer</span><span>−2.4</span></div>
+                          <div><span>Senior Engineer</span><span>−1.8</span></div>
+                          <div><span>Test Engineer</span><span>−1.5</span></div>
+                          <div><span>Data Engineer</span><span>−1.2</span></div>
+                        </div>
+                      </div>
+                      <div>
+                        <div class="annot" style="margin-bottom: var(--sp-2)">
+                          Standard · <span class="num">--row-standard</span> · 42px
+                        </div>
+                        <div class="rowdemo rowdemo--std">
+                          <div><span>Engineer</span><span>−2.4</span></div>
+                          <div><span>Senior Engineer</span><span>−1.8</span></div>
+                          <div><span>Test Engineer</span><span>−1.5</span></div>
+                          <div><span>Data Engineer</span><span>−1.2</span></div>
+                        </div>
+                      </div>
+                    </div>
+                    <p class="note">
+                      Dense is the laptop compromise and it is the floor, not the target: the
+                      incumbent sat near 24px, which is half of why it read as cramped. At 1920 and
+                      above the grid switches to standard automatically — same markup, more air, because
+                      the screen can afford it. Radius is zero at both. A drawing has corners.
+                    </p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </main>
+
+        <div class="titleblock">
+          <div class="tb__cell">
+            <span class="tb__k">Drawing</span><span class="tb__v">DESIGN SYSTEM</span>
+          </div>
+          <div class="tb__cell"><span class="tb__k">Scale</span><span class="tb__v">1 : 1</span></div>
+          <div class="tb__cell">
+            <span class="tb__k">Rev</span><span class="tb__v tb__v--rev">A</span>
+          </div>
+          <div class="tb__cell"><span class="tb__k">Sheet</span><span class="tb__v">8 OF 8</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Cyanotype</button>
+    </div>
+
+    <script>
+      /* ------------------------------------------------------------------
+         Everything numeric on this sheet is MEASURED from the live render.
+         Nothing is transcribed, so nothing can quietly go stale.
+         ------------------------------------------------------------------ */
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+      document.body.appendChild(probe);
+
+      /* Chromium serialises a resolved color-mix() as `color(srgb 0.96 0.88 …)`,
+         NOT as rgb(). Parsing that with the rgb() regex read every derived tint
+         as near-black and reported five phantom failures. Handle both forms. */
+      const rgb = (token) => {
+        probe.style.color = '';
+        probe.style.color = `var(${token})`;
+        const v = getComputedStyle(probe).color;
+        const m = v.match(/-?[\d.]+(?:e-?\d+)?/g).map(Number);
+        if (v.startsWith('color(')) return [m[0] * 255, m[1] * 255, m[2] * 255];
+        return [m[0], m[1], m[2]];
+      };
+      const hex = ([r, g, b]) =>
+        '#' + [r, g, b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
+      const lin = (c) => {
+        c /= 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      };
+      const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const ratio = (a, b) => {
+        const x = lum(a),
+          y = lum(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+      };
+      const px = (token) => {
+        probe.style.width = `var(${token})`;
+        return parseFloat(getComputedStyle(probe).width);
+      };
+
+      /* group, [ [token, threshold|null, note] ... ] */
+      const GROUPS = [
+        [
+          'Sheet and board — the grounds every other ratio is taken against',
+          ['—', '—'],
+          [
+            ['--c-board', null, 'The board the sheet lies on'],
+            ['--c-sheet', null, 'The sheet itself'],
+            ['--c-sheet-2', null, 'Recessed: heads, summary columns'],
+          ],
+        ],
+        [
+          'Ink — four ranks, and the fourth is the sheet',
+          ['/ sheet', '/ sheet-2'],
+          [
+            ['--c-ink', 4.5, 'Figures, headings, primary fill'],
+            ['--c-ink-muted', 4.5, 'Annotation, caption, secondary'],
+            ['--c-ink-faint', 4.5, 'Units, zone markers, disabled labels'],
+          ],
+        ],
+        [
+          'Line weights — a rule owes 3:1, not 4.5:1',
+          ['/ sheet', '/ sheet-2'],
+          [
+            ['--c-line-thin', 3, 'Divides · 1px'],
+            ['--c-line-thick', 3, 'Bounds and totals · 2px'],
+          ],
+        ],
+        [
+          'State — the only four meanings that get a pure hue',
+          ['/ sheet', '/ sheet-2'],
+          [
+            ['--c-deficit', 4.5, 'Short of tolerance'],
+            ['--c-surplus', 4.5, 'Over tolerance'],
+            ['--c-neutral', 4.5, 'Inside tolerance, datum lines'],
+            ['--c-warn', 4.5, 'Approaching a threshold'],
+            ['--c-pipeline', 4.5, 'Uncontracted — hatch carries it too'],
+            ['--c-flex', 4.5, 'Flex tier label — rule weight carries it too'],
+          ],
+        ],
+        [
+          'Funding — hue only where it appears alone and legended',
+          ['/ sheet', '/ sheet-2'],
+          [
+            ['--c-fund-core', 4.5, 'EOS Core · CO'],
+            ['--c-fund-growth', 4.5, 'EOS Growth · GR'],
+            ['--c-fund-value', 4.5, 'EOS Value · VA'],
+            ['--c-fund-da', 4.5, 'D&A · DA'],
+          ],
+        ],
+      ];
+
+      /* tints are only ever backgrounds, so they are measured the other way up */
+      const TINTS = [
+        ['--t-deficit', '--c-deficit', 'Out-of-tolerance cell fill'],
+        ['--t-surplus', '--c-surplus', 'Over-tolerance cell fill'],
+        ['--t-warn', '--c-warn', 'Warning cell fill'],
+        ['--t-pipeline', '--c-pipeline', 'Pipeline band fill'],
+        ['--t-tolerance', '--c-ink', 'The ±0.5 FTE corridor'],
+      ];
+
+      const SPACE = [
+        '--sp-hair',
+        '--sp-0',
+        '--sp-1',
+        '--sp-2',
+        '--sp-3',
+        '--sp-4',
+        '--sp-5',
+        '--sp-6',
+        '--sp-7',
+        '--sp-8',
+        '--sp-9',
+      ];
+
+      const el = (tag, cls, txt) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (txt !== undefined) n.textContent = txt;
+        return n;
+      };
+      const fmt = (n) => n.toFixed(2);
+
+      function render() {
+        const sheet = rgb('--c-sheet');
+        const sheet2 = rgb('--c-sheet-2');
+        const pal = document.getElementById('pal');
+        pal.textContent = '';
+        let pairs = 0;
+        let fails = 0;
+        const failed = [];
+
+        const headRow = (a, b) => {
+          pal.appendChild(el('div', 'pal__h'));
+          pal.appendChild(el('div', 'pal__h pal__h--start', 'Token'));
+          pal.appendChild(el('div', 'pal__h', 'Hex'));
+          pal.appendChild(el('div', 'pal__h', a));
+          pal.appendChild(el('div', 'pal__h', b));
+          pal.appendChild(el('div', 'pal__h', 'Needs'));
+          pal.appendChild(el('div', 'pal__h', 'Verdict'));
+        };
+
+        for (const [title, heads, rows] of GROUPS) {
+          pal.appendChild(el('div', 'pal__grp', title));
+          headRow(heads[0], heads[1]);
+          for (const [token, need, note] of rows) {
+            const c = rgb(token);
+            const sw = el('div', 'pal__sw');
+            const i = el('i');
+            i.style.background = `var(${token})`;
+            sw.appendChild(i);
+            pal.appendChild(sw);
+
+            const tok = el('div', 'pal__tok');
+            tok.appendChild(el('span', null, token));
+            const nt = el('span', 'annot annot--faint');
+            nt.textContent = note;
+            nt.style.marginLeft = 'var(--sp-2)';
+            tok.appendChild(nt);
+            pal.appendChild(tok);
+
+            pal.appendChild(el('div', 'pal__hex', hex(c)));
+
+            if (need === null) {
+              pal.appendChild(el('div', 'pal__r is-na', '—'));
+              pal.appendChild(el('div', 'pal__r is-na', '—'));
+              pal.appendChild(el('div', 'pal__need', '—'));
+              pal.appendChild(el('div', 'pal__v is-na', 'Ground'));
+              continue;
+            }
+            const r1 = ratio(c, sheet);
+            const r2 = ratio(c, sheet2);
+            pairs += 2;
+            const ok = r1 >= need && r2 >= need;
+            if (!ok) {
+              fails += r1 < need ? 1 : 0;
+              fails += r2 < need ? 1 : 0;
+              failed.push(`${token} ${fmt(Math.min(r1, r2))}:1 (needs ${need}:1)`);
+            }
+            const c1 = el('div', 'pal__r', fmt(r1));
+            const c2 = el('div', 'pal__r', fmt(r2));
+            if (r1 < need) c1.classList.add('is-fail');
+            if (r2 < need) c2.classList.add('is-fail');
+            pal.appendChild(c1);
+            pal.appendChild(c2);
+            pal.appendChild(el('div', 'pal__need', need + ':1'));
+            pal.appendChild(el('div', 'pal__v ' + (ok ? 'is-pass' : 'is-fail'), ok ? 'Pass' : 'Fail'));
+          }
+        }
+
+        /* tints */
+        pal.appendChild(
+          el('div', 'pal__grp', 'Derived tints — a tint is a background, so it is measured the other way up')
+        );
+        headRow('Ink on it', 'Own hue on it');
+        for (const [token, hue, note] of TINTS) {
+          const bg = rgb(token);
+          const ink = rgb('--c-ink');
+          const h = rgb(hue);
+          const sw = el('div', 'pal__sw');
+          const i = el('i');
+          i.style.background = `var(${token})`;
+          sw.appendChild(i);
+          pal.appendChild(sw);
+
+          const tok = el('div', 'pal__tok');
+          tok.appendChild(el('span', null, token));
+          const nt = el('span', 'annot annot--faint');
+          nt.textContent = note;
+          nt.style.marginLeft = 'var(--sp-2)';
+          tok.appendChild(nt);
+          pal.appendChild(tok);
+
+          pal.appendChild(el('div', 'pal__hex', hex(bg)));
+          const r1 = ratio(ink, bg);
+          const r2 = ratio(h, bg);
+          pairs += 2;
+          const ok = r1 >= 4.5 && r2 >= 4.5;
+          if (!ok) {
+            fails += r1 < 4.5 ? 1 : 0;
+            fails += r2 < 4.5 ? 1 : 0;
+            failed.push(`${hue} on ${token} ${fmt(Math.min(r1, r2))}:1 (needs 4.5:1)`);
+          }
+          const c1 = el('div', 'pal__r', fmt(r1));
+          const c2 = el('div', 'pal__r', fmt(r2));
+          if (r1 < 4.5) c1.classList.add('is-fail');
+          if (r2 < 4.5) c2.classList.add('is-fail');
+          pal.appendChild(c1);
+          pal.appendChild(c2);
+          pal.appendChild(el('div', 'pal__need', '4.5:1'));
+          pal.appendChild(el('div', 'pal__v ' + (ok ? 'is-pass' : 'is-fail'), ok ? 'Pass' : 'Fail'));
+        }
+
+        /* the datum strip */
+        const theme = document.documentElement.dataset.theme === 'dark' ? 'cyanotype' : 'light';
+        document.getElementById('themeflag').textContent = 'Theme: ' + theme;
+        document.querySelector('[data-count="tokens"]').textContent = String(
+          GROUPS.reduce((n, g) => n + g[2].length, 0) + TINTS.length
+        );
+        document.querySelector('[data-count="pairs"]').textContent = String(pairs);
+        document.querySelector('[data-count="fails"]').textContent = String(fails);
+        document.querySelector('[data-count="failsub"]').textContent =
+          fails === 0 ? 'pairs · ' + theme : 'pairs · ' + theme + ' — read section 01';
+        document.getElementById('failfig').classList.toggle('fig--deficit', fails > 0);
+        document.getElementById('failfig').classList.toggle('fig--surplus', fails === 0);
+
+        document.getElementById('palnote').textContent =
+          fails === 0
+            ? 'Zero failures in the ' +
+              theme +
+              ' palette across ' +
+              pairs +
+              ' measured pairs. Switch the theme to re-run every one of them.'
+            : fails +
+              ' of ' +
+              pairs +
+              ' pairs are below threshold in the ' +
+              theme +
+              ' palette: ' +
+              failed.join('; ') +
+              '. These are real and they are not rounded in this sheet’s favour.';
+
+        /* space bars, at their live computed width */
+        const sp = document.getElementById('sp');
+        sp.textContent = '';
+        for (const token of SPACE) {
+          const w = px(token);
+          const r = el('div', 'sp__r');
+          r.appendChild(el('span', 'spec__tok', token));
+          r.appendChild(el('span', 'spec__px', w + 'px'));
+          const wrap = el('span');
+          const bar = el('span', 'sp__bar');
+          bar.style.width = `var(${token})`;
+          bar.style.display = 'block';
+          wrap.appendChild(bar);
+          r.appendChild(wrap);
+          sp.appendChild(r);
+        }
+        document.getElementById('wflag').textContent =
+          'Measured at ' + window.innerWidth + 'px wide';
+      }
+
+      render();
+      new MutationObserver(render).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+      addEventListener('resize', render);
+    </script>
+  </body>
+</html>

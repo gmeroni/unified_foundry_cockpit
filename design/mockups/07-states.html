@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>States — Unified Foundry</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <style>
+      /* Screen-specific. Anything that proves general moves to sheet.css. */
+
+      /* ── the catalogue. Multi-column so blocks pack without holes; the wide
+           ones are column spanners, which reads as a band across the sheet. ── */
+      .states {
+        padding: var(--sp-5);
+        columns: 420px;
+        column-gap: var(--sp-5);
+        min-width: 0;
+      }
+      .st {
+        break-inside: avoid;
+        border: var(--w-line-thick) solid var(--c-line-thick);
+        margin-bottom: var(--sp-5);
+      }
+      .st--band {
+        column-span: all;
+      }
+      .st__head {
+        display: flex;
+        align-items: baseline;
+        gap: var(--sp-3);
+        padding: var(--sp-2) var(--sp-3);
+        background: var(--c-sheet-2);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .st__n {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-faint);
+      }
+      .st__demo {
+        padding: var(--sp-4);
+      }
+      .st__when {
+        margin: 0;
+        padding: var(--sp-2) var(--sp-3);
+        border-top: var(--w-line-thin) solid var(--c-line-thin);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+      }
+
+      /* ── the notice: the shape every full-block state takes ─────────── */
+      .notice {
+        border-left: var(--w-line-thick) solid var(--c-line-thick);
+        padding: var(--sp-3) var(--sp-4);
+      }
+      .notice__h {
+        font-size: var(--fs-md);
+        font-weight: 600;
+        margin: 0;
+      }
+      .notice__b {
+        margin: var(--sp-2) 0 0;
+        font-size: var(--fs-sm);
+        color: var(--c-ink-muted);
+        max-width: 62ch;
+      }
+      .notice__a {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--sp-2);
+        align-items: center;
+        margin-top: var(--sp-3);
+      }
+      .notice--warn {
+        border-left-color: var(--c-warn);
+        background: var(--t-warn);
+      }
+      .notice--warn .notice__h {
+        color: var(--c-warn);
+      }
+      .notice--deficit {
+        border-left-color: var(--c-deficit);
+        background: var(--t-deficit);
+      }
+      .notice--deficit .notice__h {
+        color: var(--c-deficit);
+      }
+      .notice--quiet {
+        border-left-color: var(--c-line-thick);
+      }
+
+      /* a reference code is never an error string */
+      .ref {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--sp-2);
+        border: var(--w-line-thin) solid var(--c-line-thick);
+        padding: 2px var(--sp-2);
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        white-space: nowrap;
+      }
+      .ref__k {
+        font-family: var(--font-condensed);
+        font-size: 9px;
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-faint);
+      }
+      .lnk {
+        color: var(--c-ink);
+        font-size: var(--fs-sm);
+        text-decoration-thickness: var(--w-line-thin);
+        text-underline-offset: 3px;
+      }
+
+      .btn--danger {
+        border-color: var(--c-deficit);
+        color: var(--c-deficit);
+      }
+      .btn--danger:hover {
+        background: var(--c-deficit);
+        color: var(--c-sheet);
+      }
+      .btn--danger-primary {
+        border-width: var(--w-line-thick);
+        border-color: var(--c-deficit);
+        background: var(--c-deficit);
+        color: var(--c-sheet);
+      }
+
+      /* ── the ghost: rows that exist with nothing to draw in them ─────── */
+      .ghost {
+        border: var(--w-line-thin) dashed var(--c-line-thin);
+        margin-top: var(--sp-3);
+      }
+      .ghostrow {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--sp-3);
+        padding: 4px var(--sp-3);
+        border-bottom: var(--w-line-thin) dashed var(--c-line-thin);
+        color: var(--c-ink-faint);
+        font-size: var(--fs-xs);
+      }
+      .ghostrow:last-child {
+        border-bottom: 0;
+      }
+      .ghostrow span:last-child {
+        font-family: var(--font-mono);
+      }
+
+      /* ── save states: a REV letter and a revision row, side by side ──── */
+      .sv {
+        display: grid;
+        grid-template-columns: 62px 132px minmax(0, 1fr) auto;
+        gap: var(--sp-3);
+        align-items: center;
+        padding: var(--sp-2) 0;
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .sv:last-of-type {
+        border-bottom: 0;
+      }
+      .sv--head {
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        padding-top: 0;
+      }
+      .revchip {
+        display: inline-flex;
+        flex-direction: column;
+        gap: 1px;
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        padding: 2px var(--sp-2);
+      }
+      .revchip .tb__v {
+        font-size: var(--fs-sm);
+      }
+      .rv--saving .tb__v {
+        color: var(--c-ink-faint);
+      }
+      .rv--saved .tb__v {
+        color: var(--c-surplus);
+      }
+      .rv--warn .tb__v {
+        color: var(--c-warn);
+      }
+      .rv--fail .tb__v {
+        color: var(--c-deficit);
+      }
+      .svrow {
+        font-size: var(--fs-sm);
+      }
+      .svrow--new {
+        background: var(--t-surplus);
+        box-shadow: 0 0 0 4px var(--t-surplus);
+      }
+      .svrow__t {
+        color: var(--c-ink-muted);
+      }
+      .sv__name {
+        font-family: var(--font-condensed);
+        font-size: var(--annot-size);
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+      }
+
+      /* ── read-only: values, not inputs ───────────────────────────────── */
+      .ro {
+        border: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .rorow {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 84px 62px;
+        gap: var(--sp-3);
+        align-items: center;
+        padding: 5px var(--sp-3);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+        font-size: var(--fs-sm);
+      }
+      .rorow:last-child {
+        border-bottom: 0;
+      }
+      .rorow--head {
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        background: var(--c-sheet-2);
+      }
+      .rorow span:last-child {
+        text-align: right;
+        font-family: var(--font-mono);
+      }
+      .tbmini {
+        display: inline-grid;
+        grid-template-columns: repeat(2, auto);
+        border-top: var(--w-line-thick) solid var(--c-line-thick);
+        border-left: var(--w-line-thick) solid var(--c-line-thick);
+        margin-top: var(--sp-3);
+      }
+
+      /* ── empty states: one family, so they are drawn as one band ────── */
+      .empties {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 0;
+        padding: 0;
+      }
+      .emptycell {
+        padding: var(--sp-4);
+        border-left: var(--w-line-thin) solid var(--c-line-thin);
+        display: flex;
+        flex-direction: column;
+      }
+      .emptycell:first-child {
+        border-left: 0;
+      }
+      .emptycell__when {
+        margin: auto 0 0;
+        padding-top: var(--sp-3);
+        border-top: var(--w-line-thin) solid var(--c-line-thin);
+        font-size: var(--fs-xs);
+        color: var(--c-ink-muted);
+      }
+      .empty {
+        text-align: left;
+        padding-bottom: var(--sp-4);
+      }
+      .empty__h {
+        margin: 0;
+        font-size: var(--fs-md);
+        font-weight: 600;
+      }
+      .empty__b {
+        margin: var(--sp-2) 0 var(--sp-3);
+        font-size: var(--fs-sm);
+        color: var(--c-ink-muted);
+        max-width: 54ch;
+      }
+      /* the zigzag break: "this continues but is not drawn" */
+      .brk {
+        height: 10px;
+        margin-bottom: var(--sp-3);
+        background: repeating-linear-gradient(
+          -60deg,
+          var(--c-line-thin) 0 1px,
+          transparent 1px 7px
+        );
+        opacity: 0.8;
+      }
+
+      /* ── loading: skeletons shaped like the thing that is coming ─────── */
+      .sk {
+        display: block;
+        background: var(--c-sheet-2);
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        animation: skp 1.6s var(--ease-standard) infinite;
+      }
+      @keyframes skp {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.45;
+        }
+      }
+      .skdatum {
+        display: flex;
+        gap: var(--sp-7);
+        padding-bottom: var(--sp-4);
+        margin-bottom: var(--sp-4);
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        max-width: var(--grid-max);
+      }
+      .skfig {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .skdatum .skfig--pad {
+        margin-left: auto;
+      }
+      .skfig .sk:first-child {
+        width: 64px;
+        height: 9px;
+      }
+      .skfig .sk:nth-child(2) {
+        width: 92px;
+        height: 26px;
+      }
+      .skfig .sk:nth-child(3) {
+        width: 74px;
+        height: 9px;
+      }
+      .skgrid {
+        display: grid;
+        grid-template-columns: minmax(150px, 1.4fr) repeat(3, minmax(90px, 1fr)) minmax(
+            80px,
+            0.9fr
+          );
+        border: var(--w-line-thin) solid var(--c-line-thin);
+        border-right: 0;
+        border-bottom: 0;
+        max-width: var(--grid-max);
+      }
+      .skgrid > div {
+        border-right: var(--w-line-thin) solid var(--c-line-thin);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+        min-height: var(--row-dense);
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 var(--sp-3);
+      }
+      .skgrid > .skg--head {
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+        background: var(--c-sheet-2);
+      }
+      .skgrid > .skg--start {
+        justify-content: flex-start;
+      }
+      .skgrid .sk {
+        height: 10px;
+      }
+      /* the drawing-identity block on the left of the datum strip */
+      .skdatum .skfig--id .sk:first-child {
+        width: 54px;
+        height: 8px;
+      }
+      .skdatum .skfig--id .sk:nth-child(2) {
+        width: 210px;
+        height: 18px;
+      }
+      .skdatum .skfig--id .sk:nth-child(3) {
+        width: 168px;
+        height: 8px;
+      }
+
+      /* ── the one surviving shadow, and it is only for overlays ───────── */
+      .ovpad {
+        padding: var(--sp-4);
+        background: var(--c-sheet-2);
+        display: flex;
+        justify-content: center;
+      }
+      .dialog {
+        width: 100%;
+        max-width: 560px;
+        background: var(--c-sheet);
+        border: var(--w-line-thick) solid var(--c-line-thick);
+        box-shadow: var(--sh-overlay);
+      }
+      .dialog__h {
+        padding: var(--sp-3) var(--sp-4);
+        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+        font-size: var(--fs-md);
+        font-weight: 600;
+        margin: 0;
+      }
+      .dialog__b {
+        padding: var(--sp-3) var(--sp-4);
+        font-size: var(--fs-sm);
+        color: var(--c-ink-muted);
+      }
+      .dialog__f {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--sp-2);
+        padding: var(--sp-3) var(--sp-4);
+        border-top: var(--w-line-thick) solid var(--c-line-thick);
+      }
+
+      .mockbar {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        z-index: 999;
+        display: flex;
+        gap: 1px;
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .mockbar button {
+        border: 0;
+        background: var(--c-ink);
+        color: var(--c-sheet);
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <nav class="nav" aria-label="Sections">
+        <div class="nav__brand">
+          <div class="annot">Unified Foundry</div>
+          <div style="font-size: var(--fs-xs); color: var(--c-ink-faint)">
+            Resource &amp; contract cockpit
+          </div>
+        </div>
+
+        <div class="nav__group annot annot--faint">Q3.26</div>
+        <a class="nav__item" href="01-overview.html">Overview</a>
+        <a class="nav__item" href="02-capacity.html">Team</a>
+        <a class="nav__item" href="03-estimates.html">Estimates</a>
+
+        <div class="nav__group annot annot--faint">Full horizon</div>
+        <a class="nav__item" href="04-roadmap.html">Roadmap</a>
+        <a class="nav__item" href="05-contract.html">Contract</a>
+
+        <div class="nav__group annot annot--faint">Setup</div>
+        <a class="nav__item" href="06-data.html">Data</a>
+      </nav>
+
+      <div class="sheet">
+        <div class="zone zone--top" aria-hidden="true">
+          <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span
+          ><span>G</span><span>H</span>
+        </div>
+        <div class="zone zone--left" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+        <div class="zone zone--right" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+
+        <main class="sheet__body">
+          <div class="datum">
+            <div class="datum__id">
+              <div class="annot annot--faint">Drawing</div>
+              <h1 class="datum__title">States</h1>
+              <div style="font-size: var(--fs-xs); color: var(--c-ink-muted)">
+                Every condition the cockpit can be in, drawn once.
+              </div>
+            </div>
+
+            <div class="datum__figs">
+              <div class="fig">
+                <span class="annot annot--faint">States drawn</span>
+                <span class="fig__val num">17</span>
+                <span class="fig__unit">across 9 blocks</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Incidents closed</span>
+                <span class="fig__val num">2</span>
+                <span class="fig__unit">red quarter · headcount 0</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Error strings shown</span>
+                <span class="fig__val num">0</span>
+                <span class="fig__unit">references only</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Spinners</span>
+                <span class="fig__val num">0</span>
+                <span class="fig__unit">skeletons only</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet__work">
+            <aside class="revs" aria-label="Revisions">
+              <div class="revs__t annot">Revisions</div>
+              <div class="rev">
+                <span class="rev__id">C</span><span class="rev__zone">B1</span>
+                <span>Unstaffed quarter drawn</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">B</span><span class="rev__zone">C1</span>
+                <span>Orphan hours warning added</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">A</span><span class="rev__zone">—</span>
+                <span>Sheet opened</span>
+              </div>
+            </aside>
+
+            <div class="states">
+              <!-- ══ 01 unstaffed quarter ═══════════════════════════════ -->
+              <article class="st">
+                <div class="st__head">
+                  <span class="st__n">01</span>
+                  <span class="annot">Unstaffed quarter</span>
+                </div>
+                <div class="st__demo">
+                  <div class="notice notice--quiet">
+                    <h2 class="notice__h">Nobody is staffed in Q4.26</h2>
+                    <p class="notice__b">
+                      The demand is entered, the supply is not, so every skill reads as a full
+                      shortfall. Copy the Q3.26 roster forward and adjust it, or start the quarter
+                      empty and add people as they are confirmed.
+                    </p>
+                    <div class="notice__a">
+                      <button class="btn btn--primary">Copy the Q3.26 roster forward</button>
+                      <button class="btn">Start empty</button>
+                    </div>
+                    <div class="ghost" role="img" aria-label="Nine skill rows with no values">
+                      <div class="ghostrow"><span>Solution Architect</span><span>—</span></div>
+                      <div class="ghostrow"><span>Senior Engineer</span><span>—</span></div>
+                      <div class="ghostrow"><span>Engineer</span><span>—</span></div>
+                      <div class="ghostrow"><span>Junior Engineer</span><span>—</span></div>
+                      <div class="ghostrow"><span>Data Engineer</span><span>—</span></div>
+                      <div class="ghostrow"><span>Platform Engineer</span><span>—</span></div>
+                      <div class="ghostrow"><span>Test Engineer</span><span>—</span></div>
+                      <div class="ghostrow"><span>Squad Coordinator</span><span>—</span></div>
+                      <div class="ghostrow"><span>Demand Analyst</span><span>—</span></div>
+                    </div>
+                  </div>
+                </div>
+                <p class="st__when">
+                  Replaces the heatmap when the selected quarter has no roster. Before this, the
+                  quarter rendered as an unexplained wall of red.
+                </p>
+              </article>
+
+              <!-- ══ 02 orphan allocations ══════════════════════════════ -->
+              <article class="st">
+                <div class="st__head">
+                  <span class="st__n">02</span>
+                  <span class="annot">Orphan allocations</span>
+                </div>
+                <div class="st__demo">
+                  <div class="notice notice--warn">
+                    <h2 class="notice__h">
+                      11.75 FTE of hours belong to people who are not on this roster
+                    </h2>
+                    <p class="notice__b">
+                      Headcount reads 0 because the Q3.26 roster is empty, not because anything was
+                      lost. Seven people still have weekly hours stored against this quarter. Add
+                      them to the roster to make them count as supply, or move their hours to the
+                      quarter they were staffed in.
+                    </p>
+                    <div class="notice__a">
+                      <button class="btn btn--primary">Review the 7 people</button>
+                      <button class="btn">Add all to the roster</button>
+                    </div>
+                  </div>
+                </div>
+                <p class="st__when">
+                  Shown above the roster whenever weekly hours exist for people the quarter does
+                  not list. This condition was investigated as data loss twice.
+                </p>
+              </article>
+
+              <!-- ══ 03 route error ═════════════════════════════════════ -->
+              <article class="st">
+                <div class="st__head">
+                  <span class="st__n">03</span>
+                  <span class="annot">Route error</span>
+                </div>
+                <div class="st__demo">
+                  <div class="notice notice--deficit">
+                    <h2 class="notice__h">Team capacity hit a bug</h2>
+                    <p class="notice__b">
+                      The rest of the cockpit is running and autosave is still on, so nothing you
+                      entered is lost. Reload this section, or carry on somewhere else and come
+                      back to it.
+                    </p>
+                    <div class="notice__a">
+                      <button class="btn btn--primary">Reload this section</button>
+                      <button class="btn">Open the overview</button>
+                      <span class="ref"><span class="ref__k">Ref</span>7K2-9QD4</span>
+                    </div>
+                  </div>
+                </div>
+                <p class="st__when">
+                  Replaces one section when it throws. It never prints the error text — the
+                  reference is the only thing support needs, and the only thing safe to show.
+                </p>
+              </article>
+
+              <!-- ══ 04 boot failure ════════════════════════════════════ -->
+              <article class="st">
+                <div class="st__head">
+                  <span class="st__n">04</span>
+                  <span class="annot">Boot failure</span>
+                </div>
+                <div class="st__demo">
+                  <div class="notice notice--deficit">
+                    <h2 class="notice__h">The cockpit did not open</h2>
+                    <p class="notice__b">
+                      This failed before any data was read, so your data is untouched. Reload the
+                      page. If it fails again, send the reference below and someone can find the
+                      cause without you describing it.
+                    </p>
+                    <div class="notice__a">
+                      <button class="btn btn--primary">Reload</button>
+                      <span class="ref"><span class="ref__k">Ref</span>3F0-14BC</span>
+                    </div>
+                  </div>
+                </div>
+                <p class="st__when">
+                  Takes the whole page when the app fails before its first render. No nav, no
+                  sheet — there is nothing behind it yet.
+                </p>
+              </article>
+
+              <!-- ══ 05 read-only ═══════════════════════════════════════ -->
+              <article class="st">
+                <div class="st__head">
+                  <span class="st__n">05</span>
+                  <span class="annot">Read-only · viewer</span>
+                </div>
+                <div class="st__demo">
+                  <div class="ro">
+                    <div class="rorow rorow--head">
+                      <span class="annot">Person</span><span class="annot">Area</span
+                      ><span class="annot" style="text-align: right">FTE</span>
+                    </div>
+                    <div class="rorow">
+                      <span>Ada Whitfield</span><span>Platform</span><span>1.0</span>
+                    </div>
+                    <div class="rorow">
+                      <span>Bruno Castellan</span><span>Delivery</span><span>0.8</span>
+                    </div>
+                    <div class="rorow">
+                      <span>Clara Nyberg</span><span>Platform</span><span>1.0</span>
+                    </div>
+                    <div class="rorow">
+                      <span>Dmitri Halloran</span><span>Delivery</span><span>0.5</span>
+                    </div>
+                  </div>
+                  <div class="notice__a">
+                    <button class="btn" disabled>Add a person</button>
+                    <button class="btn" disabled>Save</button>
+                  </div>
+                  <div class="tbmini">
+                    <div class="tb__cell">
+                      <span class="tb__k">Access</span><span class="tb__v">VIEWER</span>
+                    </div>
+                    <div class="tb__cell">
+                      <span class="tb__k">Save</span
+                      ><span class="tb__v" style="color: var(--c-ink-muted)"
+                        >THIS ACCOUNT CANNOT SAVE</span
+                      >
+                    </div>
+                  </div>
+                </div>
+                <p class="st__when">
+                  Shown to any account without the editor role. The cells are values, not fields,
+                  so there is nothing to type into and nothing to lose.
+                </p>
+              </article>
+
+              <!-- ══ 06 save states ═════════════════════════════════════ -->
+              <article class="st st--band">
+                <div class="st__head">
+                  <span class="st__n">06</span>
+                  <span class="annot">Save</span>
+                  <span style="font-size: var(--fs-xs); color: var(--c-ink-muted)"
+                    >The REV letter in the title block and the top row of the revision table are
+                    one object. There is no separate toast.</span
+                  >
+                </div>
+                <div class="st__demo">
+                  <div class="sv sv--head">
+                    <span class="annot">Rev</span><span class="annot">State</span
+                    ><span class="annot">Revision row</span><span class="annot">Action</span>
+                  </div>
+
+                  <div class="sv">
+                    <span class="revchip rv--saving"
+                      ><span class="tb__k">Rev</span><span class="tb__v">D</span></span
+                    >
+                    <span class="sv__name">Saving</span>
+                    <span class="svrow svrow__t">Writing Engineer Aug&nbsp;→&nbsp;2.4</span>
+                    <span></span>
+                  </div>
+
+                  <div class="sv">
+                    <span class="revchip rv--saved"
+                      ><span class="tb__k">Rev</span><span class="tb__v">E</span></span
+                    >
+                    <span class="sv__name">Saved</span>
+                    <span class="svrow svrow--new"
+                      >Engineer Aug&nbsp;→&nbsp;2.4 · zone C4 · 14:32</span
+                    >
+                    <span></span>
+                  </div>
+
+                  <div class="sv">
+                    <span class="revchip rv--warn"
+                      ><span class="tb__k">Rev</span><span class="tb__v">D</span></span
+                    >
+                    <span class="sv__name">Edit lost</span>
+                    <span class="svrow"
+                      >Another window saved this quarter after you did, so your change was not
+                      kept.</span
+                    >
+                    <button class="btn">Reload the quarter</button>
+                  </div>
+
+                  <div class="sv">
+                    <span class="revchip rv--fail"
+                      ><span class="tb__k">Rev</span><span class="tb__v">D</span></span
+                    >
+                    <span class="sv__name">Not saved</span>
+                    <span class="svrow"
+                      >This browser is offline. The edit is held in this tab and goes as soon as
+                      the connection returns.</span
+                    >
+                    <button class="btn">Retry now</button>
+                  </div>
+
+                  <div class="sv">
+                    <span class="revchip rv--fail"
+                      ><span class="tb__k">Rev</span><span class="tb__v">D</span></span
+                    >
+                    <span class="sv__name">Signed out</span>
+                    <span class="svrow"
+                      >Your session ended, so the edit was refused. Signing in again keeps
+                      it.</span
+                    >
+                    <a class="lnk" href="#">Sign in</a>
+                  </div>
+
+                  <div class="sv">
+                    <span class="revchip rv--fail"
+                      ><span class="tb__k">Rev</span><span class="tb__v">D</span></span
+                    >
+                    <span class="sv__name">Not allowed</span>
+                    <span class="svrow"
+                      >This account can read Q3.26 but not change it. The edit was not
+                      written.</span
+                    >
+                    <span></span>
+                  </div>
+                </div>
+                <p class="st__when">
+                  A committed save advances the letter and adds a row, tinted for three seconds
+                  and then permanent. Everything that is not a save leaves the letter where it is
+                  and says so in words as well as colour.
+                </p>
+              </article>
+
+              <!-- ══ 07 empty states ════════════════════════════════════ -->
+              <article class="st st--band">
+                <div class="st__head">
+                  <span class="st__n">07</span>
+                  <span class="annot">Empty</span>
+                  <span style="font-size: var(--fs-xs); color: var(--c-ink-muted)"
+                    >Each one says why it is empty and what fills it. None of them apologise.</span
+                  >
+                </div>
+                <div class="st__demo empties">
+                  <div class="emptycell">
+                    <div class="brk" aria-hidden="true"></div>
+                    <div class="empty">
+                      <h2 class="empty__h">No projects yet</h2>
+                      <p class="empty__b">
+                        Demand starts with a project. Add one and the skill estimate grid opens
+                        with it.
+                      </p>
+                      <button class="btn btn--primary">Add a project</button>
+                    </div>
+                    <p class="emptycell__when">
+                      Estimates, when the dataset holds no projects.
+                    </p>
+                  </div>
+
+                  <div class="emptycell">
+                    <div class="brk" aria-hidden="true"></div>
+                    <div class="empty">
+                      <h2 class="empty__h">Every skill is inside tolerance</h2>
+                      <p class="empty__b">
+                        Nothing in Q3.26 breaks ±0.5 FTE, so the sheet has nothing to dimension.
+                        The heatmap still carries the figures.
+                      </p>
+                    </div>
+                    <p class="emptycell__when">
+                      The out-of-tolerance rail, when the quarter is clean. The one empty state
+                      that is good news, and it still does not celebrate.
+                    </p>
+                  </div>
+
+                  <div class="emptycell">
+                    <div class="brk" aria-hidden="true"></div>
+                    <div class="empty">
+                      <h2 class="empty__h">Nothing in the pipeline</h2>
+                      <p class="empty__b">
+                        All eight projects on the roadmap are contracted. Mark a project as
+                        pipeline to see it hatched here.
+                      </p>
+                    </div>
+                    <p class="emptycell__when">
+                      The pipeline band on Roadmap, and the pipeline column on Contract.
+                    </p>
+                  </div>
+
+                  <div class="emptycell">
+                    <div class="brk" aria-hidden="true"></div>
+                    <div class="empty">
+                      <h2 class="empty__h">No Work Orders in FY27</h2>
+                      <p class="empty__b">
+                        SOW-A1 and SOW-B2 both sit in FY26. Change the fiscal year to see them, or
+                        register a Work Order against FY27.
+                      </p>
+                      <div class="notice__a" style="margin-top: 0">
+                        <button class="btn">Switch to FY26</button>
+                        <span class="code code--contracted">SOW-A1</span>
+                        <span class="code code--contracted">SOW-B2</span>
+                      </div>
+                    </div>
+                    <p class="emptycell__when">
+                      Contract, when the fiscal year filter excludes every Work Order. It names
+                      the year that does hold one, because a bare empty table reads as a missing
+                      record.
+                    </p>
+                  </div>
+                </div>
+              </article>
+
+              <!-- ══ 08 loading ═════════════════════════════════════════ -->
+              <article class="st st--band">
+                <div class="st__head">
+                  <span class="st__n">08</span>
+                  <span class="annot">Loading</span>
+                  <span style="font-size: var(--fs-xs); color: var(--c-ink-muted)"
+                    >Skeletons in the shape of what is coming. No spinner anywhere in the
+                    product.</span
+                  >
+                </div>
+                <div class="st__demo">
+                  <div class="skdatum" aria-hidden="true">
+                    <div class="skfig skfig--id">
+                      <span class="sk"></span><span class="sk"></span><span class="sk"></span>
+                    </div>
+                    <div class="skfig skfig--pad">
+                      <span class="sk"></span><span class="sk"></span><span class="sk"></span>
+                    </div>
+                    <div class="skfig">
+                      <span class="sk"></span><span class="sk"></span><span class="sk"></span>
+                    </div>
+                    <div class="skfig">
+                      <span class="sk"></span><span class="sk"></span><span class="sk"></span>
+                    </div>
+                    <div class="skfig">
+                      <span class="sk"></span><span class="sk"></span><span class="sk"></span>
+                    </div>
+                  </div>
+                  <div class="skgrid" role="status" aria-label="Loading the quarter">
+                    <div class="skg--head skg--start"><span class="sk" style="width: 46px"></span></div>
+                    <div class="skg--head"><span class="sk" style="width: 40px"></span></div>
+                    <div class="skg--head"><span class="sk" style="width: 40px"></span></div>
+                    <div class="skg--head"><span class="sk" style="width: 40px"></span></div>
+                    <div class="skg--head"><span class="sk" style="width: 36px"></span></div>
+
+                    <div class="skg--start"><span class="sk" style="width: 118px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 30px"></span></div>
+
+                    <div class="skg--start"><span class="sk" style="width: 96px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 30px"></span></div>
+
+                    <div class="skg--start"><span class="sk" style="width: 62px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 30px"></span></div>
+
+                    <div class="skg--start"><span class="sk" style="width: 104px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 30px"></span></div>
+
+                    <div class="skg--start"><span class="sk" style="width: 88px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 30px"></span></div>
+
+                    <div class="skg--start"><span class="sk" style="width: 110px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 34px"></span></div>
+                    <div><span class="sk" style="width: 30px"></span></div>
+                  </div>
+                </div>
+                <p class="st__when">
+                  Shown while a quarter loads. The row count, the column widths and the rules are
+                  the final ones, so nothing jumps when the figures arrive.
+                </p>
+              </article>
+
+              <!-- ══ 09 confirm dialog ══════════════════════════════════ -->
+              <article class="st st--band">
+                <div class="st__head">
+                  <span class="st__n">09</span>
+                  <span class="annot">Confirm · destructive</span>
+                  <span style="font-size: var(--fs-xs); color: var(--c-ink-muted)"
+                    >The only shadow in the system, and it is here because an overlay escapes its
+                    container.</span
+                  >
+                </div>
+                <div class="st__demo" style="padding: 0">
+                  <div class="ovpad">
+                    <div class="dialog" role="alertdialog" aria-labelledby="dlg-t">
+                      <h2 class="dialog__h" id="dlg-t">
+                        Remove Hugo Marchetti from the Q3.26 roster?
+                      </h2>
+                      <div class="dialog__b">
+                        <p style="margin: 0">
+                          His 1.0 FTE of weekly hours goes with him. Demand does not change, so
+                          Platform Engineer moves from
+                          <span class="num" style="color: var(--c-surplus)">+0.3</span> to
+                          <span class="num" style="color: var(--c-deficit)">−0.7</span> FTE for the
+                          quarter and starts breaking tolerance in September.
+                        </p>
+                        <p style="margin: var(--sp-2) 0 0">
+                          His hours in other quarters stay where they are.
+                        </p>
+                      </div>
+                      <div class="dialog__f">
+                        <button class="btn">Keep him on the roster</button>
+                        <button class="btn btn--danger-primary">Remove</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p class="st__when">
+                  Shown before any removal that changes a figure, and it names the figure it will
+                  change. A removal that changes nothing does not ask.
+                </p>
+              </article>
+            </div>
+          </div>
+        </main>
+
+        <div class="titleblock">
+          <div class="tb__cell">
+            <span class="tb__k">Drawing</span><span class="tb__v">STATES</span>
+          </div>
+          <div class="tb__cell"><span class="tb__k">Scale</span><span class="tb__v">1 : 1</span></div>
+          <div class="tb__cell">
+            <span class="tb__k">Rev</span><span class="tb__v tb__v--rev">C</span>
+          </div>
+          <div class="tb__cell"><span class="tb__k">Sheet</span><span class="tb__v">— OF 6</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Cyanotype</button>
+    </div>
+  </body>
+</html>

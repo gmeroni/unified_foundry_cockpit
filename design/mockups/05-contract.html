@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contract &amp; SOW — Unified Foundry</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <style>
+      /* Screen-specific. Anything that proves general moves to sheet.css. */
+
+      .ct {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--sp-6);
+        padding: var(--sp-5);
+        min-width: 0;
+      }
+      /* At 2560+ the two breakdowns are PROMOTED into a rail. They are the
+         figures someone is asked to defend out loud, and below the fold is
+         where a figure goes to be doubted. */
+      @media (min-width: 2560px) {
+        .ct {
+          grid-template-columns: minmax(0, 1fr) minmax(560px, 0.85fr);
+          align-items: start;
+          gap: var(--sp-7);
+        }
+        .ct__main {
+          max-width: var(--grid-max);
+        }
+        .ct__rail {
+          position: sticky;
+          top: var(--sp-5);
+          border-left: var(--w-line-thin) solid var(--c-line-thin);
+          padding-left: var(--sp-5);
+        }
+      }
+      .ct__sec + .ct__sec {
+        margin-top: var(--sp-6);
+      }
+
+      /* ---- a real <table>, laid out on a grid ---- */
+      table.gtab {
+        display: grid;
+        border-spacing: 0;
+      }
+      table.gtab thead,
+      table.gtab tbody,
+      table.gtab tfoot,
+      table.gtab tr {
+        display: contents;
+      }
+      /* a caption is a grid item too; without this it eats the first cell and
+         every column shifts one to the left */
+      .gtab caption {
+        grid-column: 1 / -1;
+        text-align: left;
+        padding-bottom: var(--sp-2);
+        color: var(--c-ink-muted);
+        font-size: var(--fs-xs);
+      }
+      .gtab th,
+      .gtab td {
+        font-weight: inherit;
+        text-align: inherit;
+      }
+
+      /* ------------------------------------------------------- the hero */
+      /*
+       * A ledger, not a KPI row. Three terms and an equals: the total is
+       * bounded by the thick rule the way a drawing bounds a dimension it has
+       * added up. If these three do not foot, the sheet is wrong and it shows.
+       */
+      .ldg__r {
+        display: grid;
+        /* the figure column is max-content so all three terms stack on one
+           right edge; the rules run the full measure, like a schedule block */
+        grid-template-columns: minmax(120px, 1fr) max-content minmax(190px, 340px);
+        align-items: baseline;
+        gap: var(--sp-4);
+        padding: var(--sp-2) 0;
+      }
+      .ldg__r + .ldg__r {
+        border-top: var(--w-line-thin) solid var(--c-line-thin);
+      }
+      .ldg__r--total {
+        border-top: var(--w-line-thick) solid var(--c-line-thick) !important;
+        padding-top: var(--sp-3);
+      }
+      .ldg__k {
+        font-size: var(--fs-md);
+        display: flex;
+        align-items: baseline;
+        gap: var(--sp-3);
+      }
+      .ldg__op {
+        font-family: var(--font-mono);
+        font-size: var(--fs-md);
+        color: var(--c-ink-faint);
+        width: 1ch;
+      }
+      .ldg {
+        border-top: var(--w-line-thin) solid var(--c-line-thin);
+        margin-top: var(--sp-2);
+      }
+      .ldg__n {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums lining-nums;
+        font-size: var(--fs-xl);
+        line-height: 1.1;
+        text-align: right;
+      }
+      .ldg__r--total .ldg__k {
+        font-weight: 600;
+        font-size: var(--fs-lg);
+      }
+      .ldg__r--total .ldg__n {
+        font-size: var(--fs-2xl);
+        font-weight: 500;
+        line-height: 1.02;
+        letter-spacing: -0.02em;
+      }
+      @media (min-width: 1920px) {
+        .ldg__r--total .ldg__n {
+          font-size: var(--fs-3xl);
+        }
+      }
+      .ldg__n--pipe {
+        color: var(--c-pipeline);
+      }
+      .ldg__m {
+        font-family: var(--font-condensed);
+        font-size: var(--annot-size);
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-faint);
+      }
+
+      /* ---- the two tables ---- */
+      .wotab {
+        grid-template-columns:
+          minmax(190px, 1.6fr) minmax(96px, 0.55fr) minmax(128px, 1fr)
+          minmax(128px, 1fr) minmax(138px, 1fr);
+      }
+      .qtab {
+        grid-template-columns: minmax(108px, 1.25fr) repeat(5, minmax(76px, 1fr)) minmax(94px, 1.1fr);
+      }
+      .grid__rowhead--phantom {
+        color: var(--c-ink-faint);
+      }
+      .rh2 {
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-faint);
+      }
+      /* an override is three channels: a hue, a rule under the figure that
+         takes it, and the word. Never the hue alone. */
+      .ovr {
+        color: var(--c-warn);
+      }
+      .ovr--taken {
+        border-bottom: var(--w-line-thick) solid var(--c-warn);
+        padding-bottom: 1px;
+      }
+      .nil {
+        color: var(--c-ink-faint);
+      }
+      .nil--hard {
+        color: var(--c-deficit);
+        font-weight: 600;
+      }
+      /* the grand total takes a DOUBLE rule. A total is bounded once; the
+         total of totals is bounded twice. */
+      .grand {
+        position: relative;
+      }
+      .grand::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 3px;
+        border-top: var(--w-line-thick) solid var(--c-line-thick);
+      }
+
+      /* ---------------------------------------------------- funding hues */
+      /*
+       * THE ONE PLACE funding is a colour. It appears alone and legended here,
+       * with no state hue anywhere near it, which is the whole condition under
+       * which the four hues are safe. Everywhere else funding is a code.
+       */
+      .fbar {
+        display: flex;
+        height: 30px;
+        border: var(--w-line-thin) solid var(--c-line-thick);
+        margin-bottom: var(--sp-3);
+      }
+      .fbar__s {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: var(--c-sheet);
+        border-right: var(--w-line-thin) solid var(--c-sheet);
+        min-width: 0;
+      }
+      .fbar__s:last-child {
+        border-right: 0;
+      }
+      .ftab {
+        grid-template-columns: 40px minmax(120px, 1.6fr) minmax(120px, 1fr) minmax(70px, 0.5fr);
+      }
+      /* the swatch column carries no text, so it carries no text padding */
+      .fcell {
+        padding: 0 !important;
+        justify-content: center;
+      }
+      .fsw {
+        width: 14px;
+        height: 14px;
+        border: var(--w-line-thin) solid var(--c-line-thick);
+        display: inline-block;
+        flex: none;
+      }
+
+      .note {
+        color: var(--c-ink-muted);
+        font-size: var(--fs-xs);
+        max-width: 78ch;
+        margin: var(--sp-3) 0 0;
+      }
+
+      .mockbar {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        z-index: 999;
+        display: flex;
+        gap: 1px;
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .mockbar button {
+        border: 0;
+        background: var(--c-ink);
+        color: var(--c-sheet);
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <nav class="nav" aria-label="Sections">
+        <div class="nav__brand">
+          <div class="annot">Unified Foundry</div>
+          <div style="font-size: var(--fs-xs); color: var(--c-ink-faint)">
+            Resource &amp; contract cockpit
+          </div>
+        </div>
+
+        <div class="nav__group annot annot--faint">Q3.26</div>
+        <a class="nav__item" href="01-overview.html">Overview</a>
+        <a class="nav__item" href="02-capacity.html">Team</a>
+        <a class="nav__item" href="03-estimates.html">Estimates</a>
+
+        <div class="nav__group annot annot--faint">Full horizon</div>
+        <a class="nav__item" href="04-roadmap.html">Roadmap</a>
+        <a class="nav__item" href="05-contract.html" aria-current="page">Contract</a>
+
+        <div class="nav__group annot annot--faint">Setup</div>
+        <a class="nav__item" href="06-data.html">Data</a>
+      </nav>
+
+      <div class="sheet">
+        <div class="zone zone--top" aria-hidden="true">
+          <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span
+          ><span>G</span><span>H</span>
+        </div>
+        <div class="zone zone--left" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+        <div class="zone zone--right" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+
+        <main class="sheet__body">
+          <div class="datum">
+            <div class="datum__id">
+              <div class="annot annot--faint">Drawing</div>
+              <h1 class="datum__title">Contract &amp; SOW</h1>
+              <div style="font-size: var(--fs-xs); color: var(--c-ink-muted)">
+                Nothing after 31 December is signed.
+              </div>
+            </div>
+
+            <div class="datum__figs">
+              <div class="fig">
+                <span class="annot annot--faint">Work orders</span>
+                <span class="fig__val num">2</span>
+                <span class="fig__unit">SOW-A1, SOW-B2</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Contracted</span>
+                <span class="fig__val num">€1,501,600</span>
+                <span class="fig__unit">70% of portfolio</span>
+              </div>
+              <div class="fig fig--deficit">
+                <span class="annot annot--faint">Not contracted</span>
+                <span class="fig__val fig__val--hero num">€639,600</span>
+                <span class="fig__unit">priced, unsigned</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Projects priced</span>
+                <span class="fig__val num">7</span>
+                <span class="fig__unit">of 8 on the horizon</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet__work">
+            <aside class="revs" aria-label="Revisions">
+              <div class="revs__t annot">Revisions</div>
+              <div class="rev rev--new">
+                <span class="rev__id">C</span><span class="rev__zone">C3</span>
+                <span>SOW-B2 override €553,300</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">B</span><span class="rev__zone">F2</span>
+                <span>Q1.27 pipeline priced</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">A</span><span class="rev__zone">—</span>
+                <span>Horizon opened</span>
+              </div>
+            </aside>
+
+            <div class="ct">
+              <!-- ══════════════════ main: the hero and the Work Orders ══════ -->
+              <section class="ct__main">
+                <div class="ct__sec">
+                  <div class="field__head">
+                    <div>
+                      <h2 class="field__title">Two Work Orders carry 70% of the portfolio</h2>
+                      <p class="field__cap">
+                        Contracted is what a Work Order signs for. Net pipeline is everything else
+                        that has been priced. The three foot, in that order, and the thick rule is
+                        where they are added up.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="ldg">
+                    <div class="ldg__r">
+                      <span class="ldg__k"><span class="ldg__op"> </span>Contracted</span>
+                      <span class="ldg__n num">€1,501,600</span>
+                      <span class="ldg__m">Signed on SOW-A1 and SOW-B2</span>
+                    </div>
+                    <div class="ldg__r">
+                      <span class="ldg__k"><span class="ldg__op">+</span>Pipeline — net</span>
+                      <span class="ldg__n num ldg__n--pipe">€639,600</span>
+                      <span class="ldg__m">Priced, on no Work Order</span>
+                    </div>
+                    <div class="ldg__r ldg__r--total">
+                      <span class="ldg__k"><span class="ldg__op">=</span>Total portfolio</span>
+                      <span class="ldg__n num">€2,141,200</span>
+                      <span class="ldg__m">Q2.26 → Q2.27, full horizon</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="ct__sec">
+                  <div class="field__head">
+                    <div>
+                      <h2 class="field__title">SOW-B2 is signed above its estimate</h2>
+                      <p class="field__cap">
+                        Effective is what we invoice against: the override where one is set, the
+                        estimate where none is. One override is set, and it carries €22,300 into the
+                        contracted total.
+                      </p>
+                    </div>
+                  </div>
+
+                  <table class="grid gtab wotab" aria-label="Work Orders">
+                    <caption>
+                      Estimate is the sum of the project estimates on the Work Order.
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th class="grid__head grid__head--start" scope="col">
+                          <span class="grid__zone">B</span>Work order
+                        </th>
+                        <th class="grid__head" scope="col">
+                          <span class="grid__zone">C</span>Projects
+                        </th>
+                        <th class="grid__head" scope="col">
+                          <span class="grid__zone">D</span>Estimate
+                        </th>
+                        <th class="grid__head" scope="col">
+                          <span class="grid__zone">E</span>Override €
+                        </th>
+                        <th class="grid__head grid__head--summary" scope="col">
+                          <span class="grid__zone">F</span>Effective
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th class="grid__rowhead" scope="row">
+                          SOW-A1
+                          <span class="rh2">Atlas · Cinder · Fathom · Girder</span>
+                        </th>
+                        <td class="grid__cell">4</td>
+                        <td class="grid__cell">€948,300</td>
+                        <td class="grid__cell nil">—</td>
+                        <td class="grid__cell grid__cell--summary">€948,300</td>
+                      </tr>
+                      <tr>
+                        <th class="grid__rowhead" scope="row">
+                          SOW-B2
+                          <span class="rh2">Beacon · Delta · Harbour</span>
+                        </th>
+                        <td class="grid__cell">3</td>
+                        <td class="grid__cell nil">€531,000</td>
+                        <td class="grid__cell ovr">€553,300</td>
+                        <td class="grid__cell grid__cell--summary">
+                          <span class="ovr--taken">€553,300</span>
+                        </td>
+                      </tr>
+                      <tr>
+                        <th class="grid__rowhead grid__rowhead--phantom" scope="row">
+                          Unassigned
+                          <span class="rh2">Ember Gateway · no effort priced</span>
+                        </th>
+                        <td class="grid__cell nil">1</td>
+                        <td class="grid__cell nil">—</td>
+                        <td class="grid__cell nil">—</td>
+                        <td class="grid__cell grid__cell--summary nil">—</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <th class="grid__rowhead grid__rowhead--total" scope="row">
+                          All work orders
+                        </th>
+                        <td class="grid__cell grid__cell--total">8</td>
+                        <td class="grid__cell grid__cell--total">€1,479,300</td>
+                        <td class="grid__cell grid__cell--total ovr">€553,300</td>
+                        <td class="grid__cell grid__cell--total grid__cell--summary">
+                          €1,501,600
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+
+                  <p class="note">
+                    Ember Gateway sits on no Work Order and has no effort priced, so it is an em
+                    dash on every line here — never a zero. It is the eighth project and it counts
+                    in the project column.
+                  </p>
+                </div>
+              </section>
+
+              <!-- ══════════════════ rail: the two breakdowns ════════════════ -->
+              <aside class="ct__rail">
+                <div class="ct__sec">
+                  <div class="field__head">
+                    <div>
+                      <h2 class="field__title">The contract stops in January</h2>
+                      <p class="field__cap">
+                        Read the first and last rows together: they are the same number until
+                        Q1.27, and then the contracted row is zero.
+                      </p>
+                    </div>
+                  </div>
+
+                  <table class="grid gtab qtab" aria-label="Portfolio value by quarter">
+                    <caption>
+                      Figures in €k. Every column and every row foots.
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th class="grid__head grid__head--start" scope="col">Value</th>
+                        <th class="grid__head" scope="col">Q2.26</th>
+                        <th class="grid__head" scope="col">Q3.26</th>
+                        <th class="grid__head" scope="col">Q4.26</th>
+                        <th class="grid__head" scope="col">Q1.27</th>
+                        <th class="grid__head" scope="col">Q2.27</th>
+                        <th class="grid__head grid__head--summary" scope="col">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th class="grid__rowhead" scope="row">Contracted</th>
+                        <td class="grid__cell">€412.0k</td>
+                        <td class="grid__cell">€586.4k</td>
+                        <td class="grid__cell">€503.2k</td>
+                        <td class="grid__cell nil--hard">€0</td>
+                        <td class="grid__cell nil--hard">€0</td>
+                        <td class="grid__cell grid__cell--summary">€1,501.6k</td>
+                      </tr>
+                      <tr>
+                        <th class="grid__rowhead" scope="row">Pipeline — net</th>
+                        <td class="grid__cell nil">€0</td>
+                        <td class="grid__cell nil">€0</td>
+                        <td class="grid__cell nil">€0</td>
+                        <td class="grid__cell">€385.3k</td>
+                        <td class="grid__cell">€254.3k</td>
+                        <td class="grid__cell grid__cell--summary">€639.6k</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <th class="grid__rowhead grid__rowhead--total" scope="row">
+                          Total portfolio
+                        </th>
+                        <td class="grid__cell grid__cell--total">€412.0k</td>
+                        <td class="grid__cell grid__cell--total">€586.4k</td>
+                        <td class="grid__cell grid__cell--total">€503.2k</td>
+                        <td class="grid__cell grid__cell--total">€385.3k</td>
+                        <td class="grid__cell grid__cell--total">€254.3k</td>
+                        <td class="grid__cell grid__cell--total grid__cell--summary grand">
+                          €2,141.2k
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+
+                  <p class="note">
+                    Two project-quarters — Girder Refresh in Q1.27, Ember Gateway in Q2.27 — carry
+                    no priced effort and are in none of these figures.
+                  </p>
+                </div>
+
+                <div class="ct__sec">
+                  <div class="field__head">
+                    <div>
+                      <h2 class="field__title">EOS Core funds two euros in every five</h2>
+                      <p class="field__cap">
+                        The only place on the sheet where a funding source is a colour: it appears
+                        alone here, legended, with no state hue beside it. Everywhere else it is the
+                        two-letter code.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div
+                    class="fbar"
+                    role="img"
+                    aria-label="Funding split: EOS Core 42%, EOS Growth 26%, EOS Value 18%, D&amp;A 14%"
+                  >
+                    <span class="fbar__s" style="width: 42%; background: var(--c-fund-core)"
+                      >CO</span
+                    >
+                    <span class="fbar__s" style="width: 26%; background: var(--c-fund-growth)"
+                      >GR</span
+                    >
+                    <span class="fbar__s" style="width: 18%; background: var(--c-fund-value)"
+                      >VA</span
+                    >
+                    <span class="fbar__s" style="width: 14%; background: var(--c-fund-da)">DA</span>
+                  </div>
+
+                  <table class="grid gtab ftab" aria-label="Funding breakdown">
+                    <thead>
+                      <tr>
+                        <th class="grid__head grid__head--start" scope="col"></th>
+                        <th class="grid__head grid__head--start" scope="col">Funding source</th>
+                        <th class="grid__head" scope="col">Amount</th>
+                        <th class="grid__head" scope="col">Share</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="grid__cell fcell">
+                          <span class="fsw" style="background: var(--c-fund-core)"></span>
+                        </td>
+                        <th class="grid__rowhead" scope="row">EOS Core</th>
+                        <td class="grid__cell">€899,300</td>
+                        <td class="grid__cell">42%</td>
+                      </tr>
+                      <tr>
+                        <td class="grid__cell fcell">
+                          <span class="fsw" style="background: var(--c-fund-growth)"></span>
+                        </td>
+                        <th class="grid__rowhead" scope="row">EOS Growth</th>
+                        <td class="grid__cell">€556,700</td>
+                        <td class="grid__cell">26%</td>
+                      </tr>
+                      <tr>
+                        <td class="grid__cell fcell">
+                          <span class="fsw" style="background: var(--c-fund-value)"></span>
+                        </td>
+                        <th class="grid__rowhead" scope="row">EOS Value</th>
+                        <td class="grid__cell">€385,400</td>
+                        <td class="grid__cell">18%</td>
+                      </tr>
+                      <tr>
+                        <td class="grid__cell fcell">
+                          <span class="fsw" style="background: var(--c-fund-da)"></span>
+                        </td>
+                        <th class="grid__rowhead" scope="row">D&amp;A</th>
+                        <td class="grid__cell">€299,800</td>
+                        <td class="grid__cell">14%</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td class="grid__cell grid__cell--total fcell"></td>
+                        <th class="grid__rowhead grid__rowhead--total" scope="row">
+                          Total portfolio
+                        </th>
+                        <td class="grid__cell grid__cell--total">€2,141,200</td>
+                        <td class="grid__cell grid__cell--total">100%</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </main>
+
+        <div class="titleblock">
+          <div class="tb__cell">
+            <span class="tb__k">Drawing</span><span class="tb__v">CONTRACT &amp; SOW</span>
+          </div>
+          <div class="tb__cell">
+            <span class="tb__k">Scale</span><span class="tb__v">1 QTR : 1 COL</span>
+          </div>
+          <div class="tb__cell">
+            <span class="tb__k">Rev</span><span class="tb__v tb__v--rev">C</span>
+          </div>
+          <div class="tb__cell"><span class="tb__k">Sheet</span><span class="tb__v">5 OF 6</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Cyanotype</button>
+    </div>
+  </body>
+</html>

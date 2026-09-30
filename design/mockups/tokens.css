@@ -10,10 +10,21 @@
  * geometry, which hands the entire hue budget back to data.
  *
  * EVERY PAIR BELOW WAS COMPUTED, NOT CHOSEN BY EYE. Text clears 4.5:1 and rules
- * clear 3:1 against both --c-sheet and --c-sheet-2, in both themes. Ten live
- * meanings, zero failures. The tightest pair in either theme is deficit red on the
- * cyanotype sheet at 4.85:1 — which was the risk that could have killed this
- * direction, so it is the number to re-check if the palette ever moves.
+ * clear 3:1 against --c-sheet, --c-sheet-2 AND the tint each hue is actually
+ * painted on, in both themes.
+ *
+ * THAT LAST GROUND WAS THE BUG, AND IT IS WORTH KEEPING THE STORY. The first audit
+ * measured every hue against the SHEET and reported zero failures. But a heat cell
+ * renders `background: var(--t-deficit); color: var(--c-deficit)` — hue on TINT, a
+ * pair nothing had measured. At the cyanotype's original 22% mix that pair was
+ * 3.94:1 for deficit, 4.19 surplus, 4.44 warn: three real failures, on the one
+ * element the whole direction says must not be missable. The dark mix is 12% now,
+ * which puts the worst pair at 4.69:1. The lesson generalises: measure the pair the
+ * user reads, not the pair the token file suggests.
+ *
+ * Tightest pairs to re-check if the palette ever moves: deficit-on-tint in the
+ * cyanotype (4.69) and --c-line-thin on --c-sheet-2 in light (3.05, against a 3:1
+ * floor).
  *
  * THE DARK PALETTE IS WRITTEN TWICE, ON PURPOSE. The two selectors are mutually
  * exclusive by construction — the media block excludes an explicit data-theme — so
@@ -27,6 +38,61 @@
  * hue. Baseline vs flex is rule weight. A funding source is a two-letter code. See
  * DESIGN.md for the channel table and for why funding hue is contextual.
  */
+
+/* ---- IBM Plex, self-hosted. No CDN, ever.
+   In production these come from next/font/local over the same @fontsource woff2,
+   for size-adjust fallback metrics and preload. Here they are vendored into
+   ./fonts by design/vendor-fonts.mjs, because a static server cannot reach
+   node_modules. Latin subset only. ---- */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans Condensed';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-sans-condensed-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+}
 
 :root {
   color-scheme: light;
@@ -190,10 +256,10 @@
   --c-fund-value: #f0b64e;
   --c-fund-da: #c9a8f0;
 
-  --t-deficit: color-mix(in srgb, var(--c-deficit) 22%, var(--c-sheet));
-  --t-surplus: color-mix(in srgb, var(--c-surplus) 22%, var(--c-sheet));
-  --t-warn: color-mix(in srgb, var(--c-warn) 22%, var(--c-sheet));
-  --t-pipeline: color-mix(in srgb, var(--c-pipeline) 18%, var(--c-sheet));
+  --t-deficit: color-mix(in srgb, var(--c-deficit) 12%, var(--c-sheet));
+  --t-surplus: color-mix(in srgb, var(--c-surplus) 12%, var(--c-sheet));
+  --t-warn: color-mix(in srgb, var(--c-warn) 12%, var(--c-sheet));
+  --t-pipeline: color-mix(in srgb, var(--c-pipeline) 12%, var(--c-sheet));
   --t-tolerance: color-mix(in srgb, var(--c-ink) 7%, var(--c-sheet));
 
   --sh-overlay: 0 8px 28px rgba(0, 0, 0, 0.5);
@@ -226,10 +292,10 @@
     --c-fund-value: #f0b64e;
     --c-fund-da: #c9a8f0;
 
-    --t-deficit: color-mix(in srgb, var(--c-deficit) 22%, var(--c-sheet));
-    --t-surplus: color-mix(in srgb, var(--c-surplus) 22%, var(--c-sheet));
-    --t-warn: color-mix(in srgb, var(--c-warn) 22%, var(--c-sheet));
-    --t-pipeline: color-mix(in srgb, var(--c-pipeline) 18%, var(--c-sheet));
+    --t-deficit: color-mix(in srgb, var(--c-deficit) 12%, var(--c-sheet));
+    --t-surplus: color-mix(in srgb, var(--c-surplus) 12%, var(--c-sheet));
+    --t-warn: color-mix(in srgb, var(--c-warn) 12%, var(--c-sheet));
+    --t-pipeline: color-mix(in srgb, var(--c-pipeline) 12%, var(--c-sheet));
     --t-tolerance: color-mix(in srgb, var(--c-ink) 7%, var(--c-sheet));
 
     --sh-overlay: 0 8px 28px rgba(0, 0, 0, 0.5);

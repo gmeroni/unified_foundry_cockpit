@@ -58,6 +58,10 @@ for (const screen of targets) {
       }, theme);
       // let the webfont settle so the mono columns measure correctly
       await page.evaluate(() => document.fonts.ready);
+      // .btn transitions background-color and color, so flipping the theme and
+      // shooting in the same tick catches every button mid-interpolation — the
+      // primary button photographed as a washed-out grey slab. Let it land.
+      await page.waitForTimeout(300);
       const file = path.join(OUT, `${screen}-${vp.name}-${theme}.png`);
       await page.screenshot({ path: file, fullPage: false });
       await page.close();

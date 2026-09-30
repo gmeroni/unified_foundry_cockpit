@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Portfolio roadmap — Unified Foundry</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <style>
+      /* Screen-specific. Anything that proves general moves to sheet.css. */
+
+      /* ── The roadmap is an AXIS, not a table. One month is one column, from
+           the first column to the last: there is no row-label gutter, because
+           the project name is the label ABOVE its dimension line. That single
+           move is what buys the full 15-month horizon at 1280. ── */
+      .rm {
+        padding: var(--sp-5);
+        min-width: 0;
+        /* 15 months. 54px is the floor at which a three-letter month still
+           reads; 15 × 54 = 810, which fits the 1280 sheet with room over. */
+        --rm-cols: repeat(15, minmax(54px, 1fr));
+        --rm-lane: 36px;
+        --rm-lab: 16px;
+        --rm-gap: 4px;
+        --rm-bar: 6px;
+        --rm-content: calc(var(--rm-lab) + var(--rm-gap) + var(--rm-bar));
+        /* 12 Sep 26, inside the selected quarter: (5 + 12/30) / 15 of the axis.
+           Deliberately NOT a quarter boundary — a datum that lands on a
+           boundary rule is a datum you cannot see. */
+        --rm-today: 36%;
+        /* where the rule sits inside a lane — every overlay derives from this */
+        --rm-lc: calc(
+          (var(--rm-lane) - var(--rm-content)) / 2 + var(--rm-lab) + var(--rm-gap) + var(--rm-bar) /
+            2
+        );
+      }
+      @media (min-width: 1920px) {
+        .rm {
+          --rm-lane: 46px;
+          --rm-lab: 18px;
+          --rm-gap: 6px;
+        }
+        .rmbar__lab {
+          font-size: var(--fs-sm);
+        }
+        .rmh {
+          min-height: 24px;
+        }
+      }
+      /* The ultrawide win here is horizontal — 15 months, no scroll. The lane
+         still opens up, so the sheet does not read as a strip. */
+      @media (min-width: 2560px) {
+        .rm {
+          --rm-lane: 60px;
+          --rm-lab: 20px;
+          --rm-gap: 8px;
+        }
+        .rmh {
+          min-height: 28px;
+        }
+        .rmfield {
+          padding-top: var(--sp-4);
+          padding-bottom: var(--sp-4);
+        }
+      }
+      .rmrow {
+        display: grid;
+        grid-template-columns: var(--rm-cols);
+      }
+
+      /* ---- three stacked header rows: fiscal year, quarter, month ---- */
+      .rmh {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 20px;
+        border-left: var(--w-line-thin) solid var(--c-line-thin);
+        font-family: var(--font-condensed);
+        font-size: var(--annot-size);
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-muted);
+        white-space: nowrap;
+      }
+      /* a quarter boundary is heavier than a month boundary */
+      .rmh--qs {
+        border-left: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .rmh--end {
+        border-right: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .rmrow--fy .rmh {
+        background: var(--c-sheet-2);
+        color: var(--c-ink);
+      }
+      .rmrow--q .rmh {
+        color: var(--c-ink);
+        min-height: 22px;
+      }
+      .rmrow--m {
+        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .rmrow--m .rmh {
+        color: var(--c-ink-faint);
+      }
+      /* the two months that are not in the same year as their neighbours still
+         read, because the fiscal band above carries the year */
+      .rmh__yr {
+        color: var(--c-ink-faint);
+        margin-left: 4px;
+      }
+
+      /* ---- the leader row: annotations that point at a boundary ---- */
+      .rmnow {
+        position: relative;
+        height: 32px;
+      }
+      .rmlab {
+        position: absolute;
+        bottom: 0;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        white-space: nowrap;
+      }
+      .rmlab::after {
+        content: '';
+        width: 1px;
+        height: 7px;
+        background: var(--c-ink-faint);
+      }
+
+      /* ---- the field: lanes, packed ---- */
+      .rmfield {
+        display: grid;
+        grid-template-columns: var(--rm-cols);
+        grid-template-rows: repeat(5, var(--rm-lane));
+        position: relative;
+        padding-top: var(--sp-2);
+        padding-bottom: var(--sp-2);
+      }
+      .rmcol {
+        grid-row: 1 / -1;
+        border-left: var(--w-line-thin) solid var(--c-line-thin);
+        pointer-events: none;
+      }
+      .rmcol--q {
+        border-left: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .rmcol--end {
+        border-right: var(--w-line-thick) solid var(--c-line-thick);
+      }
+
+      /* the today datum — a chain-dash, ISO's datum line, full height */
+      .rmtoday {
+        position: absolute;
+        left: var(--rm-today);
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        pointer-events: none;
+        background: repeating-linear-gradient(
+          to bottom,
+          var(--c-ink) 0 10px,
+          transparent 10px 14px,
+          var(--c-ink) 14px 17px,
+          transparent 17px 21px
+        );
+      }
+
+      /* ---- A BAR IS A DIMENSION LINE. Not a filled block. ----
+         The label is set above the rule, the way a dimension is written above
+         its line, so the bar itself no longer has to be tall enough to hold
+         text. 22px of block becomes 6px of line, and the chart gets denser and
+         more legible at the same time. */
+      .rmbar {
+        align-self: center;
+        height: var(--rm-content);
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--rm-gap);
+      }
+      /* A drawing never lets a rule cross its lettering: the label knocks out
+         the grid behind it. align-self keeps the knockout to the text extent. */
+      .rmbar__lab {
+        height: var(--rm-lab);
+        align-self: flex-start;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-xs);
+        color: var(--c-ink);
+        white-space: nowrap;
+        overflow: visible;
+        background: var(--c-sheet);
+        padding-right: var(--sp-2);
+      }
+      .rmnote {
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: var(--annot-track);
+        text-transform: uppercase;
+        color: var(--c-ink-faint);
+      }
+      .rmnote--gone {
+        color: var(--c-neutral);
+      }
+      .rmbar__line {
+        height: var(--rm-bar);
+        display: grid;
+        position: relative;
+        overflow: visible;
+      }
+      /* the two end ticks of the dimension line */
+      .rmbar__line::before,
+      .rmbar__line::after {
+        content: '';
+        position: absolute;
+        top: -2px;
+        bottom: -2px;
+        width: 1px;
+        background: var(--c-ink);
+      }
+      .rmbar__line::before {
+        left: 0;
+      }
+      /* the trailing tick lands on the last segment's cut, not 2px past it */
+      .rmbar__line::after {
+        right: var(--w-line-thick);
+      }
+
+      /* ---- one segment per quarter: the bar is CUT at every boundary ---- */
+      .rmseg {
+        position: relative;
+        height: var(--rm-bar);
+        /* THE CUT. Every bar is broken at every quarter boundary, so a bar is
+           readable as the five quarters it is actually made of. The border is
+           transparent and the fill is clipped to the padding box, so the
+           quarter rule behind shows through the gap. */
+        border-right: var(--w-line-thick) solid transparent;
+        background-clip: padding-box;
+      }
+      .rmseg::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        border-top: 1px solid var(--c-ink);
+      }
+      /* pipeline: hatch AND hue AND a dashed rule — three channels */
+      .rmseg--pipe::before {
+        border-top-style: dashed;
+        border-top-color: var(--c-pipeline);
+      }
+      /* no effort priced: a phantom rule. The em dash sits over it. */
+      .rmseg--none::before {
+        border-top-style: dotted;
+        border-top-color: var(--c-ink-faint);
+      }
+      /* descoped: struck through, in neutral. The strike is the channel. */
+      .rmseg--gone::before {
+        border-top-color: var(--c-neutral);
+        border-top-style: dotted;
+      }
+      .rmseg--gone {
+        background-image: repeating-linear-gradient(
+          45deg,
+          transparent 0 3px,
+          var(--c-neutral) 3px 4px
+        );
+      }
+      /* the em dash, centred over an unpriced quarter: NEVER €0 */
+      .rmem {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        background: var(--c-sheet);
+        padding: 0 3px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1;
+        color: var(--c-ink-faint);
+      }
+
+      /* ---- THE BREAK LINE. ISO already has a symbol for "this continues but
+             is not drawn", and that is exactly what the end of a contract is.
+             Five of them land on the same column, which is the whole finding. ---- */
+      .rmbreak {
+        justify-self: start;
+        align-self: center;
+        width: 15px;
+        height: 26px;
+        margin-left: -7.5px;
+        background: var(--c-sheet);
+        display: block;
+        pointer-events: none;
+      }
+      .rmbreak svg {
+        display: block;
+        width: 15px;
+        height: 26px;
+      }
+      .rmbreak path {
+        fill: none;
+        stroke: var(--c-ink);
+        stroke-width: 1.6;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+
+      /* ---- the initiative tie: two projects, one initiative, one brace ---- */
+      .rmtie {
+        position: relative;
+        pointer-events: none;
+      }
+      .rmtie__b {
+        position: absolute;
+        left: -9px;
+        top: var(--rm-lc);
+        height: var(--rm-lane);
+        width: 6px;
+        border-left: var(--w-line-thin) dashed var(--c-ink-muted);
+      }
+      .rmtie__b::before,
+      .rmtie__b::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        width: 6px;
+        height: 0;
+        border-top: var(--w-line-thin) solid var(--c-ink-muted);
+      }
+      .rmtie__b::before {
+        top: 0;
+      }
+      .rmtie__b::after {
+        bottom: 0;
+      }
+
+      /* ---- the footing strip: it foots to the horizon, so it takes the
+             thick rule that means "everything above adds to this" ---- */
+      .rmfoot {
+        border-top: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .rmfc {
+        border-left: var(--w-line-thick) solid var(--c-line-thick);
+        padding: var(--sp-2) var(--sp-3);
+        display: flex;
+        gap: var(--sp-5);
+      }
+      .rmfc--end {
+        border-right: var(--w-line-thick) solid var(--c-line-thick);
+      }
+      .rmfi {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .rmfi__v {
+        font-family: var(--font-mono);
+        font-size: var(--fs-md);
+        font-weight: 600;
+        line-height: 1.1;
+      }
+      .rmfi__v--zero {
+        color: var(--c-deficit);
+      }
+      .rmfi__v--beyond {
+        color: var(--c-pipeline);
+      }
+
+      /* ---- legend glyphs. Seven meanings, seven drawn samples. ---- */
+      .lgx {
+        display: inline-block;
+        position: relative;
+        width: 26px;
+        height: 8px;
+        flex: none;
+      }
+      .lgx::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        border-top: 1px solid var(--c-ink);
+      }
+      .lgx::after {
+        content: '';
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 1px;
+        background: var(--c-ink);
+        box-shadow: none;
+      }
+      .lgx--pipe::before {
+        border-top-style: dashed;
+        border-top-color: var(--c-pipeline);
+      }
+      .lgx--none::before {
+        border-top-style: dotted;
+        border-top-color: var(--c-ink-faint);
+      }
+      .lgx--gone::before {
+        border-top-style: dotted;
+        border-top-color: var(--c-neutral);
+      }
+      .lgx--gone {
+        background-image: repeating-linear-gradient(
+          45deg,
+          transparent 0 3px,
+          var(--c-neutral) 3px 4px
+        );
+      }
+      .lgx--today {
+        width: 10px;
+        height: 18px;
+      }
+      .lgx--today::before,
+      .lgx--today::after {
+        display: none;
+      }
+      .lgx--today {
+        background: repeating-linear-gradient(
+            to bottom,
+            var(--c-ink) 0 6px,
+            transparent 6px 9px,
+            var(--c-ink) 9px 11px,
+            transparent 11px 14px
+          )
+          no-repeat 50% 0 / 1px 100%;
+      }
+      .lgx--tie {
+        width: 10px;
+        height: 16px;
+      }
+      .lgx--tie::before,
+      .lgx--tie::after {
+        display: none;
+      }
+      .lgx--tie {
+        border-left: var(--w-line-thin) dashed var(--c-ink-muted);
+        border-top: var(--w-line-thin) solid var(--c-ink-muted);
+        border-bottom: var(--w-line-thin) solid var(--c-ink-muted);
+      }
+      .lgx--break {
+        width: 13px;
+        height: 20px;
+      }
+      .lgx--break::before,
+      .lgx--break::after {
+        display: none;
+      }
+      .lgx--break svg {
+        display: block;
+        width: 13px;
+        height: 20px;
+      }
+      .lgx--break path {
+        fill: none;
+        stroke: var(--c-ink);
+        stroke-width: 1.4;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+
+      .mockbar {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        z-index: 999;
+        display: flex;
+        gap: 1px;
+        font-family: var(--font-condensed);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .mockbar button {
+        border: 0;
+        background: var(--c-ink);
+        color: var(--c-sheet);
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <nav class="nav" aria-label="Sections">
+        <div class="nav__brand">
+          <div class="annot">Unified Foundry</div>
+          <div style="font-size: var(--fs-xs); color: var(--c-ink-faint)">
+            Resource &amp; contract cockpit
+          </div>
+        </div>
+
+        <div class="nav__group annot annot--faint">Q3.26</div>
+        <a class="nav__item" href="01-overview.html">Overview</a>
+        <a class="nav__item" href="02-capacity.html">Team</a>
+        <a class="nav__item" href="03-estimates.html">Estimates</a>
+
+        <div class="nav__group annot annot--faint">Full horizon</div>
+        <a class="nav__item" href="04-roadmap.html" aria-current="page">Roadmap</a>
+        <a class="nav__item" href="05-contract.html">Contract</a>
+
+        <div class="nav__group annot annot--faint">Setup</div>
+        <a class="nav__item" href="06-data.html">Data</a>
+      </nav>
+
+      <div class="sheet">
+        <div class="zone zone--top" aria-hidden="true">
+          <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span
+          ><span>G</span><span>H</span>
+        </div>
+        <div class="zone zone--left" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+        <div class="zone zone--right" aria-hidden="true">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+        </div>
+
+        <main class="sheet__body">
+          <div class="datum">
+            <div class="datum__id">
+              <div class="annot annot--faint">Drawing</div>
+              <h1 class="datum__title">Portfolio roadmap</h1>
+              <div style="font-size: var(--fs-xs); color: var(--c-ink-muted)">
+                The contract stops before the work does.
+              </div>
+            </div>
+
+            <div class="datum__figs">
+              <div class="fig">
+                <span class="annot annot--faint">Projects</span>
+                <span class="fig__val num">8</span>
+                <span class="fig__unit">in 5 lanes</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">On a WO</span>
+                <span class="fig__val num">12</span>
+                <span class="fig__unit">quarters</span>
+              </div>
+              <div class="fig fig--deficit">
+                <span class="annot annot--faint">Not contracted</span>
+                <span class="fig__val fig__val--hero num">9</span>
+                <span class="fig__unit">of 21 quarters</span>
+              </div>
+              <div class="fig">
+                <span class="annot annot--faint">Horizon</span>
+                <span class="fig__val num">15</span>
+                <span class="fig__unit">months</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet__work">
+            <aside class="revs" aria-label="Revisions">
+              <div class="revs__t annot">Revisions</div>
+              <div class="rev rev--new">
+                <span class="rev__id">F</span><span class="rev__zone">F3</span>
+                <span>Girder Q1.27 unpriced</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">E</span><span class="rev__zone">C5</span>
+                <span>Fathom Q3.26 descoped</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">D</span><span class="rev__zone">B2</span>
+                <span>Beacon + Girder tied</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">C</span><span class="rev__zone">E4</span>
+                <span>Harbour extended to Jun 27</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">B</span><span class="rev__zone">G1</span>
+                <span>Ember Gateway added</span>
+              </div>
+              <div class="rev">
+                <span class="rev__id">A</span><span class="rev__zone">—</span>
+                <span>Horizon opened</span>
+              </div>
+            </aside>
+
+            <div class="rm">
+              <div class="field__head">
+                <div>
+                  <h2 class="field__title">Five contracts stop on the same day</h2>
+                  <p class="field__cap">
+                    Fifteen months, Q2.26 → Q2.27. The quarter picker does not scope this sheet. A
+                    bar is a dimension line, not a block: the rule is the work, the label sits above
+                    it, and a lane is not a project — projects whose months do not overlap share
+                    one. Everything to the right of a break line is priced and unsigned.
+                  </p>
+                </div>
+              </div>
+
+              <!-- ── the axis: fiscal year, quarter, month ── -->
+              <div class="rmrow rmrow--fy">
+                <div class="rmh rmh--qs" style="grid-column: 1 / 10">FY26</div>
+                <div class="rmh rmh--qs rmh--end" style="grid-column: 10 / 16">FY27</div>
+              </div>
+              <div class="rmrow rmrow--q">
+                <div class="rmh rmh--qs" style="grid-column: 1 / 4">Q2.26</div>
+                <div class="rmh rmh--qs" style="grid-column: 4 / 7">Q3.26</div>
+                <div class="rmh rmh--qs" style="grid-column: 7 / 10">Q4.26</div>
+                <div class="rmh rmh--qs" style="grid-column: 10 / 13">Q1.27</div>
+                <div class="rmh rmh--qs rmh--end" style="grid-column: 13 / 16">Q2.27</div>
+              </div>
+              <div class="rmrow rmrow--m">
+                <div class="rmh rmh--qs">Apr</div>
+                <div class="rmh">May</div>
+                <div class="rmh">Jun</div>
+                <div class="rmh rmh--qs">Jul</div>
+                <div class="rmh">Aug</div>
+                <div class="rmh">Sep</div>
+                <div class="rmh rmh--qs">Oct</div>
+                <div class="rmh">Nov</div>
+                <div class="rmh">Dec</div>
+                <div class="rmh rmh--qs">Jan</div>
+                <div class="rmh">Feb</div>
+                <div class="rmh">Mar</div>
+                <div class="rmh rmh--qs">Apr</div>
+                <div class="rmh">May</div>
+                <div class="rmh rmh--end">Jun</div>
+              </div>
+
+              <!-- ── leaders: the two boundaries worth naming ── -->
+              <div class="rmnow">
+                <div class="rmlab" style="left: var(--rm-today)">
+                  <span class="annot">Today · 12 Sep 26</span>
+                </div>
+                <div class="rmlab" style="left: 60%">
+                  <span class="annot" style="color: var(--c-deficit)"
+                    >Contract stops · 31 Dec 26</span
+                  >
+                </div>
+              </div>
+
+              <!-- ── the packed field ── -->
+              <div class="rmfield" aria-label="Project months across the horizon">
+                <span class="rmcol rmcol--q" style="grid-column: 1" aria-hidden="true"></span>
+                <span class="rmcol" style="grid-column: 2" aria-hidden="true"></span>
+                <span class="rmcol" style="grid-column: 3" aria-hidden="true"></span>
+                <span class="rmcol rmcol--q" style="grid-column: 4" aria-hidden="true"></span>
+                <span class="rmcol" style="grid-column: 5" aria-hidden="true"></span>
+                <span class="rmcol" style="grid-column: 6" aria-hidden="true"></span>
+                <span class="rmcol rmcol--q" style="grid-column: 7" aria-hidden="true"></span>
+                <span class="rmcol" style="grid-column: 8" aria-hidden="true"></span>
+                <span class="rmcol" style="grid-column: 9" aria-hidden="true"></span>
+                <span class="rmcol rmcol--q" style="grid-column: 10" aria-hidden="true"></span>
+                <span class="rmcol" style="grid-column: 11" aria-hidden="true"></span>
+                <span class="rmcol" style="grid-column: 12" aria-hidden="true"></span>
+                <span class="rmcol rmcol--q" style="grid-column: 13" aria-hidden="true"></span>
+                <span class="rmcol" style="grid-column: 14" aria-hidden="true"></span>
+                <span class="rmcol rmcol--end" style="grid-column: 15" aria-hidden="true"></span>
+
+                <span class="rmtoday" aria-hidden="true"></span>
+
+                <!-- lane 1 — Atlas, then Ember: two projects, one row -->
+                <div class="rmbar" style="grid-column: 1 / 13; grid-row: 1">
+                  <div class="rmbar__lab">
+                    <span class="code">CO</span>Atlas Consolidation
+                  </div>
+                  <div class="rmbar__line" style="grid-template-columns: repeat(12, 1fr)">
+                    <span class="rmseg rmseg--wo" style="grid-column: 1 / 4"></span>
+                    <span class="rmseg rmseg--wo" style="grid-column: 4 / 7"></span>
+                    <span class="rmseg rmseg--wo" style="grid-column: 7 / 10"></span>
+                    <span class="rmseg rmseg--pipe hatch" style="grid-column: 10 / 13"></span>
+                    <span class="rmbreak" style="grid-column: 10" role="img"
+                      ><svg viewBox="0 0 13 24" aria-label="Contract stops here">
+                        <path d="M6.5 0 V7 L1.6 9.6 L11.4 13 L6.5 15.6 V24" /></svg
+                    ></span>
+                  </div>
+                </div>
+                <div class="rmbar" style="grid-column: 13 / 16; grid-row: 1">
+                  <div class="rmbar__lab"><span class="code">VA</span>Ember Gateway</div>
+                  <div class="rmbar__line" style="grid-template-columns: repeat(3, 1fr)">
+                    <span class="rmseg rmseg--none" style="grid-column: 1 / 4"
+                      ><span class="rmem">—</span></span
+                    >
+                  </div>
+                </div>
+
+                <!-- lane 2 — Beacon -->
+                <div class="rmbar" style="grid-column: 4 / 16; grid-row: 2">
+                  <div class="rmbar__lab">
+                    <span class="code">GR</span>Beacon Rollout
+                    <span class="rmnote">Girder programme</span>
+                  </div>
+                  <div class="rmbar__line" style="grid-template-columns: repeat(12, 1fr)">
+                    <span class="rmseg rmseg--wo" style="grid-column: 1 / 4"></span>
+                    <span class="rmseg rmseg--wo" style="grid-column: 4 / 7"></span>
+                    <span class="rmseg rmseg--pipe hatch" style="grid-column: 7 / 10"></span>
+                    <span class="rmseg rmseg--pipe hatch" style="grid-column: 10 / 13"></span>
+                    <span class="rmbreak" style="grid-column: 7" role="img"
+                      ><svg viewBox="0 0 13 24" aria-label="Contract stops here">
+                        <path d="M6.5 0 V7 L1.6 9.6 L11.4 13 L6.5 15.6 V24" /></svg
+                    ></span>
+                  </div>
+                </div>
+
+                <!-- the initiative tie, lanes 2–3 -->
+                <div class="rmtie" style="grid-column: 4; grid-row: 2 / 4" aria-hidden="true">
+                  <span class="rmtie__b"></span>
+                </div>
+
+                <!-- lane 3 — Girder -->
+                <div class="rmbar" style="grid-column: 4 / 13; grid-row: 3">
+                  <div class="rmbar__lab">
+                    <span class="code">GR</span>Girder Refresh
+                    <span class="rmnote">Girder programme</span>
+                  </div>
+                  <div class="rmbar__line" style="grid-template-columns: repeat(9, 1fr)">
+                    <span class="rmseg rmseg--wo" style="grid-column: 1 / 4"></span>
+                    <span class="rmseg rmseg--wo" style="grid-column: 4 / 7"></span>
+                    <span class="rmseg rmseg--none" style="grid-column: 7 / 10"
+                      ><span class="rmem">—</span></span
+                    >
+                    <span class="rmbreak" style="grid-column: 7" role="img"
+                      ><svg viewBox="0 0 13 24" aria-label="Contract stops here">
+                        <path d="M6.5 0 V7 L1.6 9.6 L11.4 13 L6.5 15.6 V24" /></svg
+                    ></span>
+                  </div>
+                </div>
+
+                <!-- lane 4 — Cinder, then Delta -->
+                <div class="rmbar" style="grid-column: 1 / 7; grid-row: 4">
+                  <div class="rmbar__lab"><span class="code">CO</span>Cinder Migration</div>
+                  <div class="rmbar__line" style="grid-template-columns: repeat(6, 1fr)">
+                    <span class="rmseg rmseg--wo" style="grid-column: 1 / 4"></span>
+                    <span class="rmseg rmseg--wo" style="grid-column: 4 / 7"></span>
+                  </div>
+                </div>
+                <div class="rmbar" style="grid-column: 7 / 13; grid-row: 4">
+                  <div class="rmbar__lab"><span class="code">VA</span>Delta Reporting</div>
+                  <div class="rmbar__line" style="grid-template-columns: repeat(6, 1fr)">
+                    <span class="rmseg rmseg--wo" style="grid-column: 1 / 4"></span>
+                    <span class="rmseg rmseg--pipe hatch" style="grid-column: 4 / 7"></span>
+                    <span class="rmbreak" style="grid-column: 4" role="img"
+                      ><svg viewBox="0 0 13 24" aria-label="Contract stops here">
+                        <path d="M6.5 0 V7 L1.6 9.6 L11.4 13 L6.5 15.6 V24" /></svg
+                    ></span>
+                  </div>
+                </div>
+
+                <!-- lane 5 — Fathom, then Harbour -->
+                <div class="rmbar" style="grid-column: 1 / 7; grid-row: 5">
+                  <div class="rmbar__lab">
+                    <span class="code">DA</span>Fathom Analytics
+                    <span class="rmnote rmnote--gone">Descoped from Q3.26</span>
+                  </div>
+                  <div class="rmbar__line" style="grid-template-columns: repeat(6, 1fr)">
+                    <span class="rmseg rmseg--wo" style="grid-column: 1 / 4"></span>
+                    <span class="rmseg rmseg--gone" style="grid-column: 4 / 7"></span>
+                  </div>
+                </div>
+                <div class="rmbar" style="grid-column: 7 / 16; grid-row: 5">
+                  <div class="rmbar__lab"><span class="code">CO</span>Harbour Onboarding</div>
+                  <div class="rmbar__line" style="grid-template-columns: repeat(9, 1fr)">
+                    <span class="rmseg rmseg--wo" style="grid-column: 1 / 4"></span>
+                    <span class="rmseg rmseg--pipe hatch" style="grid-column: 4 / 7"></span>
+                    <span class="rmseg rmseg--pipe hatch" style="grid-column: 7 / 10"></span>
+                    <span class="rmbreak" style="grid-column: 4" role="img"
+                      ><svg viewBox="0 0 13 24" aria-label="Contract stops here">
+                        <path d="M6.5 0 V7 L1.6 9.6 L11.4 13 L6.5 15.6 V24" /></svg
+                    ></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ── it foots, so it takes the thick rule ── -->
+              <div class="rmrow rmfoot">
+                <div class="rmfc" style="grid-column: 1 / 4">
+                  <div class="rmfi">
+                    <span class="annot annot--faint">On WO</span>
+                    <span class="rmfi__v num">3</span>
+                  </div>
+                  <div class="rmfi">
+                    <span class="annot annot--faint">Beyond</span>
+                    <span class="rmfi__v num" style="color: var(--c-ink-faint)">0</span>
+                  </div>
+                </div>
+                <div class="rmfc" style="grid-column: 4 / 7">
+                  <div class="rmfi">
+                    <span class="annot annot--faint">On WO</span>
+                    <span class="rmfi__v num">4</span>
+                  </div>
+                  <div class="rmfi">
+                    <span class="annot annot--faint">Beyond</span>
+                    <span class="rmfi__v num rmfi__v--beyond">1</span>
+                  </div>
+                </div>
+                <div class="rmfc" style="grid-column: 7 / 10">
+                  <div class="rmfi">
+                    <span class="annot annot--faint">On WO</span>
+                    <span class="rmfi__v num">5</span>
+                  </div>
+                  <div class="rmfi">
+                    <span class="annot annot--faint">Beyond</span>
+                    <span class="rmfi__v num" style="color: var(--c-ink-faint)">0</span>
+                  </div>
+                </div>
+                <div class="rmfc" style="grid-column: 10 / 13">
+                  <div class="rmfi">
+                    <span class="annot annot--faint">On WO</span>
+                    <span class="rmfi__v num rmfi__v--zero">0</span>
+                  </div>
+                  <div class="rmfi">
+                    <span class="annot annot--faint">Beyond</span>
+                    <span class="rmfi__v num rmfi__v--beyond">5</span>
+                  </div>
+                </div>
+                <div class="rmfc rmfc--end" style="grid-column: 13 / 16">
+                  <div class="rmfi">
+                    <span class="annot annot--faint">On WO</span>
+                    <span class="rmfi__v num rmfi__v--zero">0</span>
+                  </div>
+                  <div class="rmfi">
+                    <span class="annot annot--faint">Beyond</span>
+                    <span class="rmfi__v num rmfi__v--beyond">3</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="legend">
+                <span class="legend__k"><span class="lgx"></span>contracted, on a Work Order</span>
+                <span class="legend__k"
+                  ><span class="lgx lgx--pipe hatch"></span>pipeline, priced not signed</span
+                >
+                <span class="legend__k"><span class="lgx lgx--none"></span>no effort priced</span>
+                <span class="legend__k"><span class="lgx lgx--gone"></span>descoped</span>
+                <span class="legend__k"><span class="lgx lgx--tie"></span>same initiative</span>
+                <span class="legend__k"><span class="lgx lgx--today"></span>today</span>
+                <span class="legend__k"
+                  ><span class="lgx lgx--break"
+                    ><svg viewBox="0 0 13 20" aria-hidden="true">
+                      <path d="M6.5 0 V5.5 L1.6 8 L11.4 11.4 L6.5 14 V20" /></svg></span
+                  >contract stops</span
+                >
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <div class="titleblock">
+          <div class="tb__cell">
+            <span class="tb__k">Drawing</span><span class="tb__v">PORTFOLIO ROADMAP</span>
+          </div>
+          <div class="tb__cell">
+            <span class="tb__k">Scale</span><span class="tb__v">1 MO : 1 COL</span>
+          </div>
+          <div class="tb__cell">
+            <span class="tb__k">Rev</span><span class="tb__v tb__v--rev">F</span>
+          </div>
+          <div class="tb__cell"><span class="tb__k">Sheet</span><span class="tb__v">4 OF 6</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Cyanotype</button>
+    </div>
+  </body>
+</html>
