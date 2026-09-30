@@ -1,0 +1,137 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+**Primary: the delivery lead of a multi-vendor IT platform programme**, working from
+a laptop or — about 60% of the time — a 3440px ultrawide monitor. They reach this
+tool mid-programme, often shortly before a steering committee or a contract-renewal
+conversation, to answer two questions that otherwise live across a spreadsheet
+tangle: *do I need more or fewer people in a given month?* and *what is this
+portfolio worth, and how much of it is actually contracted?*
+
+**Secondary: the delivery team.** Domain-literate but not tool-literate. Some hold
+`editor`, some only `viewer`. They read the same six surfaces the lead edits.
+
+Everyone signs in with a passkey; nobody gets any access by registering. A new
+account is `pending` and sees nothing until an administrator promotes it.
+
+## Product Purpose
+
+Reconcile **staffing**, **project demand** and **contract value** against one shared
+month axis, and show where the three disagree.
+
+Success is that the lead can answer both questions at a glance, from data they
+maintain in the tool itself, without rebuilding a spreadsheet — and that the figures
+they quote are the same figures the engine computed.
+
+## Positioning
+
+Three things a neighbouring resource planner or a spreadsheet could not truthfully
+claim:
+
+1. **Capacity, demand and contract share one month axis and one engine.** A gap is
+   not a report; it is a derived cell that moves the moment either side changes.
+2. **Per-quarter contracting, not per-project status.** A quarter present in a
+   project's `woByQuarter` is contracted to that Work Order; absent means pipeline.
+   A flat project-level status was removed from this model twice because it cannot
+   express work that is contracted for one quarter and not the next.
+3. **The money model is a specification, not an implementation detail.**
+   `src/engine/cost.ts`'s header is the authority, and a refactor safety net
+   (`npm run oracle:live`) exists to prove a change moved no euro.
+
+## Operating Context
+
+Six surfaces: a quarter overview with a skill × month supply-minus-demand heatmap;
+an editable weekly FTE capacity grid; project estimate cards with role × month grids
+and live €; a packed-lane roadmap over the full horizon, cut where the contract
+stops; a contract page where contracted + net pipeline must foot to a portfolio
+total; and settings.
+
+Three of those are scoped by a quarter picker; three are full-horizon. That split is
+real and the interface has never made it legible.
+
+The roadmap and the project summary are also **generated deck output** — two canvas
+renderers produce PNGs sized to drop onto the steering deck's 1280×720 stage, which
+used to be drawn by hand each month. A deck slide is light whatever theme its author
+is using; this is a settled rule with a recorded bug behind it.
+
+## Capabilities and Constraints
+
+- **Postgres** (Neon in production, embedded PGlite for tests and offline dev).
+  The server serves the database over `/api/state`, so every browser shares one
+  store and writers serialise on an advisory lock.
+- **Auth0 owns identity; this app owns authorisation.** Passkey-only; a session
+  that did not come from a passkey is refused even if Auth0 accepted it. Four
+  states: `pending` (nothing), `viewer` (read), `editor` (read+write), `admin`
+  (+ manage users). Revocation is a separate column from role and bites on the next
+  request, not the next login.
+- **The endpoint is the authority on permission, never the button.** A viewer gets
+  403 on `PUT /api/state`. Hiding the control as well is presentation; if the two
+  ever disagree, the endpoint decides.
+- **FTE averages over months, never sums.** Restated in six places in the code.
+- **"Not priced yet" is an em dash, never €0.**
+- **Archived ≠ descoped.** Descoped was priced and cut, so its client estimate
+  lands as a negative adjustment. Archived contributes nothing in either direction.
+- **No figure from the rate card is quoted in the repository.** The committed demo
+  seed's card is deliberately invented round hundreds; the real one exists only in
+  the store, which is gitignored.
+- Desktop only. 1280–1440 laptop, 1920 desktop, 3440 ultrawide (~60% of use). No
+  tablet, no mobile target.
+- **Undecided, deliberately:** an estimate has no lifecycle beyond `descoped`.
+  "No Work Order this quarter" currently means all of *never sent*, *awaiting an
+  answer*, *quoted and lost*, and *contracted earlier, tail not yet contracted*.
+  A per-quarter annotation-only state is specified but not built.
+
+## Brand Commitments
+
+Accenture-side delivery tooling for a named client programme. No logo, no brand
+assets and no marketing surface exist or are wanted — this is an internal
+instrument.
+
+**Voice is settled and binding**, and it is visible in the README, the commit
+subjects and the error copy: plain declarative English, sentence case, claims rather
+than labels, and an argument written down wherever a decision was non-obvious. Error
+copy says what happened, whether the work is safe, and what to do. Nothing hedges.
+
+## Evidence on Hand
+
+- `src/state/seed.generated.json` — the committed demo dataset: 12 people,
+  8 projects, 9 skill profiles, 2 SOWs, one quarter (Q3.26). **Scrubbed**: zero
+  overlap with real names, and a deliberately invented rate card. Safe to serve and
+  safe to screenshot. No project in it carries a `clientEstimate`, so the contract
+  surfaces render €0 on the seed alone.
+- `data/` (gitignored) holds the real dataset and real people's names. It must not
+  reach a repository artefact, a mockup, or a CI log.
+- `docs/Foundry_Value_Story.md` is marked internal and not for distribution; its
+  client names, euro figures and vendor references are **not** product truth for
+  design purposes and must not be reproduced.
+- `npm run oracle:live` is a before/after report over the live dataset — the
+  refactor safety net.
+
+## Product Principles
+
+1. **One month axis.** Everything the product knows is positioned on it; where two
+   quantities disagree on the same month is the product's whole subject.
+2. **The engine decides money; the view only renders it.** No display layer ever
+   feeds the engine, and a visual change that moves a euro is a bug.
+3. **Say what is true, including when it is bad news.** An unstaffed quarter, a
+   failed save, a refused permission and a lost edit each get copy that states the
+   situation and the remedy, rather than a spinner or a silence.
+4. **A decision that was not obvious gets its argument written where the next
+   person will look** — in the file it governs, not in a wiki.
+5. **Shared data, honestly shared.** Two tabs cannot silently overwrite each other,
+   and a tab that cannot reach the store refuses to continue on a private copy.
+
+## Accessibility & Inclusion
+
+WCAG AA on all semantic colour, in both themes, enforced by tests that parse the
+stylesheets rather than by inspection. Keyboard reachability for every grid and
+popover. `prefers-reduced-motion`, `prefers-reduced-transparency` and
+`prefers-contrast` are all honoured today and must remain so. Colour is never the
+only channel carrying a meaning.
