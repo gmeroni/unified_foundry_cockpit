@@ -38,11 +38,26 @@
 @font-face { font-family: 'PlexM'; font-weight: 400; font-display: block; src: url('./fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); }
 
 :root {
-  /* ── Stripi, verbatim ── */
-  --primary: #533afd; --primary-deep: #4434d4; --primary-press: #2e2b8c;
-  --primary-soft: #665efd; --primary-subdued: #b9b9f9;
+  /* ── Stripi, verbatim ──
+     THE LADDER IS FROZEN; THE ROLES MOVE. --indigo-* are Stripi's five
+     published indigos and they never change in any theme — they are the
+     brand, not a decision. --primary / --primary-deep / --primary-press are
+     ROLES, and a theme reassigns which rung of the ladder each role points at.
+     Before this split, [data-theme='dark'] had no way to say "the eyebrow
+     still wants the emphatic indigo, but on a navy page emphatic is UP the
+     ladder, not down" without writing a literal. */
+  --indigo-200: #b9b9f9; --indigo-400: #665efd; --indigo-500: #533afd;
+  --indigo-600: #4434d4; --indigo-700: #2e2b8c;
+  --primary: var(--indigo-500); --primary-deep: var(--indigo-600); --primary-press: var(--indigo-700);
+  --primary-soft: var(--indigo-400); --primary-subdued: var(--indigo-200);
   --brand-dark: #1c1e54;
-  --ink: #0d253d; --ink-2: #273951;
+  /* --ink-light / --ink-2-light NEVER FLIP. A light-pigment island on a dark
+     page still needs dark ink and the theme block cannot give it one: the
+     system board renders the light mesh as a specimen, and a specimen of the
+     light theme is not a surface the dark theme owns. Frozen here so the
+     bridge at the bottom of this file references a token, not a literal. */
+  --ink-light: #0d253d; --ink-2-light: #273951;
+  --ink: var(--ink-light); --ink-2: var(--ink-2-light);
   /* Stripi publishes ink-mute as #64748d. Measured, that is 4.58 on white and
      4.49 on its OWN canvas-soft — the brand's muted text fails AA by 0.01 on
      the brand's second surface. Darkened three units to clear both grounds.
@@ -169,7 +184,208 @@
      surfaces (the figure card, the mesh-edge lift) and appear nowhere else. */
   --keyline: 1px solid var(--hairline);
   --keyline-strong: 1px solid var(--hairline-input);
+
+  /* ── four things that were literals and had to become tokens for a second
+        theme to exist at all ──────────────────────────────────────────────
+     --surface-inv IS THE INVERSE CHIP, AND IT WAS --ink ONLY BY ACCIDENT.
+     `.q` read `background: var(--ink); color: #fff` — which is a correct pair
+     while --ink is dark, and white-on-near-white the moment it is not. But the
+     deeper problem was not contrast: forty quarter chips painted in the
+     theme's strongest ink are the loudest thing on a dark page, and in the
+     light theme the identical rule is the QUIETEST. An inverse chip has to
+     invert its own value, not inherit the body ink, so it gets a token.
+     --on-solid is its label, --hatch-2 the second stripe of its hatch, and
+     --hatch-ink the overlay hatch the roadmap paints on a keylined segment. */
+  --surface-inv: var(--ink);
+  --on-solid: #ffffff;
+  --hatch-2: #4a5b70;
+  --hatch-ink: rgba(13,37,61,.55);
+  --focus-ring: rgba(83,58,253,.16);
 }
+
+/* ══ DARK ═══════════════════════════════════════════════════════════════
+   THE GROUND IS NAVY, NOT GREY, AND THAT IS THE FAITHFUL READING. Stripi's
+   dashboard track "flips polarity to a familiar dark-app shell", and the one
+   dark surface this direction already ships is --brand-dark #1c1e54 — the
+   featured card and the rail. Inverting to neutral grey would have thrown
+   away the only dark the brand owns. The three grounds below are one hue
+   family with it (h≈237), stepped by lightness:
+
+     --canvas-soft #0b0c23   the recessed band
+     --canvas      #0f1133   the page, and every card on it
+     --brand-dark  #2d3180   the rail and the lead figure, LIFTED
+
+   THE LIFT IS THE ONE STRUCTURAL DECISION HERE. On a light page the rail is
+   the darkest thing on screen; make the page navy and the rail vanishes into
+   it. It could go down or up, and it goes UP: the rail is the one element the
+   eye is meant to land on, and on a dark ground the raised surface is the
+   lighter one. So the token keeps its name and its job and reverses its
+   direction of travel — #1c1e54 is now the mesh's base stop and nothing else.
+   Measured on #0f1133: the rail reads 1.62:1 against the page, white on the
+   rail is 11.27, --rail-quiet on it 6.85.
+
+   Grounds and the three ink steps are the only hexes invented for this theme;
+   every ratio quoted in the comments was read off the rendered page by
+   design/contrast.mjs, not modelled. */
+[data-theme='dark'] {
+  /* INK. Parity with light was the target, not brightness: --ink is 15.11 on
+     its canvas where the light --ink is 15.57 on white, and --ink-mute is 5.34
+     where light's is 5.08. --ink-2 IS --rail-quiet, which is not a coincidence
+     and not a collapse — --rail-quiet was already "quiet text on navy", and in
+     a navy theme that is exactly what --ink-2 means. One value, one meaning. */
+  --ink: #e6e9f6;              /* 15.11 on --canvas */
+  --ink-2: var(--rail-quiet);  /* #c3c9e0 — 11.10 on --canvas, 6.85 on the rail */
+  --ink-mute: #8189af;         /* 5.34 on --canvas, 5.62 on --canvas-soft */
+  --canvas: #0f1133;
+  --canvas-soft: #0b0c23;
+  --brand-dark: #2d3180;
+  --hairline: #313663;         /* 1.60 against the page — the light rule is 1.23 on white */
+  --hairline-input: #5d6497;   /* 3.25, the boundary that identifies a control (1.4.11) */
+
+  /* INDIGO. A SINGLE INDIGO CANNOT DO BOTH JOBS ON A DARK PAGE AND THAT IS
+     ARITHMETIC, NOT TUNING. A link owes 4.5 against #0f1133, which needs
+     luminance >= .208; the same colour carrying white button text owes 4.5
+     the other way, which needs luminance <= .183. There is no value in the
+     gap, and there is none at any page darkness — at pure black the two
+     constraints still cross. So the roles split: --primary is the INK and
+     climbs to a pale indigo; the filled pill keeps a saturated rung of the
+     frozen ladder and keeps its white label. This is the finding the app's
+     tokens.css will hit the moment it grows a second dark theme. */
+  --primary: #a099fa;              /* 25% --indigo-500 over --indigo-200. 7.34 on canvas, 4.93 on the mesh's hottest composite */
+  --primary-deep: var(--primary);  /* the eyebrow. Emphatic on a dark page is UP the ladder */
+  /* THE PILL'S THREE GROUNDS ALL SHIFT DOWN ONE RUNG, because its resting
+     state had to. --indigo-500 is the light theme's pill and it misses the
+     3:1 boundary against a navy page at 2.95, so the resting pill takes
+     --indigo-400 (3.99 against the page) — which then collides with hover, since hover WAS
+     --indigo-400. Rendered side by side on the board the two states were the
+     same button. So hover inherits --indigo-500, and the whole progression
+     deepens rather than brightens on the way down: 6.19 and 11.41 under
+     white, both stronger than the resting 4.57. Lightening any of them
+     instead is not available — a lighter indigo cannot carry a white label
+     at all, which is the same wall --primary hit going the other way.
+     --primary-press and --primary-subdued keep their values. */
+  --primary-soft: var(--indigo-500);
+
+  /* SEMANTIC INK. --deficit-on-dark and --surplus-on-dark were invented for
+     elements on the navy rail INSIDE the light theme. In a navy theme that
+     distinction has nothing left to name, so they COLLAPSE INTO the semantics
+     rather than surviving beside them: --deficit IS --deficit-on-dark here.
+     Both tokens stay declared, so `.rail .neg` keeps resolving and the light
+     theme is untouched, but on a dark page they are one value with one job. */
+  --deficit: var(--deficit-on-dark);   /* #ff9ab5 — 9.18 on canvas, 5.66 on the rail */
+  --surplus: var(--surplus-on-dark);   /* #7fe3b0 — 11.77 on canvas */
+  --warn: #e8a93c;                     /* 8.86 on canvas. INVENTED: see the report */
+
+  /* SEMANTIC FILL, 3:1. The deficit pair needed nothing new — the rail's
+     --fill-deficit-on-dark already sat one step deeper and more saturated
+     than --deficit-on-dark, which is the ink/fill relationship the light
+     theme spells out, pre-solved. --fill-surplus keeps its LIGHT value: a
+     mid green that owes 3:1 on white also clears it on navy (5.46), and
+     leaving it dark is what keeps the surplus side quieter than the deficit
+     side, which is the asymmetry this file argues for three blocks down. */
+  --fill-deficit: var(--fill-deficit-on-dark);  /* #ff7a9c — 7.42 */
+  --fill-surplus: #24a148;                      /* unchanged from light — 5.46 */
+  --fill-warn: color-mix(in srgb, var(--warn) 78%, var(--brand-dark)); /* 6.31 */
+
+  /* FUNDING. All four light values fail or scrape on navy — --fund-core
+     measures 2.69 there, under the 3:1 a legended swatch owes. Lightened in
+     place, hue held except --fund-da, which had to move ~12 degrees toward
+     purple: at dark-page lightness its old violet and the new --primary were
+     the same colour, and "interactive" outranks a funding category. */
+  --fund-core: #5b8bc9;   /* 5.21 */
+  --fund-growth: #2e9a8d; /* 5.33 */
+  --fund-value: #ab7a48;  /* 4.88 */
+  --fund-da: #b06ef0;     /* 5.52 */
+
+  /* A KEYLINE IS STILL THE DEPTH MODEL; these two are the marketing surfaces'
+     lift and a navy-tinted shadow on a navy page is nothing at all. */
+  --sh-1: 0 1px 3px rgba(0,0,0,.45);
+  --sh-2: 0 10px 30px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.35);
+
+  /* THE QUARTER CHIP COMES DOWN OFF THE INK, and this is the one change here
+     that the contrast gate would never have asked for. `.q` in --ink renders
+     forty near-white pills across the estimates list; every pair passes and
+     the page is unreadable, because the chips outrank the project names and
+     the money. Same mark, same job, a fifth of the luminance: a mid navy lifted
+     off the rail with the theme's own ink on it. 5.52 for the label, 2.74
+     against the page, and the hatch stripe below is dark enough that the
+     pipeline variant carries the same label at 8.69. */
+  --surface-inv: color-mix(in srgb, var(--ink) 20%, var(--brand-dark));
+  --on-solid: var(--ink);
+  --hatch-2: color-mix(in srgb, var(--surface-inv) 60%, var(--canvas));
+  --hatch-ink: rgba(230,233,246,.5);
+  --focus-ring: rgba(160,153,250,.28);
+}
+
+/* THE RAMP IS NOT REDECLARED, ON PURPOSE. --tint-deficit-* are color-mix()
+   over var(--deficit) and var(--canvas); both flip above, so the ramp flips
+   with them and the 15/30/46 against 12/24/38 asymmetry is preserved by
+   construction rather than by a second set of numbers somebody has to keep
+   in step. Re-measured on the dark ground, with --ink as the figure at every
+   step as the rule requires: deficit 11.50 / 8.04 / 5.34, surplus 11.89 /
+   8.59 / 5.65. All three steps hold, and the deficit side is still the
+   heavier mark at equal position. It caps EARLIER than light — walking the
+   mix a percent at a time, --ink crosses 4.5 at 53% here and at 62% on
+   white — so step 3 at 46% has six points of headroom instead of fifteen.
+   A fourth step is available in light and is not available here. */
+
+/* ── the mesh, in dark ───────────────────────────────────────────────────
+   NOT DIMMED AND NOT REPLACED: RE-PIGMENTED WITH ITS OWN PIGMENTS. Same six
+   centres, same six radii, same six hexes — cream, peach, lilac, indigo,
+   indigo, lilac, in that order left to right. Only the peak alpha changes, so
+   each stop composites to a navy that is tinted by the Stripi colour rather
+   than painted in it. Cream to peach to lilac to indigo still reads across
+   the field; it reads as a glow instead of a wash. No new pigment enters, so
+   the rule that cost this direction two mesh stops cannot be broken by a
+   theme: the deficit family is still not on this field, in either theme.
+
+   NO SCRIM, AND THAT IS A CONSEQUENCE RATHER THAN A CHOICE. On white the
+   indigo stop peaks under the nav's right end and is the DARKEST thing up
+   there, so a white scrim is the only thing keeping quiet text legible. On
+   navy the same stop is the LIGHTEST thing up there, and light ink gains
+   contrast from the ground it sits on rather than losing it. The hottest
+   composite is the MID-FIELD LILAC, not the indigo — #313158 against the
+   indigo's #2c2288, by a hair — and on it --ink reads 10.14, --ink-2 7.45
+   and --primary 4.93. --ink-mute is 3.58 there and still does not belong on
+   this field, which is the rule the light theme already carries, holding in
+   dark for the same reason and at almost the same number.
+
+   NOTHING HERE IS FULLY OPAQUE, AND THE GATE DEPENDS ON IT. contrast.mjs
+   stops climbing at the first gradient carrying an a>=.999 stop and then
+   composites the translucent ones over WHITE, because a covering gradient
+   means the page beneath cannot be the ground. Keep every stop translucent
+   and the climb reaches body's --canvas instead, which is the ground these
+   stops are actually painted on. An opaque base stop here would have had the
+   checker scoring the whole dark hero against white. */
+[data-theme='dark'] .hero::before {
+  background:
+    radial-gradient(120% 90% at 4% 10%, rgba(245,233,212,.16) 0%, rgba(245,233,212,0) 55%),
+    radial-gradient(80% 70% at 26% 0%, rgba(255,207,158,.15) 0%, rgba(255,207,158,0) 60%),
+    radial-gradient(90% 90% at 52% 6%, rgba(203,194,255,.18) 0%, rgba(203,194,255,0) 62%),
+    radial-gradient(85% 95% at 76% -6%, rgba(83,58,253,.42) 0%, rgba(83,58,253,0) 58%),
+    radial-gradient(70% 80% at 96% 16%, rgba(83,58,253,.38) 0%, rgba(83,58,253,0) 60%),
+    radial-gradient(60% 60% at 88% 0%, rgba(203,194,255,.14) 0%, rgba(203,194,255,0) 55%),
+    linear-gradient(180deg, rgba(28,30,84,.9) 0%, rgba(28,30,84,0) 78%);
+}
+
+/* THE PILL KEEPS A SATURATED GROUND AND A WHITE LABEL. --primary is the ink
+   role now and is far too pale to carry white, so the one filled button on
+   the page points at the ladder directly: --indigo-400 is 4.57 under #fff and
+   4.01 against the page, which clears both the label and 1.4.11's boundary.
+   --indigo-500, the light theme's pill, misses the boundary at 2.96. */
+[data-theme='dark'] .btn--p { background: var(--indigo-400); }
+/* THE TOKEN IS REBOUND WHERE IT IS MISREAD, WHICH BEATS FIGHTING AN INLINE
+   STYLE. 03-estimates paints a rate annotation `color: var(--primary-press)`
+   — a state token used as an ink. In light both readings land on the same
+   dark indigo and nothing shows; on navy they pull opposite ways, and no
+   single value satisfies both (the ink owes 4.5 against #0b0c23, the fill
+   owes 4.5 under #b9b9f9, and the two ranges do not overlap). Custom
+   property lookup is contextual, so the annotation's own surface rebinds the
+   token and the pressed pill everywhere else keeps --indigo-700. 10.42. */
+[data-theme='dark'] .proj__body { --primary-press: var(--indigo-200); }
+/* The funding tag inverts: a pale lavender chip is a headlight on a navy page
+   and there are five of them in a row. Dark chip, pale code, 7.95. */
+[data-theme='dark'] .tag { background: color-mix(in srgb, var(--indigo-500) 26%, var(--canvas)); color: var(--indigo-200); }
 
 /* ── stacks ──────────────────────────────────────────────────────────────
    Stripe Apps models layout as stacks (x / y / z) rather than as ad-hoc flex,
@@ -449,10 +665,10 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
 .tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 24px; }
 .field { background: var(--canvas); border: 1px solid var(--hairline-input); border-radius: var(--r-sm); padding: 8px 12px; font: inherit; font-size: 15px; color: var(--ink); }
 .field--search { width: 260px; }
-.field--focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(83,58,253,.16); }
+.field--focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
 .tools .count { margin-left: auto; font-size: 13px; letter-spacing: -.39px; color: var(--ink-mute); }
 .cell { display: inline-block; width: 68px; text-align: right; padding: 5px 9px; background: var(--canvas); border: 1px solid var(--hairline-input); border-radius: var(--r-sm); font-size: 14px; }
-.cell--f { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(83,58,253,.16); }
+.cell--f { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
 .cell--ro { border-color: transparent; background: transparent; }
 
 /* ── sections and rows ── */
@@ -497,18 +713,18 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
 .leg__s--gone { background: var(--hairline); position: relative; }
 .leg__s--gone::after { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--ink-mute); }
 .leg__s--today { width: 0; height: 18px; border-radius: 0; background: none; border-left: 1px dashed var(--ink-mute); }
-.leg__s--pipe { background: repeating-linear-gradient(45deg, var(--ink) 0 3px, #4a5b70 3px 6px); }
+.leg__s--pipe { background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px); }
 .leg__s--gap { height: 0; background: none; border-top: 2px dotted var(--ink-mute); }
 .leg__s--out { background: var(--hairline); }
 .leg__s--cut { width: 3px; height: 18px; border-radius: 1px; background: var(--fill-deficit); }
 .leg__s--def { background: var(--fill-deficit); }
 .leg__s--sur { background: var(--fill-surplus); }
 .qs { display: flex; gap: 4px; }
-.q { width: 54px; text-align: center; font-size: 10px; letter-spacing: .1px; padding: 5px 0; border-radius: var(--r-xs); background: var(--ink); color: #fff; }
+.q { width: 54px; text-align: center; font-size: 10px; letter-spacing: .1px; padding: 5px 0; border-radius: var(--r-xs); background: var(--surface-inv); color: var(--on-solid); }
 .q--off { background: transparent; color: var(--ink-mute); box-shadow: inset 0 0 0 1px var(--hairline); }
-.q--pipe { background: repeating-linear-gradient(45deg, var(--ink) 0 3px, #4a5b70 3px 6px); color: #fff; }
+.q--pipe { background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px); color: var(--on-solid); }
 .q--out { background: transparent; color: var(--ink-mute); box-shadow: inset 0 0 0 1px var(--hairline); text-decoration: line-through; }
-.hatch { background-image: repeating-linear-gradient(45deg, rgba(13,37,61,.55) 0 3px, transparent 3px 6px); }
+.hatch { background-image: repeating-linear-gradient(45deg, var(--hatch-ink) 0 3px, transparent 3px 6px); }
 
 /* ── bars ──────────────────────────────────────────────────────────────
    .bar AND .meter ARE ONE COMPONENT UNDER TWO NAMES. .bar came out of the
@@ -541,3 +757,50 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
 .rail .btn { margin-top: 22px; width: 100%; }
 
 footer { padding: 48px 0 64px; color: var(--ink-mute); font-size: 13px; letter-spacing: -.39px; }
+
+/* ── 08-system's page-local components, bridged into the dark theme ──────
+   EVERY SELECTOR BELOW LIVES IN 08-system-stripi.html'S <style> BLOCK, whose
+   own header calls that block a bug report: each rule there is a Stripe Apps
+   component this file does not carry yet. They are bridged here rather than
+   edited in place, and when those components move into this file properly
+   these rules move with them and this section disappears.
+
+   The bug they all share is one bug. `color: #fff` is not a colour, it is an
+   ASSERTION that whatever is underneath is dark — and `background: var(--ink)`
+   or `var(--primary)` is exactly the kind of ground that stops being dark
+   when a theme flips. That is the same failure --surface-inv exists to
+   prevent for `.q`, found four more times on one page.
+
+   A toast and a tooltip ARE inverse chips, so they take the token rather than
+   a patched ink and their white labels keep working: 6.68 on --surface-inv. */
+[data-theme='dark'] .toast,
+[data-theme='dark'] .tip,
+[data-theme='dark'] .tip::after { background: var(--surface-inv); }
+/* These two are a light indigo fill, so their glyph goes the other way. */
+[data-theme='dark'] .dt__pg b,
+[data-theme='dark'] .ck--on i,
+[data-theme='dark'] .ck--ind i { color: var(--canvas); }
+/* A swatch outlined in translucent NAVY, on navy. The outline is the only
+   thing separating a --canvas swatch from the card it sits on. */
+[data-theme='dark'] .sw { border-color: rgba(230,233,246,.22); }
+/* The switch knob is --canvas, which was "white" when the file was written.
+   Light knob on the grey track, dark knob on the indigo one — the knob has
+   to contrast with whichever track it is standing on, not with one of them. */
+[data-theme='dark'] .sw2 i::after { background: var(--ink); }
+[data-theme='dark'] .sw2--on i::after { background: var(--canvas); }
+
+/* A LIGHT-PIGMENT ISLAND KEEPS LIGHT INK. The board's mesh specimens are
+   hard-coded reproductions of the LIGHT hero — that is their entire job, they
+   are the before/after exhibit for the two hot stops — so they do not flip,
+   and the ink standing on them must not either. Without this the probe
+   labels and the adjacency caption render near-white on cream at about 1.1:1.
+   `.hc` inside `.acute__cell` sets its own --ink and is deliberately not
+   caught here: its ground is --tint-deficit-2, which DOES flip. */
+[data-theme='dark'] .mesh,
+[data-theme='dark'] .mesh__probe { color: var(--ink-light); }
+[data-theme='dark'] .mesh__probe s { color: var(--ink-2-light); }
+/* …and the one thing inside the island that is NOT part of the island. The
+   adjacency exhibit drops a real heat cell onto the specimen, and the cell's
+   ground is --tint-deficit-2, which flips with the theme. It takes the
+   theme's ink, not the island's: 8.56 against the dark tint. */
+[data-theme='dark'] .acute__cell { color: var(--ink); }

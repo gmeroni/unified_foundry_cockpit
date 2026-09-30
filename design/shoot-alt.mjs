@@ -15,6 +15,9 @@ import path from 'node:path';
 const BASE = process.env.MOCKUP_BASE ?? 'http://127.0.0.1:4321/design/mockups';
 const OUT = path.join('design', 'shots');
 const WIDTH = Number(process.env.SHOT_WIDTH ?? 1920);
+// The stripi screens carry no .mockbar toggle, so until they do this is the
+// only way to see the dark theme at all — including for a human reviewing it.
+const THEME = process.env.SHOT_THEME ?? 'light';
 
 const screens = process.argv.slice(2);
 const browser = await chromium.launch();
@@ -29,10 +32,17 @@ for (const screen of screens) {
     continue;
   }
   await page.evaluate(() => document.fonts.ready);
+  if (THEME !== 'light') {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, THEME);
+    // 300ms, for the same reason contrast.mjs waits: reading in the same tick
+    // as a theme flip returns interpolated mid-transition colours.
+    await page.waitForTimeout(300);
+  }
+  const suffix = THEME === 'light' ? '' : `-${THEME}`;
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
-  await page.screenshot({ path: path.join(OUT, `${screen}-${WIDTH}-full.png`), fullPage: true });
-  await page.screenshot({ path: path.join(OUT, `${screen}-${WIDTH}-viewport.png`) });
-  console.log(`${screen} ${WIDTH}w ${h}px tall`);
+  await page.screenshot({ path: path.join(OUT, `${screen}-${WIDTH}${suffix}-full.png`), fullPage: true });
+  await page.screenshot({ path: path.join(OUT, `${screen}-${WIDTH}${suffix}-viewport.png`) });
+  console.log(`${screen} ${WIDTH}w ${THEME} ${h}px tall`);
   await page.close();
 }
 
