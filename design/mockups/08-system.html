@@ -724,6 +724,11 @@
       /* the 2x grid drawing */
       .gridrule .cds--css-grid {
         padding-inline: 0;
+        /* Carbon centres a grid inside its 99rem cap. With the page header
+           gone this drawing is the only grid left on the board, and centred it
+           sat 136px right of every section rule above it — a drawing of the
+           grid that does not line up with the page it is describing. */
+        margin-inline: 0;
       }
       .gridrule .cds--css-grid-column > b {
         display: block;

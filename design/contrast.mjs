@@ -77,8 +77,18 @@ const probe = () => {
         // reading the divider as a ground reported white text on near-black.
         if (cs.content === 'none') continue;
         if (parseFloat(cs.opacity) === 0) continue;
-        if (/scale\(\s*0*\.?0*\s*[,)]/.test(cs.transform || '')) continue;
-        if (parseFloat(cs.width) < 4 || parseFloat(cs.height) < 4) continue;
+        // Read the MATRIX, do not pattern-match the source. getComputedStyle
+        // always resolves transform to matrix()/matrix3d(), never to the authored
+        // scale(0) — so a regex against `scale(` can never fire. That was the
+        // sixth bug in this file with one shape: written against the syntax an
+        // author types instead of the value the browser computes. Carbon parks
+        // the content switcher's selected fill at scaleY(0).
+        const t = cs.transform;
+        if (t && t !== 'none') {
+          const v = (t.match(/-?[\d.eE+-]+/g) || []).map(Number);
+          const [sx, sy] = t.startsWith('matrix3d') ? [v[0], v[5]] : [v[0], v[3]];
+          if (sx === 0 || sy === 0) continue;
+        }
       }
       const c = parse(cs.backgroundColor);
       if (c && c.a > 0) return c;
