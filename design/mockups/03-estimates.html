@@ -157,6 +157,13 @@
       .q--off .cds--tag__label {
         color: var(--cds-text-helper);
       }
+      /* "No effort in this quarter" must be the quietest mark on the strip.
+         Carbon's outline ring is background-inverse — near black — which made
+         nothing-here shout louder than contracted. Same specificity as
+         Carbon's own rule, later in the cascade. */
+      .proj__qs div.q--off.cds--tag {
+        box-shadow: inset 0 0 0 1px var(--cds-border-subtle);
+      }
       .q--out .cds--tag__label {
         text-decoration: line-through;
         text-decoration-thickness: 1px;
@@ -573,8 +580,8 @@
                 <div class="proj__row">
                   <span class="proj__n">Atlas Consolidation</span>
                   <span class="proj__v">€267,750</span>
-                  <span class="proj__cod"><span class="cds--tag cds--tag--outline"><span class="cds--tag__label">CO</span></span></span>
-                  <span class="proj__qs"><span class="cds--tag cds--tag--gray" title="Q2.26: on a Work Order"><span class="cds--tag__label">Q2.26</span></span><span class="cds--tag cds--tag--gray" title="Q3.26: on a Work Order"><span class="cds--tag__label">Q3.26</span></span><span class="cds--tag cds--tag--gray" title="Q4.26: on a Work Order"><span class="cds--tag__label">Q4.26</span></span><span class="cds--tag cds--tag--outline q--off" title="Q1.27: no effort in this quarter"><span class="cds--tag__label">Q1.27</span></span><span class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></span></span>
+                  <span class="proj__cod"><div class="cds--tag cds--tag--outline"><span class="cds--tag__label">CO</span></div></span>
+                  <span class="proj__qs"><div class="cds--tag cds--tag--gray" title="Q2.26: on a Work Order"><span class="cds--tag__label">Q2.26</span></div><div class="cds--tag cds--tag--gray" title="Q3.26: on a Work Order"><span class="cds--tag__label">Q3.26</span></div><div class="cds--tag cds--tag--gray" title="Q4.26: on a Work Order"><span class="cds--tag__label">Q4.26</span></div><div class="cds--tag cds--tag--outline q--off" title="Q1.27: no effort in this quarter"><span class="cds--tag__label">Q1.27</span></div><div class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></div></span>
                 </div>
                 <button class="cds--tile__chevron cds--tile__chevron--interactive" type="button" aria-expanded="true" aria-label="Collapse Atlas Consolidation"><svg focusable="false" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"></path></svg></button>
 
@@ -782,8 +789,8 @@
               <div class="proj__row">
                 <span class="proj__n">Beacon Rollout</span>
                 <span class="proj__v">€184,800</span>
-                <span class="proj__cod"><span class="cds--tag cds--tag--outline"><span class="cds--tag__label">GR</span></span></span>
-                <span class="proj__qs"><span class="cds--tag cds--tag--gray" title="Q2.26: on a Work Order"><span class="cds--tag__label">Q2.26</span></span><span class="cds--tag cds--tag--gray" title="Q3.26: on a Work Order"><span class="cds--tag__label">Q3.26</span></span><span class="cds--tag cds--tag--outline q--off" title="Q4.26: no effort in this quarter"><span class="cds--tag__label">Q4.26</span></span><span class="cds--tag cds--tag--outline q--off" title="Q1.27: no effort in this quarter"><span class="cds--tag__label">Q1.27</span></span><span class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></span></span>
+                <span class="proj__cod"><div class="cds--tag cds--tag--outline"><span class="cds--tag__label">GR</span></div></span>
+                <span class="proj__qs"><div class="cds--tag cds--tag--gray" title="Q2.26: on a Work Order"><span class="cds--tag__label">Q2.26</span></div><div class="cds--tag cds--tag--gray" title="Q3.26: on a Work Order"><span class="cds--tag__label">Q3.26</span></div><div class="cds--tag cds--tag--outline q--off" title="Q4.26: no effort in this quarter"><span class="cds--tag__label">Q4.26</span></div><div class="cds--tag cds--tag--outline q--off" title="Q1.27: no effort in this quarter"><span class="cds--tag__label">Q1.27</span></div><div class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></div></span>
               </div>
               <button class="cds--tile__chevron cds--tile__chevron--interactive" type="button" aria-expanded="false" aria-label="Expand Beacon Rollout"><svg focusable="false" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"></path></svg></button>
             </article>
@@ -791,8 +798,8 @@
               <div class="proj__row">
                 <span class="proj__n">Cinder Migration</span>
                 <span class="proj__v">€142,100</span>
-                <span class="proj__cod"><span class="cds--tag cds--tag--outline"><span class="cds--tag__label">CO</span></span></span>
-                <span class="proj__qs"><span class="cds--tag cds--tag--outline q--off" title="Q2.26: no effort in this quarter"><span class="cds--tag__label">Q2.26</span></span><span class="cds--tag cds--tag--gray" title="Q3.26: on a Work Order"><span class="cds--tag__label">Q3.26</span></span><span class="cds--tag cds--tag--gray" title="Q4.26: on a Work Order"><span class="cds--tag__label">Q4.26</span></span><span class="cds--tag cds--tag--gray" title="Q1.27: on a Work Order"><span class="cds--tag__label">Q1.27</span></span><span class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></span></span>
+                <span class="proj__cod"><div class="cds--tag cds--tag--outline"><span class="cds--tag__label">CO</span></div></span>
+                <span class="proj__qs"><div class="cds--tag cds--tag--outline q--off" title="Q2.26: no effort in this quarter"><span class="cds--tag__label">Q2.26</span></div><div class="cds--tag cds--tag--gray" title="Q3.26: on a Work Order"><span class="cds--tag__label">Q3.26</span></div><div class="cds--tag cds--tag--gray" title="Q4.26: on a Work Order"><span class="cds--tag__label">Q4.26</span></div><div class="cds--tag cds--tag--gray" title="Q1.27: on a Work Order"><span class="cds--tag__label">Q1.27</span></div><div class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></div></span>
               </div>
               <button class="cds--tile__chevron cds--tile__chevron--interactive" type="button" aria-expanded="false" aria-label="Expand Cinder Migration"><svg focusable="false" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"></path></svg></button>
             </article>
@@ -800,8 +807,8 @@
               <div class="proj__row">
                 <span class="proj__n">Fathom Analytics</span>
                 <span class="proj__v">€121,800</span>
-                <span class="proj__cod"><span class="cds--tag cds--tag--outline"><span class="cds--tag__label">DA</span></span></span>
-                <span class="proj__qs"><span class="cds--tag cds--tag--gray" title="Q2.26: on a Work Order"><span class="cds--tag__label">Q2.26</span></span><span class="cds--tag cds--tag--gray" title="Q3.26: on a Work Order"><span class="cds--tag__label">Q3.26</span></span><span class="cds--tag cds--tag--gray" title="Q4.26: on a Work Order"><span class="cds--tag__label">Q4.26</span></span><span class="cds--tag cds--tag--gray" title="Q1.27: on a Work Order"><span class="cds--tag__label">Q1.27</span></span><span class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></span></span>
+                <span class="proj__cod"><div class="cds--tag cds--tag--outline"><span class="cds--tag__label">DA</span></div></span>
+                <span class="proj__qs"><div class="cds--tag cds--tag--gray" title="Q2.26: on a Work Order"><span class="cds--tag__label">Q2.26</span></div><div class="cds--tag cds--tag--gray" title="Q3.26: on a Work Order"><span class="cds--tag__label">Q3.26</span></div><div class="cds--tag cds--tag--gray" title="Q4.26: on a Work Order"><span class="cds--tag__label">Q4.26</span></div><div class="cds--tag cds--tag--gray" title="Q1.27: on a Work Order"><span class="cds--tag__label">Q1.27</span></div><div class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></div></span>
               </div>
               <button class="cds--tile__chevron cds--tile__chevron--interactive" type="button" aria-expanded="false" aria-label="Expand Fathom Analytics"><svg focusable="false" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"></path></svg></button>
             </article>
@@ -809,8 +816,8 @@
               <div class="proj__row">
                 <span class="proj__n">Delta Reporting</span>
                 <span class="proj__v">€96,600</span>
-                <span class="proj__cod"><span class="cds--tag cds--tag--outline"><span class="cds--tag__label">VA</span></span><span class="cds--tag cds--tag--outline"><span class="cds--tag__label">CO</span></span></span>
-                <span class="proj__qs"><span class="cds--tag cds--tag--gray" title="Q2.26: on a Work Order"><span class="cds--tag__label">Q2.26</span></span><span class="cds--tag cds--tag--gray" title="Q3.26: on a Work Order"><span class="cds--tag__label">Q3.26</span></span><span class="cds--tag cds--tag--outline q--off" title="Q4.26: no effort in this quarter"><span class="cds--tag__label">Q4.26</span></span><span class="cds--tag cds--tag--outline q--off" title="Q1.27: no effort in this quarter"><span class="cds--tag__label">Q1.27</span></span><span class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></span></span>
+                <span class="proj__cod"><div class="cds--tag cds--tag--outline"><span class="cds--tag__label">VA</span></div><div class="cds--tag cds--tag--outline"><span class="cds--tag__label">CO</span></div></span>
+                <span class="proj__qs"><div class="cds--tag cds--tag--gray" title="Q2.26: on a Work Order"><span class="cds--tag__label">Q2.26</span></div><div class="cds--tag cds--tag--gray" title="Q3.26: on a Work Order"><span class="cds--tag__label">Q3.26</span></div><div class="cds--tag cds--tag--outline q--off" title="Q4.26: no effort in this quarter"><span class="cds--tag__label">Q4.26</span></div><div class="cds--tag cds--tag--outline q--off" title="Q1.27: no effort in this quarter"><span class="cds--tag__label">Q1.27</span></div><div class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></div></span>
               </div>
               <button class="cds--tile__chevron cds--tile__chevron--interactive" type="button" aria-expanded="false" aria-label="Expand Delta Reporting"><svg focusable="false" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"></path></svg></button>
             </article>
@@ -829,8 +836,8 @@
               <div class="proj__row">
                 <span class="proj__n">Girder Refresh</span>
                 <span class="proj__v">€78,400</span>
-                <span class="proj__cod"><span class="cds--tag cds--tag--outline"><span class="cds--tag__label">GR</span></span></span>
-                <span class="proj__qs"><span class="cds--tag cds--tag--outline q--off" title="Q2.26: no effort in this quarter"><span class="cds--tag__label">Q2.26</span></span><span class="cds--tag cds--tag--outline hatch q--pipe" title="Q3.26: estimated, not contracted"><span class="cds--tag__label">Q3.26</span></span><span class="cds--tag cds--tag--outline hatch q--pipe" title="Q4.26: estimated, not contracted"><span class="cds--tag__label">Q4.26</span></span><span class="cds--tag cds--tag--outline hatch q--pipe" title="Q1.27: estimated, not contracted"><span class="cds--tag__label">Q1.27</span></span><span class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></span></span>
+                <span class="proj__cod"><div class="cds--tag cds--tag--outline"><span class="cds--tag__label">GR</span></div></span>
+                <span class="proj__qs"><div class="cds--tag cds--tag--outline q--off" title="Q2.26: no effort in this quarter"><span class="cds--tag__label">Q2.26</span></div><div class="cds--tag cds--tag--outline hatch q--pipe" title="Q3.26: estimated, not contracted"><span class="cds--tag__label">Q3.26</span></div><div class="cds--tag cds--tag--outline hatch q--pipe" title="Q4.26: estimated, not contracted"><span class="cds--tag__label">Q4.26</span></div><div class="cds--tag cds--tag--outline hatch q--pipe" title="Q1.27: estimated, not contracted"><span class="cds--tag__label">Q1.27</span></div><div class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></div></span>
               </div>
               <button class="cds--tile__chevron cds--tile__chevron--interactive" type="button" aria-expanded="false" aria-label="Expand Girder Refresh"><svg focusable="false" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"></path></svg></button>
             </article>
@@ -849,8 +856,8 @@
               <div class="proj__row">
                 <span class="proj__n">Ember Gateway</span>
                 <span class="proj__v proj__v--none">—</span>
-                <span class="proj__cod"><span class="cds--tag cds--tag--outline"><span class="cds--tag__label">CO</span></span></span>
-                <span class="proj__qs"><span class="cds--tag cds--tag--gray" title="Q2.26: on a Work Order"><span class="cds--tag__label">Q2.26</span></span><span class="cds--tag cds--tag--outline q--out" title="Q3.26: descoped from this quarter"><span class="cds--tag__label">Q3.26</span></span><span class="cds--tag cds--tag--gray" title="Q4.26: on a Work Order"><span class="cds--tag__label">Q4.26</span></span><span class="cds--tag cds--tag--outline q--off" title="Q1.27: no effort in this quarter"><span class="cds--tag__label">Q1.27</span></span><span class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></span></span>
+                <span class="proj__cod"><div class="cds--tag cds--tag--outline"><span class="cds--tag__label">CO</span></div></span>
+                <span class="proj__qs"><div class="cds--tag cds--tag--gray" title="Q2.26: on a Work Order"><span class="cds--tag__label">Q2.26</span></div><div class="cds--tag cds--tag--outline q--out" title="Q3.26: descoped from this quarter"><span class="cds--tag__label">Q3.26</span></div><div class="cds--tag cds--tag--gray" title="Q4.26: on a Work Order"><span class="cds--tag__label">Q4.26</span></div><div class="cds--tag cds--tag--outline q--off" title="Q1.27: no effort in this quarter"><span class="cds--tag__label">Q1.27</span></div><div class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></div></span>
               </div>
               <button class="cds--tile__chevron cds--tile__chevron--interactive" type="button" aria-expanded="false" aria-label="Expand Ember Gateway"><svg focusable="false" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"></path></svg></button>
             </article>
@@ -869,8 +876,8 @@
               <div class="proj__row">
                 <span class="proj__n">Harbour Onboarding</span>
                 <span class="proj__v proj__v--none">—</span>
-                <span class="proj__cod"><span class="cds--tag cds--tag--outline"><span class="cds--tag__label">VA</span></span></span>
-                <span class="proj__qs"><span class="cds--tag cds--tag--outline q--off" title="Q2.26: no effort in this quarter"><span class="cds--tag__label">Q2.26</span></span><span class="cds--tag cds--tag--outline hatch q--pipe" title="Q3.26: estimated, not contracted"><span class="cds--tag__label">Q3.26</span></span><span class="cds--tag cds--tag--outline q--off" title="Q4.26: no effort in this quarter"><span class="cds--tag__label">Q4.26</span></span><span class="cds--tag cds--tag--outline q--off" title="Q1.27: no effort in this quarter"><span class="cds--tag__label">Q1.27</span></span><span class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></span></span>
+                <span class="proj__cod"><div class="cds--tag cds--tag--outline"><span class="cds--tag__label">VA</span></div></span>
+                <span class="proj__qs"><div class="cds--tag cds--tag--outline q--off" title="Q2.26: no effort in this quarter"><span class="cds--tag__label">Q2.26</span></div><div class="cds--tag cds--tag--outline hatch q--pipe" title="Q3.26: estimated, not contracted"><span class="cds--tag__label">Q3.26</span></div><div class="cds--tag cds--tag--outline q--off" title="Q4.26: no effort in this quarter"><span class="cds--tag__label">Q4.26</span></div><div class="cds--tag cds--tag--outline q--off" title="Q1.27: no effort in this quarter"><span class="cds--tag__label">Q1.27</span></div><div class="cds--tag cds--tag--outline q--off" title="Q2.27: no effort in this quarter"><span class="cds--tag__label">Q2.27</span></div></span>
               </div>
               <button class="cds--tile__chevron cds--tile__chevron--interactive" type="button" aria-expanded="false" aria-label="Expand Harbour Onboarding"><svg focusable="false" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"></path></svg></button>
             </article>
@@ -973,7 +980,7 @@
 
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem">
             <span class="cds--tag cds--tag--red">3 skills short</span>
-            <span class="cds--tag cds--tag--outline">SOW-B2 · 5 projects</span>
+            <div class="cds--tag cds--tag--outline"><span class="cds--tag__label">SOW-B2 · 5 projects</span></div>
           </div>
 
           <a class="cds--btn cds--btn--primary app-cta" href="02-capacity.html" style="margin-top: 1.5rem">

@@ -149,17 +149,21 @@
 
       /* (c) MOCKUP-ONLY. A screenshot cannot hold a pointer or the focus ring,
          so these two classes replay Carbon's own :hover and :focus
-         declarations, using Carbon's own tokens. Every control wearing one is
-         labelled .statetag underneath. Nothing here ships. */
-      .force-hover.cds--text-input,
-      .force-hover .cds--text-input,
-      .force-hover input[type='number'],
-      .force-hover .cds--select-input {
+         declarations, on the controls that actually have them, using Carbon's
+         own tokens. Every control wearing one is labelled .statetag
+         underneath. Nothing here ships.
+
+         Note which controls those are. Carbon compiles :hover for
+         .cds--select-input, .cds--number__control-btn and the data-table row,
+         and NOT for .cds--text-input or the number input's own field — a text
+         field has no hover affordance in Carbon, by design. So the forced
+         hover sits on the currency select, which is the one field on this
+         page where the state exists. */
+      .force-hover {
         background-color: var(--cds-field-hover);
       }
       .force-focus.cds--text-input,
-      .force-focus input[type='number'],
-      .force-focus .cds--select-input {
+      .force-focus.cds--select-input {
         outline: 2px solid var(--cds-focus);
         outline-offset: -2px;
       }
@@ -320,7 +324,7 @@
             </div>
           </nav>
 
-          <div class="cds--css-grid" style="margin-top: 1rem">
+          <div class="cds--css-grid cds--css-grid--full-width" style="margin-top: 1rem">
             <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-9">
               <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
                 Every figure in the cockpit comes from these five settings
@@ -357,7 +361,7 @@
                 <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-1">
                   <div class="kpi">
                     <span class="kpi__k">Dataset</span><span class="kpi__v">84</span>
-                    <span class="kpi__u">KB · saved 3 min ago</span>
+                    <span class="kpi__u">KB on disk</span>
                   </div>
                 </div>
               </div>
@@ -1067,7 +1071,10 @@
                   </div>
                 </div>
                 <div class="cds--layer-two btnrow btnrow--aligned">
-                  <button class="cds--btn cds--btn--tertiary" type="button">
+                  <button
+                    class="cds--btn cds--btn--tertiary cds--btn--md cds--layout--size-md"
+                    type="button"
+                  >
                     Add skill
                     <svg
                       class="cds--btn__icon"
@@ -1133,12 +1140,12 @@
               </div>
 
               <div class="cds--layer-two fieldgrid fieldgrid--3">
-                <!-- currency · select, default -->
+                <!-- currency · select, hover forced -->
                 <div class="cds--form-item">
                   <div class="cds--select">
                     <label class="cds--label" for="ccy">Currency</label>
                     <div class="cds--select-input__wrapper">
-                      <select id="ccy" class="cds--select-input" aria-describedby="ccy-h">
+                      <select id="ccy" class="cds--select-input force-hover" aria-describedby="ccy-h">
                         <option value="EUR" selected>EUR — euro</option>
                         <option value="USD">USD — US dollar</option>
                         <option value="GBP">GBP — pound sterling</option>
@@ -1157,13 +1164,13 @@
                     <div id="ccy-h" class="cds--form__helper-text">
                       Every money figure in the cockpit is formatted from this.
                     </div>
-                    <span class="statetag">default</span>
+                    <span class="statetag">hover (forced)</span>
                   </div>
                 </div>
 
-                <!-- threshold · number, hover forced -->
+                <!-- threshold · number, default -->
                 <div class="cds--form-item">
-                  <div class="cds--number cds--number--md force-hover">
+                  <div class="cds--number cds--number--md">
                     <label class="cds--label" for="thr">Baseline threshold (MD)</label>
                     <div class="cds--number__input-wrapper">
                       <input id="thr" type="number" value="400" aria-describedby="thr-h" />
@@ -1195,7 +1202,7 @@
                     <div id="thr-h" class="cds--form__helper-text">
                       Days of one skill on one project before flex.
                     </div>
-                    <span class="statetag">hover (forced)</span>
+                    <span class="statetag">default</span>
                   </div>
                 </div>
 
@@ -1937,7 +1944,10 @@
                   </div>
                 </div>
                 <div class="cds--layer-two btnrow btnrow--aligned">
-                  <button class="cds--btn cds--btn--tertiary" type="button">
+                  <button
+                    class="cds--btn cds--btn--tertiary cds--btn--md cds--layout--size-md"
+                    type="button"
+                  >
                     Choose a file
                     <svg
                       class="cds--btn__icon"
@@ -1951,7 +1961,11 @@
                       <path d="M3 2h10v1H3z" />
                     </svg>
                   </button>
-                  <button class="cds--btn cds--btn--secondary" type="button" disabled>
+                  <button
+                    class="cds--btn cds--btn--secondary cds--btn--md cds--layout--size-md"
+                    type="button"
+                    disabled
+                  >
                     Undo the last import
                   </button>
                 </div>
@@ -2016,8 +2030,8 @@
                 recorded as lost. An export is the only copy you control.
               </p>
               <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem">
-                <span class="cds--tag cds--tag--outline">8 projects</span>
-                <span class="cds--tag cds--tag--outline">12 people</span>
+                <div class="cds--tag cds--tag--outline">8 projects</div>
+                <div class="cds--tag cds--tag--outline">12 people</div>
                 <span class="cds--tag cds--tag--red">1 rate invalid</span>
               </div>
             </div>

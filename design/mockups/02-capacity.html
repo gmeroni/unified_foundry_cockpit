@@ -148,6 +148,12 @@
         block-size: 1.5rem;
       }
 
+      /* app.css declares .col-sum after .c-def, so the summary column's grey
+         beat the deficit tint and the zero row broke in its last cell. */
+      .cds--data-table td.col-sum.c-def {
+        background: var(--tint-deficit);
+      }
+
       .tally {
         flex: 0 0 auto;
         color: var(--cds-text-secondary);
@@ -848,7 +854,8 @@
                 is the only figure on this page drawn in red, and it is zero in every month.
               </p>
             </div>
-            <span class="cds--tag cds--tag--outline" style="flex: 0 0 auto">Recomputes on save</span>
+            <!-- a div, not a span: Carbon scopes .cds--tag--outline :not(span) -->
+            <div class="cds--tag cds--tag--outline" style="flex: 0 0 auto"><span class="cds--tag__label">Recomputes on save</span></div>
           </div>
 
           <div class="cds--data-table-container">

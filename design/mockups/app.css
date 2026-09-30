@@ -126,9 +126,19 @@
 .c-in {
   color: var(--cds-text-helper);
 }
+/* .col-sum is a COLUMN marker and .c-def/.c-sur are CELL semantics. Declared in
+   this order the summary grey won on equal specificity and erased the deficit
+   tint wherever both landed on one cell — the quarter-average column, which is
+   exactly where the tint matters most. The state has to win. */
 .col-sum {
   border-left: 1px solid var(--cds-border-strong);
   background: var(--cds-layer-accent-01);
+}
+.col-sum.c-def {
+  background: var(--tint-deficit);
+}
+.col-sum.c-sur {
+  background: var(--tint-surplus);
 }
 .cds--data-table tfoot td,
 .cds--data-table tfoot th {

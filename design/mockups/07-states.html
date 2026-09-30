@@ -51,9 +51,14 @@
         color: var(--cds-text-helper);
       }
       .st__demo {
+        /* blocks in a row are stretched to a common height; the specimen sits
+           in the middle of whatever room it gets, so the slack reads as air
+           rather than as a hole under the last element. */
+        flex: 1 1 auto;
         padding: 1.5rem;
         display: flex;
         flex-direction: column;
+        justify-content: center;
         gap: 1rem;
       }
       .st__demo--flush {
@@ -357,7 +362,7 @@
             </div>
           </nav>
 
-          <div class="cds--css-grid" style="margin-top: 1rem">
+          <div class="cds--css-grid cds--css-grid--full-width" style="margin-top: 1rem">
             <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-9">
               <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
                 Nothing in the cockpit fails silently
@@ -395,7 +400,7 @@
                 <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-1">
                   <div class="kpi">
                     <span class="kpi__k">Overlays</span><span class="kpi__v">1</span>
-                    <span class="kpi__u">the removal confirm</span>
+                    <span class="kpi__u">removal confirm</span>
                   </div>
                 </div>
               </div>
@@ -643,7 +648,7 @@
             <div class="st__demo">
               <div style="display: flex; gap: 0.5rem; flex-wrap: wrap">
                 <span class="cds--tag cds--tag--gray">Viewer</span>
-                <span class="cds--tag cds--tag--outline">Q3.26 · read</span>
+                <div class="cds--tag cds--tag--outline">Q3.26 · read</div>
               </div>
 
               <div class="cds--data-table-container">

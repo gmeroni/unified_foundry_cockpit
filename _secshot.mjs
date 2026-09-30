@@ -32,11 +32,15 @@ const targets = [
 ];
 for (const [name, sel] of targets) {
   if (only && only !== name) continue;
-  const h = await page.locator(sel).evaluate((n) => n.getBoundingClientRect().height);
+  // document-absolute, because locator.screenshot() scrolls and would skew
+  // any later viewport-relative boundingBox()
+  const box = await page.locator(sel).evaluate((n) => {
+    const r = n.getBoundingClientRect();
+    return { x: r.left + window.scrollX, y: r.top + window.scrollY, width: r.width, height: r.height };
+  });
+  const h = box.height;
   if (h > 2600) {
-    // slice tall sections
     const slices = Math.ceil(h / 2200);
-    const box = await page.locator(sel).boundingBox();
     for (let i = 0; i < slices; i++) {
       const y = box.y + i * 2200;
       const hh = Math.min(2200, box.y + box.height - y);

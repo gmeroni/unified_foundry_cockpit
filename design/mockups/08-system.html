@@ -310,6 +310,19 @@
         font-family: 'IBM Plex Mono', monospace;
         font-variant-numeric: tabular-nums lining-nums;
       }
+      td.tok,
+      td.hexv {
+        white-space: nowrap;
+      }
+      /* a pair reads as two lines rather than as a ragged wrap */
+      td.tok .on {
+        display: block;
+        padding-left: 1.25rem;
+        color: var(--cds-text-secondary);
+      }
+      td.note {
+        min-inline-size: 11rem;
+      }
       td.rat,
       td.need {
         text-align: right !important;
@@ -479,6 +492,19 @@
       }
       .st .cds--content-switcher {
         inline-size: 100%;
+      }
+      /* Brief rule 5, again: in a flex row a Carbon control collapses to its
+         longest word unless it is told to take the row. */
+      .st__b > .cds--inline-loading {
+        flex: 1 1 100%;
+        min-inline-size: 0;
+      }
+      .cds--inline-loading__animation {
+        flex: 0 0 auto;
+      }
+      .cds--inline-loading__text {
+        flex: 1 1 auto;
+        min-inline-size: 0;
       }
 
       /* modal, shown in place rather than over the page */
@@ -944,9 +970,7 @@
                   <tr>
                     <th scope="col"><span class="cds--table-header-label">Carbon set</span></th>
                     <th scope="col"><span class="cds--table-header-label">Specimen</span></th>
-                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Size</span></th>
-                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Weight</span></th>
-                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Line height</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Size · weight · line height</span></th>
                     <th scope="col"><span class="cds--table-header-label">Family</span></th>
                     <th scope="col"><span class="cds--table-header-label">Where it is used</span></th>
                   </tr>
@@ -1009,6 +1033,44 @@
             at all. Where Carbon defines no such state, the cell says so rather than
             inventing one.
           </p>
+
+          <h3 class="subhead">Geometry, read off the box rather than off the stylesheet</h3>
+          <p class="sub cds--type-body-01">
+            Carbon derives the height and the inline padding of every button and field from
+            a <code class="cds--type-code-01">clamp()</code> over a layout scale that nothing
+            emits at <code class="cds--type-code-01">:root</code> by default. When that scale
+            is absent the <code class="cds--type-code-01">var()</code> is invalid at
+            computed-value time, the declaration falls back to
+            <code class="cds--type-code-01">auto</code>, and every control silently collapses
+            to about 20px with no padding — while the markup, the class names and the
+            stylesheet all stay correct. Reading the source never finds it. Measuring the box
+            does, so the box is measured here, on the same specimens shown below.
+          </p>
+          <div class="cds--data-table-container">
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--xs">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Control</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Selector</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Measured</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Inline padding</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Carbon says</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Verdict</span></th>
+                  </tr>
+                </thead>
+                <tbody id="geobody"></tbody>
+              </table>
+            </div>
+          </div>
+          <h3 class="subhead" style="margin-top:1.5rem">The layout scale those clamps depend on</h3>
+          <p class="sub cds--type-body-01">
+            A zero in this strip is the defect above, caught before it reaches a screenshot.
+          </p>
+          <div class="app-tile">
+            <div id="layoutscale"></div>
+          </div>
+          <p class="sub cds--type-body-01" id="geonote" style="margin-top:1rem">&nbsp;</p>
 
           <h3 class="subhead">cds--btn · five variants</h3>
           <div class="st">
@@ -1452,9 +1514,11 @@
                   <button class="cds--btn cds--btn--secondary" type="button">Cancel</button>
                   <button class="cds--btn cds--btn--danger" type="button">Delete</button>
                 </div>
-                <button class="cds--modal-close" type="button" aria-label="Close">
-                  <svg class="cds--modal-close__icon" width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M24 9.4L22.6 8 16 14.6 9.4 8 8 9.4l6.6 6.6L8 22.6 9.4 24l6.6-6.6 6.6 6.6 1.4-1.4-6.6-6.6L24 9.4z"/></svg>
-                </button>
+                <div class="cds--modal-close-button">
+                  <button class="cds--modal-close" type="button" aria-label="Close">
+                    <svg class="cds--modal-close__icon" width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M24 9.4L22.6 8 16 14.6 9.4 8 8 9.4l6.6 6.6L8 22.6 9.4 24l6.6-6.6 6.6 6.6 1.4-1.4-6.6-6.6L24 9.4z"/></svg>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1727,6 +1791,32 @@
 
       const SPACE = Array.from({ length: 13 }, (_, i) => '--cds-spacing-' + String(i + 1).padStart(2, '0'));
 
+      /* label, selector, the block-size Carbon documents for the default size */
+      const GEO = [
+        ['cds--btn · primary, lg', '.cds--btn--primary', 48],
+        ['cds--btn · ghost, sm', '.cds--btn--sm', 32],
+        ['cds--tag · md', '.cds--tag--red', 24],
+        ['cds--tag · sm', '.cds--tag--sm', 18],
+        ['cds--text-input · md', '#ti1', 40],
+        ['cds--select-input · md', '#se1', 40],
+        ['cds--content-switcher · md', '.cds--content-switcher', 40],
+        ['cds--toggle__switch', '.cds--toggle__switch', 24],
+        ['cds--data-table row · xs', '#palbody tr:not(.grp)', 24],
+        ['cds--data-table row · sm', '.cds--data-table--sm tbody tr', 32],
+        ['cds--modal-footer', '.cds--modal-footer', 64],
+        ['cds--inline-loading', '.cds--inline-loading', 32],
+      ];
+
+      /* the scale every one of those clamps reads from */
+      const LAYOUT = [
+        ['--cds-layout-size-height-xs', 24],
+        ['--cds-layout-size-height-sm', 32],
+        ['--cds-layout-size-height-md', 40],
+        ['--cds-layout-size-height-lg', 48],
+        ['--cds-layout-size-height-xl', 64],
+        ['--cds-layout-density-padding-inline-normal', 16],
+      ];
+
       const TYPE = [
         ['cds--type-label-01', 'Supply · FTE per month', 'Every KPI key, legend and column tag'],
         ['cds--type-helper-text-01', 'A day rate cannot be negative.', 'Form helper and requirement text'],
@@ -1858,8 +1948,14 @@
             box.style.color = `var(${fgTok})`;
             sw.appendChild(box);
             tr.appendChild(sw);
-            tr.appendChild(cell('tok', fgTok + '  on  ' + bgTok));
-            tr.appendChild(cell('hexv', hex(fg) + ' / ' + hex(ground)));
+            const tokTd = el('td', 'tok');
+            tokTd.appendChild(el('span', null, fgTok));
+            tokTd.appendChild(el('span', 'on', 'on ' + bgTok));
+            tr.appendChild(tokTd);
+            const hexTd = el('td', 'hexv');
+            hexTd.appendChild(el('span', null, hex(fg)));
+            hexTd.appendChild(el('span', 'on', 'on ' + hex(ground)));
+            tr.appendChild(hexTd);
             tr.appendChild(cell('note', where));
             tr.appendChild(cell('rat' + (bad ? ' is-fail' : ''), fmt(r)));
             tr.appendChild(cell('need', need + ':1'));
@@ -1934,12 +2030,77 @@
           tb.appendChild(tr);
           const cs = getComputedStyle(spec);
           const fam = cs.fontFamily.split(',')[0].replace(/["']/g, '');
-          tr.appendChild(cell('rat', cs.fontSize));
-          tr.appendChild(cell('rat', cs.fontWeight));
-          tr.appendChild(cell('rat', (parseFloat(cs.lineHeight) / parseFloat(cs.fontSize)).toFixed(3)));
+          const lh = (parseFloat(cs.lineHeight) / parseFloat(cs.fontSize)).toFixed(3);
+          tr.appendChild(cell('rat', `${cs.fontSize} · ${cs.fontWeight} · ${lh}`));
           tr.appendChild(cell('tok', fam));
           tr.appendChild(cell('note', where));
         }
+
+        /* ── geometry: the box, not the stylesheet ── */
+        const gb = document.getElementById('geobody');
+        gb.textContent = '';
+        let geoBad = 0;
+        for (const [label, sel, want] of GEO) {
+          const node = document.querySelector(sel);
+          const tr = el('tr');
+          tr.appendChild(cell('note', label));
+          tr.appendChild(cell('tok', sel));
+          if (!node) {
+            geoBad++;
+            tr.appendChild(cell('rat is-fail', 'missing'));
+            tr.appendChild(cell('rat', '—'));
+            tr.appendChild(cell('rat', want + 'px'));
+            tr.appendChild(verdictCell('fail'));
+            gb.appendChild(tr);
+            continue;
+          }
+          const r = node.getBoundingClientRect();
+          const cs = getComputedStyle(node);
+          const pad = parseFloat(cs.paddingLeft) || 0;
+          /* a tolerance of 1px: sub-pixel layout, not a defect */
+          const bad = r.height < want - 1;
+          if (bad) geoBad++;
+          tr.appendChild(cell('rat' + (bad ? ' is-fail' : ''), Math.round(r.width) + ' × ' + Math.round(r.height * 10) / 10));
+          tr.appendChild(cell('rat', pad + 'px'));
+          tr.appendChild(cell('rat', '≥ ' + want + 'px'));
+          tr.appendChild(verdictCell(bad ? 'fail' : 'pass'));
+          gb.appendChild(tr);
+        }
+
+        /* the layout scale those clamps depend on */
+        const ls = document.getElementById('layoutscale');
+        ls.textContent = '';
+        for (const [token, want] of LAYOUT) {
+          const w = px(token);
+          const r = el('div', 'sp__r');
+          r.appendChild(el('span', 'sp__tok', token.replace('--cds-layout-', '--')));
+          const v = el('span', 'sp__px', w + 'px');
+          if (!w) {
+            v.style.color = 'var(--cds-text-error)';
+            v.style.fontWeight = '600';
+            geoBad++;
+          }
+          r.appendChild(v);
+          const wrap = el('span');
+          const bar = el('span', 'sp__bar');
+          bar.style.inlineSize = w ? w + 'px' : '2px';
+          if (!w) bar.style.background = 'var(--cds-support-error)';
+          wrap.appendChild(bar);
+          const tail = el('span', 'sp__tok');
+          tail.style.marginLeft = '0.75rem';
+          tail.style.color = w ? 'var(--cds-text-secondary)' : 'var(--cds-text-error)';
+          tail.textContent = w ? 'expected ' + want + 'px' : 'ABSENT — every clamp that reads it collapses';
+          wrap.appendChild(tail);
+          wrap.style.display = 'flex';
+          wrap.style.alignItems = 'center';
+          r.appendChild(wrap);
+          ls.appendChild(r);
+        }
+
+        document.getElementById('geonote').textContent =
+          geoBad === 0
+            ? `All ${GEO.length} controls are at or above the size Carbon documents, and the whole layout scale resolves. This board is a regression check, not a catalogue: the day a compile drops that scale, these numbers go red before anyone opens a screenshot.`
+            : `${geoBad} measurement is not what Carbon documents. A control that is short and unpadded means the layout scale did not resolve — the markup will look correct and the box will not be.`;
 
         /* ── the 2x grid, measured off the drawing ── */
         const g16 = document.getElementById('g16');
@@ -1950,15 +2111,17 @@
             g16.appendChild(col);
           }
         }
-        const gcs = getComputedStyle(g16);
+        /* Carbon puts the gutter on the column as MARGIN, not padding, so the
+           track is wider than the column box and the difference is the gutter. */
+        const tracks = getComputedStyle(g16).gridTemplateColumns.split(' ');
         const firstCol = g16.firstElementChild;
         const colBox = firstCol.getBoundingClientRect().width;
-        const contentBox = firstCol.firstElementChild.getBoundingClientRect().width;
-        document.getElementById('g-cols').textContent = gcs.gridTemplateColumns.split(' ').length;
-        document.getElementById('g-gutter').textContent = Math.round(colBox - contentBox) + 'px';
+        document.getElementById('g-cols').textContent = tracks.length;
+        document.getElementById('g-gutter').textContent =
+          Math.round(parseFloat(tracks[0]) - colBox) + 'px';
         document.getElementById('g-margin').textContent =
           parseFloat(getComputedStyle(document.querySelector('.app-pagehead .cds--css-grid')).paddingLeft) + 'px';
-        document.getElementById('g-col').textContent = Math.round(contentBox * 10) / 10 + 'px';
+        document.getElementById('g-col').textContent = Math.round(colBox * 10) / 10 + 'px';
         document.getElementById('g-width').textContent = Math.round(g16.getBoundingClientRect().width) + 'px';
       }
 
