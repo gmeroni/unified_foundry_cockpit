@@ -23,6 +23,7 @@
 @use '@carbon/styles/scss/motion';
 @use '@carbon/styles/scss/grid';
 @use '@carbon/styles/scss/layer';
+@use '@carbon/styles/scss/utilities/layout' as layout-util;
 
 @use '@carbon/styles/scss/components/button';
 @use '@carbon/styles/scss/components/tile';
@@ -71,3 +72,12 @@
 .cds--g10 {
   @include theme.theme(themes.$g10);
 }
+
+// Carbon computes button padding and min-block-size from clamp() over the layout
+// tokens. Nothing emits them at root by default, so every .cds--btn resolved to
+// padding:0 / min-block-size:auto and rendered as unpadded 20px-tall text. This is
+// Carbon own emit API rather than a hand-written copy of the values.
+:root {
+  @include layout-util.emit-layout-tokens();
+}
+@include layout-util.emit-layout-context-classes();

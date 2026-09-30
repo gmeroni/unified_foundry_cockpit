@@ -1,1333 +1,2047 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Data &amp; settings — Unified Foundry</title>
-    <link rel="stylesheet" href="tokens.css" />
-    <link rel="stylesheet" href="sheet.css" />
+    <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
+    <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="app.css" />
     <style>
-      /* Screen-specific. Anything that proves general moves to sheet.css. */
+      /* ════════════════════════════════════════════════════════════════════
+         LOCAL to this screen. Everything here is either (a) the missing
+         Carbon layout scale, (b) page layout, or (c) a mockup-only device for
+         photographing :hover and :focus. No Carbon component is re-skinned.
+         ════════════════════════════════════════════════════════════════════ */
 
-      /* ── THE FIXED MEASURE ─────────────────────────────────────────────
-         Every other view spends reclaimed width on a second region. This one
-         does not: it is prose and forms, and a 2400px-wide label/field pair is
-         not a feature. So the MEASURE is pinned at 1000px and the SHEET itself
-         stops too — a smaller sheet format on the same board, which reads as a
-         chosen paper size rather than an unfinished layout. ───────────────── */
-      .dt {
-        width: 100%;
-        max-width: 1000px;
+      /* (b) PAGE LAYOUT. One ~1000px measure at every width, because this
+         screen is prose and forms. At 1600px and up the reclaimed width
+         carries a second region — a rail — and the pair is centred, so the
+         measure reads as a decision rather than a stalled max-width. */
+      .shell {
+        max-inline-size: 1000px;
         margin-inline: auto;
-        padding: var(--sp-5);
-        min-width: 0;
       }
-      /* The sheet is a smaller paper size here. Nav AND sheet centre on the board
-         as one object, so the spare board reads as a chosen format rather than a
-         layout that ran out — and the nav stays next to the thing it navigates. */
-      @media (min-width: 1421px) {
-        .board {
-          grid-template-columns: auto auto;
-          justify-content: center;
-        }
-        .sheet {
-          width: 1340px;
+      @media (min-width: 100rem) {
+        .shell {
+          max-inline-size: 1400px;
         }
       }
-
-      /* ── panel: the thick rule bounds a subject ─────────────────────── */
-      .panel {
-        border: var(--w-line-thick) solid var(--c-line-thick);
-        margin-bottom: var(--sp-5);
-      }
-      .panel:last-child {
-        margin-bottom: 0;
-      }
-      .panel__head {
+      .data-cols {
         display: grid;
-        grid-template-columns: 28px minmax(0, 1fr) auto;
-        gap: var(--sp-3);
-        align-items: baseline;
-        padding: var(--sp-3) var(--sp-4);
-        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
-        background: var(--c-sheet-2);
-      }
-      .panel__n {
-        font-family: var(--font-mono);
-        font-size: var(--fs-xs);
-        color: var(--c-ink-faint);
-      }
-      .panel__t {
-        font-size: var(--fs-md);
-        font-weight: 600;
-      }
-      .panel__cap {
-        grid-column: 2 / -1;
-        font-size: var(--fs-xs);
-        color: var(--c-ink-muted);
-        max-width: 72ch;
-      }
-      .panel__body {
-        padding: var(--sp-4);
-      }
-      .panel__body--flush {
-        padding: 0;
-      }
-      .panel__foot {
-        padding: var(--sp-2) var(--sp-4) var(--sp-3);
-        font-size: var(--fs-xs);
-        color: var(--c-ink-muted);
-        border-top: var(--w-line-thin) solid var(--c-line-thin);
-      }
-
-      /* ── editable field: no chrome at rest, dashed on hover, ticked on
-           focus. The dashed box is ISO's "field to be filled". ─────────── */
-      .inp {
-        appearance: none;
-        width: 100%;
-        min-width: 0;
-        background: transparent;
-        border: var(--w-line-thin) dashed transparent;
-        padding: 5px var(--sp-2);
-        font-size: var(--fs-sm);
-        transition: border-color var(--dur-fast) var(--ease-standard);
-      }
-      .inp:hover,
-      .is-hover .inp,
-      .inp.is-hover {
-        border-color: var(--c-line-thin);
-      }
-      .inp::placeholder {
-        color: var(--c-ink-faint);
-      }
-      .inp:disabled {
-        color: var(--c-ink-faint);
-        border-color: transparent;
-        cursor: not-allowed;
-      }
-
-      /* focus is geometry: a 2px ink box with corner ticks OUTSIDE it */
-      .fwrap {
-        position: relative;
-        min-width: 0;
-      }
-      .fwrap:focus-within,
-      .fwrap.is-focus {
-        outline: var(--w-line-thick) solid var(--c-ink);
-        outline-offset: 0;
-      }
-      .fwrap:focus-within .inp,
-      .fwrap.is-focus .inp {
-        border-color: transparent;
-      }
-      .fwrap:focus-within::after,
-      .fwrap.is-focus::after {
-        content: '';
-        position: absolute;
-        inset: -5px;
-        pointer-events: none;
-        background:
-          linear-gradient(var(--c-ink) 0 0) 0 0 / 7px 2px no-repeat,
-          linear-gradient(var(--c-ink) 0 0) 0 0 / 2px 7px no-repeat,
-          linear-gradient(var(--c-ink) 0 0) 100% 0 / 7px 2px no-repeat,
-          linear-gradient(var(--c-ink) 0 0) 100% 0 / 2px 7px no-repeat,
-          linear-gradient(var(--c-ink) 0 0) 0 100% / 7px 2px no-repeat,
-          linear-gradient(var(--c-ink) 0 0) 0 100% / 2px 7px no-repeat,
-          linear-gradient(var(--c-ink) 0 0) 100% 100% / 7px 2px no-repeat,
-          linear-gradient(var(--c-ink) 0 0) 100% 100% / 2px 7px no-repeat;
-      }
-      .inp:focus,
-      .inp:focus-visible {
-        outline: none;
-      }
-
-      /* a figure field: affix + input, right aligned, mono */
-      .fld {
-        display: flex;
-        align-items: baseline;
-        gap: 2px;
-        justify-content: flex-end;
-        padding-bottom: 2px;
-      }
-      .fld .inp {
-        text-align: right;
-        font-family: var(--font-mono);
-        font-variant-numeric: tabular-nums lining-nums;
-        width: 86px;
-        flex: 0 0 auto;
-      }
-      .fld__affix {
-        font-family: var(--font-mono);
-        font-size: var(--fs-xs);
-        color: var(--c-ink-faint);
-      }
-      /* rule weight IS the rate tier: one rule baseline, two rules flex */
-      .fld--baseline {
-        border-bottom: var(--w-line-thin) solid var(--c-line-thick);
-      }
-      .fld--flex {
-        border-bottom: 4px double var(--c-line-thick);
-      }
-      .fld--error {
-        outline: var(--w-line-thick) solid var(--c-deficit);
-        outline-offset: 1px;
-      }
-      .err {
-        margin: var(--sp-2) 0 0;
-        text-align: right;
-        font-size: var(--fs-xs);
-        color: var(--c-deficit);
-      }
-
-      /* ── select: appearance stripped, caret is a glyph, never a gradient ── */
-      .sel {
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        border: var(--w-line-thin) solid var(--c-line-thick);
-      }
-      .sel select {
-        appearance: none;
-        background: transparent;
-        border: 0;
-        padding: 5px 30px 5px var(--sp-3);
-        font-family: var(--font-mono);
-        font-size: var(--fs-sm);
-        cursor: pointer;
-      }
-      .sel select:focus-visible {
-        outline: var(--w-line-thick) solid var(--c-ink);
-        outline-offset: 2px;
-      }
-      .sel::after {
-        content: '▾';
-        position: absolute;
-        right: var(--sp-2);
-        pointer-events: none;
-        color: var(--c-ink-muted);
-        font-size: 11px;
-      }
-
-      /* ── the switch is a square that fills. Geometry, not a pill. ────── */
-      .check {
-        width: 16px;
-        height: 16px;
-        padding: 0;
-        background: transparent;
-        border: var(--w-line-thick) solid var(--c-line-thick);
-        display: inline-grid;
-        place-items: center;
-        cursor: pointer;
-      }
-      .check::after {
-        content: '';
-        width: 8px;
-        height: 8px;
-      }
-      .check[aria-checked='true']::after {
-        background: var(--c-ink);
-      }
-      .check:hover,
-      .check.is-hover {
-        background: var(--c-sheet-2);
-      }
-      .check:focus-visible {
-        outline: var(--w-line-thick) solid var(--c-ink);
-        outline-offset: 3px;
-      }
-
-      /* ── tiny framed glyph button: reorder, remove ───────────────────── */
-      .icb {
-        width: 22px;
-        height: 22px;
-        padding: 0;
-        line-height: 1;
-        background: transparent;
-        color: var(--c-ink-muted);
-        border: var(--w-line-thin) solid var(--c-line-thin);
-        font-family: var(--font-mono);
-        font-size: 11px;
-        cursor: pointer;
-      }
-      .icb:hover,
-      .icb.is-hover {
-        background: var(--c-sheet-2);
-        color: var(--c-ink);
-        border-color: var(--c-line-thick);
-      }
-      .icb:active,
-      .icb.is-active {
-        background: var(--c-ink);
-        color: var(--c-sheet);
-      }
-      .icb:focus-visible {
-        outline: var(--w-line-thick) solid var(--c-ink);
-        outline-offset: 2px;
-      }
-      .icb:disabled {
-        border-style: dashed;
-        color: var(--c-ink-faint);
-        background: transparent;
-        cursor: not-allowed;
-      }
-      .icb--danger:hover {
-        background: var(--c-deficit);
-        color: var(--c-sheet);
-        border-color: var(--c-deficit);
-      }
-
-      /* forced-state demonstrations, so all six states are on one sheet */
-      .btn.is-hover {
-        background: var(--c-sheet-2);
-      }
-      .btn.is-active {
-        background: var(--c-ink);
-        color: var(--c-sheet);
-        transform: translateY(1px);
-      }
-      .btn--danger {
-        border-color: var(--c-deficit);
-        color: var(--c-deficit);
-      }
-      .btn--danger:hover {
-        background: var(--c-deficit);
-        color: var(--c-sheet);
-      }
-      .statetag {
-        font-family: var(--font-condensed);
-        font-size: 9px;
-        font-weight: 600;
-        letter-spacing: var(--annot-track);
-        text-transform: uppercase;
-        color: var(--c-ink-faint);
-        border: var(--w-line-thin) dashed var(--c-line-thin);
-        padding: 0 3px;
-        white-space: nowrap;
-      }
-      .statetag--error {
-        color: var(--c-deficit);
-        border-color: var(--c-deficit);
-      }
-
-      /* ── 1. skill profiles ─────────────────────────────────────────────
-         A name field is 280px because a name is 280px long. The last column is
-         the drawing's right margin: forced-state notes live there, the way a
-         drawing's notes sit outside the view. */
-      .srow {
-        display: grid;
-        grid-template-columns: 26px 280px minmax(0, 1fr) 96px 92px 48px 48px 178px;
-        gap: var(--sp-3);
-        align-items: center;
-        min-height: var(--row-standard);
-        padding: 0 var(--sp-4);
-        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
-      }
-      .srow__note {
-        display: flex;
-        justify-content: flex-end;
-      }
-      .numr {
-        font-family: var(--font-mono);
-        font-size: var(--fs-xs);
-        color: var(--c-ink-faint);
-        text-align: right;
-      }
-      .srow--head {
-        min-height: var(--row-dense);
-        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
-        background: var(--c-sheet);
-      }
-      .srow:last-child {
-        border-bottom: 0;
-      }
-      .srow__n {
-        font-family: var(--font-mono);
-        font-size: var(--fs-xs);
-        color: var(--c-ink-faint);
-      }
-      .srow__c {
-        display: flex;
-        justify-content: center;
-      }
-      .srow__mv {
-        display: flex;
-        gap: 4px;
-        justify-content: center;
-      }
-      .srow__x {
-        display: flex;
-        gap: 4px;
-        align-items: center;
-        justify-content: flex-end;
-      }
-      .head-c {
-        text-align: center;
-      }
-      .head-r {
-        text-align: right;
-      }
-
-      /* ── 2. rate card ────────────────────────────────────────────────── */
-      .sub {
-        border-top: var(--w-line-thin) solid var(--c-line-thin);
-        padding-top: var(--sp-3);
-        margin-top: var(--sp-3);
-      }
-      .sub:first-child {
-        border-top: 0;
-        padding-top: 0;
-        margin-top: 0;
-      }
-      .sub__t {
-        display: flex;
-        align-items: baseline;
-        gap: var(--sp-3);
-        margin-bottom: var(--sp-1);
-      }
-      .frow {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 190px;
-        gap: var(--sp-4);
-        align-items: center;
-        padding: var(--sp-2) 0;
-      }
-      .frow--top {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2.5rem 4rem;
         align-items: start;
       }
-      .frow__h {
-        font-size: var(--fs-sm);
+      @media (min-width: 100rem) {
+        .data-cols {
+          grid-template-columns: minmax(0, 1000px) minmax(0, 336px);
+        }
       }
-      .frow__d {
-        font-size: var(--fs-xs);
-        color: var(--c-ink-faint);
+      .data-rail {
+        position: sticky;
+        inset-block-start: 4rem;
       }
 
-      /* ── 3. business days: 15 months in three columns ────────────────── */
-      .bd {
+      .panel {
+        /* cds--tile ships 1rem of padding, which is right for a metric tile
+           and wrong for a 1000px form panel. Padding only — the tile's
+           surface, border and elevation are Carbon's. */
+        padding: 1.5rem 1.5rem 2rem;
+        margin-block-end: 1.5rem;
+      }
+      .panel__head {
+        display: flex;
+        gap: 1rem;
+        align-items: baseline;
+        margin-block-end: 1.5rem;
+        padding-block-end: 1rem;
+        border-block-end: 1px solid var(--cds-border-subtle);
+      }
+      .panel__n {
+        flex: 0 0 auto;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--cds-text-helper);
+      }
+      .panel__lede {
+        font-size: 0.875rem;
+        line-height: 1.42857;
+        color: var(--cds-text-secondary);
+        margin: 0.5rem 0 0;
+        max-inline-size: 70ch;
+      }
+      .panel__foot {
+        margin: 1.5rem 0 0;
+        font-size: 0.75rem;
+        line-height: 1.33333;
+        letter-spacing: 0.32px;
+        color: var(--cds-text-helper);
+        max-inline-size: 80ch;
+      }
+      /* Carbon's Layer, as a declaration: the tile is layer-01, so its fields
+         and tables belong on layer-02 or they vanish into the tile. The class
+         .cds--layer-two is Carbon's own and does the work; this only marks
+         where it is applied. */
+      .fieldgrid {
         display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+        gap: 1.5rem 2rem;
+      }
+      .fieldgrid--3 {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        border-top: var(--w-line-thin) solid var(--c-line-thin);
       }
-      .bdc {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 42px 70px;
-        gap: var(--sp-2);
-        align-items: center;
-        padding: 3px var(--sp-3);
-        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
-        min-height: 34px;
+      .fieldgrid--2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
-      .bd > :nth-child(3n + 2),
-      .bd > :nth-child(3n + 3) {
-        border-left: var(--w-line-thin) solid var(--c-line-thin);
+      @media (max-width: 42rem) {
+        .fieldgrid--3,
+        .fieldgrid--2 {
+          grid-template-columns: minmax(0, 1fr);
+        }
       }
-      .bdc--head {
-        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
-        min-height: var(--row-dense);
-      }
-      .bdc--closed {
-        color: var(--c-ink-faint);
-      }
-      .bdc__m {
-        font-family: var(--font-condensed);
-        font-size: var(--annot-size);
+      .subhead {
+        font-size: 0.75rem;
         font-weight: 600;
-        letter-spacing: var(--annot-track);
+        letter-spacing: 0.32px;
         text-transform: uppercase;
+        color: var(--cds-text-secondary);
+        margin: 2rem 0 1rem;
       }
-      .bdc__real {
-        font-family: var(--font-mono);
-        font-size: var(--fs-xs);
-        color: var(--c-ink-faint);
-        text-align: right;
+      .subhead:first-child {
+        margin-block-start: 0;
       }
-      .bdc__real--replaced {
-        text-decoration: line-through;
-      }
-      .bdc .inp {
-        width: 100%;
-        text-align: right;
-        font-family: var(--font-mono);
-        font-size: var(--fs-xs);
-        padding: 3px var(--sp-2);
-      }
-      .bdc--override .inp {
-        border-bottom: var(--w-line-thin) solid var(--c-line-thick);
-      }
-      /* A locked month says so in words. It deliberately does NOT take a dashed
-         box: dashed already means "a field to be filled", and a locked month is
-         the opposite of one. */
-      .bdc .inp:disabled::placeholder {
-        font-family: var(--font-condensed);
-        font-size: 9px;
-        font-weight: 600;
-        letter-spacing: var(--annot-track);
-        text-transform: uppercase;
-        color: var(--c-ink-faint);
-      }
-
-      /* ── 4. SOW registry ─────────────────────────────────────────────── */
-      .sowrow {
-        display: grid;
-        grid-template-columns: 78px minmax(0, 1fr) 110px;
-        gap: var(--sp-3);
-        align-items: center;
-        min-height: var(--row-standard);
-        padding: 0 var(--sp-4);
-        border-bottom: var(--w-line-thin) solid var(--c-line-thin);
-      }
-      .sowrow--head {
-        min-height: var(--row-dense);
-        border-bottom: var(--w-line-thick) solid var(--c-line-thick);
-      }
-      .sowrow:last-child {
-        border-bottom: 0;
-      }
-      .sowrow__u {
-        font-family: var(--font-mono);
-        font-size: var(--fs-xs);
-        color: var(--c-ink-faint);
-        text-align: right;
-      }
-
-      /* ── 5. dataset ──────────────────────────────────────────────────── */
-      .act {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: var(--sp-4);
-        align-items: center;
-        padding: var(--sp-3) 0;
-        border-top: var(--w-line-thin) solid var(--c-line-thin);
-      }
-      .act:first-child {
-        border-top: 0;
-        padding-top: 0;
-      }
-      .act__h {
-        font-size: var(--fs-sm);
-        font-weight: 600;
-      }
-      .act__d {
-        font-size: var(--fs-xs);
-        color: var(--c-ink-muted);
-        max-width: 66ch;
-      }
-      .act__b {
+      .btnrow {
         display: flex;
-        align-items: center;
-        gap: var(--sp-2);
+        flex-wrap: wrap;
+        gap: 0.0625rem;
+        align-items: flex-start;
       }
-      .note {
-        margin: var(--sp-4) 0 0;
-        padding: var(--sp-3);
-        border: var(--w-line-thin) solid var(--c-line-thin);
-        border-left: var(--w-line-thick) solid var(--c-line-thick);
-        font-size: var(--fs-xs);
-        color: var(--c-ink-muted);
-        max-width: 78ch;
+      .btnrow .cds--btn {
+        inline-size: auto;
+        flex: 0 0 auto;
+      }
+      .btnrow--aligned {
+        margin-block-start: 1.5rem;
+      }
+      .mono {
+        font-family: 'IBM Plex Mono', monospace;
+      }
+      .actioncell {
+        display: flex;
+        gap: 0.0625rem;
+      }
+      .rail__t {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.32px;
+        text-transform: uppercase;
+        color: var(--cds-text-secondary);
+        margin: 0 0 0.75rem;
+      }
+      .rail__note {
+        font-size: 0.75rem;
+        line-height: 1.33333;
+        letter-spacing: 0.32px;
+        color: var(--cds-text-secondary);
+        margin: 0 0 0.75rem;
       }
 
-      .mockbar {
-        position: fixed;
-        right: 0;
-        bottom: 0;
-        z-index: 999;
-        display: flex;
-        gap: 1px;
-        font-family: var(--font-condensed);
-        font-size: 10px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
+      /* (c) MOCKUP-ONLY. A screenshot cannot hold a pointer or the focus ring,
+         so these two classes replay Carbon's own :hover and :focus
+         declarations, using Carbon's own tokens. Every control wearing one is
+         labelled .statetag underneath. Nothing here ships. */
+      .force-hover.cds--text-input,
+      .force-hover .cds--text-input,
+      .force-hover input[type='number'],
+      .force-hover .cds--select-input {
+        background-color: var(--cds-field-hover);
       }
-      .mockbar button {
-        border: 0;
-        background: var(--c-ink);
-        color: var(--c-sheet);
-        padding: 4px 10px;
-        cursor: pointer;
+      .force-focus.cds--text-input,
+      .force-focus input[type='number'],
+      .force-focus .cds--select-input {
+        outline: 2px solid var(--cds-focus);
+        outline-offset: -2px;
+      }
+      .statetag {
+        display: inline-block;
+        margin-block-start: 0.25rem;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.6875rem;
+        letter-spacing: 0.32px;
+        color: var(--cds-text-helper);
       }
     </style>
   </head>
   <body>
-    <div class="board">
-      <nav class="nav" aria-label="Sections">
-        <div class="nav__brand">
-          <div class="annot">Unified Foundry</div>
-          <div style="font-size: var(--fs-xs); color: var(--c-ink-faint)">
-            Resource &amp; contract cockpit
-          </div>
-        </div>
-
-        <div class="nav__group annot annot--faint">Q3.26</div>
-        <a class="nav__item" href="01-overview.html">Overview</a>
-        <a class="nav__item" href="02-capacity.html">Team</a>
-        <a class="nav__item" href="03-estimates.html">Estimates</a>
-
-        <div class="nav__group annot annot--faint">Full horizon</div>
-        <a class="nav__item" href="04-roadmap.html">Roadmap</a>
-        <a class="nav__item" href="05-contract.html">Contract</a>
-
-        <div class="nav__group annot annot--faint">Setup</div>
-        <a class="nav__item" href="06-data.html" aria-current="page">Data</a>
+    <!-- ══ UI Shell: Carbon's header, with global actions ══ -->
+    <header class="cds--header cds--g100" aria-label="Unified Foundry">
+      <a class="cds--header__name" href="index.html">
+        <span class="cds--header__name--prefix">Unified Foundry&nbsp;</span>
+        Resource &amp; contract
+      </a>
+      <nav class="cds--header__nav" aria-label="Scope">
+        <ul class="cds--header__menu-bar">
+          <li><a class="cds--header__menu-item" href="01-overview.html">Q3.26</a></li>
+          <li><a class="cds--header__menu-item" href="04-roadmap.html">Full horizon</a></li>
+        </ul>
       </nav>
+      <div class="cds--header__global">
+        <div
+          class="cds--header__action"
+          style="
+            width: auto;
+            flex: none;
+            padding: 0 1rem;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            cursor: default;
+          "
+        >
+          <span style="font-size: 0.75rem; font-family: 'IBM Plex Mono', monospace">
+            SAVED&nbsp;09:42&nbsp;·&nbsp;REV&nbsp;<b style="color: #42be65">D</b>
+          </span>
+        </div>
+        <button class="cds--header__action" type="button" aria-label="Change quarter">
+          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path
+              d="M26 4h-4V2h-2v2h-8V2h-2v2H6a2 2 0 00-2 2v20a2 2 0 002 2h20a2 2 0 002-2V6a2 2 0 00-2-2zm0 22H6V12h20zm0-16H6V6h4v2h2V6h8v2h2V6h4z"
+            />
+          </svg>
+        </button>
+        <button
+          class="cds--header__action cds--header__action--active"
+          type="button"
+          aria-label="Data and settings"
+          aria-current="page"
+        >
+          <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path
+              d="M27 16.76v-1.53l1.92-1.68A2 2 0 0029.3 11l-2.36-4a2 2 0 00-1.73-1 2 2 0 00-.64.1l-2.43.82a11.35 11.35 0 00-1.31-.75l-.51-2.52a2 2 0 00-2-1.61h-4.68a2 2 0 00-2 1.61l-.51 2.52a11.48 11.48 0 00-1.32.75l-2.38-.82a2 2 0 00-.64-.1 2 2 0 00-1.73 1L2.7 11a2 2 0 00.41 2.51L5 15.24v1.53L3.11 18.45A2 2 0 002.7 21l2.36 4a2 2 0 001.73 1 2 2 0 00.64-.1l2.43-.82a11.35 11.35 0 001.31.75l.51 2.52a2 2 0 002 1.61h4.72a2 2 0 002-1.61l.51-2.52a11.48 11.48 0 001.32-.75l2.42.82a2 2 0 00.64.1 2 2 0 001.73-1l2.28-4a2 2 0 00-.41-2.51zM16 22a6 6 0 116-6 6 6 0 01-6 6z"
+            />
+          </svg>
+        </button>
+      </div>
+    </header>
 
-      <div class="sheet">
-        <div class="zone zone--top" aria-hidden="true">
-          <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span
-          ><span>G</span><span>H</span>
-        </div>
-        <div class="zone zone--left" aria-hidden="true">
-          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
-        </div>
-        <div class="zone zone--right" aria-hidden="true">
-          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
-        </div>
+    <!-- ══ Side nav ══ -->
+    <nav
+      class="cds--side-nav cds--side-nav--fixed cds--side-nav--expanded cds--g10"
+      aria-label="Sections"
+    >
+      <ul class="cds--side-nav__items">
+        <li class="cds--side-nav__item">
+          <div
+            class="cds--side-nav__title"
+            style="
+              padding: 1rem 1rem 0.25rem;
+              font-size: 0.75rem;
+              letter-spacing: 0.32px;
+              color: var(--cds-text-helper);
+            "
+          >
+            This quarter
+          </div>
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link" href="01-overview.html"
+            ><span class="cds--side-nav__link-text">Overview</span></a
+          >
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link" href="02-capacity.html"
+            ><span class="cds--side-nav__link-text">Team capacity</span></a
+          >
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link" href="03-estimates.html"
+            ><span class="cds--side-nav__link-text">Project estimates</span></a
+          >
+        </li>
+        <li class="cds--side-nav__item">
+          <div
+            class="cds--side-nav__title"
+            style="
+              padding: 1.5rem 1rem 0.25rem;
+              font-size: 0.75rem;
+              letter-spacing: 0.32px;
+              color: var(--cds-text-helper);
+            "
+          >
+            Full horizon
+          </div>
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link" href="04-roadmap.html"
+            ><span class="cds--side-nav__link-text">Roadmap</span></a
+          >
+        </li>
+        <li class="cds--side-nav__item">
+          <a class="cds--side-nav__link" href="05-contract.html"
+            ><span class="cds--side-nav__link-text">Contract &amp; SOW</span></a
+          >
+        </li>
+        <li class="cds--side-nav__item">
+          <div
+            class="cds--side-nav__title"
+            style="
+              padding: 1.5rem 1rem 0.25rem;
+              font-size: 0.75rem;
+              letter-spacing: 0.32px;
+              color: var(--cds-text-helper);
+            "
+          >
+            Setup
+          </div>
+        </li>
+        <li class="cds--side-nav__item">
+          <a
+            class="cds--side-nav__link cds--side-nav__link--current"
+            href="06-data.html"
+            aria-current="page"
+            ><span class="cds--side-nav__link-text">Data &amp; settings</span></a
+          >
+        </li>
+      </ul>
+    </nav>
 
-        <main class="sheet__body">
-          <div class="datum">
-            <div class="datum__id">
-              <div class="annot annot--faint">Drawing</div>
-              <h1 class="datum__title">Data &amp; settings</h1>
-              <div style="font-size: var(--fs-xs); color: var(--c-ink-muted)">
-                Change one of these and every figure in the cockpit moves.
-              </div>
+    <main class="cds--content app-content">
+      <!-- ══ page header ══ -->
+      <div class="app-pagehead">
+        <div class="shell">
+          <nav class="cds--breadcrumb cds--breadcrumb--no-trailing-slash" aria-label="Breadcrumb">
+            <div class="cds--breadcrumb-item">
+              <a class="cds--link" href="index.html">Unified Foundry</a>
+            </div>
+            <div class="cds--breadcrumb-item"><a class="cds--link" href="#">Setup</a></div>
+            <div class="cds--breadcrumb-item cds--breadcrumb-item--current">
+              <span class="cds--link">Data &amp; settings</span>
+            </div>
+          </nav>
+
+          <div class="cds--css-grid" style="margin-top: 1rem">
+            <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-9">
+              <h1 class="cds--type-fluid-heading-05" style="font-weight: 300">
+                Every figure in the cockpit comes from these five settings
+              </h1>
+              <p
+                class="cds--type-body-01"
+                style="color: var(--cds-text-secondary); margin: 0.75rem 0 0; max-width: 62ch"
+              >
+                Change a rate or a business-day count and the whole quarter re-prices. None of it
+                is per-user: the next person to open the cockpit sees what you saved here.
+              </p>
             </div>
 
-            <div class="datum__figs">
-              <div class="fig">
-                <span class="annot annot--faint">Skills</span>
-                <span class="fig__val num">9</span>
-                <span class="fig__unit">3 premium flex</span>
-              </div>
-              <div class="fig">
-                <span class="annot annot--faint">Rates</span>
-                <span class="fig__val num">5</span>
-                <span class="fig__unit">EUR per day</span>
-              </div>
-              <div class="fig">
-                <span class="annot annot--faint">Months on file</span>
-                <span class="fig__val num">15</span>
-                <span class="fig__unit">2 overridden</span>
-              </div>
-              <div class="fig">
-                <span class="annot annot--faint">Dataset</span>
-                <span class="fig__val num">84</span>
-                <span class="fig__unit">KB · saved 3 min ago</span>
+            <div class="cds--css-grid-column cds--col-span-100 cds--lg:col-span-7">
+              <div class="cds--css-grid cds--subgrid cds--subgrid--wide">
+                <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
+                  <div class="kpi">
+                    <span class="kpi__k">Skills</span><span class="kpi__v">9</span>
+                    <span class="kpi__u">3 premium flex</span>
+                  </div>
+                </div>
+                <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
+                  <div class="kpi">
+                    <span class="kpi__k">Rates</span><span class="kpi__v">5</span>
+                    <span class="kpi__u">EUR per day</span>
+                  </div>
+                </div>
+                <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-2">
+                  <div class="kpi">
+                    <span class="kpi__k">Months on file</span><span class="kpi__v">15</span>
+                    <span class="kpi__u">2 overridden</span>
+                  </div>
+                </div>
+                <div class="cds--css-grid-column cds--col-span-4 cds--lg:col-span-1">
+                  <div class="kpi">
+                    <span class="kpi__k">Dataset</span><span class="kpi__v">84</span>
+                    <span class="kpi__u">KB · saved 3 min ago</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
+        </div>
+      </div>
 
-          <div class="sheet__work">
-            <aside class="revs" aria-label="Revisions">
-              <div class="revs__t annot">Revisions</div>
-              <div class="rev rev--new">
-                <span class="rev__id">D</span><span class="rev__zone">C3</span>
-                <span>Aug 26 business days → 15</span>
-              </div>
-              <div class="rev">
-                <span class="rev__id">C</span><span class="rev__zone">C2</span>
-                <span>New flex premium → 900</span>
-              </div>
-              <div class="rev">
-                <span class="rev__id">B</span><span class="rev__zone">—</span>
-                <span>Dataset exported</span>
-              </div>
-              <div class="rev">
-                <span class="rev__id">A</span><span class="rev__zone">—</span>
-                <span>Demo dataset loaded</span>
-              </div>
-            </aside>
-
-            <div class="dt">
-              <p
-                class="field__cap"
-                style="max-width: none; margin: 0 0 var(--sp-5); border-bottom: var(--w-line-thin) solid var(--c-line-thin); padding-bottom: var(--sp-3)"
-              >
-                This sheet keeps one 1000&nbsp;px column at every screen width. It is prose and
-                forms, not data — a label and a field stretched across 3440&nbsp;px is harder to
-                read, not easier. Control states below are forced so that default, hover, focus,
-                active, disabled and error all appear at once; each forced one is tagged.
-              </p>
-
-              <!-- ══ 1. Skill profiles ══════════════════════════════════ -->
-              <section class="panel" aria-labelledby="p1">
-                <div class="panel__head">
-                  <span class="panel__n">01</span>
-                  <h2 class="panel__t" id="p1">Skill profiles</h2>
-                  <span class="annot annot--faint">Zone A1</span>
-                  <p class="panel__cap">
+      <div class="shell">
+        <div class="data-cols">
+          <div>
+            <!-- ══════════ 01 · Skill profiles ══════════ -->
+            <section class="cds--tile panel" id="skills">
+              <div class="panel__head">
+                <span class="panel__n">01</span>
+                <div>
+                  <h2 class="cds--type-heading-03">Skill profiles</h2>
+                  <p class="panel__lede">
                     The order here is the order every grid in the cockpit uses. A premium-flex
                     skill bills at the premium rate once a project passes its baseline threshold.
                   </p>
                 </div>
-                <div class="panel__body panel__body--flush">
-                  <div class="srow srow--head">
-                    <span class="annot annot--faint">#</span>
-                    <span class="annot">Skill</span>
-                    <span></span>
-                    <span class="annot head-c">Premium flex</span>
-                    <span class="annot head-c">Order</span>
-                    <span class="annot head-r">People</span>
-                    <span class="annot head-r">Del</span>
-                    <span class="annot annot--faint head-r">State shown</span>
-                  </div>
+              </div>
 
-                  <div class="srow">
-                    <span class="srow__n">01</span>
-                    <div class="fwrap">
-                      <input class="inp" value="Solution Architect" aria-label="Skill 1 name" />
-                    </div>
-                    <span></span>
-                    <span class="srow__c"
-                      ><button
-                        class="check"
-                        role="switch"
-                        aria-checked="false"
-                        aria-label="Solution Architect premium flex"
-                      ></button
-                    ></span>
-                    <span class="srow__mv">
-                      <button class="icb" disabled aria-label="Move Solution Architect up">
-                        ▲
-                      </button>
-                      <button class="icb" aria-label="Move Solution Architect down">▼</button>
-                    </span>
-                    <span class="numr">2</span>
-                    <span class="srow__x"
-                      ><button class="icb icb--danger" aria-label="Remove Solution Architect">
-                        ✕
-                      </button></span
-                    >
-                    <span class="srow__note"
-                      ><span class="statetag">Disabled — top row</span></span
-                    >
-                  </div>
+              <div class="cds--data-table-container cds--layer-two">
+                <div class="cds--data-table-content">
+                  <table class="cds--data-table cds--data-table--xs">
+                    <thead>
+                      <tr>
+                        <th scope="col"><span class="cds--table-header-label">#</span></th>
+                        <th scope="col"><span class="cds--table-header-label">Skill</span></th>
+                        <th scope="col">
+                          <span class="cds--table-header-label">Premium flex</span>
+                        </th>
+                        <th scope="col" class="n">
+                          <span class="cds--table-header-label">People</span>
+                        </th>
+                        <th scope="col"><span class="cds--table-header-label">Order</span></th>
+                        <th scope="col"><span class="cds--table-header-label">Remove</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="n">01</td>
+                        <td>Solution Architect</td>
+                        <td>
+                          <div class="cds--form-item cds--checkbox-wrapper">
+                            <input id="pf1" class="cds--checkbox" type="checkbox" />
+                            <label for="pf1" class="cds--checkbox-label"
+                              ><span class="cds--checkbox-label-text cds--visually-hidden"
+                                >Solution Architect bills premium flex</span
+                              ></label
+                            >
+                          </div>
+                        </td>
+                        <td class="n">2</td>
+                        <td>
+                          <div class="actioncell">
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              disabled
+                              aria-label="Move Solution Architect up"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 5l5 5-.7.7L8 6.4l-4.3 4.3L3 10z" />
+                              </svg>
+                            </button>
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Solution Architect down"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--danger--ghost cds--btn--sm cds--btn--icon-only"
+                            type="button"
+                            aria-label="Remove Solution Architect"
+                          >
+                            <svg
+                              class="cds--btn__icon"
+                              width="16"
+                              height="16"
+                              viewBox="0 0 16 16"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M12 4.7L11.3 4 8 7.3 4.7 4 4 4.7 7.3 8 4 11.3l.7.7L8 8.7l3.3 3.3.7-.7L8.7 8z"
+                              />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="n">02</td>
+                        <td>Senior Engineer</td>
+                        <td>
+                          <div class="cds--form-item cds--checkbox-wrapper">
+                            <input id="pf2" class="cds--checkbox" type="checkbox" />
+                            <label for="pf2" class="cds--checkbox-label"
+                              ><span class="cds--checkbox-label-text cds--visually-hidden"
+                                >Senior Engineer bills premium flex</span
+                              ></label
+                            >
+                          </div>
+                        </td>
+                        <td class="n">3</td>
+                        <td>
+                          <div class="actioncell">
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Senior Engineer up"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 5l5 5-.7.7L8 6.4l-4.3 4.3L3 10z" />
+                              </svg>
+                            </button>
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Senior Engineer down"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--danger--ghost cds--btn--sm cds--btn--icon-only"
+                            type="button"
+                            aria-label="Remove Senior Engineer"
+                          >
+                            <svg
+                              class="cds--btn__icon"
+                              width="16"
+                              height="16"
+                              viewBox="0 0 16 16"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M12 4.7L11.3 4 8 7.3 4.7 4 4 4.7 7.3 8 4 11.3l.7.7L8 8.7l3.3 3.3.7-.7L8.7 8z"
+                              />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="n">03</td>
+                        <td>Engineer</td>
+                        <td>
+                          <div class="cds--form-item cds--checkbox-wrapper">
+                            <input id="pf3" class="cds--checkbox" type="checkbox" checked />
+                            <label for="pf3" class="cds--checkbox-label"
+                              ><span class="cds--checkbox-label-text cds--visually-hidden"
+                                >Engineer bills premium flex</span
+                              ></label
+                            >
+                          </div>
+                        </td>
+                        <td class="n">4</td>
+                        <td>
+                          <div class="actioncell">
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Engineer up"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 5l5 5-.7.7L8 6.4l-4.3 4.3L3 10z" />
+                              </svg>
+                            </button>
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Engineer down"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--danger--ghost cds--btn--sm cds--btn--icon-only"
+                            type="button"
+                            aria-label="Remove Engineer"
+                          >
+                            <svg
+                              class="cds--btn__icon"
+                              width="16"
+                              height="16"
+                              viewBox="0 0 16 16"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M12 4.7L11.3 4 8 7.3 4.7 4 4 4.7 7.3 8 4 11.3l.7.7L8 8.7l3.3 3.3.7-.7L8.7 8z"
+                              />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="n">04</td>
+                        <td>Junior Engineer</td>
+                        <td>
+                          <div class="cds--form-item cds--checkbox-wrapper">
+                            <input id="pf4" class="cds--checkbox" type="checkbox" checked />
+                            <label for="pf4" class="cds--checkbox-label"
+                              ><span class="cds--checkbox-label-text cds--visually-hidden"
+                                >Junior Engineer bills premium flex</span
+                              ></label
+                            >
+                          </div>
+                        </td>
+                        <td class="n">1</td>
+                        <td>
+                          <div class="actioncell">
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Junior Engineer up"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 5l5 5-.7.7L8 6.4l-4.3 4.3L3 10z" />
+                              </svg>
+                            </button>
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Junior Engineer down"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--danger--ghost cds--btn--sm cds--btn--icon-only"
+                            type="button"
+                            aria-label="Remove Junior Engineer"
+                          >
+                            <svg
+                              class="cds--btn__icon"
+                              width="16"
+                              height="16"
+                              viewBox="0 0 16 16"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M12 4.7L11.3 4 8 7.3 4.7 4 4 4.7 7.3 8 4 11.3l.7.7L8 8.7l3.3 3.3.7-.7L8.7 8z"
+                              />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="n">05</td>
+                        <td>Data Engineer</td>
+                        <td>
+                          <div class="cds--form-item cds--checkbox-wrapper">
+                            <input id="pf5" class="cds--checkbox" type="checkbox" />
+                            <label for="pf5" class="cds--checkbox-label"
+                              ><span class="cds--checkbox-label-text cds--visually-hidden"
+                                >Data Engineer bills premium flex</span
+                              ></label
+                            >
+                          </div>
+                        </td>
+                        <td class="n">1</td>
+                        <td>
+                          <div class="actioncell">
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Data Engineer up"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 5l5 5-.7.7L8 6.4l-4.3 4.3L3 10z" />
+                              </svg>
+                            </button>
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Data Engineer down"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--danger--ghost cds--btn--sm cds--btn--icon-only"
+                            type="button"
+                            aria-label="Remove Data Engineer"
+                          >
+                            <svg
+                              class="cds--btn__icon"
+                              width="16"
+                              height="16"
+                              viewBox="0 0 16 16"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M12 4.7L11.3 4 8 7.3 4.7 4 4 4.7 7.3 8 4 11.3l.7.7L8 8.7l3.3 3.3.7-.7L8.7 8z"
+                              />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="n">06</td>
+                        <td>Platform Engineer</td>
+                        <td>
+                          <div class="cds--form-item cds--checkbox-wrapper">
+                            <input id="pf6" class="cds--checkbox" type="checkbox" />
+                            <label for="pf6" class="cds--checkbox-label"
+                              ><span class="cds--checkbox-label-text cds--visually-hidden"
+                                >Platform Engineer bills premium flex</span
+                              ></label
+                            >
+                          </div>
+                        </td>
+                        <td class="n">1</td>
+                        <td>
+                          <div class="actioncell">
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Platform Engineer up"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 5l5 5-.7.7L8 6.4l-4.3 4.3L3 10z" />
+                              </svg>
+                            </button>
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Platform Engineer down"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--danger--ghost cds--btn--sm cds--btn--icon-only"
+                            type="button"
+                            aria-label="Remove Platform Engineer"
+                          >
+                            <svg
+                              class="cds--btn__icon"
+                              width="16"
+                              height="16"
+                              viewBox="0 0 16 16"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M12 4.7L11.3 4 8 7.3 4.7 4 4 4.7 7.3 8 4 11.3l.7.7L8 8.7l3.3 3.3.7-.7L8.7 8z"
+                              />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="n">07</td>
+                        <td>Test Engineer</td>
+                        <td>
+                          <div class="cds--form-item cds--checkbox-wrapper">
+                            <input id="pf7" class="cds--checkbox" type="checkbox" />
+                            <label for="pf7" class="cds--checkbox-label"
+                              ><span class="cds--checkbox-label-text cds--visually-hidden"
+                                >Test Engineer bills premium flex</span
+                              ></label
+                            >
+                          </div>
+                        </td>
+                        <td class="n">0</td>
+                        <td>
+                          <div class="actioncell">
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Test Engineer up"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 5l5 5-.7.7L8 6.4l-4.3 4.3L3 10z" />
+                              </svg>
+                            </button>
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Test Engineer down"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--danger--ghost cds--btn--sm cds--btn--icon-only"
+                            type="button"
+                            aria-label="Remove Test Engineer"
+                          >
+                            <svg
+                              class="cds--btn__icon"
+                              width="16"
+                              height="16"
+                              viewBox="0 0 16 16"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M12 4.7L11.3 4 8 7.3 4.7 4 4 4.7 7.3 8 4 11.3l.7.7L8 8.7l3.3 3.3.7-.7L8.7 8z"
+                              />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="n">08</td>
+                        <td>Squad Coordinator</td>
+                        <td>
+                          <div class="cds--form-item cds--checkbox-wrapper">
+                            <input id="pf8" class="cds--checkbox" type="checkbox" />
+                            <label for="pf8" class="cds--checkbox-label"
+                              ><span class="cds--checkbox-label-text cds--visually-hidden"
+                                >Squad Coordinator bills premium flex</span
+                              ></label
+                            >
+                          </div>
+                        </td>
+                        <td class="n">0</td>
+                        <td>
+                          <div class="actioncell">
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Squad Coordinator up"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 5l5 5-.7.7L8 6.4l-4.3 4.3L3 10z" />
+                              </svg>
+                            </button>
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Squad Coordinator down"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--danger--ghost cds--btn--sm cds--btn--icon-only"
+                            type="button"
+                            aria-label="Remove Squad Coordinator"
+                          >
+                            <svg
+                              class="cds--btn__icon"
+                              width="16"
+                              height="16"
+                              viewBox="0 0 16 16"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M12 4.7L11.3 4 8 7.3 4.7 4 4 4.7 7.3 8 4 11.3l.7.7L8 8.7l3.3 3.3.7-.7L8.7 8z"
+                              />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="n">09</td>
+                        <td>Demand Analyst</td>
+                        <td>
+                          <div class="cds--form-item cds--checkbox-wrapper">
+                            <input id="pf9" class="cds--checkbox" type="checkbox" checked disabled />
+                            <label for="pf9" class="cds--checkbox-label"
+                              ><span class="cds--checkbox-label-text cds--visually-hidden"
+                                >Demand Analyst bills premium flex</span
+                              ></label
+                            >
+                          </div>
+                        </td>
+                        <td class="n">0</td>
+                        <td>
+                          <div class="actioncell">
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              aria-label="Move Demand Analyst up"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 5l5 5-.7.7L8 6.4l-4.3 4.3L3 10z" />
+                              </svg>
+                            </button>
+                            <button
+                              class="cds--btn cds--btn--ghost cds--btn--sm cds--btn--icon-only"
+                              type="button"
+                              disabled
+                              aria-label="Move Demand Analyst down"
+                            >
+                              <svg
+                                class="cds--btn__icon"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--danger--ghost cds--btn--sm cds--btn--icon-only"
+                            type="button"
+                            disabled
+                            aria-label="Remove Demand Analyst"
+                          >
+                            <svg
+                              class="cds--btn__icon"
+                              width="16"
+                              height="16"
+                              viewBox="0 0 16 16"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M12 4.7L11.3 4 8 7.3 4.7 4 4 4.7 7.3 8 4 11.3l.7.7L8 8.7l3.3 3.3.7-.7L8.7 8z"
+                              />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
 
-                  <div class="srow">
-                    <span class="srow__n">02</span>
-                    <div class="fwrap">
-                      <input class="inp" value="Senior Engineer" aria-label="Skill 2 name" />
+              <div class="cds--layer-two fieldgrid fieldgrid--2" style="margin-top: 1.5rem; align-items: start">
+                <div class="cds--form-item cds--text-input-wrapper">
+                  <label class="cds--label" for="newskill">Add a skill</label>
+                  <div class="cds--text-input__field-outer-wrapper">
+                    <div class="cds--text-input__field-wrapper">
+                      <input
+                        id="newskill"
+                        class="cds--text-input"
+                        type="text"
+                        placeholder="Skill name"
+                        aria-describedby="newskill-h"
+                      />
                     </div>
-                    <span></span>
-                    <span class="srow__c"
-                      ><button
-                        class="check"
-                        role="switch"
-                        aria-checked="false"
-                        aria-label="Senior Engineer premium flex"
-                      ></button
-                    ></span>
-                    <span class="srow__mv">
-                      <button class="icb" aria-label="Move Senior Engineer up">▲</button>
-                      <button class="icb" aria-label="Move Senior Engineer down">▼</button>
-                    </span>
-                    <span class="numr">3</span>
-                    <span class="srow__x"
-                      ><button class="icb icb--danger" aria-label="Remove Senior Engineer">
-                        ✕
-                      </button></span
-                    >
-                    <span class="srow__note"
-                      ><span class="statetag" style="border-style: solid; border-color: transparent"
-                        >Default</span
-                      ></span
-                    >
-                  </div>
-
-                  <div class="srow">
-                    <span class="srow__n">03</span>
-                    <div class="fwrap">
-                      <input class="inp is-hover" value="Engineer" aria-label="Skill 3 name" />
+                    <div id="newskill-h" class="cds--form__helper-text">
+                      New skills land at the bottom of the order.
                     </div>
-                    <span></span>
-                    <span class="srow__c"
-                      ><button
-                        class="check"
-                        role="switch"
-                        aria-checked="true"
-                        aria-label="Engineer premium flex"
-                      ></button
-                    ></span>
-                    <span class="srow__mv">
-                      <button class="icb" aria-label="Move Engineer up">▲</button>
-                      <button class="icb" aria-label="Move Engineer down">▼</button>
-                    </span>
-                    <span class="numr">4</span>
-                    <span class="srow__x"
-                      ><button class="icb icb--danger" aria-label="Remove Engineer">
-                        ✕
-                      </button></span
-                    >
-                    <span class="srow__note"><span class="statetag">Hover — name</span></span>
-                  </div>
-
-                  <div class="srow">
-                    <span class="srow__n">04</span>
-                    <div class="fwrap">
-                      <input class="inp" value="Junior Engineer" aria-label="Skill 4 name" />
-                    </div>
-                    <span></span>
-                    <span class="srow__c"
-                      ><button
-                        class="check"
-                        role="switch"
-                        aria-checked="true"
-                        aria-label="Junior Engineer premium flex"
-                      ></button
-                    ></span>
-                    <span class="srow__mv">
-                      <button class="icb" aria-label="Move Junior Engineer up">▲</button>
-                      <button class="icb" aria-label="Move Junior Engineer down">▼</button>
-                    </span>
-                    <span class="numr">1</span>
-                    <span class="srow__x"
-                      ><button class="icb icb--danger" aria-label="Remove Junior Engineer">
-                        ✕
-                      </button></span
-                    >
-                    <span class="srow__note"></span>
-                  </div>
-
-                  <div class="srow">
-                    <span class="srow__n">05</span>
-                    <div class="fwrap is-focus">
-                      <input class="inp" value="Data Engineer" aria-label="Skill 5 name" />
-                    </div>
-                    <span></span>
-                    <span class="srow__c"
-                      ><button
-                        class="check"
-                        role="switch"
-                        aria-checked="false"
-                        aria-label="Data Engineer premium flex"
-                      ></button
-                    ></span>
-                    <span class="srow__mv">
-                      <button class="icb" aria-label="Move Data Engineer up">▲</button>
-                      <button class="icb" aria-label="Move Data Engineer down">▼</button>
-                    </span>
-                    <span class="numr">1</span>
-                    <span class="srow__x"
-                      ><button class="icb icb--danger" aria-label="Remove Data Engineer">
-                        ✕
-                      </button></span
-                    >
-                    <span class="srow__note"><span class="statetag">Focus — name</span></span>
-                  </div>
-
-                  <div class="srow">
-                    <span class="srow__n">06</span>
-                    <div class="fwrap">
-                      <input class="inp" value="Platform Engineer" aria-label="Skill 6 name" />
-                    </div>
-                    <span></span>
-                    <span class="srow__c"
-                      ><button
-                        class="check"
-                        role="switch"
-                        aria-checked="false"
-                        aria-label="Platform Engineer premium flex"
-                      ></button
-                    ></span>
-                    <span class="srow__mv">
-                      <button class="icb is-hover" aria-label="Move Platform Engineer up">
-                        ▲
-                      </button>
-                      <button class="icb is-active" aria-label="Move Platform Engineer down">
-                        ▼
-                      </button>
-                    </span>
-                    <span class="numr">1</span>
-                    <span class="srow__x"
-                      ><button class="icb icb--danger" aria-label="Remove Platform Engineer">
-                        ✕
-                      </button></span
-                    >
-                    <span class="srow__note"
-                      ><span class="statetag">Hover · active — order</span></span
-                    >
-                  </div>
-
-                  <div class="srow">
-                    <span class="srow__n">07</span>
-                    <div class="fwrap">
-                      <input class="inp" value="Test Engineer" aria-label="Skill 7 name" />
-                    </div>
-                    <span></span>
-                    <span class="srow__c"
-                      ><button
-                        class="check"
-                        role="switch"
-                        aria-checked="false"
-                        aria-label="Test Engineer premium flex"
-                      ></button
-                    ></span>
-                    <span class="srow__mv">
-                      <button class="icb" aria-label="Move Test Engineer up">▲</button>
-                      <button class="icb" aria-label="Move Test Engineer down">▼</button>
-                    </span>
-                    <span class="numr">0</span>
-                    <span class="srow__x"
-                      ><button class="icb icb--danger" aria-label="Remove Test Engineer">
-                        ✕
-                      </button></span
-                    >
-                    <span class="srow__note"></span>
-                  </div>
-
-                  <div class="srow">
-                    <span class="srow__n">08</span>
-                    <div class="fwrap">
-                      <input class="inp" value="Squad Coordinator" aria-label="Skill 8 name" />
-                    </div>
-                    <span></span>
-                    <span class="srow__c"
-                      ><button
-                        class="check"
-                        role="switch"
-                        aria-checked="false"
-                        aria-label="Squad Coordinator premium flex"
-                      ></button
-                    ></span>
-                    <span class="srow__mv">
-                      <button class="icb" aria-label="Move Squad Coordinator up">▲</button>
-                      <button class="icb" aria-label="Move Squad Coordinator down">▼</button>
-                    </span>
-                    <span class="numr">0</span>
-                    <span class="srow__x"
-                      ><button class="icb icb--danger" aria-label="Remove Squad Coordinator">
-                        ✕
-                      </button></span
-                    >
-                    <span class="srow__note"></span>
-                  </div>
-
-                  <div class="srow">
-                    <span class="srow__n">09</span>
-                    <div class="fwrap">
-                      <input class="inp" value="Demand Analyst" aria-label="Skill 9 name" />
-                    </div>
-                    <span></span>
-                    <span class="srow__c"
-                      ><button
-                        class="check"
-                        role="switch"
-                        aria-checked="true"
-                        aria-label="Demand Analyst premium flex"
-                      ></button
-                    ></span>
-                    <span class="srow__mv">
-                      <button class="icb" aria-label="Move Demand Analyst up">▲</button>
-                      <button class="icb" disabled aria-label="Move Demand Analyst down">▼</button>
-                    </span>
-                    <span class="numr">0</span>
-                    <span class="srow__x"
-                      ><button class="icb icb--danger" disabled aria-label="Remove Demand Analyst">
-                        ✕
-                      </button></span
-                    >
-                    <span class="srow__note"
-                      ><span class="statetag">Disabled — in use</span></span
-                    >
+                    <span class="statetag">default</span>
                   </div>
                 </div>
-                <p class="panel__foot">
-                  Demand Analyst cannot be removed: three estimates still ask for it. Clear those
-                  first and the control turns on.
-                </p>
-              </section>
+                <div class="cds--layer-two btnrow btnrow--aligned">
+                  <button class="cds--btn cds--btn--tertiary" type="button">
+                    Add skill
+                    <svg
+                      class="cds--btn__icon"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
 
-              <!-- ══ 2. Rate card ═══════════════════════════════════════ -->
-              <section class="panel" aria-labelledby="p2">
-                <div class="panel__head">
-                  <span class="panel__n">02</span>
-                  <h2 class="panel__t" id="p2">Rate card</h2>
-                  <span class="annot annot--faint">Zone C2</span>
-                  <p class="panel__cap">
+              <p class="panel__foot">
+                Demand Analyst cannot be removed: three estimates still ask for it. Clear those
+                first and both controls turn on.
+              </p>
+            </section>
+
+            <!-- ══════════ 02 · Rate card ══════════ -->
+            <section class="cds--tile panel" id="rates">
+              <div class="panel__head">
+                <span class="panel__n">02</span>
+                <div>
+                  <h2 class="cds--type-heading-03">Rate card</h2>
+                  <p class="panel__lede">
                     A project bills at the baseline rate until it passes the threshold. Every day
                     beyond it bills at a flex rate — premium if the skill is marked premium flex,
                     simple if it is not. Projects signed before the contract switch keep the old
                     flex rates.
                   </p>
                 </div>
-                <div class="panel__body">
-                  <div class="sub">
-                    <div class="frow">
-                      <div>
-                        <div class="frow__h">Currency</div>
-                        <div class="frow__d">
-                          Every euro figure in the cockpit is formatted from this.
-                        </div>
-                      </div>
-                      <div style="display: flex; justify-content: flex-end">
-                        <span class="sel"
-                          ><select aria-label="Currency">
-                            <option>EUR</option>
-                            <option>USD</option>
-                            <option>GBP</option>
-                          </select></span
+              </div>
+
+              <div
+                class="cds--inline-notification cds--inline-notification--error"
+                role="alert"
+                style="max-width: none; margin-block-end: 1.5rem"
+              >
+                <div class="cds--inline-notification__details">
+                  <svg
+                    class="cds--inline-notification__icon"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M10,1c-5,0-9,4-9,9s4,9,9,9s9-4,9-9S15,1,10,1z M13.5,14.5l-8-8l1-1l8,8L13.5,14.5z"
+                    />
+                  </svg>
+                  <div class="cds--inline-notification__text-wrapper">
+                    <p class="cds--inline-notification__title">This rate card will not save</p>
+                    <p class="cds--inline-notification__subtitle">
+                      One rate is below the rate it is meant to sit above. Nothing on this panel is
+                      written until it is fixed.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="cds--layer-two fieldgrid fieldgrid--3">
+                <!-- currency · select, default -->
+                <div class="cds--form-item">
+                  <div class="cds--select">
+                    <label class="cds--label" for="ccy">Currency</label>
+                    <div class="cds--select-input__wrapper">
+                      <select id="ccy" class="cds--select-input" aria-describedby="ccy-h">
+                        <option value="EUR" selected>EUR — euro</option>
+                        <option value="USD">USD — US dollar</option>
+                        <option value="GBP">GBP — pound sterling</option>
+                      </select>
+                      <svg
+                        class="cds--select__arrow"
+                        width="10"
+                        height="6"
+                        viewBox="0 0 10 6"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <path d="M5 6L0 1 0.7 0.3 5 4.6 9.3 0.3 10 1z" />
+                      </svg>
+                    </div>
+                    <div id="ccy-h" class="cds--form__helper-text">
+                      Every money figure in the cockpit is formatted from this.
+                    </div>
+                    <span class="statetag">default</span>
+                  </div>
+                </div>
+
+                <!-- threshold · number, hover forced -->
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md force-hover">
+                    <label class="cds--label" for="thr">Baseline threshold (MD)</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="thr" type="number" value="400" aria-describedby="thr-h" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn down-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Decrease threshold"
                         >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M3 7.5h10v1H3z" />
+                          </svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn up-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Increase threshold"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" />
+                          </svg>
+                        </button>
                       </div>
                     </div>
+                    <div id="thr-h" class="cds--form__helper-text">
+                      Days of one skill on one project before flex.
+                    </div>
+                    <span class="statetag">hover (forced)</span>
                   </div>
+                </div>
 
-                  <div class="sub">
-                    <div class="sub__t">
-                      <span class="annot">Baseline</span>
-                      <span class="frow__d">One rule under the figure.</span>
+                <!-- baseline rate · number, default -->
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="base">Baseline rate (€ / day)</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="base" type="number" value="800" aria-describedby="base-h" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn down-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Decrease baseline rate"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M3 7.5h10v1H3z" />
+                          </svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn up-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Increase baseline rate"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" />
+                          </svg>
+                        </button>
+                      </div>
                     </div>
-                    <div class="frow">
-                      <div>
-                        <div class="frow__h">Threshold</div>
-                        <div class="frow__d">Days of one skill on one project before flex.</div>
-                      </div>
-                      <div class="fld fld--baseline">
-                        <div class="fwrap">
-                          <input class="inp" value="400" aria-label="Baseline threshold" />
-                        </div>
-                        <span class="fld__affix">MD</span>
-                      </div>
+                    <div id="base-h" class="cds--form__helper-text">
+                      Charged for every day up to the threshold.
                     </div>
-                    <div class="frow">
-                      <div>
-                        <div class="frow__h">Baseline rate</div>
-                        <div class="frow__d">Charged for every day up to the threshold.</div>
-                      </div>
-                      <div class="fld fld--baseline">
-                        <span class="fld__affix">€</span>
-                        <div class="fwrap">
-                          <input class="inp" value="800" aria-label="Baseline rate" />
-                        </div>
-                        <span class="fld__affix">/day</span>
-                      </div>
-                    </div>
+                    <span class="statetag">default</span>
                   </div>
+                </div>
+              </div>
 
-                  <div class="sub">
-                    <div class="sub__t">
-                      <span class="annot">Flex — projects signed before the switch</span>
-                      <span class="frow__d">Two rules under the figure.</span>
-                    </div>
-                    <div class="frow">
-                      <div>
-                        <div class="frow__h">Flex simple</div>
-                        <div class="frow__d">Skills not marked premium flex.</div>
-                      </div>
-                      <div class="fld fld--flex">
-                        <span class="fld__affix">€</span>
-                        <div class="fwrap">
-                          <input class="inp" value="500" aria-label="Old flex simple rate" />
-                        </div>
-                        <span class="fld__affix">/day</span>
-                      </div>
-                    </div>
-                    <div class="frow">
-                      <div>
-                        <div class="frow__h">Flex premium</div>
-                        <div class="frow__d">
-                          Engineer, Junior Engineer and Demand Analyst.
-                        </div>
-                      </div>
-                      <div class="fld fld--flex">
-                        <span class="fld__affix">€</span>
-                        <div class="fwrap">
-                          <input class="inp" value="1100" aria-label="Old flex premium rate" />
-                        </div>
-                        <span class="fld__affix">/day</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="sub">
-                    <div class="sub__t">
-                      <span class="annot">Flex — projects signed after the switch</span>
-                      <span class="frow__d">Two rules under the figure.</span>
-                    </div>
-                    <div class="frow">
-                      <div>
-                        <div class="frow__h">Flex simple</div>
-                        <div class="frow__d">Skills not marked premium flex.</div>
-                      </div>
-                      <div class="fld fld--flex">
-                        <span class="fld__affix">€</span>
-                        <div class="fwrap">
-                          <input class="inp" value="380" aria-label="New flex simple rate" />
-                        </div>
-                        <span class="fld__affix">/day</span>
+              <p class="subhead">Flex · projects signed before the switch</p>
+              <div class="cds--layer-two fieldgrid fieldgrid--3">
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="oldsimple">Flex simple (€ / day)</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="oldsimple" type="number" value="500" aria-describedby="os-h" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn down-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Decrease old flex simple"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M3 7.5h10v1H3z" />
+                          </svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn up-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Increase old flex simple"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" />
+                          </svg>
+                        </button>
                       </div>
                     </div>
-                    <div class="frow frow--top">
-                      <div>
-                        <div class="frow__h">Flex premium</div>
-                        <div class="frow__d">
-                          Engineer, Junior Engineer and Demand Analyst.
-                        </div>
-                      </div>
-                      <div>
-                        <div class="fld fld--flex fld--error" aria-describedby="rate-err">
-                          <span class="fld__affix">€</span>
-                          <div class="fwrap">
-                            <input
-                              class="inp"
-                              value="90"
-                              aria-invalid="true"
-                              aria-label="New flex premium rate"
-                            />
-                          </div>
-                          <span class="fld__affix">/day</span>
-                        </div>
-                        <p class="err" id="rate-err">
-                          <span class="statetag statetag--error">Error</span> Premium flex cannot
-                          sit below simple flex, €380.
-                        </p>
-                      </div>
+                    <div id="os-h" class="cds--form__helper-text">
+                      Skills not marked premium flex.
                     </div>
                   </div>
                 </div>
-                <p class="panel__foot">
-                  Rates apply from the next save. Contract figures already exported keep the rate
-                  they were exported with.
-                </p>
-              </section>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="oldprem">Flex premium (€ / day)</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="oldprem" type="number" value="1100" aria-describedby="op-h" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn down-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Decrease old flex premium"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M3 7.5h10v1H3z" />
+                          </svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn up-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Increase old flex premium"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="op-h" class="cds--form__helper-text">
+                      Engineer, Junior Engineer and Demand Analyst.
+                    </div>
+                  </div>
+                </div>
+                <div></div>
+              </div>
 
-              <!-- ══ 3. Business days ═══════════════════════════════════ -->
-              <section class="panel" aria-labelledby="p3">
-                <div class="panel__head">
-                  <span class="panel__n">03</span>
-                  <h2 class="panel__t" id="p3">Business days</h2>
-                  <span class="annot annot--faint">Zone C3</span>
-                  <p class="panel__cap">
+              <p class="subhead">Flex · projects signed after the switch</p>
+              <div class="cds--layer-two fieldgrid fieldgrid--3">
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="newsimple">Flex simple (€ / day)</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="newsimple" type="number" value="380" aria-describedby="ns-h" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn down-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Decrease new flex simple"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M3 7.5h10v1H3z" />
+                          </svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn up-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Increase new flex simple"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="ns-h" class="cds--form__helper-text">
+                      Skills not marked premium flex.
+                    </div>
+                  </div>
+                </div>
+
+                <!-- INVALID · the one that fails -->
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md" data-invalid>
+                    <label class="cds--label" for="newprem">Flex premium (€ / day)</label>
+                    <div class="cds--number__input-wrapper">
+                      <input
+                        id="newprem"
+                        type="number"
+                        value="90"
+                        data-invalid
+                        aria-invalid="true"
+                        aria-describedby="np-err"
+                      />
+                      <svg
+                        class="cds--number__invalid"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 16 16"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M8,1C4.2,1,1,4.2,1,8s3.2,7,7,7s7-3.1,7-7S11.9,1,8,1z M10.7,11.5L4.5,5.3l0.8-0.8l6.2,6.2 L10.7,11.5z"
+                        />
+                      </svg>
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn down-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Decrease new flex premium"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M3 7.5h10v1H3z" />
+                          </svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button
+                          class="cds--number__control-btn up-icon"
+                          type="button"
+                          tabindex="-1"
+                          aria-label="Increase new flex premium"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="np-err" class="cds--form-requirement">
+                      Premium flex cannot sit below simple flex, €380.
+                    </div>
+                    <span class="statetag">invalid</span>
+                  </div>
+                </div>
+                <div></div>
+              </div>
+
+              <p class="panel__foot">
+                Rates apply from the next save. Contract figures already exported keep the rate
+                they were exported with.
+              </p>
+            </section>
+
+            <!-- ══════════ 03 · Business days ══════════ -->
+            <section class="cds--tile panel" id="days">
+              <div class="panel__head">
+                <span class="panel__n">03</span>
+                <div>
+                  <h2 class="cds--type-heading-03">Business days</h2>
+                  <p class="panel__lede">
                     One FTE-month is one person for all the business days in that month. Override a
                     month when a shutdown or a public holiday run means the calendar is wrong.
                   </p>
                 </div>
-                <div class="panel__body panel__body--flush">
-                  <div class="bd">
-                    <div class="bdc bdc--head">
-                      <span class="annot">Month</span><span class="annot head-r">Real</span
-                      ><span class="annot head-r">Override</span>
-                    </div>
-                    <div class="bdc bdc--head">
-                      <span class="annot">Month</span><span class="annot head-r">Real</span
-                      ><span class="annot head-r">Override</span>
-                    </div>
-                    <div class="bdc bdc--head">
-                      <span class="annot">Month</span><span class="annot head-r">Real</span
-                      ><span class="annot head-r">Override</span>
-                    </div>
+              </div>
 
-                    <div class="bdc bdc--closed">
-                      <span class="bdc__m">Apr 26</span><span class="bdc__real">22</span>
-                      <input class="inp" disabled placeholder="Locked" aria-label="Apr 26 override" />
+              <div class="cds--layer-two fieldgrid fieldgrid--3">
+                <!-- Q2.26 · closed, read-only -->
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md cds--number--readonly">
+                    <label class="cds--label" for="m-apr26">Apr 26</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-apr26" type="number" value="22" readonly aria-describedby="h-apr26" />
                     </div>
-                    <div class="bdc bdc--closed">
-                      <span class="bdc__m">May 26</span><span class="bdc__real">21</span>
-                      <input class="inp" disabled placeholder="Locked" aria-label="May 26 override" />
+                    <div id="h-apr26" class="cds--form__helper-text">Calendar 22 · quarter closed</div>
+                    <span class="statetag">read-only</span>
+                  </div>
+                </div>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md cds--number--readonly">
+                    <label class="cds--label" for="m-may26">May 26</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-may26" type="number" value="21" readonly aria-describedby="h-may26" />
                     </div>
-                    <div class="bdc bdc--closed">
-                      <span class="bdc__m">Jun 26</span><span class="bdc__real">22</span>
-                      <input class="inp" disabled placeholder="Locked" aria-label="Jun 26 override" />
+                    <div id="h-may26" class="cds--form__helper-text">Calendar 21 · quarter closed</div>
+                  </div>
+                </div>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md cds--number--readonly">
+                    <label class="cds--label" for="m-jun26">Jun 26</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-jun26" type="number" value="22" readonly aria-describedby="h-jun26" />
                     </div>
+                    <div id="h-jun26" class="cds--form__helper-text">Calendar 22 · quarter closed</div>
+                  </div>
+                </div>
 
-                    <div class="bdc">
-                      <span class="bdc__m">Jul 26</span><span class="bdc__real">23</span>
-                      <input class="inp" placeholder="—" aria-label="Jul 26 override" />
+                <!-- Q3.26 · open -->
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-jul26">Jul 26</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-jul26" type="number" placeholder="—" aria-describedby="h-jul26" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Jul 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Jul 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
                     </div>
-                    <div class="bdc bdc--override">
-                      <span class="bdc__m">Aug 26</span
-                      ><span class="bdc__real bdc__real--replaced">21</span>
-                      <input class="inp" value="15" aria-label="Aug 26 override" />
+                    <div id="h-jul26" class="cds--form__helper-text">Calendar 23</div>
+                  </div>
+                </div>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-aug26">Aug 26</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-aug26" type="number" value="15" aria-describedby="h-aug26" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Aug 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Aug 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
                     </div>
-                    <div class="bdc">
-                      <span class="bdc__m">Sep 26</span><span class="bdc__real">22</span>
-                      <input class="inp" placeholder="—" aria-label="Sep 26 override" />
-                    </div>
-
-                    <div class="bdc">
-                      <span class="bdc__m">Oct 26</span><span class="bdc__real">22</span>
-                      <input class="inp" placeholder="—" aria-label="Oct 26 override" />
-                    </div>
-                    <div class="bdc">
-                      <span class="bdc__m">Nov 26</span><span class="bdc__real">21</span>
-                      <input class="inp" placeholder="—" aria-label="Nov 26 override" />
-                    </div>
-                    <div class="bdc bdc--override">
-                      <span class="bdc__m">Dec 26</span
-                      ><span class="bdc__real bdc__real--replaced">23</span>
-                      <input class="inp" value="17" aria-label="Dec 26 override" />
-                    </div>
-
-                    <div class="bdc">
-                      <span class="bdc__m">Jan 27</span><span class="bdc__real">21</span>
-                      <input class="inp" placeholder="—" aria-label="Jan 27 override" />
-                    </div>
-                    <div class="bdc">
-                      <span class="bdc__m">Feb 27</span><span class="bdc__real">20</span>
-                      <input class="inp" placeholder="—" aria-label="Feb 27 override" />
-                    </div>
-                    <div class="bdc">
-                      <span class="bdc__m">Mar 27</span><span class="bdc__real">23</span>
-                      <input class="inp" placeholder="—" aria-label="Mar 27 override" />
-                    </div>
-
-                    <div class="bdc">
-                      <span class="bdc__m">Apr 27</span><span class="bdc__real">22</span>
-                      <input class="inp" placeholder="—" aria-label="Apr 27 override" />
-                    </div>
-                    <div class="bdc">
-                      <span class="bdc__m">May 27</span><span class="bdc__real">21</span>
-                      <input class="inp" placeholder="—" aria-label="May 27 override" />
-                    </div>
-                    <div class="bdc">
-                      <span class="bdc__m">Jun 27</span><span class="bdc__real">22</span>
-                      <input class="inp" placeholder="—" aria-label="Jun 27 override" />
+                    <div id="h-aug26" class="cds--form__helper-text">
+                      Calendar 21 · overridden
                     </div>
                   </div>
                 </div>
-                <p class="panel__foot">
-                  Q2.26 is closed, so its three months are locked. An overridden month strikes the
-                  calendar figure and rules the one that replaced it.
-                </p>
-              </section>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-sep26">Sep 26</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-sep26" type="number" placeholder="—" aria-describedby="h-sep26" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Sep 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Sep 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="h-sep26" class="cds--form__helper-text">Calendar 22</div>
+                  </div>
+                </div>
 
-              <!-- ══ 4. SOW registry ════════════════════════════════════ -->
-              <section class="panel" aria-labelledby="p4">
-                <div class="panel__head">
-                  <span class="panel__n">04</span>
-                  <h2 class="panel__t" id="p4">Work Order registry</h2>
-                  <span class="annot annot--faint">Zone E4</span>
-                  <p class="panel__cap">
+                <!-- Q4.26 -->
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-oct26">Oct 26</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-oct26" type="number" placeholder="—" aria-describedby="h-oct26" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Oct 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Oct 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="h-oct26" class="cds--form__helper-text">Calendar 22</div>
+                  </div>
+                </div>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-nov26">Nov 26</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-nov26" type="number" placeholder="—" aria-describedby="h-nov26" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Nov 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Nov 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="h-nov26" class="cds--form__helper-text">Calendar 21</div>
+                  </div>
+                </div>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-dec26">Dec 26</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-dec26" type="number" value="17" aria-describedby="h-dec26" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Dec 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Dec 26 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="h-dec26" class="cds--form__helper-text">
+                      Calendar 23 · overridden
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Q1.27 -->
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-jan27">Jan 27</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-jan27" type="number" placeholder="—" aria-describedby="h-jan27" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Jan 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Jan 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="h-jan27" class="cds--form__helper-text">Calendar 21</div>
+                  </div>
+                </div>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-feb27">Feb 27</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-feb27" type="number" placeholder="—" aria-describedby="h-feb27" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Feb 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Feb 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="h-feb27" class="cds--form__helper-text">Calendar 20</div>
+                  </div>
+                </div>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-mar27">Mar 27</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-mar27" type="number" placeholder="—" aria-describedby="h-mar27" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Mar 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Mar 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="h-mar27" class="cds--form__helper-text">Calendar 23</div>
+                  </div>
+                </div>
+
+                <!-- Q2.27 -->
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-apr27">Apr 27</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-apr27" type="number" placeholder="—" aria-describedby="h-apr27" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Apr 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Apr 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="h-apr27" class="cds--form__helper-text">Calendar 22</div>
+                  </div>
+                </div>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-may27">May 27</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-may27" type="number" placeholder="—" aria-describedby="h-may27" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease May 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase May 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="h-may27" class="cds--form__helper-text">Calendar 21</div>
+                  </div>
+                </div>
+                <div class="cds--form-item">
+                  <div class="cds--number cds--number--md">
+                    <label class="cds--label" for="m-jun27">Jun 27</label>
+                    <div class="cds--number__input-wrapper">
+                      <input id="m-jun27" type="number" placeholder="—" aria-describedby="h-jun27" />
+                      <div class="cds--number__controls">
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn down-icon" type="button" tabindex="-1" aria-label="Decrease Jun 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7.5h10v1H3z" /></svg>
+                        </button>
+                        <div class="cds--number__rule-divider"></div>
+                        <button class="cds--number__control-btn up-icon" type="button" tabindex="-1" aria-label="Increase Jun 27 override">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.5 7.5V3h-1v4.5H3v1h4.5V13h1V8.5H13v-1z" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="h-jun27" class="cds--form__helper-text">Calendar 22</div>
+                  </div>
+                </div>
+              </div>
+
+              <p class="panel__foot">
+                Q2.26 is closed, so its three months are read-only. Aug 26 and Dec 26 carry an
+                override: the calendar figure stays in the helper text, so you can always see what
+                you replaced.
+              </p>
+            </section>
+
+            <!-- ══════════ 04 · Work Order registry ══════════ -->
+            <section class="cds--tile panel" id="sow">
+              <div class="panel__head">
+                <span class="panel__n">04</span>
+                <div>
+                  <h2 class="cds--type-heading-03">Work Order registry</h2>
+                  <p class="panel__lede">
                     The code is fixed: estimates, contracts and every export point at it. The label
                     is yours, and it is what the cockpit shows on screen.
                   </p>
                 </div>
-                <div class="panel__body panel__body--flush">
-                  <div class="sowrow sowrow--head">
-                    <span class="annot">Code</span><span class="annot">Label</span
-                    ><span class="annot head-r">Projects</span>
-                  </div>
-                  <div class="sowrow">
-                    <span class="code code--contracted">SOW-A1</span>
-                    <div class="fwrap">
+              </div>
+
+              <div class="cds--data-table-container cds--layer-two">
+                <div class="cds--data-table-content">
+                  <table class="cds--data-table cds--data-table--xs">
+                    <thead>
+                      <tr>
+                        <th scope="col"><span class="cds--table-header-label">Code</span></th>
+                        <th scope="col"><span class="cds--table-header-label">Label</span></th>
+                        <th scope="col" class="n">
+                          <span class="cds--table-header-label">Projects</span>
+                        </th>
+                        <th scope="col"><span class="cds--table-header-label">Edit</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="n">SOW-A1</td>
+                        <td>Platform consolidation</td>
+                        <td class="n">4</td>
+                        <td class="n">€1,214,400</td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--ghost cds--btn--sm"
+                            type="button"
+                            aria-label="Edit SOW-A1 label"
+                          >
+                            Edit label
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="n">SOW-B2</td>
+                        <td>Reporting and analytics</td>
+                        <td class="n">4</td>
+                        <td class="n">€968,000</td>
+                        <td>
+                          <button
+                            class="cds--btn cds--btn--ghost cds--btn--sm"
+                            type="button"
+                            aria-label="Edit SOW-B2 label"
+                          >
+                            Edit label
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <p class="subhead">Editing SOW-A1</p>
+              <div class="cds--layer-two fieldgrid fieldgrid--2">
+                <div class="cds--form-item cds--text-input-wrapper cds--text-input-wrapper--readonly">
+                  <label class="cds--label" for="sowcode">Work Order code</label>
+                  <div class="cds--text-input__field-outer-wrapper">
+                    <div class="cds--text-input__field-wrapper">
                       <input
-                        class="inp"
-                        value="Platform consolidation"
-                        aria-label="SOW-A1 label"
+                        id="sowcode"
+                        class="cds--text-input mono"
+                        type="text"
+                        value="SOW-A1"
+                        readonly
+                        aria-describedby="sowcode-h"
                       />
                     </div>
-                    <span class="sowrow__u">4</span>
-                  </div>
-                  <div class="sowrow">
-                    <span class="code code--contracted">SOW-B2</span>
-                    <div class="fwrap">
-                      <input
-                        class="inp"
-                        value="Reporting and analytics"
-                        aria-label="SOW-B2 label"
-                      />
+                    <div id="sowcode-h" class="cds--form__helper-text">
+                      Comes from the signed paperwork. To retire it, move its four projects first.
                     </div>
-                    <span class="sowrow__u">4</span>
+                    <span class="statetag">read-only</span>
                   </div>
                 </div>
-                <p class="panel__foot">
-                  Codes come from the signed paperwork and cannot be edited here. To retire one,
-                  move its projects first.
-                </p>
-              </section>
+                <div class="cds--form-item cds--text-input-wrapper">
+                  <label class="cds--label" for="sowlabel">Label shown in the cockpit</label>
+                  <div class="cds--text-input__field-outer-wrapper">
+                    <div class="cds--text-input__field-wrapper">
+                      <input
+                        id="sowlabel"
+                        class="cds--text-input force-focus"
+                        type="text"
+                        value="Platform consolidation"
+                        aria-describedby="sowlabel-h"
+                      />
+                    </div>
+                    <div id="sowlabel-h" class="cds--form__helper-text">
+                      Appears on Contract, Roadmap and every export.
+                    </div>
+                    <span class="statetag">focus (forced)</span>
+                  </div>
+                </div>
+              </div>
 
-              <!-- ══ 5. Dataset ═════════════════════════════════════════ -->
-              <section class="panel" aria-labelledby="p5">
-                <div class="panel__head">
-                  <span class="panel__n">05</span>
-                  <h2 class="panel__t" id="p5">Dataset</h2>
-                  <span class="annot annot--faint">Zone G5</span>
-                  <p class="panel__cap">
-                    Everything on every sheet — roster, allocations, estimates, contracts,
+              <p class="panel__foot">
+                Renaming a Work Order changes what people read, never what the exports point at.
+              </p>
+            </section>
+
+            <!-- ══════════ 05 · Dataset ══════════ -->
+            <section class="cds--tile panel" id="dataset">
+              <div class="panel__head">
+                <span class="panel__n">05</span>
+                <div>
+                  <h2 class="cds--type-heading-03">Dataset</h2>
+                  <p class="panel__lede">
+                    Everything on every screen — roster, allocations, estimates, contracts,
                     settings — is one file.
                   </p>
                 </div>
-                <div class="panel__body">
-                  <div class="act">
-                    <div>
-                      <div class="act__h">Export</div>
-                      <p class="act__d" style="margin: 2px 0 0">
-                        Downloads the whole dataset as one JSON file, stamped with today's date.
-                      </p>
-                    </div>
-                    <div class="act__b">
-                      <span class="statetag">Active</span>
-                      <button class="btn is-active">Export</button>
-                    </div>
-                  </div>
+              </div>
 
-                  <div class="act">
-                    <div>
-                      <div class="act__h">Import</div>
-                      <p class="act__d" style="margin: 2px 0 0">
-                        Replaces everything with the contents of a file you choose. The cockpit
-                        shows you what will change before it writes.
-                      </p>
-                    </div>
-                    <div class="act__b">
-                      <span class="statetag">Hover</span>
-                      <button class="btn is-hover">Choose a file</button>
-                    </div>
+              <div class="cds--layer-two fieldgrid fieldgrid--2">
+                <!-- toggle, default on -->
+                <div class="cds--form-item">
+                  <div class="cds--toggle">
+                    <button
+                      id="tg-local"
+                      class="cds--toggle__button"
+                      type="button"
+                      role="switch"
+                      aria-checked="true"
+                      aria-labelledby="tg-local-l"
+                    ></button>
+                    <label class="cds--toggle__label" for="tg-local">
+                      <span class="cds--toggle__label-text" id="tg-local-l"
+                        >Keep a local copy in this browser</span
+                      >
+                      <span class="cds--toggle__appearance">
+                        <span class="cds--toggle__switch cds--toggle__switch--checked">
+                          <svg class="cds--toggle__check" viewBox="0 0 6 5" aria-hidden="true">
+                            <path d="M2.2 2.7L5 0 6 1 2.2 5 0 2.7 1 1.7z" />
+                          </svg>
+                        </span>
+                        <span class="cds--toggle__text">On</span>
+                      </span>
+                    </label>
                   </div>
-
-                  <div class="act">
-                    <div>
-                      <div class="act__h">Reset to the demo dataset</div>
-                      <p class="act__d" style="margin: 2px 0 0">
-                        Throws away every change and loads the twelve demo people, eight demo
-                        projects and the rate card above. Export first if you want any of it back.
-                      </p>
-                    </div>
-                    <div class="act__b">
-                      <button class="btn btn--danger">Reset to seed</button>
-                    </div>
+                  <div class="cds--form__helper-text">
+                    A dropped connection then costs you nothing.
                   </div>
-
-                  <div class="act">
-                    <div>
-                      <div class="act__h">Undo the last import</div>
-                      <p class="act__d" style="margin: 2px 0 0">
-                        Nothing has been imported in this session, so there is nothing to undo.
-                      </p>
-                    </div>
-                    <div class="act__b">
-                      <span class="statetag">Disabled</span>
-                      <button class="btn" disabled>Undo import</button>
-                    </div>
-                  </div>
-
-                  <p class="note">
-                    Your data lives in the cockpit's database, and this browser keeps the last
-                    saved copy so a dropped connection does not cost you an edit. Two tabs on the
-                    same quarter both write; the second save wins and the first is recorded as
-                    lost in the revision table. An export is the only copy you control.
-                  </p>
+                  <span class="statetag">default · on</span>
                 </div>
-              </section>
-            </div>
-          </div>
-        </main>
 
-        <div class="titleblock">
-          <div class="tb__cell">
-            <span class="tb__k">Drawing</span><span class="tb__v">DATA &amp; SETTINGS</span>
+                <!-- toggle, read-only -->
+                <div class="cds--form-item">
+                  <div class="cds--toggle cds--toggle--readonly">
+                    <button
+                      id="tg-auto"
+                      class="cds--toggle__button"
+                      type="button"
+                      role="switch"
+                      aria-checked="true"
+                      aria-readonly="true"
+                      aria-labelledby="tg-auto-l"
+                    ></button>
+                    <label class="cds--toggle__label" for="tg-auto">
+                      <span class="cds--toggle__label-text" id="tg-auto-l"
+                        >Autosave every edit</span
+                      >
+                      <span class="cds--toggle__appearance">
+                        <span class="cds--toggle__switch cds--toggle__switch--checked">
+                          <svg class="cds--toggle__check" viewBox="0 0 6 5" aria-hidden="true">
+                            <path d="M2.2 2.7L5 0 6 1 2.2 5 0 2.7 1 1.7z" />
+                          </svg>
+                        </span>
+                        <span class="cds--toggle__text">On</span>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="cds--form__helper-text">
+                    On for everyone. There is no Save button anywhere in the cockpit.
+                  </div>
+                  <span class="statetag">read-only</span>
+                </div>
+              </div>
+
+              <p class="subhead">Export</p>
+              <div class="cds--layer-two btnrow">
+                <button class="cds--btn cds--btn--tertiary" type="button">
+                  Export the dataset
+                  <svg
+                    class="cds--btn__icon"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M13 7l-.9-.9-3.4 3.4V1H7.3v8.5L3.9 6.1 3 7l5 5 5-5z" />
+                    <path d="M13 14v1H3v-1z" />
+                  </svg>
+                </button>
+              </div>
+              <p class="panel__foot" style="margin-top: 0.75rem">
+                One JSON file, stamped with today's date. It is the only copy you control.
+              </p>
+
+              <p class="subhead">Import</p>
+              <div class="cds--layer-two fieldgrid fieldgrid--2" style="align-items: start">
+                <div class="cds--form-item cds--text-input-wrapper">
+                  <label class="cds--label" for="importfile">File</label>
+                  <div class="cds--text-input__field-outer-wrapper">
+                    <div class="cds--text-input__field-wrapper">
+                      <input
+                        id="importfile"
+                        class="cds--text-input"
+                        type="text"
+                        disabled
+                        placeholder="No file chosen"
+                        aria-describedby="importfile-h"
+                      />
+                    </div>
+                    <div id="importfile-h" class="cds--form__helper-text">
+                      The cockpit shows you what will change before it writes anything.
+                    </div>
+                    <span class="statetag">disabled</span>
+                  </div>
+                </div>
+                <div class="cds--layer-two btnrow btnrow--aligned">
+                  <button class="cds--btn cds--btn--tertiary" type="button">
+                    Choose a file
+                    <svg
+                      class="cds--btn__icon"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 9l.9.9 3.4-3.4V15h1.4V6.5l3.4 3.4.9-.9-5-5-5 5z" />
+                      <path d="M3 2h10v1H3z" />
+                    </svg>
+                  </button>
+                  <button class="cds--btn cds--btn--secondary" type="button" disabled>
+                    Undo the last import
+                  </button>
+                </div>
+              </div>
+              <p class="panel__foot" style="margin-top: 0.75rem">
+                Nothing has been imported in this session, so there is nothing to undo.
+              </p>
+
+              <p class="subhead">Start again</p>
+              <div class="cds--layer-two btnrow">
+                <button class="cds--btn cds--btn--danger" type="button">
+                  Reset to the demo dataset
+                  <svg
+                    class="cds--btn__icon"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M12 5v9H4V5h8m0-1H4a1 1 0 00-1 1v9a1 1 0 001 1h8a1 1 0 001-1V5a1 1 0 00-1-1z"
+                    />
+                    <path d="M6 7h1v6H6zm3 0h1v6H9zM2 2h12v1H2zM6 0h4v1H6z" />
+                  </svg>
+                </button>
+              </div>
+              <p class="panel__foot" style="margin-top: 0.75rem">
+                Throws away every change and loads the twelve demo people, eight demo projects and
+                the rate card above. Export first if you want any of it back.
+              </p>
+            </section>
           </div>
-          <div class="tb__cell"><span class="tb__k">Scale</span><span class="tb__v">1 : 1</span></div>
-          <div class="tb__cell">
-            <span class="tb__k">Rev</span><span class="tb__v tb__v--rev">D</span>
-          </div>
-          <div class="tb__cell"><span class="tb__k">Sheet</span><span class="tb__v">6 OF 6</span></div>
+
+          <!-- ══════════ right rail ══════════ -->
+          <aside class="data-rail">
+            <p class="rail__t">On this page</p>
+            <div class="cds--tile app-tile--flush" style="padding: 0.5rem 0">
+              <ul class="cds--list--unordered" style="list-style: none; padding: 0; margin: 0">
+                <li style="padding: 0.375rem 1rem">
+                  <a class="cds--link" href="#skills">01 &nbsp;Skill profiles</a>
+                </li>
+                <li style="padding: 0.375rem 1rem">
+                  <a class="cds--link" href="#rates">02 &nbsp;Rate card</a>
+                </li>
+                <li style="padding: 0.375rem 1rem">
+                  <a class="cds--link" href="#days">03 &nbsp;Business days</a>
+                </li>
+                <li style="padding: 0.375rem 1rem">
+                  <a class="cds--link" href="#sow">04 &nbsp;Work Order registry</a>
+                </li>
+                <li style="padding: 0.375rem 1rem">
+                  <a class="cds--link" href="#dataset">05 &nbsp;Dataset</a>
+                </li>
+              </ul>
+            </div>
+
+            <div class="cds--tile" style="margin-top: 1.5rem">
+              <p class="rail__t">What a save costs</p>
+              <p class="rail__note">
+                Two tabs on the same quarter both write. The second save wins, and the first is
+                recorded as lost. An export is the only copy you control.
+              </p>
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem">
+                <span class="cds--tag cds--tag--outline">8 projects</span>
+                <span class="cds--tag cds--tag--outline">12 people</span>
+                <span class="cds--tag cds--tag--red">1 rate invalid</span>
+              </div>
+            </div>
+
+            <div class="cds--tile" style="margin-top: 1.5rem">
+              <p class="rail__t">Why one column</p>
+              <p class="rail__note">
+                This page holds one 1000&nbsp;px measure at every width. It is prose and forms, not
+                data, and a label with a field stretched across 3440&nbsp;px is harder to read, not
+                easier.
+              </p>
+              <p class="rail__note" style="margin-bottom: 0">
+                Control states are forced so that default, hover, focus, disabled, read-only and
+                invalid all appear at once. Each forced one is tagged under the control.
+              </p>
+            </div>
+          </aside>
         </div>
       </div>
-    </div>
+    </main>
 
     <div class="mockbar">
-      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
-      <button onclick="document.documentElement.dataset.theme='dark'">Cyanotype</button>
+      <button onclick="document.documentElement.dataset.theme='light'">White</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Gray 100</button>
     </div>
   </body>
 </html>
