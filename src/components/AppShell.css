@@ -30,9 +30,14 @@
   }
 }
 
-/* Read, never seen. Two consumers, one rule:
+/* Read, never seen. Three consumers, one rule:
      .sr-live           the app's polite live region (components/Announcer.tsx)
      .savestate__detail the save indicator's explanation (SaveStatus.tsx)
+     .hm__sr            the per-cell supply/demand and the Trend column's shape
+                        in words, in the Cockpit heatmap (GapHeatmap.tsx). The
+                        third consumer joined the list rather than copying the
+                        eight declarations into a view sheet, which is what the
+                        paragraph at the bottom of this comment asks for.
 
    `clip-path` and a 1px box rather than `display:none`, `visibility:hidden` or
    a zero size — each of those removes the node from the accessibility tree, so
@@ -47,7 +52,8 @@
    simply wrong: a class carries no `role` and no `aria-live`, and region-ness
    comes from the attributes in Announcer.tsx. */
 .sr-live,
-.savestate__detail {
+.savestate__detail,
+.hm__sr {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -454,7 +460,19 @@
      the question already. */
   .shell:has(.layout) .shell__content > :not(.layout):not(.meas) {
     max-width: var(--page-col);
-    margin-inline: auto;
+    /* `0 auto`, NOT `auto`. Centring was wrong and this branch was unexercised
+       when it was written — the comment above literally predicted it would be
+       broken when first needed, and the Cockpit was the first view to declare
+       `.layout`. At 3440 the nav grows to --page-wide and the region grid
+       starts at the gutter, so centring a non-grid child put the hero's
+       headline 400px right of the grid beneath it and of the wordmark above
+       it. Everything in a two-region page shares the left edge; only the
+       right edge differs, because only the grid has a rail.
+
+       Note the specificity if you ever override this: `:not(a):not(b)` SUMS,
+       so this selector is (0,5,0), not (0,3,0). A (0,4,0) override loses
+       silently and renders identically to no override at all. */
+    margin-inline: 0 auto;
   }
 }
 

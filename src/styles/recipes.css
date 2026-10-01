@@ -307,11 +307,13 @@ tfoot .dg__foot.dg__cell--sticky,
 .summary-drawer__teaser-label,
 .combined-team__avg-label,
 .fund-split__title,
-.kpi-tile__label,
-.heatmap__corner,
-.heatmap__col-head,
-.heatmap__foot-label,
-.heat-cell__unit,
+/* THE FIVE COCKPIT SELECTORS ARE GONE, and that is the list shrinking for the
+   right reason. `.kpi-tile__label` went with the KPI strip; the heatmap's
+   corner, column head and footer label went with the div grid, and the table
+   that replaced it sets its headers at 12px with NO letter-spacing and no
+   uppercase, because a column of month names is a table header and not an
+   eyebrow — the eyebrow recipe was making "JUL 26" out of "Jul 26".
+   `.heat-cell__unit` went with the tile. */
 .attr-credit__label,
 .horizon__label,
 .proj-summary__lens-label,

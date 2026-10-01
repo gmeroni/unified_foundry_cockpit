@@ -52,9 +52,13 @@
 @import '../src/components/QuarterPicker.css';
 @import '../src/components/AppShell.css';
 
-/* ---- Cockpit ---- */
-@import '../src/views/Cockpit/KpiStrip.css';
-@import '../src/views/Cockpit/HeatCell.css';
+/* ---- Cockpit ----
+   TWO SHEETS, NOT FOUR. KpiStrip.css went with the strip it styled — the hero
+   figure card says everything it said — and HeatCell.css was absorbed into
+   GapHeatmap.css when the heat tile stopped being a <div> inside a cell and
+   became the cell. The ramp's argument moved with it rather than being
+   summarised. cockpit.css stays last of the two, so the page structure can
+   override the instrument and not the other way round. */
 @import '../src/views/Cockpit/GapHeatmap.css';
 @import '../src/views/Cockpit/cockpit.css';
 

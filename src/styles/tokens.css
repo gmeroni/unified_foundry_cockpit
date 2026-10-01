@@ -179,6 +179,62 @@
   /* Pinned by roadmapImage.ts, so a literal: 12% of --c-neutral over #ffffff. */
   --c-neutral-weak: #eaebee;
 
+  /* ---- The divergent ramp, as FIVE TOKENS AND NOT AS AN EXPRESSION ----
+   *
+   * The heat cells used to carry the ramp as `color-mix(--c-deficit,
+   * var(--tint) * 36%, --c-deficit-weak)` in one stylesheet and the legend
+   * carried a hand-written gradient in another. DESIGN.md records what that
+   * costs: "one agent's legend swatch was still mixing at 40% after the cells
+   * moved to 46%, because there were two hand-written copies of one intent."
+   * A swatch that disagrees with the cell it explains is worse than no legend.
+   *
+   * 15/30/46 AND 12/24/38, the measured steps, with the ramp capped exactly
+   * where the body ink still clears AA on top of it — 6.34:1 in light and 5.34
+   * in dark at the deepest deficit step, with --c-text as the figure at EVERY
+   * step. That cap is what lets the figure be one ink; see HeatCell.css.
+   *
+   * STEP 1 IS THE `-weak` COMPANION BY REFERENCE, NOT BY COINCIDENCE. Both are
+   * 15% / 12% of the same solid over the same surface, so pointing at the token
+   * is the only spelling that cannot drift. The higher steps mix over the
+   * surface for the same reason the companions do: both ends flip with the
+   * theme, so the asymmetry survives by construction.
+   *
+   * THREE SHORTFALL STEPS AND TWO SURPLUS STEPS. 38% exists in stripi.css and
+   * is deliberately not ported: the Cockpit's bands stop at "spare by more than
+   * 1 FTE", because nobody triages slack by severity. A third surplus token
+   * nothing renders would be a dead token. */
+  --c-tint-deficit-1: var(--c-deficit-weak);
+  --c-tint-deficit-2: color-mix(in srgb, var(--c-deficit) 30%, var(--c-surface));
+  --c-tint-deficit-3: color-mix(in srgb, var(--c-deficit) 46%, var(--c-surface));
+  --c-tint-surplus-1: var(--c-surplus-weak);
+  --c-tint-surplus-2: color-mix(in srgb, var(--c-surplus) 24%, var(--c-surface));
+
+  /* ---- The inverse surface: the rail and the lead figure ----
+   *
+   * AN INVERSE SURFACE IS NOT THE BODY INK — DESIGN.md rule 8, and this is the
+   * token that keeps it from becoming one. `background: var(--c-text)` is the
+   * quietest mark on a white page and forty shouting near-white pills on navy,
+   * with every contrast pair passing, so no gate can see the bug.
+   *
+   * IT GOES UP IN DARK, NOT DOWN. On a light page the rail is the darkest thing
+   * on screen; make the page navy and a darker rail disappears into it. The
+   * rail is the one element the eye is meant to land on, and on a dark ground
+   * the raised surface is the lighter one — so the token keeps its name and its
+   * job and reverses its direction of travel. Measured on the page it sits on:
+   * the rail is 14.58:1 against the light page and 1.71:1 against the dark one,
+   * which is a visible step rather than a boundary owing 3:1 (nothing is
+   * identified by it; the rail carries its own content).
+   *
+   * --c-on-brand 15.41 / 11.27 on it, --c-on-brand-quiet 9.35 / 6.85, and
+   * --c-deficit-on-brand — a FILL, owing 3 — 6.25 / 4.57. The last of those is
+   * the one token here that could not simply be --c-deficit: the light deficit
+   * ink measures 1.96:1 on this ground, because an ink tuned to read on white
+   * is necessarily dark. */
+  --c-brand-dark: #1c1e54;
+  --c-on-brand: #ffffff;
+  --c-on-brand-quiet: #c3c9e0;
+  --c-deficit-on-brand: #ff7a9c;
+
   /* ---- Pipeline: prospective/uncontracted, and it takes NO HUE ----
      This was a cyan. Under this direction the contracted/pipeline distinction
      is a fill PATTERN, so indigo keeps meaning "interactive" and nothing else
@@ -405,6 +461,14 @@
   --c-neutral: #99a0c4;
   --c-neutral-weak: #282b4d;
 
+  /* UP THE LADDER, not down. See the :root declaration for the argument and
+     the measurements. --c-on-brand, --c-on-brand-quiet and
+     --c-deficit-on-brand are NOT redeclared: all three were chosen against a
+     navy ground in the first place and clear their thresholds on this one too
+     (11.27 / 6.85 / 4.57), so a second set of values would be two numbers to
+     keep in step for no gain. */
+  --c-brand-dark: #2d3180;
+
   --c-pipeline: #c3c9e0;
 
   /* All four light values fail or scrape on navy — --c-fund-core measures 2.69
@@ -455,6 +519,8 @@
     --c-warn: #e8a93c;
     --c-neutral: #99a0c4;
     --c-neutral-weak: #282b4d;
+
+    --c-brand-dark: #2d3180;
 
     --c-pipeline: #c3c9e0;
 
