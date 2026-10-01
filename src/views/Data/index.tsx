@@ -13,7 +13,10 @@ import { DataToolbar } from './DataToolbar';
 
 export function Data() {
   return (
-    <div className="data-view">
+    // `.meas` is the shared 1240 measure for a page of reference tables and
+    // forms (styles/app.css). It replaces the 880 this view used to cap itself
+    // at, which was a number only this sheet knew about.
+    <div className="data-view meas">
       <header className="data-view__header">
         <h1>Data &amp; Settings</h1>
         <p className="data-view__hint">

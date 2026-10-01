@@ -1,8 +1,50 @@
-/* Generic UI primitives — Button, Modal, ConfirmDialog, Select, Toggle,
-   EmptyState, Toast. Styled only via the shared design-token custom
-   properties; color/spacing/radius values are never hardcoded here. */
+/* Generic UI primitives — Button, Field, Banner, Meter, Modal, ConfirmDialog,
+   Select, Toggle, EmptyState, Toast. Styled only via the shared design-token
+   custom properties; color/spacing/radius values are never hardcoded here. */
 
-/* -- Button --------------------------------------------------------------- */
+/* ===========================================================================
+   BUTTON — four registers, seven states each
+   ===========================================================================
+ *
+ * REGISTERS. Stripe Apps publishes `primary | secondary | destructive`; the
+ * third tier in that system is a Link, not a button. This app has a real need
+ * for a fourth — a button inside a dense row that must not draw a keyline
+ * around itself forty times — so `ghost` stays and is marked as the extension
+ * it is. `icon` and `destructive-ghost` are size/intensity variations of those
+ * four, not registers of their own.
+ *
+ * THE OLD NAMES STILL WORK AND THE CSS DOES NOT KNOW ABOUT THEM. `subtle`,
+ * `danger` and `danger-ghost` are mapped to `secondary`, `destructive` and
+ * `destructive-ghost` in Button.tsx, in one object, because twenty of the
+ * twenty-six call sites live under src/views/Demand/, which another unmerged
+ * branch owns. Renaming them here would be a merge conflict in a file this
+ * task was told not to touch. One alias table beats twenty edits and a
+ * conflict; it is a staged rename with the reason written down, not a
+ * synonym nobody will ever remove.
+ *
+ * THE DESTRUCTIVE REGISTER IS OUTLINED AND IT USED TO BE FILLED. DESIGN.md
+ * records that the marketing palette has no destructive colour and that
+ * overloading the shortfall red is a decision to take on purpose. Taken: it
+ * borrows --c-deficit, which already means "a loss", and it STAYS OUTLINED, so
+ * it can never be read as the one filled pill this system allows per band. A
+ * solid red button and a solid indigo button are the same object at a glance —
+ * a saturated rectangle with light text — and the one thing a descope button
+ * must never be is the thing your eye lands on and your hand follows. Measured
+ * on the card: label 7.45 light / 9.18 dark; the keyline is the same ink, which
+ * owes 3:1 and clears it by a factor of two.
+ *
+ * SEVEN STATES, and which channel carries each:
+ *   default    the register's own skin
+ *   hover      the ground moves one rung AWAY from the label (see below)
+ *   focus      a 2px --c-accent ring, from styles/recipes.css, shared with
+ *              every other focusable control in the app
+ *   active     a rung further, plus a 1px depression — and the DEPRESSION is
+ *              the channel that works, because in dark the ladder has no press
+ *              rung at all (tokens.css has the arithmetic)
+ *   disabled   real tokens, not opacity — see below
+ *   loading    the register's own skin plus a spinner; NOT a fifth colour
+ *   error      an invention, marked as one below
+ */
 
 .ui-btn {
   display: inline-flex;
@@ -22,16 +64,51 @@
     transform 100ms ease,
     box-shadow 140ms ease,
     background-color 140ms ease,
-    border-color 140ms ease;
+    border-color 140ms ease,
+    color 140ms ease;
 }
 
 .ui-btn:active {
   transform: translateY(1px);
 }
 
-.ui-btn:disabled {
-  opacity: 0.5;
+/* DISABLED IS DRAWN, NOT FADED. It was `opacity: 0.5`, which is the state
+   nothing ever checks — a disabled control is WCAG-exempt, so no contrast gate
+   will ever look at one, and half-opacity over six different grounds produces
+   six different results nobody has seen. These are tokens, so both themes are
+   a reading rather than a side effect: the label measures 4.80 light / 5.62
+   dark, which is AA even though AA does not ask. The board's own disabled
+   button, on --hairline, measures 4.12 / 3.33; the softer ground is the same
+   amount of "inert" and twice the amount of legible, so it departs from the
+   board on purpose.
+
+   THE KEYLINE IS --c-border-strong, WHICH LOOKS WRONG UNTIL YOU DRAW IT. The
+   first version used --c-border, the row rule, and the gate in
+   primitiveContrast.test.ts measured the boundary at 1.17:1 against the
+   button's own ground — and because --c-surface-2 and --c-bg are the same
+   value in this palette, a disabled button sitting on the page had NO VISIBLE
+   SHAPE AT ALL. Not a contrast failure: WCAG 1.4.11 exempts an inactive
+   control outright, so nothing was ever going to ask. But a control with no
+   boundary is not a quiet control, it is a sentence in grey text, and the
+   reader cannot tell a button they may not press from a label. The ground and
+   the ink are what make it recede; the keyline is what keeps it a button.
+   3.19 light / 3.42 dark. The board's own disabled button has the same hole
+   (its --hairline ground is 1.19 against the card it sits on) and gets away
+   with it because a board has no pages.
+
+   A LOADING BUTTON IS DISABLED AND MUST NOT WEAR THIS. `:not(.is-loading)` is
+   here rather than fighting it back with a later rule: pending really is
+   non-interactive, so it really is `disabled`, but it is not INERT — it is
+   the same button, mid-action. Greying it would say the action had stopped. */
+.ui-btn:disabled:not(.is-loading),
+.ui-btn[aria-disabled='true']:not(.is-loading) {
+  background: var(--c-surface-2);
+  border-color: var(--c-border-strong);
+  color: var(--c-text-faint);
+  box-shadow: none;
   cursor: not-allowed;
+}
+.ui-btn:disabled {
   pointer-events: none;
 }
 
@@ -40,6 +117,7 @@
   font-size: var(--fs-xs);
 }
 
+/* ---- primary ---- */
 .ui-btn--primary {
   background: var(--c-accent);
   border-color: var(--c-accent);
@@ -51,53 +129,84 @@
    the foreground, so the CTA keeps full contrast and the direction of travel
    is a decision rather than an arithmetic side effect. It deepens in light and
    lightens in dark, because the label (--c-accent-text) inverts and the ground
-   has to move AWAY from it. */
-.ui-btn--primary:hover {
+   has to move AWAY from it. 7.81 / 9.90. */
+.ui-btn--primary:hover:not(:disabled) {
   background: var(--c-accent-hover);
   border-color: var(--c-accent-hover);
   box-shadow: var(--sh-2);
 }
 
-.ui-btn--primary:active {
+/* Active continues past hover IN LIGHT and settles back to the resting rung IN
+   DARK, which is not an inconsistency — it is what the ladder has. tokens.css
+   carries the measurement: the one rung past dark's hover fails the navy label
+   at 3.99, and everything that clears the label sits within 1.3 of hover.
+   --c-accent-press encodes the choice; the 1px depression above is the channel
+   that is identical in both themes, which is why it is the one doing the work. */
+.ui-btn--primary:active:not(:disabled) {
+  background: var(--c-accent-press);
+  border-color: var(--c-accent-press);
   box-shadow: var(--sh-1);
 }
 
+/* ---- secondary (was `subtle`) ---- */
+.ui-btn--secondary {
+  background: var(--c-surface);
+  border-color: var(--c-border-strong);
+  color: var(--c-text);
+}
+
+.ui-btn--secondary:hover:not(:disabled) {
+  background: var(--c-surface-2);
+}
+
+.ui-btn--secondary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--c-surface-2) 70%, var(--c-border));
+}
+
+/* ---- ghost: this app's extension, for a control inside a dense row ---- */
 .ui-btn--ghost {
   background: transparent;
   border-color: transparent;
   color: var(--c-text);
 }
 
-.ui-btn--ghost:hover {
+.ui-btn--ghost:hover:not(:disabled) {
   background: var(--c-surface-2);
 }
 
-.ui-btn--subtle {
-  background: var(--c-surface-2);
-  border-color: var(--c-border);
-  color: var(--c-text);
+.ui-btn--ghost:active:not(:disabled) {
+  background: color-mix(in srgb, var(--c-surface-2) 70%, var(--c-border));
 }
 
-.ui-btn--subtle:hover {
-  background: color-mix(in srgb, var(--c-surface-2) 60%, var(--c-border));
-  border-color: var(--c-border-strong);
+/* A ghost that is disabled has no ground of its own, so the drawn disabled skin
+   would give it one and make the inert control the loudest thing in the row.
+   It keeps its transparency and loses only its ink. */
+.ui-btn--ghost:disabled:not(.is-loading),
+.ui-btn--ghost[aria-disabled='true']:not(.is-loading),
+.ui-btn--icon:disabled:not(.is-loading),
+.ui-btn--icon[aria-disabled='true']:not(.is-loading),
+.ui-btn--destructive-ghost:disabled:not(.is-loading),
+.ui-btn--destructive-ghost[aria-disabled='true']:not(.is-loading) {
+  background: transparent;
+  border-color: transparent;
 }
 
-.ui-btn--danger {
-  background: var(--c-deficit);
+/* ---- destructive (was `danger`) — OUTLINED, never filled ---- */
+.ui-btn--destructive {
+  background: var(--c-surface);
   border-color: var(--c-deficit);
-  color: var(--c-accent-text);
-  box-shadow: var(--sh-1);
+  color: var(--c-deficit);
 }
 
-.ui-btn--danger:hover {
-  background: color-mix(in srgb, var(--c-deficit) 88%, var(--c-text));
-  border-color: color-mix(in srgb, var(--c-deficit) 88%, var(--c-text));
-  box-shadow: var(--sh-2);
+/* The weak companion of its own ink, which is the pairing the palette was
+   designed around; 5.69 / 7.02. Deliberately quieter than the primary's hover,
+   because the gesture this button completes should not feel encouraged. */
+.ui-btn--destructive:hover:not(:disabled) {
+  background: var(--c-deficit-weak);
 }
 
-.ui-btn--danger:active {
-  box-shadow: var(--sh-1);
+.ui-btn--destructive:active:not(:disabled) {
+  background: color-mix(in srgb, var(--c-deficit) 24%, var(--c-surface));
 }
 
 /* Icon-only compact button (reorder / inline actions) — square, ghost by default */
@@ -107,24 +216,60 @@
   height: 28px;
   color: var(--c-text-muted);
 }
-.ui-btn--icon:hover {
+.ui-btn--icon:hover:not(:disabled) {
   background: var(--c-surface-2);
   color: var(--c-text);
 }
-.ui-btn--icon:disabled {
-  opacity: 0.35;
-}
 
-/* Ghost button that only reveals danger intent on hover — for repeated
-   destructive row actions where a wall of solid red would be too loud. */
-.ui-btn--danger-ghost {
+/* Ghost button that only reveals destructive intent on hover — for repeated
+   row actions where a wall of outlined red would be as loud as a filled one. */
+.ui-btn--destructive-ghost {
   background: transparent;
   border-color: transparent;
   color: var(--c-text-muted);
 }
-.ui-btn--danger-ghost:hover {
+.ui-btn--destructive-ghost:hover:not(:disabled) {
   background: var(--c-deficit-weak);
   color: var(--c-deficit);
+}
+
+/* ---- loading ---------------------------------------------------------------
+ *
+ * THE BOARD GIVES PENDING ITS OWN SKIN AND THIS DOES NOT, because the skin it
+ * gives does not survive the port. The board's pending pill is
+ * --primary-subdued on --primary-press, and --primary-subdued is a FROZEN
+ * ladder rung, so it is #b9b9f9 in both themes. Measured here: in dark that is
+ * byte-identical to --c-accent-hover, so a pending button and a hovered button
+ * would be the same button — the exact collision stripi.css records itself
+ * hitting between dark's rest and hover. And in light it measures 1.75 against
+ * the page, so the pending pill very nearly stops being a pill.
+ *
+ * So pending keeps its register's own skin and says what it is with a spinner
+ * and a changed label. It cannot be mistaken for hover because it cannot BE
+ * hovered: `pointer-events: none`, `aria-busy`, and the button is disabled.
+ * Colour is never the only channel, and here it is not a channel at all. */
+.ui-btn.is-loading {
+  cursor: progress;
+  pointer-events: none;
+}
+
+/* ---- error: AN INVENTION, and no Stripe register corresponds to it ---------
+ *
+ * Stripe Apps' Button has no error state; a failed action is reported by a
+ * Banner or a Toast, not by the control that started it. It is here because
+ * this task's brief asks for seven states on every primitive and because the
+ * shape is real — a retry affordance that has to say "the last attempt failed"
+ * while still being the same button in the same place.
+ *
+ * NOTHING IN THE APP USES IT YET. Said out loud rather than left to be
+ * discovered: the save indicator reports its own failures in the nav
+ * (AppShell.css, .savestate--error) and is the closest live consumer. Drawn as
+ * the destructive keyline over the register's own ground, so a failed primary
+ * is still recognisably the primary. */
+.ui-btn.is-error {
+  border-color: var(--c-deficit);
+  color: var(--c-deficit);
+  background: var(--c-surface);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -133,6 +278,50 @@
   }
   .ui-btn:active {
     transform: none;
+  }
+}
+
+/* ---- Spinner ---------------------------------------------------------------
+ *
+ * IT ROTATES, AND THE MOCKUP'S DOES NOT. design/mockups/07-states-stripi.html
+ * draws a static ring with one coloured arc, under a comment arguing that
+ * "nothing pulses" — but that comment is about the SKELETON, and a static HTML
+ * board cannot draw rotation at all, so its spinner is a still frame rather
+ * than a refusal. A ring that does not turn communicates nothing; it is a
+ * decorative circle beside a word.
+ *
+ * DESIGN.md's rule is the one that decides it: every animation encodes a change
+ * or it does not ship, and `prefers-reduced-motion` is a SECOND DESIGN rather
+ * than a fallback. Rotation encodes "work is still in flight", continuously,
+ * which is exactly a change. Under `reduce` the ring stops and the arc stays —
+ * the still frame the board drew — and the label beside it ("Saving…") carries
+ * the state, which it does in both designs anyway. Same bargain .savestate's
+ * breathing dot already makes two files over. */
+.ui-spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  border-radius: var(--r-pill);
+  border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+}
+
+.ui-spinner--lg {
+  width: 28px;
+  height: 28px;
+  border-width: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-spinner {
+    animation: ui-spin 720ms linear infinite;
+  }
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(1turn);
   }
 }
 
@@ -257,17 +446,166 @@
   color: var(--c-text);
 }
 
-/* -- Select ------------------------------------------------------------------ */
+/* ===========================================================================
+   FIELD — text, select, search; one skin, seven states
+   ===========================================================================
+ *
+ * THE BOUNDARY IS --c-border-strong AND THAT IS THE WHOLE POINT OF THE FAMILY.
+ * Every text-like control in this app drew itself in --c-border, which
+ * measures 1.23 light / 1.60 dark. WCAG 1.4.11 asks 3:1 of exactly this — the
+ * visual boundary needed to identify a control — and on a grid of two hundred
+ * cells it is also the only thing separating "you may type here" from "this is
+ * a total". --c-border-strong exists in tokens.css for precisely this job, with
+ * a comment saying so, and nothing was using it for it. 3.38 / 3.25.
+ * --c-border stays the ROW RULE: it separates rows, it does not identify a
+ * control, and that distinction is the reason there are two tokens.
+ *
+ * `font-family` AND `color` ARE SET EXPLICITLY AND ARE NOT OPTIONAL. An
+ * <input> takes both from the UA stylesheet rather than inheriting them, and
+ * stripi.css records what that costs: 144 near-black figures painted on a navy
+ * ground and a grid that was simply blank, with EVERY CONTRAST PAIR PASSING,
+ * because an input's value is not a text node and no checker ever sees it.
+ *
+ * STRUCTURE: label `.ui-field-label` -> control `.ui-field` -> `.ui-field-help`
+ * or `.ui-field-help--error`, all siblings. The error message REPLACES the
+ * help line rather than stacking under it.
+ *
+ * READ-ONLY IS NOT DISABLED, and there is no `.ui-field--readonly` on purpose.
+ * A value with nothing to type into is not a field at all; drawing it as a
+ * greyed input says "you may edit this later", which is false. Render the text.
+ */
+
+/* `inline-block` AND NOT `inline-flex`. An <input> is a replaced element: its
+   value is not a child box, so a flex container has nothing to lay out and
+   browsers disagree about what the declaration even means for one. The visible
+   effect is the value's vertical centring, which is the UA's job here and which
+   `align-items` cannot reach. */
+.ui-field {
+  appearance: none;
+  display: inline-block;
+  min-width: 0;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-input);
+  background: var(--c-surface);
+  color: var(--c-text);
+  padding: var(--sp-2) var(--sp-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-tight);
+}
+
+.ui-field--sm {
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-xs);
+}
+
+.ui-field--block {
+  display: block;
+  width: 100%;
+}
+
+.ui-field:hover:not(:disabled):not([aria-invalid='true']) {
+  border-color: var(--c-text-faint);
+}
+
+/* Focus is `border + halo`, not an outline, because on a text-like control the
+   border IS the affordance — replacing its colour reads better than stacking a
+   ring on top of it. The rule itself lives in styles/recipes.css beside the
+   other eleven focusable controls, which is what keeps the app's focus
+   treatment one decision instead of twelve. */
+
+/* ERROR. --c-deficit for both the boundary and the message: 7.45 / 9.18, where
+   the boundary owes 3 and the message owes 4.5. No tinted fill — the product
+   language has no tinted alert boxes, and a pink input in a grid of two hundred
+   is the loudest thing on the screen for the least urgent reason. */
+.ui-field[aria-invalid='true'],
+.ui-field--error {
+  border-color: var(--c-deficit);
+}
+
+/* DISABLED DROPS BACK TO THE ROW RULE, AND THE BUTTON DOES NOT. The asymmetry
+   is deliberate and it is about what the boundary MEANS on each control. On a
+   field, --c-border-strong says "you may type here", which is exactly the
+   thing that has stopped being true — so a disabled field takes the quiet rule
+   and lets its ground and its faint value carry the state. On a button the
+   boundary is not a promise about typing, it is the control's entire shape:
+   drop it and there is nothing left but grey words, which is the hole the
+   gate caught two rules up. Same token, two jobs, two answers. */
+.ui-field:disabled,
+.ui-field--disabled {
+  background: var(--c-surface-2);
+  border-color: var(--c-border);
+  color: var(--c-text-faint);
+  cursor: not-allowed;
+}
+
+/* Loading: the field is filled by something in flight, so it reports itself
+   busy and refuses input without going grey — grey would say "not for you"
+   when the truth is "not yet". The spinner is a sibling, not a background
+   image, because a background image has no accessible name and no way to
+   stop under `prefers-reduced-motion`. */
+.ui-field[aria-busy='true'] {
+  cursor: progress;
+}
+
+.ui-field-label {
+  display: block;
+  margin-bottom: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.ui-field-help {
+  display: block;
+  margin-top: var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+.ui-field-help--error {
+  color: var(--c-deficit);
+}
+
+/* -- Search: the same field with a leading mark ----------------------------
+   A wrapper rather than a background image, so the mark is a real element that
+   can be aria-hidden and the padding is derived from its width rather than
+   guessed. */
+.ui-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ui-search--block {
+  display: flex;
+  width: 100%;
+}
+
+.ui-search__mark {
+  position: absolute;
+  left: var(--sp-3);
+  display: inline-flex;
+  color: var(--c-text-faint);
+  pointer-events: none;
+}
+
+.ui-search .ui-field {
+  width: 100%;
+  padding-left: calc(var(--sp-3) * 2 + 14px);
+}
+
+/* -- Select: a field with a caret ------------------------------------------- */
 
 .ui-select {
   appearance: none;
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--c-border-strong);
   border-radius: var(--r-input);
   background: var(--c-surface);
   color: var(--c-text);
   padding: var(--sp-2) var(--sp-6) var(--sp-2) var(--sp-3);
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
+  line-height: var(--lh-tight);
   cursor: pointer;
   background-image:
     linear-gradient(45deg, transparent 50%, var(--c-text-muted) 50%),
@@ -284,16 +622,121 @@
   font-size: var(--fs-xs);
 }
 
-.ui-select:hover {
-  border-color: var(--c-border-strong);
+.ui-select:hover:not(:disabled) {
+  border-color: var(--c-text-faint);
   background-image:
     linear-gradient(45deg, transparent 50%, var(--c-text) 50%),
     linear-gradient(135deg, var(--c-text) 50%, transparent 50%);
 }
 
+.ui-select[aria-invalid='true'] {
+  border-color: var(--c-deficit);
+}
+
+/* The same drawn disabled state as every other control, for the same reason:
+   `opacity: 0.5` is a result nobody has looked at in either theme, and a select
+   that is disabled over six different grounds produced six different greys. */
 .ui-select:disabled {
-  opacity: 0.5;
+  background-color: var(--c-surface-2);
+  border-color: var(--c-border);
+  color: var(--c-text-faint);
   cursor: not-allowed;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--c-text-faint) 50%),
+    linear-gradient(135deg, var(--c-text-faint) 50%, transparent 50%);
+}
+
+/* ===========================================================================
+   BANNER — a keyline card with a semantic rule on its leading edge
+   ===========================================================================
+ *
+ * NO FILL, AND THE RESTRAINT IS THE WHOLE COMPONENT. Stripe Apps' Banner is a
+ * keyline card with a 3px semantic rule on its leading edge and no tinted
+ * ground at all. A product that shouts at you six times on one screen has
+ * taught you to stop reading it — and this app has six save states, a stale
+ * Work Order notice and a conflict dialog that can all be true at once.
+ *
+ * FOUR TYPES, AND THE FOURTH IS OURS. Stripe publishes exactly three —
+ * `default | caution | critical` — and has no success register. `--success` is
+ * an invention and is marked as one here rather than discovered later: an
+ * import that rewrote the dataset has to say so and stay on screen, and a
+ * toast that fades is the wrong object for that.
+ *
+ * COLOUR IS NEVER THE ONLY CHANNEL, including here: each register carries a
+ * coloured rule AND a coloured title AND a distinct first word. Desaturate the
+ * page and the four are still four.
+ *
+ * A BANNER NEEDS A MEASURE. At 2680 an unbounded one sets a warning as a single
+ * 2,400px line — perfect contrast, unreadable prose. Prose is the one thing on
+ * these screens that does not want the reclaimed width.
+ */
+
+.ui-banner {
+  display: flex;
+  gap: var(--sp-4);
+  align-items: flex-start;
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--c-surface);
+  border: var(--keyline);
+  border-left: 3px solid var(--c-text-faint);
+  border-radius: var(--r-sm);
+}
+
+.ui-banner__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ui-banner__title,
+.ui-banner__detail {
+  max-width: 92ch;
+}
+
+.ui-banner__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.ui-banner__detail {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+/* The trailing action sits on the first line rather than under the prose: a
+   banner is a sentence with a consequence, and separating them turns one
+   statement into two blocks. */
+.ui-banner__action {
+  flex: none;
+  align-self: center;
+}
+
+/* The three registers that are Stripe's, then ours. The rule takes the same
+   ink as the title because this app has no separate 3:1 fill set — a 3px rule
+   is a non-text graphic owing 3:1 and the text inks clear it by a factor of
+   two in both themes, so splitting the token here would buy a number nobody
+   needs and a second value to keep in step. Where the distinction DOES matter
+   is a bar or a chart series, and neither of those is this. */
+.ui-banner--caution {
+  border-left-color: var(--c-warn);
+}
+.ui-banner--caution .ui-banner__title {
+  color: var(--c-warn);
+}
+
+.ui-banner--critical {
+  border-left-color: var(--c-deficit);
+}
+.ui-banner--critical .ui-banner__title {
+  color: var(--c-deficit);
+}
+
+.ui-banner--success {
+  border-left-color: var(--c-surplus);
+}
+.ui-banner--success .ui-banner__title {
+  color: var(--c-surplus);
 }
 
 /* -- Toggle ------------------------------------------------------------------ */

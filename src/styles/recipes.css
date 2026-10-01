@@ -59,37 +59,75 @@
   box-shadow: 0 0 0 2px var(--c-accent-weak);
 }
 
-/* ---- Proportional segmented bar -------------------------------------------- */
-/*
+/* ---- Meter: a proportion of a whole, with a track --------------------------
+ *
+ * RENAMED FROM `.segbar`, WHICH NOTHING IN THE APP WAS WEARING. The primitive
+ * was declared here, four component classes were pointed at its declarations
+ * further down ("Segmented bar: applied"), and the generic name itself appeared
+ * in no markup at all — a dead name beside a live recipe. `.meter` is the name
+ * the direction keeps: stripi.css carries the same object twice, as `.bar` from
+ * the approved estimates screen and `.meter` from the Stripe Apps inventory,
+ * and says in as many words that when it ports to the app `.meter` is the one
+ * that survives. The applied list below is unchanged, so no markup moved.
+ *
  * One track, N segments sized by flex-grow or width. Height is the only thing
  * callers routinely vary, so it is a variable rather than a new class each time.
+ *
+ * TEXT AND FILL ARE DIFFERENT THRESHOLDS and a bar is the FILL side: it is a
+ * non-text graphic owing 3:1, not 4.5. This app has no --fill-* set, so the
+ * semantic variants below take the text inks, which clear 3:1 against the track
+ * by a wide margin in both themes (4.12 to 5.03). That is a known simplification
+ * and DESIGN.md names it as one: where it would actually cost something is a
+ * MULTI-SERIES chart, where several deep inks go muddy together. A single
+ * semantic meter is the case the rule's own qualifier exempts.
  */
 
-.segbar {
-  --segbar-h: 8px;
+.meter {
+  --meter-h: 8px;
   display: flex;
   width: 100%;
-  height: var(--segbar-h);
+  height: var(--meter-h);
   border-radius: var(--r-pill);
   overflow: hidden;
   background: color-mix(in srgb, var(--c-text) 8%, transparent);
 }
 
-/** A framed track, for bars that sit on their own rather than inside a cell. */
-.segbar--framed {
+/** A framed track, for meters that sit on their own rather than inside a cell. */
+.meter--framed {
   background: var(--c-surface-2);
   border: 1px solid var(--c-border);
 }
 
-.segbar__seg {
+.meter__seg {
   display: block;
   height: 100%;
   min-width: 2px;
+  background: var(--c-text-faint);
 }
 
 /** Hairline between adjacent segments, so two similar hues stay legible. */
-.segbar--divided .segbar__seg + .segbar__seg {
+.meter--divided .meter__seg + .meter__seg {
   border-left: 1px solid var(--c-surface);
+}
+
+/* The semantic registers. COMPOUND SELECTORS, and that is not style — the base
+   `.meter__seg` above declares a background at (0,1,0), and a single-class
+   modifier at the same specificity declared earlier would lose to it on source
+   order alone. stripi.css shipped exactly that bug: every semantic bar on every
+   screen rendered grey, and the one that worked only worked because a
+   descendant selector accidentally outranked the base. Source order is not a
+   guarantee; specificity is. */
+.meter.meter--deficit > .meter__seg {
+  background: var(--c-deficit);
+}
+.meter.meter--surplus > .meter__seg {
+  background: var(--c-surplus);
+}
+.meter.meter--warn > .meter__seg {
+  background: var(--c-warn);
+}
+.meter.meter--brand > .meter__seg {
+  background: var(--c-accent);
 }
 
 /* ---- Funding-source colour ------------------------------------------------- */
@@ -113,8 +151,8 @@
   --fund: var(--c-fund-da);
 }
 
-/** A bar segment tinted by its funding source. */
-.segbar__seg--fund {
+/** A meter segment tinted by its funding source. */
+.meter__seg--fund {
   background: var(--fund);
 }
 
@@ -213,7 +251,11 @@
 }
 
 /* Text-like fields: the border IS the affordance, so recolour it and add a halo
-   rather than stacking an outline on top of it. */
+   rather than stacking an outline on top of it.
+   `.ui-field` leads the list because it is the shared primitive the rest of
+   these are gradually becoming; the per-screen classes below it are the ones
+   that still hand-roll an input. */
+.ui-field:focus-visible,
 input.cell-fte:focus-visible,
 .capacity__add-input:focus-visible,
 .attr-bar__name:focus-visible,
@@ -282,20 +324,28 @@ tfoot .dg__foot.dg__cell--sticky,
   color: var(--c-text-faint);
 }
 
-/* ---- Segmented bar: applied ------------------------------------------------
+/* ---- Meter: applied --------------------------------------------------------
  *
  * Four bars carried the same recipe at three heights, two of them adding a
  * frame. The height is now a variable each sets; everything else is here.
+ *
+ * The variable is `--meter-h` now, with the primitive's rename, and three of
+ * the four sheets that set it were updated with it. THE FOURTH WAS NOT:
+ * views/Demand/FundingSplitBreakdown.css still says `--segbar-h: 8px`, which
+ * is inert and harmless — 8px is this rule's own default, so `.fund-split__bar`
+ * renders at exactly the height it did. It is left alone because an unmerged
+ * branch owns that directory and a one-token edit there is a merge conflict for
+ * no gain. Drop the dead declaration when that branch lands.
  */
 
 .pb-bar,
 .contract-bar,
 .funding-stack,
 .fund-split__bar {
-  --segbar-h: 8px;
+  --meter-h: 8px;
   display: flex;
   width: 100%;
-  height: var(--segbar-h);
+  height: var(--meter-h);
   border-radius: var(--r-pill);
   overflow: hidden;
   background: color-mix(in srgb, var(--c-text) 8%, transparent);

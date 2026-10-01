@@ -114,16 +114,22 @@ export function TrashIcon({ size = 15 }: { size?: number }) {
   );
 }
 
-/** Admin / settings cog — the entry point to Data & Settings from the top nav.
- * A rim ring + a hollow hub + eight teeth OUTSIDE the rim, so it reads as a gear
- * (not a sun) next to the theme toggle. */
-export function GearIcon({ size = 16 }: { size?: number }) {
+/* THE GEAR IS DELETED, not left here unused. It was the top nav's only entry to
+   Data & Settings — an unlabelled 32px square at the far right, which is where
+   an application puts something it would rather you did not open. Data &
+   Settings is a section of this product (it holds the rate card, the SOW
+   registry and the business-day calendar, all of which change what every other
+   screen computes), so it is a section link now. An icon kept "in case" is a
+   second answer to a question that already has one. */
+
+/** The search field's leading mark — a lens, not a magnifier with a fat handle:
+ * at 14px a thick handle merges with the ring and reads as a lollipop. */
+export function SearchIcon({ size = 14 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
-        <circle cx="8" cy="8" r="4.9" />
-        <circle cx="8" cy="8" r="1.8" />
-        <path d="M12.9 8h1.5M1.6 8h1.5M8 12.9v1.5M8 1.6v1.5M11.46 11.46l1.06 1.06M3.48 3.48l1.06 1.06M4.54 11.46l-1.06 1.06M12.52 3.48l-1.06 1.06" />
+      <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+        <circle cx="7" cy="7" r="4.25" />
+        <path d="M10.2 10.2L14 14" />
       </g>
     </svg>
   );

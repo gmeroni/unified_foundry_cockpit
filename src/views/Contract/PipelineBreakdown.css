@@ -97,10 +97,10 @@
 }
 
 /* Proportional split bar (contracted | pipeline). */
-/* Track + segment recipe: styles/recipes.css (.segbar). Only the height is
+/* Track + segment recipe: styles/recipes.css (.meter). Only the height is
    this component's own. */
 .pb-bar {
-  --segbar-h: 8px;
+  --meter-h: 8px;
 }
 
 .pb-bar--empty {

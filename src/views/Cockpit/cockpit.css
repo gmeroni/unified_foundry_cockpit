@@ -4,13 +4,16 @@
  * heatmap cells stay OPAQUE per the design-tokens contract — never .panel.
  */
 
+/* NO CONTAINER OF ITS OWN ANY MORE. This was `max-width: 1240px; margin: 0
+   auto; padding: var(--sp-6)` inside a `.shell__content` that was already
+   1480 wide and already padding by the same amount — a second container
+   nested in the first, 48px of gutter on each side, and a width that disagreed
+   with the nav above it by 240px. The page container is one thing now
+   (components/AppShell.css) and this is just the view's own vertical rhythm. */
 .cockpit {
   display: flex;
   flex-direction: column;
   gap: var(--sp-6);
-  padding: var(--sp-6);
-  max-width: 1240px;
-  margin: 0 auto;
 }
 
 .cockpit__header {

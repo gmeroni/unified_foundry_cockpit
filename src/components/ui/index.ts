@@ -1,5 +1,17 @@
 export { Button } from './Button';
-export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
+export type {
+  ButtonProps,
+  ButtonVariant,
+  ButtonRegister,
+  ButtonLegacyVariant,
+  ButtonSize,
+} from './Button';
+
+export { Field, SearchField } from './Field';
+export type { FieldProps } from './Field';
+
+export { Banner } from './Banner';
+export type { BannerProps, BannerType } from './Banner';
 
 export { Modal } from './Modal';
 export type { ModalProps } from './Modal';
@@ -32,12 +44,12 @@ export {
   ArchiveIcon,
   ChevronIcon,
   CloseIcon,
-  GearIcon,
   CalendarIcon,
   CopyIcon,
   DownloadIcon,
   MoreIcon,
   NoteIcon,
+  SearchIcon,
   ShiftIcon,
   TrashIcon,
 } from './icons';

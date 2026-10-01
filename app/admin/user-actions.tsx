@@ -298,7 +298,7 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
 
       <button
         type="button"
-        className={`ui-btn ui-btn--sm ${revoked ? 'ui-btn--subtle' : 'ui-btn--danger-ghost'}`}
+        className={`ui-btn ui-btn--sm ${revoked ? 'ui-btn--secondary' : 'ui-btn--destructive-ghost'}`}
         disabled={disabled}
         title={isSelf ? SELF_REASON : undefined}
         aria-label={`${revoked ? 'Restore' : 'Revoke'} ${identity}`}
@@ -313,7 +313,7 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
         <>
           <button
             type="button"
-            className="ui-btn ui-btn--sm ui-btn--danger"
+            className="ui-btn ui-btn--sm ui-btn--destructive"
             disabled={disabled}
             aria-label={`Confirm deleting ${identity}`}
             onClick={() => {

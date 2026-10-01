@@ -108,10 +108,10 @@
 
 /* One 100% stacked proportion bar — the authoritative budget-split visual;
    the list below reads as its legend. */
-/* Track + segment recipe: styles/recipes.css (.segbar .segbar--framed
-   .segbar--divided). */
+/* Track + segment recipe: styles/recipes.css (.meter .meter--framed
+   .meter--divided). */
 .funding-stack {
-  --segbar-h: 12px;
+  --meter-h: 12px;
 }
 
 /* The only real difference from the recipe: this bar animates as the split

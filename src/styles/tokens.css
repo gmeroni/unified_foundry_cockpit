@@ -142,6 +142,18 @@
   /* Hover deepens in light and lightens in dark, because the label stays put
      and the ground has to move away from it. Both are ladder rungs. */
   --c-accent-hover: var(--primary-deep);
+  /* THE PRESSED PILL, AND THE LADDER ONLY HAS A RUNG FOR IT IN ONE THEME.
+     Light continues past hover to --indigo-700: the label measures 11.41 and
+     the step away from hover is 1.46, which reads.
+     Dark cannot continue. Going UP from hover (--indigo-200) there is no rung
+     at all, and going down in saturation the next rung is --indigo-400, whose
+     navy label measures 3.99 -- a fail. Every value that clears the label sits
+     within 1.3 of hover, which is not a state change. So dark SETTLES BACK to
+     the resting rung instead: hover lifts, press settles, and the step is 1.35
+     either way -- the same magnitude as rest->hover, which this palette already
+     accepts as legible. Measured, not modelled; the depression in ui.css is the
+     second channel and it is the one that works in both themes. */
+  --c-accent-press: var(--indigo-700);
 
   /* ---- Capacity semantics: SOLID INK, 4.5:1 on their own -weak chip bg ----
      TEXT AND FILL ARE DIFFERENT THRESHOLDS and these are the text tier. A bar,
@@ -253,6 +265,43 @@
   /* Bottom edge of the floating top nav when docked (its top gap + height) —
      the offset sticky in-page sub-headers park below. */
   --nav-dock: calc(var(--sp-3) + var(--topbar-h));
+
+  /* ---- The page container: ONE measure, and what happens past it ----
+   *
+   * There were three (1480 on the shell, 1240 on Cockpit and Capacity, 880 on
+   * Data) and none of them was written down anywhere, so a view's width was
+   * whichever sheet happened to win. These four are the whole arrangement:
+   *
+   *   --page-max     the content column, and the width the top nav matches.
+   *                  1480 is the incumbent value every view is already tuned
+   *                  for, kept on purpose — this change is about there being
+   *                  ONE of them, not about picking a new one.
+   *   --page-col     the cap on a column of ROWS once width is reclaimed.
+   *                  DESIGN.md: a grid stops being readable somewhere around
+   *                  1600–1800 because the eye has to travel from a sticky row
+   *                  label to a trailing total. It is a fact about rows, which
+   *                  is why a gantt is allowed to ignore it.
+   *   --page-wide    what the container itself may grow to once there is a
+   *                  second region to spend the width on. 2680 is Stripi's own
+   *                  ultrawide container.
+   *   --rail-w       the second region.
+   *
+   * --page-gutter FLOWS, where the type steps. 2.2vw between a 16px floor and
+   * a 64px ceiling, so the floor binds below ~730px, the ceiling above ~2900,
+   * and in between — including at both of this product's real viewports, 28px
+   * at 1280 and 64px at 3440 — it is the viewport doing the deciding. A fixed
+   * 32px gutter is generous at 1280 and a hairline at 3440; this is one
+   * declaration instead of a breakpoint per screen size. */
+  --page-max: 1480px;
+  --page-col: 1800px;
+  --page-wide: 2680px;
+  --page-gutter: clamp(var(--sp-4), 2.2vw, var(--sp-8));
+  --rail-w: 400px;
+  /* THE BREAKPOINT THAT GOES WITH THESE IS NOT A TOKEN AND CANNOT BE. A custom
+     property is not allowed in a media query's condition, so 1400 and 2560 are
+     written as literals in styles/app.css and AppShell.css, each next to the
+     argument for it. Declaring them here as tokens nobody can use would be a
+     table of contents for a book with no pages. */
 }
 
 /* ---- Dark theme, explicit opt-in ----
@@ -305,6 +354,10 @@
   --c-accent-weak: #2f2f5f;
   --c-accent-text: #0f1133;
   --c-accent-hover: var(--primary-subdued);
+  /* Press settles back to the resting rung. See the light declaration for the
+     measurements: there is no rung above hover, and the one below fails the
+     label at 3.99. */
+  --c-accent-press: var(--primary);
 
   --c-deficit: #ff9ab5;
   --c-surplus: #7fe3b0;
@@ -355,6 +408,7 @@
     --c-accent-weak: #2f2f5f;
     --c-accent-text: #0f1133;
     --c-accent-hover: var(--primary-subdued);
+    --c-accent-press: var(--primary);
 
     --c-deficit: #ff9ab5;
     --c-surplus: #7fe3b0;

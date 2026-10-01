@@ -245,18 +245,18 @@
 /* Shared proportional split bar (contracted | pipeline)                   */
 /* ---------------------------------------------------------------------- */
 
-/* Track + segment recipe: styles/recipes.css (.segbar). This bar comes in
+/* Track + segment recipe: styles/recipes.css (.meter). This bar comes in
    three heights; nothing else differs. */
 .contract-bar {
-  --segbar-h: 12px;
+  --meter-h: 12px;
 }
 
 .contract-bar--lg {
-  --segbar-h: 18px;
+  --meter-h: 18px;
 }
 
 .contract-bar--sm {
-  --segbar-h: 6px;
+  --meter-h: 6px;
 }
 
 .contract-bar__seg--contracted {

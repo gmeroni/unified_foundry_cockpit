@@ -179,6 +179,99 @@ h3 {
   padding: var(--sp-5);
 }
 
+/* ---- The region rule, and the two measures ---------------------------------
+ *
+ * > RECLAIMED WIDTH BECOMES A SECOND REGION, NEVER A WIDER SINGLE GRID.
+ *
+ * The container (`.shell__content`, components/AppShell.css) decides how wide
+ * the page is. These decide what a view is allowed to do with it.
+ *
+ * `.layout`   content + rail. One column to 1400; a rail from 1400; a WIDER
+ *             rail from 2560 with the content column held at --page-col,
+ *             because past ~1800 a row's label and its trailing total are too
+ *             far apart to hold in one fixation.
+ * `.meas`     a measure, not a container: 1240, for a page of reference tables
+ *             and forms. A token table stretched to the grid cap puts the name
+ *             a metre from the value it names. This is what `.data-view` takes
+ *             instead of the 880 it used to invent for itself.
+ *
+ * NOTHING DECLARES `.layout` YET. It is here because the container's ultrawide
+ * behaviour is written against it and a rule the container depends on should
+ * not be invented by the first view that wants one.
+ *
+ * 1400 AND 2560 ARE LITERALS AND HAVE TO BE. A custom property cannot appear
+ * in a media query's condition, so the breakpoints live where they are used.
+ * These two and the twin pair in AppShell.css are the only width breakpoints
+ * in the app that count UP; everything else in src/ counts down from a max.
+ */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+@media (min-width: 1400px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) var(--rail-w);
+  }
+}
+
+@media (min-width: 2560px) {
+  .layout {
+    grid-template-columns: minmax(0, var(--page-col)) minmax(var(--rail-w), 1fr);
+    gap: var(--sp-8);
+  }
+}
+
+/* A STICKY BOX CANNOT TRAVEL INSIDE A BOX ITS OWN HEIGHT, and this is the one
+   finding in DESIGN.md that four rounds of "render and look" could not catch:
+   `align-items: start` collapses a grid item to its content, so `position:
+   sticky` on a rail has no distance to move through and is completely inert —
+   and a full-page screenshot paints a sticky element once, at its start
+   position, so an inert rail and a working one are the same picture. The
+   `stretch` is what gives it somewhere to travel. */
+.layout > aside {
+  align-self: stretch;
+}
+.layout__rail {
+  position: sticky;
+  top: var(--sp-5);
+}
+
+/* Centred, because the container around it is wider than it is at every width
+   above 1240 and a left-aligned measure under a centred nav reads as a mistake. */
+.meas {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+
+/* ---- Tag / Badge: FOUR REGISTERS, and the base is one of them --------------
+ *
+ * Stripe Apps' Badge documents six types; the Stripi board carries four and
+ * says why the other two are missing. The four, and what this app calls them:
+ *
+ *   neutral    `.chip` itself. Muted ink, soft ground, hairline. The default,
+ *              and the one to reach for first.
+ *   info       `.chip--info`. Indigo. A BORROWED COLOUR, recorded as one:
+ *              indigo means "interactive" everywhere else in this system and a
+ *              badge is explicitly read-only. It works because the only things
+ *              wearing it are a Work Order's contracted state and a funding
+ *              code, both of which sit beside a real link. It stops working
+ *              the moment a second kind of label takes it.
+ *   quiet      `.chip--quiet`. Outlined, no fill, for an annotation that is
+ *              not a status — a date marker, a revision. ITS OUTLINE IS
+ *              --c-border-strong AND NOT --c-border: the board's own quiet tag
+ *              measured 1.23:1 and was "bare uppercase text jammed against a
+ *              project name". 3.38 / 3.25 here, which is what WCAG 1.4.11 asks
+ *              of a boundary that has to be seen.
+ *   negative   `.chip--negative`. Outlined in the deficit, for "this is not
+ *              signed" / "this will be removed". Outlined rather than filled
+ *              for the same reason the destructive button is — see ui.css.
+ *
+ * `.chip--contracted` is `info` wearing a domain name and shares its rule, so
+ * the two can never drift into being different indigos.
+ */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -231,10 +324,30 @@ h3 {
   background: color-mix(in srgb, var(--fund) 8%, var(--c-surface));
   border-color: color-mix(in srgb, var(--fund) 32%, transparent);
 }
+/* info — and `.chip--contracted` IS info, sharing the rule rather than copying
+   the three declarations. 5.12 light / 4.98 dark for the label on its ground. */
+.chip--info,
 .chip--contracted {
   color: var(--c-accent);
   background: var(--c-accent-weak);
   border-color: color-mix(in srgb, var(--c-accent) 32%, transparent);
+}
+
+/* quiet — an annotation, not a status. No fill at all, so it does not read as
+   one more coloured pill in a row of them. */
+.chip--quiet {
+  color: var(--c-text-muted);
+  background: transparent;
+  border-color: var(--c-border-strong);
+}
+
+/* negative — outlined, never filled, for exactly the reason .ui-btn--destructive
+   is: a solid red pill and a solid indigo pill are the same object at a glance,
+   and this system allows one filled pill per band. 7.45 / 9.18 on the card. */
+.chip--negative {
+  color: var(--c-deficit);
+  background: transparent;
+  border-color: var(--c-deficit);
 }
 .chip--pipeline {
   color: var(--c-pipeline);

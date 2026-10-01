@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { GearIcon } from './ui';
 import { QuarterPicker } from './QuarterPicker';
 import { Announcer } from './Announcer';
 import { SaveStatus } from './SaveStatus';
@@ -25,25 +24,60 @@ function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
 }
 
-// Primary sections only. Data & Settings is intentionally absent here — it's an
-// admin surface reached via the gear button on the right of the nav (see below).
-const NAV: { to: string; label: string; end?: boolean }[] = [
+type NavItem = { to: string; label: string; end?: boolean };
+
+/**
+ * THE SECTIONS, IN TWO CLUSTERS, AND THE SPLIT IS THE QUARTER.
+ *
+ * The flat list of five hid the one fact a reader needs before they trust a
+ * figure: whether what they are looking at is scoped to the quarter in the
+ * picker. Three views are (every number on them is Q3.26's); three are not
+ * (Roadmap is a fifteen-month horizon, Contract totals every quarter, Data has
+ * no quarter at all).
+ *
+ * The old bar expressed that by rendering the picker DISABLED on the three that
+ * do not use it — a dashed, greyed indicator sitting in the chrome of half the
+ * product, saying "this control is here but refuses you". It is not refusing
+ * anybody; it is irrelevant there. So the picker belongs to the first cluster
+ * and renders with it, and the second cluster simply does not have one.
+ *
+ * DATA & SETTINGS JOINS THE LIST. It was a gear at the far right — an
+ * unlabelled square, which is where an application puts a thing it would rather
+ * you did not open. It holds the rate card, the SOW registry and the business
+ * day calendar: three things that change what every other screen computes. It
+ * is a section. Its accessible name is unchanged ("Data & Settings" was the
+ * gear's aria-label and is now the link's text), which is why e2e/routes.ts
+ * needed no edit.
+ */
+const QUARTER_NAV: NavItem[] = [
   { to: '/', label: 'Cockpit', end: true },
   { to: '/capacity', label: 'Team Capacity' },
   { to: '/demand', label: 'Project Estimates' },
-  { to: '/roadmap', label: 'Roadmap' },
-  { to: '/contract', label: 'Contract & SOW' },
 ];
 
-// The selected quarter only drives these views; elsewhere the picker is a quiet,
-// non-interactive indicator (Contract shows every quarter; Data has no quarter).
-const QUARTER_DRIVEN = new Set(['/', '/capacity', '/demand']);
+const PORTFOLIO_NAV: NavItem[] = [
+  { to: '/roadmap', label: 'Roadmap' },
+  { to: '/contract', label: 'Contract & SOW' },
+  { to: '/data', label: 'Data & Settings' },
+];
+
+const NAV: NavItem[] = [...QUARTER_NAV, ...PORTFOLIO_NAV];
+
+/**
+ * The views the selected quarter scopes.
+ *
+ * DERIVED FROM THE CLUSTER RATHER THAN LISTED AGAIN. It used to be a second
+ * hand-written set of the same three paths, which is a membership rule stated
+ * twice — and src/views/Roadmap/index.tsx's header already cites this set by
+ * name, so the two could have disagreed with nothing to notice.
+ */
+const QUARTER_DRIVEN = new Set(QUARTER_NAV.map((item) => item.to));
 
 // react-router's NavLink computed this for us. `end` meant "exact match"; the
 // others matched a prefix, which matters the day one of these grows a child
 // route. Cockpit is the only one that needs it today, since every path is a
 // prefix of nothing but itself and '/' is a prefix of all of them.
-function isActive(pathname: string, item: { to: string; end?: boolean }): boolean {
+function isActive(pathname: string, item: NavItem): boolean {
   if (item.end) return pathname === item.to;
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
@@ -149,49 +183,69 @@ export function AppShell({
       </a>
       <Announcer />
 
-      {/* One cohesive top bar: brand · sections · quarter · admin · theme. */}
+      {/* One bar: wordmark · two section clusters · quiet status · the picker ·
+          theme. See AppShell.css for why the sections are plain text and why
+          the picker is the single filled pill. */}
       <header className="topnav panel">
-        <div className="topnav__brand">
-          <span className="topnav__mark" aria-hidden="true" />
-          <div className="topnav__brandtext">
-            <strong>Unified Foundry</strong>
-            <span>Resource &amp; Contract Cockpit</span>
-          </div>
-        </div>
+        {/* The wordmark is the home link. It was a decorative gradient square
+            plus two lines of prose, which is a logo and a tagline — marketing
+            furniture, in the one strip of chrome that is on screen all day.
+            Two words, the second in the brand indigo, is Stripi's own mark. */}
+        <Link href="/" className="topnav__brand">
+          Unified <b>Foundry</b>
+        </Link>
 
+        {/* ONE landmark holding two clusters. Splitting this into two <nav>
+            elements would give `getByRole('navigation')` two matches and fail
+            three authz specs in strict mode — see AppShell.css. */}
         <nav className="topnav__nav" aria-label="Sections">
-          {NAV.map((item) => (
-            <Link
-              key={item.to}
-              href={item.to}
-              className={`topnav__link${isActive(pathname, item) ? ' is-active' : ''}`}
-            >
-              {item.label}
-            </Link>
-          ))}
+          <div className="topnav__cluster">
+            {QUARTER_NAV.map((item) => (
+              <Link
+                key={item.to}
+                href={item.to}
+                className="topnav__link"
+                aria-current={isActive(pathname, item) ? 'page' : undefined}
+              >
+                {item.label}
+              </Link>
+            ))}
+            {/* The picker travels WITH the cluster it scopes, so it is beside
+                the three views it drives rather than parked in the chrome of
+                all six. Rendered only there: on Roadmap, Contract and Data it
+                is absent, not disabled. A greyed control is a promise that
+                something could be enabled, and nothing can. */}
+            {quarterActive ? (
+              <QuarterPicker
+                value={selectedQuarter}
+                options={availableQuarters}
+                onChange={handleQuarterChange}
+              />
+            ) : null}
+          </div>
+
+          <span className="topnav__seam" aria-hidden="true" />
+
+          <div className="topnav__cluster">
+            {PORTFOLIO_NAV.map((item) => (
+              <Link
+                key={item.to}
+                href={item.to}
+                className="topnav__link"
+                aria-current={isActive(pathname, item) ? 'page' : undefined}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </nav>
 
         <div className="topnav__tools">
           <SaveStatus />
-          <QuarterPicker
-            value={selectedQuarter}
-            options={availableQuarters}
-            onChange={handleQuarterChange}
-            disabled={!quarterActive}
-          />
-          <Link
-            href="/data"
-            className={`topnav__admin${pathname === '/data' ? ' is-active' : ''}`}
-            aria-label="Data & Settings"
-            title="Data &amp; Settings"
-          >
-            <GearIcon />
-          </Link>
-          {/* Text rather than an icon, unlike its neighbour: there is no
-              established glyph for "manage who may use this", and a second
-              unlabelled square beside the gear would read as a variant of it.
-              Rendered only for an administrator -- see the prop's docblock for
-              why that is a courtesy and not a control. */}
+          {/* Rendered only for an administrator -- see the prop's docblock for
+              why that is a courtesy and not a control. It stays out of the
+              section clusters on purpose: it is not a view of this product's
+              data, it is who may open the product. */}
           {isAdmin ? (
             <Link
               href="/admin"

@@ -2,13 +2,16 @@
    headings. Grids (DataGrid) stay opaque; the add-resource bar is chrome, so
    it may use the shared .panel primitive. */
 
+/* The container is `.shell__content` (components/AppShell.css); this view's own
+   1240 cap, its auto margins and its second coat of --sp-6 padding are gone
+   with it. The grid gets the extra width and wants it: DESIGN.md's measurement
+   on this screen is that seventeen week columns fit at 1280, so it never needed
+   an ultrawide to FIT — what width buys it is the name column going from
+   "Solution Archi…" to the skill. */
 .capacity {
   display: flex;
   flex-direction: column;
   gap: var(--sp-6);
-  padding: var(--sp-6);
-  max-width: 1240px;
-  margin: 0 auto;
   width: 100%;
 }
 

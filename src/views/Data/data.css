@@ -5,13 +5,20 @@
  * prefers-reduced-motion.
  */
 
+/* THE ONE VIEW THAT KEEPS A WIDTH, AND IT KEEPS A MEASURE RATHER THAN A
+   CONTAINER. 880 was this sheet's own invention and appeared nowhere else;
+   `.meas` (styles/app.css) is 1240 and is the documented width for a page of
+   reference tables and forms, on the argument DESIGN.md makes — a token table
+   stretched to the grid cap puts the name a metre from the value it names, and
+   a reference table is not a data grid. The class is on the element in
+   views/Data/index.tsx, so the measure is declared where a reader looking at
+   the markup can see it rather than hidden in this rule.
+   Padding is gone for the same reason it is gone from Cockpit and Capacity:
+   `.shell__content` already pads. */
 .data-view {
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
-  padding: var(--sp-6);
-  max-width: 880px;
-  margin: 0 auto;
 }
 
 .data-view__header h1 {
@@ -231,8 +238,18 @@
 
 /* ---- Inputs ---- */
 
+/* THE BOUNDARY IS --c-border-strong, WHICH IS THE WHOLE REASON THE TOKEN
+   EXISTS. This drew itself in --c-border — 1.23:1 light, 1.60 dark — where
+   WCAG 1.4.11 asks 3:1 of exactly this: the visual boundary needed to identify
+   a control. On a panel of rate-card rows it is also the only thing separating
+   "you may type here" from "this is a computed total". 3.38 / 3.25 now.
+   Hover moves to --c-text-faint, because the old hover WAS --c-border-strong
+   and a resting state that already looks hovered has no hover left.
+   Same skin as `.ui-field` (components/ui/ui.css), declared here rather than
+   composed because these inputs are rendered by four panels that each build
+   their own markup; `.ui-field` is what they should become. */
 .data-input {
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--c-border-strong);
   border-radius: var(--r-input);
   background: var(--c-surface);
   color: var(--c-text);
@@ -243,7 +260,7 @@
 }
 
 .data-input:hover {
-  border-color: var(--c-border-strong);
+  border-color: var(--c-text-faint);
 }
 
 .data-input--inline {
@@ -252,10 +269,15 @@
   padding: var(--sp-1) var(--sp-2);
 }
 
+/* The inline variant hides its boundary until you reach for it, which is the
+   one case 1.4.11 forgives: the affordance arrives on hover and on focus, and
+   the text it holds is the value itself. Revealed in --c-border-strong for the
+   same reason the resting field is — once a boundary is drawn at all, it is
+   the thing identifying a control and owes 3:1. */
 .data-input--inline:hover,
 .data-input--inline:focus-visible {
   background: var(--c-surface);
-  border-color: var(--c-border);
+  border-color: var(--c-border-strong);
 }
 
 .data-input--num {

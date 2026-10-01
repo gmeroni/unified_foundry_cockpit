@@ -12,7 +12,7 @@
  * auto-flow would produce BY ACCIDENT for unrelated bars. The lane comes from
  * roadmapModel.packLanes and nothing else.
  *
- * WHY NOT .segbar. recipes.css's proportional bar is semantically the same
+ * WHY NOT .meter. recipes.css's proportional bar is semantically the same
  * object — one track, N segments sized by flex-grow — and .rm-bar steals its two
  * good ideas verbatim (overflow: hidden, a min-width on the segment). It is not
  * reused because of border-radius: var(--r-pill). On a 22px bar that is an 11px
@@ -257,7 +257,7 @@
 }
 
 /* A hairline between adjacent quarters, so two contracted ones still read as
-   two. The .segbar--divided idea, on --c-surface so it works on either fill. */
+   two. The .meter--divided idea, on --c-surface so it works on either fill. */
 .rm-bar__seg + .rm-bar__seg {
   border-left: 1px solid var(--c-surface);
 }
