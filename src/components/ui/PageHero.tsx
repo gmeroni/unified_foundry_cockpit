@@ -5,6 +5,28 @@
 // than summarised, because losing it to a rewrite is how this repo lost one
 // set of arguments already.
 //
+// TAKING THIS COMPONENT WILL BREAK YOUR ROUTE'S e2e LANDMARK. Read this
+// before you wonder why a spec that touched nothing of yours went quiet.
+//
+// Four views have hit it, each discovering it alone. `e2e/fixtures.ts`'s
+// LANDMARK map pins most routes with `getByRole('heading', { name: '…' })`,
+// written when a page title was a constant. The moment your <h1> becomes a
+// computed claim, no heading by that name exists and the landmark matches
+// nothing — and `landmark()` matches with `exact: true`, so a name carrying a
+// month range or a figure is no use either.
+//
+// The failure does not present as a failure. A landmark that never resolves
+// ABORTS THE WHOLE SWEEP at that navigation, so a spec walking every route
+// stops at the first broken one and reports a handful of failures from the
+// routes it did reach. A pairs-counted tripwire catches a sweep that measures
+// the wrong thing and is silent about one that never finishes: a single stale
+// landmark hid 378 contrast pairs per theme for a day.
+//
+// So re-pin to something whose words are the product's vocabulary rather than
+// its reading of the data — a section head, a panel title, a tablist. And do
+// it in one place: `e2e/fixtures.ts` has no merge, so two agents editing it in
+// the same hour means one landmark silently disappears.
+//
 // THE HEADLINE IS A PROP AND IT MUST STAY ONE. "September is short three
 // skills" is a CLAIM ABOUT THE DATA, derived in the view's own model — which
 // is also where the branch for a clean quarter lives. A hardcoded claim over a

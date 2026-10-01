@@ -367,6 +367,25 @@ fit. It needs one to be comfortable.
 Two rosters side by side at 3440 is not available: 1800 ÷ 2 puts a week column
 under the minimum cell box. They stay stacked.
 
+### A computed headline breaks every test that pinned the page title
+
+Four views have now had to move their e2e landmark for the same reason: their
+`<h1>` stopped being a constant and became a claim about the data, so
+`getByRole('heading', { name: 'Contract & SOW' })` and its three siblings
+match nothing. Nobody warned anybody; each agent discovered it alone.
+
+**It is a general consequence of this direction.** Headlines assert something
+true about live data — that is the rule that keeps them honest — so no test
+may pin one. Pin a section head, a panel title or a tablist: something whose
+words are the product's vocabulary rather than its reading of the data.
+
+The failure is worse than it looks, because of how it presents. A landmark
+that no longer resolves **aborts the whole sweep at that navigation**, so a
+spec sweeping every route stops at the first broken one and reports a handful
+of failures from routes it did reach. A pairs-counted tripwire catches a sweep
+that measures the *wrong thing* and is silent about a sweep that *never
+finishes*. One such landmark hid 378 pairs per theme for a day.
+
 ### The wordmark sits above the headline
 
 The nav box is identical on every screen at every width — chrome that changes
