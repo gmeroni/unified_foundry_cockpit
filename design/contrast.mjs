@@ -20,6 +20,12 @@
  * resolves its effective background by climbing until something is opaque, and
  * measures that — compositing alpha rather than ignoring it.
  *
+ * DO NOT CHAIN THE SELF-TEST WITH `&&`. This script exits non-zero when it
+ * finds failures, and `_selftest` is a fixture that is SUPPOSED to fail — five
+ * planted pairs per theme. So `contrast.mjs _selftest && contrast.mjs`
+ * short-circuits after the first command and the sweep never runs, while the
+ * shell reports something that looks like success. Run them as two commands.
+ *
  *   node design/contrast.mjs [screen ...]
  *
  * THE READING ITSELF NOW LIVES IN design/contrast-probe.mjs, and this file is

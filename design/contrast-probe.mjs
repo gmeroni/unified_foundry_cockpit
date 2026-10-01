@@ -527,6 +527,27 @@ const probe = ({ exempt }) => {
 export async function settle(page) {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
+  // 300ms SETTLES A THEME TRANSITION AND NOT A TIMED DISMISSAL, and the gap
+  // is a real hazard rather than a theoretical one: measured on a failed save,
+  // `.ui-toast__msg` scores 2.14 light / 2.91 dark while it is fading and 0
+  // fails once it is gone. A sweep that lands on a live toast therefore
+  // reports a defect in a component that does not have one, and reports it
+  // only sometimes, which is the worst shape a red can take.
+  //
+  // I TRIED AWAITING `document.getAnimations()` HERE AND IT WAS THE WRONG
+  // PLACE. Every CSS transition in the app is an animation by that API, so the
+  // wait stopped being "settle the page" and became "wait for the slowest
+  // thing anything might be doing" — three consecutive mockup sweeps that had
+  // been finishing comfortably blew a ten-minute timeout. Filtering to
+  // finite-duration running animations was not enough, and tightening the
+  // filter further would have meant guessing which transitions count.
+  //
+  // This belongs to the APP spec, not to the shared probe. The mockups have no
+  // toasts; only `e2e/contrast.spec.ts` can land on one, it is the only caller
+  // that knows the toast's selector and its dismissal time, and it is the only
+  // one that can choose between waiting the toast out and excluding it. A
+  // shared helper paying a whole-app cost for one caller's transient is the
+  // same mistake as a view putting its own margin on a shared slot.
 }
 
 /**
