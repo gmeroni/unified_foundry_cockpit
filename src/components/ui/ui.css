@@ -516,6 +516,8 @@
   width: 100%;
 }
 
+/* (0,4,0) — :hover and both :not() arguments each count as a class, so this
+   outranks any bare .ui-field rule and is outranked by a two-class state. */
 .ui-field:hover:not(:disabled):not([aria-invalid='true']) {
   border-color: var(--c-text-faint);
 }

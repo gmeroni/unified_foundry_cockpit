@@ -515,6 +515,10 @@
   white-space: nowrap;
 }
 
+/* (0,4,2) — three :not() arguments plus .dtab, over thead and th. This is the
+   rule the column modifiers lost to: a bare .dtab__wide is (0,1,0) and never
+   stood a chance, which put a 34px switch 200px from its own heading. Every
+   modifier in this sheet is compounded with its cell for that reason. */
 .dtab thead th:not(.dtab__wide):not(.dtab__mid):not(.dtab__code) {
   text-align: right;
 }

@@ -453,11 +453,20 @@
   /* Inside a two-region page, anything that is NOT the region grid is still a
      column of rows and still owes the cap.
      `.meas` is excluded as well as `.layout` because it is ALREADY a cap and a
-     narrower one — this selector is (0,3,0) and lands after `.meas` in the
-     cascade, so without the exclusion it would quietly widen the one page that
-     had asked to stay narrow. Both exclusions say the same thing: this rule is
+     narrower one — so without the exclusion this would quietly widen the one
+     page that had asked to stay narrow. Both exclusions say the same thing:
+     this rule is
      the DEFAULT cap, and a view that has stated its own measure has answered
-     the question already. */
+     the question already.
+
+     THIS SELECTOR IS (0,5,0). It said (0,3,0) here until a gate computed it,
+     and that wrong number is not harmless trivia — an agent overriding this
+     rule read it, wrote a (0,4,0) selector, and got a page that rendered
+     EXACTLY as before. They found it by re-measuring a pixel distance, not by
+     reading the sheet. `:not(a):not(b)` sums: .shell + :has(.layout) +
+     .shell__content + :not(.layout) + :not(.meas) is five classes. To beat
+     it from a view sheet you need six, and `scripts/specificity.test.mjs`
+     will now make you write the number down. */
   .shell:has(.layout) .shell__content > :not(.layout):not(.meas) {
     max-width: var(--page-col);
     /* `0 auto`, NOT `auto`. Centring was wrong and this branch was unexercised

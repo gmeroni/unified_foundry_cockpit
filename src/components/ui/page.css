@@ -289,6 +289,7 @@
 /* DESIGN.md rule 2: the dark palette is written twice, and a test enforces
    identical property sets. The media block is the fallback for JS-off and for
    a CSP that forgot to nonce the theme script. It has already drifted once. */
+/* (0,4,1) on the hero rule below, (0,3,0) on the bare :root — :not() sums. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) .hero::before {
     background:

@@ -97,8 +97,26 @@ export interface HeroFigure {
 
 export interface PageHeroAction {
   label: ReactNode;
-  /** Renders a next/link. Exactly one of href / onClick. */
+  /** Renders a next/link. */
   href?: string;
+  /**
+   * Renders a <button> on its own, or fires on the way out when combined with
+   * `href`.
+   *
+   * BOTH TOGETHER IS ALLOWED, and the constraint it replaces was costing real
+   * sentences. This used to read "exactly one of href / onClick", which meant
+   * a hero CTA could navigate or set state but not both — so the Roadmap,
+   * whose actual sentence is "Price Q4.26", could not write it: Project
+   * Estimates renders cards for the SELECTED quarter only, and a reader on
+   * Q3.26 who clicked through would land on Q3.26's cards. A button that lies
+   * about where it goes is worse than a vaguer label, so it shipped as "Price
+   * the uncovered quarters" instead.
+   *
+   * Navigate-and-set-state is one user intent, not two, and the Roadmap's own
+   * bar hit zones already express it with <Link> plus onClick. Keep the
+   * handler synchronous and side-effect-only: it runs before navigation and
+   * must not preventDefault, or the link stops being a link.
+   */
   onClick?: () => void;
 }
 
@@ -134,7 +152,7 @@ type FigsStyle = CSSProperties & { '--figs-cols'?: string };
 function Action({ action, className }: { action: PageHeroAction; className: string }) {
   if (action.href !== undefined) {
     return (
-      <Link className={className} href={action.href}>
+      <Link className={className} href={action.href} onClick={action.onClick}>
         {action.label}
       </Link>
     );

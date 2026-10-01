@@ -491,7 +491,12 @@
   --c-focus-ring: rgba(160, 153, 250, 0.28);
 }
 
-/* ---- System dark, only when the app has not set an explicit theme ---- */
+/* ---- System dark, only when the app has not set an explicit theme ----
+   The guard below is (0,3,0): :root plus two :not() attribute selectors,
+   which SUM. It must outrank nothing and be outranked by the explicit
+   [data-theme] block, which is (0,1,0) — so the two never compete, and that
+   is the whole reason this is written as a :not() pair rather than a plain
+   :root. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
     color-scheme: dark;
