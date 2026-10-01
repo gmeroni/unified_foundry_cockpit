@@ -161,9 +161,15 @@ thead .dg__cell--sticky {
   border-bottom: 1px solid var(--c-border);
 }
 
+/* NOT CENTRED. `EmptyState` is left-aligned now and ui.css argues the case;
+   this cell spans every column, so a `text-align: center` here would re-centre
+   the block inside it and the component's own alignment would look broken on
+   the one consumer that gives it the most room. Left means the title starts
+   against the FIRST COLUMN, where the row the reader came looking for would
+   have been. */
 .dg__empty {
   padding: 0;
-  text-align: center;
+  text-align: left;
   color: var(--c-text-faint);
   font-family: var(--font-sans);
 }

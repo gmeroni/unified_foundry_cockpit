@@ -15,12 +15,16 @@
  *
  * The one deviation from that note: cockpit.css predicted styles/recipes.css
  * as the destination. It is here instead, beside the components that render
- * it. recipes.css loads second, before app.css and ui.css, and three of these
- * rules override something declared in one of those at EQUAL specificity —
- * `.hero__eyebrow` over `.eyebrow` (0,1,0) each is the sharpest case. In
- * recipes.css those overrides would hold on source order inside one file; here
- * they hold because the whole sheet loads after. A cascade that depends on
- * block order within a file is a cascade one refactor from breaking.
+ * it. recipes.css loads second, before app.css and ui.css, and rules in this
+ * file override things declared in those at EQUAL specificity. In recipes.css
+ * those overrides would hold on source order inside one file; here they hold
+ * because the whole sheet loads after. A cascade that depends on block order
+ * within a file is a cascade one refactor from breaking.
+ *
+ * The sharpest case USED to be `.hero__eyebrow` over `.eyebrow`, (0,1,0) each,
+ * and it is gone: the recipe now sets the ink this rule was overriding to. The
+ * ordering property still matters and is still the reason this file is last —
+ * it is simply no longer being leaned on by the colour of the eyebrow.
  *
  * THE NAMES ARE THE DIRECTION'S. `.hero` / `.hero--compact` / `.figs` / `.fig`
  * / `.band` / `.band__cols` / `.sect` / `.spark` are the published vocabulary
@@ -98,6 +102,47 @@
  * degrees of hue. No chrome pigment may collide with a semantic; the
  * decoration yields. Same centres, same radii, no new hex.
  *
+ * THE MESH'S VERTICAL GEOMETRY IS ABSOLUTE, AND THAT IS THE FIX FOR A DEFECT
+ * DESIGN.md NAMED. Every stop below was once sized and positioned in
+ * PERCENTAGES OF THE HERO on both axes, which made hero height a hidden input
+ * to the eyebrow's contrast: a taller hero scales the hot band down onto the
+ * eyebrow's row, and the eyebrow sits at a FIXED distance from the top because
+ * the padding is fixed. Measured off the painted pixels under the glyphs, dark
+ * at 1280, hero height the only variable:
+ *
+ *     hero 322px  4.84      hero 418px  4.62
+ *     hero 332px  4.84      hero 661px  4.45
+ *     hero 375px  4.70      hero 717px  4.40   <- FAILS 4.5
+ *
+ * THAT COUPLING IS WORSE THAN IT LOOKS, because this direction computes its
+ * headlines from LIVE DATA. Capacity's headline length is a function of the
+ * longest skill-profile name in the store, so a profile long enough to force a
+ * fourth line fails the gate on a page nobody edited, in a commit that touches
+ * no CSS. A contrast result must not be a function of a row in a database.
+ *
+ * SO THE VERTICAL AXIS RESOLVES AGAINST `--mesh-ref` AND NOT AGAINST THE
+ * ELEMENT. Horizontal stays in percentages, which is correct and was never the
+ * bug: the mesh SHOULD travel with the width, because the no-text zone on the
+ * right fifth is defined as a fraction of the column. It is written as
+ * `calc(var(--mesh-ref) * <the old percentage>)` rather than as nine computed
+ * px literals so the diff reads as what it is — the same six centres and the
+ * same six radii, resolved against a fixed ruler — and so changing the ruler is
+ * one edit rather than eighteen. NO NEW PIGMENT, no stop moved, no ink
+ * brightened: the collision rule took the ruby and the magenta off this mesh
+ * and it would take the rest if a fix here tried to buy margin with colour.
+ *
+ * 322px IS THE COMPACT COCKPIT HERO, i.e. the shortest one the app renders and
+ * the one row of that table that was comfortably passing. Pinning to the best
+ * measurement rather than to an average is deliberate: every other height now
+ * reads what 322 read, instead of every height meeting in the middle.
+ *
+ * WHAT IT COSTS, stated rather than discovered: in a hero TALLER than the
+ * reference the mesh now finishes higher up and the bottom of the card is the
+ * base fill. That is not a seam — every radial stop ends in its own transparent
+ * and the base `linear-gradient` extends its last colour — and on the full
+ * register it is an improvement, because the mesh is a top-of-page decoration
+ * and the lede and the pill were previously sitting in the tail of it.
+ *
  * THE TOP SCRIM IS LOAD-BEARING. Without it the indigo stop peaks across the
  * top of the field, which is exactly where the eyebrow and the headline sit,
  * and a contrast gate cannot see it: it reads background-color, a gradient has
@@ -129,6 +174,14 @@
  * padding instead.
  */
 .hero {
+  /* THE MESH'S VERTICAL RULER. See the block comment above: the stops resolve
+     their radii and their centres against this and not against the element, so
+     the eyebrow's ground is the same whatever the headline does. It is the
+     compact Cockpit hero's measured height. A view MAY override it — a hero
+     with a genuinely different proportion is a different decoration — but
+     doing so re-enters the coupling this token exists to remove, so measure
+     the eyebrow if you do. */
+  --mesh-ref: 322px;
   position: relative;
   overflow: hidden;
   border-radius: var(--r-card);
@@ -154,13 +207,37 @@
       rgba(255, 255, 255, 0.6) 48px,
       rgba(255, 255, 255, 0) 96px
     ),
-    radial-gradient(120% 90% at 4% 10%, #f5e9d4 0%, rgba(245, 233, 212, 0) 55%),
-    radial-gradient(80% 70% at 26% 0%, #ffcf9e 0%, rgba(255, 207, 158, 0) 60%),
-    radial-gradient(90% 90% at 52% 6%, #cbc2ff 0%, rgba(203, 194, 255, 0) 62%),
-    radial-gradient(85% 95% at 76% -6%, #533afd 0%, rgba(83, 58, 253, 0) 58%),
-    radial-gradient(70% 80% at 96% 16%, #533afd 0%, rgba(83, 58, 253, 0) 60%),
-    radial-gradient(60% 60% at 88% 0%, #cbc2ff 0%, rgba(203, 194, 255, 0) 55%),
-    linear-gradient(180deg, #eef1ff 0%, #ffffff 78%);
+    radial-gradient(
+      120% calc(var(--mesh-ref) * 0.9) at 4% calc(var(--mesh-ref) * 0.1),
+      #f5e9d4 0%,
+      rgba(245, 233, 212, 0) 55%
+    ),
+    radial-gradient(
+      80% calc(var(--mesh-ref) * 0.7) at 26% 0,
+      #ffcf9e 0%,
+      rgba(255, 207, 158, 0) 60%
+    ),
+    radial-gradient(
+      90% calc(var(--mesh-ref) * 0.9) at 52% calc(var(--mesh-ref) * 0.06),
+      #cbc2ff 0%,
+      rgba(203, 194, 255, 0) 62%
+    ),
+    radial-gradient(
+      85% calc(var(--mesh-ref) * 0.95) at 76% calc(var(--mesh-ref) * -0.06),
+      #533afd 0%,
+      rgba(83, 58, 253, 0) 58%
+    ),
+    radial-gradient(
+      70% calc(var(--mesh-ref) * 0.8) at 96% calc(var(--mesh-ref) * 0.16),
+      #533afd 0%,
+      rgba(83, 58, 253, 0) 60%
+    ),
+    radial-gradient(
+      60% calc(var(--mesh-ref) * 0.6) at 88% 0,
+      #cbc2ff 0%,
+      rgba(203, 194, 255, 0) 55%
+    ),
+    linear-gradient(180deg, #eef1ff 0, #ffffff calc(var(--mesh-ref) * 0.78));
 }
 
 /* NOT DIMMED AND NOT REPLACED: RE-PIGMENTED WITH ITS OWN PIGMENTS. Same six
@@ -172,13 +249,41 @@
    from a ground it is lighter than. */
 [data-theme='dark'] .hero::before {
   background:
-    radial-gradient(120% 90% at 4% 10%, rgba(245, 233, 212, 0.16) 0%, rgba(245, 233, 212, 0) 55%),
-    radial-gradient(80% 70% at 26% 0%, rgba(255, 207, 158, 0.15) 0%, rgba(255, 207, 158, 0) 60%),
-    radial-gradient(90% 90% at 52% 6%, rgba(203, 194, 255, 0.18) 0%, rgba(203, 194, 255, 0) 62%),
-    radial-gradient(85% 95% at 76% -6%, rgba(83, 58, 253, 0.42) 0%, rgba(83, 58, 253, 0) 58%),
-    radial-gradient(70% 80% at 96% 16%, rgba(83, 58, 253, 0.38) 0%, rgba(83, 58, 253, 0) 60%),
-    radial-gradient(60% 60% at 88% 0%, rgba(203, 194, 255, 0.14) 0%, rgba(203, 194, 255, 0) 55%),
-    linear-gradient(180deg, rgba(28, 30, 84, 0.9) 0%, rgba(28, 30, 84, 0) 78%);
+    radial-gradient(
+      120% calc(var(--mesh-ref) * 0.9) at 4% calc(var(--mesh-ref) * 0.1),
+      rgba(245, 233, 212, 0.16) 0%,
+      rgba(245, 233, 212, 0) 55%
+    ),
+    radial-gradient(
+      80% calc(var(--mesh-ref) * 0.7) at 26% 0,
+      rgba(255, 207, 158, 0.15) 0%,
+      rgba(255, 207, 158, 0) 60%
+    ),
+    radial-gradient(
+      90% calc(var(--mesh-ref) * 0.9) at 52% calc(var(--mesh-ref) * 0.06),
+      rgba(203, 194, 255, 0.18) 0%,
+      rgba(203, 194, 255, 0) 62%
+    ),
+    radial-gradient(
+      85% calc(var(--mesh-ref) * 0.95) at 76% calc(var(--mesh-ref) * -0.06),
+      rgba(83, 58, 253, 0.42) 0%,
+      rgba(83, 58, 253, 0) 58%
+    ),
+    radial-gradient(
+      70% calc(var(--mesh-ref) * 0.8) at 96% calc(var(--mesh-ref) * 0.16),
+      rgba(83, 58, 253, 0.38) 0%,
+      rgba(83, 58, 253, 0) 60%
+    ),
+    radial-gradient(
+      60% calc(var(--mesh-ref) * 0.6) at 88% 0,
+      rgba(203, 194, 255, 0.14) 0%,
+      rgba(203, 194, 255, 0) 55%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(28, 30, 84, 0.9) 0,
+      rgba(28, 30, 84, 0) calc(var(--mesh-ref) * 0.78)
+    );
 }
 
 /* DESIGN.md rule 2: the dark palette is written twice, and a test enforces
@@ -187,13 +292,41 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) .hero::before {
     background:
-      radial-gradient(120% 90% at 4% 10%, rgba(245, 233, 212, 0.16) 0%, rgba(245, 233, 212, 0) 55%),
-      radial-gradient(80% 70% at 26% 0%, rgba(255, 207, 158, 0.15) 0%, rgba(255, 207, 158, 0) 60%),
-      radial-gradient(90% 90% at 52% 6%, rgba(203, 194, 255, 0.18) 0%, rgba(203, 194, 255, 0) 62%),
-      radial-gradient(85% 95% at 76% -6%, rgba(83, 58, 253, 0.42) 0%, rgba(83, 58, 253, 0) 58%),
-      radial-gradient(70% 80% at 96% 16%, rgba(83, 58, 253, 0.38) 0%, rgba(83, 58, 253, 0) 60%),
-      radial-gradient(60% 60% at 88% 0%, rgba(203, 194, 255, 0.14) 0%, rgba(203, 194, 255, 0) 55%),
-      linear-gradient(180deg, rgba(28, 30, 84, 0.9) 0%, rgba(28, 30, 84, 0) 78%);
+      radial-gradient(
+        120% calc(var(--mesh-ref) * 0.9) at 4% calc(var(--mesh-ref) * 0.1),
+        rgba(245, 233, 212, 0.16) 0%,
+        rgba(245, 233, 212, 0) 55%
+      ),
+      radial-gradient(
+        80% calc(var(--mesh-ref) * 0.7) at 26% 0,
+        rgba(255, 207, 158, 0.15) 0%,
+        rgba(255, 207, 158, 0) 60%
+      ),
+      radial-gradient(
+        90% calc(var(--mesh-ref) * 0.9) at 52% calc(var(--mesh-ref) * 0.06),
+        rgba(203, 194, 255, 0.18) 0%,
+        rgba(203, 194, 255, 0) 62%
+      ),
+      radial-gradient(
+        85% calc(var(--mesh-ref) * 0.95) at 76% calc(var(--mesh-ref) * -0.06),
+        rgba(83, 58, 253, 0.42) 0%,
+        rgba(83, 58, 253, 0) 58%
+      ),
+      radial-gradient(
+        70% calc(var(--mesh-ref) * 0.8) at 96% calc(var(--mesh-ref) * 0.16),
+        rgba(83, 58, 253, 0.38) 0%,
+        rgba(83, 58, 253, 0) 60%
+      ),
+      radial-gradient(
+        60% calc(var(--mesh-ref) * 0.6) at 88% 0,
+        rgba(203, 194, 255, 0.14) 0%,
+        rgba(203, 194, 255, 0) 55%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(28, 30, 84, 0.9) 0,
+        rgba(28, 30, 84, 0) calc(var(--mesh-ref) * 0.78)
+      );
   }
 }
 
@@ -209,8 +342,17 @@
   align-items: start;
 }
 
-/* NEITHER THE RECIPE'S --c-text-faint NOR THE MOCKUP'S INDIGO, AND A PAINTED
- * PIXEL IS WHY.
+/* THE COLOUR DECLARATION IS GONE FROM HERE AND THE ARGUMENT IS NOT.
+ *
+ * This rule used to set `color: var(--c-text-muted)` to override the eyebrow
+ * recipe's --c-text-faint. The recipe now SETS muted (styles/recipes.css, and
+ * its block there carries the measurements), so restating it here would be a
+ * declaration that looks like it does something — the quiet lie this file
+ * spends its comments hunting. What follows is why this element was the first
+ * one to need it, kept because it is the evidence the recipe change rests on.
+ *
+ * NEITHER THE RECIPE'S OLD --c-text-faint NOR THE MOCKUP'S INDIGO, AND A
+ * PAINTED PIXEL IS WHY.
  *
  * The eyebrow sits at the top of the mesh, which is where the lilac and indigo
  * stops are hottest — and a gradient has no background-color, so walking the
@@ -222,8 +364,8 @@
  * DESIGN.md rule 11 exactly: a model of a value standing in for a reading of
  * it, and the model was the optimistic one.
  *
- * --c-text-faint is worse (3.30 / 2.35) and is the recipe's default, which is
- * why the recipe is overridden rather than followed. --c-text-muted is what
+ * --c-text-faint is worse (3.30 / 2.35) and WAS the recipe's default, which is
+ * why this rule overrode it. --c-text-muted is what
  * the direction already certifies for this field — stripi.css's --ink-2 IS
  * this value, and its own note says --ink-mute "does not belong on this field"
  * in either theme. Swept across the whole text box with the copy made
@@ -233,12 +375,19 @@
  *
  * It also stops indigo appearing on something that is not interactive, which
  * the colour strategy asks for and the first version of this rule talked its
- * way out of by analogy to the wordmark — a mark that is inside a link.
- *
- * (0,1,0) OVER `.eyebrow`'s (0,1,0), SO IT WINS ON SHEET ORDER. This file loads
- * after styles/recipes.css; see the header. */
+ * way out of by analogy to the wordmark — a mark that is inside a link. */
 .hero__eyebrow {
-  color: var(--c-text-muted);
+  /* `fit-content`, so that measuring this measures the WORDS. It is a <p>, so
+     its box ran the full 622px of the column while its glyphs were 216. A
+     gate that samples a text box was therefore scoring the eyebrow against
+     whatever the mesh does in 400px of empty space to the right of it —
+     4.44:1 on a screen whose glyphs are on 4.69. Shrink-wrapping moves no
+     pixel (the text is left-aligned and the element has no fill or border)
+     and makes every future reading of this element honest in both
+     directions. Same lesson as sampling line boxes instead of element boxes
+     in the checker, applied on the CSS side: if the box is not the ink, the
+     box is not the measurement. */
+  width: fit-content;
 }
 
 /* THE DISPLAY STEP ARRIVES WITH THE HERO, WHICH IS WHAT DESIGN.md SAID WOULD

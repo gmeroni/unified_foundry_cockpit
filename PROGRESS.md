@@ -4,10 +4,10 @@ Branch `worktree-cockpit-sheet-redesign`. Nothing pushed; nothing merged to
 `main`. Updated as work lands — if a line here disagrees with the code, the
 code is right and this file is stale.
 
-**Baselines right now:** `npm test` 68 files / 1327 passed / 20 skipped ·
-`test:e2e` 67 passed / 1 skipped · typecheck, lint, build clean ·
-`design/contrast.mjs` and `design/measure.mjs` clean on all 8 mockups in both
-themes.
+**Baselines right now:** `npm test` 73 files / 1432 passed / 20 skipped ·
+typecheck, lint, build clean · `design/contrast.mjs` and `design/measure.mjs`
+clean on all 8 mockups in both themes · `e2e/contrast.spec.ts` **green**, 1188
+pairs per theme. `test:e2e` in full is the coordinator's run.
 
 ---
 
@@ -33,9 +33,19 @@ themes.
 | Contract & SOW | **done** `02841aa` |
 | Data & Settings | **done** `b051b26` |
 | States, refusals, `/admin`, error pages | **done** `cdb7e94` |
-| Shared reconciliation pass | **running** |
-| Project Estimates | **blocked** — merge gate |
-| Roadmap | **blocked** — merge gate |
+| Shared reconciliation pass | **done** |
+| Project Estimates | **running** — unblocked |
+| Roadmap | **running** — unblocked |
+
+**The merge gate is open and already absorbed.** `worktree-cockpit-ui-four`
+merged to `main` as `eaf7c6f` (PR #11), and `origin/main` is a **full
+ancestor** of this branch — verified with `git merge-base --is-ancestor`. So
+there is nothing to rebase and no conflict surface: the Demand and Roadmap
+work this plan routed around has been in the tree the whole time it was being
+routed around. Every view agent was told that directory was owned by an
+unmerged branch; that was over-cautious rather than wrong, and the cost was
+one dead `--segbar-h` and ~20 unrenamed `variant` call sites, both now in the
+Estimates brief.
 
 Everything not blocked by the merge gate is built. What remains before this is
 reviewable as a whole: the reconciliation pass (below), one serial full-suite
@@ -93,41 +103,68 @@ exclusive, and while any agent holds it `npm run test:e2e` aborts at
 
 ---
 
-## Open failures in the new app contrast gate
+## The app contrast gate is GREEN
 
-`e2e/contrast.spec.ts` blocks, so `npm run test:e2e` is red until these land.
-Four distinct pairs, all 11px weight 600, all within 0.6 of the line.
+`e2e/contrast.spec.ts` passes in both themes, **1188 pairs scored per theme**
+across six routes (cockpit 189, capacity 437, demand 142, roadmap 38, contract
+148, data 234), and the fixture still finds exactly its six planted failures.
 
-| ratio | where | pair |
-|---|---|---|
-| 3.93 | `.summary-drawer__teaser-label` (demand) | faint ink on a lavender tint |
-| 4.09 | the same, **dark** | |
-| 4.19 | `tfoot .dg__foot.dg__cell--sticky` (demand, capacity) | faint ink on a tinted footer |
-| 4.11 | `.contract-hero__cue` (contract) | `--c-text` at `opacity: 0.65` |
+The four pairs this section used to list were one decision and not four bugs.
+**The eyebrow recipe took `--c-text-muted`.** `--c-text-faint` measures 5.08
+on white — half a point in hand, and half a point does not survive a tint, and
+a recipe applied by twenty-odd selectors in fifteen files cannot know its
+ground. Measured A/B on the same pixel in the same run:
+`.summary-drawer__teaser-label` went 3.93 → 9.09 light and 4.09 → 8.51 dark.
+`src/styles/recipes.css` carries the whole argument, including why the sticky
+footer cell is *not* quoted with an after-number.
 
-**Three of the four are one decision, not three bugs.** The eyebrow recipe
-(`src/styles/recipes.css:320`) sets `--c-text-faint`, which measures 5.08 on
-white and loses its margin the moment the ground is tinted. The recipe cannot
-know its ground. The fix is a colour that survives a tint — and it **must be
-measured, not computed**: every hand-computed ratio on this project has been
-wrong, and the gate is the only thing that measures this one. Deferred until
-the view batch lands and the dev slot is free.
+`.eyebrow--strong` went with it: it pointed at the token the base rule now
+carries and had no call site anywhere.
 
-The fourth is contract's and is a design call rather than a lint fix: the 0.65
-is a deliberate hidden affordance that firms on hover, and raising it to pass
-a gate deletes somebody's intent.
+**The gate had stopped being able to reach a route, and that is the finding
+worth keeping.** `e2e/fixtures.ts`'s landmark for `data` asked for a heading
+named "Data & Settings". That view's `<h1>` became a computed claim in the
+rebuild, so no heading by that name exists any more and *every* sweep aborted
+at the sixth navigation, in both themes — not with "data has a failure" but
+with "the landmark is not visible". It is a panel head now (`Work Order
+registry`). Per-theme pairs went from the 810 in that spec's header to 1188.
+A gate that cannot reach a page reports nothing useful about it; that is the
+fourth time on this project and the first where a *fixture* was the blind
+spot rather than the probe.
 
 ---
 
-## Queued for the reconciliation pass (running)
+## The reconciliation pass: done
 
-The mesh's absolute stop positions, the eyebrow-on-tint failure, the hatch
-token upstream as `--c-hatch-*`, five Contract sheet renames, a shared
-`src/lib/words.ts`, `EmptyState` left-aligned with its dead `icon` prop
-dropped, and `.ui-btn--icon { background: transparent }` — which is live
-app-wide today: an **enabled** icon button has no background token, so it
-falls through to Chromium's `buttonface` (`rgb(107,107,107)` in dark) while
-the *disabled* variant correctly declares transparent. Inverted semantics.
+All seven landed. No commit; the tree carries them.
+
+- **The mesh's vertical axis is absolute.** `--mesh-ref: 322px` on `.hero`;
+  every stop's radius and centre is `calc(var(--mesh-ref) * <its old
+  percentage>)`, horizontal untouched. Hero height no longer moves the
+  eyebrow's ratio **at all** across a 451px spread — 4.84 at every compact
+  height, 5.01 at every full one, where before it fell 4.84 → 4.40. `DESIGN.md`
+  has the before/after table and the horizontal residual that is left.
+- **The eyebrow recipe takes `--c-text-muted`.** See above.
+- **`--c-hatch-*` is in `styles/recipes.css`**, with the `.rail` lazy re-point.
+  Contract's four wearers consume it; it was never Contract's to own.
+- **Five Contract sheets renamed** to the regions they style. `contract.css`
+  declares what the five override, so it stays first in `app/globals.css`'s
+  import block and the constraint is written above the block, where a filename
+  cannot carry it.
+- **`src/lib/words.ts`**, with `src/lib/words.test.ts`. Four view models
+  collapsed onto it, not two: Capacity's and Data's copies were the same
+  functions over a longer word list. The shared copy takes TWELVE, so
+  `countWord(11)` reads "eleven" on the Cockpit and in Contract where it read
+  "11". One test pinned the old cap and was pinning a cap rather than a
+  behaviour.
+- **`EmptyState` is left-aligned and has no `icon` prop.** Six call sites,
+  none passed one, and the badge spent the system's one indigo on something
+  non-interactive. `.dg__empty`'s `text-align: center` went with it, or the
+  `<td colSpan>` would have re-centred the block.
+- **`.ui-btn--icon` declares `background: transparent`.** It was falling
+  through to Chromium's `buttonface` — `rgb(107,107,107)` in dark, glyph at
+  3.24:1 — on every reorder arrow in the app, while the *disabled* variant
+  correctly declared transparent. `data.css`'s scoped stopgap is gone.
 
 Raised by the views and **not** in that pass, each needing a decision rather
 than an edit:
@@ -153,11 +190,15 @@ than an edit:
 - **The refusal bar's correct home is a slot in `AppShell` above `<main>`.**
   It sits in normal flow today, so a reader 3,000px down a roster does not see
   it; the second channel is already in the sticky chrome.
-- **`register="full"` has no consumer**, pending the mesh fix. The acceptance
-  table is in `app/states/catalogue.tsx`'s docblock.
-- Two stale comments: `recipes.css:297` lists a now-dead `.capacity__stat-label`,
+- Two stale comments: `recipes.css` lists a now-dead `.capacity__stat-label`,
   and `lib/tint.ts`'s docblock says the capacity grid uses a tint it no longer
-  uses.
+  uses. A third found during the pass: `.contract-hero__label` is in the
+  eyebrow recipe's selector list and renders nowhere — the Contract hero was
+  rebuilt around `PageHero`.
+- **`listOf` (Capacity) and `listPhrase` (Data) are the same function under
+  two names** and are the next `src/lib/words.ts` extraction. Left out
+  deliberately: the hand-back named three functions, and a rename across two
+  more directories is not a pure move.
 
 ---
 
@@ -171,9 +212,10 @@ Carried deliberately. Each is a real thing somebody should do, not a worry.
   and rewiring crosses the heatmap, the roadmap bars and the KPI rules. The
   heatmap ramp cap is exactly the failure that tier predicts. **Highest-value
   follow-up.**
-- **Pipeline's hatch is not implemented in the app.** `--c-pipeline` points at
-  a neutral, per the rule that pipeline takes no hue — but nothing draws the
-  hatch that is supposed to carry the meaning instead. Roadmap work.
+- ~~**Pipeline's hatch is not implemented in the app.**~~ Done: `--c-hatch` in
+  `styles/recipes.css`, four wearers on Contract. **Roadmap still has none** —
+  its unpriced segments are drawn by `roadmapImage.ts`'s canvas `hatch()` for
+  the export and by nothing in the DOM. That is the remaining half.
 - **The 1.4.11 boundary fix is not universal.** The shared field, select and
   data input moved to `--c-border-strong`; ~7 per-view hand-rolled inputs still
   draw their boundary in the row rule at 1.23:1. Most are under `Demand/`.

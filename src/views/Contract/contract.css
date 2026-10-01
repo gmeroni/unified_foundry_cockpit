@@ -2,12 +2,13 @@
  * contract.css — the Contract view's page structure, and the two marks the
  * whole screen is built out of: the proportional bar and the unsigned hatch.
  *
- * SIX SHEETS, AND THE FILE SET IS NOT THIS VIEW'S TO CHANGE. app/globals.css
- * declares the cascade order explicitly and is owned centrally, so the six
- * Contract entries in it are fixed for now. Four of the six names are
- * inherited from components this rebuild replaced; each file's own header
- * says what it holds NOW. The rename is in the hand-back, with the exact
- * import block.
+ * SIX SHEETS, AND THE OTHER FIVE WERE RENAMED. They used to carry the names
+ * of components this rebuild replaced — ContractSummary, PipelineBreakdown,
+ * SowTable, ContractDetailPanel, FundingBreakdown — and each one is now named
+ * for the REGION it styles. THIS ONE STAYS FIRST in app/globals.css's import
+ * block: it declares the base the other five override, so it is the one entry
+ * in that block whose position matters. The constraint is written there,
+ * above the block, because a filename cannot carry it.
  *
  * NOTHING BELOW RE-DECLARES A SHARED NAME. These are all somebody else's and
  * this view only consumes them:
@@ -100,60 +101,13 @@
 }
 
 /*
- * UNSIGNED IS A NEUTRAL HATCH. Hatch is the CATEGORY and red ink is the
- * JUDGEMENT, and conflating them is what DESIGN.md's "colour is never the only
- * channel" table forbids twice over: pipeline takes NO hue at all, and the
- * money figure beside a hatched bar carries --c-deficit while the bar does
- * not. The deck shipped this two ways — a neutral hatch in the quarter strip
- * and a red hatch in the share bar, eighteen inches apart, meaning the same
- * thing — and resolved it to the neutral one. This is that resolution, built
- * from the app's own tokens.
- *
- * --c-pipeline IS THE STRIPE, which is the whole reason that token still
- * exists with a value. tokens.css points it at a neutral slate precisely so
- * the hatch can carry the meaning instead of a hue; a 55% mix over the surface
- * keeps the stripe visible as a TEXTURE without reading as a fifth category
- * colour. Measured against the track it sits in: 3.41:1 light, 3.26 dark —
- * over the 3:1 WCAG 1.4.11 asks of a non-text graphic that carries meaning.
- *
- * THE WHOLE MARK IS ONE DECLARATION AND THERE ARE FOUR WEARERS: the share
- * bars, the quarter chips, the legend swatch and the hero. Every attempt so
- * far to let each wearer draw its own has produced a disagreement — the deck
- * shipped TWO HATCH COLOURS (a neutral one in the quarter strip, a red one in
- * the share bar, eighteen inches apart, meaning the same thing) and then TWO
- * PITCHES (`.bar > i.hatched` at 4/8 against `.q--pipe` and `.leg__s--pipe`
- * at 3/6). The first draft of this file reproduced the second of those
- * faithfully: 3/6 on the bars, 4/8 on the chips, at two different mix
- * percentages. So the gradient is a custom property, and a wearer that wants
- * it says `background: var(--ct-hatch)` and nothing else. A fifth wearer
- * cannot reintroduce the disagreement, because there is nothing for it to get
- * wrong.
- *
- * THE GROUND IS A VARIABLE TOO, which is what makes the inverse surface two
- * declarations instead of a second copy of the gradient. Custom property
- * substitution is lazy, so `.rail` re-pointing the two colours re-resolves
- * `--ct-hatch` for everything inside it.
+ * THE HATCH ITSELF MOVED TO styles/recipes.css AS `--c-hatch-*`, and the whole
+ * argument moved with it: pipeline takes no hue, the gradient is one custom
+ * property so no wearer can draw its own, and `.rail` re-points the two
+ * colours rather than restating the gradient. This view is now a CONSUMER of
+ * that recipe and nothing more. Roadmap is the next wearer and it is in
+ * another directory, which is what made a view sheet the wrong home.
  */
-:root {
-  --ct-hatch-a: 3px;
-  --ct-hatch-b: 6px;
-  --ct-hatch-gap: var(--c-surface);
-  --ct-hatch-ink: color-mix(in srgb, var(--c-pipeline) 55%, var(--c-surface));
-  --ct-hatch: repeating-linear-gradient(
-    45deg,
-    var(--ct-hatch-gap) 0 var(--ct-hatch-a),
-    var(--ct-hatch-ink) var(--ct-hatch-a) var(--ct-hatch-b)
-  );
-}
-
-/* The inverse surface has a different ground, so the stripe is mixed over
-   THAT — the same mistake `.rail .meter` exists to prevent, one object along.
-   Without it the gaps are `--c-surface`, which on navy is a white bar rather
-   than a texture. */
-.rail {
-  --ct-hatch-gap: var(--c-brand-dark);
-  --ct-hatch-ink: color-mix(in srgb, var(--c-on-brand) 45%, var(--c-brand-dark));
-}
 
 /* COUNTED, NOT GUESSED. `.ct-bar > i` above is (0,1,1) — one class and one
    type — so a bare `.ct-bar__pipe` at (0,1,0) loses to it and every hatch on
@@ -161,7 +115,7 @@
    the failure shape DESIGN.md records four times in the mockup sheet and once
    in the shell; the fix is a compound selector, not `!important`. */
 .ct-bar > i.ct-bar__pipe {
-  background: var(--ct-hatch);
+  background: var(--c-hatch);
 }
 
 /* ---------------------------------------------------------------------- */

@@ -1,12 +1,11 @@
 /*
- * ContractSummary.css — the soft band: the caution, the quarter strip and its
- * legend.
+ * band.css — the soft band: the caution, the quarter strip and its legend.
  *
- * THE FILENAME IS INHERITED. The component it was named for is gone; this
- * sheet holds the band that replaced it. app/globals.css owns the import
- * order and is not this view's file to edit, so the six Contract names are
- * fixed for now — see contract.css's header, and the hand-back for the
- * rename.
+ * RENAMED from ContractSummary.css, which was the name of a component that no
+ * longer exists. A sheet named after a deleted component sends the next
+ * reader looking for a file that is not there; this one is named for the
+ * REGION it styles, which is what the screen and DESIGN.md both call it.
+ * app/globals.css carries the import order and the one constraint on it.
  */
 
 /* NO PLACEMENT RULE FOR THE CAUTION. It goes in `Band`'s `lead` slot, which
@@ -85,7 +84,7 @@
 
 .ct-q--pipe::before,
 .ct-leg__b--pipe {
-  background: var(--ct-hatch);
+  background: var(--c-hatch);
 }
 
 /* HATCHED, NOT RED. The chip says the CATEGORY — this quarter carries work no

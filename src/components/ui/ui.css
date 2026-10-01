@@ -209,11 +209,23 @@
   background: color-mix(in srgb, var(--c-deficit) 24%, var(--c-surface));
 }
 
-/* Icon-only compact button (reorder / inline actions) — square, ghost by default */
+/* Icon-only compact button (reorder / inline actions) — square, ghost by default
+ *
+ * `background: transparent` IS THE WHOLE BUG FIX AND IT WAS LIVE APP-WIDE.
+ * This rule said "ghost by default" and never declared a ground, so an ENABLED
+ * icon button fell through to the UA's `buttonface` — rgb(240,240,240) in
+ * light and rgb(107,107,107) in dark. A mid-grey slab behind every reorder
+ * arrow on a navy panel, glyph at 3.24:1.
+ *
+ * THE SEMANTICS WERE INVERTED, which is why nobody caught it by reading: the
+ * DISABLED variant above correctly declares `transparent`, so the inert state
+ * looked like a ghost and the live one looked like a filled control. A
+ * disabled button being the only transparent one is the tell. */
 .ui-btn--icon {
   padding: var(--sp-1);
   width: 28px;
   height: 28px;
+  background: transparent;
   color: var(--c-text-muted);
 }
 .ui-btn--icon:hover:not(:disabled) {
@@ -804,32 +816,39 @@
   }
 }
 
-/* -- EmptyState --------------------------------------------------------------- */
+/* -- EmptyState ---------------------------------------------------------------
+ *
+ * LEFT-ALIGNED, AND THE CENTRED VERSION WAS THE CONSUMER IDIOM THIS DIRECTION
+ * REFUSES. A centred stack of prose in the middle of a table is the shape a
+ * marketing page uses for a feature tile; every other block of copy in this
+ * app starts at the same left edge, because `page.css`'s `.page-inset`
+ * argument is that one page has one left edge and three of them read as three
+ * pages. An empty state is the one moment a reader is looking for the next
+ * thing to do, which is the worst moment to move the margin.
+ *
+ * `.ui-empty__icon` IS GONE WITH THE PROP IT RENDERED. EmptyState.tsx carries
+ * the argument: six call sites, none passed an icon, and the badge spent the
+ * system's one indigo on something that is not interactive.
+ *
+ * THE ONE PLACE THIS READS AS A MOVE RATHER THAN A CORRECTION is `DataGrid`,
+ * which renders an empty state inside a `<td colSpan>` spanning the whole
+ * table. Left alignment there lands the title against the FIRST COLUMN, so
+ * the sentence starts where that column's values would have started. Checked
+ * deliberately, because it is the only consumer whose box is wider than its
+ * content by a lot: it is the right answer there too — the reader's eye is
+ * already at the first column's left edge, which is where the row they came
+ * looking for would have been. `.dg__empty`'s own `text-align: center` had to
+ * go with it (DataGrid.css), or the cell would have re-centred the block. */
 
 .ui-empty {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
+  align-items: flex-start;
   gap: var(--sp-2);
   padding: var(--sp-7) var(--sp-5);
   color: var(--c-text-muted);
   font-family: var(--font-sans);
-}
-
-.ui-empty__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: var(--sp-1);
-  border-radius: var(--r-pill);
-  background: var(--c-accent-weak);
-  color: var(--c-accent);
-  font-size: var(--fs-xl);
-  line-height: 1;
+  text-align: left;
 }
 
 .ui-empty__title {

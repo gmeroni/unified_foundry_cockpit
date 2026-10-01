@@ -22,7 +22,8 @@ import type {
   SkillProfile,
   Sow,
 } from '@/domain/types';
-import { buildDataModel, countWord, currencySymbol, listPhrase } from './dataModel';
+import { buildDataModel, currencySymbol, listPhrase } from './dataModel';
+import { countWord } from '@/lib/words';
 
 const RATES: RateConfig = {
   currency: 'EUR',

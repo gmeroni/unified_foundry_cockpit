@@ -51,6 +51,7 @@ import type { CostBreakdown } from '@/engine';
 import { businessDaysInMonth, monthLabel, quarterKeyOf } from '@/engine';
 import { RATE_CUTOFF_ISO, rateCard } from '@/domain/rates';
 import { formatMoney } from '@/lib/format';
+import { countWord, plural } from '@/lib/words';
 
 /** The five panels, in page order. The ToC, the eyebrow's count and the
  *  anchors all read this, so a sixth panel cannot arrive half-registered. */
@@ -64,30 +65,14 @@ export const PANELS = [
 
 export type PanelId = (typeof PANELS)[number]['id'];
 
-/** 'one' … 'twelve', then the digits. Words read better inside a sentence. */
-const WORDS = [
-  'no',
-  'one',
-  'two',
-  'three',
-  'four',
-  'five',
-  'six',
-  'seven',
-  'eight',
-  'nine',
-  'ten',
-  'eleven',
-  'twelve',
-];
-
-export function countWord(n: number): string {
-  return n >= 0 && n < WORDS.length ? WORDS[n] : String(n);
-}
-
-export function plural(n: number, one: string, many = `${one}s`): string {
-  return n === 1 ? one : many;
-}
+// `countWord` and `plural` were declared here and in three other view models.
+// They are `@/lib/words` now, imported at the top. This file's twelve-word
+// list is the one that survived; its RANGE GUARD did not, and that was a bug
+// rather than a style — `n >= 0 && n < WORDS.length` says yes to 2.5 and then
+// returns `undefined` from the lookup. The shared copy tests the lookup.
+//
+// `listPhrase` below is byte-identical to capacityModel.ts's `listOf` and is
+// the next extraction. Left, and flagged.
 
 /** 'Solution Architect, Engineer and Test Engineer' */
 export function listPhrase(items: string[]): string {

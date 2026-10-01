@@ -35,6 +35,7 @@ import type { MonthKey } from '@/domain/types';
 import type { Estimate, EstimateRow, Project, SkillProfile } from '@/domain/types';
 import type { GapCell } from '@/engine';
 import { monthLabel } from '@/engine';
+import { countWord, plural } from '@/lib/words';
 
 /**
  * The band, in FTE, inside which a gap is not a decision.
@@ -87,20 +88,12 @@ export function monthName(month: MonthKey): string {
   return MONTH_NAMES[index] ?? month;
 }
 
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-
-/**
- * A count, as a word up to ten and as a figure past it.
- *
- * In PROSE only. Every number that is a measurement stays a numeral in a
- * tabular face — this is for the headline and the lede, where "short three
- * skills" is a claim and "short 3 skills" is a readout.
- */
-export function countWord(n: number): string {
-  return WORDS[n] ?? String(n);
-}
-
-const plural = (n: number, one: string, many = `${one}s`): string => (n === 1 ? one : many);
+// THE PROSE HELPERS LEFT THIS FILE. `countWord` and `plural` were declared
+// here, copied verbatim into contractModel.ts, and written again over a longer
+// word list in capacityModel.ts and dataModel.ts. They are `@/lib/words` now,
+// imported at the top of this file like anything else. The shared copy takes
+// the LONGER list, so `countWord(11)` reads "eleven" here where it used to
+// read "11"; `src/lib/words.ts` argues that.
 
 /** One month column of one skill row. */
 export interface HeatMonth {

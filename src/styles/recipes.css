@@ -12,7 +12,19 @@
  * whole recipe and quietly diverging.
  */
 
-/* ---- Eyebrow: the small uppercase caption above a value -------------------- */
+/* ---- Eyebrow: the small uppercase caption above a value --------------------
+ *
+ * MUTED, NOT FAINT. The whole argument is on the "Eyebrow: applied" block
+ * below, which is the same recipe reaching the selectors that cannot take this
+ * class; the short version is that faint measures 5.08 on white and three of
+ * this recipe's wearers failed 4.5 the moment their ground was tinted, and a
+ * recipe cannot know its ground.
+ *
+ * `.eyebrow--strong` WAS DELETED HERE, not overlooked. It existed to say "on a
+ * surface where faint is too quiet" and pointed at exactly the token this rule
+ * now carries, so it became a modifier that changed nothing. It had no call
+ * site anywhere in src/ or app/ on the day it was removed — it was written for
+ * the KPI tile and the stat strip, and the KPI strip is gone. */
 
 .eyebrow {
   font-family: var(--font-sans);
@@ -20,11 +32,6 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--c-text-faint);
-}
-
-/** On a surface where faint is too quiet — a KPI tile, a stat strip. */
-.eyebrow--strong {
   color: var(--c-text-muted);
 }
 
@@ -288,6 +295,57 @@ input.cell-fte:focus-visible,
  * Three keep an override in their own file, and say why there: the two tinted
  * headers stay MUTED against their accent-weak background, and the heat cell's
  * unit is 9px because it sits under a figure inside a 76px tile.
+ *
+ * THE INK IS MUTED AND NOT FAINT, AND THE REASON IS THAT A RECIPE CANNOT KNOW
+ * ITS GROUND. This rule shipped on --c-text-faint, which measures 5.08:1 on
+ * white — a pass with half a point in hand, and half a point is not enough to
+ * survive a tint. The app's own rendered-pixel gate found three, all 11px/600
+ * where no large-text exemption applies:
+ *
+ *     .summary-drawer__teaser-label      3.93 light  ·  4.09 dark
+ *     tfoot .dg__foot.dg__cell--sticky   4.19
+ *
+ * Every one of those is this recipe on a ground that is not white. The recipe
+ * is applied by twenty-odd selectors in fifteen files and has no way to ask
+ * what is behind any of them, so the ink has to be one that clears 4.5 on
+ * every ground in the palette rather than only on the page.
+ *
+ * MUTED IS NOT A TUNED VALUE, IT IS THE ONE THE DIRECTION ALREADY NAMED for
+ * this field. stripi.css's --ink-2 is this token, and its own note says
+ * --ink-mute — which is what --c-text-faint ports — "does not belong on this
+ * field" in either theme. Four of this recipe's own wearers had already
+ * overridden back to muted for exactly that reason (the two tinted headers
+ * named above, and components/ui/page.css's .hero__eyebrow, which measured
+ * 3.30 light / 2.35 dark on faint and carries the whole argument in its
+ * docblock). A default that four of its consumers opt out of is the default
+ * being wrong, not four exceptions.
+ *
+ * MEASURED, NOT COMPUTED — see DESIGN.md rule 11, and note that the hand
+ * arithmetic on this project has been wrong every time it was tried. The
+ * teaser label was A/B'd on the same pixel in the same run, the shipped ink
+ * against the old one forced back by a style tag:
+ *
+ *     .summary-drawer__teaser-label      3.93 → 9.09 light  ·  4.09 → 8.51 dark
+ *
+ * Those two "before" readings reproduce the gate's own to the hundredth,
+ * which is what licenses the "after" pair beside them.
+ *
+ * THE FOOTER CELL IS NOT QUOTED WITH A NUMBER, ON PURPOSE. It is
+ * `position: sticky`, and an ad-hoc reading of it is a reading of the wrong
+ * rectangle twice over — of its UNSTUCK document position if you build the
+ * clip by hand, and of its KEYLINE if you score the element box instead of
+ * the line boxes, which drags the worst pixel onto a border that has no glyph
+ * on it. Both mistakes were made getting to this comment. What is known is
+ * what the gate says: it scored this pair at 4.19 before and does not report
+ * it now, over 1188 pairs per theme across six routes. A number nobody can
+ * reproduce is worse in this file than no number.
+ *
+ * WHAT IT COSTS: every eyebrow in the app is one step darker. That is a real
+ * change to the page and it is the right one — an 11px uppercase label at
+ * 0.04em tracking is the hardest text in the system to read, and setting the
+ * hardest text in the faintest ink was the drift this recipe was written to
+ * end. --c-text-faint keeps its other jobs (captions, .sect__d, the in-band
+ * heatmap figure, which GapHeatmap.css argues for by name); it loses this one.
  */
 
 .contract-hero__label,
@@ -323,7 +381,7 @@ tfoot .dg__foot.dg__cell--sticky,
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--c-text-faint);
+  color: var(--c-text-muted);
 }
 
 /* ---- Meter: applied --------------------------------------------------------
@@ -412,3 +470,62 @@ tfoot .dg__foot.dg__cell--sticky,
 
 /* A chip is a tinted pill of it — see .chip--fund in styles/app.css, which
    must sit beside the .chip base it overrides. */
+
+/* ---- The unsigned hatch ----------------------------------------------------
+ *
+ * MOVED UP FROM views/Contract/contract.css, where it was `--ct-hatch-*`, and
+ * the move is the point rather than the tidying. DESIGN.md's "colour is never
+ * the only channel" table gives pipeline / uncontracted NO HUE AT ALL and puts
+ * the whole meaning on a 45° hatch, and PROGRESS.md carried "pipeline's hatch
+ * is not implemented in the app" as an open item for exactly as long as the
+ * only implementation lived inside one view's sheet. Roadmap is the named next
+ * wearer and it is a different directory.
+ *
+ * UNSIGNED IS A NEUTRAL HATCH. Hatch is the CATEGORY and red ink is the
+ * JUDGEMENT; conflating them breaks that table twice over — pipeline takes no
+ * hue, and the money figure beside a hatched bar carries --c-deficit while the
+ * bar does not. The deck shipped this two ways, a neutral hatch in the quarter
+ * strip and a red one in the share bar eighteen inches apart meaning the same
+ * thing, and resolved it to the neutral one.
+ *
+ * --c-pipeline IS THE STRIPE, which is the whole reason that token still
+ * exists with a value. tokens.css points it at a neutral slate precisely so
+ * the hatch can carry the meaning instead of a hue; a 55% mix over the surface
+ * keeps the stripe visible as a TEXTURE without reading as a fifth category
+ * colour. Measured against the track it sits in: 3.41:1 light, 3.26 dark —
+ * over the 3:1 WCAG 1.4.11 asks of a non-text graphic that carries meaning.
+ *
+ * ONE DECLARATION, AND A WEARER SAYS `background: var(--c-hatch)` AND NOTHING
+ * ELSE. Every attempt to let each wearer draw its own produced a disagreement:
+ * the deck shipped two hatch colours and then two pitches (`.bar > i.hatched`
+ * at 4/8 against `.q--pipe` and `.leg__s--pipe` at 3/6), and the first draft of
+ * contract.css reproduced the second of those faithfully — 3/6 on the bars,
+ * 4/8 on the chips, at two different mix percentages. A fifth wearer cannot
+ * reintroduce the disagreement because there is nothing for it to get wrong.
+ *
+ * THE GROUND IS A VARIABLE TOO, AND THAT IS THE PART WORTH SHARING. Custom
+ * property substitution is LAZY, so a surface that re-points the two colours
+ * re-resolves `--c-hatch` for everything inside it — two declarations instead
+ * of a second copy of the gradient, and no way for the copy to drift. */
+:root {
+  --c-hatch-a: 3px;
+  --c-hatch-b: 6px;
+  --c-hatch-gap: var(--c-surface);
+  --c-hatch-ink: color-mix(in srgb, var(--c-pipeline) 55%, var(--c-surface));
+  --c-hatch: repeating-linear-gradient(
+    45deg,
+    var(--c-hatch-gap) 0 var(--c-hatch-a),
+    var(--c-hatch-ink) var(--c-hatch-a) var(--c-hatch-b)
+  );
+}
+
+/* The inverse surface has a different ground, so the stripe is mixed over
+   THAT — the same mistake `.rail .meter` exists to prevent, one object along.
+   Without it the gaps are `--c-surface`, which on navy is a white bar rather
+   than a texture. Here and not in a view sheet because `.rail` is a LAYOUT
+   SLOT (`.layout > aside`, styles/app.css) and the lazy re-point IS the
+   mechanism, so it ships with the mechanism rather than with its first user. */
+.rail {
+  --c-hatch-gap: var(--c-brand-dark);
+  --c-hatch-ink: color-mix(in srgb, var(--c-on-brand) 45%, var(--c-brand-dark));
+}

@@ -27,9 +27,41 @@ const INVENTED = CATALOGUE.filter((block) => block.invention !== null).length;
 const POINTERS = CATALOGUE.filter((block) => !block.drawn).length;
 
 /**
- * COMPACT, AND IT WAS MEANT TO BE THE ONE PAGE IN THE APP THAT TOOK `full`.
- * A measurement took it back, and the numbers are worth having in one place
- * because nothing else in the app is in a position to produce them.
+ * FULL, AND IT IS THE ONLY PAGE IN THE APP THAT TAKES IT. This read `compact`
+ * with the note below explaining that a measurement had taken `full` away and
+ * that the switch was one line the day the mesh took absolute stops. That
+ * landed (components/ui/page.css, `--mesh-ref`), and this is the line.
+ *
+ * THE ACCEPTANCE TEST THIS DOCBLOCK SET, RE-RUN. Same method as before —
+ * painted pixels under the glyphs, worst pixel in the box, dark, eyebrow at
+ * 11px/600 owing 4.5 — with hero height forced across the whole range the app
+ * can produce, on one route so that height is the only variable:
+ *
+ *                      BEFORE          AFTER
+ *     compact  322px    4.84            4.84
+ *     compact  332px    4.84            4.84
+ *     compact  375px    4.70            4.84
+ *     compact  418px    4.62            4.84
+ *     full     661px    4.45            5.01
+ *     full     717px    4.40  FAIL      5.01
+ *     full     773px    4.40  FAIL      5.01
+ *
+ * HEIGHT NO LONGER MOVES IT AT ALL — not "barely", not at all, to the
+ * hundredth, across a 451px spread. The 4.84 / 5.01 step that remains is the
+ * two registers' TOP PADDING (48px against clamp(48, 4.4vw, 96), which is
+ * 56.3 at 1280), so the full register now sits FURTHER from the hot band than
+ * the compact one and is the safer of the two. That inverts the reason this
+ * page was held back.
+ *
+ * SO THE HEADLINE CAN GROW AGAIN. The claim below is still one claim and still
+ * counted rather than typed — that part was editorial and stands on its own —
+ * but it is no longer load-bearing for a contrast result, which is the whole
+ * point of the fix. A longer one costs lines, not ratio.
+ *
+ * WHAT FOLLOWS IS THE ORIGINAL NOTE, kept because the argument it makes about
+ * WHICH REGISTER THIS PAGE DESERVES is the reason the switch was worth waiting
+ * for, and because its refusal to buy the margin by brightening the ink is the
+ * precedent the fix was built to respect.
  *
  * THE ARGUMENT FOR FULL IS SOUND AND IS NOT WHAT CHANGED. `PageHero` defaults
  * to compact because four of the five screens that carry one are instruments
@@ -66,11 +98,11 @@ const POINTERS = CATALOGUE.filter((block) => !block.drawn).length;
  * gradient winning, and it would leave one page's chrome louder than every
  * other page's for a reason no reader could see.
  *
- * SO `full` HAS NO CONSUMER IN THE APP TODAY, which is worth stating plainly
- * rather than leaving as an absence: it renders, it is correct, and the one
- * screen whose content earns it cannot carry it until the mesh takes absolute
- * stops. Switch this line the day that lands; the measurement above is the
- * acceptance test.
+ * SO `full` HAD NO CONSUMER IN THE APP, which was worth stating plainly
+ * rather than leaving as an absence: it rendered, it was correct, and the one
+ * screen whose content earned it could not carry it until the mesh took
+ * absolute stops. It has one now — this page — and the table at the top of
+ * this docblock is that acceptance test, re-run and passed.
  *
  * None of the refusal panels gets a hero at all, full or compact. Somebody who
  * has just been handed a 403 wants the sentence, not a masthead.
@@ -79,7 +111,7 @@ export function StatesCatalogue() {
   return (
     <main className="statecat">
       <PageHero
-        register="compact"
+        register="full"
         eyebrow="Development only · 404 in a production build"
         // ONE CLAIM, AND IT IS SHORTER THAN IT WAS FOR A MEASURED REASON AS
         // WELL AS AN EDITORIAL ONE.
@@ -97,11 +129,10 @@ export function StatesCatalogue() {
         headline={`${CATALOGUE.length} conditions, and not one of them fails silently.`}
         lede={
           <>
-            What happened, what it cost you, and what to do next. None of them apologise and none
-            of them guess. Numbering follows{' '}
-            <code>design/mockups/07-states-stripi.html</code> so the two can be read side by side —
-            but everything here is the real component rather than a drawing of one, which is the
-            whole reason this is a route and not a ninth mockup.
+            What happened, what it cost you, and what to do next. None of them apologise and none of
+            them guess. Numbering follows <code>design/mockups/07-states-stripi.html</code> so the
+            two can be read side by side — but everything here is the real component rather than a
+            drawing of one, which is the whole reason this is a route and not a ninth mockup.
           </>
         }
         figures={[

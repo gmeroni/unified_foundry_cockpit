@@ -604,10 +604,13 @@
    declare `background: transparent`, so the inert control was the only one
    without a box. Held here as a one-line override scoped to this view; the
    report asks for `background: transparent` on `.ui-btn--icon` in ui.css,
-   which is where the other five registers declare theirs. */
-.data-layout .ui-btn--icon {
-  background: transparent;
-}
+   which is where the other five registers declare theirs.
+
+   THAT LANDED, SO THE OVERRIDE IS GONE. `.ui-btn--icon` declares its own
+   transparent ground now and every icon button in the app is fixed rather
+   than every icon button on this screen. The paragraph above stays because
+   the measurement is the evidence for that change and this is where it was
+   taken. */
 
 /* THE REMOVE CONTROL IS A GLYPH AND NOT THE WORD "REMOVE", and that is the
    answer to the one thing on this screen a contrast gate will never look at.

@@ -46,6 +46,10 @@ from the marketing palette, which is complete.
 - **Compact** — capacity, estimates, roadmap, contract. Same mesh, same
   headline, same single pill, figures beside the copy from 1400.
 
+`app/states/catalogue.tsx` is the only `full` in the app — a catalogue is read
+once and decided on, not worked in. It could not take the register until the
+mesh stopped scaling with the hero; see the mesh section below.
+
 **Which register a surface gets is the rule, and it is unchanged. Which one is
 the BASE differs between the mockups and the app, and only the mockups match
 the description below.** In `stripi.css` the hero is a full-bleed band and
@@ -135,7 +139,9 @@ fourth step exists in light and does not exist in dark.
 Pipeline taking no hue is what keeps indigo meaning "interactive". Note that
 `--c-pipeline` must still *exist* as a token with a value — `roadmapImage.ts`
 pins it — so the rule is implemented by pointing it at a neutral and adding the
-hatch, not by deleting it.
+hatch, not by deleting it. The hatch is implemented: `--c-hatch` in
+`src/styles/recipes.css`, one gradient with the ground as a variable so a
+surface re-points two colours rather than restating it.
 
 ### Two tokens that cannot be what the brand says
 
@@ -169,6 +175,59 @@ Stripi's document describes a dashboard track that flips polarity, and
   hexes, only peak alpha changes, so each stop tints the navy instead of
   painting on it. No new pigment enters in dark, so the collision rule above
   cannot be broken by a theme.
+
+### Hero contrast WAS a function of content length. The mesh's vertical axis is absolute now
+
+The mesh's stops were sized and positioned in **percentages of the hero** on
+both axes, so a taller hero dragged the hot band down onto the eyebrow's row —
+and the eyebrow sits at a fixed distance from the top, because the padding is
+fixed. Since this direction computes its headlines from live data, a skill
+profile long enough to force a fourth line could fail the gate on a page
+nobody edited. **A contrast result must not be a function of a row in a
+database.**
+
+**The vertical axis now resolves against `--mesh-ref`, a fixed 322px declared
+on `.hero`.** Horizontal stays in percentages, which was never the bug: the
+mesh *should* travel with the width, because the no-text zone on the right
+fifth is defined as a fraction of the column. Same six centres, same six
+radii, same six hexes, no ink brightened — the acceptance test is the table,
+dark at 1280, hero height the only variable:
+
+| hero height | before | after |
+|---|---|---|
+| compact 322px | 4.84 | 4.84 |
+| compact 332px | 4.84 | 4.84 |
+| compact 375px | 4.70 | 4.84 |
+| compact 418px | 4.62 | 4.84 |
+| full 661px | 4.45 | 5.01 |
+| full 717px | **4.40** | 5.01 |
+| full 773px | **4.40** | 5.01 |
+
+**Height no longer moves it at all** — to the hundredth, across a 451px
+spread. The 4.84 / 5.01 step that remains is the two registers' top padding,
+so the **full register is now the safer one**, which inverts the reason
+`app/states/catalogue.tsx` was held at compact. It takes `full` now and is the
+app's only consumer of that register.
+
+**The residual is HORIZONTAL and it is the no-text zone, restated as a
+number.** The eyebrow is `width: fit-content`, so a longer eyebrow reaches
+further right into the indigo stop. Measured at 1280, same element, text
+length the only variable:
+
+| eyebrow width | dark | light |
+|---|---|---|
+| ~1 phrase | 5.41 | 10.14 |
+| ~4 | 4.97 | 9.61 |
+| ~8 | 4.94 | 6.83 |
+| ~14 (full column) | 4.89 | **3.15** |
+
+Dark degrades gently and light falls off a cliff, because in light the scrim
+is the only thing holding the top of the field and it runs out before the
+indigo stop does. No live eyebrow is near the right-hand end of that table —
+the longest in the app is Capacity's, at 4.76 dark — but **an eyebrow is
+computed prose too**, so this is the same defect one axis along, bounded
+rather than closed. If a screen wants a full-width eyebrow, the scrim extends;
+the text does not get brighter.
 
 ### One indigo cannot do both jobs on a dark page — *if the label is white*
 

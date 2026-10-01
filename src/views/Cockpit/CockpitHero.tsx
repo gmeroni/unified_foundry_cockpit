@@ -20,7 +20,8 @@
 import { PageHero, type HeroFigure } from '@/components/ui';
 import { formatFte, formatPercent, formatSignedFte } from '@/lib/format';
 import type { CockpitModel } from './cockpitModel';
-import { TOLERANCE, countWord, monthName } from './cockpitModel';
+import { TOLERANCE, monthName } from './cockpitModel';
+import { countWord } from '@/lib/words';
 
 export interface CockpitHeroProps {
   model: CockpitModel;

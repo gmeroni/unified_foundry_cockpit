@@ -1,10 +1,11 @@
 /*
- * ContractDetailPanel.css — the rail's ask: the fourth footing table, on the
- * inverse surface.
+ * exposureRail.css — the rail's ask: the fourth footing table, on the inverse
+ * surface.
  *
- * THE FILENAME IS INHERITED; see contract.css's header. The inline accordion
- * and its segmented Contracted | Pipeline toggle are gone — both halves are
- * on the page now, so there is nothing left to toggle between.
+ * RENAMED from ContractDetailPanel.css. The inline accordion and its
+ * segmented Contracted | Pipeline toggle that name belonged to are gone —
+ * both halves are on the page now, so there is nothing left to toggle
+ * between, and `ExposureRail.tsx` is what renders this.
  */
 
 .ct-ask {

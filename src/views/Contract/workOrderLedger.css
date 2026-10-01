@@ -1,6 +1,9 @@
 /*
- * SowTable.css — the Work Order ledger, and the one editable cell on this
- * screen.
+ * workOrderLedger.css — the Work Order ledger, and the one editable cell on
+ * this screen.
+ *
+ * RENAMED from SowTable.css. "SOW" is the word this product stopped using;
+ * the screen, the model and the component all say Work Order.
  */
 
 .ct-wo__code {

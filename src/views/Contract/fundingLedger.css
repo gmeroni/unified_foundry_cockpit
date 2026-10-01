@@ -1,6 +1,7 @@
 /*
- * FundingBreakdown.css — the funding ledger, and the only table in the
- * product where a funding source is a COLOUR.
+ * fundingLedger.css — the funding ledger, and the only table in the product
+ * where a funding source is a COLOUR. (Renamed from FundingBreakdown.css;
+ * `FundingLedger.tsx` is what renders it.)
  *
  * IT EARNS THE FOUR HUES BECAUSE IT IS ALONE AND LEGENDED. There is no state
  * colour anywhere on this table — no deficit ink, no surplus, no accent — so

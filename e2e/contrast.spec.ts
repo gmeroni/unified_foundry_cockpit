@@ -170,12 +170,22 @@ async function applyTheme(page: Page, theme: Theme): Promise<void> {
  *
  * MEASURED, THEN CUT WELL BELOW IT, and the gap is the point: this is not a
  * coverage target, it is a tripwire for the sweep having measured the wrong
- * thing entirely. A real run scores 810 pairs per theme (cockpit 189, capacity
- * 288, demand 142, roadmap 38, contract 51, data 102); six copies of a login
- * redirect or an error boundary would score a few dozen between them. Pinning
- * this at 810 would turn a tripwire into a brittle assertion about how much
- * text the app happens to render this week, which is a different test and a
- * worse one.
+ * thing entirely. A real run scores 1188 pairs per theme (cockpit 189,
+ * capacity 437, demand 142, roadmap 38, contract 148, data 234); six copies of
+ * a login redirect or an error boundary would score a few dozen between them.
+ * Pinning this at 1188 would turn a tripwire into a brittle assertion about
+ * how much text the app happens to render this week, which is a different
+ * test and a worse one — the figure was 810 when this file was written, and
+ * every one of the four views that landed since moved it.
+ *
+ * AND THE TRIPWIRE DID NOT CATCH THE THING IT WAS SHAPED LIKE. For a while
+ * this sweep was scoring ZERO pairs and failing before the assertion below
+ * could run, because `data`'s landmark in e2e/fixtures.ts named an <h1> that
+ * view had stopped rendering — `gotoRoute` threw on the sixth navigation and
+ * the error read "the landmark is not visible", not "the gate cannot see a
+ * route". A floor defends against a sweep that measures the WRONG thing; it
+ * is silent about a sweep that never finishes. That is the same lesson as the
+ * three green-because-broken runs this header already records, one layer out.
  */
 const PAIRS_FLOOR = 300;
 

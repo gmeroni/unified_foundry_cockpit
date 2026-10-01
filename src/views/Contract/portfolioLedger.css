@@ -1,9 +1,9 @@
 /*
- * PipelineBreakdown.css — the portfolio ledger and the cost ledger, which are
+ * portfolioLedger.css — the portfolio ledger and the cost ledger, which are
  * the two tables stacked inside the band's card.
  *
- * THE FILENAME IS INHERITED; see contract.css's header. The two-grid
- * DataGrid drilldown this was named for is gone.
+ * RENAMED from PipelineBreakdown.css. The two-grid DataGrid drilldown that
+ * name belonged to is gone; the sheet is named for what it styles now.
  *
  * WHY TWO TABLES AND NOT ONE WITH SIX ROWS. They are different MEASUREMENTS —
  * one in client estimate, one in internal cost — and a single tbody would

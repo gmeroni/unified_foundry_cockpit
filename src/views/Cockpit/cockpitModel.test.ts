@@ -11,7 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MonthKey, SkillProfile } from '@/domain/types';
 import type { GapCell } from '@/engine';
-import { TOLERANCE, buildCockpitModel, countWord, gapBand, monthName } from './cockpitModel';
+import { TOLERANCE, buildCockpitModel, gapBand, monthName } from './cockpitModel';
+import { countWord } from '@/lib/words';
 
 const MONTHS: MonthKey[] = ['2026-07', '2026-08', '2026-09'];
 
@@ -378,11 +379,20 @@ describe('the model', () => {
 });
 
 describe('prose helpers', () => {
-  it('spells small counts and prints large ones', () => {
+  // `countWord` IS NOT THIS MODULE'S ANY MORE and its own cases moved with it
+  // to src/lib/words.test.ts. What is left here is the one property the
+  // COCKPIT depends on — that a count renders as a word at the sizes this
+  // screen's sentences actually reach — asserted against the shared helper so
+  // that a future change to it fails on this screen's terms.
+  //
+  // THE CASE THAT USED TO LIVE HERE WAS `countWord(11) === '11'`, and it is
+  // gone because it was pinning a CAP rather than a behaviour. Four view
+  // models had this function; two capped at ten and two at twelve, and the
+  // shared one takes twelve. src/lib/words.ts argues that.
+  it('spells the counts this screen can reach', () => {
     expect(countWord(0)).toBe('no');
     expect(countWord(3)).toBe('three');
     expect(countWord(10)).toBe('ten');
-    expect(countWord(11)).toBe('11');
   });
 
   it('gives the full month name, where the heatmap gives the abbreviation', () => {

@@ -24,7 +24,8 @@ import Link from 'next/link';
 import { Banner } from '@/components/ui';
 import { formatFte, formatSignedFte } from '@/lib/format';
 import type { CockpitModel } from './cockpitModel';
-import { TOLERANCE, countWord } from './cockpitModel';
+import { TOLERANCE } from './cockpitModel';
+import { countWord } from '@/lib/words';
 
 export interface ShortfallRailProps {
   model: CockpitModel;

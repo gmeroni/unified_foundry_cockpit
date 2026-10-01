@@ -60,34 +60,22 @@ import { FUND_MOD, type FundMod } from '@/domain/funding';
 import type { CostBreakdown } from '@/engine';
 import { fiscalYearOf, orderedFiscalYears } from '@/engine';
 import { formatMoney } from '@/lib/format';
+import { countWord, countWordCap, plural } from '@/lib/words';
 import type { OfficialContract } from '@/derive/contractOfficial';
 import { fundingShares, projectQuarters, woFor } from '@/derive/project';
 
 // ---------------------------------------------------------------------------
-// Words
+// Words — THE EXTRACTION THIS FILE ASKED FOR, LANDED
 // ---------------------------------------------------------------------------
 //
-// THESE ARE cockpitModel.ts's, RE-DECLARED, AND THAT IS A KNOWN DUPLICATE. They
-// belong in `src/lib/words.ts`; this view does not own `src/lib`, and importing
-// a prose helper across two view directories is a worse seam than two copies
-// that are byte-identical and named as copies. Flagged for the extraction.
-
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-
-/**
- * A count, as a word up to ten and as a figure past it. IN PROSE ONLY — every
- * number that is a measurement stays a numeral in a tabular face.
- */
-export function countWord(n: number): string {
-  return WORDS[n] ?? String(n);
-}
-
-export const plural = (n: number, one: string, many = `${one}s`): string => (n === 1 ? one : many);
-
-const cap = (s: string): string => s.replace(/^\w/, (c) => c.toUpperCase());
-
-/** 'Six' / 'Twelve'. The sentence-initial form of {@link countWord}. */
-export const countWordCap = (n: number): string => cap(countWord(n));
+// This block used to hold cockpitModel.ts's helpers re-declared, under a note
+// saying "they belong in `src/lib/words.ts`; this view does not own
+// `src/lib`". It does now and they are there. The shared copy takes the TWELVE
+// word list Capacity and Data were using, which is reachable from this file:
+// the hatch sentence counts quarters, and a twelve-quarter horizon now reads
+// "twelve of twelve" rather than "12 of 12".
+//
+// Imported at the top of this file. Nothing else here changed.
 
 // ---------------------------------------------------------------------------
 // Shapes

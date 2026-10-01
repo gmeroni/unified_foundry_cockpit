@@ -36,43 +36,22 @@ import type { WeekKey } from '@/domain/types';
 import { WEEK_INDICES, WEEKS_PER_MONTH } from '@/domain/period';
 import { monthLabel, quarterKeyOf, weekKey, weekLabel } from '@/engine';
 import { formatFte } from '@/lib/format';
+import { cap, countWord, plural } from '@/lib/words';
 
 // ---------------------------------------------------------------------------
-// Small shared helpers. Deliberately the same shapes cockpitModel.ts uses, so
-// the two screens speak in one voice; copied rather than imported because
-// views/Cockpit/** is a sibling view and not a shared module. When the
-// extraction lands they collapse into one.
+// Small shared helpers.
+//
+// `countWord`, `cap` and `plural` WERE DECLARED HERE under a note saying
+// "copied rather than imported because views/Cockpit/** is a sibling view and
+// not a shared module. When the extraction lands they collapse into one."
+// That landed: they are `@/lib/words`, imported at the top, and this file's
+// twelve-word list is the one the shared copy took.
+//
+// `listOf` stays. It is byte-identical to dataModel.ts's `listPhrase` and is
+// the obvious second extraction, left out on purpose — the hand-back that
+// asked for the first one named three functions, and a rename across two more
+// directories is not a pure move.
 // ---------------------------------------------------------------------------
-
-const WORDS = [
-  'no',
-  'one',
-  'two',
-  'three',
-  'four',
-  'five',
-  'six',
-  'seven',
-  'eight',
-  'nine',
-  'ten',
-  'eleven',
-  'twelve',
-];
-
-/**
- * A count, as a word up to twelve and as a figure past it.
- *
- * In PROSE only. Every number that is a measurement stays a numeral in a
- * tabular face — this is for the headline and the lede, where "three people"
- * is a claim and "3 people" is a readout.
- */
-export function countWord(n: number): string {
-  return WORDS[n] ?? String(n);
-}
-
-const cap = (s: string): string => s.replace(/^\w/, (c) => c.toUpperCase());
-const plural = (n: number, one: string, many = `${one}s`): string => (n === 1 ? one : many);
 
 /** A list, Oxford-comma-free and readable: 'a', 'a and b', 'a, b and c'. */
 function listOf(items: string[]): string {

@@ -105,13 +105,25 @@
 /* ---- Roadmap ---- */
 @import '../src/views/Roadmap/roadmap.css';
 
-/* ---- Contract ---- */
+/* ---- Contract ----
+ *
+ * THE ORDER OF THIS BLOCK IS LOAD-BEARING IN EXACTLY ONE WAY, and a filename
+ * cannot say so, which is why it is said here: `contract.css` DECLARES the
+ * things the other five override — the `.ct-bar` base the pipe fill is
+ * compounded against, and the view's ink registers — so it stays FIRST. The
+ * five below it are interchangeable with each other; none of them overrides
+ * another and none of them should start.
+ *
+ * The five were renamed off their old component names
+ * (ContractSummary / PipelineBreakdown / SowTable / ContractDetailPanel /
+ * FundingBreakdown) and onto what the screen calls the regions they style.
+ * Pure move: no rule, no selector and no order changed with the names. */
 @import '../src/views/Contract/contract.css';
-@import '../src/views/Contract/ContractSummary.css';
-@import '../src/views/Contract/PipelineBreakdown.css';
-@import '../src/views/Contract/SowTable.css';
-@import '../src/views/Contract/ContractDetailPanel.css';
-@import '../src/views/Contract/FundingBreakdown.css';
+@import '../src/views/Contract/band.css';
+@import '../src/views/Contract/portfolioLedger.css';
+@import '../src/views/Contract/workOrderLedger.css';
+@import '../src/views/Contract/exposureRail.css';
+@import '../src/views/Contract/fundingLedger.css';
 
 /* ---- Data & Settings ---- */
 @import '../src/views/Data/data.css';

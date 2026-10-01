@@ -382,7 +382,18 @@ const LANDMARK: Record<RouteName, { role: Parameters<Page['getByRole']>[0]; name
   // The <h1> is a computed claim now, as on the Cockpit, so the landmark is a
   // section head instead of the page title.
   contract: { role: 'heading', name: 'Work orders' },
-  data: { role: 'heading', name: 'Data & Settings' },
+  // A PANEL HEAD, NOT THE PAGE TITLE, for the same reason Contract's is one:
+  // this view's <h1> is a computed claim now, so "Data & Settings" survives
+  // only as the NAV LINK's label and there is no heading by that name. The
+  // landmark went on asking for one and every route in e2e/contrast.spec.ts
+  // was blocked behind the sixth navigation — the sweep could not reach `data`
+  // and so reported nothing rather than reporting a gap, which is the failure
+  // mode that whole file's header is about.
+  //
+  // `Work Order registry` is dataModel.ts's PANELS[3].title, rendered as the
+  // <h3> in Panel.tsx, and it is the one panel name that is not also a figure
+  // label in this page's own hero.
+  data: { role: 'heading', name: 'Work Order registry' },
 };
 
 export function landmark(page: Page, route: RouteName): Locator {
