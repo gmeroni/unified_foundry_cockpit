@@ -18,12 +18,21 @@
 // wastes somebody else's time as well as theirs. ./access-refused.test.tsx
 // asserts the words are absent rather than leaving it to this paragraph.
 //
-// NO STYLESHEET OF THEIR OWN, on exactly the terms src/components/Boot.tsx set
-// out: `npm run css:parity` still has to prove the Vite cascade survived the
-// Next migration unchanged, and a harness that reports "two rules gained"
-// cannot tell a regression from a deliberate addition. So these compose
-// `.card` and `.eyebrow`, which already exist, and spell the handful of one-off
-// layout values inline. Give them a sheet once that check has served its turn.
+// THE SHEET THIS FILE'S HEADER PROMISED IS app/states.css. It used to say
+// "no stylesheet of their own, on exactly the terms src/components/Boot.tsx
+// set out" -- `npm run css:parity` had to prove the Vite cascade survived the
+// Next migration before anything new went in. That check has served its turn:
+// app/globals.css now states the whole order explicitly, which is the property
+// parity existed to protect. So the four inline objects are gone and the panel
+// is one object in one place.
+//
+// THE TWO OF THEM TAKE DIFFERENT REGISTERS, which the shared inline PANEL
+// could not express and is the reason they both looked like failures.
+// `AccessRefused` is a FACT -- you are signed in, in good standing, and this
+// page is for a role you do not hold -- so it takes the default register and
+// no rule. `AccessUnavailable` is a failure: something this deployment depends
+// on did not answer, and the thing the reader asked for did not happen. That
+// one is critical.
 
 import Link from 'next/link';
 import type { Requirement } from '../db/roles.ts';
@@ -31,20 +40,8 @@ import type { Requirement } from '../db/roles.ts';
 // Both of these render with NO chrome above them. `Guarded` sits outside
 // app/(cockpit)/layout.tsx's `<Suspense>`, so a refused request never reaches
 // BootGate, never reaches AppProviders, and therefore never mounts AppShell --
-// there is no nav bar here to push off-screen, which is why claiming the
-// viewport is right and would not be inside the shell.
-const CENTRED = {
-  minHeight: '100dvh',
-  display: 'grid',
-  placeItems: 'center',
-  padding: 'var(--sp-6)',
-} as const;
-
-const PANEL = { maxWidth: '38rem', textAlign: 'center' } as const;
-
-const HEADING = { fontSize: 'var(--fs-xl)', margin: 'var(--sp-3) 0 var(--sp-4)' } as const;
-
-const BODY = { color: 'var(--c-text-muted)', margin: 0 } as const;
+// there is no nav bar here to push off-screen, which is why `.state-page`
+// claiming the viewport is right and `.state-page--in-shell` would not be.
 
 /**
  * A signed-in, approved account asking for something its role does not cover.
@@ -62,18 +59,20 @@ const BODY = { color: 'var(--c-text-muted)', margin: 0 } as const;
  */
 export function AccessRefused({ required }: { required: Requirement }) {
   return (
-    <div style={CENTRED}>
-      <section className="card" style={PANEL}>
-        <p className="eyebrow">Not you</p>
-        <h1 style={HEADING}>This one needs a different role</h1>
-        <p style={BODY}>
+    <div className="state-page">
+      <section className="card state-panel">
+        <p className="eyebrow state-panel__kind">Not you</p>
+        <h1 className="state-panel__h">This one needs a different role</h1>
+        <p className="state-panel__p">
           Your account is signed in and in good standing — it simply does not hold the{' '}
           <strong>{required}</strong> role, which is what this page is for. Everything else you
           normally use is untouched.
         </p>
-        <p style={{ marginBottom: 0, marginTop: 'var(--sp-5)' }}>
-          <Link href="/">Back to the cockpit</Link>
-        </p>
+        <div className="state-panel__cta">
+          <Link className="ui-btn ui-btn--sm ui-btn--primary" href="/">
+            Back to the cockpit
+          </Link>
+        </div>
       </section>
     </div>
   );
@@ -103,13 +102,11 @@ export function AccessRefused({ required }: { required: Requirement }) {
  */
 export function AccessUnavailable() {
   return (
-    <div style={CENTRED}>
-      <section className="card" role="alert" style={PANEL}>
-        <p className="eyebrow" style={{ color: 'var(--c-deficit)' }}>
-          Unavailable
-        </p>
-        <h1 style={HEADING}>This page could not be checked</h1>
-        <p style={BODY}>
+    <div className="state-page">
+      <section className="card state-panel state-panel--critical" role="alert">
+        <p className="eyebrow state-panel__kind">Unavailable</p>
+        <h1 className="state-panel__h">This page could not be checked</h1>
+        <p className="state-panel__p">
           Something this deployment depends on is not answering, so nothing was shown rather than
           something that might have been wrong.
         </p>

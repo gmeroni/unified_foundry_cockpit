@@ -40,40 +40,41 @@
 
 export const dynamic = 'force-dynamic';
 
-// Spelled out again rather than shared, on the terms src/components/Boot.tsx
-// set: nothing new goes into the stylesheet until `npm run css:parity` has
-// finished proving the Vite cascade survived the Next migration.
-const CENTRED = {
-  minHeight: '100dvh',
-  display: 'grid',
-  placeItems: 'center',
-  padding: 'var(--sp-6)',
-} as const;
-
-const PANEL = { maxWidth: '38rem', textAlign: 'center' } as const;
+// THE PANEL IS app/states.css's, not four inline objects. The note that used
+// to sit here -- "spelled out again rather than shared, on the terms
+// src/components/Boot.tsx set: nothing new goes into the stylesheet until
+// `npm run css:parity` has finished proving the Vite cascade survived the Next
+// migration" -- is discharged. app/globals.css states the cascade order
+// explicitly now, which is the property parity was protecting.
+//
+// CAUTION, NOT CRITICAL, and this is the one register call on these pages that
+// could reasonably go the other way. The reader is signed in, their account is
+// fine, and nothing failed: they used the wrong factor. Nothing is broken and
+// something needs a decision, which is design/mockups/07-states-stripi.html's
+// definition of caution almost word for word. Critical is reserved for "the
+// thing you asked for did not happen", and what they asked for -- to sign in
+// -- did happen; it is the method this deployment will not take.
 
 export default function DeniedPage() {
   return (
-    <div style={CENTRED}>
-      <section className="card" style={PANEL}>
-        <p className="eyebrow" style={{ color: 'var(--c-deficit)' }}>
-          Sign-in not accepted
-        </p>
-        <h1 style={{ fontSize: 'var(--fs-xl)', margin: 'var(--sp-3) 0 var(--sp-4)' }}>
-          This deployment requires a passkey
-        </h1>
-        <p style={{ color: 'var(--c-text-muted)', margin: 0 }}>
+    <div className="state-page">
+      <section className="card state-panel state-panel--caution">
+        <p className="eyebrow state-panel__kind">Sign-in not accepted</p>
+        <h1 className="state-panel__h">This deployment requires a passkey</h1>
+        <p className="state-panel__p">
           You are signed in, but not with a passkey, and that is the only way in here — so sign out
           and start again with one.
         </p>
-        <p style={{ marginBottom: 0, marginTop: 'var(--sp-5)' }}>
+        <div className="state-panel__cta">
           {/* A plain anchor: `/auth/logout` is an SDK route that answers a 302,
               not a page in this router, so `next/link` would ask it for an RSC
               payload it does not have. It is also the ONLY control on this page
               -- every other destination would send the browser straight back
               into the loop this page exists to break. */}
-          <a href="/auth/logout">Sign out</a>
-        </p>
+          <a className="ui-btn ui-btn--sm ui-btn--primary" href="/auth/logout">
+            Sign out
+          </a>
+        </div>
       </section>
     </div>
   );

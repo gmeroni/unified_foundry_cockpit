@@ -74,8 +74,13 @@ describe('the boundary modules', () => {
       // These six fire with AppShell's header still mounted above them. A
       // 100dvh panel here pushes a working nav off-screen; `fullPage` is for
       // the two boundaries that have no chrome left to push.
+      //
+      // Asserted as a class rather than as an inline `minHeight`, because the
+      // declaration moved into app/states.css -- app/route-error.test.tsx's
+      // version of this test has the argument. The call-site decision this
+      // file exists to pin is unchanged: does this boundary pass `fullPage`.
       render(<Boundary error={boom()} reset={() => {}} />);
-      expect(screen.getByRole('alert').parentElement).not.toHaveStyle({ minHeight: '100dvh' });
+      expect(screen.getByRole('alert').parentElement).toHaveClass('state-page--in-shell');
     });
 
     it('offers an escape hatch that goes to the cockpit and not nowhere', () => {
@@ -118,7 +123,9 @@ describe('the boundary modules', () => {
 
     it('claims the viewport, having no chrome above it to preserve', () => {
       render(<RootError error={boom()} reset={() => {}} />);
-      expect(screen.getByRole('alert').parentElement).toHaveStyle({ minHeight: '100dvh' });
+      const host = screen.getByRole('alert').parentElement;
+      expect(host).toHaveClass('state-page');
+      expect(host).not.toHaveClass('state-page--in-shell');
     });
   });
 

@@ -234,12 +234,16 @@
 }
 
 /*
- * `--c-border-strong` AND NOT `--c-border`, which is what it was. WCAG 1.4.11
- * asks 3:1 of a boundary that carries meaning, and this boundary carries the
- * whole meaning: it is what says where the identifier starts and stops. The
- * repo already moved the shared field, select and data input onto the strong
- * token for exactly this; the one surface that exists to be transcribed was
- * still on the 1.23:1 rule.
+ * THE BOUNDARY ABOVE IS `--keyline-strong`, AND IT WAS `--c-border`.
+ *
+ * Not a port: a fix. WCAG 1.4.11 asks 3:1 of a boundary that carries meaning,
+ * and this one carries the whole meaning — it is what says where the string
+ * the reader is about to transcribe starts and stops. The old inline value
+ * measured 1.23:1. Measured after the change, off the rendered page:
+ * `#6b8fb5` on `#f6f9fc` is 3.19 in light, `#5d6497` on `#0b0c23` is 3.42 in
+ * dark. The repo had already moved the shared field, select and data input
+ * onto the strong token for exactly this reason; the one surface whose entire
+ * purpose is to be copied by hand was still on the row rule.
  */
 
 .state-ident__hint {
@@ -263,11 +267,62 @@
  * live inside one route's markup without being re-mounted, re-animated and
  * re-read on every navigation. The mockup's own words for the read-only mode:
  * "for the whole session, on every screen".
+ *
+ * IT SCROLLS, AND THAT IS A REAL LIMIT RATHER THAN A CHOICE. It sits in
+ * normal flow at the top of the document, so a reader who is 3,000px down a
+ * 157-cell roster when the 403 comes back does not see it without scrolling
+ * up. Three things were considered and rejected:
+ *
+ *   * `position: sticky; top: 0` -- `.topnav` is already sticky at
+ *     `top: var(--sp-3)` with `z-index: 20`, so a second sticky bar at the
+ *     same edge either sits under the nav or covers it. Hiding a working nav
+ *     to report a failure that did not touch it is the mistake
+ *     app/route-error.tsx's `fullPage` flag exists to avoid.
+ *   * Scrolling it into view on first appearance -- that is scroll-jacking
+ *     somebody who is mid-edit, and the thing they are mid-editing is the
+ *     thing that just failed.
+ *   * A slot inside `src/components/AppShell.tsx` above `<main>`, which is
+ *     the CORRECT home and is one line in a file this phase does not own.
+ *
+ * What covers the gap meanwhile is the second channel, which already exists
+ * and is already in the sticky chrome: src/components/SaveStatus.tsx renders
+ * "Not allowed" in the nav and keeps it there. That pairing -- a chip in the
+ * chrome and a sentence in the page -- is exactly what block 03 of
+ * design/mockups/07-states-stripi.html draws, so this is the mockup's shape
+ * and not a compromise away from it. The bar is the sentence; the chip is the
+ * thing that is always on screen.
  * ------------------------------------------------------------------------ */
 
+/*
+ * A FULL-BLEED BAR, SO IT LOSES THE RADIUS AND THREE OF ITS FOUR EDGES. It
+ * spans the document, which means a rounded corner would be a rounded corner
+ * against the viewport edge, and the top and right keylines would be rules
+ * against nothing.
+ *
+ * IT KEEPS THE LEADING RULE, and the first version of this did not. It was
+ * `border-width: 0 0 1px`, which is a correct-looking shorthand that silently
+ * deleted the 3px `border-left` carrying the critical semantic -- so the bar
+ * rendered with a coloured title and no rule, which is this repo's "colour is
+ * never the only channel" failure committed by accident, in the one direction
+ * a contrast gate cannot see. Found by looking at the PNG, which is the
+ * entire argument for looking at the PNG.
+ *
+ * Longhands rather than a shorthand for that reason: a shorthand here resets
+ * a property this rule has no opinion about.
+ *
+ * THE TEXT STARTS WHERE THE WORDMARK DOES. `wordmark.left === h1.left` is the
+ * rule the shell keeps at every width, and a bar sitting directly above the
+ * wordmark that indents to a different stop is the one place a different stop
+ * reads as a misalignment rather than as a measure. The nav is inset by the
+ * page gutter and then padded by `--sp-4`; this matches both terms rather
+ * than guessing a number that happens to agree at 1440.
+ */
 .state-refusal {
   border-radius: 0;
-  border-width: 0 0 1px;
+  border-top-width: 0;
+  border-right-width: 0;
+  padding-left: calc(var(--page-gutter) + var(--sp-4));
+  padding-right: var(--page-gutter);
 }
 
 /* ---------------------------------------------------------------------------
@@ -466,8 +521,12 @@
   white-space: nowrap;
 }
 
+/* The margin is declared rather than inherited from the user agent's `p`,
+   which is what the inline version was relying on: 16px of UA margin under a
+   card is the wrong number and it was the wrong number by accident. */
 .state-admin__note {
   max-width: 62ch;
+  margin: var(--sp-5) 0 0;
   color: var(--c-text-muted);
   font-size: var(--fs-sm);
   line-height: var(--lh-normal);

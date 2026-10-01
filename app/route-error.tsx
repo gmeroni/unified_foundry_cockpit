@@ -82,27 +82,29 @@ function mintReference(): string {
  */
 const DIGEST_SHAPE = /^[A-Za-z0-9_-]{1,40}$/;
 
-const FULL_PAGE = {
-  minHeight: '100dvh',
-  display: 'grid',
-  placeItems: 'center',
-  padding: 'var(--sp-6)',
-} as const;
-
-const IN_SHELL = {
-  display: 'grid',
-  placeItems: 'center',
-  padding: 'var(--sp-6) var(--sp-4)',
-} as const;
-
-const PANEL = { maxWidth: '38rem', textAlign: 'center' } as const;
-
-const ACTIONS = {
-  display: 'flex',
-  gap: 'var(--sp-3)',
-  justifyContent: 'center',
-  marginTop: 'var(--sp-5)',
-} as const;
+// THE FOUR STYLE OBJECTS THAT USED TO LIVE HERE ARE IN app/states.css.
+//
+// They were `FULL_PAGE`, `IN_SHELL`, `PANEL` and `ACTIONS`, and three of the
+// four were also spelled out, separately and identically, in
+// src/components/Boot.tsx, app/access-refused.tsx, app/denied/page.tsx and
+// app/no-access/page.tsx. Five copies of one panel is five chances to edit one
+// of them.
+//
+// THE PANEL IS NO LONGER CENTRED TEXT, and that is the visible change. See
+// app/states.css for the argument; the short version is that centred prose in
+// a 38rem card is a consumer idiom and
+// src/views/Cockpit/UnstaffedQuarter.tsx -- the one explanatory state already
+// shipping in this direction -- is left-aligned. The panel is still centred in
+// the viewport; only its text is not.
+//
+// WHY THE TWO TESTS THAT PINNED `minHeight: '100dvh'` NOW PIN A CLASS. jsdom
+// parses no stylesheet, so `toHaveStyle` can only ever see an inline value;
+// moving the declaration into a sheet makes the old assertion unsatisfiable
+// rather than wrong. The property under test has not changed -- "does this
+// boundary claim the viewport" -- only where the answer is written, and
+// `.state-page--in-shell` is now the single place that decides it. The
+// rendered behaviour is checked in a browser instead, which is the only place
+// it was ever true.
 
 export interface RouteErrorProps {
   /** Exactly what Next hands an error.tsx / global-error.tsx: never read `.message`. */
@@ -259,27 +261,30 @@ export function RouteError({
   }, []);
 
   return (
-    <div style={fullPage ? FULL_PAGE : IN_SHELL}>
-      <div className="card" role="alert" style={PANEL} ref={panel} tabIndex={-1}>
-        <p className="eyebrow" style={{ color: 'var(--c-deficit)' }}>
+    <div className={`state-page${fullPage ? '' : ' state-page--in-shell'}`}>
+      {/* THE LEADING RULE, AND IT IS THE SAME 3px `.ui-banner` DRAWS. A Banner
+          is a keyline card with a semantic rule on its leading edge and no
+          fill; this is that object at page size. Critical, because every
+          branch of this component is reporting that the thing the reader asked
+          for did not happen -- which is exactly what `critical` means in
+          design/mockups/07-states-stripi.html's register table, and is the one
+          register the whole catalogue reserves for it. */}
+      <div
+        className="card state-panel state-panel--critical"
+        role="alert"
+        ref={panel}
+        tabIndex={-1}
+      >
+        <p className="eyebrow state-panel__kind">
           {assureDataIsSafe ? 'View error' : 'Page error'}
         </p>
-        <h1 style={{ fontSize: 'var(--fs-xl)', margin: 'var(--sp-3) 0 var(--sp-4)' }}>
-          {heading} hit a bug
-        </h1>
-        <p style={{ color: 'var(--c-text-muted)', margin: 0 }}>{body}</p>
-        <p
-          className="num"
-          style={{
-            marginTop: 'var(--sp-4)',
-            color: 'var(--c-text-faint)',
-            fontSize: 'var(--fs-xs)',
-          }}
-        >
+        <h1 className="state-panel__h">{heading} hit a bug</h1>
+        <p className="state-panel__p">{body}</p>
+        <p className="num state-panel__ref">
           Reference {reference} — quote it and{' '}
           {loggedByServer ? 'the server log' : "this browser's console"} says why.
         </p>
-        <div style={ACTIONS}>
+        <div className="state-panel__cta">
           <button
             type="button"
             className={`ui-btn ui-btn--sm ${noRouterContext ? 'ui-btn--ghost' : 'ui-btn--primary'}`}
@@ -314,13 +319,14 @@ export function RouteError({
 
               DOM order is fixed even when this is the primary action, so that
               swapping emphasis never silently reorders the tab stops.
-              `textDecoration: none` because .ui-btn (src/components/ui/ui.css)
-              never resets it -- this is the only anchor in the repo wearing a
-              button pill, so nothing had needed it before. */}
+              The `text-decoration: none` it needs -- .ui-btn
+              (src/components/ui/ui.css) never resets it, and these are the
+              only anchors in the repo wearing a button pill -- is now
+              `.state-panel__cta .ui-btn` in app/states.css rather than an
+              inline style repeated at every call site. */}
           <a
             className={`ui-btn ui-btn--sm ${noRouterContext ? 'ui-btn--primary' : 'ui-btn--ghost'}`}
             href="/"
-            style={{ textDecoration: 'none' }}
           >
             {noRouterContext ? 'Reload the app' : 'Back to the cockpit'}
           </a>

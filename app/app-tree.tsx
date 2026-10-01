@@ -8,6 +8,20 @@
 // SelectedQuarterProvider because that one derives the available quarters from
 // the data.
 //
+// A second addition: SaveRefusal, which turns the one persistence failure that
+// is about the READER rather than about the network into something that stays
+// on screen. ./save-refusal.tsx carries the whole argument, including what it
+// deliberately does not do.
+//
+// WHY IT SITS HERE AND ABOVE AppShell. The condition is a fact about the
+// SESSION -- it holds on every screen, for as long as the account holds the
+// role it holds -- so it must not be inside a route's markup, where a
+// navigation would unmount and re-announce it. Above the shell rather than
+// inside it for the same reason the shell is where it is: src/components/
+// is not this phase's directory, and a banner that needs a slot in AppShell
+// needs AppShell changed. It renders nothing at all until a 403 has actually
+// come back, so on every other session this is one subscription and a `null`.
+//
 // Loaded through next/dynamic with ssr:false (see providers.tsx), so this module
 // and everything below it -- the store, the shell, the six views -- is never
 // evaluated on the server.
@@ -18,6 +32,7 @@ import { PersistenceStatus } from '@/components/PersistenceStatus';
 import { ToastProvider } from '@/components/ui';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { StateProvider, type LoadedSnapshot } from '@/state/StateProvider';
+import { SaveRefusal } from './save-refusal';
 
 export default function AppTree({
   boot,
@@ -32,6 +47,7 @@ export default function AppTree({
   return (
     <ToastProvider>
       <PersistenceStatus />
+      <SaveRefusal />
       <StateProvider boot={boot}>
         <SelectedQuarterProvider>
           <AppShell isAdmin={isAdmin}>{children}</AppShell>

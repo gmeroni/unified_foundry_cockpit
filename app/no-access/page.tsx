@@ -37,41 +37,21 @@ import { cockpitPageAccess } from '../../server/auth/guard.ts';
 
 export const dynamic = 'force-dynamic';
 
-// Same layout values as app/access-refused.tsx and src/components/Boot.tsx,
-// spelled out again rather than shared, for the reason Boot.tsx's header gives:
-// `npm run css:parity` has to prove the stylesheet came through the Next
-// migration unchanged, so nothing new goes into it until that check retires.
-const CENTRED = {
-  minHeight: '100dvh',
-  display: 'grid',
-  placeItems: 'center',
-  padding: 'var(--sp-6)',
-} as const;
-
-const PANEL = { maxWidth: '38rem', textAlign: 'center' } as const;
-
-const HEADING = { fontSize: 'var(--fs-xl)', margin: 'var(--sp-3) 0 var(--sp-4)' } as const;
-
-const BODY = { color: 'var(--c-text-muted)', margin: 0 } as const;
-
-// `wordBreak` because a `sub` is one unbroken token -- `auth0|` and then a
-// 24-character hex string -- and without it the panel grows a horizontal
-// scrollbar on a phone, on the one page whose whole job is to be read off a
-// screen and typed into somewhere else.
-const IDENTIFIER = {
-  display: 'block',
-  marginTop: 'var(--sp-2)',
-  padding: 'var(--sp-3)',
-  background: 'var(--c-surface-2)',
-  border: '1px solid var(--c-border)',
-  borderRadius: 'var(--r-input)',
-  fontFamily: 'var(--font-mono)',
-  fontSize: 'var(--fs-sm)',
-  wordBreak: 'break-all',
-  textAlign: 'left',
-} as const;
-
-const SIGN_OUT = { marginBottom: 0, marginTop: 'var(--sp-5)' } as const;
+// THE LAYOUT VALUES ARE app/states.css's NOW -- `.state-page`,
+// `.state-panel`, `.state-ident`. They used to be five inline objects here,
+// duplicated from app/access-refused.tsx and src/components/Boot.tsx, under a
+// note saying `npm run css:parity` had to prove the stylesheet came through
+// the Next migration unchanged before anything new went into it. That check
+// has served its turn; app/globals.css states the order explicitly.
+//
+// ONE OF THOSE FIVE CHANGED VALUE ON THE WAY ACROSS, and it is worth naming
+// because it is a real fix and not a port. The identifier block drew its
+// boundary in `--c-border` -- 1.23:1 -- and WCAG 1.4.11 asks 3:1 of exactly
+// that kind of boundary. On this page the boundary is load-bearing in the
+// plainest possible sense: it is what tells the reader where the string they
+// are about to transcribe starts and stops. `.state-ident` uses
+// `--keyline-strong`, which is where the shared field, select and data input
+// already moved for the same reason.
 
 /**
  * A plain anchor, and it has to be.
@@ -84,34 +64,32 @@ const SIGN_OUT = { marginBottom: 0, marginTop: 'var(--sp-5)' } as const;
  */
 function SignOut() {
   return (
-    <p style={SIGN_OUT}>
-      <a href="/auth/logout">Sign out</a>
-    </p>
+    <div className="state-panel__cta">
+      <a className="ui-btn ui-btn--sm ui-btn--ghost" href="/auth/logout">
+        Sign out
+      </a>
+    </div>
   );
 }
 
+// NO SEMANTIC RULE. Waiting for an administrator is the `default` register:
+// something is true and you should know it. This reader has done nothing
+// wrong, nothing failed, and the one thing on screen is a task for somebody
+// else. A red rule here would be the app blaming them for a queue.
 function AwaitingApproval({ sub }: { sub: string }) {
   return (
-    <div style={CENTRED}>
-      <section className="card" style={PANEL}>
-        <p className="eyebrow">Awaiting approval</p>
-        <h1 style={HEADING}>You are signed in, and not yet let in</h1>
-        <p style={BODY}>
+    <div className="state-page">
+      <section className="card state-panel">
+        <p className="eyebrow state-panel__kind">Awaiting approval</p>
+        <h1 className="state-panel__h">You are signed in, and not yet let in</h1>
+        <p className="state-panel__p">
           Signing in proved who you are. Someone who administers this deployment still has to say
           what you may see, and until they do there is nothing here for you.
         </p>
-        <div style={{ marginTop: 'var(--sp-5)', textAlign: 'left' }}>
-          <p className="eyebrow" style={{ margin: 0 }}>
-            Give an administrator this identifier
-          </p>
-          <code style={IDENTIFIER}>{sub}</code>
-          <p
-            style={{
-              color: 'var(--c-text-faint)',
-              fontSize: 'var(--fs-xs)',
-              margin: 'var(--sp-2) 0 0',
-            }}
-          >
+        <div className="state-panel__block">
+          <p className="eyebrow state-panel__kind">Give an administrator this identifier</p>
+          <code className="state-ident">{sub}</code>
+          <p className="state-ident__hint">
             It is yours, it is not secret, and it is the only thing that tells your row apart from
             everybody else&rsquo;s.
           </p>
@@ -122,15 +100,18 @@ function AwaitingApproval({ sub }: { sub: string }) {
   );
 }
 
+// CAUTION, NOT CRITICAL, by the same reading that gives /denied its caution:
+// the account works, the sign-in worked, and a person made a decision about
+// it. Nothing is broken. What is different from /denied is that there is no
+// decision left for THIS reader to make, which is why the panel ends in a way
+// out rather than in an instruction.
 function Revoked() {
   return (
-    <div style={CENTRED}>
-      <section className="card" style={PANEL}>
-        <p className="eyebrow" style={{ color: 'var(--c-deficit)' }}>
-          Access revoked
-        </p>
-        <h1 style={HEADING}>Your access to this deployment was revoked</h1>
-        <p style={BODY}>
+    <div className="state-page">
+      <section className="card state-panel state-panel--caution">
+        <p className="eyebrow state-panel__kind">Access revoked</p>
+        <h1 className="state-panel__h">Your access to this deployment was revoked</h1>
+        <p className="state-panel__p">
           Signing out and back in will not change it. If you think it was a mistake, speak to
           whoever administers this deployment.
         </p>
