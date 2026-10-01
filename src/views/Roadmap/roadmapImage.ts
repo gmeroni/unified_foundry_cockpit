@@ -23,7 +23,7 @@
 // the slide has room for.
 
 import {
-  CANVAS_FONT,
+  canvasFont,
   clipText,
   downloadCanvas,
   fontsReady,
@@ -105,12 +105,22 @@ export interface RoadmapImageParams {
   caption: string;
 }
 
+// THE FAMILY IS READ, NOT WRITTEN, and it has to be a `let` because of where
+// it is read from. `next/font` hashes the family name, so the only place the
+// real one exists is the live `--font-sans` -- see src/lib/canvasImage.ts. The
+// module-scope call returns the literal fallback when there is no `document`
+// (these modules evaluate on the server too); `exportRoadmapImage` re-reads it
+// for real once the fonts are ready, which is before any of the draw helpers
+// below interpolate it.
+let CANVAS_FONT = canvasFont();
+
 /** Build and download the roadmap PNG. */
 export async function exportRoadmapImage(params: RoadmapImageParams): Promise<void> {
   const { months, fyBands, quarterBands, rows, laneCount, continuations, today, caption } = params;
   if (months.length === 0 || rows.length === 0) return;
 
   await fontsReady();
+  CANVAS_FONT = canvasFont();
 
   const headH = HEAD_FY + HEAD_Q + HEAD_M;
   const bodyH = laneCount * ROW_H;

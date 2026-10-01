@@ -117,10 +117,31 @@ h4 {
   text-wrap: balance;
 }
 
+/* 650 WAS A VARIABLE-FONT TRICK AND THERE IS NO SUCH CUT ANY MORE. Geist
+   Variable interpolated the weight axis, so 650 was a real instance a quarter
+   of the way from semibold to bold. IBM Plex on @fontsource is static cuts --
+   300/400/500/600/700 and nothing between -- so `650` resolves to the 600 file
+   and the browser SMEARS it to fake the extra weight. Synthetic bold thickens
+   the stems without redrawing them, which is visible at 28px and is the exact
+   "looks slightly wrong and you cannot say why" the face swap exists to end.
+
+   IT LANDS ON 300, WHICH IS THE WHOLE POINT AND NOT THE NEAREST NUMBER. 700
+   was nearer and is the wrong direction; 600 was safe and leaves the h1 and
+   the section heads speaking in one voice at two sizes, which is what the page
+   did before. DESIGN.md's Type section is unambiguous -- "display is weight
+   300 with negative tracking, bumping to 400 collapses the whole direction" --
+   and h1 is the only display level this scale has. The tracking it needs was
+   already here.
+
+   h2/h3/h4 STAY AT 600, and that is a judgement the mockup supports rather
+   than contradicts: its lightest 300 is .h3 at 22px, and these three are
+   20/16/14px. 300 at 14px in a dense grid is not editorial, it is faint. So
+   the page now separates a TITLE from a LABEL -- large and light against small
+   and solid -- instead of separating two sizes of the same voice. */
 h1 {
   font-size: var(--fs-2xl);
   letter-spacing: -0.02em;
-  font-weight: 650;
+  font-weight: 300;
 }
 
 h2 {

@@ -47,6 +47,7 @@
 // file is deliberately written so that the answer does not matter.
 
 import { RouteError } from './route-error';
+import { fontVariables } from './fonts';
 import './globals.css';
 
 export default function GlobalError({
@@ -56,8 +57,15 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // THE FONT CLASS FOR THE SAME REASON AS THE STYLESHEET IMPORT. This file
+  // supplies its own <html>, so app/layout.tsx's copy of it is not in the
+  // document; without this class `--font-plex-sans` is undefined on `:root`
+  // and tokens.css falls through to the system stack. The page would still
+  // paint -- that fallback is written for exactly this -- but the one screen
+  // that appears when the app has already failed would be the one screen in
+  // the wrong typeface.
   return (
-    <html lang="en">
+    <html lang="en" className={fontVariables}>
       <body>
         <RouteError
           error={error}

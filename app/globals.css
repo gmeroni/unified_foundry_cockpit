@@ -15,8 +15,14 @@
  * the last Vite build) — this file changed where the order is decided, not what
  * it is. Moving a line here moves a rule in the cascade; that is the point.
  *
- * The two font sheets are first because they were: @font-face descriptors do not
- * cascade, but the parity harness compares position, so they stay put.
+ * THE TWO FONT SHEETS ARE GONE, and they were the first two lines. They were
+ * `@import '@fontsource-variable/geist/wght.css'` and its mono twin, kept at
+ * the top because that is where Vite had them -- @font-face descriptors do not
+ * cascade, but the parity harness compares position. Nothing replaces them in
+ * this file: app/fonts.ts loads IBM Plex through `next/font/local`, which emits
+ * its own @font-face rules plus the preload links and the `size-adjust`
+ * fallback that an `@import` cannot. The parity harness is now one position out
+ * from the Vite bundle at the top of the file, which is correct and not drift.
  *
  * ONE DIFFERENCE FROM THE VITE BUNDLE, and it is the compiler's, not this file's.
  * app.css carries an `@import` line of its own. postcss-import inlined it per
@@ -34,9 +40,6 @@
  * AppShell.css, KpiStrip.css, capacity.css, app.css or a Contract sheet, all
  * of which sit after app.css either way.
  */
-
-@import '@fontsource-variable/geist/wght.css';
-@import '@fontsource-variable/geist-mono/wght.css';
 
 /* ---- Base: tokens, shared recipes, reset + layout + the panel primitive ---- */
 @import '../src/styles/tokens.css';

@@ -200,10 +200,36 @@ the direction ships for real, license Söhne.
 
 - **Display is weight 300 with negative tracking.** Bumping to 400 collapses the
   whole direction; the thin tracking is the typographic signature.
-- **Tabular lining figures on every numeric cell.** This moves to `:root` rather
-  than being re-declared per component — that omission is why the gap heatmap, a
-  bespoke div grid rather than a `DataGrid`, is the one surface entirely about
-  comparing magnitudes down a column and is set in proportional figures.
+- **Tabular lining figures on every numeric cell**, declared at `:root` rather
+  than per component — that omission is why the gap heatmap, a bespoke div grid
+  rather than a `DataGrid`, was the one surface entirely about comparing
+  magnitudes down a column and set in proportional figures.
+
+  **Correction, measured: with this face the property is inert.** Ten of each
+  digit at the computed font on six numeric surfaces gives a spread of 0 — and
+  the spread is still 0 with `font-variant-numeric` forced to `normal`, in both
+  Plex Sans and Plex Mono. **IBM Plex ships uniform-width lining figures by
+  design.** The plan chose Plex *for* its `tnum` support; the outcome is right
+  and the reason was slightly wrong — the guarantee comes from the face, not
+  from the property. Keep the declaration anyway: it is the correct guard the
+  day the face changes again, and it costs nothing. Six narrower
+  re-declarations elsewhere are redundant for the same reason and are harmless.
+
+- **Plex is not a variable font on `@fontsource`**, so a weight with no cut is
+  synthesised and looks wrong. `h1 { font-weight: 650 }` was a variable-font
+  trick that survived into this direction and smeared at 28px. Nine static cuts
+  ship: Sans 300/400/500/600/700, Mono 400/500/600/700. Two of those — Mono 500
+  and 600 — exist only because a DOM walk and a read of the canvas exporters
+  found them; a grep would not have. Cost: 174KB against Geist's 58KB, paid
+  deliberately, and now preloaded from the document with metric-matched
+  fallbacks rather than discovered after the stylesheet parses.
+
+- **The scale has no display step yet, so the 300-weight signature is not
+  visible in the app.** It tops out at 28px, where 300 reads as an editorial
+  title; below ~22px it reads as faint, which is why h2/h3/h4 stay at 600. The
+  mockups' signature lives at 40–72px in a hero the app does not have yet. The
+  display step arrives with the hero, not before — adding a 36px token nothing
+  renders would be a dead token.
 - **Type steps at breakpoints; space flows between them.** Fluid headings in
   product UI shrink in a sidebar and look worse.
 - `--fs-xs: 11px` is pinned by `saveStatusContrast.test.ts`.
@@ -378,7 +404,13 @@ Carried forward deliberately.
    design look dull or unreadable: the roadmap's first render had a
    label-to-rule ambiguity with perfect contrast on every glyph and a field you
    could not read. **Look at the PNG. Then scroll it.**
-10. **Measure, do not model.** Six versions of the contrast checker were wrong
+10. **A CSS syntax error is invisible to three of the four gates.** An
+    unterminated comment in `ui.css` made Turbopack refuse the sheet and every
+    page 500 — with `npm test`, `npm run typecheck` and `npm run lint` all
+    green. Only `npm run build`, or a browser, can see it. A loop of
+    "unit tests, typecheck, lint, hand back" has a hole exactly the shape of a
+    stylesheet.
+11. **Measure, do not model.** Six versions of the contrast checker were wrong
     the same way — a model of a value standing in for a reading of it. A token
     file can be read wrong, a `color-mix` can be mixed over the wrong ground, a
     gradient has no `background-color` at all. A painted pixel cannot lie about

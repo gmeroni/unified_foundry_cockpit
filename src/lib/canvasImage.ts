@@ -79,11 +79,45 @@ export function downloadCanvas(canvas: HTMLCanvasElement, filename: string): voi
   }, 'image/png');
 }
 
-/** The two families the app renders in, as canvas font strings. */
-export const CANVAS_FONT =
-  "'Geist Variable', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif";
-export const CANVAS_MONO =
-  "'Geist Mono Variable', 'Geist Variable', ui-monospace, 'Segoe UI', monospace";
+/**
+ * The two families the app renders in, as canvas font strings.
+ *
+ * READ OFF THE DOCUMENT, WHICH IS NOT THE EXCEPTION THE HEADER WARNS ABOUT.
+ * These used to be the literals `'Geist Variable', …` and `'Geist Mono
+ * Variable', …`, and that stopped being possible with the Plex swap: the app
+ * no longer loads a face under a name anybody can type. `next/font/local`
+ * HASHES the family -- `__plexSans_1a2b3c` and a `__plexSans_Fallback_1a2b3c`
+ * beside it -- so a literal here would name a family the document has never
+ * heard of and every exported PNG would quietly come out in Segoe UI. A
+ * string that cannot be written is a string that has to be read.
+ *
+ * The rule in this file's header is about the PALETTE, and it holds: a token
+ * read is dangerous there because `--c-text` MEANS something different in dark
+ * theme, so reading it exports a dark slide. `--font-sans` has one value in
+ * both themes. There is no second meaning to pick up.
+ *
+ * Lazily, and not at module scope: both exporters are in `'use client'`
+ * modules, which still evaluate on the server during SSR, where there is no
+ * `document` to call `getComputedStyle` on.
+ */
+function familyFromToken(token: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback;
+  const v = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  return v === '' ? fallback : v;
+}
+
+/** The app's sans stack, resolved. Call inside the draw, after `fontsReady`. */
+export function canvasFont(): string {
+  return familyFromToken(
+    '--font-sans',
+    "'IBM Plex Sans', 'Segoe UI', system-ui, Arial, sans-serif",
+  );
+}
+
+/** The app's mono stack, resolved. Call inside the draw, after `fontsReady`. */
+export function canvasMono(): string {
+  return familyFromToken('--font-mono', "'IBM Plex Mono', ui-monospace, Consolas, monospace");
+}
 
 /** Backing-store multiplier. Logical px in, retina px out. */
 export const CANVAS_SCALE = 2;

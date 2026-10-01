@@ -248,9 +248,49 @@
   --c-scrim: rgba(13, 37, 61, 0.42);
   --c-focus-ring: rgba(83, 58, 253, 0.16);
 
-  /* ---- Type ---- */
-  --font-sans: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Geist Mono Variable', 'SFMono-Regular', ui-monospace, Consolas, monospace;
+  /* ---- Type ----------------------------------------------------------------
+   *
+   * IBM PLEX, NOT GEIST, and the swap is the single largest visual lever in the
+   * redesign. Geist is Vercel's own face, shipped by `next dev` and by v0,
+   * which makes it the most common AI-scaffold signature there is. Plex stands
+   * in for Söhne (proprietary) and carries the same editorial air at weight 300
+   * with negative tracking -- see DESIGN.md's Type section.
+   *
+   * `--font-plex-sans` and `--font-plex-mono` are NOT declared in any
+   * stylesheet. app/fonts.ts declares them through `next/font/local`, and the
+   * class it emits sits on <html>, which is this very `:root`. Each one already
+   * expands to two families: the real face and a metric-matched Arial with
+   * `size-adjust`, so the pre-swap paint occupies the boxes the post-swap one
+   * will.
+   *
+   * THE WHOLE SYSTEM STACK SITS INSIDE THE `var()`, as its fallback, and that
+   * is not a formatting choice. An undefined custom property makes the whole
+   * declaration invalid at computed-value time -- `font-family` would be
+   * UNSET, not "fall through to the next item" -- so an <html> that missed the
+   * class needs a stack of its own. Writing that stack AFTER the `var()`
+   * instead was the first attempt and it shipped a measurable defect: the
+   * resolved token read `"plexSans", "plexSans Fallback", -apple-system, …,
+   * sans-serif, -apple-system, …, sans-serif`, because `--font-plex-sans`
+   * ALREADY ends in the fallback list handed to `localFont`. Every family
+   * after the first two was named twice. Inside the `var()` it is used only
+   * when there is nothing to fall back from. */
+  --font-sans: var(
+    --font-plex-sans,
+    'IBM Plex Sans',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif
+  );
+  --font-mono: var(
+    --font-plex-mono,
+    'IBM Plex Mono',
+    'SFMono-Regular',
+    ui-monospace,
+    Consolas,
+    monospace
+  );
   --fs-xs: 11px;
   --fs-sm: 12px;
   --fs-md: 14px;

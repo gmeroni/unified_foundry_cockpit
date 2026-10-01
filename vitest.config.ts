@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { resolveAlias } from './alias.config.mjs';
 
@@ -10,7 +11,22 @@ import { resolveAlias } from './alias.config.mjs';
 // mirrors it for tsc. Vitest `projects` do NOT inherit the root `resolve`, so
 // each one repeats it below — without that, aliased imports fail in tests only,
 // which is the most expensive place to find out.
-const resolve = resolveAlias;
+// PLUS ONE ALIAS THAT IS NOT IN alias.config.mjs, and it stays out of it on
+// purpose. `next/font/local` is a build-time macro, not a library: outside the
+// Next compiler the published module's default export is not callable, so
+// app/fonts.ts throws at import and app/boundaries.test.tsx -- which renders
+// app/global-error.tsx -- fails as a whole SUITE rather than as an assertion.
+// src/test/nextFontLocal.ts stands in. It belongs here rather than in the
+// shared alias file because the other two consumers of that file
+// (scripts/oracle-live.mjs, scripts/gen-seed.mjs) load engine modules that have
+// never heard of `next/font`, and a stub in their resolver would be a lie about
+// what they need.
+const resolve = {
+  alias: {
+    ...resolveAlias.alias,
+    'next/font/local': fileURLToPath(new URL('./src/test/nextFontLocal.ts', import.meta.url)),
+  },
+};
 
 // `esbuild` DOES NOT INHERIT EITHER, and that was found the hard way: the root
 // `esbuild` block below was added so the first `src/**/*.test.tsx` would not fail

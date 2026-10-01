@@ -9,8 +9,8 @@
 import { formatMoney, formatSignedMoney } from '@/lib/format';
 import { fundModColorLiteral, type FundMod } from '@/domain/funding';
 import {
-  CANVAS_FONT,
-  CANVAS_MONO,
+  canvasFont,
+  canvasMono,
   clipText,
   downloadCanvas,
   fontsReady,
@@ -85,8 +85,15 @@ const BORDER = '#e3e8ee'; // --c-border
 const ROW_LINE = '#f6f9fc'; // --c-surface-2, the zebra/rule tone
 const CREDIT = '#a8113f'; // --c-deficit
 
-const FONT = CANVAS_FONT;
-const MONO = CANVAS_MONO;
+// NOT `const`, and not for want of trying. `next/font` hashes the family name,
+// so unlike the colours above these two CANNOT be written down -- the only
+// place the real family exists is the live `--font-sans` / `--font-mono`. See
+// src/lib/canvasImage.ts for why reading those is not the exception its header
+// warns about. The module-scope call yields the literal fallback on the server,
+// where there is no `document`; the exporter re-reads both for real after
+// `fontsReady()`, before the first `ctx.font`.
+let FONT = canvasFont();
+let MONO = canvasMono();
 
 const W = 960;
 const PAD = 40;
@@ -116,6 +123,8 @@ export async function exportProjectsSummaryImage(params: ProjectsSummaryParams):
     params;
 
   await fontsReady();
+  FONT = canvasFont();
+  MONO = canvasMono();
 
   const net = rows.reduce((s, r) => s + r.uncontracted, 0);
   const earlier = rows.reduce((s, r) => s + r.earlier, 0);
