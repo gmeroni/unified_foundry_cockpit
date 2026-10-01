@@ -1,182 +1,70 @@
 /*
- * PipelineBreakdown.css — SELF-CONTAINED styles for the pipeline drilldown
- * shown inside the Contract drawer. Tokens only (never hardcode hex).
- * Contracted = var(--c-accent); Pipeline = var(--c-pipeline).
+ * PipelineBreakdown.css — the portfolio ledger and the cost ledger, which are
+ * the two tables stacked inside the band's card.
+ *
+ * THE FILENAME IS INHERITED; see contract.css's header. The two-grid
+ * DataGrid drilldown this was named for is gone.
+ *
+ * WHY TWO TABLES AND NOT ONE WITH SIX ROWS. They are different MEASUREMENTS —
+ * one in client estimate, one in internal cost — and a single tbody would
+ * invite the reader to add a row of the first to a row of the second. Two
+ * tables, two captions, two footings, one card: the card says "the same
+ * portfolio", the captions say "measured two ways".
  */
 
-.pipeline-breakdown {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-6);
+/* The second table takes the full keyline above it, so the card reads as two
+   footed blocks rather than one table that lost its nerve halfway down. */
+.ct-led--second {
+  border-top: var(--keyline);
+}
+.ct-led--second .ct-led__cap {
+  padding-top: var(--sp-5);
 }
 
-.pb-block {
+/* ---- the share column --------------------------------------------------
+ *
+ * ONE CELL SPANNING BOTH DATA ROWS, with the split bar in it. The bar belongs
+ * to the pair of rows, not to either one, and a rowspan is the only honest
+ * way to say so in a table — the alternative (a bar in each row, each at its
+ * own width) draws the same proportion twice and invites the reader to
+ * compare two bars that are two halves of one.
+ */
+.ct-led__sharecol {
+  width: 26%;
+  min-width: 170px;
+}
+
+.ct-led__share {
+  vertical-align: middle;
+  border-left: var(--keyline);
+}
+
+.ct-led__sharek {
   display: flex;
-  flex-direction: column;
+  justify-content: space-between;
   gap: var(--sp-3);
-}
-
-.pb-block__head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-0);
-}
-
-.pb-block__title {
-  margin: 0;
-  font-size: var(--fs-md);
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.pb-block__caption {
-  margin: 0;
-  font-size: var(--fs-xs);
-  color: var(--c-text-faint);
-  max-width: 72ch;
-}
-
-/* Footnote for the unphased-contracted remainder. */
-.pb-note {
-  margin: 0;
-  font-size: var(--fs-xs);
+  margin-top: var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
   color: var(--c-text-muted);
 }
 
-/* ---- Block 1 summary ---- */
-
-.pb-sum__label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-weight: 600;
-  color: var(--c-text-muted);
+/* The footer's own share cell carries the full euro figure rather than a
+   percentage, because 100% is not a reading. */
+.ct-led__total {
+  border-left: var(--keyline);
 }
 
-.pb-sum__label::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-pill);
-  flex: none;
-  background: var(--c-text-faint);
-}
-
-.pb-sum__label--contracted::before {
-  background: var(--c-accent);
-}
-
-.pb-sum__label--pipeline::before {
-  background: var(--c-pipeline);
-}
-
-.pb-sum__label--portfolio::before {
-  background: var(--c-text);
-}
-
-.pb-sum__barlabel {
-  font-size: var(--fs-xs);
-  color: var(--c-text-faint);
-}
-
-.pb-sum__val {
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.pb-sum__val--contracted {
-  color: var(--c-accent);
-}
-
-.pb-sum__val--pipeline {
-  color: var(--c-pipeline);
-}
-
-.pb-sum__val--total {
-  font-weight: 700;
-}
-
-/* Proportional split bar (contracted | pipeline). */
-/* Track + segment recipe: styles/recipes.css (.meter). Only the height is
-   this component's own. */
-.pb-bar {
-  --meter-h: 8px;
-}
-
-.pb-bar--empty {
-  opacity: 0.4;
-}
-
-.pb-bar__seg--contracted {
-  background: var(--c-accent);
-}
-
-.pb-bar__seg--pipeline {
-  background: var(--c-pipeline);
-}
-
-/* ---- Block 2 project matrix ---- */
-
-.pb-proj {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-}
-
-.pb-proj__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pb-proj__tag {
-  flex: none;
-  padding: 0 var(--sp-2);
-  border-radius: var(--r-pill);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--c-pipeline);
-  background: var(--c-pipeline-weak);
-}
-
-/* Muted WO code in a contracted cell — context, not a counted amount. */
-.pb-wo {
-  font-size: var(--fs-xs);
-  color: var(--c-accent);
-  opacity: 0.7;
-}
-
-.pb-cell-pipe {
-  color: var(--c-pipeline);
-  font-weight: 600;
-}
-
-.pb-cell-muted {
-  color: var(--c-text-faint);
-}
-
-.pb-cell-empty {
-  color: var(--c-border-strong);
-}
-
-.pb-total {
-  font-weight: 700;
-  color: var(--c-text);
-}
-
-.pb-total--neg {
-  color: var(--c-deficit);
-  font-weight: 600;
-}
-
-/* ---- Footer emphasis ---- */
-
-.pb-foot-net {
-  font-weight: 700;
-  color: var(--c-text);
-}
-
-.pb-foot-neg {
-  color: var(--c-deficit);
+/* AT 1100 THE BAND IS TWO COLUMNS AND THE CARD IS THE WIDER ONE, so the
+   quarter columns have room. Below it the card is full width and a horizon
+   past about six quarters needs to scroll rather than crush the row labels —
+   the first column is the only one that cannot shrink, because it is what
+   tells the reader which basis they are reading. */
+@media (max-width: 1099px) {
+  .ct-card {
+    overflow-x: auto;
+  }
+  .ct-led {
+    min-width: 560px;
+  }
 }

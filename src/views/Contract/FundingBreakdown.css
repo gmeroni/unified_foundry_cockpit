@@ -1,251 +1,80 @@
-/* FundingBreakdown — self-contained styles.
- * Ported from contract.css (`.funding-*` rules were stripped there) plus the
- * click-to-expand disclosure that replaced the old hover/focus tooltip.
- * Shared primitives reused, not redefined here: .panel (styles/app.css),
- * .chip / .chip__dot / .chip--core|growth|value|da and .num (styles/app.css).
+/*
+ * FundingBreakdown.css — the funding ledger, and the only table in the
+ * product where a funding source is a COLOUR.
+ *
+ * IT EARNS THE FOUR HUES BECAUSE IT IS ALONE AND LEGENDED. There is no state
+ * colour anywhere on this table — no deficit ink, no surplus, no accent — so
+ * a reader never has to decide whether a hue means "EOS Growth" or "short".
+ * The moment a second meaning joins this table the swatches have to go and
+ * the two-letter code carries it, which is what every other surface does.
+ *
+ * THE SWATCH AND THE BAR ARE BOTH NON-TEXT GRAPHICS owing 3:1, which is the
+ * threshold tokens.css tunes the four --c-fund-* values against on both
+ * grounds. Nothing on this table takes a fund colour as an INK: the source
+ * name, the amount and the share are all --c-text, because a label owes 4.5
+ * and these four hues were not chosen for it.
  */
 
-.funding-breakdown {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  padding: var(--sp-5);
+/* The key column. 30px and no right padding, so the swatch sits tight to the
+   name it keys — a 14px square with 16px of air beside it reads as a bullet
+   belonging to nothing.
+   COMPOUND, BECAUSE `.ct-led th, .ct-led td` IS (0,1,1) and sets the padding
+   shorthand. A bare `.ct-fund__sw` at (0,1,0) loses to it silently, which is
+   the specificity failure this repo has recorded five times. */
+.ct-led th.ct-fund__sw,
+.ct-led td.ct-fund__sw {
+  width: 30px;
+  padding-right: 0;
 }
 
-.funding-breakdown__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  flex-wrap: wrap;
+.ct-fund__sw > i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--fund);
 }
 
-.funding-breakdown__controls {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
-}
-
-.funding-breakdown__title {
-  margin: 0;
-}
-
-.funding-breakdown__caption {
-  margin: var(--sp-1) 0 0;
-  color: var(--c-text-faint);
-  font-size: var(--fs-xs);
-  max-width: 52ch;
-}
-
-.funding-breakdown__scroll {
-  overflow-x: auto;
-}
-
-/* ---- Funding: per-quarter table (when "Split by quarter" is on) ---------- */
-.funding-qtable {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-sm);
-}
-
-.funding-qtable th,
-.funding-qtable td {
-  padding: var(--sp-2) var(--sp-3);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.funding-qtable thead th {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--c-text-faint);
-  background: color-mix(in srgb, var(--c-accent) 4%, var(--c-surface-2));
-  border-bottom: 1px solid var(--c-border);
-}
-
-.funding-qtable thead th:first-child {
+/* stripi.css aligns the first column left and everything after it right,
+   which is correct for a table whose first column is a row label. Here the
+   first column is a 14px swatch and the SECOND is the label, so the next
+   three have to be told. */
+.ct-fund td:nth-child(2),
+.ct-fund th:nth-child(2),
+.ct-fund td:nth-child(3),
+.ct-fund th:nth-child(3) {
   text-align: left;
 }
 
-/* Zebra so it reads as a real table, matching the DataGrids in this view. */
-.funding-qtable tbody tr:nth-child(even) th,
-.funding-qtable tbody tr:nth-child(even) td {
-  background: color-mix(in srgb, var(--c-text) 3%, transparent);
+.ct-fund__sharecol {
+  width: 30%;
+  min-width: 150px;
 }
 
-.funding-qrow {
-  position: relative;
+/* The amount bar under a share. Same object as every other bar on the page;
+   only the fill is per-row, because that is the row's identity — and it comes
+   from `--fund`, which `.fund--*` in styles/recipes.css sets, so adding a
+   fifth funding source is still one edit there and none here. */
+.ct-bar--fund {
+  height: 6px;
+  margin-top: 7px;
+}
+.ct-bar--fund > i {
+  background: var(--fund);
 }
 
-.funding-qrow__source {
-  text-align: left;
-  font-weight: 500;
+/* The chip carrying the two-letter code. `.chip--core` and friends already
+   give it the tinted ground and the fund ink; this only tightens it, because
+   a two-character chip at the default padding is wider than it is tall by
+   three times. */
+.ct-fund .chip {
+  padding-inline: var(--sp-2);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
-.funding-qrow__total {
-  font-weight: 700;
-  color: var(--c-text);
-}
-
-.funding-qrow + .funding-qrow .funding-qrow__source,
-.funding-qtable tbody td {
-  border-top: 1px solid var(--c-border);
-}
-
-/* Expanded project sub-list row, spanning every column of the quarter table. */
-.funding-qrow-detail__cell {
-  padding: 0;
-  text-align: left;
-  white-space: normal;
-  border-top: 1px solid var(--c-border);
-  background: color-mix(in srgb, var(--c-accent) 3%, var(--c-surface-2));
-}
-
-.funding-qrow-detail__cell .funding-detail {
-  padding: var(--sp-3) var(--sp-4);
-}
-
-/* One 100% stacked proportion bar — the authoritative budget-split visual;
-   the list below reads as its legend. */
-/* Track + segment recipe: styles/recipes.css (.meter .meter--framed
-   .meter--divided). */
-.funding-stack {
-  --meter-h: 12px;
-}
-
-/* The only real difference from the recipe: this bar animates as the split
-   changes, and its segments never collapse below a visible sliver. */
-.funding-stack__seg {
-  min-width: 3px;
-  transition: width 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.funding-breakdown__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.funding-row {
-  display: flex;
-  flex-direction: column;
-}
-
-/* ---- Click-to-expand disclosure -------------------------------------------
- * Shared toggle control for both the list row and the quarter-table row
- * header. Full-width, keyboard operable (native <button>), with a
- * border-drawn chevron that rotates open — no icon font/lib needed. */
-.funding-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  width: 100%;
-  padding: var(--sp-1) 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  border-radius: var(--r-sm);
-}
-
-.funding-toggle:hover .chip {
-  filter: brightness(1.04);
-}
-
-.funding-toggle__chevron {
-  display: inline-block;
-  flex: 0 0 auto;
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid var(--c-text-faint);
-  border-bottom: 2px solid var(--c-text-faint);
-  transform: rotate(-45deg);
-  transition: transform 160ms ease;
-}
-
-.funding-toggle[aria-expanded='true'] .funding-toggle__chevron {
-  transform: rotate(45deg);
-  border-color: var(--c-accent);
-}
-
-.funding-row__amount {
-  margin-left: auto;
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.funding-row__pct {
-  min-width: 3.5ch;
-  text-align: right;
-  color: var(--c-text-muted);
-  font-size: var(--fs-xs);
-}
-
-/* Expanded region under a list row. */
-.funding-row__panel {
-  padding: var(--sp-2) 0 var(--sp-1) calc(7px + var(--sp-3));
-}
-
-/* ---- Click-revealed project detail (inside the expanded region) ---------- */
-.funding-detail {
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-sm);
-  background: var(--c-surface);
-}
-
-.funding-row__panel .funding-detail {
-  padding: var(--sp-2) var(--sp-3);
-}
-
-.funding-detail__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-0);
-}
-
-.funding-detail__row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  font-size: var(--fs-sm);
-  padding: var(--sp-0) 0;
-}
-
-.funding-detail__row + .funding-detail__row {
-  border-top: 1px dashed var(--c-border);
-}
-
-.funding-detail__name {
-  color: var(--c-text);
-}
-
-.funding-detail__amount {
-  font-weight: 600;
-  color: var(--c-text-muted);
-}
-
-.funding-detail__empty {
-  font-size: var(--fs-sm);
-  color: var(--c-text-faint);
-}
-
-.funding-breakdown__total {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: var(--sp-3);
-  border-top: 1px solid var(--c-border);
-  font-weight: 700;
-  color: var(--c-text);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .funding-stack__seg,
-  .funding-toggle__chevron {
-    transition: none;
+@media (max-width: 1099px) {
+  .ct-fund {
+    min-width: 560px;
   }
 }

@@ -379,7 +379,9 @@ const LANDMARK: Record<RouteName, { role: Parameters<Page['getByRole']>[0]; name
   // PipelineBreakdown both use it), and the second one appears as soon as a spec
   // opens the hero's detail panel. That would break every contract test in strict
   // mode, for a reason with nothing to do with the app.
-  contract: { role: 'heading', name: 'Contract & SOW' },
+  // The <h1> is a computed claim now, as on the Cockpit, so the landmark is a
+  // section head instead of the page title.
+  contract: { role: 'heading', name: 'Work orders' },
   data: { role: 'heading', name: 'Data & Settings' },
 };
 

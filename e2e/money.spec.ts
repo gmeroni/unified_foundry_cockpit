@@ -85,7 +85,17 @@ import { PREVIEW } from './tags';
  */
 async function moneyOn(page: Page): Promise<string[]> {
   const text = await page.getByRole('main').innerText();
-  return text.match(/[-+]?€[\w.,]+/g) ?? [];
+  // A `.` or `,` belongs to the figure only when a digit follows it. The class
+  // was widened to `[\w.,]` so `€NaN` could be FOUND and then rejected, and its
+  // header reasoned that was safe because "a euro figure is never immediately
+  // followed by a letter". True while no euro figure appeared in prose — the
+  // Contract captions now quote their own arithmetic, so the greedy class
+  // swallowed the sentence's full stop and `€618,480.` arrived at
+  // WELL_FORMED_MONEY as a malformed amount. Six of them, all from punctuation.
+  // Measured against the rendered page: 53 matches before and after, 6
+  // malformed before, 0 after. Still finds `€NaN` (letters are `\w`), still
+  // finds `€643594.3` for WELL_FORMED_MONEY to reject, still accepts `€381.7k`.
+  return text.match(/[-+]?€(?:\w|[.,](?=\w))+/g) ?? [];
 }
 
 // Ordered, not a set: money moving from one block of a view to another is a
@@ -100,18 +110,52 @@ const MONEY: Record<RouteName, string[]> = {
   // seed project an estimate and this pin has to grow, row order first.
   roadmap: [],
   contract: [
-    // Hero: total portfolio, the two split parts, the split bar, the Q3.26 chip.
+    // The screen now names its BASIS everywhere a figure appears, because the
+    // app holds two euro figures for the same work and the old page printed
+    // both with nothing between them saying they were different measurements.
+    // OFFICIAL is the client estimate; COST is FTE x rate. On the committed
+    // seed every clientEstimate is null, so the official ledger is zero end to
+    // end and the cost ledger is EUR 618,480 -- which is not an edge case of
+    // this screen, it is the whole of it.
+    //
+    // Every value in the previous pin still appears here, unchanged. The four
+    // additions are already pinned in src/engine/oracle.test.ts: sowEffective
+    // SOW-A1 157,350 + SOW-B2 366,130 = 523,480 = contractedValue, and
+    // Fathom 54,450 + Girder 40,550 = 95,000 = pipelineValue. Nothing on this
+    // screen computes a figure of its own.
+    //
+    // The count rises from 10 to ~50 because four footing captions now quote
+    // their own arithmetic and moneyOn scans all of <main>. That is deliberate:
+    // this array holds TOKENS, not words, so rewording a caption is free and
+    // only adding, removing or reordering a FIGURE moves it -- which is exactly
+    // the decision this spec exists to force somebody to re-state.
+
+    // Hero: the lede quotes the cost, then the four figures.
+    '€0', '€618,480',
+    '€0', '€0', '€0', '€618,480',
+    // The caution: the official total, then the cost and its two halves.
+    '€0', '€618,480', '€523,480', '€95,000',
+    // The portfolio ledger. Quarter cells are bare thousands under a
+    // "Thousands of euro" caption, so only the footer carries a symbol, then
+    // the caption's three-term identity.
+    '€0', '€0', '€0', '€0', '€0',
+    // The cost ledger: footer, then its identity.
+    '€618,480', '€523,480', '€95,000', '€618,480',
+    // The Work Order ledger. Per row: estimate, effective, cost. The Unassigned
+    // row's three contract columns are em dashes, not zeroes -- there is no
+    // value to print there, which is a different fact from a value of zero.
     '€0',
-    '€0',
-    '€0',
-    '€0',
-    '€0',
-    // Funding breakdown: the four sources, then the total.
-    '€300,080',
+    '€0', '€0', '€157,350',
+    '€0', '€0', '€366,130',
     '€95,000',
-    '€66,050',
-    '€157,350',
-    '€618,480',
+    '€0', '€0', '€618,480',
+    // its caption
+    '€0', '€0', '€618,480', '€523,480', '€95,000', '€618,480',
+    // Funding: the four sources and the total, then the caption's sum.
+    '€300,080', '€95,000', '€66,050', '€157,350', '€618,480',
+    '€300,080', '€95,000', '€66,050', '€157,350', '€618,480',
+    // The rail: the claim, the two asks, the footing line, two cross-refs.
+    '€95,000', '€54,450', '€54,450', '€40,550', '€95,000', '€95,000', '€95,000',
   ],
   data: [],
 };
@@ -125,28 +169,44 @@ for (const route of ROUTE_NAMES) {
 
 test('the funding breakdown pins each source to its share', async ({ page }) => {
   await gotoRoute(page, 'contract');
-  // The row is a button whose accessible name is its expand action, so the
-  // amount is read off the visible text rather than the name. Selecting on the
-  // action keeps working when the amount changes; asserting the text is what
-  // makes the amount pinned.
-  for (const [source, row] of [
-    ['EOS Core', 'EOS Core\n€300,080\n48.5%'],
-    ['EOS Growth', 'EOS Growth\n€95,000\n15.4%'],
-    ['EOS Value', 'EOS Value\n€66,050\n10.7%'],
-    ['D&A', 'D&A\n€157,350\n25.4%'],
+  // The accordion is gone — both ledgers are on the page unconditionally now,
+  // so there is nothing to expand and no button to select on. These are table
+  // rows. EVERY AMOUNT AND EVERY PERCENTAGE BELOW IS UNCHANGED from the pin
+  // this replaces; only the shape of the row did. The leading tab is the empty
+  // colour-swatch cell, which is the one place in this product a funding
+  // source is allowed to be a colour — alone and legended.
+  for (const row of [
+    '\tEOS Core\tCO\t4\t€300,080\t48.5%',
+    '\tEOS Growth\tGR\t2\t€95,000\t15.4%',
+    '\tEOS Value\tVA\t1\t€66,050\t10.7%',
+    '\tD&A\tDA\t1\t€157,350\t25.4%',
   ]) {
-    const button = page.getByRole('button', { name: `Expand ${source} projects` });
-    expect(await button.innerText()).toBe(row);
+    const source = row.split('\t')[1];
+    expect(await page.getByRole('row', { name: new RegExp(`^${source} `) }).innerText()).toBe(row);
   }
 });
 
-test('the contract hero announces the portfolio total in its accessible name', async ({ page }) => {
+test('the contract hero states both bases, in reading order', async ({ page }) => {
   await gotoRoute(page, 'contract');
-  // The euro figure is IN the accessible name, so a screen-reader user hears the
-  // same number a sighted one reads. Pinning the name pins both.
-  await expect(page.getByRole('region', { name: 'Total portfolio €0' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Show contracted Work Orders, €0' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Show pipeline breakdown, €0' })).toBeVisible();
+  // THIS USED TO ASSERT FOUR ACCESSIBLE NAMES AND NOW ASSERTS READING ORDER,
+  // and the change is deliberate rather than a capitulation. The old hero wrapped
+  // each figure in a `role="region"` named "Total portfolio €0" and two of them
+  // in buttons that expanded breakdowns. The breakdowns are unconditional now, so
+  // the buttons are gone with the thing they opened — and four regions inside one
+  // hero was landmark pollution: `region` is for major sections of a page, not
+  // for four tiles in a strip.
+  //
+  // The guarantee the old test protected was that a screen-reader user hears the
+  // same number a sighted one reads. That still holds, and by a plainer route:
+  // the label, the figure and the note are adjacent text in source order, so they
+  // are announced in that order with no synthetic name to keep in step with the
+  // visible one. Do not "restore" the regions to make this look stronger.
+  expect(await page.getByRole('main').innerText()).toContain(
+    'Total portfolio\n€0\nClient estimate · 8 projects\n' +
+      'Contracted\n€0\n2 Work Orders\n' +
+      'Pipeline — net\n€0\nPriced, on no Work Order\n' +
+      'Internal cost\n€618,480\nFTE × rate · 85% on a Work Order',
+  );
 });
 
 test('the demand quarter summary reconciles estimate, actual and variance', async ({ page }) => {

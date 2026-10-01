@@ -1,90 +1,72 @@
 /*
- * ContractDetailPanel.css — the inline drill-in card (segmented toggle +
- * Work-Orders table / by-quarter breakdown). A keyline panel like the others.
- * Tokens only.
+ * ContractDetailPanel.css — the rail's ask: the fourth footing table, on the
+ * inverse surface.
+ *
+ * THE FILENAME IS INHERITED; see contract.css's header. The inline accordion
+ * and its segmented Contracted | Pipeline toggle are gone — both halves are
+ * on the page now, so there is nothing left to toggle between.
  */
 
-.contract-detail-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-  padding: var(--sp-5);
+.ct-ask {
+  margin-top: var(--sp-5);
 }
 
-.contract-detail-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  flex-wrap: wrap;
+.ct-ask__r {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 var(--sp-4);
+  padding: var(--sp-3) 0 var(--sp-4);
+  border-top: 1px solid color-mix(in srgb, var(--c-on-brand) 14%, transparent);
+}
+.ct-ask__r:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
-.contract-detail-card__eyebrow {
+.ct-ask__n {
+  font-size: var(--fs-lg);
+  font-weight: 400;
+}
+
+.ct-ask__v {
+  text-align: right;
+  font-size: var(--fs-xl);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+/* FLOATED CLEAR OF THE LABEL, NOT FLUSH UNDER IT — the same correction the
+   Cockpit's ranking bar needed: at 4px, directly beneath a name, a meter
+   reads as an underline rather than a measurement. */
+.ct-ask__b {
+  grid-column: 1 / 3;
+  margin: var(--sp-2) 0;
+}
+
+.ct-ask__m {
+  grid-column: 1 / 3;
   font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--c-text-muted);
+  color: var(--c-on-brand-quiet);
 }
 
-.contract-detail-card__body {
-  min-width: 0;
+/* The footing line. A HEAVIER RULE than the ones between the items, because
+   it is the total of them and not one more of them — the same accounting
+   convention the ledgers use, in the inverse surface's own ink. */
+.ct-ask__total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px solid color-mix(in srgb, var(--c-on-brand) 55%, transparent);
 }
 
-/* Segmented Contracted | Pipeline toggle. */
-.contract-detail-seg {
-  display: inline-flex;
-  gap: var(--sp-0);
-  padding: 3px;
-  border-radius: var(--r-pill);
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
-  width: fit-content;
-}
-
-.contract-detail-seg__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-4);
-  border: none;
-  background: transparent;
-  border-radius: var(--r-pill);
-  font-family: var(--font-sans);
+/* Which measurement the rail is in, and what else on the page equals it.
+   Quieter than `.rail__note`, because it is a cross-reference rather than a
+   finding. */
+.ct-rail__basis {
+  margin-top: var(--sp-3);
   font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--c-text-muted);
-  cursor: pointer;
-  transition:
-    background 160ms ease,
-    color 160ms ease;
-}
-
-.contract-detail-seg__btn:hover {
-  color: var(--c-text);
-}
-
-.contract-detail-seg__btn.is-active {
-  background: var(--c-surface);
-  color: var(--c-text);
-  box-shadow: var(--sh-1);
-}
-
-.contract-detail-seg__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-pill);
-  flex: none;
-}
-
-.contract-detail-seg__dot--contracted {
-  background: var(--c-accent);
-}
-
-.contract-detail-seg__dot--pipeline {
-  background: var(--c-pipeline);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .contract-detail-seg__btn {
-    transition: none;
-  }
+  color: var(--c-on-brand-quiet);
 }
