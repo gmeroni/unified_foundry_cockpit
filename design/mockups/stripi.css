@@ -313,6 +313,14 @@
   --surface-inv: color-mix(in srgb, var(--ink) 20%, var(--brand-dark));
   --on-solid: var(--ink);
   --hatch-2: color-mix(in srgb, var(--surface-inv) 60%, var(--canvas));
+  /* AN INVERSE CHIP HOLDS ONE TEXT REGISTER IN DARK, NOT TWO. In light,
+     --surface-inv is near-black and white has 15.6:1 of headroom on it, so a
+     quiet second line inside a toast is free. In dark it is a mid navy — which
+     is the whole point, so forty chips do not shout — and the BRIGHTEST
+     possible ink on it reaches 5.52:1. --rail-quiet measures 4.06 and fails.
+     There is no tone that is both visibly quieter and above 4.5. A component
+     wanting a primary and a secondary line on an inverse surface must
+     differentiate by size and weight, not by tone. */
   --hatch-ink: rgba(230,233,246,.5);
   --focus-ring: rgba(160,153,250,.28);
 }
@@ -385,7 +393,18 @@
 [data-theme='dark'] .proj__body { --primary-press: var(--indigo-200); }
 /* The funding tag inverts: a pale lavender chip is a headlight on a navy page
    and there are five of them in a row. Dark chip, pale code, 7.95. */
-[data-theme='dark'] .tag { background: color-mix(in srgb, var(--indigo-500) 26%, var(--canvas)); color: var(--indigo-200); }
+/* `:not([class*="tag--"])`, BECAUSE A THEME OVERRIDE OUTRANKS A MODIFIER.
+   `[data-theme='dark'] .tag` is (0,2,0) and `.tag--cut` is (0,1,0), so in dark
+   this rule repainted the neutral tag, the quiet tag AND the contract cut-off
+   as the indigo funding chip — and `.tag--cut`'s entire point is that it is
+   NOT interactive. Light was fine, so no gate and no light screenshot could
+   see it. Fourth specificity failure in this file and the same shape every
+   time: a rule that is correct in isolation, outranking a rule that is correct
+   in intent. A theme block must be written to lose to a modifier. */
+[data-theme='dark'] .tag:not([class*='tag--']) { background: color-mix(in srgb, var(--indigo-500) 26%, var(--canvas)); color: var(--indigo-200); }
+[data-theme='dark'] .tag--n { background: var(--hairline); color: var(--ink); }
+[data-theme='dark'] .tag--quiet { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--hairline); }
+[data-theme='dark'] .tag--cut { background: transparent; color: var(--deficit); box-shadow: inset 0 0 0 1px var(--fill-deficit); }
 
 /* ── stacks ──────────────────────────────────────────────────────────────
    Stripe Apps models layout as stacks (x / y / z) rather than as ad-hoc flex,
@@ -514,8 +533,22 @@ h1, h2, h3, p { margin: 0; }
   /* `start`, not `end`. A four-across strip hangs off the bottom of the copy;
      a STACK of four is the taller column, and end-aligning it drove the
      headline 200px down and tucked the card under the nav. */
-  .hero__cols { grid-template-columns: minmax(0, 1fr) minmax(560px, 780px); gap: 64px; align-items: start; }
-  .hero__cols .h1 { font-size: 72px; letter-spacing: -1.8px; }
+  /* THE GAP BETWEEN THE COPY AND THE CARD IS THE ONE PLACE 3440 IS DECORATED
+     RATHER THAN USED, and three separate builds reported it independently
+     (~600px, ~1000px). The cause is that the copy column is 1fr of ~1570px
+     while .h1 caps at 20ch and .lede at 58ch, so the measures leave most of
+     their own column empty.
+     Narrowed rather than closed. The measures widen and the card takes more
+     width, which recovers a few hundred pixels; running the headline the full
+     1570px would not, because a 72px line at 40ch stops being a headline and
+     DESIGN.md's rule about stretched type applies to display as much as to
+     figures. What remains is mesh, on a marketing hero, where mesh is the
+     point — and it only remains on BRIEFING surfaces, because every working
+     screen takes .hero--compact and folds the figures beside the copy at 1400.
+     Recorded as accepted, not as solved. */
+  .hero__cols { grid-template-columns: minmax(0, 1fr) minmax(620px, 920px); gap: 64px; align-items: start; }
+  .hero__cols .h1 { font-size: 72px; letter-spacing: -1.8px; max-width: 26ch; }
+  .hero__cols .lede { max-width: 76ch; font-size: 18px; }
   /* `.hero__cols .figs`, NOT `.figs`. This block sits above the base .figs
      rule, and at equal specificity the later declaration wins — so the bare
      selector here was dead at every width and the figures never stacked. The

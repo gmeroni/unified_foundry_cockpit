@@ -1,0 +1,947 @@
+<!doctype html>
+<!--
+  06-data, in the STRIPI language. The settings screen.
+
+  THREE THINGS GOVERN THIS PAGE AND ONLY ONE OF THEM IS SHARED WITH THE OTHERS.
+
+  1. FIXED MEASURE AT EVERY WIDTH. This is the one deliberate exception to the
+     region rule. Everywhere else reclaimed width becomes a second region; here
+     the form column is pinned at 995–1240px from 1280 to 3440 and the page
+     CENTRES rather than growing. A label, its control and its helper text are
+     one object about 40 characters wide, and stretching that object to 2552px
+     puts "Calendar 21 · overridden" two feet from the field it describes. The
+     shared `.meas` (1240) does the capping; `.dcol` and `.dlayout` below do the
+     centring, which `.meas` alone cannot, because max-width with no auto margin
+     inside a 2680 wrap is a 1240 column hard against the left gutter.
+
+     WHAT ULTRAWIDE BUYS THIS SCREEN, MEASURED RATHER THAN CLAIMED: nothing,
+     and the honest thing is to say so. Full-page heights are 5357px at 1280,
+     4754px at 1920 and 4761px at 3440 — a 603px height dividend between 1280
+     and 1920, and SEVEN PIXELS TALLER at 3440 than at 1920. The dividend is
+     real and it is entirely spent by 1920, because the two flex fieldsets and
+     the business-day quarters go side by side at 900 and there is nothing left
+     to unstack. An earlier draft of this comment asserted "~500px saved at
+     3440" from the same two facts and was simply wrong: the layout change
+     happens, the extra width is not what causes it.
+
+     What 3440 does buy is a rail that stays with you down a 4700px form, which
+     is worth having and is not a width argument. If somebody needs this screen
+     to justify an ultrawide, it cannot, and the right answer is that a settings
+     page is the one screen in the deck that should not have to.
+
+  2. .hero--compact. This is the most working of the working surfaces — nobody
+     opens a settings page to be persuaded — so the marketing register gets the
+     shortest licence the system offers.
+
+  3. NO CHART. There is no quantity on this page to compare. A bar here would be
+     decoration wearing a measurement's clothes, which is the exact confusion the
+     hatch rule exists to prevent.
+
+  PAGE-LOCAL CSS IS A BUG REPORT, same convention as 08-system. Every form
+  component below — label, helper text, field error/disabled/read-only,
+  CurrencyField, Checkbox, Switch, the number stepper, PropertyList — is in the
+  Stripe Apps inventory and is NOT in stripi.css. They are duplicated between
+  this file and 08-system-stripi.html, which is how a component gets written
+  twice. Listed in the report.
+
+  THE DISABLED CONTROLS ARE THE POINT OF THIS SCREEN IN DARK. WCAG 1.4.3 exempts
+  inactive components and contrast.mjs skips `[disabled]` outright, so a disabled
+  pair is the one pair on the page no gate has ever looked at — and this page has
+  eleven of them. They resolve from `--ink-off`, a mix of --ink-mute over
+  --canvas, so the "off" step flips with the theme by construction instead of
+  being a grey that happens to work on white and vanishes on navy.
+
+  RESOLVED SINCE THE FIRST BUILD, recorded because the bug is more useful than
+  the fix: this screen's state annotations were a page-local `.stt` because
+  `[data-theme='dark'] .tag` is (0,2,0) and `.tag--n` is (0,1,0), so in dark
+  EVERY neutral tag — including `.tag--cut`, whose entire point is that it is
+  not interactive — rendered as the indigo funding chip. The light theme was
+  correct and no contrast gate could see it, because both pairs pass. The
+  shared file now scopes the dark rule with `:not([class*='tag--'])` and
+  re-states the three modifiers, so the workaround is gone and these are real
+  `.tag--quiet` chips. That was the fourth specificity failure in stripi.css
+  with one shape: a rule correct in isolation outranking a rule correct in
+  intent. The lesson that keeps not sticking is that source order is not a
+  guarantee and neither is writing the modifier second.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Data &amp; settings — Stripi language</title>
+    <link rel="stylesheet" href="stripi.css" />
+    <style>
+      /* ── THE FIXED MEASURE ────────────────────────────────────────────────
+         .dcol caps and CENTRES the page. .dlayout keeps the form column inside
+         the prose measure at every width while letting the rail take whatever
+         is left. 1240 + 64 + 460 = 1764, which is .dcol's cap, so at 3440 the
+         two tracks exactly fill the centred column and nothing floats. */
+      .dcol { width: 100%; max-width: 1764px; margin-inline: auto; }
+      @media (min-width: 1400px) {
+        .dlayout { grid-template-columns: minmax(0, 1240px) 360px; gap: 40px; }
+      }
+      @media (min-width: 2560px) {
+        .dlayout { grid-template-columns: 1240px minmax(0, 1fr); gap: 64px; }
+      }
+
+      /* ── THE NAV SPANS THE WRAP, AND THE BODY DOES NOT. Ruled, against my
+         first build, and the ruling is right: the nav is CHROME, and chrome
+         that changes between screens reads as a different site. That is a
+         worse failure than a seam on one page, because it is a failure you
+         only see by moving between screens — which is the one thing a reviewer
+         of an eight-screen deck does constantly and a reviewer of a single
+         mockup never does.
+
+         The seam, handled as directed rather than by re-indenting: the
+         WORDMARK moves right to meet the body's left edge, and the links and
+         the pill run on to the wrap. `100%` on a flex item resolves against
+         the flex container's content box, which here is the wrap's content
+         width, so this tracks the gutter at every width instead of pinning a
+         literal. `max(0px, …)` because below the cap the expression goes
+         negative and a negative margin-left would drag the wordmark out
+         through the gutter — the failure is silent and only at some widths,
+         which is the worst kind. Gated at 2560 as well, where .dcol starts
+         binding at all; under that the nav and the body already share an edge
+         and this must not fire. */
+      @media (min-width: 2560px) {
+        .nav .mark { margin-left: max(0px, calc((100% - 1764px) / 2)); }
+      }
+
+      /* An "off" step that flips with the theme. A literal grey tuned on white
+         is invisible on navy, and no contrast gate will ever tell you, because
+         every element wearing this is exempt. */
+      :root { --ink-off: color-mix(in srgb, var(--ink-mute) 62%, var(--canvas)); }
+
+      /* ── panel ───────────────────────────────────────────────────────── */
+      .pn { padding: var(--sp-l) var(--sp-l) var(--sp-xl); scroll-margin-top: 24px; }
+      .pn + .pn { margin-top: var(--sp-l); }
+      .pn__h { display: flex; gap: var(--sp-m); align-items: baseline;
+               padding-bottom: var(--sp-m); border-bottom: var(--keyline); }
+      .pn__n { flex: 0 0 auto; font-family: 'PlexM', ui-monospace, monospace;
+               font-size: 12px; color: var(--ink-mute); }
+      .pn__d { max-width: 72ch; margin-top: var(--sp-s); font-size: 14px;
+               line-height: 1.5; color: var(--ink-2); }
+      .pn__b { margin-top: var(--sp-l); }
+      .pn__f { margin-top: var(--sp-l); padding-top: var(--sp-m); border-top: var(--keyline);
+               max-width: 82ch; font-size: 13px; color: var(--ink-mute); }
+
+      /* ── field furniture the shared .field does not model.
+            Same rules as 08-system-stripi's <style>; same bug report. ── */
+      .fl { display: block; margin-bottom: 6px; font-size: 13px; color: var(--ink-2); }
+      .fh { margin-top: 6px; font-size: 12px; color: var(--ink-mute); line-height: 1.4; }
+      .fh--e { color: var(--deficit); }
+      .field--e { border-color: var(--fill-deficit); }
+      .field--w { width: 100%; }
+      /* READ-ONLY IS NOT DISABLED AND MUST NOT LOOK LIKE IT. A read-only value is
+         a fact you may copy; a disabled control is one you may not use yet. So
+         read-only loses its box entirely and keeps full ink, and disabled keeps
+         its box and loses its ink. Carbon conflates them; Stripe Apps does not. */
+      .field--ro { background: transparent; border-color: transparent;
+                   border-bottom: 1px solid var(--hairline); border-radius: 0; padding-left: 0; }
+      .field--d { background: var(--canvas-soft); border-color: var(--hairline); color: var(--ink-off); }
+      .fg { display: grid; gap: var(--sp-m) var(--sp-l); grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 720px) { .fg--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+      @media (min-width: 720px) { .fg--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      .fs { margin: 0; padding: var(--sp-m) var(--sp-l) var(--sp-l); border: var(--keyline);
+            border-radius: var(--r-md); }
+      .fs > legend { padding: 0 var(--sp-s); margin-left: calc(-1 * var(--sp-s));
+                     font-size: 12px; letter-spacing: .4px; text-transform: uppercase;
+                     color: var(--ink-mute); }
+      @media (min-width: 900px) { .fss { display: grid; gap: var(--sp-l); grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+      /* THE MOCKUP'S STATE ANNOTATION IS .tag--quiet NOW. It was a page-local
+         `.stt` only because `[data-theme='dark'] .tag` outranked every modifier
+         and rendered a neutral chip as the indigo funding chip in dark. That is
+         fixed in the shared file, so the workaround goes and only POSITION
+         stays local — which is the kind of page-local rule the legend block in
+         stripi.css sanctions by example.
+         `.tag--quiet` and not `.tag--n`: that file's own note says to reach for
+         --n first IN A TIGHT ROW, because --quiet's hairline outline disappears
+         inside a dense 13px label line. These sit alone under their control
+         with 8px of air, which is the case --quiet was kept for. */
+      .pn .tag--quiet { margin-top: 8px; }
+
+      /* CurrencyField — a prefix, a right-aligned amount, a unit suffix. */
+      .cur { display: flex; align-items: stretch; }
+      .cur__p { display: grid; place-items: center; padding: 0 11px; font-size: 14px; color: var(--ink-2);
+                background: var(--canvas-soft); border: 1px solid var(--hairline-input); border-right: 0;
+                border-radius: var(--r-sm) 0 0 var(--r-sm); }
+      .cur .field { flex: 1 1 auto; min-width: 0; border-radius: 0; text-align: right; }
+      .cur .stp__b button:first-child { border-radius: 0 var(--r-sm) 0 0; }
+      .cur .stp__b button:last-child { border-radius: 0 0 var(--r-sm) 0; }
+
+      /* number stepper. Keylines, not shadows; the buttons share the field's. */
+      .stp { display: flex; align-items: stretch; }
+      .stp .field { flex: 1 1 auto; min-width: 0; text-align: right;
+                    border-radius: var(--r-sm) 0 0 var(--r-sm); border-right: 0; }
+      .stp__b { display: flex; flex-direction: column; }
+      .stp__b button { width: 30px; flex: 1 1 0; border: 1px solid var(--hairline-input);
+                       background: var(--canvas); color: var(--ink-2); cursor: pointer;
+                       font: inherit; font-size: 10px; line-height: 1; padding: 0; }
+      .stp__b button:first-child { border-radius: 0 var(--r-sm) 0 0; border-bottom: 0; }
+      .stp__b button:last-child { border-radius: 0 0 var(--r-sm) 0; }
+      .stp__b button[disabled] { color: var(--ink-off); background: var(--canvas-soft); cursor: not-allowed; }
+      .stp--d .field { color: var(--ink-off); background: var(--canvas-soft); }
+
+      /* Checkbox. Class names are 08-system's on purpose: stripi.css's dark
+         block already bridges `.ck--on i` and `.ck--ind i`, so reusing the names
+         gets the theme for free and reusing them WRONG would be silent. */
+      .ck { display: inline-flex; align-items: center; gap: var(--sp-s); font-size: 14px; }
+      .ck i { flex: 0 0 auto; width: 16px; height: 16px; border-radius: var(--r-xs); background: var(--canvas);
+              box-shadow: inset 0 0 0 1px var(--hairline-input); display: grid; place-items: center;
+              font-style: normal; font-size: 10px; color: #fff; line-height: 1; }
+      .ck--on i { background: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+      .ck--d { color: var(--ink-off); }
+      .ck--d i { background: var(--canvas-soft); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink-off); }
+      /* CHECKED AND LOCKED IS NOT CHECKED. The first draft kept the indigo fill
+         and dimmed it, which failed twice over: 1.99:1 for the tick in light,
+         1.60 in dark — and, worse than the ratio, it painted the interaction
+         colour on a control that cannot be interacted with. Indigo means
+         interactive and nothing else. So a disabled-checked box keeps the tick
+         and loses the fill entirely. Deliberately NOT marked aria-disabled: the
+         gate skips `[disabled]`, and the one pair on this page nobody has ever
+         measured is exactly the one worth keeping measurable. */
+      .ck--on.ck--d i { background: var(--canvas-soft); color: var(--ink-2);
+                        box-shadow: inset 0 0 0 1px var(--hairline-input); }
+
+      /* Switch */
+      .sw2 { display: inline-flex; align-items: center; gap: var(--sp-s); font-size: 14px; }
+      .sw2 i { flex: 0 0 auto; position: relative; width: 34px; height: 20px; border-radius: var(--pill);
+               background: var(--hairline); box-shadow: inset 0 0 0 1px var(--hairline-input); }
+      .sw2 i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+                      border-radius: var(--pill); background: var(--canvas); box-shadow: var(--sh-1); }
+      .sw2--on i { background: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+      .sw2--on i::after { left: 17px; }
+      /* THERE IS NO READ-ONLY SWITCH ON THIS PAGE ANY MORE, and removing it is
+         the same argument the closed business-day months and the Work Order
+         code already make. Rendered side by side in dark, the "read-only"
+         switch and the editable one beside it were the same picture: an indigo
+         track, a white knob, and a 10px annotation underneath doing all the
+         work. A control that cannot be operated is not a control, it is a
+         value — so it is drawn as one, and the switch component keeps exactly
+         one meaning. */
+      .ro__v { padding: 5px 0; border-bottom: 1px solid var(--hairline); font-size: 15px; }
+
+      /* icon-only ghost button, for the row actions */
+      .ib { display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+            border: 0; border-radius: var(--r-xs); background: transparent; color: var(--ink-2);
+            cursor: pointer; font: inherit; font-size: 9px; line-height: 1; }
+      .ib:hover { background: var(--canvas-soft); }
+      .ib[disabled] { color: var(--ink-off); cursor: not-allowed; }
+      /* THE REMOVE GLYPH IS NEUTRAL AT REST AND THIS IS NOT A DETAIL. The first
+         render put eight --deficit crosses down one column of a settings page,
+         and on navy they are eight pink marks — louder than the ONE red thing
+         on the whole screen, which is the rate that will not save. Red means
+         short. A control that COULD delete something has not deleted anything
+         yet; it goes red when the pointer is on it and the question becomes
+         live, and not before. */
+      .ib--x { font-size: 12px; }
+      .ib--x:hover { color: var(--deficit); background: var(--tint-deficit-1); }
+      .ibs { display: flex; gap: 2px; }
+
+      /* THE DESTRUCTIVE REGISTER IS AN INVENTION. DESIGN.md records that the
+         marketing palette has none, and that overloading the shortfall red for
+         "this will delete something" is a decision to take on purpose. Taken:
+         outline only, never filled, so it can never be mistaken for the one
+         indigo pill, and the deficit ink is doing the same job it always does —
+         naming a loss. */
+      .btn--x { background: var(--canvas); color: var(--deficit); box-shadow: inset 0 0 0 1px var(--fill-deficit); }
+
+      /* TABLES HERE ARE REGISTERS, NOT GRIDS, so they are left-heavy — and the
+         two of them need SEPARATE classes, which the first render proved. One
+         shared `.tb th:first-child { width: 42px }` was written for the skill
+         table's ordinal and then squeezed the Work Order table's CODE column to
+         42px: "SOW-A1" broke across two lines, "2 Work Orders" across three and
+         every Edit button wrapped. Invisible in the markup, unmissable in the
+         PNG. stripi.css's base rule right-aligns everything but the first cell,
+         so any column carrying words has to say so. */
+      .tb th, .tb td { padding: 10px 14px; }
+      .tb td.mid, .tb th.mid { text-align: left; }
+      .tb--sk th:first-child, .tb--sk td:first-child { width: 46px; color: var(--ink-mute); }
+      .tb--sk .sk { width: 34%; text-align: left; color: var(--ink); font-size: 14px; }
+      .tb--sk td.act, .tb--sk th.act { text-align: right; width: 88px; }
+      .tb--wo th:first-child, .tb--wo td:first-child { width: 130px; white-space: nowrap; }
+      .tb--wo th:nth-child(2), .tb--wo td:nth-child(2) { width: auto; }
+      .tb--wo td.act, .tb--wo th.act { text-align: right; width: 120px; white-space: nowrap; }
+
+      /* business days, grouped by quarter. Three months IS the row, so the grid
+         says so — a 5-across blob of fifteen identical fields hides that Q2.26
+         is closed and that the two overrides are in different quarters. */
+      .bd { display: grid; gap: var(--sp-m) var(--sp-l); grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 560px) { .bd { grid-template-columns: 58px repeat(3, minmax(0, 1fr)); align-items: start; } }
+      .bd__q { padding-top: 22px; font-size: 12px; color: var(--ink-mute); letter-spacing: -.36px; }
+      .bd__q b { display: block; font-weight: 400; color: var(--ink-2); font-size: 13px; }
+
+      /* PropertyList, on the rail */
+      .pl__r { display: flex; justify-content: space-between; gap: var(--sp-m); padding: 9px 0;
+               border-bottom: 1px solid rgba(255,255,255,.14); font-size: 14px; }
+      .pl__r:last-child { border-bottom: 0; }
+      .pl__k { color: var(--rail-quiet); }
+      .toc { padding: var(--sp-m) var(--sp-l); border: var(--keyline); border-radius: var(--r-lg);
+             background: var(--canvas); }
+      .toc__t { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-mute); }
+      .toc a { display: flex; gap: var(--sp-m); padding: 7px 0; font-size: 14px; color: var(--ink-2);
+               text-decoration: none; border-bottom: var(--keyline); }
+      .toc a:last-of-type { border-bottom: 0; }
+      .toc a b { font-weight: 400; color: var(--ink-mute); font-family: 'PlexM', ui-monospace, monospace; font-size: 12px; }
+      .toc a[aria-current] { color: var(--primary); }
+      .layout__rail .rail { margin-top: var(--sp-l); }
+      @media (min-width: 2560px) { .layout__rail { max-width: 520px; } }
+    </style>
+  </head>
+  <body>
+    <!-- ══ HERO · COMPACT. A settings page is the least persuadable surface in
+         the product, so it takes the shortest marketing register available. ══ -->
+    <header class="hero hero--compact">
+      <div class="wrap">
+        <nav class="nav">
+          <span class="mark">Unified <b>Foundry</b></span>
+            <span class="nav__links">
+              <a href="01-overview-stripi.html">Overview</a>
+              <a href="02-capacity-stripi.html">Team</a>
+              <a href="03-estimates-stripi.html">Estimates</a>
+              <a href="04-roadmap-stripi.html">Roadmap</a>
+              <a href="05-contract-stripi.html">Contract</a>
+              <a href="06-data-stripi.html" aria-current="page">Data</a>
+            </span>
+            <span class="nav__end">
+              <span class="meta num">Q3.26 · rev E · saved 09:47</span>
+              <button class="btn btn--p btn--sm">Export the dataset</button>
+            </span>
+        </nav>
+
+        <div class="dcol">
+          <div class="hero__cols">
+            <div>
+              <p class="eyebrow">Setup · 5 panels · shared, not per-user</p>
+              <h1 class="h1">Every figure in the cockpit comes from these five settings.</h1>
+              <p class="lede">
+                Change a rate or a business-day count and the whole quarter re-prices.
+                None of it is per-user: the next person to open the cockpit sees what you
+                saved here. One rate is currently invalid, and it is holding the whole
+                card unwritten.
+              </p>
+              <div class="cta">
+                <button class="btn btn--p">Fix the flex premium rate</button>
+                <a class="link" href="#dataset">Export first →</a>
+              </div>
+            </div>
+
+            <div class="figs">
+              <div class="fig">
+                <div class="fig__k">Skills</div>
+                <div class="fig__v num">9</div>
+                <div class="fig__n">3 bill premium flex</div>
+              </div>
+              <div class="fig fig--lead">
+                <div class="fig__k">Day rates</div>
+                <div class="fig__v num">5</div>
+                <div class="fig__n">they price every estimate</div>
+              </div>
+              <div class="fig">
+                <div class="fig__k">Months on file</div>
+                <div class="fig__v num">15</div>
+                <div class="fig__n">2 overridden by hand</div>
+              </div>
+              <div class="fig">
+                <div class="fig__k">Dataset</div>
+                <div class="fig__v num">84 <span style="font-size:18px;color:var(--ink-mute)">KB</span></div>
+                <div class="fig__n">one file, on disk</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ══ THE SEAM. .hero--compact + .band pulls the band's top padding in to
+         match the hero it follows; without it a 400px masthead gets a 96px gap
+         under it at 3440 and spends the height the compact register just saved. ══ -->
+    <section class="band band--soft">
+      <div class="wrap">
+        <div class="dcol">
+          <h2 class="h2">A save here is shared, immediate and unrecoverable</h2>
+          <p class="band__d">
+            There is no Save button anywhere in the cockpit. Every control on this page
+            writes as you leave it, for everyone, and an export is the only copy you
+            control. Two tabs on the same quarter both write: the second save wins and
+            the first is recorded as lost.
+          </p>
+
+          <div class="banner banner--critical" role="alert" style="margin-top: var(--sp-l); max-width: 1240px">
+            <div>
+              <p class="banner__t">This rate card will not save</p>
+              <p class="banner__d">
+                Flex premium is €90 and flex simple is €380 on the same contract period.
+                One rate is below the rate it is meant to sit above, so nothing on
+                panel 02 is written until it is fixed — including the four rates that
+                are valid.
+              </p>
+            </div>
+            <a class="link" href="#rates" style="margin-left:auto; white-space:nowrap; align-self:center">Go to the rate card →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <div class="dcol">
+          <div class="layout dlayout">
+            <!-- .meas is the shared 1240 cap. It is doing the job it was written
+                 for — "a reference table is not a data grid" — one step further
+                 out: a whole page of forms is not a data grid either. -->
+            <div class="meas">
+
+              <!-- ══════════ 01 · Skill profiles ══════════ -->
+              <section class="card pn" id="skills">
+                <div class="pn__h">
+                  <span class="pn__n">01</span>
+                  <div>
+                    <h3 class="h3">Skill profiles</h3>
+                    <p class="pn__d">
+                      The order here is the order every grid in the cockpit uses. A
+                      premium-flex skill bills at the premium rate once a project passes
+                      its baseline threshold.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="pn__b">
+                  <table class="tb tb--sk num">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th class="mid">Skill</th>
+                        <th class="mid">Premium flex</th>
+                        <th>People</th>
+                        <th class="act">Order</th>
+                        <th class="act">Remove</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>01</td>
+                        <td class="sk">Solution Architect</td>
+                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td>2</td>
+                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" disabled aria-label="Move Solution Architect up">▲</button><button class="ib" aria-label="Move Solution Architect down">▼</button></span></td>
+                        <td class="act"><button class="ib ib--x" aria-label="Remove Solution Architect">✕</button></td>
+                      </tr>
+                      <tr>
+                        <td>02</td>
+                        <td class="sk">Senior Engineer</td>
+                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td>3</td>
+                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Senior Engineer up">▲</button><button class="ib" aria-label="Move Senior Engineer down">▼</button></span></td>
+                        <td class="act"><button class="ib ib--x" aria-label="Remove Senior Engineer">✕</button></td>
+                      </tr>
+                      <tr>
+                        <td>03</td>
+                        <td class="sk">Engineer</td>
+                        <td class="mid"><span class="ck ck--on"><i>✓</i></span></td>
+                        <td>4</td>
+                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Engineer up">▲</button><button class="ib" aria-label="Move Engineer down">▼</button></span></td>
+                        <td class="act"><button class="ib ib--x" aria-label="Remove Engineer">✕</button></td>
+                      </tr>
+                      <tr>
+                        <td>04</td>
+                        <td class="sk">Junior Engineer</td>
+                        <td class="mid"><span class="ck ck--on"><i>✓</i></span></td>
+                        <td>1</td>
+                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Junior Engineer up">▲</button><button class="ib" aria-label="Move Junior Engineer down">▼</button></span></td>
+                        <td class="act"><button class="ib ib--x" aria-label="Remove Junior Engineer">✕</button></td>
+                      </tr>
+                      <tr>
+                        <td>05</td>
+                        <td class="sk">Data Engineer</td>
+                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td>1</td>
+                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Data Engineer up">▲</button><button class="ib" aria-label="Move Data Engineer down">▼</button></span></td>
+                        <td class="act"><button class="ib ib--x" aria-label="Remove Data Engineer">✕</button></td>
+                      </tr>
+                      <tr>
+                        <td>06</td>
+                        <td class="sk">Platform Engineer</td>
+                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td>1</td>
+                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Platform Engineer up">▲</button><button class="ib" aria-label="Move Platform Engineer down">▼</button></span></td>
+                        <td class="act"><button class="ib ib--x" aria-label="Remove Platform Engineer">✕</button></td>
+                      </tr>
+                      <tr>
+                        <td>07</td>
+                        <td class="sk">Test Engineer</td>
+                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td>0</td>
+                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Test Engineer up">▲</button><button class="ib" aria-label="Move Test Engineer down">▼</button></span></td>
+                        <td class="act"><button class="ib ib--x" aria-label="Remove Test Engineer">✕</button></td>
+                      </tr>
+                      <tr>
+                        <td>08</td>
+                        <td class="sk">Squad Coordinator</td>
+                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td>0</td>
+                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Squad Coordinator up">▲</button><button class="ib" aria-label="Move Squad Coordinator down">▼</button></span></td>
+                        <td class="act"><button class="ib ib--x" aria-label="Remove Squad Coordinator">✕</button></td>
+                      </tr>
+                      <tr>
+                        <td>09</td>
+                        <td class="sk">Demand Analyst</td>
+                        <td class="mid"><span class="ck ck--on ck--d"><i>✓</i></span></td>
+                        <td>0</td>
+                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Demand Analyst up">▲</button><button class="ib" disabled aria-label="Move Demand Analyst down">▼</button></span></td>
+                        <td class="act"><button class="ib ib--x" disabled aria-label="Remove Demand Analyst">✕</button></td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr><td></td><td class="sk">9 skills</td><td class="mid">3 premium flex</td><td>12</td><td class="act"></td><td class="act"></td></tr>
+                    </tfoot>
+                  </table>
+
+                  <div class="stk stk--x stk--top gap-m" style="margin-top: var(--sp-l); flex-wrap: wrap">
+                    <div style="flex: 1 1 260px; max-width: 360px">
+                      <label class="fl" for="newskill">Add a skill</label>
+                      <input class="field field--w" id="newskill" placeholder="Skill name" aria-describedby="newskill-h" />
+                      <p class="fh" id="newskill-h">New skills land at the bottom of the order.</p>
+                    </div>
+                    <button class="btn btn--s btn--sm" style="margin-top: 24px">Add skill</button>
+                  </div>
+                </div>
+
+                <p class="pn__f">
+                  Demand Analyst cannot be removed and cannot leave premium flex: three
+                  estimates still ask for it. Clear those and all three controls turn on.
+                </p>
+              </section>
+
+              <!-- ══════════ 02 · Rate card ══════════ -->
+              <section class="card pn" id="rates">
+                <div class="pn__h">
+                  <span class="pn__n">02</span>
+                  <div>
+                    <h3 class="h3">Rate card</h3>
+                    <p class="pn__d">
+                      A project bills at the baseline rate until it passes the threshold.
+                      Every day beyond it bills at a flex rate — premium if the skill is
+                      marked premium flex, simple if it is not. Projects signed before the
+                      contract switch keep the old flex rates.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="pn__b fg fg--3">
+                  <div>
+                    <label class="fl" for="cur">Currency</label>
+                    <select class="field field--w" id="cur" aria-describedby="cur-h">
+                      <option selected>EUR — euro</option>
+                      <option>USD — US dollar</option>
+                      <option>GBP — pound sterling</option>
+                    </select>
+                    <p class="fh" id="cur-h">Every money figure in the cockpit is formatted from this.</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="thr">Baseline threshold</label>
+                    <div class="stp">
+                      <input class="field num" id="thr" value="400" aria-describedby="thr-h" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase threshold">▲</button><button tabindex="-1" aria-label="Decrease threshold">▼</button></span>
+                    </div>
+                    <p class="fh" id="thr-h">Man-days of one skill on one project before flex.</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="base">Baseline rate</label>
+                    <div class="cur">
+                      <span class="cur__p">€</span>
+                      <input class="field num" id="base" value="800" aria-describedby="base-h" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase baseline rate">▲</button><button tabindex="-1" aria-label="Decrease baseline rate">▼</button></span>
+                    </div>
+                    <p class="fh" id="base-h">Per day, charged for every day up to the threshold.</p>
+                  </div>
+                </div>
+
+                <div class="pn__b fss">
+                  <fieldset class="fs">
+                    <legend>Flex · signed before the switch</legend>
+                    <div class="fg fg--2">
+                      <div>
+                        <label class="fl" for="oldsimple">Flex simple</label>
+                        <div class="cur">
+                          <span class="cur__p">€</span>
+                          <input class="field num" id="oldsimple" value="500" aria-describedby="os-h" />
+                          <span class="stp__b"><button tabindex="-1" aria-label="Increase old flex simple">▲</button><button tabindex="-1" aria-label="Decrease old flex simple">▼</button></span>
+                        </div>
+                        <p class="fh" id="os-h">Per day. Skills not marked premium flex.</p>
+                      </div>
+                      <div>
+                        <label class="fl" for="oldprem">Flex premium</label>
+                        <div class="cur">
+                          <span class="cur__p">€</span>
+                          <input class="field num" id="oldprem" value="1100" aria-describedby="op-h" />
+                          <span class="stp__b"><button tabindex="-1" aria-label="Increase old flex premium">▲</button><button tabindex="-1" aria-label="Decrease old flex premium">▼</button></span>
+                        </div>
+                        <p class="fh" id="op-h">Per day. Engineer, Junior Engineer, Demand Analyst.</p>
+                      </div>
+                    </div>
+                  </fieldset>
+
+                  <fieldset class="fs">
+                    <legend>Flex · signed after the switch</legend>
+                    <div class="fg fg--2">
+                      <div>
+                        <label class="fl" for="newsimple">Flex simple</label>
+                        <div class="cur">
+                          <span class="cur__p">€</span>
+                          <input class="field num field--focus" id="newsimple" value="380" aria-describedby="ns-h" />
+                          <span class="stp__b"><button tabindex="-1" aria-label="Increase new flex simple">▲</button><button tabindex="-1" aria-label="Decrease new flex simple">▼</button></span>
+                        </div>
+                        <p class="fh" id="ns-h">Per day. Skills not marked premium flex.</p>
+                        <span class="tag tag--quiet">focus, forced</span>
+                      </div>
+                      <div>
+                        <label class="fl" for="newprem">Flex premium</label>
+                        <div class="cur">
+                          <span class="cur__p">€</span>
+                          <input class="field num field--e" id="newprem" value="90" aria-invalid="true" aria-describedby="np-h" />
+                          <span class="stp__b"><button tabindex="-1" aria-label="Increase new flex premium">▲</button><button tabindex="-1" aria-label="Decrease new flex premium">▼</button></span>
+                        </div>
+                        <p class="fh fh--e" id="np-h">Premium flex cannot sit below simple flex, €380.</p>
+                        <span class="tag tag--quiet">invalid</span>
+                      </div>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <p class="pn__f">
+                  Rates apply from the next save. Contract figures already exported keep
+                  the rate they were exported with.
+                </p>
+              </section>
+
+              <!-- ══════════ 03 · Business days ══════════ -->
+              <section class="card pn" id="days">
+                <div class="pn__h">
+                  <span class="pn__n">03</span>
+                  <div>
+                    <h3 class="h3">Business days</h3>
+                    <p class="pn__d">
+                      One FTE-month is one person for all the business days in that month.
+                      Override a month when a shutdown or a public-holiday run means the
+                      calendar is wrong. The calendar figure never disappears — it stays in
+                      the helper text, so you can always see what you replaced.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="pn__b bd">
+                  <div class="bd__q"><b>Q2.26</b>closed</div>
+                  <div>
+                    <label class="fl" for="m-apr26">Apr 26</label>
+                    <input class="field field--w field--ro num" id="m-apr26" value="22" readonly aria-describedby="h-apr26" />
+                    <p class="fh" id="h-apr26">Calendar 22 · quarter closed</p>
+                    <span class="tag tag--quiet">read-only</span>
+                  </div>
+                  <div>
+                    <label class="fl" for="m-may26">May 26</label>
+                    <input class="field field--w field--ro num" id="m-may26" value="21" readonly aria-describedby="h-may26" />
+                    <p class="fh" id="h-may26">Calendar 21 · quarter closed</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="m-jun26">Jun 26</label>
+                    <input class="field field--w field--ro num" id="m-jun26" value="22" readonly aria-describedby="h-jun26" />
+                    <p class="fh" id="h-jun26">Calendar 22 · quarter closed</p>
+                  </div>
+
+                  <div class="bd__q"><b>Q3.26</b>selected</div>
+                  <div>
+                    <label class="fl" for="m-jul26">Jul 26</label>
+                    <div class="stp">
+                      <input class="field num" id="m-jul26" placeholder="—" aria-describedby="h-jul26" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Jul 26 override">▲</button><button tabindex="-1" aria-label="Decrease Jul 26 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-jul26">Calendar 23</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="m-aug26">Aug 26</label>
+                    <div class="stp">
+                      <input class="field num" id="m-aug26" value="15" aria-describedby="h-aug26" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Aug 26 override">▲</button><button tabindex="-1" aria-label="Decrease Aug 26 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-aug26">Calendar 21 · overridden</p>
+                    <span class="tag tag--quiet">overridden</span>
+                  </div>
+                  <div>
+                    <label class="fl" for="m-sep26">Sep 26</label>
+                    <div class="stp">
+                      <input class="field num" id="m-sep26" placeholder="—" aria-describedby="h-sep26" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Sep 26 override">▲</button><button tabindex="-1" aria-label="Decrease Sep 26 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-sep26">Calendar 22</p>
+                  </div>
+
+                  <div class="bd__q"><b>Q4.26</b></div>
+                  <div>
+                    <label class="fl" for="m-oct26">Oct 26</label>
+                    <div class="stp">
+                      <input class="field num" id="m-oct26" placeholder="—" aria-describedby="h-oct26" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Oct 26 override">▲</button><button tabindex="-1" aria-label="Decrease Oct 26 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-oct26">Calendar 22</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="m-nov26">Nov 26</label>
+                    <div class="stp">
+                      <input class="field num" id="m-nov26" placeholder="—" aria-describedby="h-nov26" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Nov 26 override">▲</button><button tabindex="-1" aria-label="Decrease Nov 26 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-nov26">Calendar 21</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="m-dec26">Dec 26</label>
+                    <div class="stp">
+                      <input class="field num" id="m-dec26" value="17" aria-describedby="h-dec26" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Dec 26 override">▲</button><button tabindex="-1" aria-label="Decrease Dec 26 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-dec26">Calendar 23 · overridden</p>
+                    <span class="tag tag--quiet">overridden</span>
+                  </div>
+
+                  <div class="bd__q"><b>Q1.27</b></div>
+                  <div>
+                    <label class="fl" for="m-jan27">Jan 27</label>
+                    <div class="stp">
+                      <input class="field num" id="m-jan27" placeholder="—" aria-describedby="h-jan27" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Jan 27 override">▲</button><button tabindex="-1" aria-label="Decrease Jan 27 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-jan27">Calendar 21</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="m-feb27">Feb 27</label>
+                    <div class="stp">
+                      <input class="field num" id="m-feb27" placeholder="—" aria-describedby="h-feb27" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Feb 27 override">▲</button><button tabindex="-1" aria-label="Decrease Feb 27 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-feb27">Calendar 20</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="m-mar27">Mar 27</label>
+                    <div class="stp">
+                      <input class="field num" id="m-mar27" placeholder="—" aria-describedby="h-mar27" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Mar 27 override">▲</button><button tabindex="-1" aria-label="Decrease Mar 27 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-mar27">Calendar 23</p>
+                  </div>
+
+                  <div class="bd__q"><b>Q2.27</b></div>
+                  <div>
+                    <label class="fl" for="m-apr27">Apr 27</label>
+                    <div class="stp">
+                      <input class="field num" id="m-apr27" placeholder="—" aria-describedby="h-apr27" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Apr 27 override">▲</button><button tabindex="-1" aria-label="Decrease Apr 27 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-apr27">Calendar 22</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="m-may27">May 27</label>
+                    <div class="stp">
+                      <input class="field num" id="m-may27" placeholder="—" aria-describedby="h-may27" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase May 27 override">▲</button><button tabindex="-1" aria-label="Decrease May 27 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-may27">Calendar 21</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="m-jun27">Jun 27</label>
+                    <div class="stp">
+                      <input class="field num" id="m-jun27" placeholder="—" aria-describedby="h-jun27" />
+                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Jun 27 override">▲</button><button tabindex="-1" aria-label="Decrease Jun 27 override">▼</button></span>
+                    </div>
+                    <p class="fh" id="h-jun27">Calendar 22</p>
+                  </div>
+                </div>
+
+                <p class="pn__f">
+                  Q2.26 is closed, so its three months are values rather than fields —
+                  no box, no stepper, full ink. A closed month you cannot edit is not the
+                  same object as a control that is temporarily switched off.
+                </p>
+              </section>
+
+              <!-- ══════════ 04 · Work Order registry ══════════ -->
+              <section class="card pn" id="wo">
+                <div class="pn__h">
+                  <span class="pn__n">04</span>
+                  <div>
+                    <h3 class="h3">Work Order registry</h3>
+                    <p class="pn__d">
+                      The code is fixed: estimates, contracts and every export point at it.
+                      The label is yours, and it is what the cockpit shows on screen.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="pn__b">
+                  <table class="tb tb--wo num">
+                    <thead>
+                      <tr><th class="mid">Code</th><th class="mid">Label</th><th>Projects</th><th class="act">Edit</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="mid mono">SOW-A1</td>
+                        <td class="mid">Platform consolidation</td>
+                        <td>4</td>
+                        <td class="act"><button class="btn btn--s btn--sm">Edit label</button></td>
+                      </tr>
+                      <tr>
+                        <td class="mid mono">SOW-B2</td>
+                        <td class="mid">Reporting and analytics</td>
+                        <td>4</td>
+                        <td class="act"><button class="btn btn--s btn--sm">Edit label</button></td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr><td class="mid">2 Work Orders</td><td class="mid"></td><td>8</td><td class="act"></td></tr>
+                    </tfoot>
+                  </table>
+
+                  <div class="fs" style="margin-top: var(--sp-l)">
+                    <p class="fl" style="margin-bottom: var(--sp-m)">Editing SOW-A1</p>
+                    <div class="fg fg--2">
+                      <div>
+                        <label class="fl" for="sowcode">Work Order code</label>
+                        <input class="field field--w field--ro mono" id="sowcode" value="SOW-A1" readonly aria-describedby="sc-h" />
+                        <p class="fh" id="sc-h">Comes from the signed paperwork. To retire it, move its four projects first.</p>
+                        <span class="tag tag--quiet">read-only</span>
+                      </div>
+                      <div>
+                        <label class="fl" for="sowlabel">Label shown in the cockpit</label>
+                        <input class="field field--w field--focus" id="sowlabel" value="Platform consolidation" aria-describedby="sl-h" />
+                        <p class="fh" id="sl-h">Appears on Contract, Roadmap and every export.</p>
+                        <span class="tag tag--quiet">focus, forced</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <p class="pn__f">
+                  Renaming a Work Order changes what people read, never what the exports
+                  point at.
+                </p>
+              </section>
+
+              <!-- ══════════ 05 · Dataset ══════════ -->
+              <section class="card pn" id="dataset">
+                <div class="pn__h">
+                  <span class="pn__n">05</span>
+                  <div>
+                    <h3 class="h3">Dataset</h3>
+                    <p class="pn__d">
+                      Everything on every screen — roster, allocations, estimates,
+                      contracts, settings — is one file.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="pn__b fg fg--2">
+                  <div>
+                    <span class="sw2 sw2--on"><i></i> Keep a local copy in this browser</span>
+                    <p class="fh">A dropped connection then costs you nothing.</p>
+                    <span class="tag tag--quiet">on</span>
+                  </div>
+                  <div>
+                    <p class="fl">Autosave every edit</p>
+                    <div class="ro__v">On, for everyone</div>
+                    <p class="fh">There is no Save button anywhere in the cockpit. This is not a setting; it is how the product works.</p>
+                    <span class="tag tag--quiet">read-only · a value, not a control</span>
+                  </div>
+                </div>
+
+                <div class="pn__b fg fg--2">
+                  <div>
+                    <p class="fl">Export</p>
+                    <button class="btn btn--s btn--sm">Export the dataset</button>
+                    <p class="fh">One JSON file, stamped with today's date. It is the only copy you control.</p>
+                  </div>
+                  <div>
+                    <label class="fl" for="importfile">Import</label>
+                    <div class="stk stk--x gap-s">
+                      <input class="field field--w field--d" id="importfile" value="No file chosen" disabled aria-describedby="if-h" />
+                      <button class="btn btn--s btn--sm" style="white-space:nowrap">Choose a file</button>
+                    </div>
+                    <p class="fh" id="if-h">The cockpit shows you what will change before it writes anything.</p>
+                    <span class="tag tag--quiet">disabled until a file is chosen</span>
+                  </div>
+                </div>
+
+                <div class="pn__b fg fg--2">
+                  <div>
+                    <p class="fl">Undo</p>
+                    <button class="btn btn--s btn--sm" disabled>Undo the last import</button>
+                    <p class="fh">Nothing has been imported in this session, so there is nothing to undo.</p>
+                    <span class="tag tag--quiet">disabled</span>
+                  </div>
+                  <div>
+                    <p class="fl">Start again</p>
+                    <button class="btn btn--x btn--sm">Reset to the demo dataset</button>
+                    <p class="fh">
+                      Throws away every change and loads the twelve demo people, eight demo
+                      projects and the rate card above. Export first if you want any of it back.
+                    </p>
+                    <span class="tag tag--quiet">destructive · outline, never filled</span>
+                  </div>
+                </div>
+
+                <p class="pn__f">
+                  The destructive outline is an invention. The marketing palette has no
+                  destructive register, so this borrows the deficit ink — which already
+                  means "a loss" everywhere else in the cockpit — and stays unfilled, so it
+                  can never be mistaken for the one indigo pill on the page.
+                </p>
+              </section>
+            </div>
+
+            <aside>
+              <div class="layout__rail">
+                <nav class="toc" aria-label="On this page">
+                  <p class="toc__t">On this page</p>
+                  <a href="#skills"><b>01</b> Skill profiles</a>
+                  <a href="#rates" aria-current="true"><b>02</b> Rate card</a>
+                  <a href="#days"><b>03</b> Business days</a>
+                  <a href="#wo"><b>04</b> Work Order registry</a>
+                  <a href="#dataset"><b>05</b> Dataset</a>
+                </nav>
+
+                <div class="rail">
+                  <h3>What a save here costs</h3>
+                  <p>
+                    These five panels are shared state. There is no per-user copy, no
+                    draft and no undo beyond an export you took yourself.
+                  </p>
+                  <div style="margin-top: var(--sp-l)">
+                    <div class="pl__r"><span class="pl__k">Projects priced from this card</span><span class="num">8</span></div>
+                    <div class="pl__r"><span class="pl__k">People on the roster</span><span class="num">12</span></div>
+                    <div class="pl__r"><span class="pl__k">Months with an override</span><span class="num">2</span></div>
+                    <div class="pl__r"><span class="pl__k">Rates blocking the save</span><span class="num neg">1</span></div>
+                  </div>
+                  <button class="btn btn--p">Export before you change anything</button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="wrap">
+        <div class="dcol">
+          Unified Foundry · settings are shared, not per-user · rev E · control states are
+          forced so that default, focus, disabled, read-only and invalid all appear at
+          once · figures are the scrubbed demo seed
+        </div>
+      </div>
+    </footer>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Dark</button>
+    </div>
+  </body>
+</html>
