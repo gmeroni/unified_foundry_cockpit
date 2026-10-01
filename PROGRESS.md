@@ -27,12 +27,19 @@ themes.
 | View | State |
 |---|---|
 | App shell + nav | **done** `0987fd2` |
+| Shared page primitives | **done** `1a44c28` |
 | Cockpit | **done** `786d185` |
-| Team Capacity | **running** |
-| Contract & SOW | queued |
-| Data & Settings, `/admin`, error pages | queued |
+| Team Capacity | **done** `8213e47` |
+| Contract & SOW | **done** `02841aa` |
+| Data & Settings | **done** `b051b26` |
+| States, refusals, `/admin`, error pages | **done** `cdb7e94` |
+| Shared reconciliation pass | **running** |
 | Project Estimates | **blocked** — merge gate |
 | Roadmap | **blocked** — merge gate |
+
+Everything not blocked by the merge gate is built. What remains before this is
+reviewable as a whole: the reconciliation pass (below), one serial full-suite
+and e2e run by the coordinator, and the whole-branch review.
 
 **The merge gate is still shut.** `worktree-cockpit-ui-four` is unmerged
 (`c277465`; `main` is still `a017d9e`) and owns `src/views/Demand/**` and
@@ -58,6 +65,99 @@ ebdb459  design: give the stripi screens a theme toggle, and hide it from shots
 a4110ab  design: the Stripi direction, on Stripe's own two design languages
 f8793dd  gates: the checker could not see a gradient, and it under-reported again
 ```
+
+---
+
+## Running work, and the one resource that is exclusive
+
+Five agents share this worktree, each owning one directory:
+`src/components/ui` + `src/styles` + `app/globals.css` + Cockpit (extraction),
+`src/views/Capacity`, `src/views/Contract`, `src/views/Data`, and the
+`app/` error / refusal / admin surfaces + `app/states.css`.
+
+**`next dev` allows ONE SERVER PER PROJECT DIRECTORY, not per port.** Giving
+each agent a different port was a coordination error of mine: the slot is
+exclusive, and while any agent holds it `npm run test:e2e` aborts at
+`webServer` for every other agent and reports 0/0 rather than failing. So:
+
+- **The coordinator owns `npm run test:e2e` and the dev slot.** Agents ask for
+  the slot; it is granted in turn. Nobody runs e2e.
+- **Any shared dev server starts with `e2e/auth.ts`'s published
+  `E2E_AUTH0_SECRET`**, so other agents can at least drive it read-only. One
+  started with a different secret and every gated route refused the borrower —
+  the cookie would not decrypt.
+- **`npm test` is advisory while a batch is in flight.** The tree carries four
+  agents' uncommitted work; the stated baseline is the last *committed* one and
+  is not reachable until the batch lands. Agents run only the test files their
+  own change touches; the coordinator runs the full suite against each landing.
+
+---
+
+## Open failures in the new app contrast gate
+
+`e2e/contrast.spec.ts` blocks, so `npm run test:e2e` is red until these land.
+Four distinct pairs, all 11px weight 600, all within 0.6 of the line.
+
+| ratio | where | pair |
+|---|---|---|
+| 3.93 | `.summary-drawer__teaser-label` (demand) | faint ink on a lavender tint |
+| 4.09 | the same, **dark** | |
+| 4.19 | `tfoot .dg__foot.dg__cell--sticky` (demand, capacity) | faint ink on a tinted footer |
+| 4.11 | `.contract-hero__cue` (contract) | `--c-text` at `opacity: 0.65` |
+
+**Three of the four are one decision, not three bugs.** The eyebrow recipe
+(`src/styles/recipes.css:320`) sets `--c-text-faint`, which measures 5.08 on
+white and loses its margin the moment the ground is tinted. The recipe cannot
+know its ground. The fix is a colour that survives a tint — and it **must be
+measured, not computed**: every hand-computed ratio on this project has been
+wrong, and the gate is the only thing that measures this one. Deferred until
+the view batch lands and the dev slot is free.
+
+The fourth is contract's and is a design call rather than a lint fix: the 0.65
+is a deliberate hidden affordance that firms on hover, and raising it to pass
+a gate deletes somebody's intent.
+
+---
+
+## Queued for the reconciliation pass (running)
+
+The mesh's absolute stop positions, the eyebrow-on-tint failure, the hatch
+token upstream as `--c-hatch-*`, five Contract sheet renames, a shared
+`src/lib/words.ts`, `EmptyState` left-aligned with its dead `icon` prop
+dropped, and `.ui-btn--icon { background: transparent }` — which is live
+app-wide today: an **enabled** icon button has no background token, so it
+falls through to Chromium's `buttonface` (`rgb(107,107,107)` in dark) while
+the *disabled* variant correctly declares transparent. Inverted semantics.
+
+Raised by the views and **not** in that pass, each needing a decision rather
+than an edit:
+
+- **`.rail` and `.rank*` should join the extraction.** Two screens now draw a
+  ranked list on the inverse surface out of one view's sheet. `page.css` says
+  a rail is a layout slot and its content is the screen's argument — true of
+  the content, not of the furniture.
+- **`.dg__band` and `tfoot .dg__foot` wash non-interactive rows in
+  `--c-accent`**, the one hue that means *interactive* everywhere else.
+  Shared with Demand and Contract, so it is a system-level call.
+- **`.ui-banner` has no measure on its flex container**, only on the title and
+  detail, so at 3440 the action sits ~1000px from the prose it belongs to.
+- **`Toggle`'s off track is `--c-border-strong`**, a steel blue that reads as
+  a second on-state beside the indigo; only the knob position separates them.
+- **`Toggle` needs `ariaLabel`**, `MoneyInput` needs `id`/`describedBy`, and
+  the visually-hidden selector list in `AppShell.css` wants to become a real
+  `.sr-only` — it has four consumers and a three-item hardcoded list.
+- **The read-only *mode*** (cells as values, not fields) needs `canEdit`
+  threaded from `app/(cockpit)/layout.tsx`, which already computes it one line
+  from the `isAdmin` it does thread. The refusal bar is the event, not the
+  mode.
+- **The refusal bar's correct home is a slot in `AppShell` above `<main>`.**
+  It sits in normal flow today, so a reader 3,000px down a roster does not see
+  it; the second channel is already in the sticky chrome.
+- **`register="full"` has no consumer**, pending the mesh fix. The acceptance
+  table is in `app/states/catalogue.tsx`'s docblock.
+- Two stale comments: `recipes.css:297` lists a now-dead `.capacity__stat-label`,
+  and `lib/tint.ts`'s docblock says the capacity grid uses a tint it no longer
+  uses.
 
 ---
 
