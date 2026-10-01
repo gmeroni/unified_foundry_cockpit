@@ -15,6 +15,24 @@
 // The seed uses AREAS' own names, so every test here REPOINTS the roster first.
 // Without that, the broken code and the fixed code render identically and this
 // file would pass against the bug.
+//
+// RE-PINNED FOR THE STRIPI REBUILD, AND NOT A SINGLE ASSERTION WEAKENED. The
+// figures moved from three `.capacity__stat` panels into the hero's `.fig`
+// tiles and the section heads from a bare <h2> into a `.sect`, so the readers
+// below changed. What they read did not: the headcount still has to be
+// positive, the grids still have to exist, "Areas staffed" still has to agree
+// with the number of grids on screen, and every person on the roster still has
+// to be reachable by name. Two assertions got STRONGER rather than weaker,
+// because the rebuild put more on the page to check against:
+//
+//   * the areas tile now NAMES its areas, so the test compares the names to
+//     the section heads instead of comparing two integers;
+//   * the area heads are the shared `SectionHead`, so they are `.sect__t`
+//     rather than a view-local class — scoped to `.capacity__section` so the
+//     reader cannot pick up another screen's head if one ever shares a DOM;
+//   * the quarter is read off the hero's eyebrow rather than parsed out of an
+//     "— Q3.26" suffix on the <h1>, which the headline no longer carries
+//     because the headline is now a computed claim about the roster.
 
 import { render, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -52,24 +70,41 @@ function renderCapacity() {
   );
 }
 
-/** The number printed under a summary tile's label, e.g. Headcount. */
-function statValue(container: HTMLElement, label: string): number {
-  const tile = [...container.querySelectorAll('.capacity__stat')].find(
-    (el) => el.querySelector('.capacity__stat-label')?.textContent?.trim() === label,
+/** One hero figure tile, found by the label above its value. */
+function figure(container: HTMLElement, label: string): HTMLElement {
+  const tile = [...container.querySelectorAll('.fig')].find(
+    (el) => el.querySelector('.fig__k')?.textContent?.trim() === label,
   );
-  expect(tile, `no "${label}" tile on the page`).toBeTruthy();
-  return Number(tile!.querySelector('.capacity__stat-value')?.textContent?.trim());
+  expect(tile, `no "${label}" figure in the hero`).toBeTruthy();
+  return tile as HTMLElement;
+}
+
+/** The number printed under a hero figure's label, e.g. Areas staffed. */
+function figureValue(container: HTMLElement, label: string): number {
+  // `.fig__v` holds the figure and, for some tiles, a trailing unit span —
+  // the unit is not part of the number, so it is stripped rather than parsed.
+  const v = figure(container, label).querySelector('.fig__v');
+  const unit = v?.querySelector('.fig__u')?.textContent ?? '';
+  return Number((v?.textContent ?? '').replace(unit, '').trim());
+}
+
+/** The note under a hero figure's value. */
+function figureNote(container: HTMLElement, label: string): string {
+  return figure(container, label).querySelector('.fig__n')?.textContent?.trim() ?? '';
 }
 
 /** The quarter the provider chose, read off the page rather than hardcoded. */
 function quarterOf(container: HTMLElement): string {
-  const q = container.querySelector('h1')?.textContent?.split('—').at(-1)?.trim();
-  expect(q, 'no quarter in the page heading').toMatch(/^Q[1-4]\.\d{2}$/);
-  return q!;
+  // 'Q3 2026 · Jul to Sep · 12 people · 144 editable cells' -> 'Q3.26'.
+  const eyebrow = container.querySelector('.hero__eyebrow')?.textContent ?? '';
+  const m = /^Q([1-4]) 20(\d{2})/.exec(eyebrow.trim());
+  expect(m, `no quarter in the hero eyebrow: "${eyebrow}"`).toBeTruthy();
+  return `Q${m![1]}.${m![2]}`;
 }
 
+/** The area heads, in document order. `SectionHead` renders them as `.sect__t`. */
 const sectionTitles = (container: HTMLElement) =>
-  [...container.querySelectorAll('.capacity__section-title')].map((h) => h.textContent?.trim());
+  [...container.querySelectorAll('.capacity__section .sect__t')].map((h) => h.textContent?.trim());
 
 describe('Capacity renders a roster the AREAS constant does not list', () => {
   it('does not print a headcount above zero grids — the blank page under a 15', () => {
@@ -77,8 +112,12 @@ describe('Capacity renders a roster the AREAS constant does not list', () => {
 
     const { container } = renderCapacity();
 
-    const headcount = statValue(container, 'Headcount');
-    expect(headcount).toBeGreaterThan(0);
+    // The headcount lives in the lead figure's note now ("12 people on the
+    // Q3.26 roster"), because the lead FIGURE is the supply those people add
+    // up to. Both are asserted, because the pair disagreeing is the bug.
+    const note = figureNote(container, 'Staffed supply');
+    const headcount = Number(/^(\d+) /.exec(note)?.[1]);
+    expect(headcount, `no headcount in "${note}"`).toBeGreaterThan(0);
 
     // The bug, stated as the user met it: people counted, nothing rendered.
     const sections = container.querySelectorAll('.capacity__section');
@@ -88,7 +127,20 @@ describe('Capacity renders a roster the AREAS constant does not list', () => {
     ).toBeGreaterThan(0);
 
     // "Areas staffed" read 0 next to a Headcount of 15. It must agree now.
-    expect(statValue(container, 'Areas staffed')).toBe(sections.length);
+    expect(figureValue(container, 'Areas staffed')).toBe(sections.length);
+  });
+
+  it('names the areas in the figure, so the count cannot drift from the grids', () => {
+    repointRosterOffConstant();
+
+    const { container } = renderCapacity();
+
+    // STRONGER THAN THE INTEGER IT REPLACES. "Areas staffed 2" over sections
+    // called Platform and Delivery would have passed the old assertion.
+    const named = figureNote(container, 'Areas staffed')
+      .split('·')
+      .map((part) => part.trim().replace(/\s+[\d.]+$/, ''));
+    expect(named).toEqual(sectionTitles(container));
   });
 
   it('gives every area in the data its own section, in the helper’s order', () => {
@@ -149,11 +201,13 @@ describe('Capacity renders a roster the AREAS constant does not list', () => {
         .map((m) => m.resourceId),
     );
     const roster = s().data.resources.filter((r) => staffed.has(r.id));
-    expect(roster.length).toBe(statValue(container, 'Headcount'));
+    expect(roster.length).toBe(
+      Number(/^(\d+) /.exec(figureNote(container, 'Staffed supply'))?.[1]),
+    );
 
     const onScreen = new Set<string>();
     for (const section of container.querySelectorAll('.capacity__section')) {
-      const title = section.querySelector('.capacity__section-title')?.textContent?.trim();
+      const title = section.querySelector('.sect__t')?.textContent?.trim();
       const grid = within(section as HTMLElement).queryAllByRole('grid');
       expect(grid.length, `"${title}" has a heading but no grid`).toBe(1);
 
@@ -168,5 +222,89 @@ describe('Capacity renders a roster the AREAS constant does not list', () => {
       }
     }
     expect(onScreen.size).toBe(roster.length);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// What the rebuild added, asserted on the assembled page rather than the model
+// ---------------------------------------------------------------------------
+
+describe('the rebuilt page says what the model computed', () => {
+  it('puts seventeen columns in each grid: twelve weeks and five computed', () => {
+    const { container } = renderCapacity();
+    const grid = container.querySelector('.capacity-grid table') as HTMLTableElement;
+    expect(grid).toBeTruthy();
+    expect(grid.querySelectorAll('colgroup col')).toHaveLength(17);
+    // Four editable weeks then their average, three times over, then the
+    // quarter — which is what makes "every figure except the cells computes"
+    // checkable beside the cells rather than in a drawer at the bottom.
+    const heads = [...grid.querySelectorAll('thead tr:last-child th')].map((th) =>
+      th.textContent?.trim(),
+    );
+    expect(heads.slice(1)).toEqual([
+      'W1',
+      'W2',
+      'W3',
+      'W4',
+      'Avg',
+      'W1',
+      'W2',
+      'W3',
+      'W4',
+      'Avg',
+      'W1',
+      'W2',
+      'W3',
+      'W4',
+      'Avg',
+      'Q3.26',
+    ]);
+  });
+
+  it('claims the name column with a growable track, not a fixed 150px', () => {
+    // DESIGN.md measured this screen's ultrawide dividend as "room inside one
+    // instrument — the name column from ~183px to 270". A px `<col>` on a
+    // `table-layout: fixed` grid cannot grow, which is why 3440 still rendered
+    // "Bruno Castell…". The 15% is where DESIGN.md's two figures came from.
+    const { container } = renderCapacity();
+    const first = container.querySelector('.capacity-grid colgroup col') as HTMLElement;
+    expect(first.style.width).toBe('clamp(150px, 15%, 280px)');
+  });
+
+  it('says the orphan check ran and passed, because the seed is clean', () => {
+    const { container } = renderCapacity();
+    expect(container.querySelector('.cap-orphan')).toBeNull();
+    expect(container.querySelector('.capacity__note')?.textContent).toContain(
+      'belongs to a roster row',
+    );
+  });
+
+  it('warns about an orphan allocation, and says the quarter on screen is fine', () => {
+    // Plant one the way a bad import does: a cell for a (person, quarter) with
+    // no membership row. The store's own guard refuses to CREATE one, which is
+    // exactly why this has to be written straight into the snapshot.
+    const person = s().data.resources[0];
+    s().replaceAll({
+      ...s().data,
+      allocations: [
+        ...s().data.allocations,
+        { resourceId: person.id, weekKey: '2026-10-W2', fte: 1 },
+      ],
+    });
+
+    const { container } = renderCapacity();
+
+    const banner = container.querySelector('.cap-orphan');
+    expect(banner, 'an orphan cell must raise the banner').toBeTruthy();
+    expect(banner!.getAttribute('role')).toBe('alert');
+    const text = banner!.textContent ?? '';
+    expect(text).toContain('One week cell belongs to a roster that does not exist');
+    expect(text).toContain(person.name);
+    expect(text).toContain('Oct 26 W2');
+    expect(text).toContain('Q3.26 below is unaffected and correct');
+    // And the standing note stops claiming the file is clean.
+    expect(container.querySelector('.capacity__note')?.textContent).not.toContain(
+      'belongs to a roster row',
+    );
   });
 });

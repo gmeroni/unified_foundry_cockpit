@@ -1,82 +1,225 @@
-/* capacity.css — Team Capacity view: page spacing, add-resource bar, section
-   headings. Grids (DataGrid) stay opaque; the add-resource bar is chrome, so
-   it may use the shared .panel primitive. */
+/*
+ * capacity.css — Team Capacity, in the Stripi direction.
+ *
+ * WHAT IS *NOT* HERE, BECAUSE IT ALREADY EXISTS AND THIS SCREEN IS THE SECOND
+ * CONSUMER: `.hero` / `.hero--compact` / `.figs` / `.fig` / `.band` /
+ * `.band__cols` / `.sect` / `.page-inset` and the page rhythm
+ * (components/ui/page.css, behind the `PageHero`, `Band` and `SectionHead`
+ * primitives this view renders through), `.rail` and `.rank`
+ * (views/Cockpit/cockpit.css — page.css's header says a rail is a layout slot
+ * and its CONTENT is a screen's own argument, so those two stayed behind),
+ * `.layout` and its sticky rail (styles/app.css), `.meter` and `.eyebrow`
+ * (styles/recipes.css), `.ui-btn`, `.ui-banner`, `.card`, `.num`. Nothing
+ * below re-implements one.
+ *
+ * REPORTED UPSTREAM RATHER THAN FIXED HERE: `.rail` / `.rail__h` / `.rail__p`
+ * / `.rail__note` / `.rail__cta` / `.rank*` are furniture by every test the
+ * extraction applied to the hero — two screens now draw a ranked list on the
+ * inverse surface from two different views' sheets. This file uses them by
+ * name and declares none of them, so moving them is one edit.
+ *
+ * NO NEW CSS FILE, and that is a constraint rather than taste:
+ * scripts/css-parity.mjs holds app/globals.css as the only stylesheet any
+ * module imports, so a second sheet for this view would make the cascade a
+ * function of the module graph again.
+ */
 
-/* The container is `.shell__content` (components/AppShell.css); this view's own
-   1240 cap, its auto margins and its second coat of --sp-6 padding are gone
-   with it. The grid gets the extra width and wants it: DESIGN.md's measurement
-   on this screen is that seventeen week columns fit at 1280, so it never needed
-   an ultrawide to FIT — what width buys it is the name column going from
-   "Solution Archi…" to the skill. */
-.capacity {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-6);
-  width: 100%;
-}
+/* ---------------------------------------------------------------------- */
+/* The orphan banner                                                       */
+/* ---------------------------------------------------------------------- */
 
-/* -- summary strip --------------------------------------------------------- */
+/* NO INSET AND NO RHYTHM RULE HERE, because the banner rides `Band`'s `lead`
+   slot — full width, above the two columns, inside the soft band. `.band` is
+   already `.page-inset` and `.band__lead` already carries the gap, so a
+   margin or a clamp in this file would be a second copy of both. The first
+   draft of this view put the banner between the hero and the band as its own
+   block and had to restate them, AND had to patch page.css's rhythm selector
+   (`:is(.hero, .band) + :is(.band, .layout, ...)`), which a block wedged
+   between those two stops matching across.
 
-.capacity__summary {
+   THE CELL LIST IS NOT PROSE AND MUST NOT INHERIT THE PARAGRAPH'S MEASURE.
+   Four sentences of warning followed by a run-on of twelve (person, week,
+   FTE) triples is the banner saying everything and showing nothing. */
+.cap-orphan__cells {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--sp-1) var(--sp-5);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid color-mix(in srgb, var(--c-deficit) 24%, transparent);
 }
 
-@media (max-width: 640px) {
-  .capacity__summary {
-    grid-template-columns: 1fr;
-  }
+.cap-orphan__cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
 }
 
-.capacity__stat {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-4) var(--sp-5);
+.cap-orphan__who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.capacity__stat-label {
+.cap-orphan__where,
+.cap-orphan__fte {
   color: var(--c-text-muted);
 }
 
-.capacity__stat-value {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-  font-size: var(--fs-2xl);
-  font-weight: 600;
-  line-height: var(--lh-tight);
-  color: var(--c-text);
+.cap-orphan__cell--more {
+  color: var(--c-text-muted);
 }
 
-.capacity__stat-unit {
-  font-family: var(--font-sans);
+.cap-overfull {
+  margin-bottom: var(--sp-3);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The skill roll-up, in the soft band                                     */
+/* ---------------------------------------------------------------------- */
+
+.cap-skills-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.cap-skills {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cap-skills__cap {
+  padding: var(--sp-4) var(--sp-5) 0;
+  text-align: left;
   font-size: var(--fs-sm);
-  font-weight: 600;
   color: var(--c-text-faint);
 }
 
-.capacity__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
+.cap-skills th,
+.cap-skills td {
+  padding: var(--sp-2) var(--sp-3);
+  text-align: right;
+  font-size: var(--fs-md);
 }
 
-.capacity__header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
+.cap-skills th:first-child,
+.cap-skills td:first-child {
+  text-align: left;
+  padding-left: var(--sp-5);
+}
+.cap-skills th:last-child,
+.cap-skills td:last-child {
+  padding-right: var(--sp-5);
 }
 
-.capacity__caption {
-  color: var(--c-text-muted);
+/* The sans for every label: `.num` is on the <table> so no figure can be
+   missed, and a skill name in Plex Mono reads as a code listing. */
+.cap-skills caption,
+.cap-skills thead th,
+.cap-skills tbody th,
+.cap-skills tfoot th {
+  font-family: var(--font-sans);
+}
+
+.cap-skills thead th {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--c-text-faint);
+  border-bottom: var(--keyline);
+}
+
+.cap-skills tbody th {
+  font-weight: 400;
+}
+
+.cap-skills tbody th,
+.cap-skills tbody td {
+  border-bottom: var(--keyline);
+}
+
+.cap-skills tfoot th,
+.cap-skills tfoot td {
+  border-top: 1px solid var(--c-text);
+  font-weight: 500;
+}
+
+/* A TRUE ZERO: nobody holds this skill at all, so it is a 0 and not a dash.
+   The tint is the ramp's own first step, and THE FIGURE INSIDE A TINTED CELL
+   IS THE BODY INK AT EVERY STEP — tokens.css's rule, and the reason the em
+   dash below is not muted either: it is a glyph, and it carries "there is
+   nothing here" without also having to be quiet.
+
+   NO HUE AT ALL ON AN UNSTAFFED QUARTER, which is the Cockpit's own rule for
+   its unstaffed panel — "a shortfall you have not measured yet is not a
+   shortfall" — and which this view needed for a reason only the picture gave
+   up: on Q4.26 EVERY skill is unstaffed, so all nine rows painted and the
+   whole table went pink. A ramp that marks every row marks nothing, and it
+   was shouting about a quarter nobody has staffed yet rather than about a
+   hole in a quarter somebody has. The tint means "this ONE profile has
+   nobody while the others do"; when there are no others, it has nothing to
+   say. `.cap-skills--none` is set by the view when the roster is empty. */
+.cap-skills__nil-row th,
+.cap-skills__nil-row td {
+  background: var(--c-tint-deficit-1);
+  color: var(--c-text);
+}
+
+.cap-skills--none .cap-skills__nil-row th,
+.cap-skills--none .cap-skills__nil-row td {
+  background: transparent;
+}
+.cap-skills__nil-row th {
+  font-weight: 500;
+}
+.cap-skills__nil {
+  color: inherit;
+}
+
+.cap-skills__foot {
+  padding: var(--sp-3) var(--sp-5) var(--sp-4);
+  border-top: var(--keyline);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The rail's month meters                                                 */
+/* ---------------------------------------------------------------------- */
+
+.cap-rail__more {
   font-size: var(--fs-sm);
 }
 
-/* -- add-resource bar: a slim inline toolbar, not a hero card --------------- */
+.cap-rail__months {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-4);
+  border-top: 1px solid color-mix(in srgb, var(--c-on-brand) 14%, transparent);
+}
+
+.cap-rail__months-k {
+  font-size: var(--fs-sm);
+  color: var(--c-on-brand);
+}
+
+.cap-rail__month {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--c-on-brand-quiet);
+}
+
+.cap-rail__month-v {
+  text-align: right;
+}
+
+/* ---------------------------------------------------------------------- */
+/* The roster: toolbar, sections, legend                                   */
+/* ---------------------------------------------------------------------- */
 
 /* The Add form and the copy-roster control share one row and wrap onto two when
    the viewport is too narrow to hold both. The Add form takes the slack because
@@ -84,8 +227,9 @@
 .capacity__toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: stretch;
+  align-items: center;
   gap: var(--sp-3);
+  margin-bottom: var(--sp-6);
 }
 
 .capacity__add {
@@ -120,7 +264,11 @@
   font-size: var(--fs-sm);
 }
 
-/* -- copy-roster control ---------------------------------------------------- */
+.capacity__count {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
 
 .capacity__copy {
   display: flex;
@@ -177,21 +325,163 @@
   }
 }
 
-/* -- area sections ---------------------------------------------------------- */
+.capacity__section + .capacity__section {
+  margin-top: var(--sp-6);
+}
 
-.capacity__section {
+/* `.sect` is a column stack, which is right for a head whose note is a
+   sentence of method. An area head's note is a READING OF its title — "6
+   people · 5.92 FTE · two of six under full time" — so the two share a
+   baseline when there is room and wrap when there is not. */
+.capacity__section .sect {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-4);
+}
+
+.capacity__section .sect__d {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.capacity__note {
+  margin-top: var(--sp-5);
+}
+
+/* THE LEGEND'S SWATCHES ARE THIS SCREEN'S OWN MARKS. A legend drawn as
+   coloured bars beside a field made entirely of boxes-with-figures is worse
+   than no legend: it explains a picture the reader is not looking at. */
+.cap-leg {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-5);
+  margin-top: var(--sp-5);
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
 }
 
-.capacity__section-title {
-  font-size: var(--fs-lg);
-  font-weight: 600;
+.cap-leg__i {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.cap-leg__c {
+  flex: 0 0 auto;
+  width: 48px;
+  padding: var(--sp-1) var(--sp-2);
+  font-style: normal;
+  font-size: var(--fs-sm);
+  text-align: right;
+  border-radius: var(--r-input);
   color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
 }
 
-/* -- resource cell (name + remove) inside WeeklyCapacityGrid ---------------- */
+.cap-leg__c--ro {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--c-border) 45%, var(--c-surface));
+}
+
+/* ---------------------------------------------------------------------- */
+/* The seventeen-column grid                                               */
+/* ---------------------------------------------------------------------- */
+
+/*
+ * DataGrid.css invites consumers to tune the grid through ITS variables rather
+ * than by reaching into `.dg__*` internals. Seventeen columns is the one
+ * density in this app that needs it: the shared dense padding is right for six
+ * columns and impossible for seventeen.
+ */
+.capacity-grid {
+  --dg-row-py: 5px;
+  --dg-row-px: 4px;
+  --dg-font-size: 13px;
+}
+
+.capacity-grid .dg__row--head .dg__colhead {
+  font-size: var(--fs-xs);
+  letter-spacing: 0;
+}
+
+/* The name column gets its padding back; the week columns cannot afford any. */
+.capacity-grid .dg__cell--sticky {
+  padding-left: var(--sp-3);
+  padding-right: var(--sp-2);
+}
+
+/*
+ * THE COMPUTED COLUMN IS A GROUND, NOT A COLOUR, and that is this screen's
+ * one override of a shared rule.
+ *
+ * `.dg-col--summary` washes a column in 6% of --c-accent, which is the app's
+ * one chrome hue and means INTERACTIVE everywhere else in the system. On a
+ * grid whose entire argument is "these cells take a keystroke and these do
+ * not", painting the read-only columns in the interactive hue says the
+ * opposite of what they are. The recess is the hairline over the canvas —
+ * no hue at all — which is also the mockup's own answer, and it flips with
+ * the theme by construction because both tokens do.
+ *
+ * (0,4,1) against DataGrid's (0,3,1). The specificity had to be COUNTED, not
+ * guessed: cockpit.css records a (0,4,0) override that lost silently to a
+ * (0,5,0) shell selector and rendered identically.
+ */
+.capacity-grid .dg__colhead.dg-col--summary,
+.capacity-grid tbody .dg__row > .dg__cell.dg-col--summary {
+  background: color-mix(in srgb, var(--c-border) 45%, var(--c-surface));
+  color: var(--c-text);
+  font-weight: 400;
+}
+
+.capacity-grid tfoot .dg__foot.dg-col--summary {
+  background: color-mix(in srgb, var(--c-border) 60%, var(--c-surface));
+}
+
+/* Row hover has to keep reaching the computed columns, or hovering a row in a
+   seventeen-column grid highlights twelve of them and skips four. Declared
+   after the recess and one class deeper than DataGrid's own hover rule. */
+.capacity-grid tbody .dg__row:hover > .dg__cell.dg-col--summary {
+  background: var(--c-accent-weak);
+}
+
+/* The quarter column closes the row, so it gets the stronger rule the month
+   dividers do not — weight, not colour, which is the "rate tier" line of
+   DESIGN.md's never-only-colour table applied one grid over. */
+.capacity-grid .dg__colhead.cap-grid__q,
+.capacity-grid tbody .dg__row > .dg__cell.cap-grid__q,
+.capacity-grid tfoot .dg__foot.cap-grid__q {
+  border-left: 2px solid var(--c-border-strong);
+}
+
+/*
+ * EVERY EDITABLE WEEK IS A BORDERED BOX, AND THAT IS THE LOAD-BEARING MARK ON
+ * THIS SCREEN.
+ *
+ * The shared `input.cell-fte` is transparent until hover, which is right in a
+ * six-column grid where the editable cells are obvious from the layout. Across
+ * 144 of them the reader has to know which cells take a keystroke BEFORE
+ * reading any of them, and hover answers that one cell at a time. The boundary
+ * ink is --c-border-strong, which is the token this app certifies at 3.38:1 /
+ * 3.25:1 — what WCAG 1.4.11 asks of exactly this boundary.
+ *
+ * (0,2,1) against the shared rule's (0,1,1).
+ */
+.capacity-grid input.cell-fte {
+  border-color: var(--c-border-strong);
+  background: var(--c-surface);
+  padding: 3px var(--sp-1);
+}
+
+.capacity-grid input.cell-fte:hover {
+  border-color: var(--c-accent);
+}
+
+/* -- resource cell (name + remove) ----------------------------------------- */
 
 .capacity-grid__resource {
   display: flex;
@@ -257,5 +547,93 @@
 @media (hover: none) {
   .capacity-grid__remove {
     opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+/* The rail waits until the instrument has been fed                        */
+/* ---------------------------------------------------------------------- */
+
+/*
+ * THE ROSTER TAKES THE WHOLE COLUMN FROM 1400 TO 2559, AND THIS IS A MEASURED
+ * CORRECTION TO DESIGN.md RATHER THAN A PREFERENCE.
+ *
+ * DESIGN.md records Capacity's ultrawide answer as "room inside one
+ * instrument — the grid goes ~1222 → 1800, the name column ~183 → 270". The
+ * first number is the one that does not survive contact. Measured in Chromium
+ * against this build, with the rail on:
+ *
+ *   1280   container 1180   grid 1180   name column 177   nothing clipped
+ *   1920   container 1362   grid  930   name column 139   ALL TWELVE clipped
+ *   3440   container 2680   grid 1800   name column 270   nothing clipped
+ *
+ * `.shell__content` is capped at --page-max until 2560, so the container
+ * barely grows between 1400 and 2559 — and `.layout` hands 400px plus a gap
+ * of it to the rail the moment it reaches 1400. The grid is therefore 250px
+ * NARROWER at 1920 than at 1280, and every name on the roster renders as
+ * "Ada Whitfi…". A screen is not allowed to get worse when the window gets
+ * bigger.
+ *
+ * `clamp(150px, 15%, 280px)` does not save it, and the reason is worth
+ * writing down because it looks like it should: under `table-layout: fixed`
+ * the floor is honoured and THEN every track is reduced proportionally,
+ * because 150px + 85% overflows a 930px table. A min-width cannot win an
+ * over-constrained fixed layout.
+ *
+ * So the second region waits. This is the region rule applied honestly rather
+ * than reversed: reclaimed width becomes a second region — but 1400 is not
+ * reclaimed width on a screen whose first region wants 1180 of 1362. The rail
+ * stacks under the roster until 2560, where there is genuinely enough for
+ * both, and cockpit.css already caps `.rail` at 640 for exactly the stacked
+ * case ("below 1400 this is not a rail").
+ *
+ * COMPOUND, AND THE SPECIFICITY IS COUNTED RATHER THAN GUESSED. app.css's
+ * `.layout` rule inside `@media (min-width: 1400px)` is (0,1,0); this is
+ * (0,2,0) and capacity.css loads after app.css, so it wins on both counts.
+ * DESIGN.md's rule about `:not(a):not(b)` summing its arguments is the
+ * cautionary tale here — an override that loses renders identically.
+ */
+@media (min-width: 1400px) and (max-width: 2559px) {
+  .layout.capacity-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Ultrawide                                                               */
+/* ---------------------------------------------------------------------- */
+
+/*
+ * CAPACITY GETS NEITHER AN AXIS DIVIDEND NOR A HEIGHT DIVIDEND, and DESIGN.md
+ * measured that as the third case. Seventeen week columns fit at 1280, so this
+ * screen never needed an ultrawide to FIT; it is actually TALLER at 3440 than
+ * at 1920. What width buys is room inside one instrument — the grid goes from
+ * ~1222px to 1800 and the name column from ~183px to 270, which is the
+ * difference between "Solution Archi…" and the skill.
+ *
+ * THAT DIVIDEND IS CLAIMED IN THE COLUMN TRACK, NOT HERE. See
+ * WeeklyCapacityGrid's NAME_COL: `clamp(150px, 15%, 280px)` on a
+ * `table-layout: fixed` grid is what makes the name column grow with the
+ * table. It was `150px`, which is why 3440 still rendered "Bruno Castell…"
+ * with 570px of new width going to the week columns.
+ *
+ * Two rosters side by side at 3440 is NOT available: 1800 ÷ 2 puts a week
+ * column under the minimum cell box. They stay stacked.
+ *
+ * All this rule does is give the cells their padding back, which is the other
+ * half of "room inside the instrument".
+ */
+@media (min-width: 2560px) {
+  .capacity-grid {
+    --dg-row-py: 7px;
+    --dg-row-px: 6px;
+    --dg-font-size: var(--fs-md);
+  }
+  .capacity-grid .dg__row--head .dg__colhead {
+    font-size: var(--fs-sm);
+  }
+  .capacity-grid input.cell-fte {
+    font-size: var(--fs-md);
+    padding: var(--sp-1) var(--sp-2);
   }
 }
