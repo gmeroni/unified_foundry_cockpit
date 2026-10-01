@@ -19,9 +19,19 @@
 // The technique is the one that proved the slice-4 CSS split lossless (see commit
 // e59c7e1): normalise each sheet to a multiset of (at-rule context, selector,
 // sorted declarations) and compare. It is stronger than sampling computed styles
-// because it covers every rule rather than the ones a page happens to exercise --
-// and it is the only option here anyway, since this UI is built on
-// backdrop-filter glass panels that hang headless screenshotting.
+// because it covers every rule rather than the ones a page happens to exercise.
+//
+// IT IS NO LONGER THE ONLY OPTION, and this comment used to say it was: "since
+// this UI is built on backdrop-filter glass panels that hang headless
+// screenshotting". The frost is deleted and nothing in the app is translucent,
+// so headless capture works — playwright.config.ts now takes a screenshot on
+// failure, and design/shoot-alt.mjs has been photographing this engine all
+// week. The first argument above still stands on its own; the second was a
+// constraint, and constraints expire.
+//
+// Note what this check cannot do, which is the reason screenshots matter now:
+// it is BLIND TO CLASS RENAMES. A total restyle that renames every selector
+// reports perfect parity. It compares two sheets, not two pictures.
 //
 // THREE CHECKS, because a pure multiset is blind to order:
 //

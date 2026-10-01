@@ -231,6 +231,12 @@ describe('tokens.css: the literals the canvas exporters hold', () => {
       NEUTRAL: '--c-neutral',
       NEUTRAL_WEAK: '--c-neutral-weak',
       DEFICIT: '--c-deficit',
+      // ON_FILL was findable by literals() and missing from this map, so
+      // nothing asserted it: repoint --c-accent-text and the slide's on-fill
+      // bar label silently stays white. These exporters have already drifted
+      // once on a literal no test pinned; one the finder can already see is
+      // the cheapest possible version of that bug to not have.
+      ON_FILL: '--c-accent-text',
     };
     const drift = Object.entries(expected)
       .filter(([name]) => found.has(name))

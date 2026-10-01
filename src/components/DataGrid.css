@@ -76,7 +76,18 @@ thead .dg__cell--sticky {
 /* Freeze-boundary shadow on the last frozen column, so scrolled content reads
    as sliding under it rather than merging with it. */
 .dg__cell--sticky-edge {
-  box-shadow: 6px 0 8px -6px color-mix(in srgb, var(--c-text) 20%, transparent);
+  /* --c-scrim, NOT --c-text. The ink inverts and a shadow must not: in dark
+     --c-text is near-white, so the freeze boundary rendered as a white GLOW
+     and scrolled content appeared to slide under a light edge rather than
+     under a shadow. Same shape as the modal backdrop that was fixed in the
+     port, at 20% rather than 3-10%, and it escaped that audit because the
+     audit searched for `background:`.
+
+     --c-scrim is a modal backdrop at .42/.66, so it is scaled: .42 x .45 is
+     .19, which is the 20% this carried in light. Dark lands at .30 and should
+     — tokens.css records that a navy-tinted shadow on a navy page is nothing
+     at all, which is why --sh-* are redeclared for dark in the first place. */
+  box-shadow: 6px 0 8px -6px color-mix(in srgb, var(--c-scrim) 45%, transparent);
 }
 
 /* -- headers ------------------------------------------------------------ */

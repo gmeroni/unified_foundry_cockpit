@@ -146,14 +146,29 @@
   font-weight: 500;
 }
 
-/* Past the mid-intensity threshold the fill is dark/bright enough that
-   on-surface text no longer clears AA — flip to the on-solid pairing. */
-.heat-cell--strong .heat-cell__figure,
-.heat-cell--strong .heat-cell__unit,
-.heat-cell--strong .heat-cell__sd {
-  color: var(--c-accent-text);
-}
-
-.heat-cell--strong .heat-cell__sd {
-  opacity: 0.85;
+/* THE ON-SOLID FLIP IS GONE, AND CAPPING THE RAMP IS WHAT REMOVED IT.
+ *
+ * It read: past the mid-intensity threshold the fill is dark enough that
+ * on-surface text no longer clears AA, so flip to the on-solid pairing. That
+ * was true when the ramps ran to 100%: a strong cell really was near-solid
+ * crimson and white on it measured 7.45.
+ *
+ * Capping the ramps at 36/30/60 made it false and dangerous in the same
+ * stroke. `divergingTint` is bucketed {0,.3,.5,.72,1}, so EVERY cell whose gap
+ * exceeds half the largest gap on screen carries --strong — and on a 36% wash
+ * white measured 1.67 to 2.44:1. The cap that was supposed to fix this surface
+ * is what broke it, and the measurements in the commit that made the cap were
+ * all taken against --c-text, which is not the ink that rendered here.
+ *
+ * Deleted rather than re-thresholded, because the rule the cap exists to serve
+ * says so: the figure inside a tinted cell is the body ink AT EVERY STEP.
+ * Letting the figure chase its cell is what caps the ramp near 26% in the
+ * first place. At the capped saturations --c-text clears 4.5 on every step of
+ * all three ramps in both themes, so a second ink has nothing left to buy.
+ *
+ * The class still exists in the markup and still carries the weight bump
+ * below; only the colour override is gone. Nothing in the suite covers
+ * .heat-cell* — this was found by review, not by a gate. */
+.heat-cell--strong .heat-cell__figure {
+  font-weight: 600;
 }
