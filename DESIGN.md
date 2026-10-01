@@ -266,6 +266,25 @@ fit. It needs one to be comfortable.
 Two rosters side by side at 3440 is not available: 1800 ÷ 2 puts a week column
 under the minimum cell box. They stay stacked.
 
+### The wordmark sits above the headline
+
+The nav box is identical on every screen at every width — chrome that changes
+between screens reads as a different site, which is a worse failure than an
+imperfect seam on one page. Data & Settings keeps a narrow body measure *and* a
+full-width nav.
+
+That produced a better rule than the one it was meant to serve. The original
+was "the wordmark sits at the wrap edge", which held only trivially, because
+the nav and the body shared an edge. On a screen where they do not, the rule
+that survives is **`wordmark.left === h1.left`** — the wordmark sits above the
+headline, always, and on a narrow-measure page that means the nav's left
+content indents to meet the body while the nav box itself does not move.
+
+Residual, stated rather than discovered later: at 2560+ that puts the wordmark
+~350px right of where it sits on the other screens. The trade is "the nav is a
+different width" for "the nav's left content starts further in". The second is
+smaller, and it is the right trade.
+
 ### A sticky rail needs somewhere to travel
 
 `align-items: start` collapses a grid item to its content, so a sticky rail
