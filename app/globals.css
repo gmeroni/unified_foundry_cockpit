@@ -52,6 +52,25 @@
 @import '../src/components/QuarterPicker.css';
 @import '../src/components/AppShell.css';
 
+/* THE PAGE FURNITURE, AFTER THE SHELL AND BEFORE EVERY VIEW. ui/page.css holds
+   the hero, the figures strip, the soft band, the section head and the
+   sparkline — all of it lifted out of views/Cockpit/cockpit.css now that four
+   more screens want it.
+
+   THE POSITION IS LOAD-BEARING IN BOTH DIRECTIONS. It must come after
+   styles/recipes.css, because `.hero__eyebrow` overrides `.eyebrow` at EQUAL
+   specificity and so wins on sheet order and on nothing else. And it must come
+   before every view sheet, so a view can still override a primitive without a
+   specificity fight — which is the same relationship GapHeatmap.css and
+   cockpit.css already have with each other. */
+@import '../src/components/ui/page.css';
+
+/* ---- The refusal surfaces: error, not-found, admin ----
+   app/ routes rather than entries in src/views/, so the sheet is co-located
+   with them. Near-inert wherever it sits — a refusal surface and a view never
+   render together — so it takes the position that makes it findable instead. */
+@import './states.css';
+
 /* ---- Cockpit ----
    TWO SHEETS, NOT FOUR. KpiStrip.css went with the strip it styled — the hero
    figure card says everything it said — and HeatCell.css was absorbed into

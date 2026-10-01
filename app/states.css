@@ -1,0 +1,694 @@
+/*
+ * STATES. Every surface that says "this did not happen", "you may not do
+ * this", or "there is nothing here yet".
+ *
+ * ITS SUBJECTS ARE ROUTES, NOT VIEWS, which is why it sits in app/ rather than
+ * src/views/: app/error.tsx, app/global-error.tsx, the six per-route
+ * boundaries, app/not-found.tsx, app/access-refused.tsx, app/denied,
+ * app/no-access, app/admin, and src/components/Boot.tsx. Imported from
+ * app/globals.css in one line, after the ui/ block and before the view sheets,
+ * so a view can override a state panel and a state panel cannot override a
+ * primitive.
+ *
+ * WHAT IT REPLACES. Eight `const PANEL = { maxWidth: '38rem', textAlign:
+ * 'center' } as const` objects, each spelled out again in a different file,
+ * each one a copy somebody would eventually edit alone. src/components/Boot.tsx
+ * and app/access-refused.tsx both carried a header saying the duplication was
+ * deliberate until `npm run css:parity` had finished proving the Vite cascade
+ * survived the Next migration. That check has served its turn -- globals.css
+ * now states the order explicitly, which is the thing parity was protecting --
+ * so this is the sheet those headers promised.
+ *
+ * ---------------------------------------------------------------------------
+ * THE ARGUMENT: SAY "SOMETHING IS WRONG" WITHOUT PANICKING
+ * ---------------------------------------------------------------------------
+ *
+ * design/mockups/07-states-stripi.html is the reference and its one structural
+ * claim is that there is NOT ONE TINTED ALERT BOX on the whole catalogue.
+ * Stripe Apps' Banner is a keyline card with a 3px semantic rule on its leading
+ * edge and no fill at all. A product that shouts at you six times on one screen
+ * has taught you to stop reading it.
+ *
+ * So the full-page failure panels below take the SAME grammar as the inline
+ * `.ui-banner`: a keyline card, a leading rule in the semantic ink, a coloured
+ * eyebrow, and no fill. One object in two sizes, rather than two objects that
+ * happen to be about the same thing.
+ *
+ * LEFT-ALIGNED, AND THAT IS THE CHANGE PEOPLE WILL NOTICE. Every one of these
+ * panels was `textAlign: center`. Centred prose in a 38rem card is the consumer
+ * idiom -- an apology with a shrug -- and it is also measurably worse to read,
+ * because a ragged left edge costs the eye the return sweep on every line.
+ * src/views/Cockpit/UnstaffedQuarter.tsx is the one explanatory state that has
+ * already shipped in this direction and it is left-aligned; these match it. The
+ * PANEL is still centred in the viewport. Only its text is not.
+ *
+ * NO GRAPHIC AND NO ICON ANYWHERE IN THIS FILE. The mockup's empty-state block
+ * says it twice -- "never a graphic, never an apology" -- and the reason is
+ * that a graphic is the part of an error screen that is certainly not about the
+ * reader's problem.
+ *
+ * ---------------------------------------------------------------------------
+ * WHAT IS INVENTED HERE, AND WHERE THE LABEL IS
+ * ---------------------------------------------------------------------------
+ *
+ * Four things in this direction are NOT in the Stripe Apps inventory: the
+ * success Banner register, the empty state, the loading skeleton, and the
+ * destructive register. A comment is not a label -- the mockup marks all four
+ * on the screen that draws them, and app/states/page.tsx is the screen that
+ * draws them here. `.statecat__invention` is the mark, it is rendered, and it
+ * is the reason that route exists at all.
+ *
+ * Two of the four live in this file: `.state-skel*` (the skeleton) and
+ * `.statecat__*` (the catalogue that labels them). The success register and
+ * the destructive button are src/components/ui/ui.css's, already marked there.
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1 · THE FAILURE PANEL
+ *
+ * app/route-error.tsx, app/access-refused.tsx, app/denied, app/no-access and
+ * src/components/Boot.tsx. Five files, one object.
+ * ------------------------------------------------------------------------ */
+
+/*
+ * The host. `100dvh` and not `100vh`: on a phone the dynamic viewport unit is
+ * the one that does not put the panel's last line under the URL bar, and these
+ * are the five screens most likely to be read on one.
+ */
+.state-page {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--sp-6);
+}
+
+/*
+ * The six per-route boundaries fire with AppShell's nav still mounted ABOVE
+ * them -- it is their ancestor, not their sibling -- so claiming the viewport
+ * here would shove a working nav bar off-screen for a failure that never
+ * touched it. app/route-error.tsx's `fullPage` prop is the switch.
+ */
+.state-page--in-shell {
+  min-height: 0;
+  padding: var(--sp-6) var(--sp-4);
+}
+
+.state-panel {
+  width: 100%;
+  max-width: 40rem;
+  text-align: left;
+}
+
+/*
+ * THE LEADING RULE IS THE WHOLE SEMANTIC, and it is `box-shadow: inset` rather
+ * than `border-left`, because `.card` already owns the border shorthand and a
+ * `border-left-color` override would be a rule correct in isolation outranking
+ * a rule correct in intent the first time somebody gives `.card` a variant.
+ * Specificity failures all look alike in this repo; this one is avoidable by
+ * not using the same property.
+ *
+ * 3px to match `.ui-banner`. The two objects are the same statement at two
+ * sizes and they must not disagree about how wide "wrong" is.
+ */
+.state-panel--critical {
+  box-shadow: inset 3px 0 0 0 var(--c-deficit);
+}
+
+.state-panel--caution {
+  box-shadow: inset 3px 0 0 0 var(--c-warn);
+}
+
+/* No rule at all. A refusal that is nobody's fault -- "this needs a different
+   role", "you are signed in and not yet let in" -- is a FACT, not a failure,
+   and the mockup's `default` register is the one with no semantic. */
+.state-panel__kind {
+  display: block;
+  margin: 0;
+}
+
+.state-panel--critical .state-panel__kind {
+  color: var(--c-deficit);
+}
+
+.state-panel--caution .state-panel__kind {
+  color: var(--c-warn);
+}
+
+/*
+ * 20px, weight 600, not the 300-weight display cut. DESIGN.md: the thin
+ * tracking is the typographic signature and it only reads as editorial above
+ * ~22px -- below that it reads as faint, which is the last thing a failure
+ * heading should look like. The display step arrives with the hero, not here.
+ */
+.state-panel__h {
+  margin: var(--sp-3) 0 var(--sp-4);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-tight);
+}
+
+.state-panel__p {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+}
+
+.state-panel__p + .state-panel__p {
+  margin-top: var(--sp-4);
+}
+
+/*
+ * The remedy sentence, on the one boot failure this repo wrote one for. Body
+ * ink rather than muted: it is the only line on the panel that is an
+ * instruction, and it is competing with a heading and two paragraphs.
+ */
+.state-panel__remedy {
+  max-width: 62ch;
+  margin: var(--sp-4) 0 0;
+  color: var(--c-text);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+}
+
+/*
+ * The reference. Keylined off the prose rather than merely smaller and greyer,
+ * because it is the one string on the panel a reader is meant to COPY, and the
+ * previous treatment -- 11px faint, no separation -- made the only actionable
+ * token on the screen the quietest thing on it.
+ */
+.state-panel__ref {
+  max-width: 62ch;
+  margin: var(--sp-4) 0 0;
+  padding-top: var(--sp-3);
+  border-top: var(--keyline);
+  color: var(--c-text-faint);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+}
+
+/* A labelled sub-block inside a panel: today just app/no-access's identifier,
+   its eyebrow and its hint. A wrapper, so it sets spacing and nothing a child
+   would then have to undo. */
+.state-panel__block {
+  margin-top: var(--sp-5);
+}
+
+.state-panel__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: center;
+  margin-top: var(--sp-5);
+}
+
+/* `.ui-btn` never resets `text-decoration`, and the escape hatch on every one
+   of these panels is an anchor wearing a button pill -- the only anchors in the
+   repo that do. Declared once here instead of inline at six call sites. */
+.state-panel__cta .ui-btn {
+  text-decoration: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * 2 · THE IDENTIFIER BLOCK
+ *
+ * app/no-access: the `sub` a pending visitor reads off the screen and hands to
+ * an administrator. The one piece of text in this file whose job is to be
+ * TRANSCRIBED, which is what every rule here is for.
+ * ------------------------------------------------------------------------ */
+
+.state-ident {
+  display: block;
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
+  border: var(--keyline-strong);
+  border-radius: var(--r-input);
+  background: var(--c-surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  /* A `sub` is one unbroken token -- `auth0|` and 24 hex characters -- and
+     without this the panel grows a horizontal scrollbar on a phone, on the one
+     page whose whole job is to be read off a screen and typed into something
+     else. */
+  word-break: break-all;
+}
+
+/*
+ * `--c-border-strong` AND NOT `--c-border`, which is what it was. WCAG 1.4.11
+ * asks 3:1 of a boundary that carries meaning, and this boundary carries the
+ * whole meaning: it is what says where the identifier starts and stops. The
+ * repo already moved the shared field, select and data input onto the strong
+ * token for exactly this; the one surface that exists to be transcribed was
+ * still on the 1.23:1 rule.
+ */
+
+.state-ident__hint {
+  max-width: 62ch;
+  margin: var(--sp-2) 0 0;
+  color: var(--c-text-faint);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+}
+
+/* ---------------------------------------------------------------------------
+ * 3 · THE SESSION-WIDE REFUSAL
+ *
+ * app/save-refusal.tsx. A viewer's edit is answered 403 by PUT /api/state, and
+ * until now the only persistent report of that was three words in the nav
+ * ("Not allowed") plus a toast that fades after 3.5 seconds.
+ *
+ * A BAR ABOVE THE NAV, not a panel inside a view, and the position is the
+ * argument. The condition is a fact about the SESSION -- it holds on every
+ * screen, for as long as the account holds the role it holds -- so it cannot
+ * live inside one route's markup without being re-mounted, re-animated and
+ * re-read on every navigation. The mockup's own words for the read-only mode:
+ * "for the whole session, on every screen".
+ * ------------------------------------------------------------------------ */
+
+.state-refusal {
+  border-radius: 0;
+  border-width: 0 0 1px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 4 · THE SKELETON — AN INVENTION
+ *
+ * There is no loading skeleton in the Stripe Apps inventory; it ships a Spinner
+ * and stops. This is a proposal, and app/states/page.tsx says so on screen.
+ *
+ * NOTHING PULSES. A skeleton that animates is a spinner with extra steps, and
+ * `prefers-reduced-motion` would have to turn it off anyway -- at which point
+ * the reduced design is this one, so this one may as well be the design.
+ * DESIGN.md: reduced motion is a second design, not a fallback; the cheapest
+ * way to satisfy that is a motion nobody needed.
+ *
+ * IT IS `aria-hidden` AT ITS USE SITE. src/components/Boot.tsx keeps the live
+ * region that says "Loading the project store…" in words; a screen reader has
+ * no use for the shape of a figure strip.
+ * ------------------------------------------------------------------------ */
+
+.state-skel {
+  width: 100%;
+  max-width: 40rem;
+}
+
+.state-skel__bar {
+  height: 11px;
+  border-radius: var(--r-sm);
+  background: var(--c-border);
+}
+
+.state-skel__bar + .state-skel__bar {
+  margin-top: 10px;
+}
+
+.state-skel__bar--h {
+  height: 26px;
+}
+
+/*
+ * THE FIGURE STRIP IS THE FINAL COLUMN COUNT AND THE FINAL ROW HEIGHTS. That is
+ * the only property that distinguishes this from decoration: nothing jumps when
+ * the figures land and nothing reflows under a pointer that is already moving
+ * towards a control.
+ */
+.state-skel__figs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  margin-top: var(--sp-5);
+  border-radius: var(--r-card);
+  background: var(--c-border);
+}
+
+.state-skel__fig {
+  padding: 20px 22px;
+  background: var(--c-surface);
+}
+
+.state-skel__fig > .state-skel__bar:first-child {
+  margin-top: 0;
+}
+
+.state-skel__bar--v {
+  height: 20px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 5 · THE ADMIN PANEL
+ *
+ * PROGRESS.md carried `/admin` as "a fourth page width": an inline `72rem`,
+ * outside the `(cockpit)` route group, so it never got the shared container.
+ * It is still outside the group -- it must be, it reads no store -- but the
+ * width is now the same two numbers `.shell__content` uses, from the same
+ * tokens, so a change to the page measure reaches all four surfaces.
+ *
+ * `--page-max` (1480) rather than the 1152 of `72rem`: the table has six
+ * columns, one of which is a 40-character identifier, and it was the inline
+ * value that made `overflow-x` necessary on a laptop in the first place.
+ * ------------------------------------------------------------------------ */
+
+.state-admin {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--sp-6) var(--page-gutter) var(--sp-7);
+}
+
+@media (min-width: 2560px) {
+  .state-admin {
+    max-width: calc(var(--page-col) + 2 * var(--page-gutter));
+  }
+}
+
+.state-admin__h {
+  margin: var(--sp-2) 0 var(--sp-3);
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-tight);
+}
+
+.state-admin__lede {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+}
+
+.state-admin__card {
+  margin-top: var(--sp-5);
+}
+
+/* Six columns of identifiers do not fit a laptop in portrait, and a table that
+   overflows its card silently clips the actions column -- the one column the
+   page exists for. */
+.state-admin__scroll {
+  overflow-x: auto;
+}
+
+.state-admin__t {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+.state-admin__t caption {
+  padding-bottom: var(--sp-3);
+  text-align: left;
+}
+
+.state-admin__t th[scope='col'] {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: var(--keyline-strong);
+  white-space: nowrap;
+}
+
+.state-admin__t td,
+.state-admin__t th[scope='row'] {
+  padding: var(--sp-3);
+  border-bottom: var(--keyline);
+  vertical-align: top;
+}
+
+.state-admin__t th[scope='row'] {
+  font-weight: 400;
+}
+
+.state-admin__t .state-admin__right {
+  text-align: right;
+}
+
+.state-admin__sub {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+  word-break: break-all;
+}
+
+.state-admin__hint {
+  margin-top: var(--sp-1);
+  color: var(--c-text-faint);
+  font-size: var(--fs-xs);
+}
+
+.state-admin__grant {
+  color: var(--c-text-faint);
+  font-size: var(--fs-xs);
+}
+
+.state-admin__role {
+  font-weight: 600;
+}
+
+/* Colour is never the only channel: the word is the channel, and the ink is the
+   second one. Desaturate the page and "Revoked" and "Active" are still two
+   different words. */
+.state-admin__status {
+  font-weight: 600;
+}
+
+.state-admin__status--revoked {
+  color: var(--c-deficit);
+}
+
+.state-admin__status--active {
+  color: var(--c-surplus);
+}
+
+.state-admin__dash {
+  color: var(--c-text-faint);
+}
+
+.state-admin__when {
+  white-space: nowrap;
+}
+
+.state-admin__note {
+  max-width: 62ch;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.state-admin__back {
+  margin-top: var(--sp-6);
+}
+
+/* -- the actions cell ------------------------------------------------------ */
+
+.state-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.state-act__note,
+.state-act__error {
+  width: 100%;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+}
+
+.state-act__note {
+  color: var(--c-text-faint);
+  text-align: right;
+}
+
+.state-act__error {
+  color: var(--c-deficit);
+  text-align: left;
+}
+
+/* ---------------------------------------------------------------------------
+ * 6 · THE CATALOGUE — app/states/page.tsx
+ *
+ * A DEVELOPMENT-ONLY ROUTE. It answers 404 in a production build, and the page
+ * says why on itself.
+ *
+ * IT EXISTS FOR TWO REASONS AND THE SECOND ONE IS THE IMPORTANT ONE:
+ *
+ *   1. Several of these states cannot be reached in a running app without
+ *      breaking something real. A boot failure needs the database down. A
+ *      global error needs the root layout to throw. A 403 needs a viewer
+ *      session and a deployment with roles. "A state you cannot reach is a
+ *      state you have not seen" -- so there is a page you can reach.
+ *   2. It is where the four inventions are LABELLED, on screen, next to the
+ *      thing they are an invention of. design/mockups/07-states-stripi.html
+ *      marks all four on the screen that draws them rather than only in a
+ *      comment, and the argument is that a catalogue which hides which parts
+ *      are invented teaches the next reader to trust the wrong things.
+ *
+ * IT RENDERS THE REAL COMPONENTS, not redrawn copies of them. A specimen board
+ * made of its own markup goes stale silently; one made of `RouteError`,
+ * `BootFailed`, `Banner` and `EmptyState` fails the moment those do.
+ * ------------------------------------------------------------------------ */
+
+.statecat {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--sp-6) var(--page-gutter) var(--sp-7);
+}
+
+/* The one paragraph between the hero and the first block: the count of
+   inventions, which the page computes rather than states. */
+.statecat__lede {
+  max-width: 72ch;
+  margin: var(--sp-6) 0 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+}
+
+/*
+ * NO `.statecat__h`, AND NO HERO RULE OF ANY KIND IN THIS FILE.
+ *
+ * The catalogue's masthead is `PageHero register="full"` from
+ * `src/components/ui/page.css`, which app/globals.css loads immediately before
+ * this sheet. That order is the reason the absence matters rather than being
+ * tidiness: `.hero`, `.band`, `.fig` and the section head are GLOBAL class
+ * names and this file loads after them, so a redeclaration here would silently
+ * win on every screen in the app and not only on the two this sheet is about.
+ * If a state surface ever needs the hero to behave differently, it gets a new
+ * class, not a second opinion about an old one.
+ */
+.statecat__block {
+  margin-top: var(--sp-7);
+}
+
+.statecat__bh {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: baseline;
+  padding-bottom: var(--sp-2);
+  border-bottom: var(--keyline-strong);
+}
+
+.statecat__n {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+.statecat__bt {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.statecat__count {
+  margin-left: auto;
+  color: var(--c-text-faint);
+  font-size: var(--fs-sm);
+}
+
+.statecat__p {
+  max-width: 80ch;
+  margin: var(--sp-3) 0 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+}
+
+/*
+ * THE INVENTION MARK. Not a `.ui-banner--caution` and not red: an invention is
+ * not a warning, and borrowing a semantic ink for "we made this up" would spend
+ * the one thing this file is trying to protect. A keyline, an uppercase label
+ * and body ink -- the quietest thing the system can make that is still
+ * unmissable next to the specimen it is about.
+ */
+.statecat__invention {
+  max-width: 80ch;
+  margin: var(--sp-4) 0 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--keyline-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.statecat__invention b {
+  display: block;
+  margin-bottom: var(--sp-1);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-text-muted);
+}
+
+/* The specimen frame. A specimen is not the product, so it is boxed and said to
+   be a specimen -- the same convention the mockups use. */
+.statecat__dm {
+  overflow: hidden;
+  margin-top: var(--sp-4);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+}
+
+.statecat__dmb {
+  padding: var(--sp-5);
+}
+
+.statecat__dmb--soft {
+  background: var(--c-surface-2);
+}
+
+/*
+ * A SPECIMEN IS NOT THE PRODUCT, AND THIS IS THE ONE PLACE THAT IS LITERALLY
+ * TRUE OF A DECLARATION. Five of the specimens are full-page panels that claim
+ * `100dvh`, which is correct of them and absurd inside a 200px box — a
+ * catalogue of nine blocks would be nine screens of whitespace. (0,2,0) beats
+ * `.state-page`'s (0,1,0), so no `!important` and nothing to unpick later.
+ *
+ * It is a FRAME override and not a prop on the panels: adding a `demo` flag to
+ * `RouteError` and `BootFailed` would put the catalogue inside the components
+ * it is cataloguing, and the next person would have to read a specimen's code
+ * to know whether they were looking at the real one.
+ */
+.statecat__dmb .state-page {
+  min-height: 0;
+  padding: 0;
+}
+
+/* THE PANEL'S OWN 40rem IS NOT OVERRIDDEN, deliberately: the measure is part
+   of what is being catalogued, and a specimen stretched to the frame would
+   show a width the product never renders. `place-items: center` survives the
+   override above, so the panel sits centred in the frame exactly as it sits
+   centred in a viewport. Only the height claim goes. */
+
+.statecat__dmc {
+  padding: var(--sp-2) var(--sp-5);
+  border-top: var(--keyline);
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.statecat__stack > * + * {
+  margin-top: var(--sp-4);
+}
+
+.statecat__two {
+  display: grid;
+  gap: var(--sp-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1000px) {
+  .statecat__two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

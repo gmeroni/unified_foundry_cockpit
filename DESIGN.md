@@ -43,9 +43,18 @@ from the marketing palette, which is complete.
 ### Two registers of the hero
 
 - **Full hero** — index and overview. Briefing surfaces.
-- **`.hero--compact`** — capacity, estimates, roadmap, contract. Same mesh, same
-  headline, same single pill, ~260–310px shorter, figures beside the copy from
-  1400.
+- **Compact** — capacity, estimates, roadmap, contract. Same mesh, same
+  headline, same single pill, figures beside the copy from 1400.
+
+**Which register a surface gets is the rule, and it is unchanged. Which one is
+the BASE differs between the mockups and the app, and only the mockups match
+the description below.** In `stripi.css` the hero is a full-bleed band and
+`.hero--compact` subtracts ~260–310px from it. In the app the hero is a *card
+inside a fixed container*, so most of that was vertical padding the card never
+had: the base **is** the compact register, `.hero--compact` carries no CSS at
+all (`PageHero` writes the class because this section names the register by
+it), and `.hero--full` is the addition — measured at 322px → 605px at 1280,
+with the headline 41px → 54px.
 
 **A working surface opens on its instrument.** Measured: the full hero put the
 roadmap's field at 963px, so on this product's primary 1080-tall viewport the
@@ -263,6 +272,13 @@ instrument.
 capped at 1800. `.band__cols` — copy left, figures right, same 1800 cap, for any
 band **outside** `.layout` that holds a table. `.meas` — 1240, for a reference
 table, because a token table is not a data grid.
+
+**"Copy left, figures right" undercounts the band by two slots.** All three
+mockups put a third thing in the left column — tags on Capacity, a quarter
+strip and a legend on Contract — and two of them put a full-width `Banner`
+*above* the two columns. The shared `Band` therefore has `children` (extra
+left-column content) and `lead` (full width, above). A rule derived from one
+screen described one screen.
 
 **The 1800 cap is about ROWS.** A gantt's label sits directly above its own mark,
 so the cap buys it nothing and costs it axis; a field whose labels are local to

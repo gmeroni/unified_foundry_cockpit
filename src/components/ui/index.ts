@@ -57,3 +57,28 @@ export type { ChevronDir } from './icons';
 
 export { MoneyInput } from './MoneyInput';
 export type { MoneyInputProps } from './MoneyInput';
+
+/* ---- Page furniture: the hero, the argument band, the section head --------
+ *
+ * These four are not controls, and they are here anyway. The alternative was a
+ * second barrel nobody would find, and the thing that actually matters about
+ * them is that a view importing from one place cannot end up with two heroes.
+ * Their shared sheet is ui/page.css. */
+
+export { PageHero } from './PageHero';
+export type {
+  PageHeroProps,
+  PageHeroAction,
+  HeroFigure,
+  HeroFigureNote,
+  HeroMeterTone,
+} from './PageHero';
+
+export { Band } from './Band';
+export type { BandProps } from './Band';
+
+export { SectionHead, SectionCaption } from './SectionHead';
+export type { SectionHeadProps, SectionCaptionProps } from './SectionHead';
+
+export { Sparkline } from './Sparkline';
+export type { SparklineProps } from './Sparkline';

@@ -40,7 +40,7 @@ import { useCallback, useId, useState, type FocusEvent, type KeyboardEvent } fro
 import { formatFte, formatPercent, formatSignedFte } from '@/lib/format';
 import type { CockpitModel, GapBand, HeatRow } from './cockpitModel';
 import { TOLERANCE } from './cockpitModel';
-import { Sparkline } from './Sparkline';
+import { Sparkline } from '@/components/ui';
 
 export interface GapHeatmapProps {
   model: CockpitModel;

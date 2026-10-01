@@ -1,23 +1,19 @@
-// The soft band between the hero and the instrument: the quarter in nine
-// numbers, and the argument for why the heatmap below looks the way it does.
+// The quarter in nine numbers: the argument for why the heatmap below looks
+// the way it does. The band is `ui/Band`; the table is this view's.
 //
-// PRODUCT LANGUAGE, THE MOMENT A FIGURE APPEARS. The claim and the prose on
-// the left are still marketing voice — they are persuading. The card on the
-// right is a table, and every rule about tables applies to it: tabular
-// figures, a keyline, no tint that is not semantic.
-//
-// EVERY COLUMN FOOTS, and the caption says so, because that is the only thing
+// EVERY COLUMN FOOTS, AND THE CAPTION SAYS SO, because that is the only thing
 // that makes the heatmap below trustworthy: supply minus demand is the gap,
 // and the three months average to the quarter. A reader who can check one
-// arithmetic claim on a screen stops auditing the rest of it.
+// arithmetic claim on a screen stops auditing the rest of it. The caption is
+// in the card rather than in Band, because only this view knows what its own
+// columns do.
 //
-// THE BAND'S OWN GROUND IS THE PAGE, deliberately. stripi.css recesses this
-// band to --canvas-soft; in this palette --c-surface-2 and --c-bg are the same
-// value (tokens.css says so in as many words — the page took the band ground
-// when a white-on-white card turned out to export as no card at all), so a
-// fill here is a no-op and the hairlines above and below are what separate it.
-// Drawn as hairlines rather than as a fill that does nothing.
+// The band's other arguments — product language the moment a figure appears,
+// and why the soft band is hairlines rather than a fill that is a no-op in
+// this palette — moved with the component to components/ui/Band.tsx and
+// components/ui/page.css.
 
+import { Band } from '@/components/ui';
 import { formatFte, formatPercent, formatSignedFte } from '@/lib/format';
 import type { CockpitModel } from './cockpitModel';
 import { TOLERANCE } from './cockpitModel';
@@ -36,15 +32,11 @@ export function QuarterRead({ model }: QuarterReadProps) {
   const { totals } = model;
 
   return (
-    <section className="band band--soft cockpit-inset" aria-labelledby="qr-h">
-      <div className="band__cols">
-        <div>
-          <h2 className="band__h" id="qr-h">
-            {model.bandClaim}
-          </h2>
-          <p className="band__d">{model.bandNote}</p>
-        </div>
-
+    <Band
+      headingId="qr-h"
+      claim={model.bandClaim}
+      note={model.bandNote}
+      figures={
         <div className="card qr-card">
           <table className="num qr">
             <caption className="qr__cap">
@@ -123,8 +115,8 @@ export function QuarterRead({ model }: QuarterReadProps) {
             quarter. FTE is a monthly rate, so it averages across months rather than summing.
           </p>
         </div>
-      </div>
-    </section>
+      }
+    />
   );
 }
 

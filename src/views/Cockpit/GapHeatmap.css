@@ -261,52 +261,12 @@
   color: var(--c-text-faint);
 }
 
-/* ---- Trend ---- */
-
-.spark {
-  display: block;
-  width: 100%;
-  max-width: 190px;
-  height: 30px;
-}
-/* THE STRIP IS THE TOLERANCE BAND, and it is the one mark on this screen that
-   has to survive every colour deficiency, because it is what makes "this row
-   left the band" a SHAPE. A mix of the body ink rather than --c-border, which
-   was the first choice and rendered at 1.23:1 against the cell — a band you
-   have to look for is not a second channel. A neutral and not a semantic: a
-   band drawn in a hue would claim to mean something. */
-.spark__band {
-  fill: color-mix(in srgb, var(--c-text) 14%, transparent);
-}
-.spark__zero {
-  stroke: var(--c-text-faint);
-  stroke-width: 1;
-  opacity: 0.55;
-  vector-effect: non-scaling-stroke;
-}
-.spark__l {
-  fill: none;
-  stroke: var(--c-text-muted);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.spark__d {
-  fill: none;
-  stroke: var(--c-text-muted);
-  stroke-width: 5;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.spark__l--deficit,
-.spark__d--deficit {
-  stroke: var(--c-deficit);
-}
-.spark__l--surplus,
-.spark__d--surplus {
-  stroke: var(--c-surplus);
-}
+/* ---- Trend ----
+   THE SPARKLINE IS components/ui/Sparkline.tsx AND components/ui/page.css NOW,
+   with the tolerance-band argument carried verbatim. Nothing is set here
+   because nothing needs to be: `.spark` reads --spark-w and --spark-h, and
+   this column's 190x30 is their default. A view with a wider trend column sets
+   those two on the cell rather than re-declaring `.spark`. */
 
 /* ---- the keyboard hint and the legend ---- */
 

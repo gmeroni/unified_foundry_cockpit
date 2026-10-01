@@ -28,7 +28,7 @@ import { useMemo } from 'react';
 import { useData, useOrderedSkills, useQuarterRoster, useSkillMonthRollup } from '@/state/hooks';
 import { useSelectedQuarter } from '@/state/quarter';
 import { quarterMonths } from '@/engine';
-import { EmptyState } from '@/components/ui';
+import { EmptyState, SectionCaption, SectionHead } from '@/components/ui';
 import { buildCockpitModel, projectsWithDemand } from './cockpitModel';
 import { CockpitHero } from './CockpitHero';
 import { QuarterRead } from './QuarterRead';
@@ -135,21 +135,23 @@ export function Cockpit() {
       {model.unstaffed ? (
         <UnstaffedQuarter model={model} lastStaffedQuarter={lastStaffedQuarter} />
       ) : (
-        <div className="layout cockpit-inset">
+        <div className="layout page-inset">
           <div>
-            <div className="sect">
-              <h2 className="sect__t">Every skill, every month</h2>
-              <p className="sect__d">
-                {model.outsideBand} of {model.cellCount} cells fall outside the ±0.5 FTE tolerance.
-                Rows are ordered worst quarter gap first.
-              </p>
-            </div>
+            <SectionHead
+              title="Every skill, every month"
+              note={
+                <>
+                  {model.outsideBand} of {model.cellCount} cells fall outside the ±0.5 FTE
+                  tolerance. Rows are ordered worst quarter gap first.
+                </>
+              }
+            />
             <GapHeatmap model={model} />
-            <p className="sect__cap">
+            <SectionCaption>
               Need and Have are quarter averages and match the estimates screen row for row. Every
               month column foots to the net gap. Cover is grey wherever the quarter gap is inside
               tolerance, however low the percentage looks — 0% of 0.3 FTE is not a decision.
-            </p>
+            </SectionCaption>
           </div>
           <aside>
             <ShortfallRail model={model} />

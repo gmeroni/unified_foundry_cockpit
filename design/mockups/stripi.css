@@ -796,7 +796,13 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
    Hatch is the CATEGORY, red ink is the JUDGEMENT: an unsigned bar is neutral
    and the money figure beside it carries --deficit. That is the two-channel
    rule working rather than being asserted. */
-.bar > i.hatched { background: repeating-linear-gradient(45deg, var(--surface-inv) 0 4px, var(--hatch-2) 4px 8px); }
+/* 3px/6px, to match `.hatch`, `.q--pipe` and `.leg__s--pipe`. This was the one
+   of the four at 4px/8px — a stripe width nobody chose, inherited from the
+   version of this rule that was red. Four declarations of one meaning is
+   already one too many; four declarations of one meaning at two pitches is a
+   legend that disagrees with the thing it explains. Reconcile all four at once
+   if this ever moves into the app, rather than porting the disagreement. */
+.bar > i.hatched { background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px); }
 
 /* ── the navy rail ── */
 .rail { background: var(--brand-dark); color: #fff; border-radius: var(--r-lg); padding: 28px; }

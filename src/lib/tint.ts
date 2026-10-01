@@ -1,48 +1,31 @@
 import type { CSSProperties } from 'react';
 
 /**
- * Heatmap tinting: two scales, one implementation each, one CSS contract each.
+ * Heatmap tinting: ONE scale, one implementation, one CSS contract.
  *
- * There were four. `tintIntensity` (continuous) and `tintBucket` (quantised)
- * both lived in engine/gap.ts — presentation in the calculation core — and drove
- * the SAME diverging gap scale at two different resolutions, so the Cockpit's
- * deficit list ramped smoothly while the heatmap beside it stepped. Meanwhile
- * `heatmapTintStyle` and an inline copy in WeeklyCapacityGrid did the sequential
- * scale twice, at different ceilings and in different hues.
+ * There were four, then two, now one.
  *
- * The two SCALES stay separate — they are genuinely different jobs:
+ * `tintIntensity` (continuous) and `tintBucket` (quantised) both lived in
+ * engine/gap.ts — presentation in the calculation core — and drove the SAME
+ * diverging gap scale at two different resolutions, so the Cockpit's deficit
+ * list ramped smoothly while the heatmap beside it stepped. Meanwhile
+ * `heatmapTintStyle` and an inline copy in WeeklyCapacityGrid did the
+ * sequential scale twice, at different ceilings and in different hues. That
+ * collapse left two: `divergingTint` and `sequentialTintStyle`.
  *
- *   DIVERGING  a signed gap around zero. Deficit and surplus need opposite hues,
- *              so the strength travels as a `--tint` custom property and the
- *              stylesheet picks the hue from the row's tone modifier.
- *   SEQUENTIAL an unsigned magnitude in one hue. Emitted as an inline
- *              background-IMAGE so it layers over the cell's own background.
+ * THE DIVERGING PAIR IS GONE TOO, and it is worth saying what replaced it
+ * rather than just that it was unused. It scaled a gap RELATIVE to the worst
+ * cell on screen, which makes a quarter where everything is nearly fine look
+ * exactly like a quarter where everything is on fire — the ramp always spends
+ * its full range. The Cockpit's rebuild replaced it with an ABSOLUTE ramp
+ * keyed to the tolerance band (views/Cockpit/GapHeatmap.css), so a cell's
+ * colour means the same thing in every quarter. Verified by grep before
+ * deleting: no consumer, no test, no CSS reading `--tint`.
+ *
+ * SEQUENTIAL an unsigned magnitude in one hue. Three live consumers. Emitted
+ *            as an inline background-IMAGE so it layers over the cell's own
+ *            background.
  */
-
-/** Below this, a non-zero gap would be invisible; above it the ramp is linear. */
-const MIN_VISIBLE = 1e-6;
-
-/**
- * Quantised 0..1 strength for a signed gap, relative to the largest gap on
- * screen. Four discrete buckets, not a continuous ramp: on a dense grid a
- * continuous scale makes small gaps near-invisible and mid-values impossible to
- * rank by eye, and any non-zero gap deserves a visible bucket.
- */
-export function divergingTint(gap: number, maxAbs: number): number {
-  if (maxAbs <= 0 || Math.abs(gap) < MIN_VISIBLE) return 0;
-  const ratio = Math.min(1, Math.abs(gap) / maxAbs);
-  if (ratio <= 0.25) return 0.3;
-  if (ratio <= 0.5) return 0.5;
-  if (ratio <= 0.75) return 0.72;
-  return 1;
-}
-
-/** Spread `--tint` onto an element the stylesheet tints by tone. */
-export type TintStyle = CSSProperties & { '--tint'?: string };
-
-export function divergingTintStyle(gap: number, maxAbs: number): TintStyle {
-  return { '--tint': String(divergingTint(gap, maxAbs)) };
-}
 
 /**
  * Sequential tint for an unsigned magnitude, as an inline style.
