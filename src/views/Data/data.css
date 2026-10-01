@@ -1,312 +1,964 @@
 /*
- * data.css — Data & Settings admin view. Panel layout, list rows, and the
- * small inline-editable inputs used across all panels. Colors/spacing/
- * radius are always the shared tokens; motion is gated by
- * prefers-reduced-motion.
+ * data.css — Data & Settings: the five numbered panels, the two registers, the
+ * business-day quarters, and the rail.
+ *
+ * WHAT IS NOT HERE, BECAUSE IT ALREADY EXISTS: the hero, the figures strip,
+ * the soft band and the section head (components/ui/page.css, behind
+ * `PageHero` and `Band`); `.meas` and `.card` (styles/app.css); `.ui-field`,
+ * `.ui-field-label`, `.ui-field-help`, `.ui-btn` and `.ui-banner`
+ * (components/ui/ui.css); `.num` and the focus ring. Nothing below
+ * re-implements one, and nothing below declares a global name — every class
+ * in this file starts `d` or `data-`, because four agents are writing view
+ * sheets into one cascade this week and a second `.panel` or `.toc` would win
+ * or lose on import order with no error anywhere.
+ *
+ * THE MEASURE IS THE WHOLE LAYOUT ARGUMENT. DESIGN.md makes this screen the
+ * one deliberate exception to "reclaimed width becomes a second region": a
+ * label, its control and its help line are one object about forty characters
+ * wide, and a form stretched to a 2552px container puts the help line two feet
+ * from the field. So the form column is `.meas` (1240) at every width, and the
+ * width a wide screen reclaims goes to the rail, which is the only thing on
+ * this page that benefits from being beside the form rather than under it.
+ *
+ * MEASURED IN THE MOCKUP AND NOT RE-LITIGATED HERE: this screen earns no
+ * ultrawide dividend of either kind — 5321 / 4734 / 4725px of page at 1280 /
+ * 1920 / 3440, with the whole saving spent by 1920, because the two fieldsets
+ * and the business-day quarters go side by side at 900 and there is nothing
+ * left to unstack. What 3440 buys is a rail that stays with you down 4700px.
+ * A settings page is the one screen in the product that should not have to
+ * justify an ultrawide, and this one does not try.
  */
 
-/* THE ONE VIEW THAT KEEPS A WIDTH, AND IT KEEPS A MEASURE RATHER THAN A
-   CONTAINER. 880 was this sheet's own invention and appeared nowhere else;
-   `.meas` (styles/app.css) is 1240 and is the documented width for a page of
-   reference tables and forms, on the argument DESIGN.md makes — a token table
-   stretched to the grid cap puts the name a metre from the value it names, and
-   a reference table is not a data grid. The class is on the element in
-   views/Data/index.tsx, so the measure is declared where a reader looking at
-   the markup can see it rather than hidden in this rule.
-   Padding is gone for the same reason it is gone from Cockpit and Capacity:
-   `.shell__content` already pads. */
-.data-view {
+/* ---------------------------------------------------------------------- */
+/* The two-region grid                                                     */
+/* ---------------------------------------------------------------------- */
+
+/* NOT `.layout`, AND THE REASON IS THE CONTAINER RATHER THAN THE GRID.
+   AppShell.css grows `.shell__content` to --page-wide (2680) and the top nav
+   with it for any page that declares `.layout`, and caps every other direct
+   child at --page-col with `.shell:has(.layout) .shell__content >
+   :not(.layout):not(.meas)`. On this screen both halves of that are wrong: the
+   page would hold 1764px of content in a 2680 container, and the hero would be
+   capped and left-aligned by that selector while this grid beside it was not —
+   two left edges, which is the exact failure the selector exists to prevent.
+   Without `.layout` the container settles at --page-col plus its gutters, the
+   nav matches it, and 1240 + gap + rail fills it. The breakpoints are the same
+   two literals app.css uses, for the same reason: a custom property cannot
+   appear in a media query's condition. */
+.data-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+/* `.band + .layout` is in page.css's rhythm rule and this is not a `.layout`,
+   so the one gap between the band and the grid is declared here. ONE
+   DIRECTION ONLY, same as the shared rule: a trailing margin on the band and a
+   leading one here is two gaps where the page asks for one. */
+.band + .data-layout {
+  margin-top: clamp(var(--sp-5), 2.2vw, var(--sp-7));
+}
+
+@media (min-width: 1400px) {
+  .data-layout {
+    grid-template-columns: minmax(0, 1240px) var(--rail-w);
+  }
+}
+
+/* At the ultrawide step the form column is PINNED rather than capped — the
+   container is wide enough that `minmax(0, 1240px)` and `1240px` are the same
+   track, and writing the fixed value says the thing this screen is about. */
+@media (min-width: 2560px) {
+  .data-layout {
+    grid-template-columns: 1240px minmax(var(--rail-w), 1fr);
+    gap: var(--sp-8);
+  }
+}
+
+/* A STICKY BOX CANNOT TRAVEL INSIDE A BOX ITS OWN HEIGHT. `align-items: start`
+   above collapses the aside to its content, which makes `position: sticky` on
+   the rail completely inert — and a full-page screenshot paints a sticky
+   element once, at its start position, so an inert rail and a working one are
+   the same picture. This is the same pair of rules `.layout` carries in
+   app.css, and it is copied rather than borrowed because borrowing would mean
+   taking `.layout` and its container behaviour with it. */
+.data-layout > aside {
+  align-self: stretch;
+}
+
+/* BELOW 1400 THE RAIL GOES ABOVE THE FORM, NOT UNDER IT, AND THAT IS A
+   MEASUREMENT. One column is the layout at this product's primary viewport,
+   and the page is 4709px tall at 1280 — so a table of contents in source
+   order lands at about 4100px, under every one of the five panels it indexes.
+   A jump list you reach by scrolling past everything in it is not a jump
+   list. Above the form it is the first thing on the page after the argument
+   band, which is where somebody who opened this screen to change one rate
+   wants it.
+   `order` AND NOT A SECOND DOM POSITION: the reading order for a screen
+   reader and for a keyboard stays source order, which is the order the
+   headings are in, and only the visual order moves. */
+@media (max-width: 1399px) {
+  .data-layout > aside {
+    order: -1;
+  }
+}
+
+.data-col {
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
+  /* `.meas` is `margin-inline: auto`, which is right for a measure that is the
+     whole page and wrong for one that is a grid track: the track is already
+     1240 at the width where the cap binds, so the auto margins resolve to
+     zero and the column keeps the page's left edge. Stated because it looks
+     like a rule that should be here and is not. */
 }
 
-.data-view__header h1 {
-  margin-bottom: var(--sp-1);
+/* ---------------------------------------------------------------------- */
+/* The numbered panel                                                      */
+/* ---------------------------------------------------------------------- */
+
+/* `scroll-margin-top` IS THE FLOATING NAV'S, not a round number. The bar is
+   `--topbar-h` tall and parks `--sp-3` from the top, which is exactly
+   `--nav-dock`; without this, following a table-of-contents link lands the
+   panel's number under the bar. */
+.dpanel {
+  scroll-margin-top: calc(var(--nav-dock) + var(--sp-4));
 }
 
-.data-view__hint {
-  color: var(--c-text-muted);
-  font-size: var(--fs-sm);
-  max-width: 68ch;
-}
-
-.data-view__stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-}
-
-/* ---- Panel shell ---- */
-
-.data-panel {
-  display: flex;
-  flex-direction: column;
-}
-
-.data-panel__heading {
-  margin-bottom: var(--sp-1);
-}
-
-.data-panel__hint {
-  color: var(--c-text-muted);
-  font-size: var(--fs-sm);
-  margin: 0 0 var(--sp-4);
-  max-width: 62ch;
-}
-
-/* Storage-mode line. One state now: there is only ever the database. */
-.data-storage {
+.dpanel__h {
   display: flex;
   align-items: baseline;
-  gap: var(--sp-2);
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-4);
+  border-bottom: var(--keyline);
 }
 
-.data-storage code {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  padding: 1px var(--sp-1);
-  border-radius: var(--r-sm);
-  background: var(--c-surface-2);
-}
-
-.data-storage__dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  /* One state, so one colour. The amber this defaulted to belonged to the
-     localStorage-only arm that can no longer render; the --file modifier that
-     overrode it went with the name. Phase 2 left both in place on purpose, to
-     keep its stylesheet proof exact, and asked the next CSS change to fold them. */
-  background: var(--c-surplus);
-  transform: translateY(-1px);
-}
-
-/* ---- Row list (skills, SOWs, business days) ---- */
-
-.data-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  margin-bottom: var(--sp-4);
-}
-
-.data-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-input);
-  background: var(--c-surface-2);
-  transition: border-color 120ms ease;
-}
-
-.data-row:focus-within {
-  border-color: var(--c-border-strong);
-}
-
-/* An active override reads at a glance: accent edge + wash, effective in accent. */
-.data-row--override {
-  border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-border));
-  background: color-mix(in srgb, var(--c-accent) 6%, var(--c-surface-2));
-}
-
-.data-row__stat svg {
+/* The ordinal, in the mono face, quiet. It is a position in a list of five and
+   not a heading, so it is aria-hidden in the markup and the panel's real
+   heading carries the name. */
+.dpanel__n {
+  flex: 0 0 auto;
+  font-size: var(--fs-sm);
   color: var(--c-text-faint);
 }
 
-.data-row__stat-value--active {
-  color: var(--c-accent);
-}
-
-.data-row__name {
-  flex: 1;
-  min-width: 0;
-}
-
-.data-row__code {
-  flex-shrink: 0;
-  font-family: var(--font-mono);
-}
-
-.data-row__stat {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  font-size: var(--fs-xs);
-  color: var(--c-text-muted);
-  white-space: nowrap;
-}
-
-.data-row__actions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  flex-shrink: 0;
-}
-
-/* ---- Add-item row ---- */
-
-.data-add-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-
-/* ---- Rate-card field grid ---- */
-
-.data-field-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--sp-4);
-}
-
-.data-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
-
-.data-field__label {
-  font-size: var(--fs-sm);
-  color: var(--c-text-muted);
+/* PRODUCT LANGUAGE: 600 and small. page.css's `.sect__t` is the shared version
+   of this and is an <h2>; these are <h3>s inside a page that already has one
+   h2 (the band's claim), so the level is different and the size is the same.
+   Declared rather than reaching for `.sect`, because `.sect` owns a layout
+   (flex column, margin-bottom) this head does not want. */
+.dpanel__t {
+  font-size: var(--fs-lg);
   font-weight: 600;
+  color: var(--c-text);
 }
 
-/* ---- Rate card: the app's money knobs, made the dominant element ---- */
+.dpanel__d {
+  max-width: 72ch;
+  margin-top: var(--sp-2);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+  color: var(--c-text-muted);
+}
 
-.rate-card {
+.dpanel__b {
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
+  margin-top: var(--sp-5);
 }
 
-.rate-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-}
-
-.rate-field {
-  gap: var(--sp-2);
-}
-
-.rate-field--currency {
-  max-width: 200px;
-}
-
-.rate-field__inputwrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.rate-input {
-  width: 100%;
-  font-size: var(--fs-lg);
-  font-weight: 700;
-  padding: var(--sp-2) var(--sp-3);
-}
-
-.rate-field__inputwrap .rate-input {
-  padding-right: 3.2rem;
-}
-
-/* Hide number spinners so the unit suffix owns the right edge cleanly. */
-.rate-input::-webkit-outer-spin-button,
-.rate-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-.rate-input[type='number'] {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
-
-.rate-field__unit {
-  position: absolute;
-  right: var(--sp-3);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  color: var(--c-text-faint);
-  pointer-events: none;
-}
-
-/* ---- Inputs ---- */
-
-/* THE BOUNDARY IS --c-border-strong, WHICH IS THE WHOLE REASON THE TOKEN
-   EXISTS. This drew itself in --c-border — 1.23:1 light, 1.60 dark — where
-   WCAG 1.4.11 asks 3:1 of exactly this: the visual boundary needed to identify
-   a control. On a panel of rate-card rows it is also the only thing separating
-   "you may type here" from "this is a computed total". 3.38 / 3.25 now.
-   Hover moves to --c-text-faint, because the old hover WAS --c-border-strong
-   and a resting state that already looks hovered has no hover left.
-   Same skin as `.ui-field` (components/ui/ui.css), declared here rather than
-   composed because these inputs are rendered by four panels that each build
-   their own markup; `.ui-field` is what they should become. */
-.data-input {
-  border: 1px solid var(--c-border-strong);
-  border-radius: var(--r-input);
-  background: var(--c-surface);
-  color: var(--c-text);
-  padding: var(--sp-2) var(--sp-3);
-  font-family: var(--font-sans);
+.dpanel__f {
+  max-width: 82ch;
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-4);
+  border-top: var(--keyline);
   font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--c-text-faint);
+}
+
+/* ---------------------------------------------------------------------- */
+/* A read-only value, and a note under a control                           */
+/* ---------------------------------------------------------------------- */
+
+/* A READ-ONLY VALUE LOSES ITS BOX AND KEEPS FULL INK. A disabled control does
+   the opposite: it keeps its box (`.ui-field:disabled`, `.ui-btn:disabled`)
+   and loses its ink to --c-text-faint. The two states look like each other in
+   Carbon and must not here, because they mean opposite things — one is a fact
+   you may copy, the other is a control you may not use yet.
+   The hairline is the only thing this borrows from a field, and it is what
+   keeps a row of values and a row of fields on one baseline grid. It is
+   --c-border, the ROW RULE, and deliberately NOT --c-border-strong: 1.4.11
+   asks 3:1 of a boundary that identifies a CONTROL, and the whole point of
+   this one is that there is no control here to identify. Drawing it at the
+   control weight is how a value starts looking like an input again. */
+.dro {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--sp-1);
   min-width: 0;
 }
 
-.data-input:hover {
-  border-color: var(--c-text-faint);
+.dro--block {
+  display: flex;
 }
 
-.data-input--inline {
-  border-color: transparent;
-  background: transparent;
-  padding: var(--sp-1) var(--sp-2);
+/* THE RULE IS AS WIDE AS THE VALUE, NOT AS WIDE AS THE COLUMN. Stretched to
+   the column, a four-word fact under an 880px hairline is an empty text field
+   — the precise confusion the read-only treatment exists to prevent, caused by
+   the one declaration it borrows from a field. */
+.dro--block .dro__v {
+  align-self: flex-start;
 }
 
-/* The inline variant hides its boundary until you reach for it, which is the
-   one case 1.4.11 forgives: the affordance arrives on hover and on focus, and
-   the text it holds is the value itself. Revealed in --c-border-strong for the
-   same reason the resting field is — once a boundary is drawn at all, it is
-   the thing identifying a control and owes 3:1. */
-.data-input--inline:hover,
-.data-input--inline:focus-visible {
-  background: var(--c-surface);
-  border-color: var(--c-border-strong);
+.dro__k {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
 }
 
-.data-input--num {
-  width: 96px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+.dro__v {
+  padding-bottom: var(--sp-1);
+  border-bottom: 1px solid var(--c-border);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+  color: var(--c-text);
 }
 
-.data-input--code {
-  width: 120px;
-  font-family: var(--font-mono);
-  text-transform: uppercase;
+.dro__h {
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--c-text-faint);
 }
 
-/* ---- Toolbar ---- */
+/* The sentence under a control. Same register as `.ui-field-help`, because it
+   is the same thing — it is a separate class only because half of them
+   annotate a BUTTON, which has no help slot. */
+.dnote {
+  margin-top: var(--sp-2);
+  max-width: 54ch;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--c-text-faint);
+}
 
-.data-toolbar__actions {
+/* A note under an inert control. NOT the deficit ink and not grey-on-grey: a
+   switched-off control is not an error and it is not less important than the
+   live one beside it — it is the one the reader is most likely to be confused
+   by. Same ink, with the leading rule as the second channel, because colour is
+   never the only channel. */
+.dnote--off {
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--c-border-strong);
+}
+
+.dlink {
+  color: var(--c-accent);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.dlink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Several detail sentences inside one banner. */
+.dissue {
+  display: block;
+}
+.dissue + .dissue {
+  margin-top: var(--sp-2);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Fields                                                                  */
+/* ---------------------------------------------------------------------- */
+
+.dgrid {
+  display: grid;
+  gap: var(--sp-4) var(--sp-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 720px) {
+  .dgrid--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dgrid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.dfield {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* `.ui-field-help` is `display: block` with its own top margin, so the field
+   stack needs nothing between them; this is here so the two spellings of a
+   field on this page (the shared `Field`, and a hand-wired label/input/help
+   triple where the control is not an `<input type=text>`) measure the same. */
+.dfield > .ui-field,
+.dfield > .dcur {
+  margin-bottom: 0;
+}
+
+/* CurrencyField: a prefix box and a right-aligned amount, sharing one
+   boundary. The two halves have to be drawn as one control, which is what the
+   radius surgery below is: the prefix keeps the left corners, the field keeps
+   the right ones, and the seam between them is a single hairline rather than
+   two adjacent ones. */
+.dcur {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.dcur__p {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border-strong);
+  border-right: 0;
+  border-radius: var(--r-input) 0 0 var(--r-input);
+}
+
+.dcur__f {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  border-radius: 0 var(--r-input) var(--r-input) 0;
+}
+
+/* A number input's spinners fight a right-aligned figure for the same ten
+   pixels, and this field already commits on blur and Enter. */
+.dcur__f::-webkit-outer-spin-button,
+.dcur__f::-webkit-inner-spin-button,
+.dstep__f::-webkit-outer-spin-button,
+.dstep__f::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.dcur__f[type='number'],
+.dstep__f[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+/* The two fieldsets of flex rates. A real <fieldset>, because "Flex simple"
+   appears twice meaning two different eras and the legend is the only thing
+   that tells them apart — to a screen reader it is the ONLY thing. */
+.dsets {
+  display: grid;
+  gap: var(--sp-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 900px) {
+  .dsets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.dset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+}
+
+.dset > legend {
+  padding: 0 var(--sp-2);
+  margin-left: calc(-1 * var(--sp-2));
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+/* The add-a-row strip at the foot of a register. */
+.dadd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: var(--keyline);
+}
+
+.dadd__f {
+  flex: 1 1 260px;
+  max-width: 360px;
+  min-width: 0;
+}
+
+.dadd__f--code {
+  flex: 0 1 180px;
+}
+
+/* The button sits on the input's baseline, not the label's — the label and its
+   margin are what this clears. */
+.dadd > .ui-btn {
+  margin-top: 25px;
+}
+
+.dactions {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  flex-wrap: wrap;
+  margin-top: var(--sp-1);
 }
 
-.data-toolbar__file-input {
+.dactions__m {
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+.dfile {
   display: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .data-row {
-    transition: none;
+/* Read, never seen. The app's shared rule for this lives in AppShell.css as a
+   three-item selector list; this is a fourth consumer in a file that may not
+   edit it, so the eight declarations are repeated here and the report asks for
+   the selector to be extended instead. */
+.dsr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------------------------------------------------------------------- */
+/* The two registers                                                       */
+/* ---------------------------------------------------------------------- */
+
+/* A REGISTER, NOT A GRID, so it is left-heavy: the name column takes the room
+   and only the counts are right-aligned. The two tables need SEPARATE column
+   rules and that is a finding rather than a preference — one shared
+   `th:first-child { width: 46px }` written for the skill table's ordinal
+   squeezed the Work Order table's CODE column to 46px and broke "SOW-A1"
+   across two lines. */
+.dtab {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dtab th,
+.dtab td {
+  padding: var(--sp-2) var(--sp-3);
+  text-align: right;
+  vertical-align: middle;
+}
+
+.dtab th:first-child,
+.dtab td:first-child {
+  padding-left: 0;
+}
+.dtab th:last-child,
+.dtab td:last-child {
+  padding-right: 0;
+}
+
+/* Labels in the sans and figures in the mono — `.num` is on the <table> so no
+   figure can be missed, and the headings have to come back. The same split
+   the Cockpit's month read and heatmap make.
+
+   EVERY SELECTOR HERE IS COMPOUNDED WITH ITS CELL, AND IT HAS TO BE. The base
+   rule above is `.dtab th, .dtab td` — (0,1,1) — and a bare `.dtab__wide` is
+   (0,1,0), so it LOSES and the cell stays right-aligned. Written the short way
+   it rendered a table whose column headings were left and whose cells were
+   right, with the misalignment invisible in the name column (the input is
+   width:100%) and unmissable in the premium-flex column, where a 34px switch
+   sat 200px from its own heading. Specificity failures all look alike: a rule
+   correct in isolation outranked by a rule correct in intent. */
+.dtab caption,
+.dtab thead th,
+.dtab tfoot td,
+.dtab th.dtab__wide,
+.dtab td.dtab__wide,
+.dtab th.dtab__mid,
+.dtab td.dtab__mid {
+  font-family: var(--font-sans);
+  text-align: left;
+}
+
+/* The code column is LEFT but stays in the mono face, so it is excluded from
+   the group above rather than listed in it. Written the other way first and
+   caught by reading the computed `font-family` off the cell: `.dtab
+   th.dtab__code` is (0,2,1) and beats `.num`'s (0,1,0), so "SOW-A1" rendered
+   in the sans — a code set in the text face, in the one column of this page
+   that is an identifier. */
+.dtab th.dtab__code,
+.dtab td.dtab__code {
+  text-align: left;
+}
+
+.dtab thead th {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--c-text-faint);
+  border-bottom: var(--keyline);
+  white-space: nowrap;
+}
+
+.dtab thead th:not(.dtab__wide):not(.dtab__mid):not(.dtab__code) {
+  text-align: right;
+}
+
+.dtab tbody td,
+.dtab tbody th {
+  border-bottom: var(--keyline);
+  font-size: var(--fs-md);
+  font-weight: 400;
+}
+
+.dtab tfoot td {
+  padding-top: var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+.dtab tfoot td.num {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.dtab__n {
+  width: 46px;
+  color: var(--c-text-faint);
+}
+
+.dtab__wide {
+  width: 34%;
+}
+
+/* THE HEADING INDENTS TO MEET ITS OWN COLUMN, because the column's content is
+   an input and an input has padding of its own. Without it the heading sits
+   exactly `--sp-2` left of every value under it — eight pixels, down the one
+   column a reader scans, which is the width at which a misalignment stops
+   looking like spacing and starts looking like a mistake. Indenting the
+   heading rather than un-padding the field keeps the text still when the
+   field's boundary appears on hover. */
+.dtab thead th.dtab__wide,
+.dtab tfoot td.dtab__wide {
+  padding-left: calc(var(--sp-3) + var(--sp-2));
+}
+
+.dtab__act {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.dtab__btns {
+  display: inline-flex;
+  gap: var(--sp-0);
+}
+
+/* THE NAME CELL IS A VALUE THAT CAN BE TYPED IN, NOT A FORM FIELD. Nine
+   boxed inputs down a register make a table of nine records look like a form
+   with nine questions, and the thing a reader is scanning — the skill names —
+   is the thing the boxes are competing with. So the boundary arrives on hover
+   and on focus and the text reads as the value it is.
+
+   THAT IS THE ONE CASE WCAG 1.4.11 FORGIVES and the one place in this view
+   that takes it: the affordance appears before you can use it, and the
+   content IS the value rather than a prompt. When it is drawn it is drawn at
+   --c-border-strong, because once a boundary exists at all it is the thing
+   identifying the control and owes 3:1 — the same reasoning the resting
+   `.ui-field` follows. */
+.dtab__name {
+  border-color: transparent;
+  background: transparent;
+}
+
+.dtab__name:hover,
+.dtab__name:focus,
+.dtab__name:focus-visible {
+  background: var(--c-surface);
+  border-color: var(--c-border-strong);
+}
+
+/* THE SHARED ICON BUTTON HAS NO `background` AND SO DRAWS THE UA'S OWN.
+   MEASURED, NOT GUESSED, AND IT IS NOT THIS VIEW'S BUG. `.ui-btn` sets
+   `border: 1px solid transparent` and no background at all; every register
+   that follows declares one except `--icon`, so an ENABLED icon button
+   resolves to Chromium's `buttonface` — rgb(240,240,240) in light and
+   rgb(107,107,107) in dark, neither of them a token and neither of them
+   theme-aware. On the navy panel that is a mid-grey slab behind every reorder
+   arrow with the glyph at 3.24:1 on it.
+   It also inverts the thing this screen is about: `--icon:disabled` DOES
+   declare `background: transparent`, so the inert control was the only one
+   without a box. Held here as a one-line override scoped to this view; the
+   report asks for `background: transparent` on `.ui-btn--icon` in ui.css,
+   which is where the other five registers declare theirs. */
+.data-layout .ui-btn--icon {
+  background: transparent;
+}
+
+/* THE REMOVE CONTROL IS A GLYPH AND NOT THE WORD "REMOVE", and that is the
+   answer to the one thing on this screen a contrast gate will never look at.
+   A `destructive-ghost` button keeps its transparency when disabled and loses
+   only its ink (ui.css argues that case, correctly: giving an inert ghost a
+   drawn ground makes it the loudest thing in the row). But eight greyed WORDS
+   reading "Remove", in a column headed Remove, are indistinguishable from
+   labels — the reader cannot tell a button they may not press from a caption.
+   A glyph is never a caption. Faint, it reads as a switched-off control and
+   as nothing else, and the enabled one keeps the ghost's rest state.
+
+   NEUTRAL AT REST, AND THAT IS NOT A DETAIL. A column of deficit-ink crosses
+   down a settings page is eight red marks where the page has at most one real
+   problem. Red means short. A control that COULD delete something has not
+   deleted anything yet; it goes red when the pointer is on it and the question
+   becomes live, and not before. */
+.dtab__x:hover:not(:disabled) {
+  color: var(--c-deficit);
+  background: var(--c-deficit-weak);
+}
+
+/* The premium-flex switch's accessible name is a clipped span inside its own
+   label slot (the shared Toggle takes a label node and no aria-label), so the
+   gap the component leaves for a visible label would otherwise be 8px of air
+   beside a 34px track in a 110px column. */
+.dtab .ui-toggle {
+  gap: 0;
+}
+
+/* A WORK ORDER CODE IS A VALUE, NOT A BADGE. It was a `.chip`, which in this
+   system is a STATUS — the same object as a funding code — and a code is the
+   identifier every export points at. Full ink, mono, no box, nothing to press.
+   It is a <th scope="row">, so the weight is reset to the body's: a row header
+   that is bold as well as mono reads as a heading of the whole table. */
+.dtab__code {
+  width: 130px;
+  white-space: nowrap;
+  text-align: left;
+  font-weight: 400;
+  color: var(--c-text);
+}
+
+.dtab--wo .dtab__wide {
+  width: auto;
+}
+
+/* The band's rate ladder. A reference table, so it is quiet: no tint, no
+   semantic ink, a keyline and a caption. The amount is the row header and the
+   only mono column — everything else here is words. */
+.dladder {
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+}
+
+.dladder__c {
+  padding-bottom: var(--sp-3);
+  text-align: left;
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+.dladder__a {
+  width: 92px;
+  white-space: nowrap;
+  text-align: right;
+  font-weight: 400;
+  color: var(--c-text);
+}
+
+/* Era, as a word rather than a second column: only the halves of a pair that
+   actually differ carry it, so a column would be mostly empty. */
+.dladder__l {
+  margin-left: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+.dladder__w {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.dladder__f {
+  margin-top: var(--sp-4);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--c-text-faint);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Business days, grouped by quarter                                       */
+/* ---------------------------------------------------------------------- */
+
+/* THREE MONTHS IS THE ROW, SO THE GRID SAYS SO. A flat run of identical
+   fields hides the one thing a reader is looking for — which quarter has been
+   touched — and that is a layout failure rather than a copy one. */
+.dq {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dq + .dq {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-5);
+  border-top: var(--keyline);
+}
+
+@media (min-width: 560px) {
+  .dq {
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: start;
   }
 }
+
+.dq__k {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+.dq__k b {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--c-text-muted);
+  letter-spacing: -0.01em;
+}
+
+.dq__m {
+  display: grid;
+  gap: var(--sp-4) var(--sp-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 720px) {
+  .dq__m {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.dmonth {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dmonth__hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+.dmonth__m {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+/* The calendar value inside a month card is a smaller object than the ones in
+   the dataset panel: it sits beside a field rather than standing on its own. */
+.dmonth .dro {
+  align-items: flex-end;
+  gap: 0;
+}
+.dmonth .dro__k {
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+.dmonth .dro__v {
+  font-size: var(--fs-md);
+  padding-bottom: 2px;
+}
+
+/* AN OVERRIDDEN MONTH IS MARKED BY THE FIELD, NOT BY A TINT ON THE CARD. The
+   previous panel washed the whole row in --c-accent at 6%, which spends the
+   interaction colour on a state that is not interactive and puts a second
+   chromatic ground under a control whose boundary already owes 3:1. The
+   marker is a 2px edge on the field itself, in the ink the figure is already
+   drawn in, plus the sentence underneath. */
+.dmonth--on .dstep__f {
+  border-color: var(--c-text-muted);
+  border-left-width: 2px;
+}
+
+.dstep {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.dstep__f {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+}
+
+.dstep__x {
+  flex: 0 0 auto;
+}
+
+/* ---------------------------------------------------------------------- */
+/* The rail                                                                */
+/* ---------------------------------------------------------------------- */
+
+/* A MEASURE, BECAUSE BELOW 1400 THIS IS NOT A RAIL. The grid is one column
+   until 1400, so the aside stacks under a 1240 form column at full width, and
+   a two-column property list 1240px wide puts a key a foot from its value —
+   the exact failure the measure exists to prevent, reproduced in the component
+   that argues for it. */
+.drail {
+  position: sticky;
+  top: calc(var(--nav-dock) + var(--sp-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  max-width: 460px;
+}
+
+.dtoc {
+  padding: var(--sp-4) var(--sp-5);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+}
+
+.dtoc__t {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-text-faint);
+}
+
+.dtoc__a {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+  text-decoration: none;
+  border-bottom: var(--keyline);
+}
+
+.dtoc__a:first-of-type {
+  margin-top: var(--sp-2);
+  border-top: var(--keyline);
+}
+
+.dtoc__a:last-of-type {
+  border-bottom: 0;
+}
+
+.dtoc__a b {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+.dtoc__a:hover {
+  color: var(--c-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* WHERE YOU ARE IS INK AND WEIGHT, NOT A FILL — the same decision the top nav
+   makes for its own active link, and for the same reason: a tinted pill here
+   is the same object as the one filled pill the direction allows one of. The
+   ordinal goes with it, so the marker is two channels wide. */
+.dtoc__a[aria-current] {
+  color: var(--c-accent);
+  font-weight: 500;
+}
+.dtoc__a[aria-current] b {
+  color: var(--c-accent);
+}
+
+/* THE INVERSE SURFACE, AND ITS INK IS A TOKEN AND NOT --c-text. DESIGN.md
+   rule 8: `background: var(--c-text)` is the quietest mark on a white page and
+   forty shouting near-white pills on navy, with every contrast pair passing,
+   so no gate can see it. --c-brand-dark goes UP in dark rather than down,
+   which is why this needs no dark-theme rule of its own.
+   It is a copy of the Cockpit's `.rail`, which is deliberate and is in the
+   report: page.css records that a rail is CONTENT and not furniture, so the
+   navy card is not shared — and this is the second screen to want one, which
+   is the condition that file sets for extracting it. */
+.dcost {
+  padding: var(--sp-5);
+  border-radius: var(--r-card);
+  background: var(--c-brand-dark);
+  color: var(--c-on-brand);
+}
+
+.dcost__h {
+  font-size: var(--fs-xl);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--c-on-brand);
+}
+
+.dcost__p {
+  margin-top: var(--sp-3);
+  font-size: var(--fs-md);
+  color: var(--c-on-brand-quiet);
+}
+
+.dpl {
+  margin-top: var(--sp-5);
+}
+
+.dpl__r {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-2) 0;
+  font-size: var(--fs-md);
+  border-bottom: 1px solid color-mix(in srgb, var(--c-on-brand) 14%, transparent);
+}
+
+.dpl__r:last-child {
+  border-bottom: 0;
+}
+
+.dpl__k {
+  color: var(--c-on-brand-quiet);
+}
+
+.dpl__v {
+  margin: 0;
+  color: var(--c-on-brand);
+}
+
+/* NOT --c-deficit. An ink tuned to read on white measures 1.96:1 on this
+   ground; --c-deficit-on-brand is the token that exists for exactly this and
+   clears 6.25 light / 4.57 dark on the rail. */
+.dpl__v--neg {
+  color: var(--c-deficit-on-brand);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Reduced motion                                                          */
+/* ---------------------------------------------------------------------- */
+
+/* The only motion on this screen is the browser's own smooth scroll to a
+   table-of-contents anchor, and styles/app.css already turns that off under
+   `prefers-reduced-motion`. The table-of-contents marker changes colour with
+   no transition on purpose: a 150ms fade on a marker that moves while you
+   scroll reads as lag, and a reduced-motion reader would need a second design
+   for it rather than a disabled one. */
