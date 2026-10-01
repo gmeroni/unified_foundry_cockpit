@@ -498,13 +498,23 @@ Carried forward deliberately.
    design look dull or unreadable: the roadmap's first render had a
    label-to-rule ambiguity with perfect contrast on every glyph and a field you
    could not read. **Look at the PNG. Then scroll it.**
-10. **A CSS syntax error is invisible to three of the four gates.** An
+10. **A class with no rule behind it is invisible to every gate, for two
+    different reasons.** jsdom applies no stylesheet, so a render test sees the
+    attribute and asks no further; a contrast gate measures painted pixels, so
+    an element with nothing painted on it has no pair to fail. A legend swatch
+    wearing a class that did not exist rendered as a blank 22×8 box beside the
+    word it was explaining, and everything was green. **This bounds what the
+    unit suite asserts: it can prove a class is applied and nothing about
+    whether it paints.** A legend is where this does the most damage, because
+    its whole job is to be a faithful copy of something else — so walk the
+    sheet and assert each swatch class appears in a rule.
+11. **A CSS syntax error is invisible to three of the four gates.** An
     unterminated comment in `ui.css` made Turbopack refuse the sheet and every
     page 500 — with `npm test`, `npm run typecheck` and `npm run lint` all
     green. Only `npm run build`, or a browser, can see it. A loop of
     "unit tests, typecheck, lint, hand back" has a hole exactly the shape of a
     stylesheet.
-11. **Measure, do not model.** Six versions of the contrast checker were wrong
+12. **Measure, do not model.** Six versions of the contrast checker were wrong
     the same way — a model of a value standing in for a reading of it. A token
     file can be read wrong, a `color-mix` can be mixed over the wrong ground, a
     gradient has no `background-color` at all. A painted pixel cannot lie about
