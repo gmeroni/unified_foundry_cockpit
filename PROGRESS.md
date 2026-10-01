@@ -96,6 +96,23 @@ exclusive, and while any agent holds it `npm run test:e2e` aborts at
   `E2E_AUTH0_SECRET`**, so other agents can at least drive it read-only. One
   started with a different secret and every gated route refused the borrower —
   the cookie would not decrypt.
+- **`.next/` IS A SECOND SHARED RESOURCE AND NOBODY NAMED IT.** `next build`
+  and `next dev` write the same directory, so every `npm run build` run as a
+  gate forces a recompile under whoever is holding the dev server. I told
+  every agent to run `build` — correctly, it is the only gate that sees a CSS
+  syntax error — and one agent ran it six times while another's server was up.
+  Build once, and not while somebody else is serving. `next start` on a
+  different port does **not** take the dev slot and is the right way to get a
+  browser when the slot is held; it serves `.next/`, so do not build while it
+  runs.
+
+  This also undercuts an explanation I had been using. Three agents hit a
+  `db/schemaParity.test.ts` PGlite boot timeout and one hit a vitest IPC
+  crash, and I attributed all four to CPU contention. Some may have been
+  `.next/` churning under a running server. I have no measurement either way —
+  the point is that "contention tax" was a comfortable answer and I never
+  asked *which* resource.
+
 - **`npm test` is advisory while a batch is in flight.** The tree carries four
   agents' uncommitted work; the stated baseline is the last *committed* one and
   is not reachable until the batch lands. Agents run only the test files their
