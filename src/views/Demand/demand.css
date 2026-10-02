@@ -346,22 +346,10 @@
 /* The rail                                                                */
 /* ---------------------------------------------------------------------- */
 
-/* THE STICKY OFFSET HAS TO CLEAR THE NAV, AND THE SHARED ONE DOES NOT.
-   `.layout__rail` (styles/app.css) sticks at `top: var(--sp-5)` — 24px — and
-   the top bar is FIXED at `--nav-dock`, which is `--sp-3 + --topbar-h`. So a
-   stuck rail parks its first 48px, including its claim, underneath the nav.
-   Measured at 3440 with the cards expanded: `railTop` reads 24 and the <h2>
-   is not on screen.
-
-   VIEW-LOCAL AND A MODIFIER ON THE STICKY ELEMENT, at (0,2,0) against the
-   shared rule's (0,1,0). It is not view-local because it is this screen's
-   taste — Cockpit's and Contract's rails have the same defect and nobody has
-   scrolled them — but because `.layout__rail` is a shared slot and three
-   screens changing behaviour is a shared-surface decision. It is in the
-   hand-back. */
-.dm-rail__dock {
-  top: calc(var(--nav-dock) + var(--sp-3));
-}
+/* The nav-dock offset this screen needed is SHARED now: `.layout__rail` in
+   styles/app.css sticks at `calc(var(--nav-dock) + var(--sp-3))`, with the
+   measurement that found it. Cockpit's and Contract's rails had the same
+   defect and inherit the fix. The view-local modifier is gone. */
 
 /* A TRACK AND A BAR ON THE INVERSE SURFACE, AND NEITHER MAY BE A SEMANTIC.
    `.rail .meter` (cockpit.css) already fixes the TRACK — `--c-text 8%` on navy

@@ -55,7 +55,7 @@ export function DemandRail({ model }: DemandRailProps) {
   const rows = model.demandRows.slice(0, RAIL_ROWS);
 
   return (
-    <div className="layout__rail dm-rail__dock">
+    <div className="layout__rail">
       <section className="rail dm-rail" aria-labelledby="dm-rail-h">
         <h2 className="rail__h" id="dm-rail-h">
           {model.railTitle}

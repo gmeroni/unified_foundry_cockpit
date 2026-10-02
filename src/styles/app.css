@@ -255,9 +255,24 @@ h3 {
 .layout > aside {
   align-self: stretch;
 }
+/* THE NAV IS FIXED, SO A RAIL THAT STICKS AT 24px PARKS UNDER IT. This read
+   `top: var(--sp-5)` and the top bar sits at `--nav-dock`, so a stuck rail
+   put its first ~48px — INCLUDING ITS OWN HEADING — behind the chrome.
+   Measured at 3440 with cards expanded: railTop read 24 and the <h2> was off
+   screen entirely.
+
+   It survived three screens because nobody scrolled far enough to see it. On
+   two of them the rail is taller than its content column on the committed
+   seed, so sticky has nowhere to travel and the bug cannot appear; it only
+   shows once the content grows, which on this app means once somebody opens
+   a few cards. Found by the one agent whose screen can grow to 5,949px.
+
+   A full-page screenshot cannot see this either — it paints a sticky element
+   once, at its start position — which is the same reason DESIGN.md already
+   records for checking rails by scrolling a real viewport. */
 .layout__rail {
   position: sticky;
-  top: var(--sp-5);
+  top: calc(var(--nav-dock) + var(--sp-3));
 }
 
 /* Centred, because the container around it is wider than it is at every width
