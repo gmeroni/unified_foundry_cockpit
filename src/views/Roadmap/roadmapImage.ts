@@ -6,17 +6,25 @@
 // 1280x720 stage at its content width, so the image can be placed rather than
 // rescaled.
 //
+// IT FOLLOWS THE SCREEN, AND THAT IS THE CONSTRAINT THAT DECIDES EVERY
+// GEOMETRY BELOW. The screen now puts a bar's label ABOVE a thin rule and
+// carries a cover strip on the field's own month axis; a slide that still drew
+// a fat bar with the name inside it would be a different picture of the same
+// data, presented as the same picture. So: 8px rules, labels over them at the
+// same 5px/18px asymmetry, a lane hairline, the cover strip, and the contract
+// cut painted through all of it.
+//
 // LIGHT PALETTE, HARDCODED, ON PURPOSE. Canvas takes colour strings and cannot
 // read a custom property, and the sibling exporter
 // (src/views/Demand/projectsSummaryImage.ts) made the same call for the same
 // reason: a slide is light whatever theme its author is in. The literals below
 // mirror tokens.css's `:root` block and nothing resolves them at run time —
-// `fundModColorLiteral` is the one place that does, and it is used here for
-// exactly the one thing it is right for, the funding rail.
+// `fundingColorLiteral` is the one place that does, and it is used here for
+// exactly the one thing it is right for, the funding code.
 //
 // BARS ARE PACKED INTO LANES, so a row is not a project and there is no label
-// gutter to put a name in — the label rides on the bar, exactly as it does on
-// screen and on the slide this is modelled on.
+// gutter to put a name in — the label rides over the bar, exactly as it does
+// on screen and on the slide this is modelled on.
 //
 // A WINDOW, NOT ALWAYS THE WHOLE AXIS. `months` is passed in, so the page can
 // export its full horizon while a deck export is trimmed to the twelve columns
@@ -30,11 +38,13 @@ import {
   prepareCanvas,
   roundRect,
 } from '@/lib/canvasImage';
-import { fundingColorLiteral } from '@/domain/funding';
+import { FUND_MOD, fundingColorLiteral } from '@/domain/funding';
 import { monthLabel } from '@/engine';
 import { labelTone } from './roadmapModel';
+import { FUND_CODE } from './roadmapRead';
 import type { MonthKey } from '@/domain/types';
 import type { Band, Continuation, RoadmapRow, SegmentKind, TodayMarker } from './roadmapModel';
+import type { CoverMonth } from './roadmapRead';
 
 // Mirrors the `:root` block of src/styles/tokens.css. See the header.
 const INK = '#0D253D';
@@ -45,22 +55,31 @@ const CANVAS_BG = '#F6F9FC';
 const BORDER = '#E3E8EE';
 const BORDER_STRONG = '#6B8FB5';
 const ACCENT = '#533AFD';
-const ACCENT_WEAK = '#EAE7FF';
 const PIPELINE = '#273951';
 const NEUTRAL = '#4D5A70';
 const NEUTRAL_WEAK = '#EAEBEE';
 const DEFICIT = '#A8113F';
-/** --c-accent-text: the ink that goes on a saturated fill. */
-const ON_FILL = '#FFFFFF';
 
 // Deck geometry: slide 8 of the Op SteerCo deck places its chart at x≈88 on a
 // 1280-wide stage, so 1104 is the width it has to fill.
 const W = 1104;
 const PAD = 24;
-const ROW_H = 26;
-const BAR_H = 20;
 /**
- * Below this many PIXELS a bar carries colour only.
+ * One lane: 10px above the label, the label, 5px, the rule, 11px below.
+ *
+ * THE ASYMMETRY IS THE LOAD-BEARING PART and it is the screen's, scaled down
+ * by a third for a 1104px slide. A label floating midway between two rules
+ * binds to neither; at 5 above and 11 below it binds to the rule under it,
+ * which is the only reason the gutter could be deleted.
+ */
+const ROW_TOP = 10;
+const LABEL_H = 11;
+const LABEL_GAP = 5;
+const BAR_H = 7;
+const ROW_BOTTOM = 11;
+const ROW_H = ROW_TOP + LABEL_H + LABEL_GAP + BAR_H + ROW_BOTTOM;
+/**
+ * Below this many PIXELS a bar carries its rule only.
  *
  * It used to be a column count mirroring a constant in RoadmapRow.tsx, which
  * measured the wrong thing: three columns is ~168px on a twenty-month axis and
@@ -68,25 +87,32 @@ const BAR_H = 20;
  * question can be asked in the units it is actually about. The screen asks it
  * with a container query; there is nothing left to keep in sync.
  */
-const MIN_LABEL_PX = 64;
-const HEAD_FY = 20;
-const HEAD_Q = 22;
-const HEAD_M = 24;
+const MIN_LABEL_PX = 56;
+const HEAD_FY = 18;
+const HEAD_Q = 20;
+const HEAD_M = 20;
+const MARKER_H = 18;
 const TITLE_BLOCK = 58;
-const LEGEND_H = 26;
+const LEGEND_H = 24;
+const COVER_CAP = 18;
+const COVER_H = 34;
+const COVER_NUM = 14;
 
 /**
- * `gap` HAS NO FILL, and the type is what forced this file to say so.
+ * `gap` AND `unpriced` HAVE NO FILL, and the type is what forced this file to
+ * say so.
  *
  * `Record<SegmentKind, string>` stopped compiling the moment `gap` joined
  * SegmentKind, which is the arrangement that keeps this canvas from drifting
- * away from the DOM in silence. A pause inside a merged bar is drawn as a dashed
- * run instead — see `dashedRun` — so the value here is only ever painted as the
- * background a dash sits on.
+ * away from the DOM in silence. Both are drawn as a broken run — see
+ * `dashedRun` — so the values here are only ever the background a dash sits
+ * on. The screen makes the same collapse and roadmap.css argues it: the bar's
+ * SPAN carries the claim on the horizon, so the run only has to say whether
+ * anything is in it.
  */
 const SEGMENT_FILL: Record<SegmentKind, string> = {
   contracted: ACCENT,
-  pipeline: PIPELINE,
+  pipeline: CARD,
   unpriced: CARD,
   gap: CARD,
 };
@@ -103,6 +129,15 @@ export interface RoadmapImageParams {
   today: TodayMarker;
   /** The line under the title, e.g. 'Contracted through Q4.26. …'. */
   caption: string;
+  /** Per month, how many projects have signed cover. See roadmapRead.ts. */
+  cover: readonly CoverMonth[];
+  coverPeak: number;
+  coverCaption: string;
+  /** 'None after Dec 26'. Empty when cover reaches the end of the axis. */
+  coverCut: string;
+  /** Axis column the contract rule sits on, or null. */
+  cutIndex: number | null;
+  cutTag: string;
 }
 
 // THE FAMILY IS READ, NOT WRITTEN, and it has to be a `let` because of where
@@ -117,14 +152,16 @@ let CANVAS_FONT = canvasFont();
 /** Build and download the roadmap PNG. */
 export async function exportRoadmapImage(params: RoadmapImageParams): Promise<void> {
   const { months, fyBands, quarterBands, rows, laneCount, continuations, today, caption } = params;
+  const { cover, coverPeak, coverCaption, coverCut, cutIndex, cutTag } = params;
   if (months.length === 0 || rows.length === 0) return;
 
   await fontsReady();
   CANVAS_FONT = canvasFont();
 
-  const headH = HEAD_FY + HEAD_Q + HEAD_M;
+  const headH = HEAD_FY + HEAD_Q + HEAD_M + MARKER_H;
   const bodyH = laneCount * ROW_H;
-  const h = Math.round(PAD * 2 + TITLE_BLOCK + LEGEND_H + headH + bodyH + PAD);
+  const coverH = cover.length > 0 ? COVER_CAP + COVER_H + COVER_NUM : 0;
+  const h = Math.round(PAD * 2 + TITLE_BLOCK + LEGEND_H + headH + bodyH + coverH + PAD);
 
   const { canvas, ctx } = prepareCanvas(W, h);
 
@@ -148,29 +185,26 @@ export async function exportRoadmapImage(params: RoadmapImageParams): Promise<vo
   ctx.fillText(clipText(ctx, caption, W - PAD * 2), PAD, y);
 
   // ---- Legend, right-aligned on the title line ----------------------------
+  // THE SWATCHES ARE THE MARKS. Four shapes and one ink: a filled rule, a
+  // hatched one, a broken run and a struck outline. The screen's legend reuses
+  // its own segment classes for the same reason — a legend whose swatch is a
+  // different object from the thing it explains is one meaning drawn twice.
   const legendY = PAD + 18;
-  const keys: [string, string][] = [
-    ['Contracted', ACCENT],
-    ['Pipeline', PIPELINE],
-    ['No effort priced', CARD],
-    ['Descoped', NEUTRAL_WEAK],
+  const keys: [string, SegmentKind | 'descoped'][] = [
+    ['Contracted', 'contracted'],
+    ['Pipeline', 'pipeline'],
+    ['No effort priced', 'unpriced'],
+    ['Descoped', 'descoped'],
   ];
   ctx.font = `11px ${CANVAS_FONT}`;
   let lx = W - PAD;
-  for (const [label, fill] of [...keys].reverse()) {
+  for (const [label, kind] of [...keys].reverse()) {
     const tw = ctx.measureText(label).width;
     lx -= tw;
     ctx.fillStyle = MUTED;
     ctx.fillText(label, lx, legendY);
-    lx -= 16;
-    ctx.fillStyle = fill;
-    roundRect(ctx, lx, legendY - 9, 10, 10, 2);
-    ctx.fill();
-    if (fill === CARD || fill === NEUTRAL_WEAK) {
-      ctx.strokeStyle = BORDER_STRONG;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
+    lx -= 18;
+    swatch(ctx, kind, lx, legendY - 7, 14);
     lx -= 14;
   }
 
@@ -179,148 +213,230 @@ export async function exportRoadmapImage(params: RoadmapImageParams): Promise<vo
   const axisW = W - PAD - axisX;
   const colW = axisW / months.length;
   const headTop = PAD + TITLE_BLOCK + LEGEND_H;
-  const bodyTop = headTop + headH;
+  const markerTop = headTop + HEAD_FY + HEAD_Q + HEAD_M;
+  const bodyTop = markerTop + MARKER_H;
+  const bodyBottom = bodyTop + bodyH;
   const column = (index: number) => axisX + index * colW;
 
   ctx.font = `600 10px ${CANVAS_FONT}`;
   ctx.fillStyle = FAINT;
   for (const band of fyBands) {
-    ctx.fillText(band.label.toUpperCase(), column(band.startIndex) + 6, headTop + 14);
+    ctx.fillText(band.label.toUpperCase(), column(band.startIndex) + 6, headTop + 13);
   }
-  ctx.strokeStyle = BORDER;
-  ctx.lineWidth = 1;
-  line(ctx, axisX, headTop + HEAD_FY + 0.5, W - PAD, headTop + HEAD_FY + 0.5);
 
+  // THE QUARTER BAND IS TEXT AND A KEYLINE, NOT A TINT, and deleting the tint
+  // was the single biggest improvement of the mockup's last round: a banded
+  // quarter immediately right of the red rule reads as "the highlighted
+  // region" rather than as the next step in an alternation, on the one
+  // boundary this whole picture is about.
   ctx.font = `600 11px ${CANVAS_FONT}`;
   for (const band of quarterBands) {
-    const x = column(band.startIndex);
-    ctx.fillStyle = ACCENT_WEAK;
-    ctx.fillRect(x, headTop + HEAD_FY, band.span * colW - 1, HEAD_Q - 2);
     ctx.fillStyle = INK;
-    ctx.fillText(band.label, x + 6, headTop + HEAD_FY + 15);
+    ctx.fillText(band.label, column(band.startIndex) + 6, headTop + HEAD_FY + 14);
   }
 
+  // THE YEAR WHERE IT CHANGES AND NOWHERE ELSE, as on the screen: 'Jul 26 Aug
+  // Sep … Jan 27' says strictly more than 'Jul 26 Aug 26 Sep 26', because the
+  // repetition was carrying nothing and the turn of the year now has a mark.
   ctx.font = `10px ${CANVAS_FONT}`;
   ctx.fillStyle = MUTED;
-  ctx.textAlign = 'center';
   months.forEach((month, i) => {
-    ctx.fillText(monthLabel(month), column(i) + colW / 2, headTop + HEAD_FY + HEAD_Q + 15);
+    const label =
+      i === 0 || month.endsWith('-01') ? monthLabel(month) : monthLabel(month).split(' ')[0];
+    ctx.fillText(label, column(i) + 6, headTop + HEAD_FY + HEAD_Q + 13);
   });
-  ctx.textAlign = 'left';
 
-  ctx.strokeStyle = BORDER_STRONG;
-  line(ctx, axisX, bodyTop - 0.5, W - PAD, bodyTop - 0.5);
-
-  // Column rules, behind every bar.
   ctx.strokeStyle = BORDER;
-  months.forEach((_, i) => {
-    const x = Math.round(column(i)) + 0.5;
-    line(ctx, x, headTop, x, bodyTop + bodyH);
-  });
+  ctx.lineWidth = 1;
+  line(ctx, axisX, markerTop - 0.5, W - PAD, markerTop - 0.5);
 
-  // ---- Continuation runs, under the bars ----------------------------------
+  // Quarter keylines only, past the first column, behind everything.
+  for (const band of quarterBands) {
+    if (band.startIndex === 0) continue;
+    const x = Math.round(column(band.startIndex)) + 0.5;
+    line(ctx, x, headTop, x, bodyBottom + coverH);
+  }
+
+  // Lane hairlines: one on top of every lane after the first. With the label
+  // above the rule this is what makes "this label owns the rule under it"
+  // unambiguous.
+  for (let lane = 1; lane < laneCount; lane += 1) {
+    const ly = Math.round(bodyTop + lane * ROW_H) + 0.5;
+    line(ctx, axisX, ly, W - PAD, ly);
+  }
+
+  // ---- Continuation runs, on the rule's own line --------------------------
   for (const run of continuations) {
-    const y = Math.round(bodyTop + run.lane * ROW_H + ROW_H / 2) + 0.5;
+    const y = ruleTop(bodyTop, run.lane) + BAR_H / 2;
     dashedRun(ctx, column(run.startIndex) + 3, column(run.startIndex + run.span) - 3, y);
   }
 
-  // ---- Bars ---------------------------------------------------------------
+  // ---- Bars: label over rule ----------------------------------------------
   for (const row of rows) {
     const top = bodyTop + row.lane * ROW_H;
-    const mid = top + ROW_H / 2;
-    const muted = row.state !== 'live';
-
+    const barY = ruleTop(bodyTop, row.lane);
     const barX = column(row.startIndex);
     const barW = row.span * colW - 2;
-    const barY = mid - BAR_H / 2;
+    const muted = row.state !== 'live';
 
-    ctx.save();
-    roundRect(ctx, barX, barY, barW, BAR_H, 3);
-    ctx.clip();
+    // The label, above the rule. No halo and no tone-on-fill: the label sits
+    // on the card, not on a segment, so there is one ink and `labelTone` picks
+    // which register — body ink for a bar whose head is priced and signed,
+    // muted for one whose head is bare, descoped or archived. Same split the
+    // screen makes, same reason. The screen's halo exists because two rules
+    // cross its label row; nothing crosses this one but the cut, which is
+    // drawn over everything at the end and is 2px of red on 10px of text.
+    if (barW >= MIN_LABEL_PX) {
+      let tx = barX;
+      if (!row.mixedFunding) {
+        ctx.font = `600 9px ${CANVAS_FONT}`;
+        ctx.fillStyle = fundingColorLiteral(row.fundingSource);
+        const code = FUND_CODE[FUND_MOD[row.fundingSource]];
+        ctx.fillText(code, tx, top + ROW_TOP + LABEL_H - 1);
+        tx += ctx.measureText(code).width + 6;
+      }
+      ctx.font = `500 11px ${CANVAS_FONT}`;
+      ctx.fillStyle = muted || labelTone(row) === 'light' ? MUTED : INK;
+      const label = clipText(ctx, row.name, barX + barW - tx - 4);
+      ctx.fillText(label, tx, top + ROW_TOP + LABEL_H - 1);
+      if (muted) {
+        // The strike is the second channel and it is the same mark on the name
+        // as on the rule.
+        const sw = ctx.measureText(label).width;
+        ctx.strokeStyle = MUTED;
+        line(ctx, tx, top + ROW_TOP + 6.5, tx + sw, top + ROW_TOP + 6.5);
+      }
+    }
+
+    // The rule.
     for (const segment of row.segments) {
-      // From the segment's own column rather than an accumulated float, now
-      // that it carries one. Same arithmetic, no drift down a long bar.
       const sx = column(segment.startIndex);
       const sw = (segment.span / row.span) * barW;
-      if (segment.kind === 'gap') {
-        // Nothing of this initiative exists here. The page draws the same dotted
-        // rule; drawing a fill would claim a project that is not there.
-        dashedRun(ctx, sx + 2, sx + sw - 2, Math.round(mid) + 0.5);
+      if (segment.kind === 'gap' || segment.kind === 'unpriced') {
+        dashedRun(ctx, sx + 2, sx + sw - 2, Math.round(barY + BAR_H / 2) + 0.5);
         continue;
       }
-      ctx.fillStyle = muted ? NEUTRAL_WEAK : SEGMENT_FILL[segment.kind];
+      if (muted) {
+        strikeRun(ctx, sx, barY, sw);
+        continue;
+      }
+      ctx.fillStyle = SEGMENT_FILL[segment.kind];
       ctx.fillRect(sx, barY, sw, BAR_H);
-      if (!muted && segment.kind === 'unpriced') hatch(ctx, sx, barY, sw, BAR_H);
-      // No divider at the mouth of a pause: the pause already separates them.
+      if (segment.kind === 'pipeline') {
+        hatch(ctx, sx, barY, sw, BAR_H);
+        ctx.strokeStyle = BORDER_STRONG;
+        ctx.strokeRect(Math.round(sx) + 0.5, barY + 0.5, Math.round(sw) - 1, BAR_H - 1);
+      }
+      // A hairline between two adjacent contracted quarters, so they read as
+      // two. Never at the mouth of a break — the break already separates them.
       const previous = row.segments[row.segments.indexOf(segment) - 1];
-      if (sx > barX && previous && previous.kind !== 'gap') {
+      if (sx > barX && previous && previous.kind !== 'gap' && previous.kind !== 'unpriced') {
         ctx.strokeStyle = CARD;
         line(ctx, Math.round(sx) + 0.5, barY, Math.round(sx) + 0.5, barY + BAR_H);
       }
     }
-    // The funding cap on the leading edge, where the gutter's rail used to be.
-    // Skipped on a mixed initiative: a funding colour is a commercial claim, and
-    // the anchor's would be asserted of members funded elsewhere.
-    if (!row.mixedFunding) {
-      ctx.fillStyle = fundingColorLiteral(row.fundingSource);
-      ctx.fillRect(barX, barY, 3, BAR_H);
-    }
-    ctx.restore();
-
-    // THE OUTLINE IS STROKED PER RUN, not once around the whole bar. A single
-    // rounded rect would draw a continuous border straight through a pause and
-    // undo the gap entirely — the one thing the merged bar has to show.
-    if (muted || row.segments.some((seg) => seg.kind === 'unpriced')) {
-      ctx.strokeStyle = muted ? NEUTRAL : BORDER_STRONG;
-      for (const [from, to] of solidRuns(row, column, barX, barW)) {
-        roundRect(ctx, from + 0.5, barY + 0.5, to - from - 1, BAR_H - 1, 3);
-        ctx.stroke();
-      }
-    }
-
-    if (barW >= MIN_LABEL_PX) {
-      ctx.font = `600 10px ${CANVAS_FONT}`;
-      const label = clipText(ctx, row.name, barW - 14);
-      // A halo in the OPPOSITE tone, because the label starts on the first
-      // segment's fill and may run past it onto another. Same rule as the
-      // screen; `labelTone` is where it is decided, once.
-      const light = labelTone(row) === 'light';
-      // These two were `rgba(253, 253, 254, .9)` and `rgba(15, 16, 22, .6)` —
-      // the PREVIOUS palette's --c-surface and --c-bg, as alpha'd literals.
-      // Neither hex exists in tokens.css any more, and nothing in the suite
-      // pins them, so they would have survived the port unnoticed as the only
-      // two off-palette colours in either exporter. They mirror roadmap.css's
-      // `--rm-halo` at its LIGHT-theme values, which is what an export owes:
-      // --c-surface at 90% under the dark ink, --c-text at 70% under the pale
-      // one. ON_FILL is --c-accent-text, light.
-      ctx.strokeStyle = light ? 'rgba(255, 255, 255, 0.9)' : 'rgba(13, 37, 61, 0.7)';
-      ctx.lineWidth = 2.5;
-      ctx.lineJoin = 'round';
-      ctx.strokeText(label, barX + 9, mid + 3.5);
-      ctx.lineWidth = 1;
-      ctx.fillStyle = light ? INK : ON_FILL;
-      ctx.fillText(label, barX + 9, mid + 3.5);
-    }
-
-    // DELIBERATELY NO "3 projects" COUNT. The screen carries one; a slide is a
-    // deck artefact rather than a pixel twin of the page (see this file's
-    // header), and 10px of secondary text on a 20px bar is noise at projector
-    // distance. The bar's name is the claim; the count is a UI affordance.
   }
 
-  // ---- Today --------------------------------------------------------------
+  // ---- The cover strip, on the field's own axis ---------------------------
+  // THE SECOND STRUCTURAL BET. The predecessor drew this as a separate stacked
+  // bar chart above the gantt, which meant the reader had to carry a shape
+  // from one picture to another. On the shared axis the step to zero and the
+  // red rule are the same vertical line.
+  if (cover.length > 0) {
+    const capY = bodyBottom + 12;
+    ctx.strokeStyle = BORDER;
+    line(ctx, axisX, bodyBottom + 0.5, W - PAD, bodyBottom + 0.5);
+    ctx.font = `10px ${CANVAS_FONT}`;
+    ctx.fillStyle = FAINT;
+    ctx.fillText(coverCaption, axisX, capY);
+    if (coverCut && cutIndex !== null) {
+      ctx.fillStyle = DEFICIT;
+      ctx.fillText(coverCut, column(cutIndex) + 5, capY);
+    }
+
+    const peak = Math.max(1, coverPeak);
+    const stripTop = bodyBottom + COVER_CAP;
+    const base = stripTop + COVER_H;
+    // A COLUMN, NOT A BAND, AND THE SCREEN MADE THE SAME FIX. Filling the
+    // month cell draws one unbroken slab wherever consecutive months carry the
+    // same count — which is most of the axis, because cover changes at a
+    // QUARTER boundary and not at a month one. The step down is the whole
+    // claim of putting this strip on the field's axis, and a step is only
+    // visible between two columns that are separated. `min(72%, 88px)` is
+    // roadmap.css's rule, in pixels.
+    const barW = Math.max(2, Math.min(colW * 0.72, 88));
+    cover.forEach((month, i) => {
+      const x = column(i) + (colW - barW) / 2;
+      const w = barW;
+      let bottom = base;
+      if (month.signed > 0) {
+        const hh = (month.signed / peak) * COVER_H;
+        ctx.fillStyle = ACCENT;
+        ctx.fillRect(x, bottom - hh, w, hh);
+        bottom -= hh;
+      }
+      if (month.priced > 0) {
+        const hh = (month.priced / peak) * COVER_H;
+        ctx.fillStyle = CARD;
+        ctx.fillRect(x, bottom - hh, w, hh);
+        hatch(ctx, x, bottom - hh, w, hh);
+        ctx.strokeStyle = BORDER_STRONG;
+        ctx.strokeRect(Math.round(x) + 0.5, Math.round(bottom - hh) + 0.5, Math.round(w) - 1, Math.round(hh) - 1);
+      }
+    });
+
+    ctx.font = `10px ${CANVAS_FONT}`;
+    ctx.textAlign = 'center';
+    cover.forEach((month, i) => {
+      ctx.fillStyle = month.signed === 0 ? DEFICIT : MUTED;
+      ctx.fillText(String(month.signed), column(i) + colW / 2, base + 12);
+    });
+    ctx.textAlign = 'left';
+  }
+
+  // ---- Today, and the cut -------------------------------------------------
+  // TWO FULL-HEIGHT RULES CANNOT BOTH BE RED. Today is a dashed neutral and
+  // stops at the bars; the cut is solid red and runs through the cover strip,
+  // because "cover steps to zero HERE" is the sentence this picture makes.
+  const cutX = cutIndex === null ? null : Math.round(column(cutIndex)) + 1;
+
   if (today.index !== null) {
-    const x = column(today.index) + today.fraction * colW;
+    const x = Math.round(column(today.index) + today.fraction * colW) + 0.5;
+    ctx.save();
+    ctx.strokeStyle = MUTED;
+    ctx.setLineDash([3, 3]);
+    line(ctx, x, markerTop, x, bodyBottom);
+    ctx.restore();
+    ctx.fillStyle = MUTED;
+    ctx.font = `600 9px ${CANVAS_FONT}`;
+    const label = `TODAY · ${monthLabel(today.monthKey).toUpperCase()}`;
+    // THE TWO TAGS CAN LAND ON ONE COLUMN, and on the live shape they usually
+    // do: a contract runs to the end of a quarter and "now" is inside the
+    // quarter after it. Drawn naively they overprint — the first export of
+    // this picture read "TODCAOVYE RE NODCST 2S6EP 26" — so when they collide
+    // the today label hangs LEFT of its own rule. The rule does not move. The
+    // screen makes the same flip, in roadmap.css.
+    const w = ctx.measureText(label).width;
+    const collides = cutX !== null && Math.abs(cutX - x) < w + 16;
+    ctx.fillText(label, collides ? x - w - 5 : x + 4, markerTop + 12);
+  }
+
+  if (cutX !== null) {
     ctx.strokeStyle = DEFICIT;
     ctx.lineWidth = 2;
-    line(ctx, x, headTop, x, bodyTop + bodyH);
+    line(ctx, cutX, headTop, cutX, bodyBottom + coverH);
     ctx.lineWidth = 1;
     ctx.fillStyle = DEFICIT;
     ctx.font = `600 9px ${CANVAS_FONT}`;
-    ctx.fillText('TODAY', x + 4, headTop + 9);
+    ctx.fillText(cutTag.toUpperCase(), cutX + 5, markerTop + 12);
   }
 
   downloadCanvas(canvas, `roadmap-${months[0]}-to-${months[months.length - 1]}.png`);
+}
+
+/** The y of a lane's rule: the label and its 5px sit above it. */
+function ruleTop(bodyTop: number, lane: number): number {
+  return bodyTop + lane * ROW_H + ROW_TOP + LABEL_H + LABEL_GAP;
 }
 
 function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number): void {
@@ -331,58 +447,81 @@ function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number,
 }
 
 /**
- * The dotted rule that means "same initiative, nothing here".
+ * The broken run that means "nothing is priced here".
  *
- * ONE IMPLEMENTATION FOR TWO PLACES — between two bars on a lane, and inside a
- * merged bar where no member covers those months. Spelled twice, the two dotted
- * runs would drift apart, and they are supposed to read as the same statement.
- * Saves and restores the dash pattern rather than leaving it set, which is how
- * the continuation loop used to leak `[2, 3]` into whatever drew next.
+ * ONE IMPLEMENTATION FOR THREE PLACES — between two bars on a lane, inside a
+ * merged bar where no member covers those months, and over a stretch of
+ * somebody's horizon that carries no effort. Spelled three times they would
+ * drift apart, and they are supposed to read as the same statement. Saves and
+ * restores the dash pattern rather than leaving it set, which is how the
+ * continuation loop used to leak `[2, 3]` into whatever drew next.
  */
 function dashedRun(ctx: CanvasRenderingContext2D, x1: number, x2: number, y: number): void {
   if (x2 <= x1) return;
   ctx.save();
   ctx.strokeStyle = BORDER_STRONG;
-  ctx.setLineDash([2, 3]);
+  ctx.setLineDash([3, 4]);
   line(ctx, x1, y, x2, y);
   ctx.restore();
 }
 
-/**
- * The contiguous non-gap stretches of a bar, in pixels: `[from, to]` pairs.
- *
- * So the outline can be stroked around each part of a merged bar instead of
- * once around the union, which would run a border through the pause.
- */
-function solidRuns(
-  row: RoadmapRow,
-  column: (i: number) => number,
-  barX: number,
-  barW: number,
-): [number, number][] {
-  const runs: [number, number][] = [];
-  let start: number | null = null;
-  for (const segment of row.segments) {
-    const sx = column(segment.startIndex);
-    if (segment.kind === 'gap') {
-      if (start !== null) runs.push([start, sx]);
-      start = null;
-      continue;
-    }
-    if (start === null) start = sx;
-  }
-  if (start !== null) runs.push([start, barX + barW]);
-  return runs;
+/** A descoped or archived stretch: outlined, struck, no fill. */
+function strikeRun(ctx: CanvasRenderingContext2D, x: number, y: number, w: number): void {
+  if (w <= 0) return;
+  ctx.strokeStyle = NEUTRAL;
+  ctx.strokeRect(Math.round(x) + 0.5, y + 0.5, Math.round(w) - 1, BAR_H - 1);
+  line(ctx, x, Math.round(y + BAR_H / 2) + 0.5, x + w, Math.round(y + BAR_H / 2) + 0.5);
 }
 
-/** The 45-degree fill that means "in the horizon, carrying no effort". */
+/** The 45-degree fill that means "priced, on no Work Order". */
 function hatch(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
-  ctx.strokeStyle = BORDER_STRONG;
+  ctx.strokeStyle = PIPELINE;
   ctx.lineWidth = 1;
-  for (let i = -h; i < w; i += 5) line(ctx, x + i, y + h, x + i + h, y);
+  for (let i = -h; i < w; i += 4) line(ctx, x + i, y + h, x + i + h, y);
   ctx.restore();
 }
+
+/** A legend swatch, drawn as the mark it names. */
+function swatch(
+  ctx: CanvasRenderingContext2D,
+  kind: SegmentKind | 'descoped',
+  x: number,
+  y: number,
+  w: number,
+): void {
+  const h = 6;
+  if (kind === 'unpriced' || kind === 'gap') {
+    dashedRun(ctx, x, x + w, y + h / 2 + 0.5);
+    return;
+  }
+  if (kind === 'descoped') {
+    ctx.fillStyle = NEUTRAL_WEAK;
+    ctx.fillRect(x, y, w, h);
+    strikeRunAt(ctx, x, y, w, h);
+    return;
+  }
+  ctx.fillStyle = SEGMENT_FILL[kind];
+  ctx.fillRect(x, y, w, h);
+  if (kind === 'pipeline') {
+    hatch(ctx, x, y, w, h);
+    ctx.strokeStyle = BORDER_STRONG;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  }
+}
+
+function strikeRunAt(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void {
+  ctx.strokeStyle = NEUTRAL;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  line(ctx, x, Math.round(y + h / 2) + 0.5, x + w, Math.round(y + h / 2) + 0.5);
+}
+

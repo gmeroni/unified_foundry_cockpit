@@ -1,7 +1,7 @@
 'use client';
 
-// Roadmap: every project's horizon on one month axis, coloured by whether that
-// quarter is on a Work Order.
+// Roadmap: every project's horizon on one month axis, and the one date the
+// contract stops on drawn through all of them.
 //
 // WHAT THIS PAGE IS FOR. /demand shows one quarter's cards, /contract shows
 // totals per quarter, and ProjectHorizonBar shows one project's months. None of
@@ -9,33 +9,49 @@
 // lands in Q2.26, Q3.26 or Q4.26, so every multi-quarter bar changes colour in
 // the same column and the uncontracted tail reads as a shape rather than a sum.
 //
-// READ-ONLY, AND IT MOVES NO MONEY. It imports no store mutator and does not
-// call computeCost at all: the € it prints is `Project.clientEstimate`, the
-// figure shared with the client, not the engine's computed cost. Showing the
-// computed figure here would invite an estimate-vs-actual variance read that a
-// timeline cannot support.
+// READ-ONLY, AND IT MOVES NO MONEY — and in this direction it prints none
+// either. It imports no store mutator, does not call computeCost, and no longer
+// renders `Project.clientEstimate` anywhere a reader can see it: that figure is
+// null for every project on the committed seed, so a money hero would read "€0
+// priced past the cut-off" over a field showing nine uncovered quarters.
+// roadmapRead.ts's header has the whole argument. The money lives on /contract,
+// which the hero links to.
 //
 // THE QUARTER PICKER DOES NOT DRIVE IT. '/roadmap' is deliberately absent from
 // AppShell's QUARTER_DRIVEN set — this is a full-horizon page, like Contract —
 // but a click DOES set the quarter, so the card it deep-links to exists.
+//
+// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css widens the
+// container past 1800 only for a page that declares a second region, with
+// `.shell:has(.layout) .shell__content > :not(.layout)` — a DIRECT-CHILD
+// selector, so a wrapping <div> would absorb it and cancel the ultrawide
+// behaviour. The rhythm between the blocks is margin, in roadmap.css.
+//
+// NOTHING IS DERIVED IN THIS FILE. `buildRoadmap` is the geometry and
+// `buildRoadmapRead` is every figure and sentence over it; this component
+// chooses components and passes props. Four of the page's claims are the same
+// number at four altitudes and that only stays true while there is one pass.
 
 import { useCallback, useMemo, useState } from 'react';
-import { Button, DownloadIcon, EmptyState, Toggle } from '@/components/ui';
+import { Button, DownloadIcon, EmptyState, PageHero, Toggle } from '@/components/ui';
 import { estimatedQuartersByProject, monthLabel } from '@/engine';
-import { currentQuarterKey } from '@/engine/time';
 import { woLabeller } from '@/derive/project';
 import { useData } from '@/state/hooks';
 import { useSelectedQuarter } from '@/state/quarter';
-import { RoadmapRow } from './RoadmapRow';
+import { CoverRail } from './CoverRail';
+import { RoadmapField } from './RoadmapField';
+import { StatesBand } from './StatesBand';
+import { heroFigures } from './roadmapHero';
+import { buildRoadmapRead } from './roadmapRead';
 import {
-  HEADER_ROWS,
   buildRoadmap,
-  captionParts,
   captionText,
+  captionParts,
   lastContractedQuarter,
   todayMarker,
   uncontractedTail,
   type RoadmapMode,
+  type RoadmapRow,
 } from './roadmapModel';
 
 /** The two ways a row can mean something. See RoadmapOptions.mode. */
@@ -82,12 +98,11 @@ export function Roadmap() {
 
   const labelWo = useMemo(() => woLabeller(data.sows), [data.sows]);
   const today = useMemo(() => todayMarker(model.months, now), [model.months, now]);
-  const thisQuarter = useMemo(() => currentQuarterKey(now), [now]);
 
   const lastContracted = useMemo(() => lastContractedQuarter(data.projects), [data.projects]);
   const tail = useMemo(() => uncontractedTail(model, lastContracted), [model, lastContracted]);
-  const caption = useMemo(
-    () => captionParts(model, lastContracted, tail),
+  const read = useMemo(
+    () => buildRoadmapRead(model, lastContracted, tail),
     [model, lastContracted, tail],
   );
 
@@ -106,12 +121,18 @@ export function Roadmap() {
         laneCount: model.laneCount,
         continuations: model.continuations,
         today,
-        caption: captionText(caption),
+        caption: captionText(captionParts(model, lastContracted, tail)),
+        cover: read.cover,
+        coverPeak: read.coverPeak,
+        coverCaption: read.coverCaption,
+        coverCut: read.coverCut,
+        cutIndex: read.cutIndex,
+        cutTag: read.cutTag,
       });
     } finally {
       setExporting(false);
     }
-  }, [model, today, caption]);
+  }, [model, today, lastContracted, tail, read]);
 
   const archivedCount = data.projects.filter((p) => p.archived).length;
   const empty = model.rows.length === 0;
@@ -119,212 +140,198 @@ export function Roadmap() {
     model.continuations.length > 0 ||
     model.rows.some((row) => row.segments.some((s) => s.kind === 'gap'));
 
-  // `1 / -1` would collapse to one row: the grid sets no `grid-template-rows`,
-  // so `-1` resolves to line 1. Spell the span out. See roadmap.css.
-  const fullHeight = `1 / span ${HEADER_ROWS + model.laneCount}`;
+  const woTitleFor = useCallback(
+    (row: RoadmapRow) => row.wos.map((code) => labelWo(code)).join(' · '),
+    [labelWo],
+  );
+
+  if (empty) {
+    return (
+      <div className="card rm-empty">
+        {data.projects.length > 0 ? (
+          <EmptyState
+            title="Every project is archived"
+            hint="Turn on Show archived to see them here, or un-archive one on Project Estimates."
+          />
+        ) : (
+          <EmptyState
+            title="No projects yet"
+            hint="Add one on Project Estimates and its horizon appears here."
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className="roadmap">
-      <header className="roadmap__header">
-        <h1>Roadmap</h1>
-        <p className="roadmap__caption">
-          {caption.map((part, i) =>
-            part.strong ? <strong key={i}>{part.text}</strong> : <span key={i}>{part.text}</span>,
-          )}
-        </p>
-      </header>
+    <>
+      {/* COMPACT, WHICH IS THE DEFAULT, AND THE MEASUREMENT IS THIS SCREEN'S.
+          DESIGN.md: a full hero put the roadmap's field at 963px, one scroll
+          below this product's primary 1080-tall viewport. Compact plus the
+          matching seam below it brings the field, the contract rule and the
+          cover strip to 1077px — the whole conclusion on one screen. */}
+      <PageHero
+        eyebrow={read.eyebrow}
+        headline={read.headline}
+        lede={read.lede}
+        // `href` AND `onClick`, which is the shape the shared component grew
+        // for this screen. Project Estimates scopes its cards to the selected
+        // quarter, so the link has to move the picker on its way out or the
+        // label is a lie — the same pairing the bar hit zones have always
+        // used. Synchronous and side-effect-only: it must not preventDefault
+        // or the pill stops being a link.
+        primary={{
+          label: read.ctaLabel,
+          href: '/demand',
+          ...(read.ctaQuarter !== null
+            ? { onClick: () => setSelectedQuarter(read.ctaQuarter!) }
+            : {}),
+        }}
+        secondary={{ label: 'Open the contract ledger →', href: '/contract' }}
+        figures={heroFigures(read)}
+      />
 
-      <div className="roadmap__bar">
-        <div className="roadmap__controls">
-          {/* FIRST in the row, because it is the strongest statement about what
-              the chart is showing — a row is not always a project.
-              `role="tablist"` and not a Toggle: "Merge initiatives" reads as a
-              feature flag, whereas naming both states says what the choice is.
-              Same object the Cockpit's heatmap switch uses; see .seg-switch. */}
-          <div className="seg-switch" role="tablist" aria-label="Row grouping">
-            {MODES.map((m) => (
-              <button
-                key={m.value}
-                type="button"
-                role="tab"
-                aria-selected={mode === m.value}
-                className={`seg-switch__opt${mode === m.value ? ' is-active' : ''}`}
-                title={m.title}
-                onClick={() => setMode(m.value)}
-              >
-                {m.label}
-              </button>
-            ))}
+      {/* THE FIELD TAKES THE WHOLE MEASURE AND IS NOT IN `.band__cols`.
+          DESIGN.md: the 1800 cap encodes "a row label should not be a metre
+          from its own total", which is a fact about ROWS. A bar's label sits
+          directly above its own mark, so the cap here costs axis and buys
+          nothing. Measured in the mockup: fifteen months fit uncompressed at
+          1280 with room for thirty, so ultrawide buys this screen no axis at
+          all — what it buys is height, which is why the head and the toolbar
+          share a row above 2000px. */}
+      <section className="band page-inset rm-field" aria-labelledby="rm-field-h">
+        <div className="rm-fhead">
+          <div>
+            <h2 className="band__h" id="rm-field-h">
+              {read.fieldClaim}
+            </h2>
+            <p className="band__d">{read.fieldNote}</p>
           </div>
-          <Toggle
-            checked={showArchived}
-            onChange={setShowArchived}
-            label={`Show archived${archivedCount > 0 ? ` (${archivedCount})` : ''}`}
-            disabled={archivedCount === 0}
-          />
-          <Button
-            variant="subtle"
-            size="sm"
-            onClick={exportImage}
-            disabled={empty || exporting}
-            title="Download this roadmap as a PNG, sized for a 1280x720 slide"
-          >
-            <DownloadIcon size={14} /> PNG
-          </Button>
+
+          <div className="rm-tools">
+            {/* FIRST in the row, because it is the strongest statement about
+                what the chart is showing — a row is not always a project.
+                `role="tablist"` and not a Toggle: "Merge initiatives" reads as
+                a feature flag, whereas naming both states says what the choice
+                is. Same object the Cockpit's heatmap switch uses. */}
+            <div className="seg-switch" role="tablist" aria-label="Row grouping">
+              {MODES.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === m.value}
+                  className={`seg-switch__opt${mode === m.value ? ' is-active' : ''}`}
+                  title={m.title}
+                  onClick={() => setMode(m.value)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <Toggle
+              checked={showArchived}
+              onChange={setShowArchived}
+              label={`Show archived${archivedCount > 0 ? ` (${archivedCount})` : ''}`}
+              disabled={archivedCount === 0}
+            />
+            <Button
+              variant="subtle"
+              size="sm"
+              onClick={exportImage}
+              disabled={exporting}
+              title="Download this roadmap as a PNG, sized for a 1280x720 slide"
+            >
+              <DownloadIcon size={14} /> PNG
+            </Button>
+            <span className="rm-count num">
+              {model.projectCount} {model.projectCount === 1 ? 'project' : 'projects'} ·{' '}
+              {model.laneCount} {model.laneCount === 1 ? 'lane' : 'lanes'} · {read.monthCount}{' '}
+              {read.monthCount === 1 ? 'month' : 'months'}
+            </span>
+          </div>
         </div>
 
+        <RoadmapField
+          model={model}
+          read={read}
+          today={today}
+          woTitleFor={woTitleFor}
+          onNavigate={setSelectedQuarter}
+        />
+
+        {/* THE LEGEND DRAWS THIS SCREEN'S OWN MARKS, reusing the segment
+            classes rather than a second set of swatches: a legend whose swatch
+            is a different object from the thing it explains is one meaning
+            drawn twice, which is the seam the deck hit and resolved on the
+            page. */}
         <div className="rm-legend">
-          <span className="rm-legend__item">
-            <span className="rm-legend__swatch rm-legend__swatch--contracted" aria-hidden="true" />
-            Contracted
+          <span className="rm-legend__i">
+            <i className="rm-seg rm-seg--contracted rm-legend__s" aria-hidden="true" />
+            <b className="rm-legend__k">Contracted</b>
+            <span className="rm-legend__x">on a Work Order</span>
           </span>
-          <span className="rm-legend__item">
-            <span className="rm-legend__swatch rm-legend__swatch--pipeline" aria-hidden="true" />
-            Pipeline
+          <span className="rm-legend__i">
+            <i className="rm-seg rm-seg--pipeline rm-legend__s" aria-hidden="true" />
+            <b className="rm-legend__k">Pipeline</b>
+            <span className="rm-legend__x">priced, not signed</span>
           </span>
-          <span className="rm-legend__item">
-            <span className="rm-legend__swatch rm-legend__swatch--unpriced" aria-hidden="true" />
-            No effort priced
+          <span className="rm-legend__i">
+            <i className="rm-seg rm-seg--unpriced rm-legend__s" aria-hidden="true" />
+            <b className="rm-legend__k">No effort priced</b>
+            <span className="rm-legend__x">the run breaks</span>
           </span>
-          <span className="rm-legend__item">
-            <span className="rm-legend__swatch rm-legend__swatch--descoped" aria-hidden="true" />
-            Descoped
+          <span className="rm-legend__i">
+            <i className="rm-seg rm-seg--descoped rm-legend__s" aria-hidden="true" />
+            <b className="rm-legend__k">Descoped</b>
+            <span className="rm-legend__x">struck through</span>
           </span>
-          {/* The dotted vocabulary now appears in two places — between two bars
-              on a lane (per project) and inside one merged bar where no member
+          {/* The dotted vocabulary appears in two places — between two bars on
+              a lane (per project) and inside one merged bar where no member
               covers those months (by initiative) — so the key has to cover
               both, or it goes missing in the mode that is on by default. */}
           {hasDottedRun && (
-            <span className="rm-legend__item">
-              <span className="rm-legend__swatch rm-legend__swatch--link" aria-hidden="true" />
-              Same initiative
+            <span className="rm-legend__i">
+              <i className="rm-legend__s rm-legend__s--link" aria-hidden="true" />
+              <b className="rm-legend__k">Same initiative</b>
+              <span className="rm-legend__x">one thing, two bars</span>
             </span>
           )}
-          <span className="rm-legend__item">
-            <span className="rm-legend__swatch rm-legend__swatch--today" aria-hidden="true" />
-            {today.position === 'inside'
-              ? 'Today'
-              : `Today (${monthLabel(today.monthKey)}) is ${today.position} this horizon`}
+          <span className="rm-legend__i">
+            <i className="rm-legend__s rm-legend__s--today" aria-hidden="true" />
+            <b className="rm-legend__k">Today</b>
+            <span className="rm-legend__x">
+              {today.position === 'inside'
+                ? monthLabel(today.monthKey)
+                : `${monthLabel(today.monthKey)} is ${today.position} this horizon`}
+            </span>
+          </span>
+          {read.cutIndex !== null && (
+            <span className="rm-legend__i">
+              <i className="rm-legend__s rm-legend__s--cut" aria-hidden="true" />
+              <b className="rm-legend__k">Cover ends</b>
+              <span className="rm-legend__x">{read.coverEndsMonth}</span>
+            </span>
+          )}
+          <span className="rm-legend__i rm-legend__note">
+            The strip under the field is the same months: how many projects have signed cover.
           </span>
         </div>
+      </section>
+
+      {/* A DIRECT CHILD OF THE PAGE CONTAINER, AND IT HAS TO BE. AppShell.css
+          caps every direct child that is not `.layout` at `--page-col` on an
+          ultrawide, so wrapping this grid in the soft band that heads it would
+          hand the cap straight back and the rail would never leave the column.
+          The seam the band would have drawn is `.rm-close`'s own keyline. */}
+      <div className="layout page-inset rm-close">
+        <StatesBand read={read} />
+        <aside>
+          <CoverRail read={read} />
+        </aside>
       </div>
-
-      {empty ? (
-        <div className="roadmap__empty">
-          {data.projects.length > 0 ? (
-            <EmptyState
-              title="Every project is archived"
-              hint="Turn on Show archived to see them here, or un-archive one on Project Estimates."
-            />
-          ) : (
-            <EmptyState
-              title="No projects yet"
-              hint="Add one on Project Estimates and its horizon appears here."
-            />
-          )}
-        </div>
-      ) : (
-        <div className="rm-scroll">
-          <div
-            className="rm-grid"
-            style={{ ['--rm-cols' as string]: model.months.length }}
-            role="group"
-            aria-label={`Project horizons, ${monthLabel(model.months[0])} to ${monthLabel(
-              model.months[model.months.length - 1],
-            )}`}
-          >
-            {model.months.map((month, i) => (
-              <div
-                key={`rule-${month}`}
-                aria-hidden="true"
-                className={
-                  'rm-rule' +
-                  (i % 3 === 0 ? ' rm-rule--quarter' : '') +
-                  (fyIndex(model, i) % 2 === 1 ? ' rm-rule--fy-alt' : '')
-                }
-                style={{ gridColumn: i + 1, gridRow: fullHeight }}
-              />
-            ))}
-
-            {today.index !== null && (
-              <div
-                className="rm-today"
-                aria-hidden="true"
-                data-today-month={today.monthKey}
-                style={{
-                  gridColumn: today.index + 1,
-                  gridRow: fullHeight,
-                  ['--rm-today-frac' as string]: today.fraction,
-                }}
-              />
-            )}
-
-            {model.fyBands.map((band) => (
-              <div
-                key={band.key}
-                className="rm-head rm-head--fy"
-                style={{ gridRow: 1, gridColumn: `${band.startIndex + 1} / span ${band.span}` }}
-              >
-                {band.label}
-              </div>
-            ))}
-
-            {model.quarterBands.map((band) => (
-              <div
-                key={band.key}
-                className={
-                  'rm-head rm-head--quarter' +
-                  (band.key === thisQuarter ? ' rm-head--quarter-current' : '')
-                }
-                style={{ gridRow: 2, gridColumn: `${band.startIndex + 1} / span ${band.span}` }}
-              >
-                {band.label}
-              </div>
-            ))}
-
-            {model.months.map((month, i) => (
-              <div
-                key={`label-${month}`}
-                className="rm-head rm-head--month"
-                style={{ gridRow: HEADER_ROWS, gridColumn: i + 1 }}
-              >
-                {monthLabel(month)}
-              </div>
-            ))}
-
-            {model.continuations.map((run) => (
-              <div
-                key={`link-${run.lane}-${run.startIndex}`}
-                className="rm-link"
-                aria-hidden="true"
-                style={{
-                  gridRow: run.lane + HEADER_ROWS + 1,
-                  gridColumn: `${run.startIndex + 1} / span ${run.span}`,
-                }}
-              />
-            ))}
-
-            {model.rows.map((row) => (
-              <RoadmapRow
-                key={row.projectId}
-                row={row}
-                woTitle={row.wos.map((code) => labelWo(code)).join(' · ')}
-                onNavigate={setSelectedQuarter}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+    </>
   );
-}
-
-/** Which fiscal-year band a column falls in, for the alternating tint. */
-function fyIndex(
-  model: { fyBands: { startIndex: number; span: number }[] },
-  column: number,
-): number {
-  return model.fyBands.findIndex((b) => column >= b.startIndex && column < b.startIndex + b.span);
 }
 
 export default Roadmap;

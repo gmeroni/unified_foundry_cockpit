@@ -226,17 +226,27 @@ describe('tokens.css: the literals the canvas exporters hold', () => {
       BORDER: '--c-border',
       BORDER_STRONG: '--c-border-strong',
       ACCENT: '--c-accent',
-      ACCENT_WEAK: '--c-accent-weak',
       PIPELINE: '--c-pipeline',
       NEUTRAL: '--c-neutral',
       NEUTRAL_WEAK: '--c-neutral-weak',
       DEFICIT: '--c-deficit',
-      // ON_FILL was findable by literals() and missing from this map, so
-      // nothing asserted it: repoint --c-accent-text and the slide's on-fill
-      // bar label silently stays white. These exporters have already drifted
-      // once on a literal no test pinned; one the finder can already see is
-      // the cheapest possible version of that bug to not have.
-      ON_FILL: '--c-accent-text',
+      // TWO PINS LEFT WITH THE MARKS THEY PINNED, and the reason is recorded
+      // here as well as in the exporter, because a shrinking pin list has
+      // exactly the shape of a weakened guard.
+      //
+      // ACCENT_WEAK filled the quarter header band. Deleting the per-quarter
+      // tint was the biggest single improvement of the Stripi roadmap's last
+      // round — a tinted band immediately right of the red contract rule
+      // reads as "the highlighted region" rather than as the next step in an
+      // alternation, on the one boundary that picture is about — so the slide
+      // now draws a quarter as text and a keyline, the same as the screen.
+      //
+      // ON_FILL was --c-accent-text, under a bar label drawn INSIDE the bar.
+      // The label sits above an 8px rule now, on the card, so there is no
+      // saturated fill for an on-fill ink to sit on.
+      //
+      // A literal nothing draws cannot drift, and both would have failed lint
+      // as unused constants — the same finding, one gate along.
     };
     const drift = Object.entries(expected)
       .filter(([name]) => found.has(name))
