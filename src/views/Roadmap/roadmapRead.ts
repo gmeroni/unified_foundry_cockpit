@@ -591,7 +591,7 @@ export function buildRoadmapRead(
       ? 'Every project-quarter in this scope is on a Work Order. There is no exposure to measure.'
       : askSigned === 0
         ? 'Every project-quarter in this scope is unsigned. The bar is full because nothing is covered, not because everything is.'
-        : `${askSigned} of ${scoped.total} project-${plural(scoped.total, 'quarter')} here already carry a Work Order; the bar is what is left.`;
+        : `${askSigned} of ${scoped.total} project-${plural(scoped.total, 'quarter')} here already ${plural(askSigned, 'carries', 'carry')} a Work Order; the bar is what is left.`;
 
   return {
     quarterKeys,

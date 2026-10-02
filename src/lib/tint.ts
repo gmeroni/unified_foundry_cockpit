@@ -22,9 +22,9 @@ import type { CSSProperties } from 'react';
  * colour means the same thing in every quarter. Verified by grep before
  * deleting: no consumer, no test, no CSS reading `--tint`.
  *
- * SEQUENTIAL an unsigned magnitude in one hue. Three live consumers. Emitted
- *            as an inline background-IMAGE so it layers over the cell's own
- *            background.
+ * SEQUENTIAL an unsigned magnitude in one hue, at one ceiling. Two live
+ *            consumers. Emitted as an inline background-IMAGE so it layers
+ *            over the cell's own background.
  */
 
 /**
@@ -38,18 +38,20 @@ import type { CSSProperties } from 'react';
  *
  * Returns undefined for empty cells, so callers can pass it straight through.
  *
- * @param hue     a colour token name, e.g. 'accent' -> var(--c-accent)
- * @param ceiling the strongest wash, as a percentage. The demand grids use 55;
- *                the capacity grid uses 40 because its cells also carry text.
+ * ONE HUE AND ONE CEILING, BECAUSE THAT IS ALL THERE EVER WAS. This took `hue`
+ * and `ceiling` parameters and no caller passed either — both live consumers
+ * (Demand's roll-up and the combined-team modal) call it `(value, max)`. So
+ * the 'surplus' and 'deficit' hues were unreachable, and the line explaining
+ * the ceiling named the capacity grid, which does not import this module at
+ * all: the stale comment PROGRESS.md had already flagged. A parameter nobody
+ * passes is a second contract to keep true, and this one was false. A second
+ * ceiling can come back when a second caller needs one.
  */
-export function sequentialTintStyle(
-  value: number,
-  max: number,
-  hue: 'accent' | 'surplus' | 'deficit' = 'accent',
-  ceiling = 55,
-): CSSProperties | undefined {
+const CEILING = 55;
+
+export function sequentialTintStyle(value: number, max: number): CSSProperties | undefined {
   if (value <= 0 || max <= 0) return undefined;
-  const pct = Math.round(Math.min(1, value / max) * ceiling);
-  const tint = `color-mix(in srgb, var(--c-${hue}) ${pct}%, transparent)`;
+  const pct = Math.round(Math.min(1, value / max) * CEILING);
+  const tint = `color-mix(in srgb, var(--c-accent) ${pct}%, transparent)`;
   return { backgroundImage: `linear-gradient(${tint}, ${tint})` };
 }

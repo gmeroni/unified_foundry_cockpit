@@ -171,6 +171,10 @@ describe('demandModel — every sentence, whole', () => {
       monthKey: '2026-07',
       fte: 4.3,
       unique: false,
+      // ONE skill over two months, which is the tie that still lets the
+      // caption name the skill and drop only the month.
+      sameSkill: true,
+      skillCount: 1,
     });
     expect(model.heatCap).toContain(
       'The ramp is relative to the busiest cell in Q3.26 — Platform Engineer, at 4.3 FTE in ' +
@@ -186,6 +190,18 @@ describe('demandModel — every sentence, whole', () => {
     expect(build({ demandCells: cells }).heatCap).toContain(
       '— Platform Engineer in Jul 26, at 4.3 FTE —',
     );
+
+    // AND A TIE ACROSS TWO SKILLS IS A THIRD SENTENCE, because naming either
+    // one of them is false about that one and silent about the other. The
+    // caption keeps the figure, which is the part that is true of both.
+    const across = build({
+      demandCells: [
+        { skillProfileId: skills[0].id, monthKey: months[0], fte: 4.3 },
+        { skillProfileId: skills[1].id, monthKey: months[2], fte: 4.3 },
+      ],
+    });
+    expect(across.hottest).toMatchObject({ unique: false, sameSkill: false, skillCount: 2 });
+    expect(across.heatCap).toContain('busiest cell in Q3.26 — 4.3 FTE, which two skills reach —');
   });
 });
 
@@ -203,6 +219,19 @@ function priced(amount: number): Project[] {
 }
 
 describe('demandModel — the branches the seed cannot reach', () => {
+  // THE VERB FOLLOWS THE NUMERATOR, and no fixture in the repo could show
+  // it: `clientEstimate` is null on every seed project, so `priced` is 0 and
+  // the quoted clause never renders at all. One project with an estimate out
+  // of eight read "1 of 8 are quoted" — in the lede and again in the band's
+  // caption — until the agreement was keyed to `priced` rather than `inView`.
+  it('agrees with the numerator when exactly one project is quoted', () => {
+    const one = build({
+      visibleProjects: live.map((p, i) => (i === 0 ? { ...p, clientEstimate: 100_000 } : p)),
+    });
+    expect(one.lede).toContain('1 of 8 is quoted');
+    expect(one.splitCap).toContain('1 of 8 is quoted');
+  });
+
   it('says so when nothing is in view, and does not claim a variance', () => {
     const empty = build({ visibleProjects: [] });
     expect(empty.headline).toBe('No project has effort in Q3.26');

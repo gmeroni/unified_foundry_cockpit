@@ -158,8 +158,21 @@ export interface DemandModel {
    * The busiest single skill-month, for the ramp's caption. `unique` is false
    * when another cell ties it — see the caption, which then declines to name
    * a month a reader would find two of.
+   *
+   * `sameSkill` SEPARATES THE TWO KINDS OF TIE, because they need different
+   * sentences. Two months of ONE skill lets the caption keep the skill and
+   * drop the month. Two DIFFERENT skills at the same figure makes any
+   * sentence naming one of them false about that one and silent about the
+   * other, so there the caption keeps only the figure.
    */
-  hottest: { skillName: string; monthKey: MonthKey; fte: number; unique: boolean } | null;
+  hottest: {
+    skillName: string;
+    monthKey: MonthKey;
+    fte: number;
+    unique: boolean;
+    sameSkill: boolean;
+    skillCount: number;
+  } | null;
 
   // ---- prose. Every one of these is pinned whole.
   eyebrow: string;
@@ -308,6 +321,13 @@ export function buildDemandModel(input: DemandModelInput): DemandModel {
   // shows them two. The caption names the month only when the month is the
   // answer; otherwise it names the skill and the figure, which are.
   let hotTies = 0;
+  // AND WHOSE ROWS THEY ARE, which is a different fact from how many. The
+  // count alone let the caption say "Platform Engineer, at 4.3 FTE in more
+  // than one month" when the second 4.3 was Data Engineer's — false about the
+  // skill it named and silent about the one it did not. The comment above
+  // reasoned only about two months of ONE skill, which is why the other tie
+  // read as handled.
+  let hotSkills = new Set<string>();
   for (const row of allRows) {
     for (let i = 0; i < row.byMonth.length; i++) {
       if (row.byMonth[i] > hotFte) {
@@ -315,15 +335,24 @@ export function buildDemandModel(input: DemandModelInput): DemandModel {
         hotName = row.skillName;
         hotMonth = months[i];
         hotTies = 1;
+        hotSkills = new Set([row.skillName]);
       } else if (hotFte > 0 && row.byMonth[i] === hotFte) {
         hotTies += 1;
+        hotSkills.add(row.skillName);
       }
     }
   }
   const hottest =
     hotMonth === null
       ? null
-      : { skillName: hotName, monthKey: hotMonth, fte: hotFte, unique: hotTies === 1 };
+      : {
+          skillName: hotName,
+          monthKey: hotMonth,
+          fte: hotFte,
+          unique: hotTies === 1,
+          sameSkill: hotSkills.size === 1,
+          skillCount: hotSkills.size,
+        };
 
   const inView = visibleProjects.length;
   const liveCount = liveProjects.length;
@@ -378,7 +407,7 @@ export function buildDemandModel(input: DemandModelInput): DemandModel {
     if (priced === 0) {
       return `${costClause} Not one of them carries a client estimate yet, so the variance below is the cost restated rather than an overrun. ${demandSentence}`;
     }
-    const quoted = `${priced} of ${inView} ${plural(inView, 'is', 'are')} quoted, at ${formatMoney(estimate)} against ${formatMoney(costTotal)} of cost — ${formatSignedMoney(variance)}.`;
+    const quoted = `${priced} of ${inView} ${plural(priced, 'is', 'are')} quoted, at ${formatMoney(estimate)} against ${formatMoney(costTotal)} of cost — ${formatSignedMoney(variance)}.`;
     return `${costClause} ${quoted} ${demandSentence}`;
   })();
 
@@ -413,7 +442,7 @@ export function buildDemandModel(input: DemandModelInput): DemandModel {
     const varianceLine = `${formatMoney(estimate)} of estimate − ${formatMoney(costTotal)} of cost = ${formatSignedMoney(variance)}.`;
     return priced === inView
       ? `${identity} ${varianceLine} Every project on the page is quoted.`
-      : `${identity} ${varianceLine} ${priced === 0 ? 'No project on the page is quoted' : `${priced} of ${inView} are quoted`}, so the estimate column counts ${priced === 0 ? 'nothing' : `${priced} of ${inView} ${plural(inView, 'project')}`} and the cost column counts all of them.`;
+      : `${identity} ${varianceLine} ${priced === 0 ? 'No project on the page is quoted' : `${priced} of ${inView} ${plural(priced, 'is', 'are')} quoted`}, so the estimate column counts ${priced === 0 ? 'nothing' : `${priced} of ${inView} ${plural(inView, 'project')}`} and the cost column counts all of them.`;
   })();
 
   // ---- the list ----------------------------------------------------------
@@ -436,7 +465,12 @@ export function buildDemandModel(input: DemandModelInput): DemandModel {
     if (demandRows.length <= RAIL_ROWS) {
       return `${countWordCap(demandRows.length)} ${plural(demandRows.length, 'skill')} ${demandRows.length === 1 ? 'carries' : 'carry'} all ${formatFte(demandAvg)} FTE`;
     }
-    return `${countWordCap(railRows.length)} skills carry ${pct(railShare)}% of the demand`;
+    // CAPPED AT 99, AND ONLY IN THIS BRANCH. It is reached only when MORE
+    // skills carry demand than the rail lists, so a share that rounds up to
+    // 100% has the title claiming these five carry all of it directly above
+    // railNote counting the six that do. The cap cannot hide a real 100%:
+    // there is always a sixth skill here by construction.
+    return `${countWordCap(railRows.length)} skills carry ${Math.min(99, pct(railShare))}% of the demand`;
   })();
 
   const railP = ((): string => {
@@ -511,7 +545,9 @@ export function buildDemandModel(input: DemandModelInput): DemandModel {
     if (hottest === null) return `${base} Nothing is priced this quarter, so no cell is tinted.`;
     const where = hottest.unique
       ? `${hottest.skillName} in ${monthLabel(hottest.monthKey)}, at ${formatFte(hottest.fte)} FTE`
-      : `${hottest.skillName}, at ${formatFte(hottest.fte)} FTE in more than one month`;
+      : hottest.sameSkill
+        ? `${hottest.skillName}, at ${formatFte(hottest.fte)} FTE in more than one month`
+        : `${formatFte(hottest.fte)} FTE, which ${countWord(hottest.skillCount)} skills reach`;
     return `${base} The ramp is relative to the busiest cell in ${quarterKey} — ${where} — so a colour here is not comparable with the same colour in another quarter.`;
   })();
 

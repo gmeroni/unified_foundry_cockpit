@@ -447,8 +447,13 @@ Carried deliberately. Each is a real thing somebody should do, not a worry.
   blocked** — the gate is open and `Demand/` has been in the tree all along.
 - **`/admin` is a fourth page width.** Inline `72rem`, outside the `(cockpit)`
   layout, so it never had the shared container.
-- **`divergingTint` / `divergingTintStyle` in `src/lib/tint.ts` are dead.**
-  `sequentialTintStyle` in the same file has three live consumers and stays.
+- ~~**`divergingTint` / `divergingTintStyle` in `src/lib/tint.ts` are dead.**~~
+  Both are already gone from the file, and `tint.ts`'s header argues the
+  absolute ramp that replaced them. `sequentialTintStyle` stays, with **two**
+  live consumers rather than three — and its `hue` and `ceiling` parameters
+  have gone with the docblock that explained them by naming the capacity grid,
+  which does not import the module. That was the stale comment listed two
+  sections up; it is fixed rather than carried.
 - **`.heat-cell__sd-tag` is improved, not solved** — 3.85 on the demand ramp.
   Opacity cannot close it; the answer is a lower cap or a tag told apart by
   weight.
