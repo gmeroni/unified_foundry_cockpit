@@ -68,6 +68,20 @@ strip to 1077px — the whole conclusion on one screen. The marketing language
 earns the top of a briefing surface; it does not earn the top of a surface
 somebody opens forty times a day to change a number.
 
+**Correction: 1077 was measured on the mockup's five lanes, and the app has
+eight.** Rebuilt against real data the field ends at **1247** at 1280 — hero
+332, band head 159, field 597 — so the cover strip sits ~170px *below* a 1080
+fold. The committed seed cannot pack at all, since every project is Q3.26, and
+the live set packs 23 projects into roughly eight lanes, so eight is the real
+case and five was the drawing.
+
+The honest claim is **"five lanes fit, eight do not, and ultrawide fixes it"**:
+at 3440 the whole conclusion — hero, head and toolbar on one row, field, cliff,
+legend — clears the 1440 fold with room. That is the height dividend doing
+exactly what this direction says it does, and it is a better argument for
+ultrawide than the one the plan originally made about axis width. The rule
+above is unchanged; only the number it was justified with was a drawing's.
+
 ---
 
 ## Colour
@@ -228,6 +242,19 @@ the longest in the app is Capacity's, at 4.76 dark — but **an eyebrow is
 computed prose too**, so this is the same defect one axis along, bounded
 rather than closed. If a screen wants a full-width eyebrow, the scrim extends;
 the text does not get brighter.
+
+**Independently confirmed on a built view.** The Roadmap's eyebrow is 31
+characters and measures **10.22 light / 4.97 dark at 1280**, which lands on
+the four-phrase row above to the hundredth in dark. Two different people
+measuring two different strings on two different screens and landing on the
+same curve is what makes this a property of text *length* rather than of
+anything about those pages.
+
+It is also the thinnest margin on that screen at 0.47 over AA, and it moves on
+data: "Full horizon · Q3.26 · 3 months" on the committed seed becomes "Full
+horizon · Q2.26 to Q3.28 · 30 months" on a long one — five characters further
+along the curve. Still inside the table's range, and still the one string on
+that page that can walk toward the cliff without anybody editing it.
 
 ### One indigo cannot do both jobs on a dark page — *if the label is white*
 
