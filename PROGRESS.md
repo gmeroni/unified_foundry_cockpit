@@ -35,7 +35,7 @@ pairs per theme. `test:e2e` in full is the coordinator's run.
 | States, refusals, `/admin`, error pages | **done** `cdb7e94` |
 | Shared reconciliation pass | **done** |
 | Project Estimates | **running** — unblocked |
-| Roadmap | **running** — unblocked |
+| Roadmap | **done** `36dfa44` |
 
 **The merge gate is open and already absorbed.** `worktree-cockpit-ui-four`
 merged to `main` as `eaf7c6f` (PR #11), and `origin/main` is a **full
@@ -47,9 +47,36 @@ unmerged branch; that was over-cautious rather than wrong, and the cost was
 one dead `--segbar-h` and ~20 unrenamed `variant` call sites, both now in the
 Estimates brief.
 
-Everything not blocked by the merge gate is built. What remains before this is
-reviewable as a whole: the reconciliation pass (below), one serial full-suite
-and e2e run by the coordinator, and the whole-branch review.
+Six of seven views are committed. What remains: Estimates lands, then one
+serial full-suite and e2e run by the coordinator — the first time any of this
+is gated together — and then the whole-branch review.
+
+**Three things the serial run has to settle, because nothing has checked them
+together yet.** Every number in this file was measured by one agent against a
+tree that four others were editing.
+
+1. `e2e/fixtures.ts` has had **two** landmarks re-pinned by two agents in one
+   file with no merge (`roadmap` → tablist, and whatever Estimates needs).
+   Both must resolve, or a sweep aborts at that navigation and reports
+   nothing — which is how a stale landmark hid 378 contrast pairs for a day.
+2. `e2e/money.spec.ts`'s `demand` array is being re-derived while its
+   `contract` array was re-derived yesterday. Both must hold, and **no euro
+   figure may have moved** in either.
+3. The app contrast sweep has never run across all seven rebuilt views in one
+   pass. It currently scores 1188 pairs per theme; that number should go up
+   again with Estimates, and a number that goes *down* means a route stopped
+   being reached.
+
+**And a measured bound on what that sweep is worth.** `e2e/contrast.spec.ts`
+loads each route once and measures it **at rest**. Driven by hand with every
+card on `/demand` expanded, the same probe scores **760 pairs against the 142
+the sweep records** — so on that route the gate sees roughly a fifth of the
+text, and it found a real failure in the other four fifths. Its own header
+says it cannot see behind a click; this is the number attached to that
+sentence. Every drawer, dialog, menu, validation message and error state in
+the app is in the same blind spot. Closing it means driving interactions
+rather than loading pages, which is a different kind of spec and a real cost;
+knowing the ratio is the prerequisite for deciding whether to pay it.
 
 **The merge gate is still shut.** `worktree-cockpit-ui-four` is unmerged
 (`c277465`; `main` is still `a017d9e`) and owns `src/views/Demand/**` and
