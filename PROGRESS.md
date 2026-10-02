@@ -429,6 +429,15 @@ than an edit:
 
 Carried deliberately. Each is a real thing somebody should do, not a worry.
 
+- **Seven real client project names stay in the Roadmap comments. DECIDED —
+  KEEP THEM, and do not "fix" this.** `roadmapModel.ts`, `RoadmapRow.tsx` and
+  `index.tsx` explain the name-stem heuristic by naming the live initiatives it
+  exists for, which is what makes the heuristic reviewable. The minifier strips
+  comments, so `check:seed` is right that they are not a chunk leak. The eighth
+  occurrence was different in kind — a rendered `title` tooltip, which DID ship
+  in a public chunk — and that one is fixed in `72967b4`. The two cases are not
+  the same decision and the gate correctly separates them.
+
 - **No `--fill-*` tier in the app.** `DESIGN.md` separates 4.5:1 text inks from
   3:1 non-text fills; the app draws bars, chart series and KPI rules in the ink
   tokens. Adding three tokens without rewiring them seeds three dead tokens,
