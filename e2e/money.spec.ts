@@ -196,7 +196,34 @@ const MONEY: Record<RouteName, string[]> = {
     // The rail: the claim, the two asks, the footing line, two cross-refs.
     '€95,000', '€54,450', '€54,450', '€40,550', '€95,000', '€95,000', '€95,000',
   ],
-  data: [],
+  // THE REFERENCE SCREEN PRINTS MONEY NOW, AND NOTHING MOVED TO GET HERE.
+  // This pinned `[]` while the view was a settings form; `b051b26` rebuilt it
+  // around the rate card and the two cost tiers. So these are ADDITIONS to an
+  // empty array, never changes to a filled one -- which is the one distinction
+  // an ordered array of tokens cannot make on its own, and the reason every
+  // line below names where its figure is computed and already pinned:
+  //
+  //   * the five day rates, €380 to €1,100 -- src/views/Data/dataModel.test.ts
+  //     ('counts five distinct day rates', rateSpan { min: 380, max: 1100 })
+  //   * €300,080 = cost.baselineValue, 375.1 MD × €800 -- src/engine/oracle.test.ts
+  //   * €318,400 = cost.flexValue,     636.8 MD × €500 -- src/engine/oracle.test.ts
+  //
+  // This screen therefore computes no euro figure of its own, which is the
+  // property actually worth pinning about a reference screen. Found by the
+  // first serial gate run, 2026-10-02.
+  //
+  // €318,400 IS THE SEED, NOT THE DEPLOYMENT. dataModel.ts branches on
+  // `flexValue === 0` and the live store takes that branch — no quarter there
+  // has ever crossed the man-day pool. The seed crosses it, so the else-branch
+  // prose is what renders here, and only here.
+  data: [
+    // The band's claim: the span of the ladder, low then high.
+    '€380', '€1,100',
+    // The ladder itself: every distinct rate the card can charge, ascending.
+    '€380', '€500', '€800', '€900', '€1,100',
+    // The rate-card prose: the two tiers, baseline then flex.
+    '€300,080', '€318,400',
+  ],
 };
 
 for (const route of ROUTE_NAMES) {

@@ -41,8 +41,20 @@ const CELL = 'Junior Engineer — Aug 26';
  * test and the demo a more confusing story; db/seed.sql's rate_config is where
  * to change it if the story matters more.
  */
-const ACTUAL_BEFORE = 'ACTUAL\n€618,480';
-const ACTUAL_AFTER = 'ACTUAL\n€611,010';
+/*
+ * THE LABEL CHANGED AND THE FIGURES DID NOT. These were
+ * `'ACTUAL\n€618,480'` and `'ACTUAL\n€611,010'`, read out of a strip that
+ * said 'Estimate €0 · Actual €618,480 · Variance -€618,480'. `9a01276`
+ * deleted that wording as a defect: it is correct arithmetic across two
+ * different measurement bases, and it reads as a catastrophic overrun on a
+ * quarter nobody has quoted. The band says `Client estimate` and `Internal
+ * cost` now, which is the whole point of the rebuild.
+ *
+ * So this spec was pinning the bug by its copy. The two euro figures are
+ * unchanged, and the threshold story above is still why the total goes DOWN.
+ */
+const COST_BEFORE = 'Internal cost\t€618,480';
+const COST_AFTER = 'Internal cost\t€611,010';
 
 test('an estimate edit reaches the database and survives a reload', async ({
   page,
@@ -54,19 +66,30 @@ test('an estimate edit reaches the database and survives a reload', async ({
 
   const cell = page.getByRole('textbox', { name: CELL });
   await expect(cell).toHaveValue('1');
-  const summary = page.getByRole('region', { name: /estimate summary/ });
-  expect(await summary.innerText()).toContain(ACTUAL_BEFORE);
+  // THE NAMED REGION IS GONE, AND `main` IS THE MOVE BOTH SIBLING TESTS
+  // ALREADY MADE. This read `getByRole('region', { name: /estimate summary/ })`
+  // until `9a01276` rebuilt the drawer into the page's closing band. That band
+  // is the shared `Band` primitive, whose <section> is named by its own COMPUTED
+  // claim, so there is no stable accessible name left to select on --
+  // money.spec.ts's demand-band and contract-hero tests record the same
+  // reasoning, and the same instruction not to "restore" a synthetic name to
+  // make a locator look stronger.
+  //
+  // Nothing was asserted away: the guarantee is that the roll-up on screen
+  // moved when the cell did, and a reading-order substring of `main` holds it.
+  const rollup = () => page.getByRole('main').innerText();
+  expect(await rollup()).toContain(COST_BEFORE);
 
   const saved = waitForStatePut(page);
   await cell.fill('2.5');
   await cell.press('Enter'); // Enter commits and blurs; blur alone would do it too.
   expect((await saved).status()).toBe(200);
-  expect(await summary.innerText()).toContain(ACTUAL_AFTER);
+  expect(await rollup()).toContain(COST_AFTER);
 
   await page.reload();
   await page.getByRole('button', { name: `Expand ${PROJECT}` }).click();
   await expect(cell).toHaveValue('2.5');
-  expect(await summary.innerText()).toContain(ACTUAL_AFTER);
+  expect(await rollup()).toContain(COST_AFTER);
 
   // A reload alone does NOT prove the database took it: persistence.ts writes
   // localStorage on every save too, and a reload can be served from that cache.

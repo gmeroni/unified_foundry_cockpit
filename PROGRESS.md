@@ -2,32 +2,113 @@
 
 ## Picking this up in a fresh session — start here
 
-Working tree is **clean**; 32 commits on `worktree-cockpit-sheet-redesign`,
-nothing pushed, nothing merged to `main`. `origin/main` is already a full
-ancestor, so there is nothing to rebase.
+Working tree is **clean**; **54** commits on `worktree-cockpit-sheet-redesign`,
+nothing pushed, nothing merged to `main`. `origin/main` is `eaf7c6f` and is
+already a full ancestor, so there is nothing to rebase.
+
+The "Commits so far" ledger below lists **34** of those 54 — the Stripi era,
+down to `f8793dd`. The 20 beneath it are the superseded Carbon/drench phase,
+and they are still on the branch. Earlier versions of this file said "32
+commits" and meant the ledger, not the branch.
 
 **Read, in this order:** this file, then `DESIGN.md` (especially the twelve
 "Rules that are arguments" — each one cost something), then
 `design/BRIEF-stripi.md` if you are touching the mockups.
 
-**The immediate next task is the serial gate run, and it has never happened.**
-Every number in this file was measured by one agent against a tree that up to
-four others were editing concurrently. Nothing has been gated together.
+**The serial gate run has now happened — 2026-10-02.** Every number written
+in this file before that date was measured by one agent against a tree up to
+four others were editing concurrently. The numbers below are the first taken
+on a clean, quiet tree with nothing else holding a slot, which is what turns
+thirty-three separate claims of green into one.
 
 ```bash
-npm test                 # last clean: 76 files / 1488 passed / 20 skipped
-npm run typecheck && npm run lint && npm run build
-npx playwright test      # ~13 min. NOTHING ELSE MAY HOLD A next dev SLOT.
-node design/contrast.mjs            # mockups: expect 0 failing, 34 screen-themes
-node design/contrast.mjs _selftest  # expect exactly 5 planted failures per theme
+npm test                 # 76 files / 1488 passed / 20 skipped          GREEN
+npm run lint             # clean                                        GREEN
+npm run build            # clean, 14 routes                             GREEN
+npx playwright test      # 72 passed / 1 skipped, exit 0                GREEN
+                         # 4.0m here, 6.9m on the first run.
+                         # NOTHING ELSE MAY HOLD A next dev SLOT.
+node design/contrast.mjs            # 0 failing, 36 screen-themes       GREEN
+node design/contrast.mjs _selftest  # exactly 5 per theme, all 5 classes GREEN
+node design/measure.mjs             # 0 problems, 17 screens            GREEN
 ```
+
+`npm run build` runs `npm run typecheck` itself — all three `tsc` projects —
+so the separate `npm run typecheck` this file used to chain ahead of it is a
+second copy of one gate, not a second gate.
+
+**34 screen-themes was stale; the real number is 36** — 18 sheets x 2 themes,
+with `03-estimates-cohere` excluded by name as documented below. The alarm
+this file wanted is a count that goes *down*, because that means a sheet
+stopped being reached. It went up.
 
 `design/contrast.mjs` needs a static server first:
 `npx serve --listen 4321 design/mockups`. With nothing listening it **hangs on
 fetch rather than skipping**, which reads as slow rather than broken. And do
 not chain it with `&&` — it exits non-zero by design on `_selftest`.
 
-**After the run:** the whole-branch review, then
+**It came back 3 failed / 69 passed / 1 skipped in 6.9m. All three are now
+fixed, and the re-run is 72 passed / 1 skipped / 0 failed, exit 0.** None of
+the three was a money-model bug, and no euro figure moved in any of them.
+
+**What they cost, as the argument for this gate existing.** Three defects,
+all in e2e, all in files whose owning commits reported `npm test`, typecheck,
+lint and build clean — because not one of those four gates runs a browser.
+`9a01276`'s own message says `e2e/fixtures.ts` was left untouched so the
+landmark would resolve: right about that file, and unaware of two others.
+
+1. **`concurrency.spec.ts:69` — the spec, not the app. FIXED.**
+   `getByText(MARKER)` became a strict-mode violation when the rebuilt card
+   summary started printing project names in its generated prose: the marker
+   resolved both to `.fig__n` ("2 projects · Fathom Analytics and Renamed by
+   the …") and to the card's own name cell. Both matches proved the rename
+   arrived, so it was an ambiguous locator and never a failed assertion — the
+   THIRD source of the clash that file's header already documents twice. Now
+   `{ exact: true }`, and deliberately not the name cell's class: that file
+   commits itself to role and accessible name over CSS, and the prose line can
+   never equal the marker exactly because it always carries its own count.
+2. **`estimate-edit.spec.ts:58` — the spec, and it was pinning the defect.
+   FIXED.** It asked for a `region` named /estimate summary/ and for the
+   string `ACTUAL\n€618,480`, and burned its full 90s timeout when neither
+   answered. Both were the band `9a01276` removed ON PURPOSE: "Estimate €0 ·
+   Actual €618,480 · Variance -€618,480" is correct arithmetic across two
+   measurement bases and reads as a catastrophic overrun on a quarter nobody
+   has quoted. So this was the app being right and the spec pinning the bug by
+   its copy — not the accidental a11y regression it looked like.
+
+   Re-pointed at a reading-order substring of `main`
+   (`Internal cost\t€618,480` → `…€611,010`). That is the move
+   `money.spec.ts`'s demand-band and contract-hero tests had already made, for
+   the same reason — the band is the shared `Band` primitive and its
+   `<section>` is named by its own computed claim, so there is no stable
+   accessible name to select on — and both of those tests also say in so many
+   words not to restore a synthetic name to make a locator look stronger. The
+   two euro figures are unchanged.
+3. **`money.spec.ts` on `data` — a screen started printing money, no euro
+   figure moved. RE-PINNED, deliberately.** `MONEY.data` held the empty array
+   from when that view was a settings form; `b051b26` rebuilt it around the
+   rate card and the two cost tiers. The nine figures were each traced to
+   somewhere that already computes and pins them before the array was touched:
+
+   - `€380 … €1,100` — the band's span claim, `views/Data/index.tsx`
+   - `€380 €500 €800 €900 €1,100` — the ladder ascending, `RateLadder.tsx`;
+     `rateCount` 5 and `rateSpan { min: 380, max: 1100 }` in
+     `views/Data/dataModel.test.ts`
+   - `€300,080` = `cost.baselineValue` (375.1 MD × €800) and `€318,400` =
+     `cost.flexValue` (636.8 MD × €500) — both in `engine/oracle.test.ts`,
+     rendered by the rate-card prose in `dataModel.ts`
+
+   So the screen computes no euro figure of its own, which is the property
+   worth pinning about a reference screen. `cockpit`, `capacity`, `demand`,
+   `roadmap` and `contract` all pin **unchanged**, as do the funding
+   breakdown and both basis specs.
+
+   **€318,400 is seed-only, and the pin says so.** `dataModel.ts` branches on
+   `flexValue === 0`; the live store takes that branch because no quarter
+   there has ever crossed the man-day pool. See [[cockpit-tiering-dormant]]
+   territory — the seed crosses it, so only the seed renders this figure.
+
+**After those:** the whole-branch review, then
 `superpowers:finishing-a-development-branch`. Pushing, opening a PR and
 merging are the user's calls and have not been authorised.
 
@@ -62,10 +143,16 @@ Branch `worktree-cockpit-sheet-redesign`. Nothing pushed; nothing merged to
 `main`. Updated as work lands — if a line here disagrees with the code, the
 code is right and this file is stale.
 
-**Baselines right now:** `npm test` 73 files / 1432 passed / 20 skipped ·
-typecheck, lint, build clean · `design/contrast.mjs` and `design/measure.mjs`
-clean on all 8 mockups in both themes · `e2e/contrast.spec.ts` **green**, 1188
-pairs per theme. `test:e2e` in full is the coordinator's run.
+**Baselines, all from the serial run of 2026-10-02:** `npm test` **76 files /
+1488 passed / 20 skipped** · lint clean · build clean, 14 routes ·
+`design/contrast.mjs` **0 failing over 36 screen-themes**, and its `_selftest`
+still finds exactly its 5 planted failures per theme · `design/measure.mjs`
+**0 problems over 17 screens** · `npx playwright test` **72 passed / 1 skipped /
+0 failed**, exit 0 — three failures on the first run, all three fixed, all three
+named above.
+
+The "73 files / 1432 passed" and "all 8 mockups" that stood here predate the
+last four views and ten of the sheets.
 
 ---
 
@@ -76,9 +163,9 @@ pairs per theme. `test:e2e` in full is the coordinator's run.
 | 0 · Product truth, direction | **done** — `PRODUCT.md`, `DESIGN.md` |
 | 1 · Mockups, 8 screens | **done** — both themes, three widths, gated |
 | 2 · Foundations | **done** — tokens, frost removal, shell, primitives, typeface |
-| 3 · The views | **1 of 7** — Cockpit done, Capacity running |
+| 3 · The views | **done** — 7 of 7, every one committed |
 | 4 · Capability | partly, as riders on the views |
-| 5 · Verification | continuous; the whole-branch review has not run |
+| 5 · Verification | serial gate run **done** 2026-10-02; the whole-branch review has not run |
 
 ### Phase 3, view by view
 
@@ -92,7 +179,7 @@ pairs per theme. `test:e2e` in full is the coordinator's run.
 | Data & Settings | **done** `b051b26` |
 | States, refusals, `/admin`, error pages | **done** `cdb7e94` |
 | Shared reconciliation pass | **done** |
-| Project Estimates | **running** — unblocked |
+| Project Estimates | **done** `9a01276` — it is the `/demand` route, under `src/views/Demand/`; there is no `src/views/Estimates` |
 | Roadmap | **done** `36dfa44` |
 
 **The merge gate is open and already absorbed.** `worktree-cockpit-ui-four`
@@ -105,47 +192,58 @@ unmerged branch; that was over-cautious rather than wrong, and the cost was
 one dead `--segbar-h` and ~20 unrenamed `variant` call sites, both now in the
 Estimates brief.
 
-Six of seven views are committed. What remains: Estimates lands, then one
-serial full-suite and e2e run by the coordinator — the first time any of this
-is gated together — and then the whole-branch review.
+All seven views are committed, Estimates included (`9a01276`), and the serial
+full-suite run has happened. What remains: the whole-branch review, then
+`superpowers:finishing-a-development-branch`.
 
-**Three things the serial run has to settle, because nothing has checked them
-together yet.** Every number in this file was measured by one agent against a
-tree that four others were editing.
+**The three things the serial run had to settle — all three settled,
+2026-10-02.**
 
-1. `e2e/fixtures.ts` has had **two** landmarks re-pinned by two agents in one
-   file with no merge (`roadmap` → tablist, and whatever Estimates needs).
-   Both must resolve, or a sweep aborts at that navigation and reports
-   nothing — which is how a stale landmark hid 378 contrast pairs for a day.
-2. `e2e/money.spec.ts`'s `demand` array is being re-derived while its
-   `contract` array was re-derived yesterday. Both must hold, and **no euro
-   figure may have moved** in either.
-3. The app contrast sweep has never run across all seven rebuilt views in one
-   pass. It currently scores 1188 pairs per theme; that number should go up
-   again with Estimates, and a number that goes *down* means a route stopped
-   being reached.
+1. **Both `e2e/fixtures.ts` landmarks resolve.** The sweep reached all six
+   routes in both themes and every `smoke.spec.ts` landmark passed, so the
+   two unmerged re-pins did not collide. One landmark **did** turn out to be
+   dead, but not in that file: `estimate-edit.spec.ts` asks for a `region`
+   named /estimate summary/ and nothing answers. Fifth instance.
+2. **No euro figure moved.** Five of the six route pins hold exactly, and so
+   do the funding breakdown and both basis specs. The one failure is `data`
+   gaining nine figures where it pinned none — a screen that started
+   printing money, which is a different thing from a figure that changed.
+3. **The sweep went up: 1188 → 1346 pairs per theme**, and no route lost
+   any. `demand` 142 → 225 and `roadmap` 38 → 113 are the Estimates and
+   Roadmap work arriving. Nothing went down, so no route stopped being
+   reached.
 
 **And a measured bound on what that sweep is worth.** `e2e/contrast.spec.ts`
 loads each route once and measures it **at rest**. Driven by hand with every
 card on `/demand` expanded, the same probe scores **760 pairs against the 142
 the sweep records** — so on that route the gate sees roughly a fifth of the
-text, and it found a real failure in the other four fifths. Its own header
+text, and it found a real failure in the other four fifths.
+
+**That denominator has since moved to 225** (serial run, 2026-10-02), so the
+ratio is no longer a fifth and the honest thing to say is that nobody has
+re-measured it. The 760 was taken on the pre-Estimates build; dividing the
+old numerator by the new denominator would be modelling, which is rule 5 of
+the list at the bottom of this file. Re-drive it before quoting a ratio. Its own header
 says it cannot see behind a click; this is the number attached to that
 sentence. Every drawer, dialog, menu, validation message and error state in
 the app is in the same blind spot. Closing it means driving interactions
 rather than loading pages, which is a different kind of spec and a real cost;
 knowing the ratio is the prerequisite for deciding whether to pay it.
 
-**The merge gate is still shut.** `worktree-cockpit-ui-four` is unmerged
-(`c277465`; `main` is still `a017d9e`) and owns `src/views/Demand/**` and
-`src/views/Roadmap/roadmapModel.ts`. Estimates and Roadmap cannot start until
-it lands. Everything else routes around it.
+**The merge gate is open.** A paragraph here used to say it was shut — that
+`main` was still `a017d9e`, and that Estimates and Roadmap could not start. It
+contradicted the section above, which is the correct one. Re-verified
+2026-10-02: `main` is `eaf7c6f`, PR #11 is in, and
+`git merge-base --is-ancestor main HEAD` passes. Nothing on this branch is
+waiting on another branch.
 
 ---
 
 ## Commits so far
 
 ```
+HEAD     fix(gates): the first serial run found three, and none was the money model
+7dfed34  docs: a cold-start handoff, because this session is out of context
 07b7966  fix(ui): a sticky rail was parking its own heading under the fixed nav
 9a01276  feat(estimates): the drawer was the claim, and three words were the bug
 c459466  docs: the contrast sweep sees a fifth of /demand, and now there is a number
@@ -184,7 +282,9 @@ f8793dd  fix(gates): the checker could not see a gradient, and it under-reported
 
 ## Running work, and the one resource that is exclusive
 
-Five agents share this worktree, each owning one directory:
+**Historical, and still the rule for next time — no agents are running now;
+all of them landed.** Five agents shared this worktree, each owning one
+directory:
 `src/components/ui` + `src/styles` + `app/globals.css` + Cockpit (extraction),
 `src/views/Capacity`, `src/views/Contract`, `src/views/Data`, and the
 `app/` error / refusal / admin surfaces + `app/states.css`.
@@ -226,9 +326,11 @@ exclusive, and while any agent holds it `npm run test:e2e` aborts at
 
 ## The app contrast gate is GREEN
 
-`e2e/contrast.spec.ts` passes in both themes, **1188 pairs scored per theme**
-across six routes (cockpit 189, capacity 437, demand 142, roadmap 38, contract
-148, data 234), and the fixture still finds exactly its six planted failures.
+`e2e/contrast.spec.ts` passes in both themes, **1346 pairs scored per theme**
+across six routes (cockpit 189, capacity 437, demand 225, roadmap 113,
+contract 148, data 234), and the fixture still finds exactly its planted
+failures. Measured in the serial run of 2026-10-02; it was 1188 with demand
+at 142 and roadmap at 38 before Estimates and the Roadmap strip landed.
 
 The four pairs this section used to list were one decision and not four bugs.
 **The eyebrow recipe took `--c-text-muted`.** `--c-text-faint` measures 5.08
@@ -341,8 +443,8 @@ Carried deliberately. Each is a real thing somebody should do, not a worry.
   data input moved to `--c-border-strong`; ~7 per-view hand-rolled inputs still
   draw their boundary in the row rule at 1.23:1. Most are under `Demand/`.
 - **26 call sites still say `variant="subtle"` / `"danger"`.** A three-entry
-  alias table maps them; 20 are under `Demand/`. Staged rename, blocked on the
-  merge gate.
+  alias table maps them; 20 are under `Demand/`. Staged rename, **no longer
+  blocked** — the gate is open and `Demand/` has been in the tree all along.
 - **`/admin` is a fourth page width.** Inline `72rem`, outside the `(cockpit)`
   layout, so it never had the shared container.
 - **`divergingTint` / `divergingTintStyle` in `src/lib/tint.ts` are dead.**
