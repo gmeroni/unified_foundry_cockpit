@@ -1,5 +1,63 @@
 # Redesign progress
 
+## Picking this up in a fresh session — start here
+
+Working tree is **clean**; 32 commits on `worktree-cockpit-sheet-redesign`,
+nothing pushed, nothing merged to `main`. `origin/main` is already a full
+ancestor, so there is nothing to rebase.
+
+**Read, in this order:** this file, then `DESIGN.md` (especially the twelve
+"Rules that are arguments" — each one cost something), then
+`design/BRIEF-stripi.md` if you are touching the mockups.
+
+**The immediate next task is the serial gate run, and it has never happened.**
+Every number in this file was measured by one agent against a tree that up to
+four others were editing concurrently. Nothing has been gated together.
+
+```bash
+npm test                 # last clean: 76 files / 1488 passed / 20 skipped
+npm run typecheck && npm run lint && npm run build
+npx playwright test      # ~13 min. NOTHING ELSE MAY HOLD A next dev SLOT.
+node design/contrast.mjs            # mockups: expect 0 failing, 34 screen-themes
+node design/contrast.mjs _selftest  # expect exactly 5 planted failures per theme
+```
+
+`design/contrast.mjs` needs a static server first:
+`npx serve --listen 4321 design/mockups`. With nothing listening it **hangs on
+fetch rather than skipping**, which reads as slow rather than broken. And do
+not chain it with `&&` — it exits non-zero by design on `_selftest`.
+
+**After the run:** the whole-branch review, then
+`superpowers:finishing-a-development-branch`. Pushing, opening a PR and
+merging are the user's calls and have not been authorised.
+
+### Hazards this worktree invented for itself
+
+Five agents shared one checkout. All three of these cost real time:
+
+- **The git index is shared.** `git add <paths> && git commit` commits the
+  *index*, not the paths — it swept five of another agent's staged renames
+  into one of my commits. Read `git diff --cached --name-status` immediately
+  before every commit, or scope with explicit paths.
+- **`next dev` is one server per project directory, not per port.** While any
+  agent holds it, `npm run test:e2e` aborts at `webServer` for everyone and
+  reports **0/0 rather than failing**. `next start` on another port does not
+  take the slot. `TaskStop` does not free it — `npx` spawns a grandchild;
+  use `Get-NetTCPConnection -LocalPort <n> -State Listen` then
+  `Stop-Process -Force`.
+- **`.next/` is shared too.** `next build` and `next dev` write it, so a
+  build recompiles under whoever is serving.
+
+Also: **do not use `preview_start`** — it runs against the primary checkout
+and ignores the config name it is given (it started a second `next dev` on
+3000 when asked for an attach-only entry on 5290). Mint fresh cookies;
+`.playwright-auth/*.json` is stale and returns a 303 that looks exactly like
+a wrong secret. A valid cookie can work through `fetch` and still 303 through
+Git Bash `curl`.
+
+---
+
+
 Branch `worktree-cockpit-sheet-redesign`. Nothing pushed; nothing merged to
 `main`. Updated as work lands — if a line here disagrees with the code, the
 code is right and this file is stale.
@@ -88,19 +146,38 @@ it lands. Everything else routes around it.
 ## Commits so far
 
 ```
-786d185  cockpit: the view rebuilt, the heatmap made a table, a sentence that reads the data
-655cd77  type: Geist out, IBM Plex in, via next/font/local
-0987fd2  ui: one page container, the IA split in the nav, and the primitives
-41caa90  cockpit: the ramp cap broke the ink flip it was meant to make safe
-3ad85fc  design: one nav box on every screen, and a better rule than the one I ruled
-ff5de24  design: the last three screens, and a theme override that ate its own modifiers
-4f7b8f7  design: the gate could not see an input, and the deck drew one meaning two ways
-c6913a4  tokens: port the app onto the Stripi system, and take the frost off
-ebdb459  design: give the stripi screens a theme toggle, and hide it from shots
-6cc81b8  docs: rewrite DESIGN.md for the direction that actually shipped
-2334ff5  design: the Stripi dark theme, measured, plus the tokens.css port spec
-a4110ab  design: the Stripi direction, on Stripe's own two design languages
-f8793dd  gates: the checker could not see a gradient, and it under-reported again
+07b7966  fix(ui): a sticky rail was parking its own heading under the fixed nav
+9a01276  feat(estimates): the drawer was the claim, and three words were the bug
+c459466  docs: the contrast sweep sees a fifth of /demand, and now there is a number
+b6572ad  docs(design): the fold claim was a drawing's number, and the eyebrow curve is confirmed
+36dfa44  feat(roadmap): the cover strip was a slab, and two tags printed on top of each other
+cc061be  docs: .next/ is a second shared resource and I never named it
+b239728  docs(design): a class with no rule behind it is invisible to every gate
+e21eec4  feat(gates): make the selector that keeps winning by accident declare its weight
+279569b  docs(ui): warn at the trap, not only in the design doc
+7989036  fix(ui): the hero's contrast stops depending on how long its headline is
+b995459  fix(gates): my toast fix doubled the sweep, so it goes back where it belongs
+d05273c  docs: every unblocked view is built; what is left is reconciliation and one serial gate run
+8213e47  feat(capacity): surface the orphan check, and stop the grid shrinking as the window grows
+cdb7e94  feat(states): eight refusal surfaces, three registers, and the ones nobody could reach
+b051b26  feat(data): the settings screen stops asserting things the store does not do
+02841aa  feat(contract): name the basis, because the page was printing two of them
+29bdb5f  feat(gates): point the pixel probe at the real app, not just the mockups
+1a44c28  refactor(ui): shared page primitives, so four views can be built at once
+9da6f50  docs: a progress file, because the plan's ledger never existed
+786d185  feat(cockpit): the view rebuilt, the heatmap made a table, and a sentence that reads the data
+655cd77  feat(type): Geist out, IBM Plex in, via next/font/local
+0987fd2  feat(ui): one page container, the IA split in the nav, and the primitives
+41caa90  fix(cockpit): the ramp cap broke the ink flip it was meant to make safe
+3ad85fc  fix(design): one nav box on every screen, and a better rule than the one I ruled
+ff5de24  feat(design): the last three screens, and a theme override that ate its own modifiers
+4f7b8f7  fix(design): the gate could not see an input, and the deck drew one meaning two ways
+c6913a4  feat(tokens): port the app onto the Stripi system, and take the frost off
+ebdb459  feat(design): give the stripi screens a theme toggle, and hide it from shots
+6cc81b8  docs(design): rewrite DESIGN.md for the direction that actually shipped
+2334ff5  feat(design): the Stripi dark theme, measured, plus the tokens.css port spec
+a4110ab  feat(design): the Stripi direction, on Stripe's own two design languages
+f8793dd  fix(gates): the checker could not see a gradient, and it under-reported again
 ```
 
 ---
