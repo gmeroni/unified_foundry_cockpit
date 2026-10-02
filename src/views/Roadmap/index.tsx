@@ -60,7 +60,7 @@ const MODES: { value: RoadmapMode; label: string; title: string }[] = [
     value: 'initiative',
     label: 'By initiative',
     title:
-      'Projects whose names share a stem draw as one bar — Upload HUB’s three parts, not three rows',
+      'Projects whose names share a stem draw as one bar — the three parts of one initiative, not three rows',
   },
   {
     value: 'project',
