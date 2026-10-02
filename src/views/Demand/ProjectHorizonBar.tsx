@@ -47,7 +47,7 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
 
       <div className="horizon__actions horizon__actions--before">
         <Button
-          variant="subtle"
+          variant="secondary"
           size="sm"
           onClick={() => addQuarterBefore(project.id)}
           title="Add the previous quarter (3 earlier months) to the front of this project"
@@ -55,7 +55,7 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
           ◂ quarter
         </Button>
         <Button
-          variant="subtle"
+          variant="secondary"
           size="sm"
           onClick={() => addMonthBefore(project.id)}
           title="Add one earlier month to the front of this project"
@@ -92,7 +92,7 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
 
       <div className="horizon__actions">
         <Button
-          variant="subtle"
+          variant="secondary"
           size="sm"
           onClick={() => addMonth(project.id)}
           title="Add one more month column to the end of this project"
@@ -100,7 +100,7 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
           month ▸
         </Button>
         <Button
-          variant="subtle"
+          variant="secondary"
           size="sm"
           onClick={() => addQuarter(project.id)}
           title="Add the next full quarter (3 months) to the end of this project"

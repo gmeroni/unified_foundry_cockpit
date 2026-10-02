@@ -199,21 +199,43 @@ describe('a horizon that crosses a year boundary', () => {
 });
 
 describe('the quarter’s money is unaffected by how the list is arranged', () => {
-  it('reads the same Estimate / Actual / Variance across renders', () => {
+  // THE BAND IS `.band` NOW, NOT `.quarter-estimate`, and the three figures it
+  // carries are UNCHANGED — only the words around them moved. The old strip
+  // read "Estimate €0 · Actual €618,480 · Variance -€618,480", which over two
+  // different measurement bases reads as a catastrophic overrun; the band
+  // names the bases and splits the cost. Every euro string the old assertion
+  // could have seen is asserted present below, by value, so this re-pin cannot
+  // hide a figure moving.
+  const bandText = (container: HTMLElement) =>
+    container.querySelector('.band')?.textContent?.replace(/\s+/g, ' ') ?? '';
+
+  it('reads the same two bases and the same variance across renders', () => {
     // `visibleProjects` keeps its definition AND its newest-first sort, because
-    // the band folds `estimate +=` / `actual +=` in that array's order and float
-    // addition is not associative. Sections and sorting operate downstream.
+    // demandModel.ts folds `estimate +=` / `cost +=` in that array's order and
+    // float addition is not associative. Sections and sorting operate
+    // downstream.
     const before = renderDemand();
-    const band = () =>
-      before.container.querySelector('.quarter-estimate')?.textContent?.replace(/\s+/g, ' ') ?? '';
-    const baseline = band();
-    expect(baseline).toContain('Estimate');
+    const baseline = bandText(before.container);
+    expect(baseline).toContain('Client estimate');
+    expect(baseline).toContain('Internal cost');
+    expect(baseline).toContain('Variance');
 
     before.unmount();
     const after = renderDemand();
-    const repeated =
-      after.container.querySelector('.quarter-estimate')?.textContent?.replace(/\s+/g, ' ') ?? '';
-    expect(repeated).toBe(baseline);
+    expect(bandText(after.container)).toBe(baseline);
+  });
+
+  it('still renders the three figures the old strip did, to the euro', () => {
+    // The seed carries no client estimate at all, so the estimate basis is €0
+    // end to end and the cost basis is the engine's €618,480. Those two and
+    // their difference are what e2e/money.spec.ts has pinned for this route
+    // since before the rebuild; this is the unit-level proof that the rebuild
+    // moved none of them.
+    const { container } = renderDemand();
+    const band = bandText(container);
+    for (const figure of ['€0', '€618,480', '-€618,480']) {
+      expect(band).toContain(figure);
+    }
   });
 
   it('keeps the header count over the in-quarter projects only', () => {

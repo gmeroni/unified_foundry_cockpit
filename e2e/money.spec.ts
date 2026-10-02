@@ -103,7 +103,46 @@ async function moneyOn(page: Page): Promise<string[]> {
 const MONEY: Record<RouteName, string[]> = {
   cockpit: [],
   capacity: [],
-  demand: ['€0', '€618,480', '-€618,480'],
+  // The screen now names its BASIS everywhere a figure appears, for the reason
+  // Contract's pin below records: the app holds two euro figures for the same
+  // work and this page printed both with nothing between them saying they were
+  // different measurements. The old strip read "Estimate €0 · Actual €618,480
+  // · Variance -€618,480", which over two bases reads as a catastrophic
+  // overrun. It is a quarter nobody has quoted.
+  //
+  // EVERY VALUE IN THE PREVIOUS PIN STILL APPEARS HERE, UNCHANGED, and none of
+  // the three moved: `€0` is the client-estimate basis, `€618,480` the cost
+  // basis, `-€618,480` their difference — the same three the quarter summary
+  // carried. The sixteen additions are the cost basis's two halves and the
+  // repeats of the four in the hero and in the footing caption; all four are
+  // already pinned in src/engine/oracle.test.ts (contractedValue 523,480,
+  // pipelineValue 95,000, and 523,480 + 95,000 = 618,480) and in
+  // src/views/Demand/demandModel.test.ts, which asserts this view's split
+  // reproduces the engine's rather than computing a second one.
+  //
+  // The count rises from 3 to 19 because the hero quotes the cost in its lede
+  // and its figure strip and the band's caption quotes its own arithmetic, and
+  // `moneyOn` scans all of <main>. That is deliberate: this array holds
+  // TOKENS, not words, so rewording a caption is free and only adding,
+  // removing or reordering a FIGURE moves it.
+  demand: [
+    // Hero: the lede quotes the cost and its two halves…
+    '€618,480', '€523,480', '€95,000',
+    // …then the four figures: estimate, cost, on a WO, on none.
+    '€0', '€618,480', '€523,480', '€95,000',
+    // The band's claim.
+    '€618,480',
+    // The ledger: the two bases, the cost's two halves indented under it, and
+    // the variance in the foot.
+    '€0', '€618,480', '€523,480', '€95,000', '-€618,480',
+    // Its footing caption, which quotes both identities in full.
+    '€523,480', '€95,000', '€618,480', '€0', '€618,480', '-€618,480',
+    // AND NOTHING FROM THE CARDS, which is a property of the seed rather than
+    // of the view: every `clientEstimate` is null, so every collapsed card
+    // renders an em dash where its estimate would be, and no seed project
+    // carries a `fundingSplit` to print a `€…k` chip. Give one an estimate and
+    // this array grows in the middle, card order first.
+  ],
   // Empty because the committed seed carries no client estimates, and the
   // Roadmap prints `Project.clientEstimate` rather than the engine's computed
   // cost. Not "the page is unwired": every gutter shows an em dash. Give any
@@ -209,11 +248,39 @@ test('the contract hero states both bases, in reading order', async ({ page }) =
   );
 });
 
-test('the demand quarter summary reconciles estimate, actual and variance', async ({ page }) => {
+test('the demand band states both bases, in reading order, and foots', async ({ page }) => {
   await gotoRoute(page, 'demand');
-  const summary = page.getByRole('region', { name: /estimate summary/ });
-  expect(await summary.innerText()).toBe(
-    'Q3.26\nacross 8 projects in view\nESTIMATE\n€0\nACTUAL\n€618,480\nVARIANCE\n-€618,480',
+  // A READING-ORDER SUBSTRING OF `main`, NOT A NAMED REGION, and the change
+  // is forced rather than a capitulation. This band is the shared `Band`
+  // primitive, whose <section> is named by its own claim — and the claim is
+  // computed from the data, so there is no stable accessible name to select
+  // on. Contract's hero test made the same move for the same reason: the
+  // guarantee worth protecting is that a screen-reader user hears the same
+  // figures in the same order a sighted one reads, and adjacent text in
+  // source order is a plainer way to hold it than a synthetic name somebody
+  // has to keep in step with the visible one.
+  //
+  // THE ROW LABELS ARE THE POINT. "Client estimate" and "Internal cost" are
+  // what the previous version of this screen did not say, and saying them is
+  // the difference between a €618,480 overrun and a quarter nobody has
+  // quoted. The tabs are the table's cell boundaries in `innerText`.
+  const main = await page.getByRole('main').innerText();
+  expect(main).toContain(
+    'Basis\tQ3.26\tShare of the internal cost\n' +
+      'Client estimate\t€0\tNot split by Work Order\n' +
+      'Internal cost\t€618,480\t\n' +
+      '85% on a Work Order\n15% on none\n\n' +
+      'On a Work Order\t€523,480\n' +
+      'On none\t€95,000\n' +
+      'Variance\t-€618,480\tEstimate − cost',
+  );
+  // And the identity underneath it, computed in demandModel.ts beside the
+  // figures it claims about. Pinned WHOLE: a substring pin is how "€0 ahead
+  // of contract" passes.
+  expect(main).toContain(
+    '€523,480 on a Work Order + €95,000 on none = €618,480 of cost. ' +
+      '€0 of estimate − €618,480 of cost = -€618,480. No project on the page is quoted, ' +
+      'so the estimate column counts nothing and the cost column counts all of them.',
   );
 });
 

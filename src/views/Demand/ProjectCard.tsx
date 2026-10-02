@@ -232,7 +232,7 @@ export function ProjectCard({
             </span>
             {archived && (
               <Button
-                variant="subtle"
+                variant="secondary"
                 size="sm"
                 className="pc-sum__unarchive"
                 aria-label={`Unarchive ${project.name}`}

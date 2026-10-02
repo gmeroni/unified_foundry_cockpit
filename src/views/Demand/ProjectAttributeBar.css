@@ -92,6 +92,20 @@
   padding-left: var(--sp-1);
 }
 
+/* THE LABEL IS THE BODY INK AND THE TONE IS THE EDGE AND THE GROUND, which is
+   a rule rather than a tuning. DESIGN.md: a label owes 4.5:1 and takes a TEXT
+   ink; a bar, a swatch or an edge is a non-text graphic owing 3:1 and takes a
+   FILL. The funding tokens are fills — they are the four series of a chart —
+   and this rule was spending one of them on 11px/600 text.
+   MEASURED, dark, 1280 and 3440, on the painted pixel under the glyphs:
+   `--c-fund-value` (#ab7a48) on this control's own 10% ground scored 4.40
+   against a 4.5 requirement. The other three pass today, which is exactly
+   what makes this the kind of defect that ships — one of four series happens
+   to be darker.
+   NOTHING IS LOST. The source is identified three times over: the 3px left
+   edge, the tinted ground, and the control's own text, which IS the source's
+   name. DESIGN.md's table calls for colour plus the two-letter code; the
+   colour has not gone anywhere. */
 .attr-select select {
   border-color: color-mix(in srgb, var(--chip-tone, var(--c-border-strong)) 45%, var(--c-border));
   background-color: color-mix(
@@ -99,7 +113,7 @@
     var(--chip-tone, var(--c-border-strong)) 10%,
     var(--c-surface)
   );
-  color: var(--chip-tone, var(--c-text));
+  color: var(--c-text);
   font-weight: 600;
 }
 
@@ -201,6 +215,10 @@
   white-space: nowrap;
 }
 
+/* Same rule as `.attr-select select` above, and changed in the same pass
+   rather than only where a tone happened to fail today: this control's tone is
+   contracted-vs-pipeline rather than a funding source, so a palette change on
+   either axis would reintroduce the failure here instead. */
 .attr-quarter select {
   border-color: color-mix(in srgb, var(--chip-tone, var(--c-border-strong)) 45%, var(--c-border));
   background-color: color-mix(
@@ -208,7 +226,7 @@
     var(--chip-tone, var(--c-border-strong)) 10%,
     var(--c-surface)
   );
-  color: var(--chip-tone, var(--c-text));
+  color: var(--c-text);
   font-weight: 600;
 }
 

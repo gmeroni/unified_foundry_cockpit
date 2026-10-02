@@ -2,64 +2,75 @@
  * projectSections.css — the Project Estimates list, grouped.
  *
  * Two things live here: the section headings that split the selected quarter's
- * cards into Contracted / Pipeline / Descoped, and the archived shelf at the
- * foot of the page.
+ * cards into Contracted / Pipeline / Descoped / Not yet priced, and the
+ * archived shelf at the foot of the list.
  *
- * SECTIONS ADD NO HORIZONTAL INSET, and that is a correctness rule rather than a
- * taste one. `--pc-cols` (declared on `.demand`) sizes the collapsed card row
- * with `fr` tracks, and an `fr` resolves against its own grid's content box —
- * so every collapsed card lines up with every other one only because they are
- * all stretch items of one flex column of the same width. Give two sections
- * different padding, border or margin and the rows keep aligning WITHIN each
- * section while silently drifting apart ACROSS them, with the fixed 116px
- * estimate column still lining up, which reads as a bug in one column rather
- * than in the layout. If a section ever needs an inset, every section needs the
- * identical one.
+ * SECTIONS ADD NO HORIZONTAL INSET, and that is a correctness rule rather than
+ * a taste one. `--pc-cols` (declared on `.dm-main`, demand.css) sizes the
+ * collapsed card row with `fr` tracks, and an `fr` resolves against its own
+ * grid's content box — so every collapsed card lines up with every other one
+ * only because they are all stretch items of one column of the same width.
+ * Give two sections different padding, border or margin and the rows keep
+ * aligning WITHIN each section while silently drifting apart ACROSS them, with
+ * the fixed 116px estimate column still lining up, which reads as a bug in one
+ * column rather than in the layout. If a section ever needs an inset, every
+ * section needs the identical one.
  *
- * THE HEADINGS ARE NOT STICKY. `.demand__header` already is, at
- * `calc(var(--nav-dock) + var(--sp-2))`, and `.demand__header-row` wraps — so
- * the header's height is a function of viewport width and there is no correct
- * static `top` for a second sticky layer underneath it. Doing it properly needs
- * a ResizeObserver feeding a custom property; it is not worth that. Keeping them
- * in flow also leaves `ProjectCard`'s `scroll-margin-top` correct as it stands.
+ * THE HEADINGS ARE STILL NOT STICKY, AND THE REASON CHANGED. It used to be
+ * that `.demand__header` was sticky with a height that depended on viewport
+ * width, so there was no correct static `top` for a second layer under it.
+ * That bar is gone. The reason now is simpler and better: the page has exactly
+ * one sticky object, the rail, and it is sticky because it is the CONSEQUENCE
+ * of the edit you are making. A section heading is a label.
+ *
+ * `dm-sect`, NOT `sect`. `.sect` is the shared SectionHead primitive
+ * (components/ui/page.css) and this page uses it — once, above the toolbar. A
+ * second meaning for the same class on the same page is the specificity
+ * failure shape DESIGN.md records five times, one file earlier than usual.
  */
 
-.demand__section {
+.dm-sect {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
 }
 
-.demand__section-head {
+.dm-sect__h {
   display: flex;
   align-items: baseline;
   gap: var(--sp-3);
   flex-wrap: wrap;
 }
 
-.demand__section-title {
+/* AN h3, NOT AN h2, and the level is the page's outline rather than a size.
+   The hero is the h1, the band's claim and the list's own head are h2s, and a
+   bucket inside the list is subordinate to the head that names the list. */
+.dm-sect__t {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
   margin: 0;
-  font-size: var(--fs-lg);
+  font-size: var(--fs-md);
+  font-weight: 600;
   line-height: var(--lh-tight);
+  color: var(--c-text);
 }
 
-/* Deliberately just the number. A count rendered as "3 of 8" would collide with
-   the header's own `N of M` readout under an exact-text query, and the two mean
-   different things. */
-.demand__section-count {
+/* Deliberately just the number. A count rendered as "3 of 8" would collide
+   with the toolbar's own `N of M` readout under an exact-text query, and the
+   two mean different things — announcement.test.tsx reads that readout off the
+   screen and asserts the live region says the same thing. */
+.dm-sect__c {
   padding: 2px var(--sp-2);
   border-radius: var(--r-pill);
   font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--c-text-muted);
   background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
+  border: var(--keyline);
 }
 
-.demand__section-hint {
+.dm-sect__d {
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--c-text-muted);
@@ -67,20 +78,20 @@
 
 /* ---- The archived shelf ---------------------------------------------------
  *
- * A foot-of-page treatment, because it is deliberately not the plan: a
- * border-top separator to cut it off from the sections above, and NO horizontal
- * inset, per the rule at the top of this file.
+ * A foot-of-list treatment, because it is deliberately not the plan: a keyline
+ * to cut it off from the sections above, and NO horizontal inset, per the rule
+ * at the top of this file.
  *
  * The heading is a disclosure BUTTON rather than a heading beside a button, so
  * the whole "Archived 3" target is clickable and a screen reader reads the
  * name and the state in one go.
  */
-.demand__section--archived {
+.dm-sect--archived {
   padding-top: var(--sp-4);
-  border-top: 1px solid var(--c-border);
+  border-top: var(--keyline);
 }
 
-.demand__disclosure {
+.dm-disclosure {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
@@ -92,11 +103,11 @@
   cursor: pointer;
 }
 
-.demand__disclosure:hover {
+.dm-disclosure:hover {
   color: var(--c-text);
 }
 
-.demand__disclosure:focus-visible {
+.dm-disclosure:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 3px;
   border-radius: var(--r-sm);
@@ -104,7 +115,7 @@
 
 /* A CSS triangle rather than an icon import: the chevron has one job and two
    states, and rotating a border box costs no component and no bundle. */
-.demand__disclosure-chevron {
+.dm-disclosure__chevron {
   width: 0;
   height: 0;
   border-top: 5px solid transparent;
@@ -114,12 +125,24 @@
   transform-origin: 30% 50%;
 }
 
-.demand__disclosure-chevron.is-open {
+.dm-disclosure__chevron.is-open {
   transform: rotate(90deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .demand__disclosure-chevron {
+  .dm-disclosure__chevron {
     transition: none;
   }
+}
+
+/* ---- The card column ------------------------------------------------------
+ *
+ * Rendered three times — under a section head, as the flat list a narrow
+ * filter produces, and on the shelf — from one component, for the alignment
+ * reason at the top of this file. See ProjectList.tsx.
+ */
+.dm-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
 }

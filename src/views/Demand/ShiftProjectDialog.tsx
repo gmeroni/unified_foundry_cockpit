@@ -105,7 +105,7 @@ export function ShiftProjectDialog({ project, open, onClose }: ShiftProjectDialo
       title="Shift project"
       footer={
         <>
-          <Button variant="subtle" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
           </Button>
           <Button size="sm" disabled={delta === 0} onClick={onConfirm}>
