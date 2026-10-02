@@ -676,7 +676,11 @@ function ledeFor(f: Facts): string {
   if (f.underFull > EPS) {
     const k = f.partTime.length;
     return (
-      `${cap(countWord(f.headcount))} people is not ${countWord(f.headcount)} FTE: ${countWord(k)} ` +
+      // `plural` AND NOT THE WORD, because the headline directly above this
+      // one already says "One person" via the same helper — so a one-person
+      // roster under full time read "One people is not one FTE" beneath it,
+      // two sentences out of one model pass disagreeing about the same noun.
+      `${cap(countWord(f.headcount))} ${plural(f.headcount, 'person', 'people')} is not ${countWord(f.headcount)} FTE: ${countWord(k)} ` +
       `of them ${k === 1 ? 'is' : 'are'} under full time somewhere in the quarter, which costs ` +
       `${formatFte(f.underFull)} FTE a month. ${rosterClause(f)}`
     );

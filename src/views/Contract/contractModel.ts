@@ -904,8 +904,24 @@ function fundClaimFor(f: Facts): string {
   const top = ranked[0];
   const rest = f.fundingTotal - top.amount;
   const others = ranked.filter((x) => x.amount > 0).length - 1;
-  if (top.amount > f.fundingTotal / 2) {
+  // EXACTLY HALF IS NEITHER OF THE SENTENCES BELOW, AND IT USED TO GET THE
+  // WRONG ONE. At 50% the first guard is false -- it claims MORE than half --
+  // and the second is too, because `top.amount > rest` cannot hold when they
+  // are equal. So it fell through to a sentence ending "no single source funds
+  // half", contradicting the 50% printed in its own first clause. A 50/50
+  // funding split across every project reaches it.
+  //
+  // HALF A EURO OF TOLERANCE, because these amounts are `total * share` in
+  // floating point: a mathematically exact half does not reliably compare
+  // equal, and half a euro is below the resolution `money()` renders at, so
+  // the branch taken and the figure printed beside it cannot disagree.
+  const EURO = 0.5;
+  const half = f.fundingTotal / 2;
+  if (top.amount > half + EURO) {
     return `${top.source} funds more than half the portfolio.`;
+  }
+  if (Math.abs(top.amount - half) <= EURO) {
+    return `${top.source} funds exactly half the portfolio.`;
   }
   if (top.amount > rest && others > 0) {
     return `${top.source} funds more of the portfolio than the other ${countWord(others)} ${plural(others, 'source')} together.`;
