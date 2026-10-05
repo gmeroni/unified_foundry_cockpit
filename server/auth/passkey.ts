@@ -40,29 +40,43 @@
 // is scoped to the origin by the browser, so there is no phishable secret.
 //
 // -------------------------------------------------------------------------
-// THIS IS THE PART THAT IS NOT VERIFIED, AND SAYING SO IS THE POINT
+// EXERCISED AGAINST A REAL TENANT ON 2026-10-02, BOTH WAYS
 // -------------------------------------------------------------------------
 //
-// I have NOT observed a real `amr` from this tenant. Configuring the tenant
-// needs a Management API token, and the client the Vercel integration
-// provisioned has no client-grant for `https://<domain>/api/v2/` -- measured,
-// not assumed: the token request answers 403 `access_denied` naming the missing
-// grant. So no passkey user exists to log in as, and no ID token has been read.
+// This section used to say no real `amr` had ever been observed and that the
+// list below was a guess. Both halves of the gate have now run against the
+// `...-staging` tenant on a deployed preview:
 //
-// What that means for THIS file, precisely:
+//   * A NON-PASSKEY sign-in was REFUSED. Auth0 accepted an email/password
+//     login and this function rejected the session; app/denied/page.tsx
+//     rendered. That is the tenant-drift alarm at the top of this file firing
+//     for real, on a tenant that did have a password connection enabled.
+//   * A PASSKEY sign-in was ADMITTED. After passkeys were enabled on the
+//     connection, the same account reached the cockpit as an administrator
+//     (`app_user.last_seen` moved, which only an admitted request does). So
+//     the list below is no longer a guess about whether it admits a real
+//     passkey: it does.
+//
+// WHAT IS STILL UNREAD, because the distinction matters more than the
+// reassurance. Nobody has read the literal `amr` ARRAY. The accepted login
+// proves the tenant sent at least one value this list contains; it does not
+// say which, and it says nothing about the other two. So `phr`, `swk` and
+// `hwk` remain individually unconfirmed, and the comment under each is still
+// sourced from documentation rather than from this tenant.
+//
+// Reading it needs no Management API: `describePasskeyRefusal` renders the
+// actual `amr` into the SERVER log on every refusal. One deliberate
+// password login against the deployment, then `vercel logs`, closes it.
+//
+// What still holds, unchanged:
 //
 //   * The direction of the failure is safe. An `amr` this function does not
-//     recognise is refused, so a wrong guess locks everyone OUT, never in.
+//     recognise is refused, so a wrong value locks everyone OUT, never in.
 //   * It is a one-line fix when it happens, and the log line says which line.
-//     `describePasskeyRefusal` below renders the actual `amr` for the SERVER log
-//     -- never for a response body -- so the first failed sign-in names the
-//     value to add rather than sending someone to a dashboard.
 //   * Do not "fix" it by widening this to "any non-empty amr". That is the same
-//     as deleting the file: `["pwd"]` is a non-empty amr.
-//
-// Until a real login has been read, treat the comment above as sourced and the
-// behaviour below as tested (server/auth/passkey.test.ts covers every branch),
-// but the MATCH between them and Auth0's live output as open.
+//     as deleting the file: `["pwd"]` is a non-empty amr -- and we now know
+//     from the first bullet above that `["pwd"]` is a session this deployment
+//     really does receive.
 
 /**
  * `amr` values that mean "the user proved possession of a WebAuthn credential".

@@ -92,7 +92,7 @@ const UNEXPLAINED = 'The server refused the change without saying why.';
  * That reasoning does not reach here. This code only executes inside a panel
  * that ALREADY rendered, which required `admin`, so the browser running it has
  * already been told it is an administrator. There is nothing left to conceal
- * from it, and the eight-hour session expiring with the panel open is the one
+ * from it, and the week-long session expiring with the panel open is the one
  * way an admin sees a 401 -- at which point "not signed in, try again" read as
  * a permissions error is the confusing outcome, not the safe one.
  *

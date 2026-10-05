@@ -210,9 +210,12 @@ describe('the client this app builds', () => {
     // THE VALUE, NOT JUST THE WIRING. `toBe(SESSION_SECONDS)` alone is a
     // tautology -- doubling the constant moves both sides and the assertion
     // stays green, which a mutation run demonstrated. Both are asserted: that
-    // the option was passed, and that the number is still eight hours.
+    // the option was passed, and that the number is still ONE WEEK. It was
+    // eight hours until 2026-10-05; `SESSION_SECONDS` carries the argument for
+    // the change, and this line is the deliberate re-statement that makes
+    // moving it a diff somebody has to justify rather than a silent tune.
     expect(store?.absoluteDuration).toBe(SESSION_SECONDS);
-    expect(SESSION_SECONDS).toBe(8 * 60 * 60);
+    expect(SESSION_SECONDS).toBe(7 * 24 * 60 * 60);
 
     expect(store?.sessionCookieName).toBe(SESSION_COOKIE);
     expect(store?.sessionCookieName?.startsWith('__Host-')).toBe(true);
