@@ -121,8 +121,22 @@ describe('contractModel — the seed, figure by figure', () => {
         overridden: s.overridden,
       })),
     ).toEqual([
-      { code: 'SOW-A1', projectCount: 1, estimate: 0, effective: 0, cost: 157350, overridden: false },
-      { code: 'SOW-B2', projectCount: 5, estimate: 0, effective: 0, cost: 366130, overridden: false },
+      {
+        code: 'SOW-A1',
+        projectCount: 1,
+        estimate: 0,
+        effective: 0,
+        cost: 157350,
+        overridden: false,
+      },
+      {
+        code: 'SOW-B2',
+        projectCount: 5,
+        estimate: 0,
+        effective: 0,
+        cost: 366130,
+        overridden: false,
+      },
     ]);
     // Row by row: effective is the override, or estimate less credit.
     for (const s of seedModel.sows) {
@@ -177,8 +191,20 @@ describe('contractModel — the seed, figure by figure', () => {
         basis: a.basis,
       })),
     ).toEqual([
-      { projectName: 'Fathom Analytics', quarterKey: 'Q3.26', amount: 54450, share: 0.573, basis: 'cost' },
-      { projectName: 'Girder Refresh', quarterKey: 'Q3.26', amount: 40550, share: 0.427, basis: 'cost' },
+      {
+        projectName: 'Fathom Analytics',
+        quarterKey: 'Q3.26',
+        amount: 54450,
+        share: 0.573,
+        basis: 'cost',
+      },
+      {
+        projectName: 'Girder Refresh',
+        quarterKey: 'Q3.26',
+        amount: 40550,
+        share: 0.427,
+        basis: 'cost',
+      },
     ]);
     expect(money(seedModel.exposure)).toBe(95000);
     expect(money(seedModel.asksTotal)).toBe(money(seedModel.exposure));
@@ -211,7 +237,9 @@ describe('contractModel — the seed, sentence by sentence', () => {
   });
 
   it('pins the banner, which is the whole reason this screen was rebuilt', () => {
-    expect(seedModel.bannerTitle).toBe('Every official figure on this page is zero. The work is not.');
+    expect(seedModel.bannerTitle).toBe(
+      'Every official figure on this page is zero. The work is not.',
+    );
     expect(seedModel.bannerDetail).toBe(
       'Contracted and pipeline are read from each project’s client estimate. Eight of eight ' +
         'projects have none, so the ledger foots to €0. The same work costs €618,480 to ' +
@@ -243,7 +271,9 @@ describe('contractModel — the seed, sentence by sentence', () => {
   });
 
   it('pins the two ledger heads and captions', () => {
-    expect(seedModel.woClaim).toBe('Neither Work Order has an estimate behind it, and both are covering work.');
+    expect(seedModel.woClaim).toBe(
+      'Neither Work Order has an estimate behind it, and both are covering work.',
+    );
     expect(seedModel.woCap).toBe(
       'Every estimate is €0, so the effective total is €0: the Work Orders exist and nothing ' +
         'has been priced into them. That is the whole of why the hero reads zero. The cost ' +

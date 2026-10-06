@@ -80,12 +80,7 @@ export function EstimatesToolbar(p: EstimatesToolbarProps) {
 
       <span className="dm-tools__gap" />
 
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={p.onCollapseAll}
-        disabled={p.collapseDisabled}
-      >
+      <Button variant="secondary" size="sm" onClick={p.onCollapseAll} disabled={p.collapseDisabled}>
         Collapse all
       </Button>
       <Button variant="secondary" size="sm" onClick={p.onExpandAll} disabled={p.expandDisabled}>

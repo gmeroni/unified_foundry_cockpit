@@ -127,16 +127,30 @@ const MONEY: Record<RouteName, string[]> = {
   // removing or reordering a FIGURE moves it.
   demand: [
     // Hero: the lede quotes the cost and its two halves…
-    '€618,480', '€523,480', '€95,000',
+    '€618,480',
+    '€523,480',
+    '€95,000',
     // …then the four figures: estimate, cost, on a WO, on none.
-    '€0', '€618,480', '€523,480', '€95,000',
+    '€0',
+    '€618,480',
+    '€523,480',
+    '€95,000',
     // The band's claim.
     '€618,480',
     // The ledger: the two bases, the cost's two halves indented under it, and
     // the variance in the foot.
-    '€0', '€618,480', '€523,480', '€95,000', '-€618,480',
+    '€0',
+    '€618,480',
+    '€523,480',
+    '€95,000',
+    '-€618,480',
     // Its footing caption, which quotes both identities in full.
-    '€523,480', '€95,000', '€618,480', '€0', '€618,480', '-€618,480',
+    '€523,480',
+    '€95,000',
+    '€618,480',
+    '€0',
+    '€618,480',
+    '-€618,480',
     // AND NOTHING FROM THE CARDS, which is a property of the seed rather than
     // of the view: every `clientEstimate` is null, so every collapsed card
     // renders an em dash where its estimate would be, and no seed project
@@ -170,31 +184,70 @@ const MONEY: Record<RouteName, string[]> = {
     // the decision this spec exists to force somebody to re-state.
 
     // Hero: the lede quotes the cost, then the four figures.
-    '€0', '€618,480',
-    '€0', '€0', '€0', '€618,480',
+    '€0',
+    '€618,480',
+    '€0',
+    '€0',
+    '€0',
+    '€618,480',
     // The caution: the official total, then the cost and its two halves.
-    '€0', '€618,480', '€523,480', '€95,000',
+    '€0',
+    '€618,480',
+    '€523,480',
+    '€95,000',
     // The portfolio ledger. Quarter cells are bare thousands under a
     // "Thousands of euro" caption, so only the footer carries a symbol, then
     // the caption's three-term identity.
-    '€0', '€0', '€0', '€0', '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
     // The cost ledger: footer, then its identity.
-    '€618,480', '€523,480', '€95,000', '€618,480',
+    '€618,480',
+    '€523,480',
+    '€95,000',
+    '€618,480',
     // The Work Order ledger. Per row: estimate, effective, cost. The Unassigned
     // row's three contract columns are em dashes, not zeroes -- there is no
     // value to print there, which is a different fact from a value of zero.
     '€0',
-    '€0', '€0', '€157,350',
-    '€0', '€0', '€366,130',
+    '€0',
+    '€0',
+    '€157,350',
+    '€0',
+    '€0',
+    '€366,130',
     '€95,000',
-    '€0', '€0', '€618,480',
+    '€0',
+    '€0',
+    '€618,480',
     // its caption
-    '€0', '€0', '€618,480', '€523,480', '€95,000', '€618,480',
+    '€0',
+    '€0',
+    '€618,480',
+    '€523,480',
+    '€95,000',
+    '€618,480',
     // Funding: the four sources and the total, then the caption's sum.
-    '€300,080', '€95,000', '€66,050', '€157,350', '€618,480',
-    '€300,080', '€95,000', '€66,050', '€157,350', '€618,480',
+    '€300,080',
+    '€95,000',
+    '€66,050',
+    '€157,350',
+    '€618,480',
+    '€300,080',
+    '€95,000',
+    '€66,050',
+    '€157,350',
+    '€618,480',
     // The rail: the claim, the two asks, the footing line, two cross-refs.
-    '€95,000', '€54,450', '€54,450', '€40,550', '€95,000', '€95,000', '€95,000',
+    '€95,000',
+    '€54,450',
+    '€54,450',
+    '€40,550',
+    '€95,000',
+    '€95,000',
+    '€95,000',
   ],
   // THE REFERENCE SCREEN PRINTS MONEY NOW, AND NOTHING MOVED TO GET HERE.
   // This pinned `[]` while the view was a settings form; `b051b26` rebuilt it
@@ -218,11 +271,17 @@ const MONEY: Record<RouteName, string[]> = {
   // prose is what renders here, and only here.
   data: [
     // The band's claim: the span of the ladder, low then high.
-    '€380', '€1,100',
+    '€380',
+    '€1,100',
     // The ladder itself: every distinct rate the card can charge, ascending.
-    '€380', '€500', '€800', '€900', '€1,100',
+    '€380',
+    '€500',
+    '€800',
+    '€900',
+    '€1,100',
     // The rate-card prose: the two tiers, baseline then flex.
-    '€300,080', '€318,400',
+    '€300,080',
+    '€318,400',
   ],
 };
 

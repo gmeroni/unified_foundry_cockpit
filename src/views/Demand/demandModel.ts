@@ -229,9 +229,7 @@ function namedList(names: ReadonlyArray<string>, max: number): string {
   const head = names.slice(0, max);
   const rest = names.length - head.length;
   const joined =
-    head.length === 1
-      ? head[0]
-      : `${head.slice(0, -1).join(', ')} and ${head[head.length - 1]}`;
+    head.length === 1 ? head[0] : `${head.slice(0, -1).join(', ')} and ${head[head.length - 1]}`;
   if (rest === 0) return joined;
   return `${joined} and ${countWord(rest)} ${plural(rest, 'other')}`;
 }

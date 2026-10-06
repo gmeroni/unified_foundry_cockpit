@@ -48,35 +48,107 @@
     <link rel="stylesheet" href="stripi.css" />
     <style>
       /* ── catalogue furniture ────────────────────────────────────────── */
-      .st { margin-top: var(--sp-xxl); scroll-margin-top: 24px; }
-      .st:first-child { margin-top: 0; }
-      .st__h { display: flex; align-items: baseline; gap: var(--sp-m);
-               padding-bottom: var(--sp-s); border-bottom: 1px solid var(--ink); }
-      .st__n { font-family: 'PlexM', ui-monospace, monospace; font-size: 12px; color: var(--ink-mute); }
-      .st__c { margin-left: auto; font-size: 13px; color: var(--ink-mute); letter-spacing: -.39px; }
-      .st__p { max-width: 80ch; margin-top: var(--sp-m); font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+      .st {
+        margin-top: var(--sp-xxl);
+        scroll-margin-top: 24px;
+      }
+      .st:first-child {
+        margin-top: 0;
+      }
+      .st__h {
+        display: flex;
+        align-items: baseline;
+        gap: var(--sp-m);
+        padding-bottom: var(--sp-s);
+        border-bottom: 1px solid var(--ink);
+      }
+      .st__n {
+        font-family: 'PlexM', ui-monospace, monospace;
+        font-size: 12px;
+        color: var(--ink-mute);
+      }
+      .st__c {
+        margin-left: auto;
+        font-size: 13px;
+        color: var(--ink-mute);
+        letter-spacing: -0.39px;
+      }
+      .st__p {
+        max-width: 80ch;
+        margin-top: var(--sp-m);
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--ink-2);
+      }
       /* "When it appears" is the load-bearing sentence of every block and it was
          set as a caption in the previous direction — 12px grey under a 260px
          demo. It is the spec. Keylined, full measure, body ink. */
-      .st__w { margin-top: var(--sp-m); padding: var(--sp-s) 0 0; border-top: var(--keyline);
-               max-width: 92ch; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
-      .st__w b { font-weight: 500; color: var(--ink); }
-      .st__d { margin-top: var(--sp-m); }
-      .stack > * + * { margin-top: var(--sp-m); }
+      .st__w {
+        margin-top: var(--sp-m);
+        padding: var(--sp-s) 0 0;
+        border-top: var(--keyline);
+        max-width: 92ch;
+        font-size: 13px;
+        line-height: 1.55;
+        color: var(--ink-2);
+      }
+      .st__w b {
+        font-weight: 500;
+        color: var(--ink);
+      }
+      .st__d {
+        margin-top: var(--sp-m);
+      }
+      .stack > * + * {
+        margin-top: var(--sp-m);
+      }
 
       /* the demo frame: a specimen is not the product, so it is boxed and said
          to be a specimen, exactly as the system board does it */
-      .dm { border: var(--keyline); border-radius: var(--r-md); background: var(--canvas); overflow: hidden; }
-      .dm__b { padding: var(--sp-l); }
-      .dm__b--soft { background: var(--canvas-soft); }
-      .dm__c { padding: var(--sp-s) var(--sp-l); border-top: var(--keyline); background: var(--canvas-soft);
-               font-size: 12px; color: var(--ink-2); }
-      .dm__c code { font-family: 'PlexM', ui-monospace, monospace; font-size: 11px; color: var(--ink); }
+      .dm {
+        border: var(--keyline);
+        border-radius: var(--r-md);
+        background: var(--canvas);
+        overflow: hidden;
+      }
+      .dm__b {
+        padding: var(--sp-l);
+      }
+      .dm__b--soft {
+        background: var(--canvas-soft);
+      }
+      .dm__c {
+        padding: var(--sp-s) var(--sp-l);
+        border-top: var(--keyline);
+        background: var(--canvas-soft);
+        font-size: 12px;
+        color: var(--ink-2);
+      }
+      .dm__c code {
+        font-family: 'PlexM', ui-monospace, monospace;
+        font-size: 11px;
+        color: var(--ink);
+      }
 
-      .two { display: grid; gap: var(--sp-l); grid-template-columns: minmax(0, 1fr); }
-      @media (min-width: 900px) { .two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      .two--incident { gap: var(--sp-l); }
-      @media (min-width: 1000px) { .two--incident { grid-template-columns: 300px minmax(0, 1fr); align-items: start; } }
+      .two {
+        display: grid;
+        gap: var(--sp-l);
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 900px) {
+        .two {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .two--incident {
+        gap: var(--sp-l);
+      }
+      @media (min-width: 1000px) {
+        .two--incident {
+          grid-template-columns: 300px minmax(0, 1fr);
+          align-items: start;
+        }
+      }
 
       /* ── THE ULTRAWIDE ANSWER FOR THE SOFT BAND, and it took a 3440 render to
          see that it needed one. The two incidents were stacked full-bleed, so
@@ -88,58 +160,155 @@
          side from 2200, each held at the 1240 measure. Below that they stack
          and each one is still 1240. Same object at every width, never a
          stretched one. */
-      .incidents { display: grid; gap: var(--sp-xxl); grid-template-columns: minmax(0, 1fr); }
-      .incidents > .st { margin-top: 0; max-width: 1240px; }
-      @media (min-width: 2200px) { .incidents { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; } }
+      .incidents {
+        display: grid;
+        gap: var(--sp-xxl);
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .incidents > .st {
+        margin-top: 0;
+        max-width: 1240px;
+      }
+      @media (min-width: 2200px) {
+        .incidents {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 64px;
+        }
+      }
 
       /* A BANNER IS A SENTENCE, NOT A ROW. In the 1800 content column its action
          link ended up 1600px from the title it belongs to. The 1800 cap encodes
          a fact about ROWS; a one-line statement with a trailing link is a row in
          every way that matters. */
-      .banner { max-width: 1240px; }
-      .sv { max-width: 1240px; }
-      .sv > .banner, .sv > .toast { max-width: none; }
-      .st--cap .dm, .st--cap .stage { max-width: 1100px; }
-      .two__h { padding-bottom: var(--sp-s); border-bottom: var(--keyline);
-                font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-mute); }
+      .banner {
+        max-width: 1240px;
+      }
+      .sv {
+        max-width: 1240px;
+      }
+      .sv > .banner,
+      .sv > .toast {
+        max-width: none;
+      }
+      .st--cap .dm,
+      .st--cap .stage {
+        max-width: 1100px;
+      }
+      .two__h {
+        padding-bottom: var(--sp-s);
+        border-bottom: var(--keyline);
+        font-size: 12px;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--ink-mute);
+      }
 
       /* the all-red wall, drawn rather than described. Every cell is the same
          --tint-deficit-3 with the same em dash, which is exactly the bug: a
          quarter with no roster is not nine emergencies, it is one missing input,
          and the heatmap has no way to say so. */
-      .wall { display: grid; grid-template-columns: minmax(0,1fr) repeat(3, 54px); gap: 2px; margin-top: var(--sp-m); }
-      .wall__k { font-size: 12px; color: var(--ink-mute); text-align: right; padding: 6px 8px; }
-      .wall__c { padding: 6px 8px; border-radius: var(--r-xs); background: var(--tint-deficit-3);
-                 color: var(--ink); font-size: 13px; text-align: right; }
-      .wall__m { padding: 0 8px 6px; font-size: 11px; color: var(--ink-mute); text-align: right; }
+      .wall {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) repeat(3, 54px);
+        gap: 2px;
+        margin-top: var(--sp-m);
+      }
+      .wall__k {
+        font-size: 12px;
+        color: var(--ink-mute);
+        text-align: right;
+        padding: 6px 8px;
+      }
+      .wall__c {
+        padding: 6px 8px;
+        border-radius: var(--r-xs);
+        background: var(--tint-deficit-3);
+        color: var(--ink);
+        font-size: 13px;
+        text-align: right;
+      }
+      .wall__m {
+        padding: 0 8px 6px;
+        font-size: 11px;
+        color: var(--ink-mute);
+        text-align: right;
+      }
 
       /* the rev letter. AN INVERSE CHIP, so it takes --surface-inv and NOT
          --ink: the identical declaration is the quietest mark on white and the
          loudest on navy, and no contrast gate can see the difference. */
-      .rev { display: inline-flex; align-items: baseline; gap: var(--sp-s); flex: 0 0 auto;
-             padding: 5px 10px; border-radius: var(--r-xs); background: var(--surface-inv);
-             color: var(--on-solid); font-size: 11px; letter-spacing: .3px; }
-      .rev b { font-weight: 500; font-size: 12px; }
-      .rev--held { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--hairline-input); }
-      .sv { display: flex; align-items: flex-start; gap: var(--sp-m); }
-      .sv > .rev { margin-top: 14px; width: 152px; justify-content: center; white-space: nowrap; }
-      .sv > .banner, .sv > .toast { flex: 1 1 auto; min-width: 0; }
-      .sv + .sv { margin-top: var(--sp-s); }
-      .banner__a { margin-left: auto; align-self: center; white-space: nowrap; }
+      .rev {
+        display: inline-flex;
+        align-items: baseline;
+        gap: var(--sp-s);
+        flex: 0 0 auto;
+        padding: 5px 10px;
+        border-radius: var(--r-xs);
+        background: var(--surface-inv);
+        color: var(--on-solid);
+        font-size: 11px;
+        letter-spacing: 0.3px;
+      }
+      .rev b {
+        font-weight: 500;
+        font-size: 12px;
+      }
+      .rev--held {
+        background: transparent;
+        color: var(--ink-2);
+        box-shadow: inset 0 0 0 1px var(--hairline-input);
+      }
+      .sv {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--sp-m);
+      }
+      .sv > .rev {
+        margin-top: 14px;
+        width: 152px;
+        justify-content: center;
+        white-space: nowrap;
+      }
+      .sv > .banner,
+      .sv > .toast {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .sv + .sv {
+        margin-top: var(--sp-s);
+      }
+      .banner__a {
+        margin-left: auto;
+        align-self: center;
+        white-space: nowrap;
+      }
       /* stripi.css gives caution and critical a coloured title and leaves
          default and success with body ink. Default is correct — a neutral
          banner has no semantic. Success has one, so on the register exhibit it
          needs the matching ink or the fourth row reads as an unfinished third.
          Part of the invention, and it lives here rather than in the shared file
          for exactly that reason. */
-      .banner--success .banner__t { color: var(--surplus); }
+      .banner--success .banner__t {
+        color: var(--surplus);
+      }
 
       /* Toast. Also an inverse chip. Not a banner: a toast is the ONE thing on
          this page that fades, because a save is a record and not a warning. */
-      .toast { display: flex; align-items: center; gap: var(--sp-m); padding: 12px var(--sp-m);
-               background: var(--surface-inv); color: var(--on-solid); border-radius: var(--r-md);
-               font-size: 14px; box-shadow: var(--sh-2); }
-      .toast__t { font-size: 15px; font-weight: 500; }
+      .toast {
+        display: flex;
+        align-items: center;
+        gap: var(--sp-m);
+        padding: 12px var(--sp-m);
+        background: var(--surface-inv);
+        color: var(--on-solid);
+        border-radius: var(--r-md);
+        font-size: 14px;
+        box-shadow: var(--sh-2);
+      }
+      .toast__t {
+        font-size: 15px;
+        font-weight: 500;
+      }
       /* AN INVERSE CHIP HAS NO ROOM FOR A SECOND TEXT REGISTER IN DARK, and this
          is a finding about --surface-inv rather than about the toast. In light
          it is #0d253d and white has 15.6:1 of headroom, so a quiet grey detail
@@ -149,77 +318,252 @@
          that is both visibly quieter and above 4.5. So the detail line keeps
          full ink and the hierarchy moves to size and weight, which is the same
          "colour is never the only channel" discipline running backwards. */
-      .toast__d { color: var(--on-solid); font-size: 13px; font-weight: 300; }
-      .toast__x { margin-left: auto; border: 0; background: transparent; color: var(--on-solid);
-                  cursor: pointer; font: inherit; font-size: 14px; padding: 0 2px; }
+      .toast__d {
+        color: var(--on-solid);
+        font-size: 13px;
+        font-weight: 300;
+      }
+      .toast__x {
+        margin-left: auto;
+        border: 0;
+        background: transparent;
+        color: var(--on-solid);
+        cursor: pointer;
+        font: inherit;
+        font-size: 14px;
+        padding: 0 2px;
+      }
 
       /* Spinner. Exactly one on this page and it is inline, next to the words
          describing what is being written — not a page-blocking disc. */
-      .spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
-              border: 2px solid var(--hairline); border-top-color: var(--primary); }
+      .spin {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid var(--hairline);
+        border-top-color: var(--primary);
+      }
 
       /* EMPTY STATE — A PROPOSAL. There is no empty state in the Stripe Apps
          inventory. Drawn as the quietest thing the system can make: a keyline,
          a sentence that names the filter or the missing record, and the one
          control that fills it. Never a graphic, never an apology. */
-      .eg { display: grid; gap: var(--sp-m); grid-template-columns: minmax(0, 1fr); }
-      @media (min-width: 760px) { .eg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      @media (min-width: 2560px) { .eg { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-      .et { padding: var(--sp-l); border: var(--keyline); border-radius: var(--r-md); background: var(--canvas); }
-      .et h4 { margin: 0; font-size: 16px; font-weight: 400; }
-      .et p { margin-top: var(--sp-s); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
-      .et__w { margin-top: var(--sp-m); padding-top: var(--sp-s); border-top: var(--keyline);
-               font-size: 12px; color: var(--ink-mute); line-height: 1.45; }
+      .eg {
+        display: grid;
+        gap: var(--sp-m);
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 760px) {
+        .eg {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (min-width: 2560px) {
+        .eg {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+      .et {
+        padding: var(--sp-l);
+        border: var(--keyline);
+        border-radius: var(--r-md);
+        background: var(--canvas);
+      }
+      .et h4 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 400;
+      }
+      .et p {
+        margin-top: var(--sp-s);
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink-2);
+      }
+      .et__w {
+        margin-top: var(--sp-m);
+        padding-top: var(--sp-s);
+        border-top: var(--keyline);
+        font-size: 12px;
+        color: var(--ink-mute);
+        line-height: 1.45;
+      }
 
       /* SKELETON — ALSO A PROPOSAL, and also not in the inventory. The chrome is
          chrome: it paints at once, in full colour. Only the data is missing, and
          the bars are the final row count and the final column widths, so nothing
          jumps when the figures land and nothing reflows under the pointer. */
-      .skel { height: 11px; border-radius: var(--r-xs); background: var(--hairline); }
-      .skel--h { height: 26px; }
-      .skel--v { height: 20px; }
-      .skl > * + * { margin-top: 10px; }
-      .sk-grid { display: grid; grid-template-columns: minmax(0,1.6fr) repeat(4, minmax(0,1fr));
-                 gap: 12px 24px; }
-      .sk-figs { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 1px;
-                 margin-top: var(--sp-l); background: var(--hairline); border-radius: var(--r-lg); overflow: hidden; }
-      .sk-figs > div { background: var(--canvas); padding: 20px 22px; }
-      .sk-figs > div > * + * { margin-top: 10px; }
+      .skel {
+        height: 11px;
+        border-radius: var(--r-xs);
+        background: var(--hairline);
+      }
+      .skel--h {
+        height: 26px;
+      }
+      .skel--v {
+        height: 20px;
+      }
+      .skl > * + * {
+        margin-top: 10px;
+      }
+      .sk-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr));
+        gap: 12px 24px;
+      }
+      .sk-figs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1px;
+        margin-top: var(--sp-l);
+        background: var(--hairline);
+        border-radius: var(--r-lg);
+        overflow: hidden;
+      }
+      .sk-figs > div {
+        background: var(--canvas);
+        padding: 20px 22px;
+      }
+      .sk-figs > div > * + * {
+        margin-top: 10px;
+      }
 
       /* CONFIRM. The only overlay and the only shadow in the product. */
-      .stage { position: relative; display: grid; place-items: center; padding: var(--sp-xl) var(--sp-m);
-               background: var(--canvas-soft); border-radius: var(--r-md); }
-      .modal { width: 100%; max-width: 520px; background: var(--canvas); border: var(--keyline);
-               border-radius: var(--r-lg); box-shadow: var(--sh-2); overflow: hidden; }
-      .modal__h { padding: var(--sp-l) var(--sp-l) var(--sp-m); }
-      .modal__l { font-size: 12px; letter-spacing: .4px; text-transform: uppercase; color: var(--ink-mute); }
-      .modal__t { margin-top: var(--sp-s); font-size: 22px; font-weight: 300; letter-spacing: -.22px; line-height: 1.15; }
-      .modal__b { padding: 0 var(--sp-l) var(--sp-l); font-size: 14px; line-height: 1.55; color: var(--ink-2); }
-      .modal__b p + p { margin-top: var(--sp-m); }
-      .modal__f { display: flex; justify-content: flex-end; gap: var(--sp-s);
-                  padding: var(--sp-m) var(--sp-l); border-top: var(--keyline); background: var(--canvas-soft); }
+      .stage {
+        position: relative;
+        display: grid;
+        place-items: center;
+        padding: var(--sp-xl) var(--sp-m);
+        background: var(--canvas-soft);
+        border-radius: var(--r-md);
+      }
+      .modal {
+        width: 100%;
+        max-width: 520px;
+        background: var(--canvas);
+        border: var(--keyline);
+        border-radius: var(--r-lg);
+        box-shadow: var(--sh-2);
+        overflow: hidden;
+      }
+      .modal__h {
+        padding: var(--sp-l) var(--sp-l) var(--sp-m);
+      }
+      .modal__l {
+        font-size: 12px;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        color: var(--ink-mute);
+      }
+      .modal__t {
+        margin-top: var(--sp-s);
+        font-size: 22px;
+        font-weight: 300;
+        letter-spacing: -0.22px;
+        line-height: 1.15;
+      }
+      .modal__b {
+        padding: 0 var(--sp-l) var(--sp-l);
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--ink-2);
+      }
+      .modal__b p + p {
+        margin-top: var(--sp-m);
+      }
+      .modal__f {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--sp-s);
+        padding: var(--sp-m) var(--sp-l);
+        border-top: var(--keyline);
+        background: var(--canvas-soft);
+      }
       /* The destructive register is an invention — see DESIGN.md. Outline, never
          filled, so it can never be confused with the one indigo pill. */
-      .btn--x { background: var(--canvas); color: var(--deficit); box-shadow: inset 0 0 0 1px var(--fill-deficit); }
+      .btn--x {
+        background: var(--canvas);
+        color: var(--deficit);
+        box-shadow: inset 0 0 0 1px var(--fill-deficit);
+      }
 
       /* read-only specimen */
-      .ro__v { padding: 6px 0; border-bottom: 1px solid var(--hairline); font-size: 14px; }
-      .fl { display: block; margin-bottom: 4px; font-size: 13px; color: var(--ink-2); }
-      .fh { margin-top: 6px; font-size: 12px; color: var(--ink-mute); }
+      .ro__v {
+        padding: 6px 0;
+        border-bottom: 1px solid var(--hairline);
+        font-size: 14px;
+      }
+      .fl {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .fh {
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--ink-mute);
+      }
 
       /* rail */
-      .toc { padding: var(--sp-m) var(--sp-l); border: var(--keyline); border-radius: var(--r-lg); background: var(--canvas); }
-      .toc__t { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-mute); }
-      .toc a { display: flex; gap: var(--sp-m); padding: 7px 0; font-size: 14px; color: var(--ink-2);
-               text-decoration: none; border-bottom: var(--keyline); }
-      .toc a:last-of-type { border-bottom: 0; }
-      .toc a b { font-weight: 400; color: var(--ink-mute); font-family: 'PlexM', ui-monospace, monospace; font-size: 12px; }
-      .toc a span { margin-left: auto; color: var(--ink-mute); font-size: 12px; }
-      .layout__rail .rail { margin-top: var(--sp-l); }
-      .rail ul { margin: var(--sp-m) 0 0; padding-left: 18px; }
-      .rail li { font-size: 14px; line-height: 1.5; padding: 5px 0; color: #fff; }
-      .rail li span { color: var(--rail-quiet); }
-      @media (min-width: 2560px) { .layout__rail { max-width: 620px; } }
+      .toc {
+        padding: var(--sp-m) var(--sp-l);
+        border: var(--keyline);
+        border-radius: var(--r-lg);
+        background: var(--canvas);
+      }
+      .toc__t {
+        font-size: 12px;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--ink-mute);
+      }
+      .toc a {
+        display: flex;
+        gap: var(--sp-m);
+        padding: 7px 0;
+        font-size: 14px;
+        color: var(--ink-2);
+        text-decoration: none;
+        border-bottom: var(--keyline);
+      }
+      .toc a:last-of-type {
+        border-bottom: 0;
+      }
+      .toc a b {
+        font-weight: 400;
+        color: var(--ink-mute);
+        font-family: 'PlexM', ui-monospace, monospace;
+        font-size: 12px;
+      }
+      .toc a span {
+        margin-left: auto;
+        color: var(--ink-mute);
+        font-size: 12px;
+      }
+      .layout__rail .rail {
+        margin-top: var(--sp-l);
+      }
+      .rail ul {
+        margin: var(--sp-m) 0 0;
+        padding-left: 18px;
+      }
+      .rail li {
+        font-size: 14px;
+        line-height: 1.5;
+        padding: 5px 0;
+        color: #fff;
+      }
+      .rail li span {
+        color: var(--rail-quiet);
+      }
+      @media (min-width: 2560px) {
+        .layout__rail {
+          max-width: 620px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -250,12 +594,12 @@
             <p class="eyebrow">Every condition, written once · 17 states in 9 blocks</p>
             <h1 class="h1">Nothing in the cockpit fails silently.</h1>
             <p class="lede">
-              What happened, what it cost you, and what to do next. None of them
-              apologise and none of them guess. Two are not illustrations: an unstaffed
-              quarter still renders as an unexplained wall of red, and
-              <span class="mono">orphanAllocations()</span> is written and tested in the
-              engine with nothing in the product surfacing it — after 11.75 FTE of stored
-              hours were investigated as data loss twice.
+              What happened, what it cost you, and what to do next. None of them apologise and none
+              of them guess. Two are not illustrations: an unstaffed quarter still renders as an
+              unexplained wall of red, and
+              <span class="mono">orphanAllocations()</span> is written and tested in the engine with
+              nothing in the product surfacing it — after 11.75 FTE of stored hours were
+              investigated as data loss twice.
             </p>
             <div class="cta">
               <button class="btn btn--p">Surface the orphans</button>
@@ -294,146 +638,248 @@
       <div class="wrap">
         <h2 class="h2">Two of these seventeen are incidents, not illustrations</h2>
         <p class="band__d">
-          Both reached production. One is still shipping. The other has a tested engine
-          function, <span class="mono">orphanAllocations()</span>, and no surface anywhere
-          in the product that calls it.
+          Both reached production. One is still shipping. The other has a tested engine function,
+          <span class="mono">orphanAllocations()</span>, and no surface anywhere in the product that
+          calls it.
         </p>
 
         <div class="incidents" style="margin-top: var(--sp-xl)">
-        <div class="st" id="s01">
-          <div class="st__h">
-            <span class="st__n">01</span>
-            <h3 class="h3">Unstaffed quarter</h3>
-            <span class="st__c">shipping today</span>
-          </div>
-          <p class="st__p">
-            The demand is entered and the supply is not, so every skill reads as a full
-            shortfall and the quarter paints solid. Eighteen red cells is not eighteen
-            emergencies — it is one missing input, and the heatmap has no way to say so.
-          </p>
+          <div class="st" id="s01">
+            <div class="st__h">
+              <span class="st__n">01</span>
+              <h3 class="h3">Unstaffed quarter</h3>
+              <span class="st__c">shipping today</span>
+            </div>
+            <p class="st__p">
+              The demand is entered and the supply is not, so every skill reads as a full shortfall
+              and the quarter paints solid. Eighteen red cells is not eighteen emergencies — it is
+              one missing input, and the heatmap has no way to say so.
+            </p>
 
-          <div class="two two--incident st__d">
-            <div>
-              <p class="two__h">What ships today</p>
-              <div class="wall" aria-hidden="true">
-                <span class="wall__k">Solution Architect</span><span class="wall__c">−1.2</span><span class="wall__c">−1.2</span><span class="wall__c">−1.2</span>
-                <span class="wall__k">Senior Engineer</span><span class="wall__c">−3.4</span><span class="wall__c">−3.4</span><span class="wall__c">−3.4</span>
-                <span class="wall__k">Engineer</span><span class="wall__c">−4.1</span><span class="wall__c">−4.1</span><span class="wall__c">−4.1</span>
-                <span class="wall__k">Junior Engineer</span><span class="wall__c">−1.5</span><span class="wall__c">−1.5</span><span class="wall__c">−1.5</span>
-                <span class="wall__k">Data Engineer</span><span class="wall__c">−2</span><span class="wall__c">−2</span><span class="wall__c">−2</span>
-                <span class="wall__k">Platform Engineer</span><span class="wall__c">−1.8</span><span class="wall__c">−1.8</span><span class="wall__c">−1.8</span>
-                <span class="wall__m"></span><span class="wall__m">Oct</span><span class="wall__m">Nov</span><span class="wall__m">Dec</span>
+            <div class="two two--incident st__d">
+              <div>
+                <p class="two__h">What ships today</p>
+                <div class="wall" aria-hidden="true">
+                  <span class="wall__k">Solution Architect</span><span class="wall__c">−1.2</span
+                  ><span class="wall__c">−1.2</span><span class="wall__c">−1.2</span>
+                  <span class="wall__k">Senior Engineer</span><span class="wall__c">−3.4</span
+                  ><span class="wall__c">−3.4</span><span class="wall__c">−3.4</span>
+                  <span class="wall__k">Engineer</span><span class="wall__c">−4.1</span
+                  ><span class="wall__c">−4.1</span><span class="wall__c">−4.1</span>
+                  <span class="wall__k">Junior Engineer</span><span class="wall__c">−1.5</span
+                  ><span class="wall__c">−1.5</span><span class="wall__c">−1.5</span>
+                  <span class="wall__k">Data Engineer</span><span class="wall__c">−2</span
+                  ><span class="wall__c">−2</span><span class="wall__c">−2</span>
+                  <span class="wall__k">Platform Engineer</span><span class="wall__c">−1.8</span
+                  ><span class="wall__c">−1.8</span><span class="wall__c">−1.8</span>
+                  <span class="wall__m"></span><span class="wall__m">Oct</span
+                  ><span class="wall__m">Nov</span><span class="wall__m">Dec</span>
+                </div>
+                <p class="fh" style="margin-top: var(--sp-s)">
+                  Eighteen cells at the deepest step of the ramp, no heading, no cause, no action.
+                  The figures are correct and the screen is still wrong.
+                </p>
               </div>
-              <p class="fh" style="margin-top: var(--sp-s)">
-                Eighteen cells at the deepest step of the ramp, no heading, no cause, no
-                action. The figures are correct and the screen is still wrong.
-              </p>
+
+              <div>
+                <p class="two__h">What should</p>
+                <div class="dm st__d" style="margin-top: var(--sp-m)">
+                  <div class="dm__b">
+                    <h4 class="h3" style="font-size: 20px">Nobody is staffed in Q4.26</h4>
+                    <p class="st__p" style="margin-top: var(--sp-s); max-width: 70ch">
+                      The demand is entered, the supply is not, so every skill reads as a full
+                      shortfall. Copy the Q3.26 roster forward and adjust it, or start the quarter
+                      empty and add people as they are confirmed.
+                    </p>
+                    <div class="cta" style="margin-top: var(--sp-m)">
+                      <button class="btn btn--p btn--sm">Copy the Q3.26 roster forward</button>
+                      <button class="btn btn--s btn--sm">Start empty</button>
+                    </div>
+                    <table class="num" style="margin-top: var(--sp-l)">
+                      <thead>
+                        <tr>
+                          <th>Skill</th>
+                          <th>Supply</th>
+                          <th>Demand</th>
+                          <th>Gap</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>Solution Architect</td>
+                          <td>—</td>
+                          <td>1.2</td>
+                          <td>—</td>
+                        </tr>
+                        <tr>
+                          <td>Senior Engineer</td>
+                          <td>—</td>
+                          <td>3.4</td>
+                          <td>—</td>
+                        </tr>
+                        <tr>
+                          <td>Engineer</td>
+                          <td>—</td>
+                          <td>4.1</td>
+                          <td>—</td>
+                        </tr>
+                        <tr>
+                          <td>Junior Engineer</td>
+                          <td>—</td>
+                          <td>1.5</td>
+                          <td>—</td>
+                        </tr>
+                        <tr>
+                          <td>Data Engineer</td>
+                          <td>—</td>
+                          <td>2</td>
+                          <td>—</td>
+                        </tr>
+                        <tr>
+                          <td>Platform Engineer</td>
+                          <td>—</td>
+                          <td>1.8</td>
+                          <td>—</td>
+                        </tr>
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td>Q4.26</td>
+                          <td>—</td>
+                          <td>14</td>
+                          <td>—</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <p class="dm__c">
+                    The gap column is an em dash at every row, never a number. There is no supply to
+                    subtract, and <code>0 − 14</code> is a claim the data does not support.
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div>
-              <p class="two__h">What should</p>
-              <div class="dm st__d" style="margin-top: var(--sp-m)">
-                <div class="dm__b">
-                  <h4 class="h3" style="font-size:20px">Nobody is staffed in Q4.26</h4>
-                  <p class="st__p" style="margin-top: var(--sp-s); max-width: 70ch">
-                    The demand is entered, the supply is not, so every skill reads as a
-                    full shortfall. Copy the Q3.26 roster forward and adjust it, or start
-                    the quarter empty and add people as they are confirmed.
+            <p class="st__w">
+              <b>When it appears.</b> Replaces the heatmap when the selected quarter has no roster.
+              It is the one state on this page where the FIX IS SUBTRACTION: no hue, no banner, no
+              ramp — the shortfall colouring comes off entirely, because a shortfall you have not
+              measured yet is not a shortfall.
+            </p>
+          </div>
+
+          <div class="st" id="s02">
+            <div class="st__h">
+              <span class="st__n">02</span>
+              <h3 class="h3">Orphan allocations</h3>
+              <span class="st__c">engine ready · no surface</span>
+            </div>
+            <p class="st__p">
+              Weekly hours are stored per person per quarter; the roster is a separate list. Hours
+              can outlive a roster entry, and when they do the headcount reads zero over real
+              allocated time. Production showed this twice and both times it was investigated as
+              data loss.
+            </p>
+
+            <div class="st__d stack">
+              <div class="banner banner--caution" role="status">
+                <div>
+                  <p class="banner__t">
+                    11.75 FTE of hours belong to people who are not on this roster
                   </p>
-                  <div class="cta" style="margin-top: var(--sp-m)">
-                    <button class="btn btn--p btn--sm">Copy the Q3.26 roster forward</button>
-                    <button class="btn btn--s btn--sm">Start empty</button>
-                  </div>
-                  <table class="num" style="margin-top: var(--sp-l)">
-                    <thead><tr><th>Skill</th><th>Supply</th><th>Demand</th><th>Gap</th></tr></thead>
+                  <p class="banner__d">
+                    Headcount reads 0 because the Q3.26 roster is empty, not because anything was
+                    lost. Seven people still have weekly hours stored against this quarter. Add them
+                    to the roster to make them count as supply, or move their hours to the quarter
+                    they were staffed in.
+                  </p>
+                </div>
+                <a class="link banner__a" href="#">Review the 7 people →</a>
+              </div>
+
+              <div class="dm">
+                <div class="dm__b" style="padding: var(--sp-m) var(--sp-l)">
+                  <table class="num">
+                    <thead>
+                      <tr>
+                        <th>Person</th>
+                        <th>Area</th>
+                        <th>Hours stored</th>
+                        <th>On the roster</th>
+                      </tr>
+                    </thead>
                     <tbody>
-                      <tr><td>Solution Architect</td><td>—</td><td>1.2</td><td>—</td></tr>
-                      <tr><td>Senior Engineer</td><td>—</td><td>3.4</td><td>—</td></tr>
-                      <tr><td>Engineer</td><td>—</td><td>4.1</td><td>—</td></tr>
-                      <tr><td>Junior Engineer</td><td>—</td><td>1.5</td><td>—</td></tr>
-                      <tr><td>Data Engineer</td><td>—</td><td>2</td><td>—</td></tr>
-                      <tr><td>Platform Engineer</td><td>—</td><td>1.8</td><td>—</td></tr>
+                      <tr>
+                        <td>Ada Whitfield</td>
+                        <td>Platform</td>
+                        <td>1</td>
+                        <td class="neg">no</td>
+                      </tr>
+                      <tr>
+                        <td>Bruno Castellan</td>
+                        <td>Delivery</td>
+                        <td>0.8</td>
+                        <td class="neg">no</td>
+                      </tr>
+                      <tr>
+                        <td>Clara Nyberg</td>
+                        <td>Platform</td>
+                        <td>1</td>
+                        <td class="neg">no</td>
+                      </tr>
+                      <tr>
+                        <td>Dmitri Halloran</td>
+                        <td>Delivery</td>
+                        <td>0.5</td>
+                        <td class="neg">no</td>
+                      </tr>
+                      <tr>
+                        <td>Elena Okonkwo</td>
+                        <td>Platform</td>
+                        <td>1</td>
+                        <td class="neg">no</td>
+                      </tr>
+                      <tr>
+                        <td>Farid Lindqvist</td>
+                        <td>Delivery</td>
+                        <td>4.45</td>
+                        <td class="neg">no</td>
+                      </tr>
+                      <tr>
+                        <td>Greta Basile</td>
+                        <td>Platform</td>
+                        <td>3</td>
+                        <td class="neg">no</td>
+                      </tr>
                     </tbody>
-                    <tfoot><tr><td>Q4.26</td><td>—</td><td>14</td><td>—</td></tr></tfoot>
+                    <tfoot>
+                      <tr>
+                        <td>7 people</td>
+                        <td></td>
+                        <td>11.75</td>
+                        <td>0</td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
                 <p class="dm__c">
-                  The gap column is an em dash at every row, never a number. There is no
-                  supply to subtract, and <code>0 − 14</code> is a claim the data does not
-                  support.
+                  Every column foots. <code>orphanAllocations()</code> already returns this list and
+                  is covered by tests; nothing in the product calls it.
                 </p>
               </div>
-            </div>
-          </div>
 
-          <p class="st__w">
-            <b>When it appears.</b> Replaces the heatmap when the selected quarter has no
-            roster. It is the one state on this page where the FIX IS SUBTRACTION: no
-            hue, no banner, no ramp — the shortfall colouring comes off entirely, because
-            a shortfall you have not measured yet is not a shortfall.
-          </p>
-        </div>
-
-        <div class="st" id="s02">
-          <div class="st__h">
-            <span class="st__n">02</span>
-            <h3 class="h3">Orphan allocations</h3>
-            <span class="st__c">engine ready · no surface</span>
-          </div>
-          <p class="st__p">
-            Weekly hours are stored per person per quarter; the roster is a separate
-            list. Hours can outlive a roster entry, and when they do the headcount reads
-            zero over real allocated time. Production showed this twice and both times
-            it was investigated as data loss.
-          </p>
-
-          <div class="st__d stack">
-            <div class="banner banner--caution" role="status">
-              <div>
-                <p class="banner__t">11.75 FTE of hours belong to people who are not on this roster</p>
-                <p class="banner__d">
-                  Headcount reads 0 because the Q3.26 roster is empty, not because anything
-                  was lost. Seven people still have weekly hours stored against this
-                  quarter. Add them to the roster to make them count as supply, or move
-                  their hours to the quarter they were staffed in.
-                </p>
+              <div class="cta">
+                <button class="btn btn--s btn--sm">Add all seven to the roster</button>
+                <a class="link" href="#">Move their hours to Q2.26 →</a>
               </div>
-              <a class="link banner__a" href="#">Review the 7 people →</a>
             </div>
 
-            <div class="dm">
-              <div class="dm__b" style="padding: var(--sp-m) var(--sp-l)">
-                <table class="num">
-                  <thead><tr><th>Person</th><th>Area</th><th>Hours stored</th><th>On the roster</th></tr></thead>
-                  <tbody>
-                    <tr><td>Ada Whitfield</td><td>Platform</td><td>1</td><td class="neg">no</td></tr>
-                    <tr><td>Bruno Castellan</td><td>Delivery</td><td>0.8</td><td class="neg">no</td></tr>
-                    <tr><td>Clara Nyberg</td><td>Platform</td><td>1</td><td class="neg">no</td></tr>
-                    <tr><td>Dmitri Halloran</td><td>Delivery</td><td>0.5</td><td class="neg">no</td></tr>
-                    <tr><td>Elena Okonkwo</td><td>Platform</td><td>1</td><td class="neg">no</td></tr>
-                    <tr><td>Farid Lindqvist</td><td>Delivery</td><td>4.45</td><td class="neg">no</td></tr>
-                    <tr><td>Greta Basile</td><td>Platform</td><td>3</td><td class="neg">no</td></tr>
-                  </tbody>
-                  <tfoot><tr><td>7 people</td><td></td><td>11.75</td><td>0</td></tr></tfoot>
-                </table>
-              </div>
-              <p class="dm__c">
-                Every column foots. <code>orphanAllocations()</code> already returns this
-                list and is covered by tests; nothing in the product calls it.
-              </p>
-            </div>
-
-            <div class="cta">
-              <button class="btn btn--s btn--sm">Add all seven to the roster</button>
-              <a class="link" href="#">Move their hours to Q2.26 →</a>
-            </div>
+            <p class="st__w">
+              <b>When it appears.</b> Above the roster, whenever weekly hours exist for people the
+              quarter does not list. Caution, not critical: nothing is broken and nothing is lost —
+              a number is being read wrong, and the fix is one click.
+            </p>
           </div>
-
-          <p class="st__w">
-            <b>When it appears.</b> Above the roster, whenever weekly hours exist for
-            people the quarter does not list. Caution, not critical: nothing is broken
-            and nothing is lost — a number is being read wrong, and the fix is one click.
-          </p>
         </div>
       </div>
     </section>
@@ -450,10 +896,10 @@
               <span class="st__c">6 states</span>
             </div>
             <p class="st__p">
-              The rev letter in the nav and the top of the revision list are one object.
-              A committed save advances the letter and raises a toast. Everything that is
-              not a save leaves the letter where it is and says so in words as well as
-              colour — the chip on the left of each row is the second channel.
+              The rev letter in the nav and the top of the revision list are one object. A committed
+              save advances the letter and raises a toast. Everything that is not a save leaves the
+              letter where it is and says so in words as well as colour — the chip on the left of
+              each row is the second channel.
             </p>
 
             <div class="st__d">
@@ -461,7 +907,9 @@
                 <span class="rev rev--held">REV <b>D</b> · writing</span>
                 <div class="banner">
                   <div>
-                    <p class="banner__t"><span class="spin" style="vertical-align:-2px"></span> Saving</p>
+                    <p class="banner__t">
+                      <span class="spin" style="vertical-align: -2px"></span> Saving
+                    </p>
                     <p class="banner__d num">Engineer, Aug 26 → 2.4 FTE</p>
                   </div>
                 </div>
@@ -483,7 +931,9 @@
                 <div class="banner banner--caution" role="status">
                   <div>
                     <p class="banner__t">Edit lost</p>
-                    <p class="banner__d">Another window saved this quarter after you did, so your change was not kept.</p>
+                    <p class="banner__d">
+                      Another window saved this quarter after you did, so your change was not kept.
+                    </p>
                   </div>
                   <a class="link banner__a" href="#">Reload the quarter →</a>
                 </div>
@@ -494,7 +944,9 @@
                 <div class="banner banner--caution" role="status">
                   <div>
                     <p class="banner__t">Not saved — this browser is offline</p>
-                    <p class="banner__d">The edit is held in this tab and goes as soon as the connection returns.</p>
+                    <p class="banner__d">
+                      The edit is held in this tab and goes as soon as the connection returns.
+                    </p>
                   </div>
                   <a class="link banner__a" href="#">Retry now →</a>
                 </div>
@@ -505,7 +957,9 @@
                 <div class="banner banner--critical" role="alert">
                   <div>
                     <p class="banner__t">Signed out</p>
-                    <p class="banner__d">Your session ended, so the edit was refused. Signing in again keeps it.</p>
+                    <p class="banner__d">
+                      Your session ended, so the edit was refused. Signing in again keeps it.
+                    </p>
                   </div>
                   <a class="link banner__a" href="#">Sign in →</a>
                 </div>
@@ -516,18 +970,20 @@
                 <div class="banner banner--critical" role="alert">
                   <div>
                     <p class="banner__t">Not allowed</p>
-                    <p class="banner__d">This account can read Q3.26 but not change it. The edit was not written.</p>
+                    <p class="banner__d">
+                      This account can read Q3.26 but not change it. The edit was not written.
+                    </p>
                   </div>
                 </div>
               </div>
             </div>
 
             <p class="st__w">
-              <b>When they appear.</b> One of the six, every time an edit leaves the
-              field. The toast is the only one that fades; the other five stay until the
-              condition clears, because a warning that disappears is a warning nobody
-              read. <b>Not allowed is the only one with no action</b> — offering a button
-              that cannot work is worse than offering nothing.
+              <b>When they appear.</b> One of the six, every time an edit leaves the field. The
+              toast is the only one that fades; the other five stay until the condition clears,
+              because a warning that disappears is a warning nobody read.
+              <b>Not allowed is the only one with no action</b> — offering a button that cannot work
+              is worse than offering nothing.
             </p>
           </section>
 
@@ -539,9 +995,9 @@
               <span class="st__c">2 states</span>
             </div>
             <p class="st__p">
-              Neither prints the error text. The reference is the only thing support
-              needs and the only thing safe to show — a stack trace on a client screen
-              is a paragraph of nothing for the reader and a map for everybody else.
+              Neither prints the error text. The reference is the only thing support needs and the
+              only thing safe to show — a stack trace on a client screen is a paragraph of nothing
+              for the reader and a map for everybody else.
             </p>
 
             <div class="st__d two">
@@ -550,9 +1006,9 @@
                   <div>
                     <p class="banner__t">Team capacity hit a bug</p>
                     <p class="banner__d">
-                      The rest of the cockpit is running and autosave is still on, so
-                      nothing you entered is lost. Reload this section, or carry on
-                      somewhere else and come back to it. Reference
+                      The rest of the cockpit is running and autosave is still on, so nothing you
+                      entered is lost. Reload this section, or carry on somewhere else and come back
+                      to it. Reference
                       <span class="mono">7K2-9QD4</span>.
                     </p>
                   </div>
@@ -561,7 +1017,10 @@
                   <button class="btn btn--s btn--sm">Reload this section</button>
                   <a class="link" href="#">Open the overview →</a>
                 </div>
-                <p class="fh">Route error. Replaces one section when it throws; the nav, the other sections and the save loop keep running.</p>
+                <p class="fh">
+                  Route error. Replaces one section when it throws; the nav, the other sections and
+                  the save loop keep running.
+                </p>
               </div>
 
               <div class="stack">
@@ -569,9 +1028,9 @@
                   <div>
                     <p class="banner__t">The cockpit did not open</p>
                     <p class="banner__d">
-                      This failed before any data was read, so your data is untouched.
-                      Reload the page. If it fails again, send the reference and someone
-                      can find the cause without you describing it. Reference
+                      This failed before any data was read, so your data is untouched. Reload the
+                      page. If it fails again, send the reference and someone can find the cause
+                      without you describing it. Reference
                       <span class="mono">3F0-14BC</span>.
                     </p>
                   </div>
@@ -579,15 +1038,18 @@
                 <div class="cta">
                   <button class="btn btn--p btn--sm">Reload</button>
                 </div>
-                <p class="fh">Boot failure. Takes the whole page when the app fails before its first render — no nav, no mesh, no hero. There is nothing behind it yet.</p>
+                <p class="fh">
+                  Boot failure. Takes the whole page when the app fails before its first render — no
+                  nav, no mesh, no hero. There is nothing behind it yet.
+                </p>
               </div>
             </div>
 
             <p class="st__w">
-              <b>When they appear.</b> The difference between them is the first sentence,
-              and it is the only sentence the reader actually needs: <b>is my data
-              safe.</b> Route error says autosave is still running. Boot failure says
-              nothing was read. Both answer it before they ask for anything.
+              <b>When they appear.</b> The difference between them is the first sentence, and it is
+              the only sentence the reader actually needs: <b>is my data safe.</b> Route error says
+              autosave is still running. Boot failure says nothing was read. Both answer it before
+              they ask for anything.
             </p>
           </section>
 
@@ -599,25 +1061,49 @@
               <span class="st__c">1 state</span>
             </div>
             <p class="st__p">
-              For any account without the editor role. The cells are values, not fields,
-              so there is nothing to type into and nothing to lose. A greyed-out grid of
-              two hundred disabled inputs is a different, worse answer: it says "you may
-              edit this later", which is false.
+              For any account without the editor role. The cells are values, not fields, so there is
+              nothing to type into and nothing to lose. A greyed-out grid of two hundred disabled
+              inputs is a different, worse answer: it says "you may edit this later", which is
+              false.
             </p>
 
             <div class="st__d dm">
               <div class="dm__b">
                 <div class="stk stk--x gap-s" style="margin-bottom: var(--sp-m)">
                   <span class="tag">Viewer</span>
-                  <span class="meta" style="color: var(--ink-mute); font-size:13px">Q3.26 · read</span>
+                  <span class="meta" style="color: var(--ink-mute); font-size: 13px"
+                    >Q3.26 · read</span
+                  >
                 </div>
                 <table class="num">
-                  <thead><tr><th>Person</th><th>Area</th><th>FTE</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>Person</th>
+                      <th>Area</th>
+                      <th>FTE</th>
+                    </tr>
+                  </thead>
                   <tbody>
-                    <tr><td>Ada Whitfield</td><td>Platform</td><td>1</td></tr>
-                    <tr><td>Bruno Castellan</td><td>Delivery</td><td>0.8</td></tr>
-                    <tr><td>Clara Nyberg</td><td>Platform</td><td>1</td></tr>
-                    <tr><td>Dmitri Halloran</td><td>Delivery</td><td>0.5</td></tr>
+                    <tr>
+                      <td>Ada Whitfield</td>
+                      <td>Platform</td>
+                      <td>1</td>
+                    </tr>
+                    <tr>
+                      <td>Bruno Castellan</td>
+                      <td>Delivery</td>
+                      <td>0.8</td>
+                    </tr>
+                    <tr>
+                      <td>Clara Nyberg</td>
+                      <td>Platform</td>
+                      <td>1</td>
+                    </tr>
+                    <tr>
+                      <td>Dmitri Halloran</td>
+                      <td>Delivery</td>
+                      <td>0.5</td>
+                    </tr>
                   </tbody>
                 </table>
                 <div style="margin-top: var(--sp-l); max-width: 320px">
@@ -630,16 +1116,15 @@
                 </div>
               </div>
               <p class="dm__c">
-                One disabled control on the whole screen, and it is the only one that
-                names an action this account cannot take. Everything else simply stops
-                being a control.
+                One disabled control on the whole screen, and it is the only one that names an
+                action this account cannot take. Everything else simply stops being a control.
               </p>
             </div>
 
             <p class="st__w">
-              <b>When it appears.</b> For the whole session, on every screen, for any
-              account without the editor role. It is a MODE, not an error, so it takes a
-              badge and no banner.
+              <b>When it appears.</b> For the whole session, on every screen, for any account
+              without the editor role. It is a MODE, not an error, so it takes a badge and no
+              banner.
             </p>
           </section>
 
@@ -651,16 +1136,18 @@
               <span class="st__c">4 states · proposed</span>
             </div>
             <p class="st__p">
-              <b>There is no empty state in the Stripe Apps inventory.</b> All four below
-              are a proposal, not a specification. Each one says why it is empty and what
-              fills it; none of them apologise, and none of them is a graphic. An empty
-              state that only says "no data" turns a filter into a bug report.
+              <b>There is no empty state in the Stripe Apps inventory.</b> All four below are a
+              proposal, not a specification. Each one says why it is empty and what fills it; none
+              of them apologise, and none of them is a graphic. An empty state that only says "no
+              data" turns a filter into a bug report.
             </p>
 
             <div class="st__d eg">
               <div class="et">
                 <h4>No projects yet</h4>
-                <p>Demand starts with a project. Add one and the skill estimate grid opens with it.</p>
+                <p>
+                  Demand starts with a project. Add one and the skill estimate grid opens with it.
+                </p>
                 <div class="cta" style="margin-top: var(--sp-m)">
                   <button class="btn btn--s btn--sm">Add a project</button>
                 </div>
@@ -669,35 +1156,58 @@
 
               <div class="et">
                 <h4>Every skill is inside tolerance</h4>
-                <p>Nothing in Q3.26 breaks ±0.5 FTE, so this rail has nothing to carry. The heatmap still shows the figures.</p>
-                <p class="et__w">The out-of-tolerance rail, when the quarter is clean. The one empty state that is good news, and it still does not celebrate.</p>
+                <p>
+                  Nothing in Q3.26 breaks ±0.5 FTE, so this rail has nothing to carry. The heatmap
+                  still shows the figures.
+                </p>
+                <p class="et__w">
+                  The out-of-tolerance rail, when the quarter is clean. The one empty state that is
+                  good news, and it still does not celebrate.
+                </p>
               </div>
 
               <div class="et">
                 <h4>Nothing in the pipeline</h4>
-                <p>All eight projects on the roadmap are contracted. Mark a project as pipeline to see it hatched here.</p>
-                <p style="margin-top: var(--sp-m)">
-                  <span class="leg__s leg__s--pipe" style="display:inline-block; vertical-align:middle"></span>
-                  <span style="margin-left: var(--sp-s); font-size:12px; color: var(--ink-mute)">pipeline, not contracted</span>
+                <p>
+                  All eight projects on the roadmap are contracted. Mark a project as pipeline to
+                  see it hatched here.
                 </p>
-                <p class="et__w">The pipeline band on Roadmap, and the pipeline column on Contract. The swatch is the field's own mark, not a stand-in.</p>
+                <p style="margin-top: var(--sp-m)">
+                  <span
+                    class="leg__s leg__s--pipe"
+                    style="display: inline-block; vertical-align: middle"
+                  ></span>
+                  <span style="margin-left: var(--sp-s); font-size: 12px; color: var(--ink-mute)"
+                    >pipeline, not contracted</span
+                  >
+                </p>
+                <p class="et__w">
+                  The pipeline band on Roadmap, and the pipeline column on Contract. The swatch is
+                  the field's own mark, not a stand-in.
+                </p>
               </div>
 
               <div class="et">
                 <h4>No Work Orders in FY27</h4>
-                <p>SOW-A1 and SOW-B2 both sit in FY26. Change the fiscal year to see them, or register a Work Order against FY27.</p>
+                <p>
+                  SOW-A1 and SOW-B2 both sit in FY26. Change the fiscal year to see them, or
+                  register a Work Order against FY27.
+                </p>
                 <div class="cta" style="margin-top: var(--sp-m)">
                   <button class="btn btn--s btn--sm">Switch to FY26</button>
                 </div>
-                <p class="et__w">Contract, when the fiscal-year filter excludes every Work Order. It names the year that does hold one, because a bare empty table reads as a missing record.</p>
+                <p class="et__w">
+                  Contract, when the fiscal-year filter excludes every Work Order. It names the year
+                  that does hold one, because a bare empty table reads as a missing record.
+                </p>
               </div>
             </div>
 
             <p class="st__w">
-              <b>When they appear.</b> Whenever a view has nothing to draw. The rule that
-              separates these from "no data": <b>name the filter or name the missing
-              record.</b> Three of the four name a filter the reader set themselves, which
-              is why none of them needs to be an error.
+              <b>When they appear.</b> Whenever a view has nothing to draw. The rule that separates
+              these from "no data": <b>name the filter or name the missing record.</b> Three of the
+              four name a filter the reader set themselves, which is why none of them needs to be an
+              error.
             </p>
           </section>
 
@@ -709,12 +1219,12 @@
               <span class="st__c">1 state · proposed</span>
             </div>
             <p class="st__p">
-              <b>There is no loading skeleton in the Stripe Apps inventory either</b> —
-              it ships a Spinner and nothing else. This is a proposal. The chrome is
-              chrome: the nav, the mesh and the card edges paint at once, in full colour,
-              because none of them are waiting on anything. Only the figures are missing,
-              and the bars are the final row count and the final column widths, so
-              nothing jumps when the data lands and nothing reflows under the pointer.
+              <b>There is no loading skeleton in the Stripe Apps inventory either</b> — it ships a
+              Spinner and nothing else. This is a proposal. The chrome is chrome: the nav, the mesh
+              and the card edges paint at once, in full colour, because none of them are waiting on
+              anything. Only the figures are missing, and the bars are the final row count and the
+              final column widths, so nothing jumps when the data lands and nothing reflows under
+              the pointer.
             </p>
 
             <div class="st__d dm">
@@ -725,50 +1235,65 @@
                 <div class="skel" style="width: 44%; margin-top: 18px"></div>
                 <div class="skel" style="width: 31%"></div>
                 <div class="sk-figs">
-                  <div><div class="skel" style="width:66%"></div><div class="skel skel--v" style="width:52%"></div><div class="skel" style="width:84%"></div></div>
-                  <div><div class="skel" style="width:56%"></div><div class="skel skel--v" style="width:40%"></div><div class="skel" style="width:74%"></div></div>
-                  <div><div class="skel" style="width:80%"></div><div class="skel skel--v" style="width:47%"></div><div class="skel" style="width:64%"></div></div>
-                  <div><div class="skel" style="width:62%"></div><div class="skel skel--v" style="width:35%"></div><div class="skel" style="width:57%"></div></div>
+                  <div>
+                    <div class="skel" style="width: 66%"></div>
+                    <div class="skel skel--v" style="width: 52%"></div>
+                    <div class="skel" style="width: 84%"></div>
+                  </div>
+                  <div>
+                    <div class="skel" style="width: 56%"></div>
+                    <div class="skel skel--v" style="width: 40%"></div>
+                    <div class="skel" style="width: 74%"></div>
+                  </div>
+                  <div>
+                    <div class="skel" style="width: 80%"></div>
+                    <div class="skel skel--v" style="width: 47%"></div>
+                    <div class="skel" style="width: 64%"></div>
+                  </div>
+                  <div>
+                    <div class="skel" style="width: 62%"></div>
+                    <div class="skel skel--v" style="width: 35%"></div>
+                    <div class="skel" style="width: 57%"></div>
+                  </div>
                 </div>
               </div>
               <div class="dm__b dm__b--soft sk-grid">
-                <div class="skel" style="width:30%"></div>
-                <div class="skel" style="width:60%; margin-left:auto"></div>
-                <div class="skel" style="width:60%; margin-left:auto"></div>
-                <div class="skel" style="width:60%; margin-left:auto"></div>
-                <div class="skel" style="width:60%; margin-left:auto"></div>
-                <div class="skel" style="width:72%"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:60%"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:48%"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:66%"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
-                <div class="skel" style="width:45%; margin-left:auto"></div>
+                <div class="skel" style="width: 30%"></div>
+                <div class="skel" style="width: 60%; margin-left: auto"></div>
+                <div class="skel" style="width: 60%; margin-left: auto"></div>
+                <div class="skel" style="width: 60%; margin-left: auto"></div>
+                <div class="skel" style="width: 60%; margin-left: auto"></div>
+                <div class="skel" style="width: 72%"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 60%"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 48%"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 66%"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
+                <div class="skel" style="width: 45%; margin-left: auto"></div>
               </div>
               <p class="dm__c">
-                Nothing pulses. A skeleton that animates is a spinner with extra steps,
-                and <code>prefers-reduced-motion</code> would have to turn it off anyway.
+                Nothing pulses. A skeleton that animates is a spinner with extra steps, and
+                <code>prefers-reduced-motion</code> would have to turn it off anyway.
               </p>
             </div>
 
             <p class="st__w">
-              <b>When it appears.</b> While a quarter loads. There is exactly one spinner
-              in the product and it is block 03's — inline, next to the words naming the
-              cell it is writing. A page-blocking disc tells you nothing you did not
-              already know.
+              <b>When it appears.</b> While a quarter loads. There is exactly one spinner in the
+              product and it is block 03's — inline, next to the words naming the cell it is
+              writing. A page-blocking disc tells you nothing you did not already know.
             </p>
           </section>
 
@@ -780,8 +1305,8 @@
               <span class="st__c">1 state</span>
             </div>
             <p class="st__p">
-              Before any removal that changes a figure, and it names the figure it will
-              change. A removal that changes nothing does not ask at all.
+              Before any removal that changes a figure, and it names the figure it will change. A
+              removal that changes nothing does not ask at all.
             </p>
 
             <div class="st__d stage">
@@ -792,10 +1317,10 @@
                 </div>
                 <div class="modal__b">
                   <p>
-                    His 1.0 FTE of weekly hours goes with him. Demand does not change, so
-                    Platform Engineer moves from <b class="pos num">+0.3</b> to
-                    <b class="neg num">−0.7 FTE</b> for the quarter, and starts breaking
-                    tolerance in September.
+                    His 1.0 FTE of weekly hours goes with him. Demand does not change, so Platform
+                    Engineer moves from <b class="pos num">+0.3</b> to
+                    <b class="neg num">−0.7 FTE</b> for the quarter, and starts breaking tolerance
+                    in September.
                   </p>
                   <p>His hours in other quarters stay where they are.</p>
                 </div>
@@ -807,12 +1332,12 @@
             </div>
 
             <p class="st__w">
-              <b>When it appears.</b> This overlay is the only shadow in the product —
-              depth is a keyline everywhere else, and the one place a surface genuinely
-              floats above another is the one place a shadow earns itself.
+              <b>When it appears.</b> This overlay is the only shadow in the product — depth is a
+              keyline everywhere else, and the one place a surface genuinely floats above another is
+              the one place a shadow earns itself.
               <b>The destructive button is an invention:</b> the marketing palette has no
-              destructive register, so it borrows the deficit ink, which already means
-              "a loss", and stays outlined so it can never be read as the one indigo pill.
+              destructive register, so it borrows the deficit ink, which already means "a loss", and
+              stays outlined so it can never be read as the one indigo pill.
             </p>
           </section>
 
@@ -824,48 +1349,55 @@
               <span class="st__c">reference</span>
             </div>
             <p class="st__p">
-              A Banner is a keyline card with a 3px semantic rule on its leading edge and
-              no fill. That is the whole component. Stripe publishes three types; the
-              fourth is ours.
+              A Banner is a keyline card with a 3px semantic rule on its leading edge and no fill.
+              That is the whole component. Stripe publishes three types; the fourth is ours.
             </p>
 
             <div class="st__d stack">
               <div class="banner">
                 <div>
                   <p class="banner__t">Default</p>
-                  <p class="banner__d">Neutral rule. Something is true and you should know it. Q2.26 is closed, so its business days are read-only.</p>
+                  <p class="banner__d">
+                    Neutral rule. Something is true and you should know it. Q2.26 is closed, so its
+                    business days are read-only.
+                  </p>
                 </div>
               </div>
               <div class="banner banner--caution">
                 <div>
                   <p class="banner__t">Caution</p>
-                  <p class="banner__d">Nothing is broken and something needs a decision. Orphan allocations, offline, edit lost.</p>
+                  <p class="banner__d">
+                    Nothing is broken and something needs a decision. Orphan allocations, offline,
+                    edit lost.
+                  </p>
                 </div>
               </div>
               <div class="banner banner--critical">
                 <div>
                   <p class="banner__t">Critical</p>
-                  <p class="banner__d">The thing you asked for did not happen. Signed out, not allowed, route error, boot failure, the invalid rate card.</p>
+                  <p class="banner__d">
+                    The thing you asked for did not happen. Signed out, not allowed, route error,
+                    boot failure, the invalid rate card.
+                  </p>
                 </div>
               </div>
               <div class="banner banner--success">
                 <div>
                   <p class="banner__t">Success — an invention</p>
                   <p class="banner__d">
-                    Not in the Stripe inventory: Banner has exactly three types. It is here
-                    because an import that rewrote 84KB of shared data needs to say so and
-                    stay on screen, and a toast that fades is the wrong object for that.
-                    If the direction ships, this is the first thing to argue about.
+                    Not in the Stripe inventory: Banner has exactly three types. It is here because
+                    an import that rewrote 84KB of shared data needs to say so and stay on screen,
+                    and a toast that fades is the wrong object for that. If the direction ships,
+                    this is the first thing to argue about.
                   </p>
                 </div>
               </div>
             </div>
 
             <p class="st__w">
-              <b>Colour is never the only channel here either.</b> Each register carries
-              a coloured rule, a coloured title and a distinct first word. Desaturate the
-              page and the four are still four, because "Not allowed" and "Saved" do not
-              read the same in grey.
+              <b>Colour is never the only channel here either.</b> Each register carries a coloured
+              rule, a coloured title and a distinct first word. Desaturate the page and the four are
+              still four, because "Not allowed" and "Saved" do not read the same in grey.
             </p>
           </section>
         </div>
@@ -888,18 +1420,36 @@
             <div class="rail">
               <h3>Three of these are ours, not Stripe's</h3>
               <p>
-                Recorded here so nobody downstream implements an invention against a
-                specification that does not contain it.
+                Recorded here so nobody downstream implements an invention against a specification
+                that does not contain it.
               </p>
               <ul>
-                <li>The <b>success banner</b>. <span>Banner has exactly three types — default, caution, critical. There is no success register.</span></li>
-                <li>The <b>empty state</b>. <span>Nothing in the inventory. All four in block 06 are a proposal.</span></li>
-                <li>The <b>loading skeleton</b>. <span>The inventory ships a Spinner and stops. Block 07 is a proposal.</span></li>
+                <li>
+                  The <b>success banner</b>.
+                  <span
+                    >Banner has exactly three types — default, caution, critical. There is no
+                    success register.</span
+                  >
+                </li>
+                <li>
+                  The <b>empty state</b>.
+                  <span>Nothing in the inventory. All four in block 06 are a proposal.</span>
+                </li>
+                <li>
+                  The <b>loading skeleton</b>.
+                  <span>The inventory ships a Spinner and stops. Block 07 is a proposal.</span>
+                </li>
               </ul>
-              <p style="margin-top: var(--sp-l); padding-top: var(--sp-m); border-top: 1px solid rgba(255,255,255,.22)">
-                A fourth, on the other two screens: there is no destructive register in
-                the marketing palette. The outlined deficit button is a decision taken on
-                purpose, not a token that was already there.
+              <p
+                style="
+                  margin-top: var(--sp-l);
+                  padding-top: var(--sp-m);
+                  border-top: 1px solid rgba(255, 255, 255, 0.22);
+                "
+              >
+                A fourth, on the other two screens: there is no destructive register in the
+                marketing palette. The outlined deficit button is a decision taken on purpose, not a
+                token that was already there.
               </p>
               <button class="btn btn--p">Open the system board</button>
             </div>
@@ -908,10 +1458,15 @@
       </div>
     </section>
 
-    <footer><div class="wrap">Unified Foundry · 17 states, 9 blocks · 2 carried from the backlog, 3 invented · rev E · figures are the scrubbed demo seed</div></footer>
+    <footer>
+      <div class="wrap">
+        Unified Foundry · 17 states, 9 blocks · 2 carried from the backlog, 3 invented · rev E ·
+        figures are the scrubbed demo seed
+      </div>
+    </footer>
     <div class="mockbar">
-      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
-      <button onclick="document.documentElement.dataset.theme='dark'">Dark</button>
+      <button onclick="document.documentElement.dataset.theme = 'light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme = 'dark'">Dark</button>
     </div>
   </body>
 </html>

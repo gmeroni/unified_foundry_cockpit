@@ -51,7 +51,9 @@ export function Specimen({
 }) {
   return (
     <div className="statecat__dm">
-      <div className={`statecat__dmb${soft === true ? ' statecat__dmb--soft' : ''}`}>{children}</div>
+      <div className={`statecat__dmb${soft === true ? ' statecat__dmb--soft' : ''}`}>
+        {children}
+      </div>
       <p className="statecat__dmc">{caption}</p>
     </div>
   );

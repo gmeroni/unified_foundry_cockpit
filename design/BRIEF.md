@@ -59,7 +59,7 @@ signature, and it is a zone, not an override. The side nav carries `cds--g10`.
    page title.
 5. **Carbon controls are `width: 100%` by default.** In a flex row give the control
    `flex: 0 0 auto` and an explicit `min-width`, and give the text `flex: 1 1 auto;
-   min-width: 0` — or the text collapses to its longest word and the control spans
+min-width: 0` — or the text collapses to its longest word and the control spans
    the row. Use the `.sec-head` class, which already does this. Both bugs happened.
 6. Keep the `.mockbar` theme toggle at the end of `<body>`.
 
@@ -124,6 +124,7 @@ A drenched data table is unreadable; a grey hero is what made the last pass dull
 3. Everything below the field is normal Carbon on a light ground.
 
 **Two traps in `.drench`, both found by rendering:**
+
 - Its `margin: -2rem -2rem 2rem` cancels `.app-content`'s padding so the field runs
   straight off the black rule. Without the negative top it sits under a white band
   and reads as a gap, not a masthead.

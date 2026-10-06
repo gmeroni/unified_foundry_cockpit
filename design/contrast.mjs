@@ -45,12 +45,24 @@ const BASE = process.env.MOCKUP_BASE ?? 'http://127.0.0.1:4321';
 // Both are checked until one is deleted, because an unchecked deck in the repo
 // is a deck somebody will copy from. Each entry 404s harmlessly until built.
 const ALL = [
-  '01-overview', '02-capacity', '03-estimates', '04-roadmap',
-  '05-contract', '06-data', '07-states', '08-system',
+  '01-overview',
+  '02-capacity',
+  '03-estimates',
+  '04-roadmap',
+  '05-contract',
+  '06-data',
+  '07-states',
+  '08-system',
   'index', // was missing, so the index had never been checked at all
-  '01-overview-stripi', '02-capacity-stripi', '03-estimates-stripi',
-  '04-roadmap-stripi', '05-contract-stripi', '06-data-stripi',
-  '07-states-stripi', '08-system-stripi', 'index-stripi',
+  '01-overview-stripi',
+  '02-capacity-stripi',
+  '03-estimates-stripi',
+  '04-roadmap-stripi',
+  '05-contract-stripi',
+  '06-data-stripi',
+  '07-states-stripi',
+  '08-system-stripi',
+  'index-stripi',
 ];
 // 03-estimates-cohere is NOT in the sweep, and that is a decision rather than
 // an oversight. It is the losing candidate from the bake-off, kept as dated
@@ -66,14 +78,19 @@ let total = 0;
 
 for (const screen of targets) {
   const res = await fetch(`${BASE}/${screen}`).catch(() => null);
-  if (!res || !res.ok) { console.log(`skip ${screen}`); continue; }
+  if (!res || !res.ok) {
+    console.log(`skip ${screen}`);
+    continue;
+  }
   for (const theme of ['light', 'dark']) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     await page.goto(`${BASE}/${screen}`, { waitUntil: 'networkidle' });
     // A mockup is a static document with no theme state of its own, so the
     // attribute IS the theme. The application cannot be themed this way —
     // see e2e/contrast.spec.ts, which sets the preference React reads instead.
-    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, theme);
     await settle(page);
     // ONE SOURCE OF TRUTH, NOT TWO. The system board measures its own pairs at
     // paint time and publishes them. It is also a CATALOGUE: it renders disabled

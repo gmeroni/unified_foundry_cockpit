@@ -370,7 +370,9 @@ describe('the row map', () => {
 describe('what the read reads', () => {
   it('sees every project in both modes, which is what the counts depend on', () => {
     widen();
-    const byProject = drawnMembers(build('project').model).map((m) => m.projectId).sort();
+    const byProject = drawnMembers(build('project').model)
+      .map((m) => m.projectId)
+      .sort();
     const byInitiative = drawnMembers(build('initiative').model)
       .map((m) => m.projectId)
       .sort();

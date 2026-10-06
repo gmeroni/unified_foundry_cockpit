@@ -114,11 +114,7 @@ export function DatasetPanel({ model }: { model: DataModel }) {
         <div className="dfield">
           <span className="ui-field-label">Import</span>
           <div className="dactions">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-            >
+            <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
               Choose a file
             </Button>
             {/* `display: none`, not a clipped 1px box: the labelled control
