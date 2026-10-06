@@ -14,9 +14,17 @@ package-lock.json
 # They conform today by luck -- the next `docs:mirror` against a Next release
 # whose markdown is not prettier-clean fails `format:check` on a file this repo
 # does not own. eslint.config.js ignores the same three for the same reason.
-# All gitignored, which is why CI has never hit this.
+# .agents and vendor-docs are gitignored, which is why CI never hit this. One
+# subdirectory of .claude/skills no longer is: wo-check is written and committed
+# by this repo, so the reasoning above does not cover it and it is carved back
+# in below. Everything else under .claude/skills is still somebody else's.
+# `.claude/skills/*` and NOT `.claude/skills`: prettier matches with gitignore
+# semantics, where a negation cannot reach inside an excluded DIRECTORY -- the
+# plain form left the line below silently dead and a broken file passed CI.
+# Same fix, same reason, as the .gitignore entry for the same directory.
 .agents
-.claude/skills
+.claude/skills/*
+!.claude/skills/wo-check
 vendor-docs
 # Generated artefacts — regenerate them, don't reformat them.
 db/rows.generated.ts

@@ -9,7 +9,7 @@ description: Reconcile a Work Order against the cockpit before it is drafted, si
 
 **Never put a cockpit-derived number and a contract-document number in the same
 sum.** Every reconciliation failure here has been that. Build two columns —
-*what the cockpit computes* and *what the document says* — and subtract them.
+_what the cockpit computes_ and _what the document says_ — and subtract them.
 A total assembled from both is a number nobody can defend.
 
 ## Run the sheet first
@@ -30,15 +30,15 @@ database on open, and it prints real client names.
 
 ## What the cockpit does and does not know
 
-| | Where it lives |
-|---|---|
-| A WO's total | `sow.override_value`, one lump number |
-| Which project-quarters sit on a WO | `project_wo` |
-| A project's whole client estimate | `project.client_estimate` |
-| A project's funding split | `project.funding_source` + `funding_split` |
-| **A WO's per-funding-source lines** | **nowhere — derived, see below** |
-| **A WO's contractual split of one project across quarters** | **nowhere — derived, see below** |
-| **A discount** | **nowhere — only inferable from override vs computed** |
+|                                                             | Where it lives                                         |
+| ----------------------------------------------------------- | ------------------------------------------------------ |
+| A WO's total                                                | `sow.override_value`, one lump number                  |
+| Which project-quarters sit on a WO                          | `project_wo`                                           |
+| A project's whole client estimate                           | `project.client_estimate`                              |
+| A project's funding split                                   | `project.funding_source` + `funding_split`             |
+| **A WO's per-funding-source lines**                         | **nowhere — derived, see below**                       |
+| **A WO's contractual split of one project across quarters** | **nowhere — derived, see below**                       |
+| **A discount**                                              | **nowhere — only inferable from override vs computed** |
 
 The bottom three are why a WO cannot be checked automatically. Say so rather
 than implying the cockpit disagrees with the document on equal footing: on those
@@ -79,7 +79,7 @@ project, which is the entire population worth checking.
 4. **The scaled-to-signed block in the sheet is an assumption**, true only if the
    override is a flat percentage across every line. Label it as such whenever
    you quote from it.
-5. **Check both directions.** A WO line *below* the estimate is under-contracted
+5. **Check both directions.** A WO line _below_ the estimate is under-contracted
    revenue, not a saving.
 
 ## Case: FEx & CS vs WO07/WO08, September 2026
@@ -95,7 +95,7 @@ Challenged on D&A. Recollected estimates €79,446 against WOs of €83,531, wit
   (63,353.61 × 25.22%), taken from the app. WO08's €35,757 came from a document.
   One sum, two sources — the failure this skill exists to prevent.
 - The cockpit's Q4.26 D&A share is **€29,468.66**, €6,288 below the document.
-- €35,757 is almost certainly the proposal's D&A *scope* lines: Set2Sell
+- €35,757 is almost certainly the proposal's D&A _scope_ lines: Set2Sell
   ingestion €5,700 + Field Execution €30,000 = €35,700. The envelope closes as
   35,700 + 9,750, where 9,750 is half the €19,500 net Field Execution design.
   WO07 had already drawn €15,978 against a design component worth €9,750, then

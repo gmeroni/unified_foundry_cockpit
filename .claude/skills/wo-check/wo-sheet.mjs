@@ -53,7 +53,8 @@ try {
 }
 
 const databaseUrl = env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL;
-if (!databaseUrl) die('no DATABASE_URL_UNPOOLED or DATABASE_URL — set one, or put it in .env.local');
+if (!databaseUrl)
+  die('no DATABASE_URL_UNPOOLED or DATABASE_URL — set one, or put it in .env.local');
 
 const WANTED = argv.slice(2).filter((a) => !a.startsWith('--'));
 for (const w of WANTED) {
