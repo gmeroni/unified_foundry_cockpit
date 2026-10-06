@@ -39,7 +39,7 @@ second copy of one gate, not a second gate.
 
 **34 screen-themes was stale; the real number is 36** — 18 sheets x 2 themes,
 with `03-estimates-cohere` excluded by name as documented below. The alarm
-this file wanted is a count that goes *down*, because that means a sheet
+this file wanted is a count that goes _down_, because that means a sheet
 stopped being reached. It went up.
 
 `design/contrast.mjs` needs a static server first:
@@ -84,6 +84,7 @@ landmark would resolve: right about that file, and unaware of two others.
    accessible name to select on — and both of those tests also say in so many
    words not to restore a synthetic name to make a locator look stronger. The
    two euro figures are unchanged.
+
 3. **`money.spec.ts` on `data` — a screen started printing money, no euro
    figure moved. RE-PINNED, deliberately.** `MONEY.data` held the empty array
    from when that view was a settings form; `b051b26` rebuilt it around the
@@ -117,7 +118,7 @@ merging are the user's calls and have not been authorised.
 Five agents shared one checkout. All three of these cost real time:
 
 - **The git index is shared.** `git add <paths> && git commit` commits the
-  *index*, not the paths — it swept five of another agent's staged renames
+  _index_, not the paths — it swept five of another agent's staged renames
   into one of my commits. Read `git diff --cached --name-status` immediately
   before every commit, or scope with explicit paths.
 - **`next dev` is one server per project directory, not per port.** While any
@@ -138,7 +139,6 @@ Git Bash `curl`.
 
 ---
 
-
 Branch `worktree-cockpit-sheet-redesign`. Nothing pushed; nothing merged to
 `main`. Updated as work lands — if a line here disagrees with the code, the
 code is right and this file is stale.
@@ -158,29 +158,29 @@ last four views and ten of the sheets.
 
 ## Where we are
 
-| Phase | State |
-|---|---|
-| 0 · Product truth, direction | **done** — `PRODUCT.md`, `DESIGN.md` |
-| 1 · Mockups, 8 screens | **done** — both themes, three widths, gated |
-| 2 · Foundations | **done** — tokens, frost removal, shell, primitives, typeface |
-| 3 · The views | **done** — 7 of 7, every one committed |
-| 4 · Capability | partly, as riders on the views |
-| 5 · Verification | serial gate run **done** 2026-10-02; the whole-branch review has not run |
+| Phase                        | State                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| 0 · Product truth, direction | **done** — `PRODUCT.md`, `DESIGN.md`                                     |
+| 1 · Mockups, 8 screens       | **done** — both themes, three widths, gated                              |
+| 2 · Foundations              | **done** — tokens, frost removal, shell, primitives, typeface            |
+| 3 · The views                | **done** — 7 of 7, every one committed                                   |
+| 4 · Capability               | partly, as riders on the views                                           |
+| 5 · Verification             | serial gate run **done** 2026-10-02; the whole-branch review has not run |
 
 ### Phase 3, view by view
 
-| View | State |
-|---|---|
-| App shell + nav | **done** `0987fd2` |
-| Shared page primitives | **done** `1a44c28` |
-| Cockpit | **done** `786d185` |
-| Team Capacity | **done** `8213e47` |
-| Contract & SOW | **done** `02841aa` |
-| Data & Settings | **done** `b051b26` |
-| States, refusals, `/admin`, error pages | **done** `cdb7e94` |
-| Shared reconciliation pass | **done** |
-| Project Estimates | **done** `9a01276` — it is the `/demand` route, under `src/views/Demand/`; there is no `src/views/Estimates` |
-| Roadmap | **done** `36dfa44` |
+| View                                    | State                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| App shell + nav                         | **done** `0987fd2`                                                                                           |
+| Shared page primitives                  | **done** `1a44c28`                                                                                           |
+| Cockpit                                 | **done** `786d185`                                                                                           |
+| Team Capacity                           | **done** `8213e47`                                                                                           |
+| Contract & SOW                          | **done** `02841aa`                                                                                           |
+| Data & Settings                         | **done** `b051b26`                                                                                           |
+| States, refusals, `/admin`, error pages | **done** `cdb7e94`                                                                                           |
+| Shared reconciliation pass              | **done**                                                                                                     |
+| Project Estimates                       | **done** `9a01276` — it is the `/demand` route, under `src/views/Demand/`; there is no `src/views/Estimates` |
+| Roadmap                                 | **done** `36dfa44`                                                                                           |
 
 **The merge gate is open and already absorbed.** `worktree-cockpit-ui-four`
 merged to `main` as `eaf7c6f` (PR #11), and `origin/main` is a **full
@@ -315,10 +315,10 @@ exclusive, and while any agent holds it `npm run test:e2e` aborts at
   crash, and I attributed all four to CPU contention. Some may have been
   `.next/` churning under a running server. I have no measurement either way —
   the point is that "contention tax" was a comfortable answer and I never
-  asked *which* resource.
+  asked _which_ resource.
 
 - **`npm test` is advisory while a batch is in flight.** The tree carries four
-  agents' uncommitted work; the stated baseline is the last *committed* one and
+  agents' uncommitted work; the stated baseline is the last _committed_ one and
   is not reachable until the batch lands. Agents run only the test files their
   own change touches; the coordinator runs the full suite against each landing.
 
@@ -339,7 +339,7 @@ a recipe applied by twenty-odd selectors in fifteen files cannot know its
 ground. Measured A/B on the same pixel in the same run:
 `.summary-drawer__teaser-label` went 3.93 → 9.09 light and 4.09 → 8.51 dark.
 `src/styles/recipes.css` carries the whole argument, including why the sticky
-footer cell is *not* quoted with an after-number.
+footer cell is _not_ quoted with an after-number.
 
 `.eyebrow--strong` went with it: it pointed at the token the base rule now
 carries and had no call site anywhere.
@@ -347,12 +347,12 @@ carries and had no call site anywhere.
 **The gate had stopped being able to reach a route, and that is the finding
 worth keeping.** `e2e/fixtures.ts`'s landmark for `data` asked for a heading
 named "Data & Settings". That view's `<h1>` became a computed claim in the
-rebuild, so no heading by that name exists any more and *every* sweep aborted
+rebuild, so no heading by that name exists any more and _every_ sweep aborted
 at the sixth navigation, in both themes — not with "data has a failure" but
 with "the landmark is not visible". It is a panel head now (`Work Order
 registry`). Per-theme pairs went from the 810 in that spec's header to 1188.
 A gate that cannot reach a page reports nothing useful about it; that is the
-fourth time on this project and the first where a *fixture* was the blind
+fourth time on this project and the first where a _fixture_ was the blind
 spot rather than the probe.
 
 ---
@@ -363,7 +363,7 @@ All seven landed. No commit; the tree carries them.
 
 - **The mesh's vertical axis is absolute.** `--mesh-ref: 322px` on `.hero`;
   every stop's radius and centre is `calc(var(--mesh-ref) * <its old
-  percentage>)`, horizontal untouched. Hero height no longer moves the
+percentage>)`, horizontal untouched. Hero height no longer moves the
   eyebrow's ratio **at all** across a 451px spread — 4.84 at every compact
   height, 5.01 at every full one, where before it fell 4.84 → 4.40. `DESIGN.md`
   has the before/after table and the horizontal residual that is left.
@@ -386,7 +386,7 @@ All seven landed. No commit; the tree carries them.
   `<td colSpan>` would have re-centred the block.
 - **`.ui-btn--icon` declares `background: transparent`.** It was falling
   through to Chromium's `buttonface` — `rgb(107,107,107)` in dark, glyph at
-  3.24:1 — on every reorder arrow in the app, while the *disabled* variant
+  3.24:1 — on every reorder arrow in the app, while the _disabled_ variant
   correctly declared transparent. `data.css`'s scoped stopgap is gone.
 
 Raised by the views and **not** in that pass, each needing a decision rather
@@ -397,7 +397,7 @@ than an edit:
   a rail is a layout slot and its content is the screen's argument — true of
   the content, not of the furniture.
 - **`.dg__band` and `tfoot .dg__foot` wash non-interactive rows in
-  `--c-accent`**, the one hue that means *interactive* everywhere else.
+  `--c-accent`**, the one hue that means _interactive_ everywhere else.
   Shared with Demand and Contract, so it is a system-level call.
 - **`.ui-banner` has no measure on its flex container**, only on the title and
   detail, so at 3440 the action sits ~1000px from the prose it belongs to.
@@ -406,7 +406,7 @@ than an edit:
 - **`Toggle` needs `ariaLabel`**, `MoneyInput` needs `id`/`describedBy`, and
   the visually-hidden selector list in `AppShell.css` wants to become a real
   `.sr-only` — it has four consumers and a three-item hardcoded list.
-- **The read-only *mode*** (cells as values, not fields) needs `canEdit`
+- **The read-only _mode_** (cells as values, not fields) needs `canEdit`
   threaded from `app/(cockpit)/layout.tsx`, which already computes it one line
   from the `isAdmin` it does thread. The refusal bar is the event, not the
   mode.

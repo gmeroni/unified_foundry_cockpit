@@ -76,12 +76,22 @@
          the prose measure at every width while letting the rail take whatever
          is left. 1240 + 64 + 460 = 1764, which is .dcol's cap, so at 3440 the
          two tracks exactly fill the centred column and nothing floats. */
-      .dcol { width: 100%; max-width: 1764px; margin-inline: auto; }
+      .dcol {
+        width: 100%;
+        max-width: 1764px;
+        margin-inline: auto;
+      }
       @media (min-width: 1400px) {
-        .dlayout { grid-template-columns: minmax(0, 1240px) 360px; gap: 40px; }
+        .dlayout {
+          grid-template-columns: minmax(0, 1240px) 360px;
+          gap: 40px;
+        }
       }
       @media (min-width: 2560px) {
-        .dlayout { grid-template-columns: 1240px minmax(0, 1fr); gap: 64px; }
+        .dlayout {
+          grid-template-columns: 1240px minmax(0, 1fr);
+          gap: 64px;
+        }
       }
 
       /* ── THE NAV SPANS THE WRAP, AND THE BODY DOES NOT. Ruled, against my
@@ -104,50 +114,133 @@
          binding at all; under that the nav and the body already share an edge
          and this must not fire. */
       @media (min-width: 2560px) {
-        .nav .mark { margin-left: max(0px, calc((100% - 1764px) / 2)); }
+        .nav .mark {
+          margin-left: max(0px, calc((100% - 1764px) / 2));
+        }
       }
 
       /* An "off" step that flips with the theme. A literal grey tuned on white
          is invisible on navy, and no contrast gate will ever tell you, because
          every element wearing this is exempt. */
-      :root { --ink-off: color-mix(in srgb, var(--ink-mute) 62%, var(--canvas)); }
+      :root {
+        --ink-off: color-mix(in srgb, var(--ink-mute) 62%, var(--canvas));
+      }
 
       /* ── panel ───────────────────────────────────────────────────────── */
-      .pn { padding: var(--sp-l) var(--sp-l) var(--sp-xl); scroll-margin-top: 24px; }
-      .pn + .pn { margin-top: var(--sp-l); }
-      .pn__h { display: flex; gap: var(--sp-m); align-items: baseline;
-               padding-bottom: var(--sp-m); border-bottom: var(--keyline); }
-      .pn__n { flex: 0 0 auto; font-family: 'PlexM', ui-monospace, monospace;
-               font-size: 12px; color: var(--ink-mute); }
-      .pn__d { max-width: 72ch; margin-top: var(--sp-s); font-size: 14px;
-               line-height: 1.5; color: var(--ink-2); }
-      .pn__b { margin-top: var(--sp-l); }
-      .pn__f { margin-top: var(--sp-l); padding-top: var(--sp-m); border-top: var(--keyline);
-               max-width: 82ch; font-size: 13px; color: var(--ink-mute); }
+      .pn {
+        padding: var(--sp-l) var(--sp-l) var(--sp-xl);
+        scroll-margin-top: 24px;
+      }
+      .pn + .pn {
+        margin-top: var(--sp-l);
+      }
+      .pn__h {
+        display: flex;
+        gap: var(--sp-m);
+        align-items: baseline;
+        padding-bottom: var(--sp-m);
+        border-bottom: var(--keyline);
+      }
+      .pn__n {
+        flex: 0 0 auto;
+        font-family: 'PlexM', ui-monospace, monospace;
+        font-size: 12px;
+        color: var(--ink-mute);
+      }
+      .pn__d {
+        max-width: 72ch;
+        margin-top: var(--sp-s);
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink-2);
+      }
+      .pn__b {
+        margin-top: var(--sp-l);
+      }
+      .pn__f {
+        margin-top: var(--sp-l);
+        padding-top: var(--sp-m);
+        border-top: var(--keyline);
+        max-width: 82ch;
+        font-size: 13px;
+        color: var(--ink-mute);
+      }
 
       /* ── field furniture the shared .field does not model.
             Same rules as 08-system-stripi's <style>; same bug report. ── */
-      .fl { display: block; margin-bottom: 6px; font-size: 13px; color: var(--ink-2); }
-      .fh { margin-top: 6px; font-size: 12px; color: var(--ink-mute); line-height: 1.4; }
-      .fh--e { color: var(--deficit); }
-      .field--e { border-color: var(--fill-deficit); }
-      .field--w { width: 100%; }
+      .fl {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .fh {
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--ink-mute);
+        line-height: 1.4;
+      }
+      .fh--e {
+        color: var(--deficit);
+      }
+      .field--e {
+        border-color: var(--fill-deficit);
+      }
+      .field--w {
+        width: 100%;
+      }
       /* READ-ONLY IS NOT DISABLED AND MUST NOT LOOK LIKE IT. A read-only value is
          a fact you may copy; a disabled control is one you may not use yet. So
          read-only loses its box entirely and keeps full ink, and disabled keeps
          its box and loses its ink. Carbon conflates them; Stripe Apps does not. */
-      .field--ro { background: transparent; border-color: transparent;
-                   border-bottom: 1px solid var(--hairline); border-radius: 0; padding-left: 0; }
-      .field--d { background: var(--canvas-soft); border-color: var(--hairline); color: var(--ink-off); }
-      .fg { display: grid; gap: var(--sp-m) var(--sp-l); grid-template-columns: minmax(0, 1fr); }
-      @media (min-width: 720px) { .fg--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-      @media (min-width: 720px) { .fg--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      .fs { margin: 0; padding: var(--sp-m) var(--sp-l) var(--sp-l); border: var(--keyline);
-            border-radius: var(--r-md); }
-      .fs > legend { padding: 0 var(--sp-s); margin-left: calc(-1 * var(--sp-s));
-                     font-size: 12px; letter-spacing: .4px; text-transform: uppercase;
-                     color: var(--ink-mute); }
-      @media (min-width: 900px) { .fss { display: grid; gap: var(--sp-l); grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      .field--ro {
+        background: transparent;
+        border-color: transparent;
+        border-bottom: 1px solid var(--hairline);
+        border-radius: 0;
+        padding-left: 0;
+      }
+      .field--d {
+        background: var(--canvas-soft);
+        border-color: var(--hairline);
+        color: var(--ink-off);
+      }
+      .fg {
+        display: grid;
+        gap: var(--sp-m) var(--sp-l);
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 720px) {
+        .fg--3 {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      @media (min-width: 720px) {
+        .fg--2 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .fs {
+        margin: 0;
+        padding: var(--sp-m) var(--sp-l) var(--sp-l);
+        border: var(--keyline);
+        border-radius: var(--r-md);
+      }
+      .fs > legend {
+        padding: 0 var(--sp-s);
+        margin-left: calc(-1 * var(--sp-s));
+        font-size: 12px;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        color: var(--ink-mute);
+      }
+      @media (min-width: 900px) {
+        .fss {
+          display: grid;
+          gap: var(--sp-l);
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
 
       /* THE MOCKUP'S STATE ANNOTATION IS .tag--quiet NOW. It was a page-local
          `.stt` only because `[data-theme='dark'] .tag` outranked every modifier
@@ -159,40 +252,119 @@
          --n first IN A TIGHT ROW, because --quiet's hairline outline disappears
          inside a dense 13px label line. These sit alone under their control
          with 8px of air, which is the case --quiet was kept for. */
-      .pn .tag--quiet { margin-top: 8px; }
+      .pn .tag--quiet {
+        margin-top: 8px;
+      }
 
       /* CurrencyField — a prefix, a right-aligned amount, a unit suffix. */
-      .cur { display: flex; align-items: stretch; }
-      .cur__p { display: grid; place-items: center; padding: 0 11px; font-size: 14px; color: var(--ink-2);
-                background: var(--canvas-soft); border: 1px solid var(--hairline-input); border-right: 0;
-                border-radius: var(--r-sm) 0 0 var(--r-sm); }
-      .cur .field { flex: 1 1 auto; min-width: 0; border-radius: 0; text-align: right; }
-      .cur .stp__b button:first-child { border-radius: 0 var(--r-sm) 0 0; }
-      .cur .stp__b button:last-child { border-radius: 0 0 var(--r-sm) 0; }
+      .cur {
+        display: flex;
+        align-items: stretch;
+      }
+      .cur__p {
+        display: grid;
+        place-items: center;
+        padding: 0 11px;
+        font-size: 14px;
+        color: var(--ink-2);
+        background: var(--canvas-soft);
+        border: 1px solid var(--hairline-input);
+        border-right: 0;
+        border-radius: var(--r-sm) 0 0 var(--r-sm);
+      }
+      .cur .field {
+        flex: 1 1 auto;
+        min-width: 0;
+        border-radius: 0;
+        text-align: right;
+      }
+      .cur .stp__b button:first-child {
+        border-radius: 0 var(--r-sm) 0 0;
+      }
+      .cur .stp__b button:last-child {
+        border-radius: 0 0 var(--r-sm) 0;
+      }
 
       /* number stepper. Keylines, not shadows; the buttons share the field's. */
-      .stp { display: flex; align-items: stretch; }
-      .stp .field { flex: 1 1 auto; min-width: 0; text-align: right;
-                    border-radius: var(--r-sm) 0 0 var(--r-sm); border-right: 0; }
-      .stp__b { display: flex; flex-direction: column; }
-      .stp__b button { width: 30px; flex: 1 1 0; border: 1px solid var(--hairline-input);
-                       background: var(--canvas); color: var(--ink-2); cursor: pointer;
-                       font: inherit; font-size: 10px; line-height: 1; padding: 0; }
-      .stp__b button:first-child { border-radius: 0 var(--r-sm) 0 0; border-bottom: 0; }
-      .stp__b button:last-child { border-radius: 0 0 var(--r-sm) 0; }
-      .stp__b button[disabled] { color: var(--ink-off); background: var(--canvas-soft); cursor: not-allowed; }
-      .stp--d .field { color: var(--ink-off); background: var(--canvas-soft); }
+      .stp {
+        display: flex;
+        align-items: stretch;
+      }
+      .stp .field {
+        flex: 1 1 auto;
+        min-width: 0;
+        text-align: right;
+        border-radius: var(--r-sm) 0 0 var(--r-sm);
+        border-right: 0;
+      }
+      .stp__b {
+        display: flex;
+        flex-direction: column;
+      }
+      .stp__b button {
+        width: 30px;
+        flex: 1 1 0;
+        border: 1px solid var(--hairline-input);
+        background: var(--canvas);
+        color: var(--ink-2);
+        cursor: pointer;
+        font: inherit;
+        font-size: 10px;
+        line-height: 1;
+        padding: 0;
+      }
+      .stp__b button:first-child {
+        border-radius: 0 var(--r-sm) 0 0;
+        border-bottom: 0;
+      }
+      .stp__b button:last-child {
+        border-radius: 0 0 var(--r-sm) 0;
+      }
+      .stp__b button[disabled] {
+        color: var(--ink-off);
+        background: var(--canvas-soft);
+        cursor: not-allowed;
+      }
+      .stp--d .field {
+        color: var(--ink-off);
+        background: var(--canvas-soft);
+      }
 
       /* Checkbox. Class names are 08-system's on purpose: stripi.css's dark
          block already bridges `.ck--on i` and `.ck--ind i`, so reusing the names
          gets the theme for free and reusing them WRONG would be silent. */
-      .ck { display: inline-flex; align-items: center; gap: var(--sp-s); font-size: 14px; }
-      .ck i { flex: 0 0 auto; width: 16px; height: 16px; border-radius: var(--r-xs); background: var(--canvas);
-              box-shadow: inset 0 0 0 1px var(--hairline-input); display: grid; place-items: center;
-              font-style: normal; font-size: 10px; color: #fff; line-height: 1; }
-      .ck--on i { background: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
-      .ck--d { color: var(--ink-off); }
-      .ck--d i { background: var(--canvas-soft); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink-off); }
+      .ck {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--sp-s);
+        font-size: 14px;
+      }
+      .ck i {
+        flex: 0 0 auto;
+        width: 16px;
+        height: 16px;
+        border-radius: var(--r-xs);
+        background: var(--canvas);
+        box-shadow: inset 0 0 0 1px var(--hairline-input);
+        display: grid;
+        place-items: center;
+        font-style: normal;
+        font-size: 10px;
+        color: #fff;
+        line-height: 1;
+      }
+      .ck--on i {
+        background: var(--primary);
+        box-shadow: inset 0 0 0 1px var(--primary);
+      }
+      .ck--d {
+        color: var(--ink-off);
+      }
+      .ck--d i {
+        background: var(--canvas-soft);
+        box-shadow: inset 0 0 0 1px var(--hairline);
+        color: var(--ink-off);
+      }
       /* CHECKED AND LOCKED IS NOT CHECKED. The first draft kept the indigo fill
          and dimmed it, which failed twice over: 1.99:1 for the tick in light,
          1.60 in dark — and, worse than the ratio, it painted the interaction
@@ -201,17 +373,46 @@
          and loses the fill entirely. Deliberately NOT marked aria-disabled: the
          gate skips `[disabled]`, and the one pair on this page nobody has ever
          measured is exactly the one worth keeping measurable. */
-      .ck--on.ck--d i { background: var(--canvas-soft); color: var(--ink-2);
-                        box-shadow: inset 0 0 0 1px var(--hairline-input); }
+      .ck--on.ck--d i {
+        background: var(--canvas-soft);
+        color: var(--ink-2);
+        box-shadow: inset 0 0 0 1px var(--hairline-input);
+      }
 
       /* Switch */
-      .sw2 { display: inline-flex; align-items: center; gap: var(--sp-s); font-size: 14px; }
-      .sw2 i { flex: 0 0 auto; position: relative; width: 34px; height: 20px; border-radius: var(--pill);
-               background: var(--hairline); box-shadow: inset 0 0 0 1px var(--hairline-input); }
-      .sw2 i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
-                      border-radius: var(--pill); background: var(--canvas); box-shadow: var(--sh-1); }
-      .sw2--on i { background: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
-      .sw2--on i::after { left: 17px; }
+      .sw2 {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--sp-s);
+        font-size: 14px;
+      }
+      .sw2 i {
+        flex: 0 0 auto;
+        position: relative;
+        width: 34px;
+        height: 20px;
+        border-radius: var(--pill);
+        background: var(--hairline);
+        box-shadow: inset 0 0 0 1px var(--hairline-input);
+      }
+      .sw2 i::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: var(--pill);
+        background: var(--canvas);
+        box-shadow: var(--sh-1);
+      }
+      .sw2--on i {
+        background: var(--primary);
+        box-shadow: inset 0 0 0 1px var(--primary);
+      }
+      .sw2--on i::after {
+        left: 17px;
+      }
       /* THERE IS NO READ-ONLY SWITCH ON THIS PAGE ANY MORE, and removing it is
          the same argument the closed business-day months and the Work Order
          code already make. Rendered side by side in dark, the "read-only"
@@ -220,14 +421,35 @@
          work. A control that cannot be operated is not a control, it is a
          value — so it is drawn as one, and the switch component keeps exactly
          one meaning. */
-      .ro__v { padding: 5px 0; border-bottom: 1px solid var(--hairline); font-size: 15px; }
+      .ro__v {
+        padding: 5px 0;
+        border-bottom: 1px solid var(--hairline);
+        font-size: 15px;
+      }
 
       /* icon-only ghost button, for the row actions */
-      .ib { display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
-            border: 0; border-radius: var(--r-xs); background: transparent; color: var(--ink-2);
-            cursor: pointer; font: inherit; font-size: 9px; line-height: 1; }
-      .ib:hover { background: var(--canvas-soft); }
-      .ib[disabled] { color: var(--ink-off); cursor: not-allowed; }
+      .ib {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--r-xs);
+        background: transparent;
+        color: var(--ink-2);
+        cursor: pointer;
+        font: inherit;
+        font-size: 9px;
+        line-height: 1;
+      }
+      .ib:hover {
+        background: var(--canvas-soft);
+      }
+      .ib[disabled] {
+        color: var(--ink-off);
+        cursor: not-allowed;
+      }
       /* THE REMOVE GLYPH IS NEUTRAL AT REST AND THIS IS NOT A DETAIL. The first
          render put eight --deficit crosses down one column of a settings page,
          and on navy they are eight pink marks — louder than the ONE red thing
@@ -235,9 +457,17 @@
          short. A control that COULD delete something has not deleted anything
          yet; it goes red when the pointer is on it and the question becomes
          live, and not before. */
-      .ib--x { font-size: 12px; }
-      .ib--x:hover { color: var(--deficit); background: var(--tint-deficit-1); }
-      .ibs { display: flex; gap: 2px; }
+      .ib--x {
+        font-size: 12px;
+      }
+      .ib--x:hover {
+        color: var(--deficit);
+        background: var(--tint-deficit-1);
+      }
+      .ibs {
+        display: flex;
+        gap: 2px;
+      }
 
       /* THE DESTRUCTIVE REGISTER IS AN INVENTION. DESIGN.md records that the
          marketing palette has none, and that overloading the shortfall red for
@@ -245,7 +475,11 @@
          outline only, never filled, so it can never be mistaken for the one
          indigo pill, and the deficit ink is doing the same job it always does —
          naming a loss. */
-      .btn--x { background: var(--canvas); color: var(--deficit); box-shadow: inset 0 0 0 1px var(--fill-deficit); }
+      .btn--x {
+        background: var(--canvas);
+        color: var(--deficit);
+        box-shadow: inset 0 0 0 1px var(--fill-deficit);
+      }
 
       /* TABLES HERE ARE REGISTERS, NOT GRIDS, so they are left-heavy — and the
          two of them need SEPARATE classes, which the first render proved. One
@@ -255,38 +489,129 @@
          every Edit button wrapped. Invisible in the markup, unmissable in the
          PNG. stripi.css's base rule right-aligns everything but the first cell,
          so any column carrying words has to say so. */
-      .tb th, .tb td { padding: 10px 14px; }
-      .tb td.mid, .tb th.mid { text-align: left; }
-      .tb--sk th:first-child, .tb--sk td:first-child { width: 46px; color: var(--ink-mute); }
-      .tb--sk .sk { width: 34%; text-align: left; color: var(--ink); font-size: 14px; }
-      .tb--sk td.act, .tb--sk th.act { text-align: right; width: 88px; }
-      .tb--wo th:first-child, .tb--wo td:first-child { width: 130px; white-space: nowrap; }
-      .tb--wo th:nth-child(2), .tb--wo td:nth-child(2) { width: auto; }
-      .tb--wo td.act, .tb--wo th.act { text-align: right; width: 120px; white-space: nowrap; }
+      .tb th,
+      .tb td {
+        padding: 10px 14px;
+      }
+      .tb td.mid,
+      .tb th.mid {
+        text-align: left;
+      }
+      .tb--sk th:first-child,
+      .tb--sk td:first-child {
+        width: 46px;
+        color: var(--ink-mute);
+      }
+      .tb--sk .sk {
+        width: 34%;
+        text-align: left;
+        color: var(--ink);
+        font-size: 14px;
+      }
+      .tb--sk td.act,
+      .tb--sk th.act {
+        text-align: right;
+        width: 88px;
+      }
+      .tb--wo th:first-child,
+      .tb--wo td:first-child {
+        width: 130px;
+        white-space: nowrap;
+      }
+      .tb--wo th:nth-child(2),
+      .tb--wo td:nth-child(2) {
+        width: auto;
+      }
+      .tb--wo td.act,
+      .tb--wo th.act {
+        text-align: right;
+        width: 120px;
+        white-space: nowrap;
+      }
 
       /* business days, grouped by quarter. Three months IS the row, so the grid
          says so — a 5-across blob of fifteen identical fields hides that Q2.26
          is closed and that the two overrides are in different quarters. */
-      .bd { display: grid; gap: var(--sp-m) var(--sp-l); grid-template-columns: minmax(0, 1fr); }
-      @media (min-width: 560px) { .bd { grid-template-columns: 58px repeat(3, minmax(0, 1fr)); align-items: start; } }
-      .bd__q { padding-top: 22px; font-size: 12px; color: var(--ink-mute); letter-spacing: -.36px; }
-      .bd__q b { display: block; font-weight: 400; color: var(--ink-2); font-size: 13px; }
+      .bd {
+        display: grid;
+        gap: var(--sp-m) var(--sp-l);
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 560px) {
+        .bd {
+          grid-template-columns: 58px repeat(3, minmax(0, 1fr));
+          align-items: start;
+        }
+      }
+      .bd__q {
+        padding-top: 22px;
+        font-size: 12px;
+        color: var(--ink-mute);
+        letter-spacing: -0.36px;
+      }
+      .bd__q b {
+        display: block;
+        font-weight: 400;
+        color: var(--ink-2);
+        font-size: 13px;
+      }
 
       /* PropertyList, on the rail */
-      .pl__r { display: flex; justify-content: space-between; gap: var(--sp-m); padding: 9px 0;
-               border-bottom: 1px solid rgba(255,255,255,.14); font-size: 14px; }
-      .pl__r:last-child { border-bottom: 0; }
-      .pl__k { color: var(--rail-quiet); }
-      .toc { padding: var(--sp-m) var(--sp-l); border: var(--keyline); border-radius: var(--r-lg);
-             background: var(--canvas); }
-      .toc__t { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-mute); }
-      .toc a { display: flex; gap: var(--sp-m); padding: 7px 0; font-size: 14px; color: var(--ink-2);
-               text-decoration: none; border-bottom: var(--keyline); }
-      .toc a:last-of-type { border-bottom: 0; }
-      .toc a b { font-weight: 400; color: var(--ink-mute); font-family: 'PlexM', ui-monospace, monospace; font-size: 12px; }
-      .toc a[aria-current] { color: var(--primary); }
-      .layout__rail .rail { margin-top: var(--sp-l); }
-      @media (min-width: 2560px) { .layout__rail { max-width: 520px; } }
+      .pl__r {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--sp-m);
+        padding: 9px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        font-size: 14px;
+      }
+      .pl__r:last-child {
+        border-bottom: 0;
+      }
+      .pl__k {
+        color: var(--rail-quiet);
+      }
+      .toc {
+        padding: var(--sp-m) var(--sp-l);
+        border: var(--keyline);
+        border-radius: var(--r-lg);
+        background: var(--canvas);
+      }
+      .toc__t {
+        font-size: 12px;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--ink-mute);
+      }
+      .toc a {
+        display: flex;
+        gap: var(--sp-m);
+        padding: 7px 0;
+        font-size: 14px;
+        color: var(--ink-2);
+        text-decoration: none;
+        border-bottom: var(--keyline);
+      }
+      .toc a:last-of-type {
+        border-bottom: 0;
+      }
+      .toc a b {
+        font-weight: 400;
+        color: var(--ink-mute);
+        font-family: 'PlexM', ui-monospace, monospace;
+        font-size: 12px;
+      }
+      .toc a[aria-current] {
+        color: var(--primary);
+      }
+      .layout__rail .rail {
+        margin-top: var(--sp-l);
+      }
+      @media (min-width: 2560px) {
+        .layout__rail {
+          max-width: 520px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -296,18 +621,18 @@
       <div class="wrap">
         <nav class="nav">
           <span class="mark">Unified <b>Foundry</b></span>
-            <span class="nav__links">
-              <a href="01-overview-stripi.html">Overview</a>
-              <a href="02-capacity-stripi.html">Team</a>
-              <a href="03-estimates-stripi.html">Estimates</a>
-              <a href="04-roadmap-stripi.html">Roadmap</a>
-              <a href="05-contract-stripi.html">Contract</a>
-              <a href="06-data-stripi.html" aria-current="page">Data</a>
-            </span>
-            <span class="nav__end">
-              <span class="meta num">Q3.26 · rev E · saved 09:47</span>
-              <button class="btn btn--p btn--sm">Export the dataset</button>
-            </span>
+          <span class="nav__links">
+            <a href="01-overview-stripi.html">Overview</a>
+            <a href="02-capacity-stripi.html">Team</a>
+            <a href="03-estimates-stripi.html">Estimates</a>
+            <a href="04-roadmap-stripi.html">Roadmap</a>
+            <a href="05-contract-stripi.html">Contract</a>
+            <a href="06-data-stripi.html" aria-current="page">Data</a>
+          </span>
+          <span class="nav__end">
+            <span class="meta num">Q3.26 · rev E · saved 09:47</span>
+            <button class="btn btn--p btn--sm">Export the dataset</button>
+          </span>
         </nav>
 
         <div class="dcol">
@@ -316,10 +641,9 @@
               <p class="eyebrow">Setup · 5 panels · shared, not per-user</p>
               <h1 class="h1">Every figure in the cockpit comes from these five settings.</h1>
               <p class="lede">
-                Change a rate or a business-day count and the whole quarter re-prices.
-                None of it is per-user: the next person to open the cockpit sees what you
-                saved here. One rate is currently invalid, and it is holding the whole
-                card unwritten.
+                Change a rate or a business-day count and the whole quarter re-prices. None of it is
+                per-user: the next person to open the cockpit sees what you saved here. One rate is
+                currently invalid, and it is holding the whole card unwritten.
               </p>
               <div class="cta">
                 <button class="btn btn--p">Fix the flex premium rate</button>
@@ -345,7 +669,9 @@
               </div>
               <div class="fig">
                 <div class="fig__k">Dataset</div>
-                <div class="fig__v num">84 <span style="font-size:18px;color:var(--ink-mute)">KB</span></div>
+                <div class="fig__v num">
+                  84 <span style="font-size: 18px; color: var(--ink-mute)">KB</span>
+                </div>
                 <div class="fig__n">one file, on disk</div>
               </div>
             </div>
@@ -362,23 +688,30 @@
         <div class="dcol">
           <h2 class="h2">A save here is shared, immediate and unrecoverable</h2>
           <p class="band__d">
-            There is no Save button anywhere in the cockpit. Every control on this page
-            writes as you leave it, for everyone, and an export is the only copy you
-            control. Two tabs on the same quarter both write: the second save wins and
-            the first is recorded as lost.
+            There is no Save button anywhere in the cockpit. Every control on this page writes as
+            you leave it, for everyone, and an export is the only copy you control. Two tabs on the
+            same quarter both write: the second save wins and the first is recorded as lost.
           </p>
 
-          <div class="banner banner--critical" role="alert" style="margin-top: var(--sp-l); max-width: 1240px">
+          <div
+            class="banner banner--critical"
+            role="alert"
+            style="margin-top: var(--sp-l); max-width: 1240px"
+          >
             <div>
               <p class="banner__t">This rate card will not save</p>
               <p class="banner__d">
-                Flex premium is €90 and flex simple is €380 on the same contract period.
-                One rate is below the rate it is meant to sit above, so nothing on
-                panel 02 is written until it is fixed — including the four rates that
-                are valid.
+                Flex premium is €90 and flex simple is €380 on the same contract period. One rate is
+                below the rate it is meant to sit above, so nothing on panel 02 is written until it
+                is fixed — including the four rates that are valid.
               </p>
             </div>
-            <a class="link" href="#rates" style="margin-left:auto; white-space:nowrap; align-self:center">Go to the rate card →</a>
+            <a
+              class="link"
+              href="#rates"
+              style="margin-left: auto; white-space: nowrap; align-self: center"
+              >Go to the rate card →</a
+            >
           </div>
         </div>
       </div>
@@ -392,7 +725,6 @@
                  for — "a reference table is not a data grid" — one step further
                  out: a whole page of forms is not a data grid either. -->
             <div class="meas">
-
               <!-- ══════════ 01 · Skill profiles ══════════ -->
               <section class="card pn" id="skills">
                 <div class="pn__h">
@@ -400,9 +732,8 @@
                   <div>
                     <h3 class="h3">Skill profiles</h3>
                     <p class="pn__d">
-                      The order here is the order every grid in the cockpit uses. A
-                      premium-flex skill bills at the premium rate once a project passes
-                      its baseline threshold.
+                      The order here is the order every grid in the cockpit uses. A premium-flex
+                      skill bills at the premium rate once a project passes its baseline threshold.
                     </p>
                   </div>
                 </div>
@@ -423,85 +754,200 @@
                       <tr>
                         <td>01</td>
                         <td class="sk">Solution Architect</td>
-                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td class="mid">
+                          <span class="ck"><i></i></span>
+                        </td>
                         <td>2</td>
-                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" disabled aria-label="Move Solution Architect up">▲</button><button class="ib" aria-label="Move Solution Architect down">▼</button></span></td>
-                        <td class="act"><button class="ib ib--x" aria-label="Remove Solution Architect">✕</button></td>
+                        <td class="act">
+                          <span class="ibs" style="justify-content: flex-end"
+                            ><button class="ib" disabled aria-label="Move Solution Architect up">
+                              ▲</button
+                            ><button class="ib" aria-label="Move Solution Architect down">
+                              ▼
+                            </button></span
+                          >
+                        </td>
+                        <td class="act">
+                          <button class="ib ib--x" aria-label="Remove Solution Architect">✕</button>
+                        </td>
                       </tr>
                       <tr>
                         <td>02</td>
                         <td class="sk">Senior Engineer</td>
-                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td class="mid">
+                          <span class="ck"><i></i></span>
+                        </td>
                         <td>3</td>
-                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Senior Engineer up">▲</button><button class="ib" aria-label="Move Senior Engineer down">▼</button></span></td>
-                        <td class="act"><button class="ib ib--x" aria-label="Remove Senior Engineer">✕</button></td>
+                        <td class="act">
+                          <span class="ibs" style="justify-content: flex-end"
+                            ><button class="ib" aria-label="Move Senior Engineer up">▲</button
+                            ><button class="ib" aria-label="Move Senior Engineer down">
+                              ▼
+                            </button></span
+                          >
+                        </td>
+                        <td class="act">
+                          <button class="ib ib--x" aria-label="Remove Senior Engineer">✕</button>
+                        </td>
                       </tr>
                       <tr>
                         <td>03</td>
                         <td class="sk">Engineer</td>
-                        <td class="mid"><span class="ck ck--on"><i>✓</i></span></td>
+                        <td class="mid">
+                          <span class="ck ck--on"><i>✓</i></span>
+                        </td>
                         <td>4</td>
-                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Engineer up">▲</button><button class="ib" aria-label="Move Engineer down">▼</button></span></td>
-                        <td class="act"><button class="ib ib--x" aria-label="Remove Engineer">✕</button></td>
+                        <td class="act">
+                          <span class="ibs" style="justify-content: flex-end"
+                            ><button class="ib" aria-label="Move Engineer up">▲</button
+                            ><button class="ib" aria-label="Move Engineer down">▼</button></span
+                          >
+                        </td>
+                        <td class="act">
+                          <button class="ib ib--x" aria-label="Remove Engineer">✕</button>
+                        </td>
                       </tr>
                       <tr>
                         <td>04</td>
                         <td class="sk">Junior Engineer</td>
-                        <td class="mid"><span class="ck ck--on"><i>✓</i></span></td>
+                        <td class="mid">
+                          <span class="ck ck--on"><i>✓</i></span>
+                        </td>
                         <td>1</td>
-                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Junior Engineer up">▲</button><button class="ib" aria-label="Move Junior Engineer down">▼</button></span></td>
-                        <td class="act"><button class="ib ib--x" aria-label="Remove Junior Engineer">✕</button></td>
+                        <td class="act">
+                          <span class="ibs" style="justify-content: flex-end"
+                            ><button class="ib" aria-label="Move Junior Engineer up">▲</button
+                            ><button class="ib" aria-label="Move Junior Engineer down">
+                              ▼
+                            </button></span
+                          >
+                        </td>
+                        <td class="act">
+                          <button class="ib ib--x" aria-label="Remove Junior Engineer">✕</button>
+                        </td>
                       </tr>
                       <tr>
                         <td>05</td>
                         <td class="sk">Data Engineer</td>
-                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td class="mid">
+                          <span class="ck"><i></i></span>
+                        </td>
                         <td>1</td>
-                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Data Engineer up">▲</button><button class="ib" aria-label="Move Data Engineer down">▼</button></span></td>
-                        <td class="act"><button class="ib ib--x" aria-label="Remove Data Engineer">✕</button></td>
+                        <td class="act">
+                          <span class="ibs" style="justify-content: flex-end"
+                            ><button class="ib" aria-label="Move Data Engineer up">▲</button
+                            ><button class="ib" aria-label="Move Data Engineer down">
+                              ▼
+                            </button></span
+                          >
+                        </td>
+                        <td class="act">
+                          <button class="ib ib--x" aria-label="Remove Data Engineer">✕</button>
+                        </td>
                       </tr>
                       <tr>
                         <td>06</td>
                         <td class="sk">Platform Engineer</td>
-                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td class="mid">
+                          <span class="ck"><i></i></span>
+                        </td>
                         <td>1</td>
-                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Platform Engineer up">▲</button><button class="ib" aria-label="Move Platform Engineer down">▼</button></span></td>
-                        <td class="act"><button class="ib ib--x" aria-label="Remove Platform Engineer">✕</button></td>
+                        <td class="act">
+                          <span class="ibs" style="justify-content: flex-end"
+                            ><button class="ib" aria-label="Move Platform Engineer up">▲</button
+                            ><button class="ib" aria-label="Move Platform Engineer down">
+                              ▼
+                            </button></span
+                          >
+                        </td>
+                        <td class="act">
+                          <button class="ib ib--x" aria-label="Remove Platform Engineer">✕</button>
+                        </td>
                       </tr>
                       <tr>
                         <td>07</td>
                         <td class="sk">Test Engineer</td>
-                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td class="mid">
+                          <span class="ck"><i></i></span>
+                        </td>
                         <td>0</td>
-                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Test Engineer up">▲</button><button class="ib" aria-label="Move Test Engineer down">▼</button></span></td>
-                        <td class="act"><button class="ib ib--x" aria-label="Remove Test Engineer">✕</button></td>
+                        <td class="act">
+                          <span class="ibs" style="justify-content: flex-end"
+                            ><button class="ib" aria-label="Move Test Engineer up">▲</button
+                            ><button class="ib" aria-label="Move Test Engineer down">
+                              ▼
+                            </button></span
+                          >
+                        </td>
+                        <td class="act">
+                          <button class="ib ib--x" aria-label="Remove Test Engineer">✕</button>
+                        </td>
                       </tr>
                       <tr>
                         <td>08</td>
                         <td class="sk">Squad Coordinator</td>
-                        <td class="mid"><span class="ck"><i></i></span></td>
+                        <td class="mid">
+                          <span class="ck"><i></i></span>
+                        </td>
                         <td>0</td>
-                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Squad Coordinator up">▲</button><button class="ib" aria-label="Move Squad Coordinator down">▼</button></span></td>
-                        <td class="act"><button class="ib ib--x" aria-label="Remove Squad Coordinator">✕</button></td>
+                        <td class="act">
+                          <span class="ibs" style="justify-content: flex-end"
+                            ><button class="ib" aria-label="Move Squad Coordinator up">▲</button
+                            ><button class="ib" aria-label="Move Squad Coordinator down">
+                              ▼
+                            </button></span
+                          >
+                        </td>
+                        <td class="act">
+                          <button class="ib ib--x" aria-label="Remove Squad Coordinator">✕</button>
+                        </td>
                       </tr>
                       <tr>
                         <td>09</td>
                         <td class="sk">Demand Analyst</td>
-                        <td class="mid"><span class="ck ck--on ck--d"><i>✓</i></span></td>
+                        <td class="mid">
+                          <span class="ck ck--on ck--d"><i>✓</i></span>
+                        </td>
                         <td>0</td>
-                        <td class="act"><span class="ibs" style="justify-content:flex-end"><button class="ib" aria-label="Move Demand Analyst up">▲</button><button class="ib" disabled aria-label="Move Demand Analyst down">▼</button></span></td>
-                        <td class="act"><button class="ib ib--x" disabled aria-label="Remove Demand Analyst">✕</button></td>
+                        <td class="act">
+                          <span class="ibs" style="justify-content: flex-end"
+                            ><button class="ib" aria-label="Move Demand Analyst up">▲</button
+                            ><button class="ib" disabled aria-label="Move Demand Analyst down">
+                              ▼
+                            </button></span
+                          >
+                        </td>
+                        <td class="act">
+                          <button class="ib ib--x" disabled aria-label="Remove Demand Analyst">
+                            ✕
+                          </button>
+                        </td>
                       </tr>
                     </tbody>
                     <tfoot>
-                      <tr><td></td><td class="sk">9 skills</td><td class="mid">3 premium flex</td><td>12</td><td class="act"></td><td class="act"></td></tr>
+                      <tr>
+                        <td></td>
+                        <td class="sk">9 skills</td>
+                        <td class="mid">3 premium flex</td>
+                        <td>12</td>
+                        <td class="act"></td>
+                        <td class="act"></td>
+                      </tr>
                     </tfoot>
                   </table>
 
-                  <div class="stk stk--x stk--top gap-m" style="margin-top: var(--sp-l); flex-wrap: wrap">
+                  <div
+                    class="stk stk--x stk--top gap-m"
+                    style="margin-top: var(--sp-l); flex-wrap: wrap"
+                  >
                     <div style="flex: 1 1 260px; max-width: 360px">
                       <label class="fl" for="newskill">Add a skill</label>
-                      <input class="field field--w" id="newskill" placeholder="Skill name" aria-describedby="newskill-h" />
+                      <input
+                        class="field field--w"
+                        id="newskill"
+                        placeholder="Skill name"
+                        aria-describedby="newskill-h"
+                      />
                       <p class="fh" id="newskill-h">New skills land at the bottom of the order.</p>
                     </div>
                     <button class="btn btn--s btn--sm" style="margin-top: 24px">Add skill</button>
@@ -509,8 +955,8 @@
                 </div>
 
                 <p class="pn__f">
-                  Demand Analyst cannot be removed and cannot leave premium flex: three
-                  estimates still ask for it. Clear those and all three controls turn on.
+                  Demand Analyst cannot be removed and cannot leave premium flex: three estimates
+                  still ask for it. Clear those and all three controls turn on.
                 </p>
               </section>
 
@@ -521,10 +967,10 @@
                   <div>
                     <h3 class="h3">Rate card</h3>
                     <p class="pn__d">
-                      A project bills at the baseline rate until it passes the threshold.
-                      Every day beyond it bills at a flex rate — premium if the skill is
-                      marked premium flex, simple if it is not. Projects signed before the
-                      contract switch keep the old flex rates.
+                      A project bills at the baseline rate until it passes the threshold. Every day
+                      beyond it bills at a flex rate — premium if the skill is marked premium flex,
+                      simple if it is not. Projects signed before the contract switch keep the old
+                      flex rates.
                     </p>
                   </div>
                 </div>
@@ -537,13 +983,18 @@
                       <option>USD — US dollar</option>
                       <option>GBP — pound sterling</option>
                     </select>
-                    <p class="fh" id="cur-h">Every money figure in the cockpit is formatted from this.</p>
+                    <p class="fh" id="cur-h">
+                      Every money figure in the cockpit is formatted from this.
+                    </p>
                   </div>
                   <div>
                     <label class="fl" for="thr">Baseline threshold</label>
                     <div class="stp">
                       <input class="field num" id="thr" value="400" aria-describedby="thr-h" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase threshold">▲</button><button tabindex="-1" aria-label="Decrease threshold">▼</button></span>
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase threshold">▲</button
+                        ><button tabindex="-1" aria-label="Decrease threshold">▼</button></span
+                      >
                     </div>
                     <p class="fh" id="thr-h">Man-days of one skill on one project before flex.</p>
                   </div>
@@ -552,9 +1003,14 @@
                     <div class="cur">
                       <span class="cur__p">€</span>
                       <input class="field num" id="base" value="800" aria-describedby="base-h" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase baseline rate">▲</button><button tabindex="-1" aria-label="Decrease baseline rate">▼</button></span>
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase baseline rate">▲</button
+                        ><button tabindex="-1" aria-label="Decrease baseline rate">▼</button></span
+                      >
                     </div>
-                    <p class="fh" id="base-h">Per day, charged for every day up to the threshold.</p>
+                    <p class="fh" id="base-h">
+                      Per day, charged for every day up to the threshold.
+                    </p>
                   </div>
                 </div>
 
@@ -566,8 +1022,18 @@
                         <label class="fl" for="oldsimple">Flex simple</label>
                         <div class="cur">
                           <span class="cur__p">€</span>
-                          <input class="field num" id="oldsimple" value="500" aria-describedby="os-h" />
-                          <span class="stp__b"><button tabindex="-1" aria-label="Increase old flex simple">▲</button><button tabindex="-1" aria-label="Decrease old flex simple">▼</button></span>
+                          <input
+                            class="field num"
+                            id="oldsimple"
+                            value="500"
+                            aria-describedby="os-h"
+                          />
+                          <span class="stp__b"
+                            ><button tabindex="-1" aria-label="Increase old flex simple">▲</button
+                            ><button tabindex="-1" aria-label="Decrease old flex simple">
+                              ▼
+                            </button></span
+                          >
                         </div>
                         <p class="fh" id="os-h">Per day. Skills not marked premium flex.</p>
                       </div>
@@ -575,10 +1041,22 @@
                         <label class="fl" for="oldprem">Flex premium</label>
                         <div class="cur">
                           <span class="cur__p">€</span>
-                          <input class="field num" id="oldprem" value="1100" aria-describedby="op-h" />
-                          <span class="stp__b"><button tabindex="-1" aria-label="Increase old flex premium">▲</button><button tabindex="-1" aria-label="Decrease old flex premium">▼</button></span>
+                          <input
+                            class="field num"
+                            id="oldprem"
+                            value="1100"
+                            aria-describedby="op-h"
+                          />
+                          <span class="stp__b"
+                            ><button tabindex="-1" aria-label="Increase old flex premium">▲</button
+                            ><button tabindex="-1" aria-label="Decrease old flex premium">
+                              ▼
+                            </button></span
+                          >
                         </div>
-                        <p class="fh" id="op-h">Per day. Engineer, Junior Engineer, Demand Analyst.</p>
+                        <p class="fh" id="op-h">
+                          Per day. Engineer, Junior Engineer, Demand Analyst.
+                        </p>
                       </div>
                     </div>
                   </fieldset>
@@ -590,8 +1068,18 @@
                         <label class="fl" for="newsimple">Flex simple</label>
                         <div class="cur">
                           <span class="cur__p">€</span>
-                          <input class="field num field--focus" id="newsimple" value="380" aria-describedby="ns-h" />
-                          <span class="stp__b"><button tabindex="-1" aria-label="Increase new flex simple">▲</button><button tabindex="-1" aria-label="Decrease new flex simple">▼</button></span>
+                          <input
+                            class="field num field--focus"
+                            id="newsimple"
+                            value="380"
+                            aria-describedby="ns-h"
+                          />
+                          <span class="stp__b"
+                            ><button tabindex="-1" aria-label="Increase new flex simple">▲</button
+                            ><button tabindex="-1" aria-label="Decrease new flex simple">
+                              ▼
+                            </button></span
+                          >
                         </div>
                         <p class="fh" id="ns-h">Per day. Skills not marked premium flex.</p>
                         <span class="tag tag--quiet">focus, forced</span>
@@ -600,10 +1088,23 @@
                         <label class="fl" for="newprem">Flex premium</label>
                         <div class="cur">
                           <span class="cur__p">€</span>
-                          <input class="field num field--e" id="newprem" value="90" aria-invalid="true" aria-describedby="np-h" />
-                          <span class="stp__b"><button tabindex="-1" aria-label="Increase new flex premium">▲</button><button tabindex="-1" aria-label="Decrease new flex premium">▼</button></span>
+                          <input
+                            class="field num field--e"
+                            id="newprem"
+                            value="90"
+                            aria-invalid="true"
+                            aria-describedby="np-h"
+                          />
+                          <span class="stp__b"
+                            ><button tabindex="-1" aria-label="Increase new flex premium">▲</button
+                            ><button tabindex="-1" aria-label="Decrease new flex premium">
+                              ▼
+                            </button></span
+                          >
                         </div>
-                        <p class="fh fh--e" id="np-h">Premium flex cannot sit below simple flex, €380.</p>
+                        <p class="fh fh--e" id="np-h">
+                          Premium flex cannot sit below simple flex, €380.
+                        </p>
                         <span class="tag tag--quiet">invalid</span>
                       </div>
                     </div>
@@ -611,8 +1112,8 @@
                 </div>
 
                 <p class="pn__f">
-                  Rates apply from the next save. Contract figures already exported keep
-                  the rate they were exported with.
+                  Rates apply from the next save. Contract figures already exported keep the rate
+                  they were exported with.
                 </p>
               </section>
 
@@ -623,10 +1124,10 @@
                   <div>
                     <h3 class="h3">Business days</h3>
                     <p class="pn__d">
-                      One FTE-month is one person for all the business days in that month.
-                      Override a month when a shutdown or a public-holiday run means the
-                      calendar is wrong. The calendar figure never disappears — it stays in
-                      the helper text, so you can always see what you replaced.
+                      One FTE-month is one person for all the business days in that month. Override
+                      a month when a shutdown or a public-holiday run means the calendar is wrong.
+                      The calendar figure never disappears — it stays in the helper text, so you can
+                      always see what you replaced.
                     </p>
                   </div>
                 </div>
@@ -635,18 +1136,36 @@
                   <div class="bd__q"><b>Q2.26</b>closed</div>
                   <div>
                     <label class="fl" for="m-apr26">Apr 26</label>
-                    <input class="field field--w field--ro num" id="m-apr26" value="22" readonly aria-describedby="h-apr26" />
+                    <input
+                      class="field field--w field--ro num"
+                      id="m-apr26"
+                      value="22"
+                      readonly
+                      aria-describedby="h-apr26"
+                    />
                     <p class="fh" id="h-apr26">Calendar 22 · quarter closed</p>
                     <span class="tag tag--quiet">read-only</span>
                   </div>
                   <div>
                     <label class="fl" for="m-may26">May 26</label>
-                    <input class="field field--w field--ro num" id="m-may26" value="21" readonly aria-describedby="h-may26" />
+                    <input
+                      class="field field--w field--ro num"
+                      id="m-may26"
+                      value="21"
+                      readonly
+                      aria-describedby="h-may26"
+                    />
                     <p class="fh" id="h-may26">Calendar 21 · quarter closed</p>
                   </div>
                   <div>
                     <label class="fl" for="m-jun26">Jun 26</label>
-                    <input class="field field--w field--ro num" id="m-jun26" value="22" readonly aria-describedby="h-jun26" />
+                    <input
+                      class="field field--w field--ro num"
+                      id="m-jun26"
+                      value="22"
+                      readonly
+                      aria-describedby="h-jun26"
+                    />
                     <p class="fh" id="h-jun26">Calendar 22 · quarter closed</p>
                   </div>
 
@@ -654,8 +1173,18 @@
                   <div>
                     <label class="fl" for="m-jul26">Jul 26</label>
                     <div class="stp">
-                      <input class="field num" id="m-jul26" placeholder="—" aria-describedby="h-jul26" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Jul 26 override">▲</button><button tabindex="-1" aria-label="Decrease Jul 26 override">▼</button></span>
+                      <input
+                        class="field num"
+                        id="m-jul26"
+                        placeholder="—"
+                        aria-describedby="h-jul26"
+                      />
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Jul 26 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Jul 26 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-jul26">Calendar 23</p>
                   </div>
@@ -663,7 +1192,12 @@
                     <label class="fl" for="m-aug26">Aug 26</label>
                     <div class="stp">
                       <input class="field num" id="m-aug26" value="15" aria-describedby="h-aug26" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Aug 26 override">▲</button><button tabindex="-1" aria-label="Decrease Aug 26 override">▼</button></span>
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Aug 26 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Aug 26 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-aug26">Calendar 21 · overridden</p>
                     <span class="tag tag--quiet">overridden</span>
@@ -671,8 +1205,18 @@
                   <div>
                     <label class="fl" for="m-sep26">Sep 26</label>
                     <div class="stp">
-                      <input class="field num" id="m-sep26" placeholder="—" aria-describedby="h-sep26" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Sep 26 override">▲</button><button tabindex="-1" aria-label="Decrease Sep 26 override">▼</button></span>
+                      <input
+                        class="field num"
+                        id="m-sep26"
+                        placeholder="—"
+                        aria-describedby="h-sep26"
+                      />
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Sep 26 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Sep 26 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-sep26">Calendar 22</p>
                   </div>
@@ -681,16 +1225,36 @@
                   <div>
                     <label class="fl" for="m-oct26">Oct 26</label>
                     <div class="stp">
-                      <input class="field num" id="m-oct26" placeholder="—" aria-describedby="h-oct26" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Oct 26 override">▲</button><button tabindex="-1" aria-label="Decrease Oct 26 override">▼</button></span>
+                      <input
+                        class="field num"
+                        id="m-oct26"
+                        placeholder="—"
+                        aria-describedby="h-oct26"
+                      />
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Oct 26 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Oct 26 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-oct26">Calendar 22</p>
                   </div>
                   <div>
                     <label class="fl" for="m-nov26">Nov 26</label>
                     <div class="stp">
-                      <input class="field num" id="m-nov26" placeholder="—" aria-describedby="h-nov26" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Nov 26 override">▲</button><button tabindex="-1" aria-label="Decrease Nov 26 override">▼</button></span>
+                      <input
+                        class="field num"
+                        id="m-nov26"
+                        placeholder="—"
+                        aria-describedby="h-nov26"
+                      />
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Nov 26 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Nov 26 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-nov26">Calendar 21</p>
                   </div>
@@ -698,7 +1262,12 @@
                     <label class="fl" for="m-dec26">Dec 26</label>
                     <div class="stp">
                       <input class="field num" id="m-dec26" value="17" aria-describedby="h-dec26" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Dec 26 override">▲</button><button tabindex="-1" aria-label="Decrease Dec 26 override">▼</button></span>
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Dec 26 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Dec 26 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-dec26">Calendar 23 · overridden</p>
                     <span class="tag tag--quiet">overridden</span>
@@ -708,24 +1277,54 @@
                   <div>
                     <label class="fl" for="m-jan27">Jan 27</label>
                     <div class="stp">
-                      <input class="field num" id="m-jan27" placeholder="—" aria-describedby="h-jan27" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Jan 27 override">▲</button><button tabindex="-1" aria-label="Decrease Jan 27 override">▼</button></span>
+                      <input
+                        class="field num"
+                        id="m-jan27"
+                        placeholder="—"
+                        aria-describedby="h-jan27"
+                      />
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Jan 27 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Jan 27 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-jan27">Calendar 21</p>
                   </div>
                   <div>
                     <label class="fl" for="m-feb27">Feb 27</label>
                     <div class="stp">
-                      <input class="field num" id="m-feb27" placeholder="—" aria-describedby="h-feb27" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Feb 27 override">▲</button><button tabindex="-1" aria-label="Decrease Feb 27 override">▼</button></span>
+                      <input
+                        class="field num"
+                        id="m-feb27"
+                        placeholder="—"
+                        aria-describedby="h-feb27"
+                      />
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Feb 27 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Feb 27 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-feb27">Calendar 20</p>
                   </div>
                   <div>
                     <label class="fl" for="m-mar27">Mar 27</label>
                     <div class="stp">
-                      <input class="field num" id="m-mar27" placeholder="—" aria-describedby="h-mar27" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Mar 27 override">▲</button><button tabindex="-1" aria-label="Decrease Mar 27 override">▼</button></span>
+                      <input
+                        class="field num"
+                        id="m-mar27"
+                        placeholder="—"
+                        aria-describedby="h-mar27"
+                      />
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Mar 27 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Mar 27 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-mar27">Calendar 23</p>
                   </div>
@@ -734,33 +1333,63 @@
                   <div>
                     <label class="fl" for="m-apr27">Apr 27</label>
                     <div class="stp">
-                      <input class="field num" id="m-apr27" placeholder="—" aria-describedby="h-apr27" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Apr 27 override">▲</button><button tabindex="-1" aria-label="Decrease Apr 27 override">▼</button></span>
+                      <input
+                        class="field num"
+                        id="m-apr27"
+                        placeholder="—"
+                        aria-describedby="h-apr27"
+                      />
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Apr 27 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Apr 27 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-apr27">Calendar 22</p>
                   </div>
                   <div>
                     <label class="fl" for="m-may27">May 27</label>
                     <div class="stp">
-                      <input class="field num" id="m-may27" placeholder="—" aria-describedby="h-may27" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase May 27 override">▲</button><button tabindex="-1" aria-label="Decrease May 27 override">▼</button></span>
+                      <input
+                        class="field num"
+                        id="m-may27"
+                        placeholder="—"
+                        aria-describedby="h-may27"
+                      />
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase May 27 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease May 27 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-may27">Calendar 21</p>
                   </div>
                   <div>
                     <label class="fl" for="m-jun27">Jun 27</label>
                     <div class="stp">
-                      <input class="field num" id="m-jun27" placeholder="—" aria-describedby="h-jun27" />
-                      <span class="stp__b"><button tabindex="-1" aria-label="Increase Jun 27 override">▲</button><button tabindex="-1" aria-label="Decrease Jun 27 override">▼</button></span>
+                      <input
+                        class="field num"
+                        id="m-jun27"
+                        placeholder="—"
+                        aria-describedby="h-jun27"
+                      />
+                      <span class="stp__b"
+                        ><button tabindex="-1" aria-label="Increase Jun 27 override">▲</button
+                        ><button tabindex="-1" aria-label="Decrease Jun 27 override">
+                          ▼
+                        </button></span
+                      >
                     </div>
                     <p class="fh" id="h-jun27">Calendar 22</p>
                   </div>
                 </div>
 
                 <p class="pn__f">
-                  Q2.26 is closed, so its three months are values rather than fields —
-                  no box, no stepper, full ink. A closed month you cannot edit is not the
-                  same object as a control that is temporarily switched off.
+                  Q2.26 is closed, so its three months are values rather than fields — no box, no
+                  stepper, full ink. A closed month you cannot edit is not the same object as a
+                  control that is temporarily switched off.
                 </p>
               </section>
 
@@ -771,8 +1400,8 @@
                   <div>
                     <h3 class="h3">Work Order registry</h3>
                     <p class="pn__d">
-                      The code is fixed: estimates, contracts and every export point at it.
-                      The label is yours, and it is what the cockpit shows on screen.
+                      The code is fixed: estimates, contracts and every export point at it. The
+                      label is yours, and it is what the cockpit shows on screen.
                     </p>
                   </div>
                 </div>
@@ -780,7 +1409,12 @@
                 <div class="pn__b">
                   <table class="tb tb--wo num">
                     <thead>
-                      <tr><th class="mid">Code</th><th class="mid">Label</th><th>Projects</th><th class="act">Edit</th></tr>
+                      <tr>
+                        <th class="mid">Code</th>
+                        <th class="mid">Label</th>
+                        <th>Projects</th>
+                        <th class="act">Edit</th>
+                      </tr>
                     </thead>
                     <tbody>
                       <tr>
@@ -797,7 +1431,12 @@
                       </tr>
                     </tbody>
                     <tfoot>
-                      <tr><td class="mid">2 Work Orders</td><td class="mid"></td><td>8</td><td class="act"></td></tr>
+                      <tr>
+                        <td class="mid">2 Work Orders</td>
+                        <td class="mid"></td>
+                        <td>8</td>
+                        <td class="act"></td>
+                      </tr>
                     </tfoot>
                   </table>
 
@@ -806,13 +1445,27 @@
                     <div class="fg fg--2">
                       <div>
                         <label class="fl" for="sowcode">Work Order code</label>
-                        <input class="field field--w field--ro mono" id="sowcode" value="SOW-A1" readonly aria-describedby="sc-h" />
-                        <p class="fh" id="sc-h">Comes from the signed paperwork. To retire it, move its four projects first.</p>
+                        <input
+                          class="field field--w field--ro mono"
+                          id="sowcode"
+                          value="SOW-A1"
+                          readonly
+                          aria-describedby="sc-h"
+                        />
+                        <p class="fh" id="sc-h">
+                          Comes from the signed paperwork. To retire it, move its four projects
+                          first.
+                        </p>
                         <span class="tag tag--quiet">read-only</span>
                       </div>
                       <div>
                         <label class="fl" for="sowlabel">Label shown in the cockpit</label>
-                        <input class="field field--w field--focus" id="sowlabel" value="Platform consolidation" aria-describedby="sl-h" />
+                        <input
+                          class="field field--w field--focus"
+                          id="sowlabel"
+                          value="Platform consolidation"
+                          aria-describedby="sl-h"
+                        />
                         <p class="fh" id="sl-h">Appears on Contract, Roadmap and every export.</p>
                         <span class="tag tag--quiet">focus, forced</span>
                       </div>
@@ -821,8 +1474,7 @@
                 </div>
 
                 <p class="pn__f">
-                  Renaming a Work Order changes what people read, never what the exports
-                  point at.
+                  Renaming a Work Order changes what people read, never what the exports point at.
                 </p>
               </section>
 
@@ -833,8 +1485,8 @@
                   <div>
                     <h3 class="h3">Dataset</h3>
                     <p class="pn__d">
-                      Everything on every screen — roster, allocations, estimates,
-                      contracts, settings — is one file.
+                      Everything on every screen — roster, allocations, estimates, contracts,
+                      settings — is one file.
                     </p>
                   </div>
                 </div>
@@ -848,7 +1500,10 @@
                   <div>
                     <p class="fl">Autosave every edit</p>
                     <div class="ro__v">On, for everyone</div>
-                    <p class="fh">There is no Save button anywhere in the cockpit. This is not a setting; it is how the product works.</p>
+                    <p class="fh">
+                      There is no Save button anywhere in the cockpit. This is not a setting; it is
+                      how the product works.
+                    </p>
                     <span class="tag tag--quiet">read-only</span>
                   </div>
                 </div>
@@ -857,15 +1512,28 @@
                   <div>
                     <p class="fl">Export</p>
                     <button class="btn btn--s btn--sm">Export the dataset</button>
-                    <p class="fh">One JSON file, stamped with today's date. It is the only copy you control.</p>
+                    <p class="fh">
+                      One JSON file, stamped with today's date. It is the only copy you control.
+                    </p>
                   </div>
                   <div>
                     <label class="fl" for="importfile">Import</label>
                     <div class="stk stk--x gap-s">
-                      <input class="field field--w field--d" id="importfile" value="No file chosen" disabled aria-describedby="if-h" />
-                      <button class="btn btn--s btn--sm" style="white-space:nowrap">Choose a file</button>
+                      <input
+                        class="field field--w field--d"
+                        id="importfile"
+                        value="No file chosen"
+                        disabled
+                        aria-describedby="if-h"
+                      />
+                      <button class="btn btn--s btn--sm" style="white-space: nowrap">
+                        Choose a file
+                      </button>
                     </div>
-                    <p class="fh" id="if-h">Disabled until a file is chosen. The cockpit shows you what will change before it writes anything.</p>
+                    <p class="fh" id="if-h">
+                      Disabled until a file is chosen. The cockpit shows you what will change before
+                      it writes anything.
+                    </p>
                     <span class="tag tag--quiet">disabled</span>
                   </div>
                 </div>
@@ -874,25 +1542,27 @@
                   <div>
                     <p class="fl">Undo</p>
                     <button class="btn btn--s btn--sm" disabled>Undo the last import</button>
-                    <p class="fh">Nothing has been imported in this session, so there is nothing to undo.</p>
+                    <p class="fh">
+                      Nothing has been imported in this session, so there is nothing to undo.
+                    </p>
                     <span class="tag tag--quiet">disabled</span>
                   </div>
                   <div>
                     <p class="fl">Start again</p>
                     <button class="btn btn--x btn--sm">Reset to the demo dataset</button>
                     <p class="fh">
-                      Throws away every change and loads the twelve demo people, eight demo
-                      projects and the rate card above. Export first if you want any of it back.
+                      Throws away every change and loads the twelve demo people, eight demo projects
+                      and the rate card above. Export first if you want any of it back.
                     </p>
                     <span class="tag tag--quiet">destructive</span>
                   </div>
                 </div>
 
                 <p class="pn__f">
-                  The destructive outline is an invention. The marketing palette has no
-                  destructive register, so this borrows the deficit ink — which already
-                  means "a loss" everywhere else in the cockpit — and stays unfilled, so it
-                  can never be mistaken for the one indigo pill on the page.
+                  The destructive outline is an invention. The marketing palette has no destructive
+                  register, so this borrows the deficit ink — which already means "a loss"
+                  everywhere else in the cockpit — and stays unfilled, so it can never be mistaken
+                  for the one indigo pill on the page.
                 </p>
               </section>
             </div>
@@ -911,14 +1581,24 @@
                 <div class="rail">
                   <h3>What a save here costs</h3>
                   <p>
-                    These five panels are shared state. There is no per-user copy, no
-                    draft and no undo beyond an export you took yourself.
+                    These five panels are shared state. There is no per-user copy, no draft and no
+                    undo beyond an export you took yourself.
                   </p>
                   <div style="margin-top: var(--sp-l)">
-                    <div class="pl__r"><span class="pl__k">Projects priced from this card</span><span class="num">8</span></div>
-                    <div class="pl__r"><span class="pl__k">People on the roster</span><span class="num">12</span></div>
-                    <div class="pl__r"><span class="pl__k">Months with an override</span><span class="num">2</span></div>
-                    <div class="pl__r"><span class="pl__k">Rates blocking the save</span><span class="num neg">1</span></div>
+                    <div class="pl__r">
+                      <span class="pl__k">Projects priced from this card</span
+                      ><span class="num">8</span>
+                    </div>
+                    <div class="pl__r">
+                      <span class="pl__k">People on the roster</span><span class="num">12</span>
+                    </div>
+                    <div class="pl__r">
+                      <span class="pl__k">Months with an override</span><span class="num">2</span>
+                    </div>
+                    <div class="pl__r">
+                      <span class="pl__k">Rates blocking the save</span
+                      ><span class="num neg">1</span>
+                    </div>
                   </div>
                   <button class="btn btn--p">Export before you change anything</button>
                 </div>
@@ -932,16 +1612,16 @@
     <footer>
       <div class="wrap">
         <div class="dcol">
-          Unified Foundry · settings are shared, not per-user · rev E · control states are
-          forced so that default, focus, disabled, read-only and invalid all appear at
-          once · figures are the scrubbed demo seed
+          Unified Foundry · settings are shared, not per-user · rev E · control states are forced so
+          that default, focus, disabled, read-only and invalid all appear at once · figures are the
+          scrubbed demo seed
         </div>
       </div>
     </footer>
 
     <div class="mockbar">
-      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
-      <button onclick="document.documentElement.dataset.theme='dark'">Dark</button>
+      <button onclick="document.documentElement.dataset.theme = 'light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme = 'dark'">Dark</button>
     </div>
   </body>
 </html>

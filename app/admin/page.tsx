@@ -210,9 +210,7 @@ export default async function AdminPage() {
                           self-asserted, unverified: {user.email}
                         </div>
                       )}
-                      {isSelf ? (
-                        <div className="eyebrow state-admin__hint">This is you</div>
-                      ) : null}
+                      {isSelf ? <div className="eyebrow state-admin__hint">This is you</div> : null}
                     </th>
                     <td>
                       <div className="state-admin__role">{user.role}</div>

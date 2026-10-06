@@ -86,7 +86,11 @@ export function heroFigures(model: ContractModel): HeroFigure[] {
       label: 'Internal cost',
       value: formatMoney(model.costTotal),
       notes: [
-        { text: hasCost ? `FTE × rate · ${covered}% on a Work Order` : 'FTE × rate · nothing costed yet' },
+        {
+          text: hasCost
+            ? `FTE × rate · ${covered}% on a Work Order`
+            : 'FTE × rate · nothing costed yet',
+        },
       ],
       ...(hasCost ? { meter: { pct: covered } } : {}),
     },

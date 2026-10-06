@@ -59,7 +59,9 @@ function blankComments(css) {
  */
 function specificity(sel) {
   let s = sel;
-  let a = 0, b = 0, c = 0;
+  let a = 0,
+    b = 0,
+    c = 0;
 
   // Functional pseudo-classes, innermost first.
   for (;;) {
@@ -184,8 +186,12 @@ describe('a selector with two or more :not()/:is()/:has() states its weight', ()
     // The five real cases, as a check on the checker. Hand-computed values
     // have been wrong on this project every single time, so these are the
     // ones the cascade actually produced, confirmed by which rule won.
-    expect(specificity('.shell:has(.layout) .shell__content > :not(.layout):not(.meas)')).toEqual([0, 5, 0]);
-    expect(specificity('.shell:has(.layout) .shell__content > .band.page-inset.rm-field')).toEqual([0, 6, 0]);
+    expect(specificity('.shell:has(.layout) .shell__content > :not(.layout):not(.meas)')).toEqual([
+      0, 5, 0,
+    ]);
+    expect(specificity('.shell:has(.layout) .shell__content > .band.page-inset.rm-field')).toEqual([
+      0, 6, 0,
+    ]);
     expect(specificity("[data-theme='dark'] .tag")).toEqual([0, 2, 0]);
     expect(specificity('.tag--cut')).toEqual([0, 1, 0]);
     expect(specificity('.meter--deficit > i')).toEqual([0, 1, 1]);

@@ -91,11 +91,7 @@ export function EstimatesSections(p: EstimatesSectionsProps) {
         <EmptyState title={model.emptyTitle} hint={model.emptyHint} action={emptyAction} />
       ) : p.sections.length > 0 ? (
         p.sections.map(({ section, label, hint, projects }) => (
-          <section
-            key={section}
-            className="dm-sect"
-            aria-labelledby={`demand-section-${section}`}
-          >
+          <section key={section} className="dm-sect" aria-labelledby={`demand-section-${section}`}>
             <div className="dm-sect__h">
               <h3 id={`demand-section-${section}`} className="dm-sect__t">
                 {label}

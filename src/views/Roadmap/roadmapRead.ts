@@ -651,10 +651,7 @@ function lastMonthWithCover(model: RoadmapModel, lastContracted: string): MonthK
 }
 
 /** Work Order codes contracted in the last covered quarter, in first-seen order. */
-export function contractedWorkOrders(
-  model: RoadmapModel,
-  lastContracted: string | null,
-): string[] {
+export function contractedWorkOrders(model: RoadmapModel, lastContracted: string | null): string[] {
   if (lastContracted === null) return [];
   const codes: string[] = [];
   for (const member of drawnMembers(model)) {
@@ -720,4 +717,3 @@ export function rowReadout(row: Pick<RoadmapRow, 'state' | 'members'>): string {
   if (bare > 0) parts.push(`${bare} not priced`);
   return parts.length === 0 ? 'nothing priced' : parts.join(' · ');
 }
-

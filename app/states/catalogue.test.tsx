@@ -129,7 +129,9 @@ describe('the states catalogue', () => {
     // of app/save-refusal.tsx, and the thing most likely to be "improved" by
     // somebody adding a Sign in link that cannot help a signed-in viewer.
     render(<StatesCatalogue />);
-    const banner = screen.getByText(/Not allowed — your last edit was not saved/).closest('.ui-banner');
+    const banner = screen
+      .getByText(/Not allowed — your last edit was not saved/)
+      .closest('.ui-banner');
     expect(banner).not.toBeNull();
     expect(within(banner as HTMLElement).queryByRole('link')).toBeNull();
     expect(within(banner as HTMLElement).queryByRole('button')).toBeNull();

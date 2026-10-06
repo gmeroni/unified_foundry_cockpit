@@ -31,11 +31,36 @@
  * tracking.
  */
 
-@font-face { font-family: 'Plex'; font-weight: 300; font-display: block; src: url('./fonts/ibm-plex-sans-latin-300-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Plex'; font-weight: 400; font-display: block; src: url('./fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Plex'; font-weight: 500; font-display: block; src: url('./fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Plex'; font-weight: 600; font-display: block; src: url('./fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2'); }
-@font-face { font-family: 'PlexM'; font-weight: 400; font-display: block; src: url('./fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); }
+@font-face {
+  font-family: 'Plex';
+  font-weight: 300;
+  font-display: block;
+  src: url('./fonts/ibm-plex-sans-latin-300-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plex';
+  font-weight: 400;
+  font-display: block;
+  src: url('./fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plex';
+  font-weight: 500;
+  font-display: block;
+  src: url('./fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plex';
+  font-weight: 600;
+  font-display: block;
+  src: url('./fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'PlexM';
+  font-weight: 400;
+  font-display: block;
+  src: url('./fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
 
 :root {
   /* ── Stripi, verbatim ──
@@ -46,24 +71,34 @@
      Before this split, [data-theme='dark'] had no way to say "the eyebrow
      still wants the emphatic indigo, but on a navy page emphatic is UP the
      ladder, not down" without writing a literal. */
-  --indigo-200: #b9b9f9; --indigo-400: #665efd; --indigo-500: #533afd;
-  --indigo-600: #4434d4; --indigo-700: #2e2b8c;
-  --primary: var(--indigo-500); --primary-deep: var(--indigo-600); --primary-press: var(--indigo-700);
-  --primary-soft: var(--indigo-400); --primary-subdued: var(--indigo-200);
+  --indigo-200: #b9b9f9;
+  --indigo-400: #665efd;
+  --indigo-500: #533afd;
+  --indigo-600: #4434d4;
+  --indigo-700: #2e2b8c;
+  --primary: var(--indigo-500);
+  --primary-deep: var(--indigo-600);
+  --primary-press: var(--indigo-700);
+  --primary-soft: var(--indigo-400);
+  --primary-subdued: var(--indigo-200);
   --brand-dark: #1c1e54;
   /* --ink-light / --ink-2-light NEVER FLIP. A light-pigment island on a dark
      page still needs dark ink and the theme block cannot give it one: the
      system board renders the light mesh as a specimen, and a specimen of the
      light theme is not a surface the dark theme owns. Frozen here so the
      bridge at the bottom of this file references a token, not a literal. */
-  --ink-light: #0d253d; --ink-2-light: #273951;
-  --ink: var(--ink-light); --ink-2: var(--ink-2-light);
+  --ink-light: #0d253d;
+  --ink-2-light: #273951;
+  --ink: var(--ink-light);
+  --ink-2: var(--ink-2-light);
   /* Stripi publishes ink-mute as #64748d. Measured, that is 4.58 on white and
      4.49 on its OWN canvas-soft — the brand's muted text fails AA by 0.01 on
      the brand's second surface. Darkened three units to clear both grounds.
      Found by the gate, not by reading the spec. */
   --ink-mute: #616f88;
-  --canvas: #ffffff; --canvas-soft: #f6f9fc; --cream: #f5e9d4;
+  --canvas: #ffffff;
+  --canvas-soft: #f6f9fc;
+  --cream: #f5e9d4;
   --hairline: #e3e8ee;
   /* WAS Stripi's #a8c3de, which measures 1.82:1. WCAG 1.4.11 asks 3:1 of
      exactly this — the boundary that identifies a control — and on a grid of
@@ -74,18 +109,22 @@
   /* --ruby and --magenta remain Stripi's published palette and remain
      TOKENS. They are simply no longer PAINTED on a surface that also carries
      a deficit — see the mesh. --lemon is now doing real work as --fill-warn. */
-  --ruby: #ea2261; --magenta: #f96bee; --lemon: #9b6829;
+  --ruby: #ea2261;
+  --magenta: #f96bee;
+  --lemon: #9b6829;
   /* The mesh's own pigments, named so that referencing the field does not
      force anybody to invent a hex. The gradient below still writes them
      literally, because a fade stop needs the same channel values at zero
      alpha and `transparent` fades through black. */
-  --mesh-cream: #f5e9d4; --mesh-peach: #ffcf9e; --mesh-lilac: #cbc2ff;
+  --mesh-cream: #f5e9d4;
+  --mesh-peach: #ffcf9e;
+  --mesh-lilac: #cbc2ff;
   --rail-quiet: #c3c9e0;
 
   /* ── added: semantic ink, 4.5:1 on canvas and canvas-soft ── */
-  --deficit: #a8113f;   /* 7.46 on white — ruby, deepened past the text threshold */
-  --surplus: #0e6027;   /* 6.98 */
-  --warn: #684e00;      /* 6.95 */
+  --deficit: #a8113f; /* 7.46 on white — ruby, deepened past the text threshold */
+  --surplus: #0e6027; /* 6.98 */
+  --warn: #684e00; /* 6.95 */
   /* ── added: semantic fill, 3:1, for bars swatches and chart series ──
      --fill-deficit WAS #ea2261, WHICH IS --ruby, WHICH IS A MESH STOP. Not the
      same family — the same hex. The tool's most urgent signal was specified as
@@ -144,12 +183,19 @@
      same blue-violet as the interaction colour. Reproducing it in the
      replacement would have been funny. Interactive keeps the indigo; a
      funding source takes a cooler, greyer blue that no button wears. */
-  --fund-core: #2a5b9e; --fund-growth: #0f766e;
-  --fund-value: #8a5a2b; --fund-da: #7c3aed;
+  --fund-core: #2a5b9e;
+  --fund-growth: #0f766e;
+  --fund-value: #8a5a2b;
+  --fund-da: #7c3aed;
 
-  --sh-1: 0 1px 3px rgba(0,55,112,.08);
-  --sh-2: 0 8px 24px rgba(0,55,112,.08), 0 2px 6px rgba(0,55,112,.04);
-  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --pill: 9999px;
+  --sh-1: 0 1px 3px rgba(0, 55, 112, 0.08);
+  --sh-2: 0 8px 24px rgba(0, 55, 112, 0.08), 0 2px 6px rgba(0, 55, 112, 0.04);
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --pill: 9999px;
 
   /* ── added: fluid space. 1280 gets the tight end, 3440 the loose one.
         Type steps at breakpoints; space flows between them. ── */
@@ -176,8 +222,14 @@
      and `font` token tables are rendered client-side as swatches and are not in
      the page source, so they are NOT reproduced here and must not be guessed:
      colour and type stay the marketing palette above, which is complete. */
-  --sp-0: 0; --sp-xxs: 2px; --sp-xs: 4px; --sp-s: 8px;
-  --sp-m: 16px; --sp-l: 24px; --sp-xl: 32px; --sp-xxl: 48px;
+  --sp-0: 0;
+  --sp-xxs: 2px;
+  --sp-xs: 4px;
+  --sp-s: 8px;
+  --sp-m: 16px;
+  --sp-l: 24px;
+  --sp-xl: 32px;
+  --sp-xxl: 48px;
 
   /* Depth is a KEYLINE, not a shadow. Stripe Apps has no elevation scale —
      containment is a 1px rule. The two shadows above stay for the marketing
@@ -199,8 +251,8 @@
   --surface-inv: var(--ink);
   --on-solid: #ffffff;
   --hatch-2: #4a5b70;
-  --hatch-ink: rgba(13,37,61,.55);
-  --focus-ring: rgba(83,58,253,.16);
+  --hatch-ink: rgba(13, 37, 61, 0.55);
+  --focus-ring: rgba(83, 58, 253, 0.16);
 }
 
 /* ══ DARK ═══════════════════════════════════════════════════════════════
@@ -233,14 +285,14 @@
      where light's is 5.08. --ink-2 IS --rail-quiet, which is not a coincidence
      and not a collapse — --rail-quiet was already "quiet text on navy", and in
      a navy theme that is exactly what --ink-2 means. One value, one meaning. */
-  --ink: #e6e9f6;              /* 15.11 on --canvas */
-  --ink-2: var(--rail-quiet);  /* #c3c9e0 — 11.10 on --canvas, 6.85 on the rail */
-  --ink-mute: #8189af;         /* 5.34 on --canvas, 5.62 on --canvas-soft */
+  --ink: #e6e9f6; /* 15.11 on --canvas */
+  --ink-2: var(--rail-quiet); /* #c3c9e0 — 11.10 on --canvas, 6.85 on the rail */
+  --ink-mute: #8189af; /* 5.34 on --canvas, 5.62 on --canvas-soft */
   --canvas: #0f1133;
   --canvas-soft: #0b0c23;
   --brand-dark: #2d3180;
-  --hairline: #313663;         /* 1.60 against the page — the light rule is 1.23 on white */
-  --hairline-input: #5d6497;   /* 3.25, the boundary that identifies a control (1.4.11) */
+  --hairline: #313663; /* 1.60 against the page — the light rule is 1.23 on white */
+  --hairline-input: #5d6497; /* 3.25, the boundary that identifies a control (1.4.11) */
 
   /* INDIGO. A SINGLE INDIGO CANNOT DO BOTH JOBS ON A DARK PAGE AND THAT IS
      ARITHMETIC, NOT TUNING. A link owes 4.5 against #0f1133, which needs
@@ -251,8 +303,8 @@
      climbs to a pale indigo; the filled pill keeps a saturated rung of the
      frozen ladder and keeps its white label. This is the finding the app's
      tokens.css will hit the moment it grows a second dark theme. */
-  --primary: #a099fa;              /* 25% --indigo-500 over --indigo-200. 7.34 on canvas, 4.93 on the mesh's hottest composite */
-  --primary-deep: var(--primary);  /* the eyebrow. Emphatic on a dark page is UP the ladder */
+  --primary: #a099fa; /* 25% --indigo-500 over --indigo-200. 7.34 on canvas, 4.93 on the mesh's hottest composite */
+  --primary-deep: var(--primary); /* the eyebrow. Emphatic on a dark page is UP the ladder */
   /* THE PILL'S THREE GROUNDS ALL SHIFT DOWN ONE RUNG, because its resting
      state had to. --indigo-500 is the light theme's pill and it misses the
      3:1 boundary against a navy page at 2.95, so the resting pill takes
@@ -272,9 +324,9 @@
      rather than surviving beside them: --deficit IS --deficit-on-dark here.
      Both tokens stay declared, so `.rail .neg` keeps resolving and the light
      theme is untouched, but on a dark page they are one value with one job. */
-  --deficit: var(--deficit-on-dark);   /* #ff9ab5 — 9.18 on canvas, 5.66 on the rail */
-  --surplus: var(--surplus-on-dark);   /* #7fe3b0 — 11.77 on canvas */
-  --warn: #e8a93c;                     /* 8.86 on canvas. INVENTED: see the report */
+  --deficit: var(--deficit-on-dark); /* #ff9ab5 — 9.18 on canvas, 5.66 on the rail */
+  --surplus: var(--surplus-on-dark); /* #7fe3b0 — 11.77 on canvas */
+  --warn: #e8a93c; /* 8.86 on canvas. INVENTED: see the report */
 
   /* SEMANTIC FILL, 3:1. The deficit pair needed nothing new — the rail's
      --fill-deficit-on-dark already sat one step deeper and more saturated
@@ -283,8 +335,8 @@
      mid green that owes 3:1 on white also clears it on navy (5.46), and
      leaving it dark is what keeps the surplus side quieter than the deficit
      side, which is the asymmetry this file argues for three blocks down. */
-  --fill-deficit: var(--fill-deficit-on-dark);  /* #ff7a9c — 7.42 */
-  --fill-surplus: #24a148;                      /* unchanged from light — 5.46 */
+  --fill-deficit: var(--fill-deficit-on-dark); /* #ff7a9c — 7.42 */
+  --fill-surplus: #24a148; /* unchanged from light — 5.46 */
   --fill-warn: color-mix(in srgb, var(--warn) 78%, var(--brand-dark)); /* 6.31 */
 
   /* FUNDING. All four light values fail or scrape on navy — --fund-core
@@ -292,15 +344,15 @@
      place, hue held except --fund-da, which had to move ~12 degrees toward
      purple: at dark-page lightness its old violet and the new --primary were
      the same colour, and "interactive" outranks a funding category. */
-  --fund-core: #5b8bc9;   /* 5.21 */
+  --fund-core: #5b8bc9; /* 5.21 */
   --fund-growth: #2e9a8d; /* 5.33 */
-  --fund-value: #ab7a48;  /* 4.88 */
-  --fund-da: #b06ef0;     /* 5.52 */
+  --fund-value: #ab7a48; /* 4.88 */
+  --fund-da: #b06ef0; /* 5.52 */
 
   /* A KEYLINE IS STILL THE DEPTH MODEL; these two are the marketing surfaces'
      lift and a navy-tinted shadow on a navy page is nothing at all. */
-  --sh-1: 0 1px 3px rgba(0,0,0,.45);
-  --sh-2: 0 10px 30px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.35);
+  --sh-1: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --sh-2: 0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
 
   /* THE QUARTER CHIP COMES DOWN OFF THE INK, and this is the one change here
      that the contrast gate would never have asked for. `.q` in --ink renders
@@ -321,8 +373,8 @@
      There is no tone that is both visibly quieter and above 4.5. A component
      wanting a primary and a secondary line on an inverse surface must
      differentiate by size and weight, not by tone. */
-  --hatch-ink: rgba(230,233,246,.5);
-  --focus-ring: rgba(160,153,250,.28);
+  --hatch-ink: rgba(230, 233, 246, 0.5);
+  --focus-ring: rgba(160, 153, 250, 0.28);
 }
 
 /* THE RAMP IS NOT REDECLARED, ON PURPOSE. --tint-deficit-* are color-mix()
@@ -367,13 +419,13 @@
    checker scoring the whole dark hero against white. */
 [data-theme='dark'] .hero::before {
   background:
-    radial-gradient(120% 90% at 4% 10%, rgba(245,233,212,.16) 0%, rgba(245,233,212,0) 55%),
-    radial-gradient(80% 70% at 26% 0%, rgba(255,207,158,.15) 0%, rgba(255,207,158,0) 60%),
-    radial-gradient(90% 90% at 52% 6%, rgba(203,194,255,.18) 0%, rgba(203,194,255,0) 62%),
-    radial-gradient(85% 95% at 76% -6%, rgba(83,58,253,.42) 0%, rgba(83,58,253,0) 58%),
-    radial-gradient(70% 80% at 96% 16%, rgba(83,58,253,.38) 0%, rgba(83,58,253,0) 60%),
-    radial-gradient(60% 60% at 88% 0%, rgba(203,194,255,.14) 0%, rgba(203,194,255,0) 55%),
-    linear-gradient(180deg, rgba(28,30,84,.9) 0%, rgba(28,30,84,0) 78%);
+    radial-gradient(120% 90% at 4% 10%, rgba(245, 233, 212, 0.16) 0%, rgba(245, 233, 212, 0) 55%),
+    radial-gradient(80% 70% at 26% 0%, rgba(255, 207, 158, 0.15) 0%, rgba(255, 207, 158, 0) 60%),
+    radial-gradient(90% 90% at 52% 6%, rgba(203, 194, 255, 0.18) 0%, rgba(203, 194, 255, 0) 62%),
+    radial-gradient(85% 95% at 76% -6%, rgba(83, 58, 253, 0.42) 0%, rgba(83, 58, 253, 0) 58%),
+    radial-gradient(70% 80% at 96% 16%, rgba(83, 58, 253, 0.38) 0%, rgba(83, 58, 253, 0) 60%),
+    radial-gradient(60% 60% at 88% 0%, rgba(203, 194, 255, 0.14) 0%, rgba(203, 194, 255, 0) 55%),
+    linear-gradient(180deg, rgba(28, 30, 84, 0.9) 0%, rgba(28, 30, 84, 0) 78%);
 }
 
 /* THE PILL KEEPS A SATURATED GROUND AND A WHITE LABEL. --primary is the ink
@@ -381,7 +433,9 @@
    the page points at the ladder directly: --indigo-400 is 4.57 under #fff and
    4.01 against the page, which clears both the label and 1.4.11's boundary.
    --indigo-500, the light theme's pill, misses the boundary at 2.96. */
-[data-theme='dark'] .btn--p { background: var(--indigo-400); }
+[data-theme='dark'] .btn--p {
+  background: var(--indigo-400);
+}
 /* THE TOKEN IS REBOUND WHERE IT IS MISREAD, WHICH BEATS FIGHTING AN INLINE
    STYLE. 03-estimates paints a rate annotation `color: var(--primary-press)`
    — a state token used as an ink. In light both readings land on the same
@@ -390,7 +444,9 @@
    owes 4.5 under #b9b9f9, and the two ranges do not overlap). Custom
    property lookup is contextual, so the annotation's own surface rebinds the
    token and the pressed pill everywhere else keeps --indigo-700. 10.42. */
-[data-theme='dark'] .proj__body { --primary-press: var(--indigo-200); }
+[data-theme='dark'] .proj__body {
+  --primary-press: var(--indigo-200);
+}
 /* The funding tag inverts: a pale lavender chip is a headlight on a navy page
    and there are five of them in a row. Dark chip, pale code, 7.95. */
 /* `:not([class*="tag--"])`, BECAUSE A THEME OVERRIDE OUTRANKS A MODIFIER.
@@ -401,77 +457,223 @@
    see it. Fourth specificity failure in this file and the same shape every
    time: a rule that is correct in isolation, outranking a rule that is correct
    in intent. A theme block must be written to lose to a modifier. */
-[data-theme='dark'] .tag:not([class*='tag--']) { background: color-mix(in srgb, var(--indigo-500) 26%, var(--canvas)); color: var(--indigo-200); }
-[data-theme='dark'] .tag--n { background: var(--hairline); color: var(--ink); }
-[data-theme='dark'] .tag--quiet { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--hairline); }
-[data-theme='dark'] .tag--cut { background: transparent; color: var(--deficit); box-shadow: inset 0 0 0 1px var(--fill-deficit); }
+[data-theme='dark'] .tag:not([class*='tag--']) {
+  background: color-mix(in srgb, var(--indigo-500) 26%, var(--canvas));
+  color: var(--indigo-200);
+}
+[data-theme='dark'] .tag--n {
+  background: var(--hairline);
+  color: var(--ink);
+}
+[data-theme='dark'] .tag--quiet {
+  background: transparent;
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+[data-theme='dark'] .tag--cut {
+  background: transparent;
+  color: var(--deficit);
+  box-shadow: inset 0 0 0 1px var(--fill-deficit);
+}
 
 /* ── stacks ──────────────────────────────────────────────────────────────
    Stripe Apps models layout as stacks (x / y / z) rather than as ad-hoc flex,
    which is why its screens stay on one rhythm. Same idea, plain CSS. */
-.stk { display: flex; gap: var(--sp-m); }
-.stk--x { flex-direction: row; align-items: center; }
-.stk--y { flex-direction: column; align-items: stretch; }
-.stk--wrap { flex-wrap: wrap; }
-.stk--between { justify-content: space-between; }
-.stk--start { justify-content: flex-start; }
-.stk--end { justify-content: flex-end; }
-.stk--baseline { align-items: baseline; }
-.stk--top { align-items: flex-start; }
-.gap-xs { gap: var(--sp-xs); } .gap-s { gap: var(--sp-s); }
-.gap-m { gap: var(--sp-m); } .gap-l { gap: var(--sp-l); }
-.gap-xl { gap: var(--sp-xl); }
+.stk {
+  display: flex;
+  gap: var(--sp-m);
+}
+.stk--x {
+  flex-direction: row;
+  align-items: center;
+}
+.stk--y {
+  flex-direction: column;
+  align-items: stretch;
+}
+.stk--wrap {
+  flex-wrap: wrap;
+}
+.stk--between {
+  justify-content: space-between;
+}
+.stk--start {
+  justify-content: flex-start;
+}
+.stk--end {
+  justify-content: flex-end;
+}
+.stk--baseline {
+  align-items: baseline;
+}
+.stk--top {
+  align-items: flex-start;
+}
+.gap-xs {
+  gap: var(--sp-xs);
+}
+.gap-s {
+  gap: var(--sp-s);
+}
+.gap-m {
+  gap: var(--sp-m);
+}
+.gap-l {
+  gap: var(--sp-l);
+}
+.gap-xl {
+  gap: var(--sp-xl);
+}
 
-*, *::before, *::after { box-sizing: border-box; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 body {
-  margin: 0; background: var(--canvas); color: var(--ink);
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
   font-family: 'Plex', 'SF Pro Display', system-ui, sans-serif;
-  font-size: 15px; font-weight: 300; line-height: 1.4;
+  font-size: 15px;
+  font-weight: 300;
+  line-height: 1.4;
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3, p { margin: 0; }
-.num { font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.42px; }
-.mono { font-family: 'PlexM', ui-monospace, monospace; }
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.42px;
+}
+.mono {
+  font-family: 'PlexM', ui-monospace, monospace;
+}
 
 /* ── container ───────────────────────────────────────────────────────────
    1280 → edge to edge on a 40px gutter. 1920 → 1520 centred, the approved
    measure. 2560+ → the page widens but its CONTENT does not: .layout below
    turns the extra into a rail. */
-.wrap { width: 100%; max-width: 1520px; margin: 0 auto; padding: 0 var(--gutter); }
-@media (min-width: 2560px) { .wrap { max-width: 2680px; } }
+.wrap {
+  width: 100%;
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+@media (min-width: 2560px) {
+  .wrap {
+    max-width: 2680px;
+  }
+}
 
 /* ── nav ── */
-.nav { position: relative; z-index: 3; display: flex; align-items: center; gap: 40px; padding: 18px 0; }
-.mark { font-size: 19px; font-weight: 600; letter-spacing: -.5px; }
-.mark b { color: var(--primary); font-weight: 600; }
-.nav__links { display: flex; gap: 26px; margin-left: 8px; }
-.nav__links a { color: var(--ink-2); text-decoration: none; font-size: 15px; }
-.nav__links a[aria-current] { color: var(--primary); font-weight: 500; }
-.nav__end { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+.nav {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  padding: 18px 0;
+}
+.mark {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+.mark b {
+  color: var(--primary);
+  font-weight: 600;
+}
+.nav__links {
+  display: flex;
+  gap: 26px;
+  margin-left: 8px;
+}
+.nav__links a {
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: 15px;
+}
+.nav__links a[aria-current] {
+  color: var(--primary);
+  font-weight: 500;
+}
+.nav__end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
 /* ON THE MESH, QUIET TEXT IS ink-2 — NOT ink-mute. Measured under its own
    glyphs the status line is 4.01:1 against the lavender the scrim leaves
    behind, and no plausible scrim gets ink-mute to 4.5 without whitening the
    whole top of the field and killing the mesh. The tone that has to give is the
    ink, not the mesh. Off the mesh, ink-mute is fine and stays. */
-.nav__end .meta { color: var(--ink-2); font-size: 13px; letter-spacing: -.39px; }
+.nav__end .meta {
+  color: var(--ink-2);
+  font-size: 13px;
+  letter-spacing: -0.39px;
+}
 
 /* ── buttons ── */
-.btn { border: 0; cursor: pointer; font-family: inherit; font-size: 16px; font-weight: 400; line-height: 1; padding: 10px 18px; border-radius: var(--pill); }
-.btn--p { background: var(--primary); color: #fff; }
-.btn--p:active { background: var(--primary-press); }
-.btn--s { background: var(--canvas); color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
-.btn--sm { font-size: 14px; padding: 8px 16px; }
-.btn[disabled] { background: var(--hairline); color: var(--ink-mute); box-shadow: none; cursor: not-allowed; }
-.link { color: var(--primary); text-decoration: none; font-size: 15px; }
-:where(a, button, input, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.btn {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1;
+  padding: 10px 18px;
+  border-radius: var(--pill);
+}
+.btn--p {
+  background: var(--primary);
+  color: #fff;
+}
+.btn--p:active {
+  background: var(--primary-press);
+}
+.btn--s {
+  background: var(--canvas);
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.btn--sm {
+  font-size: 14px;
+  padding: 8px 16px;
+}
+.btn[disabled] {
+  background: var(--hairline);
+  color: var(--ink-mute);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.link {
+  color: var(--primary);
+  text-decoration: none;
+  font-size: 15px;
+}
+:where(a, button, input, select):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 
 /* ── the mesh ────────────────────────────────────────────────────────────
    Stripi's signature and non-negotiable on a hero. Layered radial gradients
    rather than one image: it renders in headless Chromium, which backdrop-filter
    did not — that is why this repo could never have screenshot baselines. */
-.hero { position: relative; padding-bottom: var(--band-y); }
+.hero {
+  position: relative;
+  padding-bottom: var(--band-y);
+}
 .hero::before {
-  content: ''; position: absolute; inset: 0;
+  content: '';
+  position: absolute;
+  inset: 0;
   background:
     /* THE NAV BAND IS ALWAYS NEAR-WHITE, and this scrim is the only reason.
        Without it the indigo stop peaks at 76% across the TOP of the field —
@@ -481,11 +683,16 @@ h1, h2, h3, p { margin: 0; }
        reproducing the stop positions and hoping. The contrast gate could not
        have told us: it reads background-color, a gradient has none, so it
        climbed past the mesh to the white body and scored the pair 15.9. */
-    linear-gradient(180deg, rgba(255,255,255,.94) 0, rgba(255,255,255,.62) 72px, rgba(255,255,255,0) 168px),
-    radial-gradient(120% 90% at 4% 10%, #f5e9d4 0%, rgba(245,233,212,0) 55%),
-    radial-gradient(80% 70% at 26% 0%, #ffcf9e 0%, rgba(255,207,158,0) 60%),
-    radial-gradient(90% 90% at 52% 6%, #cbc2ff 0%, rgba(203,194,255,0) 62%),
-    radial-gradient(85% 95% at 76% -6%, #533afd 0%, rgba(83,58,253,0) 58%),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.94) 0,
+      rgba(255, 255, 255, 0.62) 72px,
+      rgba(255, 255, 255, 0) 168px
+    ),
+    radial-gradient(120% 90% at 4% 10%, #f5e9d4 0%, rgba(245, 233, 212, 0) 55%),
+    radial-gradient(80% 70% at 26% 0%, #ffcf9e 0%, rgba(255, 207, 158, 0) 60%),
+    radial-gradient(90% 90% at 52% 6%, #cbc2ff 0%, rgba(203, 194, 255, 0) 62%),
+    radial-gradient(85% 95% at 76% -6%, #533afd 0%, rgba(83, 58, 253, 0) 58%),
     /* THE TWO HOT STOPS WERE RUBY AND MAGENTA, AND THEY ARE GONE.
        Splitting --fill-deficit off --ruby fixed a TOKEN IDENTITY — two names
        resolving to one hex — which is the version of the problem you can see
@@ -501,11 +708,14 @@ h1, h2, h3, p { margin: 0; }
        The right end now samples #7a66fe — a hundred degrees away. Cream to
        peach to lilac to indigo is still unmistakably the Stripi gradient, and
        the deficit is the signal, so the decoration is what yields. */
-    radial-gradient(70% 80% at 96% 16%, #533afd 0%, rgba(83,58,253,0) 60%),
-    radial-gradient(60% 60% at 88% 0%, #cbc2ff 0%, rgba(203,194,255,0) 55%),
+    radial-gradient(70% 80% at 96% 16%, #533afd 0%, rgba(83, 58, 253, 0) 60%),
+    radial-gradient(60% 60% at 88% 0%, #cbc2ff 0%, rgba(203, 194, 255, 0) 55%),
     linear-gradient(180deg, #eef1ff 0%, #ffffff 78%);
 }
-.hero > * { position: relative; z-index: 2; }
+.hero > * {
+  position: relative;
+  z-index: 2;
+}
 
 /* THE HERO HAS A NO-TEXT ZONE ON ITS RIGHT FIFTH, and until now nothing said
    so. --ink on the field past ~90% measures 3.82:1 — under 4.5 for body text,
@@ -517,18 +727,56 @@ h1, h2, h3, p { margin: 0; }
    go past 80% of the field; if a screen needs it there, the scrim has to
    extend, not the text. */
 
-.eyebrow { margin-top: 64px; font-size: 10px; font-weight: 400; letter-spacing: 1.4px; text-transform: uppercase; color: var(--primary-deep); }
-.h1 { max-width: 20ch; margin-top: 18px; font-size: 56px; font-weight: 300; line-height: 1.03; letter-spacing: -1.4px; }
-.lede { max-width: 58ch; margin-top: 20px; font-size: 16px; line-height: 1.5; color: var(--ink-2); }
-.cta { display: flex; align-items: center; gap: 18px; margin-top: 28px; }
-.h2 { font-size: 32px; font-weight: 300; line-height: 1.1; letter-spacing: -.64px; }
-.h3 { font-size: 22px; font-weight: 300; line-height: 1.1; letter-spacing: -.22px; }
+.eyebrow {
+  margin-top: 64px;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--primary-deep);
+}
+.h1 {
+  max-width: 20ch;
+  margin-top: 18px;
+  font-size: 56px;
+  font-weight: 300;
+  line-height: 1.03;
+  letter-spacing: -1.4px;
+}
+.lede {
+  max-width: 58ch;
+  margin-top: 20px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.cta {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 28px;
+}
+.h2 {
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.64px;
+}
+.h3 {
+  font-size: 22px;
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.22px;
+}
 
 /* HERO AT 2560+. Below it, copy then a four-across figure card. At 2560+ the
    copy takes the left and the figures stack down the right — which is the slot
    Stripi fills with a product mockup, and it stops the mesh's warm right end
    from being 1700px of empty gradient on an ultrawide. */
-.hero__cols { display: grid; grid-template-columns: minmax(0, 1fr); }
+.hero__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
 @media (min-width: 2560px) {
   /* `start`, not `end`. A four-across strip hangs off the bottom of the copy;
      a STACK of four is the taller column, and end-aligning it drove the
@@ -546,15 +794,29 @@ h1, h2, h3, p { margin: 0; }
      point — and it only remains on BRIEFING surfaces, because every working
      screen takes .hero--compact and folds the figures beside the copy at 1400.
      Recorded as accepted, not as solved. */
-  .hero__cols { grid-template-columns: minmax(0, 1fr) minmax(620px, 920px); gap: 64px; align-items: start; }
-  .hero__cols .h1 { font-size: 72px; letter-spacing: -1.8px; max-width: 26ch; }
-  .hero__cols .lede { max-width: 76ch; font-size: 18px; }
+  .hero__cols {
+    grid-template-columns: minmax(0, 1fr) minmax(620px, 920px);
+    gap: 64px;
+    align-items: start;
+  }
+  .hero__cols .h1 {
+    font-size: 72px;
+    letter-spacing: -1.8px;
+    max-width: 26ch;
+  }
+  .hero__cols .lede {
+    max-width: 76ch;
+    font-size: 18px;
+  }
   /* `.hero__cols .figs`, NOT `.figs`. This block sits above the base .figs
      rule, and at equal specificity the later declaration wins — so the bare
      selector here was dead at every width and the figures never stacked. The
      compound selector wins on specificity instead of on source order, which is
      also why it cannot be broken again by moving blocks around. */
-  .hero__cols .figs { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
+  .hero__cols .figs {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0;
+  }
 }
 
 /* ── A WORKING SURFACE OPENS ON ITS INSTRUMENT ───────────────────────────
@@ -569,49 +831,140 @@ h1, h2, h3, p { margin: 0; }
    on capacity, estimates, roadmap and contract — same mesh, same headline,
    same one indigo pill, roughly 260px shorter, and the figures move up beside
    the copy from 1400 instead of sitting under it. */
-.hero--compact { padding-bottom: clamp(24px, 2.2vw, 48px); }
-.hero--compact .eyebrow { margin-top: 26px; }
-.hero--compact .h1 { font-size: 40px; letter-spacing: -.9px; max-width: 26ch; }
-.hero--compact .lede { margin-top: 12px; font-size: 15px; max-width: 70ch; }
-.hero--compact .cta { margin-top: 18px; }
-.hero--compact .figs { margin-top: 26px; }
+.hero--compact {
+  padding-bottom: clamp(24px, 2.2vw, 48px);
+}
+.hero--compact .eyebrow {
+  margin-top: 26px;
+}
+.hero--compact .h1 {
+  font-size: 40px;
+  letter-spacing: -0.9px;
+  max-width: 26ch;
+}
+.hero--compact .lede {
+  margin-top: 12px;
+  font-size: 15px;
+  max-width: 70ch;
+}
+.hero--compact .cta {
+  margin-top: 18px;
+}
+.hero--compact .figs {
+  margin-top: 26px;
+}
 @media (min-width: 1400px) {
-  .hero--compact .hero__cols { grid-template-columns: minmax(0, 1fr) minmax(430px, 900px); gap: 48px; align-items: start; }
-  .hero--compact .hero__cols .figs { grid-template-columns: repeat(2, 1fr); margin-top: 0; }
+  .hero--compact .hero__cols {
+    grid-template-columns: minmax(0, 1fr) minmax(430px, 900px);
+    gap: 48px;
+    align-items: start;
+  }
+  .hero--compact .hero__cols .figs {
+    grid-template-columns: repeat(2, 1fr);
+    margin-top: 0;
+  }
 }
 @media (min-width: 2560px) {
-  .hero--compact .h1 { font-size: 52px; letter-spacing: -1.2px; }
-  .hero--compact .hero__cols .figs { grid-template-columns: repeat(2, 1fr); }
+  .hero--compact .h1 {
+    font-size: 52px;
+    letter-spacing: -1.2px;
+  }
+  .hero--compact .hero__cols .figs {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 /* THE COMPACT REGISTER OWNS THE SEAM BELOW IT TOO. --band-y resolves to 96px
    at 3440, which was sized for a 700px hero; leaving it under a 402px one
    pairs a compact masthead with a full-height gap and spends the 96px the
    compact hero just saved. Measured on the roadmap: this is the difference
    between the field's cover strip being above the fold and below it. */
-.hero--compact + .band { padding-top: clamp(24px, 2.2vw, 48px); }
+.hero--compact + .band {
+  padding-top: clamp(24px, 2.2vw, 48px);
+}
 
 /* ── figures ── */
-.figs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin-top: 48px; background: var(--hairline); border-radius: var(--r-lg); box-shadow: var(--sh-2); overflow: hidden; }
-.fig { background: var(--canvas); padding: 22px 24px 20px; }
-.fig__k { font-size: 13px; font-weight: 400; letter-spacing: -.39px; color: var(--ink-mute); }
-.fig__v { margin-top: 8px; font-size: 32px; font-weight: 300; line-height: 1.1; letter-spacing: -.64px; }
-.fig__v--neg { color: var(--deficit); }
-.fig__n { margin-top: 6px; font-size: 13px; letter-spacing: -.39px; color: var(--ink-mute); }
-.fig--lead { background: var(--brand-dark); color: #fff; }
-.fig--lead .fig__k, .fig--lead .fig__n { color: var(--rail-quiet); }
+.figs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  margin-top: 48px;
+  background: var(--hairline);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-2);
+  overflow: hidden;
+}
+.fig {
+  background: var(--canvas);
+  padding: 22px 24px 20px;
+}
+.fig__k {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.39px;
+  color: var(--ink-mute);
+}
+.fig__v {
+  margin-top: 8px;
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.64px;
+}
+.fig__v--neg {
+  color: var(--deficit);
+}
+.fig__n {
+  margin-top: 6px;
+  font-size: 13px;
+  letter-spacing: -0.39px;
+  color: var(--ink-mute);
+}
+.fig--lead {
+  background: var(--brand-dark);
+  color: #fff;
+}
+.fig--lead .fig__k,
+.fig--lead .fig__n {
+  color: var(--rail-quiet);
+}
 
 /* ── bands ── */
-.band { padding: var(--band-y) 0; }
-.band--soft { background: var(--canvas-soft); border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
-.band__d { max-width: 64ch; margin-top: 14px; font-size: 15px; color: var(--ink-2); }
+.band {
+  padding: var(--band-y) 0;
+}
+.band--soft {
+  background: var(--canvas-soft);
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+.band__d {
+  max-width: 64ch;
+  margin-top: 14px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
 
 /* ── the region rule ─────────────────────────────────────────────────────
    Single column to 1400. One rail from 1400. A WIDER rail from 2560 — the
    content column is capped at 1800 because past that a row's label and its
    trailing total are too far apart to hold in one fixation. */
-.layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 32px; align-items: start; }
-@media (min-width: 1400px) { .layout { grid-template-columns: minmax(0,1fr) 400px; } }
-@media (min-width: 2560px) { .layout { grid-template-columns: minmax(0,1800px) minmax(460px,1fr); gap: 56px; } }
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+@media (min-width: 1400px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+}
+@media (min-width: 2560px) {
+  .layout {
+    grid-template-columns: minmax(0, 1800px) minmax(460px, 1fr);
+    gap: 56px;
+  }
+}
 /* A STICKY BOX CANNOT TRAVEL INSIDE A BOX ITS OWN HEIGHT. `.layout` sets
    `align-items: start`, which collapses each grid item to its content — so
    `position: sticky` on a rail had no distance to move through and was
@@ -622,14 +975,22 @@ h1, h2, h3, p { margin: 0; }
    "render and look": a full-page capture paints a sticky element once, at its
    start position, so an inert rail and a working one are the same picture.
    Found by scrolling a real viewport to y=9000. */
-.layout > aside { align-self: stretch; }
-.layout__rail, .layout > aside > .rail { position: sticky; top: 24px; }
+.layout > aside {
+  align-self: stretch;
+}
+.layout__rail,
+.layout > aside > .rail {
+  position: sticky;
+  top: 24px;
+}
 
 /* A DATA GRID WANTS 1800px AND A REFERENCE TABLE DOES NOT. Same failure as the
    region rule, one level down: a token table stretched to the cap put the name
    1200px from its own measured ratio. Two columns of prose-width facts is a
    different object from a grid of figures. */
-.meas { max-width: 1240px; }
+.meas {
+  max-width: 1240px;
+}
 
 /* COPY + FIGURES, which is a different shape from content + rail and needed
    its own grid. A band outside .layout is full-width, so at 3440 its table
@@ -643,34 +1004,82 @@ h1, h2, h3, p { margin: 0; }
    directly above its own bar, so the cap buys it nothing and costs it axis —
    capping a time axis at 1800 on a 3440 screen would defeat the point. A field
    whose labels are local to their marks takes the full width. */
-.band__cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
-@media (min-width: 1400px) { .band__cols { grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 48px; } }
-@media (min-width: 2560px) { .band__cols { grid-template-columns: minmax(420px, 560px) minmax(0, 1800px); gap: 64px; } }
+.band__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+@media (min-width: 1400px) {
+  .band__cols {
+    grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+    gap: 48px;
+  }
+}
+@media (min-width: 2560px) {
+  .band__cols {
+    grid-template-columns: minmax(420px, 560px) minmax(0, 1800px);
+    gap: 64px;
+  }
+}
 
 /* ── Banner (Stripe Apps). Keyline card, semantic left rule, no fill — the
       product language has no tinted alert boxes. ── */
-.banner { display: flex; gap: var(--sp-m); padding: var(--sp-m) var(--sp-l); background: var(--canvas);
-  border: var(--keyline); border-left: 3px solid var(--ink-mute); border-radius: var(--r-md); }
+.banner {
+  display: flex;
+  gap: var(--sp-m);
+  padding: var(--sp-m) var(--sp-l);
+  background: var(--canvas);
+  border: var(--keyline);
+  border-left: 3px solid var(--ink-mute);
+  border-radius: var(--r-md);
+}
 /* Stripe's Banner has exactly three types — default | caution | critical —
    and no success register. The spec names are the primary ones here so that
    whoever implements against the docs finds what they expect; --warn/--error
    stay as aliases because three screens already use them. `.banner--success`
    IS AN INVENTION and is marked as one: it is not in the Stripe inventory. */
-.banner--caution, .banner--warn { border-left-color: var(--fill-warn); }
-.banner--critical, .banner--error { border-left-color: var(--fill-deficit); }
-.banner--success { border-left-color: var(--fill-surplus); }
+.banner--caution,
+.banner--warn {
+  border-left-color: var(--fill-warn);
+}
+.banner--critical,
+.banner--error {
+  border-left-color: var(--fill-deficit);
+}
+.banner--success {
+  border-left-color: var(--fill-surplus);
+}
 /* A BANNER NEEDS A MEASURE. At 3440 an unbounded one set a warning as a single
    2,400px line: perfect contrast, unreadable prose. Prose is the one thing on
    these screens that does not want the reclaimed width. */
-.banner__t, .banner__d { max-width: 92ch; }
-.banner__t { font-size: 15px; font-weight: 400; }
-.banner--caution .banner__t, .banner--warn .banner__t { color: var(--warn); }
-.banner--critical .banner__t, .banner--error .banner__t { color: var(--deficit); }
-.banner__d { margin-top: 4px; font-size: 14px; color: var(--ink-2); }
+.banner__t,
+.banner__d {
+  max-width: 92ch;
+}
+.banner__t {
+  font-size: 15px;
+  font-weight: 400;
+}
+.banner--caution .banner__t,
+.banner--warn .banner__t {
+  color: var(--warn);
+}
+.banner--critical .banner__t,
+.banner--error .banner__t {
+  color: var(--deficit);
+}
+.banner__d {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
 
 /* ── MeterChart (Stripe Apps). A proportion of a whole, with a track.
       Declarations shared with .bar, below; only the height differs. ── */
-.meter { height: 8px; }
+.meter {
+  height: 8px;
+}
 /* COMPOUND, because the base `.meter > i` rule is declared BELOW this block at
    the same (0,1,1) specificity and was winning on source order — every
    semantic bar on every screen rendered grey, and `.rail .meter--deficit`
@@ -678,32 +1087,106 @@ h1, h2, h3, p { margin: 0; }
    This is the identical failure this file already fixed for `.hero__cols
    .figs`, recurring two blocks later, under a comment claiming it could not
    recur. Source order is not a guarantee; specificity is. */
-.meter.meter--deficit > i { background: var(--fill-deficit); }
-.meter.meter--surplus > i { background: var(--fill-surplus); }
-.meter.meter--warn > i { background: var(--fill-warn); }
-.meter.meter--brand > i { background: var(--primary); }
-.rail .meter { background: rgba(255,255,255,.18); }
-.rail .meter.meter--deficit > i { background: var(--fill-deficit-on-dark); }
-.rail .meter.meter--surplus > i { background: var(--surplus-on-dark); }
+.meter.meter--deficit > i {
+  background: var(--fill-deficit);
+}
+.meter.meter--surplus > i {
+  background: var(--fill-surplus);
+}
+.meter.meter--warn > i {
+  background: var(--fill-warn);
+}
+.meter.meter--brand > i {
+  background: var(--primary);
+}
+.rail .meter {
+  background: rgba(255, 255, 255, 0.18);
+}
+.rail .meter.meter--deficit > i {
+  background: var(--fill-deficit-on-dark);
+}
+.rail .meter.meter--surplus > i {
+  background: var(--surplus-on-dark);
+}
 
 /* ── tables ── */
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: right; padding: 11px 16px; font-size: 14px; }
-th:first-child, td:first-child { text-align: left; }
-thead th { font-size: 13px; font-weight: 400; letter-spacing: -.39px; color: var(--ink-mute); border-bottom: 1px solid var(--hairline); }
-tbody td { border-bottom: 1px solid var(--hairline); }
-tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
-.neg { color: var(--deficit); }
-.pos { color: var(--surplus); }
-.cap { padding: 14px 16px 0; font-size: 13px; letter-spacing: -.39px; color: var(--ink-mute); }
-.card { background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--r-lg); box-shadow: var(--sh-1); }
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: right;
+  padding: 11px 16px;
+  font-size: 14px;
+}
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+thead th {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.39px;
+  color: var(--ink-mute);
+  border-bottom: 1px solid var(--hairline);
+}
+tbody td {
+  border-bottom: 1px solid var(--hairline);
+}
+tfoot td {
+  border-top: 1px solid var(--ink);
+  font-weight: 500;
+}
+.neg {
+  color: var(--deficit);
+}
+.pos {
+  color: var(--surplus);
+}
+.cap {
+  padding: 14px 16px 0;
+  font-size: 13px;
+  letter-spacing: -0.39px;
+  color: var(--ink-mute);
+}
+.card {
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-1);
+}
 
 /* ── toolbar and controls ── */
-.tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 24px; }
-.field { background: var(--canvas); border: 1px solid var(--hairline-input); border-radius: var(--r-sm); padding: 8px 12px; font: inherit; font-size: 15px; color: var(--ink); }
-.field--search { width: 260px; }
-.field--focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
-.tools .count { margin-left: auto; font-size: 13px; letter-spacing: -.39px; color: var(--ink-mute); }
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 24px;
+}
+.field {
+  background: var(--canvas);
+  border: 1px solid var(--hairline-input);
+  border-radius: var(--r-sm);
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+}
+.field--search {
+  width: 260px;
+}
+.field--focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.tools .count {
+  margin-left: auto;
+  font-size: 13px;
+  letter-spacing: -0.39px;
+  color: var(--ink-mute);
+}
 /* `font-family: inherit` AND `color` ARE NOT OPTIONAL HERE, and leaving them
    out produced a whole empty roster in dark. This rule was written for the
    <span> one screen uses, and a span inherits both. The app renders an
@@ -712,20 +1195,64 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
    blank. EVERY CONTRAST PAIR PASSED: an input's value is not a text node, so
    the checker never sees it at all. .field, sixteen lines up, sets both, which
    is how you can tell this was an omission rather than a decision. */
-.cell { display: inline-block; width: 68px; text-align: right; padding: 5px 9px; background: var(--canvas); border: 1px solid var(--hairline-input); border-radius: var(--r-sm); font-family: inherit; font-size: 14px; color: var(--ink); }
-.cell--f { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
-.cell--ro { border-color: transparent; background: transparent; }
+.cell {
+  display: inline-block;
+  width: 68px;
+  text-align: right;
+  padding: 5px 9px;
+  background: var(--canvas);
+  border: 1px solid var(--hairline-input);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+.cell--f {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.cell--ro {
+  border-color: transparent;
+  background: transparent;
+}
 /* Stripe Apps' TextField documents an error state and this had focus and
    nothing else. Built from ramp tokens only, so it flips by construction. */
-.cell--bad { border-color: var(--fill-deficit); background: var(--tint-deficit-1); color: var(--deficit); }
+.cell--bad {
+  border-color: var(--fill-deficit);
+  background: var(--tint-deficit-1);
+  color: var(--deficit);
+}
 
 /* ── sections and rows ── */
-.sect { margin-top: 36px; }
-.sect:first-of-type { margin-top: 0; }
-.sect__h { display: flex; align-items: baseline; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); }
-.sect__t { font-size: 18px; font-weight: 400; }
-.sect__c { font-size: 13px; color: var(--ink-mute); letter-spacing: -.39px; }
-.sect__d { flex: 1 1 22ch; text-align: right; font-size: 13px; color: var(--ink-mute); letter-spacing: -.39px; }
+.sect {
+  margin-top: 36px;
+}
+.sect:first-of-type {
+  margin-top: 0;
+}
+.sect__h {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--hairline);
+}
+.sect__t {
+  font-size: 18px;
+  font-weight: 400;
+}
+.sect__c {
+  font-size: 13px;
+  color: var(--ink-mute);
+  letter-spacing: -0.39px;
+}
+.sect__d {
+  flex: 1 1 22ch;
+  text-align: right;
+  font-size: 13px;
+  color: var(--ink-mute);
+  letter-spacing: -0.39px;
+}
 
 /* ── the funding tag, and the quarter strip ──────────────────────────────
    COLOUR IS NEVER THE ONLY CHANNEL, and on the strip it is not a channel at
@@ -736,15 +1263,35 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
    which is interactive — had no honest way to be drawn. Indigo means
    interactive on these screens and nothing else, so it cannot be the default
    for every small label. */
-.tag { font-size: 10px; font-weight: 400; letter-spacing: .1px; text-transform: uppercase; padding: 4px 9px; border-radius: var(--pill); background: var(--primary-subdued); color: var(--primary-press); }
-.tag--n { background: var(--hairline); color: var(--ink-2); }
+.tag {
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.1px;
+  text-transform: uppercase;
+  padding: 4px 9px;
+  border-radius: var(--pill);
+  background: var(--primary-subdued);
+  color: var(--primary-press);
+}
+.tag--n {
+  background: var(--hairline);
+  color: var(--ink-2);
+}
 /* --quiet NEEDS AIR AROUND IT. Its outline is --hairline, which is right on a
    card and invisible inside a dense 13px label row — it rendered as bare
    uppercase text jammed against a project name. The fix is not a stronger
    outline: a thing that needs no pill is an annotation, and an annotation
    belongs in the prose, lowercase. Reach for --n before --quiet in a tight row. */
-.tag--quiet { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--hairline); }
-.tag--cut { background: transparent; color: var(--deficit); box-shadow: inset 0 0 0 1px var(--fill-deficit); }
+.tag--quiet {
+  background: transparent;
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.tag--cut {
+  background: transparent;
+  color: var(--deficit);
+  box-shadow: inset 0 0 0 1px var(--fill-deficit);
+}
 
 /* ── legend. Three screens hand-rolled one before it got a name.
       THE STRUCTURE IS SHARED; THE SWATCHES OFTEN SHOULD NOT BE. These
@@ -754,29 +1301,109 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
       classes as its swatches. A legend that does not match its marks is worse
       than no legend, and a shared swatch that silently disagrees with the
       field above it is the way you get one. ── */
-.leg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-s) var(--sp-l); }
-.leg--box { padding: var(--sp-m) var(--sp-l); border: var(--keyline); border-radius: var(--r-md); }
-.leg__i { display: inline-flex; align-items: center; gap: var(--sp-s); font-size: 13px; color: var(--ink-2); }
+.leg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-s) var(--sp-l);
+}
+.leg--box {
+  padding: var(--sp-m) var(--sp-l);
+  border: var(--keyline);
+  border-radius: var(--r-md);
+}
+.leg__i {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-s);
+  font-size: 13px;
+  color: var(--ink-2);
+}
 /* `font-style: normal` because the deck writes these on <i>, which is a
    perfectly reasonable element for a swatch and an italic one for a chip —
    every quarter chip in the approved screen was rendering italic 10px
    uppercase and nobody saw it for three rounds. */
-.leg__s { flex: 0 0 auto; width: 22px; height: 8px; border-radius: 2px; background: var(--ink); font-style: normal; }
-.leg__s--gone { background: var(--hairline); position: relative; }
-.leg__s--gone::after { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--ink-mute); }
-.leg__s--today { width: 0; height: 18px; border-radius: 0; background: none; border-left: 1px dashed var(--ink-mute); }
-.leg__s--pipe { background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px); }
-.leg__s--gap { height: 0; background: none; border-top: 2px dotted var(--ink-mute); }
-.leg__s--out { background: var(--hairline); }
-.leg__s--cut { width: 3px; height: 18px; border-radius: 1px; background: var(--fill-deficit); }
-.leg__s--def { background: var(--fill-deficit); }
-.leg__s--sur { background: var(--fill-surplus); }
-.qs { display: flex; gap: 4px; }
-.q { font-style: normal; width: 54px; text-align: center; font-size: 10px; letter-spacing: .1px; padding: 5px 0; border-radius: var(--r-xs); background: var(--surface-inv); color: var(--on-solid); }
-.q--off { background: transparent; color: var(--ink-mute); box-shadow: inset 0 0 0 1px var(--hairline); }
-.q--pipe { background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px); color: var(--on-solid); }
-.q--out { background: transparent; color: var(--ink-mute); box-shadow: inset 0 0 0 1px var(--hairline); text-decoration: line-through; }
-.hatch { background-image: repeating-linear-gradient(45deg, var(--hatch-ink) 0 3px, transparent 3px 6px); }
+.leg__s {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--ink);
+  font-style: normal;
+}
+.leg__s--gone {
+  background: var(--hairline);
+  position: relative;
+}
+.leg__s--gone::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px solid var(--ink-mute);
+}
+.leg__s--today {
+  width: 0;
+  height: 18px;
+  border-radius: 0;
+  background: none;
+  border-left: 1px dashed var(--ink-mute);
+}
+.leg__s--pipe {
+  background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px);
+}
+.leg__s--gap {
+  height: 0;
+  background: none;
+  border-top: 2px dotted var(--ink-mute);
+}
+.leg__s--out {
+  background: var(--hairline);
+}
+.leg__s--cut {
+  width: 3px;
+  height: 18px;
+  border-radius: 1px;
+  background: var(--fill-deficit);
+}
+.leg__s--def {
+  background: var(--fill-deficit);
+}
+.leg__s--sur {
+  background: var(--fill-surplus);
+}
+.qs {
+  display: flex;
+  gap: 4px;
+}
+.q {
+  font-style: normal;
+  width: 54px;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.1px;
+  padding: 5px 0;
+  border-radius: var(--r-xs);
+  background: var(--surface-inv);
+  color: var(--on-solid);
+}
+.q--off {
+  background: transparent;
+  color: var(--ink-mute);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.q--pipe {
+  background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px);
+  color: var(--on-solid);
+}
+.q--out {
+  background: transparent;
+  color: var(--ink-mute);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  text-decoration: line-through;
+}
+.hatch {
+  background-image: repeating-linear-gradient(45deg, var(--hatch-ink) 0 3px, transparent 3px 6px);
+}
 
 /* ── bars ──────────────────────────────────────────────────────────────
    .bar AND .meter ARE ONE COMPONENT UNDER TWO NAMES. .bar came out of the
@@ -784,10 +1411,26 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
    they differed only in height. Sharing their declarations here rather than
    renaming, because .bar is in a screen that has been signed off; when this
    ports to the app, .meter is the name that survives. */
-.meter, .bar { display: flex; border-radius: var(--pill); background: var(--hairline); overflow: hidden; }
-.bar { height: 6px; margin-top: 10px; }
-.meter > i, .bar > i { display: block; height: 100%; background: var(--ink-mute); }
-.bar > i { background: var(--primary); }
+.meter,
+.bar {
+  display: flex;
+  border-radius: var(--pill);
+  background: var(--hairline);
+  overflow: hidden;
+}
+.bar {
+  height: 6px;
+  margin-top: 10px;
+}
+.meter > i,
+.bar > i {
+  display: block;
+  height: 100%;
+  background: var(--ink-mute);
+}
+.bar > i {
+  background: var(--primary);
+}
 /* THE SAME MEANING WAS DRAWN TWO WAYS AND THIS ONE WAS THE WRONG WAY. .q--pipe
    and .leg__s--pipe hatch in neutral, per the rule that pipeline takes no hue
    at all; this hatched in RED, for the same meaning, and two screens put both
@@ -802,27 +1445,68 @@ tfoot td { border-top: 1px solid var(--ink); font-weight: 500; }
    already one too many; four declarations of one meaning at two pitches is a
    legend that disagrees with the thing it explains. Reconcile all four at once
    if this ever moves into the app, rather than porting the disagreement. */
-.bar > i.hatched { background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px); }
+.bar > i.hatched {
+  background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px);
+}
 
 /* ── the navy rail ── */
-.rail { background: var(--brand-dark); color: #fff; border-radius: var(--r-lg); padding: 28px; }
-.rail h3 { font-size: 22px; font-weight: 300; letter-spacing: -.22px; line-height: 1.1; }
-.rail p { margin-top: 12px; font-size: 14px; color: var(--rail-quiet); }
-.rail table { margin-top: 20px; }
-.rail th, .rail td { padding: 8px 0; }
-.rail thead th { color: var(--rail-quiet); border-bottom: 1px solid rgba(255,255,255,.22); }
-.rail tbody td { border-bottom: 1px solid rgba(255,255,255,.12); }
-.rail tfoot td { border-top: 1px solid rgba(255,255,255,.55); color: #fff; }
+.rail {
+  background: var(--brand-dark);
+  color: #fff;
+  border-radius: var(--r-lg);
+  padding: 28px;
+}
+.rail h3 {
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: -0.22px;
+  line-height: 1.1;
+}
+.rail p {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--rail-quiet);
+}
+.rail table {
+  margin-top: 20px;
+}
+.rail th,
+.rail td {
+  padding: 8px 0;
+}
+.rail thead th {
+  color: var(--rail-quiet);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+}
+.rail tbody td {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.rail tfoot td {
+  border-top: 1px solid rgba(255, 255, 255, 0.55);
+  color: #fff;
+}
 /* A PINK LABEL ON THIS PAGE IS THE CONFUSION THE WHOLE EXERCISE IS TESTING FOR.
    A pink MEASUREMENT — a bar, with a track and a scale — is not, because the
    track says it is a quantity. So on navy, prefer white figures with the red in
    the bar; these two remain for the case where a figure must carry the sign
    alone, and they are tokens now rather than literals buried in .rail. */
-.rail .neg { color: var(--deficit-on-dark); }
-.rail .pos { color: var(--surplus-on-dark); }
-.rail .btn { margin-top: 22px; width: 100%; }
+.rail .neg {
+  color: var(--deficit-on-dark);
+}
+.rail .pos {
+  color: var(--surplus-on-dark);
+}
+.rail .btn {
+  margin-top: 22px;
+  width: 100%;
+}
 
-footer { padding: 48px 0 64px; color: var(--ink-mute); font-size: 13px; letter-spacing: -.39px; }
+footer {
+  padding: 48px 0 64px;
+  color: var(--ink-mute);
+  font-size: 13px;
+  letter-spacing: -0.39px;
+}
 
 /* ── the theme toggle, for a human opening these from disk ───────────────
    Not part of the direction; a mockup affordance. The dark theme was built,
@@ -830,12 +1514,33 @@ footer { padding: 48px 0 64px; color: var(--ink-mute); font-size: 13px; letter-s
    reach it without devtools — shoot-alt.mjs had to grow SHOT_THEME to take a
    picture of it. Both harnesses set data-theme themselves, so nothing depended
    on this existing, which is exactly why it went missing. */
-.mockbar { position: fixed; right: 12px; bottom: 12px; z-index: 50; display: flex; gap: 4px;
-  padding: 4px; background: var(--canvas); border: var(--keyline); border-radius: var(--pill);
-  box-shadow: var(--sh-2); }
-.mockbar button { border: 0; cursor: pointer; font: inherit; font-size: 12px; line-height: 1;
-  padding: 7px 12px; border-radius: var(--pill); background: transparent; color: var(--ink-2); }
-.mockbar button:hover { background: var(--canvas-soft); }
+.mockbar {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 50;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--canvas);
+  border: var(--keyline);
+  border-radius: var(--pill);
+  box-shadow: var(--sh-2);
+}
+.mockbar button {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 7px 12px;
+  border-radius: var(--pill);
+  background: transparent;
+  color: var(--ink-2);
+}
+.mockbar button:hover {
+  background: var(--canvas-soft);
+}
 
 /* ── 08-system's page-local components, bridged into the dark theme ──────
    EVERY SELECTOR BELOW LIVES IN 08-system-stripi.html'S <style> BLOCK, whose
@@ -854,19 +1559,29 @@ footer { padding: 48px 0 64px; color: var(--ink-mute); font-size: 13px; letter-s
    a patched ink and their white labels keep working: 6.68 on --surface-inv. */
 [data-theme='dark'] .toast,
 [data-theme='dark'] .tip,
-[data-theme='dark'] .tip::after { background: var(--surface-inv); }
+[data-theme='dark'] .tip::after {
+  background: var(--surface-inv);
+}
 /* These two are a light indigo fill, so their glyph goes the other way. */
 [data-theme='dark'] .dt__pg b,
 [data-theme='dark'] .ck--on i,
-[data-theme='dark'] .ck--ind i { color: var(--canvas); }
+[data-theme='dark'] .ck--ind i {
+  color: var(--canvas);
+}
 /* A swatch outlined in translucent NAVY, on navy. The outline is the only
    thing separating a --canvas swatch from the card it sits on. */
-[data-theme='dark'] .sw { border-color: rgba(230,233,246,.22); }
+[data-theme='dark'] .sw {
+  border-color: rgba(230, 233, 246, 0.22);
+}
 /* The switch knob is --canvas, which was "white" when the file was written.
    Light knob on the grey track, dark knob on the indigo one — the knob has
    to contrast with whichever track it is standing on, not with one of them. */
-[data-theme='dark'] .sw2 i::after { background: var(--ink); }
-[data-theme='dark'] .sw2--on i::after { background: var(--canvas); }
+[data-theme='dark'] .sw2 i::after {
+  background: var(--ink);
+}
+[data-theme='dark'] .sw2--on i::after {
+  background: var(--canvas);
+}
 
 /* A LIGHT-PIGMENT ISLAND KEEPS LIGHT INK. The board's mesh specimens are
    hard-coded reproductions of the LIGHT hero — that is their entire job, they
@@ -876,10 +1591,16 @@ footer { padding: 48px 0 64px; color: var(--ink-mute); font-size: 13px; letter-s
    `.hc` inside `.acute__cell` sets its own --ink and is deliberately not
    caught here: its ground is --tint-deficit-2, which DOES flip. */
 [data-theme='dark'] .mesh,
-[data-theme='dark'] .mesh__probe { color: var(--ink-light); }
-[data-theme='dark'] .mesh__probe s { color: var(--ink-2-light); }
+[data-theme='dark'] .mesh__probe {
+  color: var(--ink-light);
+}
+[data-theme='dark'] .mesh__probe s {
+  color: var(--ink-2-light);
+}
 /* …and the one thing inside the island that is NOT part of the island. The
    adjacency exhibit drops a real heat cell onto the specimen, and the cell's
    ground is --tint-deficit-2, which flips with the theme. It takes the
    theme's ink, not the island's: 8.56 against the dark tint. */
-[data-theme='dark'] .acute__cell { color: var(--ink); }
+[data-theme='dark'] .acute__cell {
+  color: var(--ink);
+}

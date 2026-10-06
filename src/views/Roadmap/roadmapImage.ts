@@ -381,7 +381,12 @@ export async function exportRoadmapImage(params: RoadmapImageParams): Promise<vo
         ctx.fillRect(x, bottom - hh, w, hh);
         hatch(ctx, x, bottom - hh, w, hh);
         ctx.strokeStyle = BORDER_STRONG;
-        ctx.strokeRect(Math.round(x) + 0.5, Math.round(bottom - hh) + 0.5, Math.round(w) - 1, Math.round(hh) - 1);
+        ctx.strokeRect(
+          Math.round(x) + 0.5,
+          Math.round(bottom - hh) + 0.5,
+          Math.round(w) - 1,
+          Math.round(hh) - 1,
+        );
       }
     });
 
@@ -524,4 +529,3 @@ function strikeRunAt(
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   line(ctx, x, Math.round(y + h / 2) + 0.5, x + w, Math.round(y + h / 2) + 0.5);
 }
-

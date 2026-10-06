@@ -113,7 +113,9 @@ describe('Button: four registers, and the label reads on every ground', () => {
     // filled button's boundary IS its fill, and this one is also the only
     // filled pill the direction allows per band — if it does not separate from
     // the page there is nothing else saying a control is there.
-    expect(ratio(must(UI, '.ui-btn--primary', 'background'), 'var(--c-bg)', theme)).toBeGreaterThanOrEqual(3);
+    expect(
+      ratio(must(UI, '.ui-btn--primary', 'background'), 'var(--c-bg)', theme),
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it.each(THEMES)('hover and active are not the resting state in %s', (theme) => {
@@ -156,8 +158,22 @@ describe('Button: four registers, and the label reads on every ground', () => {
     );
     // A ghost has no ground of its own, so the ground is whatever it sits on.
     // Both are checked: a card and the page.
-    check(failures, 'ghost on card', must(UI, '.ui-btn--ghost', 'color'), 'var(--c-surface)', theme, 4.5);
-    check(failures, 'ghost on page', must(UI, '.ui-btn--ghost', 'color'), 'var(--c-bg)', theme, 4.5);
+    check(
+      failures,
+      'ghost on card',
+      must(UI, '.ui-btn--ghost', 'color'),
+      'var(--c-surface)',
+      theme,
+      4.5,
+    );
+    check(
+      failures,
+      'ghost on page',
+      must(UI, '.ui-btn--ghost', 'color'),
+      'var(--c-bg)',
+      theme,
+      4.5,
+    );
     check(
       failures,
       'destructive label',
@@ -195,7 +211,11 @@ describe('Button: four registers, and the label reads on every ground', () => {
     // glance, and the one control that must never be the thing your eye lands
     // on and your hand follows is the one that descopes a project.
     // This button used to be `background: var(--c-deficit)`.
-    const ground = resolveColor(must(UI, '.ui-btn--destructive', 'background'), theme, surface(theme));
+    const ground = resolveColor(
+      must(UI, '.ui-btn--destructive', 'background'),
+      theme,
+      surface(theme),
+    );
     expect(hex(ground), 'the destructive button has acquired a fill').toBe(hex(surface(theme)));
   });
 
@@ -203,7 +223,14 @@ describe('Button: four registers, and the label reads on every ground', () => {
     // The LAST selector in the rule's list -- see the header.
     const sel = ".ui-btn[aria-disabled='true']:not(.is-loading)";
     const failures: string[] = [];
-    check(failures, 'disabled label', must(UI, sel, 'color'), must(UI, sel, 'background'), theme, 4.5);
+    check(
+      failures,
+      'disabled label',
+      must(UI, sel, 'color'),
+      must(UI, sel, 'background'),
+      theme,
+      4.5,
+    );
     // THE KEYLINE IS THE ONE THIS CAUGHT. It was --c-border and measured
     // 1.17:1 against the button's own ground — and since --c-surface-2 and
     // --c-bg are one value in this palette, a disabled button laid on the page
@@ -221,7 +248,14 @@ describe('Button: four registers, and the label reads on every ground', () => {
     );
     // A disabled button on the PAGE is the case that failed; the card is the
     // easy one. Both, so the fix cannot be undone by moving the control.
-    check(failures, 'disabled keyline on page', must(UI, sel, 'border-color'), 'var(--c-bg)', theme, 3);
+    check(
+      failures,
+      'disabled keyline on page',
+      must(UI, sel, 'border-color'),
+      'var(--c-bg)',
+      theme,
+      3,
+    );
     expect(failures).toEqual([]);
   });
 
@@ -302,7 +336,14 @@ describe('Field: the boundary that identifies a control', () => {
 describe('Tag: four registers', () => {
   it.each(THEMES)('every register carries its label in %s', (theme) => {
     const failures: string[] = [];
-    check(failures, 'neutral', must(APP, '.chip', 'color'), must(APP, '.chip', 'background'), theme, 4.5);
+    check(
+      failures,
+      'neutral',
+      must(APP, '.chip', 'color'),
+      must(APP, '.chip', 'background'),
+      theme,
+      4.5,
+    );
     check(
       failures,
       'info',
@@ -420,8 +461,22 @@ describe('The top nav', () => {
       theme,
       4.5,
     );
-    check(failures, 'wordmark', must(SHELL, '.topnav__brand b', 'color'), 'var(--c-surface)', theme, 4.5);
-    check(failures, 'theme toggle', must(SHELL, '.topnav__theme', 'color'), 'var(--c-surface)', theme, 4.5);
+    check(
+      failures,
+      'wordmark',
+      must(SHELL, '.topnav__brand b', 'color'),
+      'var(--c-surface)',
+      theme,
+      4.5,
+    );
+    check(
+      failures,
+      'theme toggle',
+      must(SHELL, '.topnav__theme', 'color'),
+      'var(--c-surface)',
+      theme,
+      4.5,
+    );
     expect(failures).toEqual([]);
   });
 
