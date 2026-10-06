@@ -124,12 +124,11 @@
  * ELEMENT. Horizontal stays in percentages, which is correct and was never the
  * bug: the mesh SHOULD travel with the width, because the no-text zone on the
  * right fifth is defined as a fraction of the column. It is written as
- * `calc(var(--mesh-ref) * <the old percentage>)` rather than as nine computed
- * px literals so the diff reads as what it is — the same six centres and the
- * same six radii, resolved against a fixed ruler — and so changing the ruler is
- * one edit rather than eighteen. NO NEW PIGMENT, no stop moved, no ink
- * brightened: the collision rule took the ruby and the magenta off this mesh
- * and it would take the rest if a fix here tried to buy margin with colour.
+ * `calc(var(--mesh-ref) * <factor>)` rather than as computed px literals so
+ * changing the ruler is one edit rather than twelve. NO NEW PIGMENT: the
+ * collision rule took the ruby and the magenta off this mesh and left four —
+ * cream, peach, lilac, indigo — and it would take the rest if a change here
+ * tried to buy vividness with a fifth hue.
  *
  * 322px IS THE COMPACT COCKPIT HERO, i.e. the shortest one the app renders and
  * the one row of that table that was comfortably passing. Pinning to the best
@@ -137,27 +136,53 @@
  * reads what 322 read, instead of every height meeting in the middle.
  *
  * WHAT IT COSTS, stated rather than discovered: in a hero TALLER than the
- * reference the mesh now finishes higher up and the bottom of the card is the
- * base fill. That is not a seam — every radial stop ends in its own transparent
- * and the base `linear-gradient` extends its last colour — and on the full
- * register it is an improvement, because the mesh is a top-of-page decoration
- * and the lede and the pill were previously sitting in the tail of it.
+ * reference the mesh finishes before the bottom of the card and the rest is
+ * the base fill. That is not a seam — every radial stop ends in its own
+ * transparent and the base `linear-gradient` extends its last colour.
  *
- * THE TOP SCRIM IS LOAD-BEARING. Without it the indigo stop peaks across the
- * top of the field, which is exactly where the eyebrow and the headline sit,
- * and a contrast gate cannot see it: it reads background-color, a gradient has
- * none, so it climbs past the mesh to the card beneath and scores the pair
- * against white. It is shorter here than in the mockup (96px against 168)
- * because this hero is a ~340px card rather than a 700px band — at 168 the
- * mesh was almost entirely scrim.
+ * THE BLOOMS ARE ROUND AND THEY FADE ON A CURVE, and both are fixes for the
+ * same complaint: the previous mesh read as a compressed strip. Its vertical
+ * radii were 0.6–0.95 of the ruler with the transparent stop at 55–62%, so
+ * every pigment was spent in the top ~190px, and because the horizontal radii
+ * are percentages the ellipses stretched to ~10:1 at 2560. These radii are
+ * 0.95–1.55 of the ruler, so a compact hero is covered top to bottom, and each
+ * bloom fades through six stops (1 / .88 / .62 / .33 / .1 / 0) rather than
+ * two. A two-stop radial is a LINEAR ramp in alpha, which the eye reads as a
+ * hard rim where it lands on zero; the six stops approximate an ease, so no
+ * bloom has an edge.
  *
- * THERE IS A NO-TEXT ZONE ON THE RIGHT FIFTH, and it is stated rather than
- * discovered: --c-text on the field past ~90% measures 3.82:1. It is not a
- * live failure because the geometry keeps text out — the headline caps at
- * 26ch, the lede at 70ch, and from 1100 the right column is a stack of opaque
- * figure cards. Body text does not go past 80% of the field; if a screen needs
- * it there, the scrim extends, not the text. A VIEW THAT PUTS ITS OWN COPY IN
- * THE RIGHT COLUMN INHERITS THIS CONSTRAINT and has not been measured for it.
+ * THE HUES ARE ZONED BY WHAT SITS ON THEM, and that is what replaced the top
+ * scrim. The old indigo stop peaked across the top of the field where the
+ * eyebrow sits, so it needed a white wash over it. Now indigo is parked off
+ * the top-right and bottom-right corners, behind the opaque figure cards, and
+ * the copy column is peach over cream in light — luminous pigments that dark
+ * ink reads well on. (Dark adds one indigo glow behind the headline, which
+ * light ink on navy can carry.) The lilac bloom bridges them. Warm stays in the left half
+ * on purpose: peach composited over lilac is a dusty rose, and rose beside the
+ * figure column is the collision above.
+ *
+ * THE CTA ROW IS THE BINDING TEXT, AND WHERE IT LANDS IS A FUNCTION OF THE
+ * DATA. The indigo link owes 4.5 against a ground it is close to in both
+ * themes — light needs luminance >= .58 under it, dark <= .044 — and its row
+ * rises with a one-line headline and no lede. The real gate caught the first
+ * version of this mesh at 4.40 on the Cockpit, because the dark glow was
+ * centred on the CTA row; at a short headline it measured 3.81. So the
+ * lower-left stays quiet in both themes: the glow sits high, behind the
+ * eyebrow and the headline, and cream holds the bottom-left. Measured off the
+ * painted pixels, 400 to 2560, both registers, CTA row from highest to
+ * lowest: link 4.63 light / 5.05 dark at worst, eyebrow 8.29 / 5.66. The dark
+ * eyebrow was 4.84 on the old mesh at 1280.
+ *
+ * THERE IS A NO-TEXT ZONE ON THE RIGHT HALF IN LIGHT, and it is stated rather
+ * than discovered: --c-text on the bare field measures 3.96:1 from 50% to 80%
+ * and 3.22 past 90% (it was only the right fifth, at 3.82, on the old mesh).
+ * It is not a live failure because the geometry keeps text out — the headline
+ * caps at 26ch, the lede at 70ch, from 1100 the right column is a stack of
+ * opaque figure cards, and below 1100 `--mesh-cool` cuts the indigo the
+ * full-width copy runs into to a fifth. If a screen needs copy on the right, that view
+ * lowers `--mesh-hot`; it does not change the ink. A VIEW THAT PUTS ITS OWN
+ * COPY IN THE RIGHT COLUMN INHERITS THIS CONSTRAINT and has not been measured
+ * for it.
  *
  * IT IS A CARD, NOT A FULL-BLEED BAND, AND THAT IS A DEVIATION FROM THE
  * MOCKUP. The mockup's hero spans the viewport because the mockup has no app
@@ -189,145 +214,146 @@
   background: var(--c-surface);
   /* THE TOP PADDING IS 48 AND NOT 32, AND IT IS A CONTRAST DECISION. The
      eyebrow is the smallest type on the mesh (11px/600, no large-text
-     exemption) and at 32 it sat in the lilac stop's hottest row: 4.54:1 on the
-     painted pixel in dark, a pass by four hundredths. 48 drops it clear of the
-     peak and reads 4.88. It also puts back some of the air the 16px inline
-     inset costs. */
+     exemption) and at 32 it sat in the old mesh's lilac stop's hottest row:
+     4.54:1 on the painted pixel in dark, a pass by four hundredths. 48 dropped
+     it clear of the peak. The current mesh keeps indigo off that row
+     altogether, so the padding is no longer what holds the margin, but it
+     still puts back some of the air the 16px inline inset costs. */
   padding: var(--sp-7) var(--sp-4) clamp(var(--sp-5), 2.4vw, var(--sp-7));
 }
 
+/* THE LAYERS, TOP TO BOTTOM. Indigo is the cool half and lives where the
+   copy does not; peach and cream are the warm half and live under it.
+     hot    indigo, parked off the top-right corner over the figure column
+     deep   indigo, under the bottom-right corner of the figures
+     bloom  lilac, the bridge between the warm half and the cool half
+     glow   indigo, high behind the eyebrow and headline (dark only; 0 in light)
+     warm   peach, off the top-left corner behind the eyebrow
+     cream  the quiet bottom-left the CTA row sits on
+     base   a vertical wash, so nothing between the blooms is flat */
 .hero::before {
+  --hot: calc(var(--mesh-hot) * var(--mesh-cool));
+  --deep: calc(var(--mesh-deep) * var(--mesh-cool));
+  --bloom: calc(var(--mesh-bloom) * var(--mesh-cool));
+  --glow: calc(var(--mesh-glow) * var(--mesh-cool));
   content: '';
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.94) 0,
-      rgba(255, 255, 255, 0.6) 48px,
-      rgba(255, 255, 255, 0) 96px
+    radial-gradient(
+      56% calc(var(--mesh-ref) * 1.55) at 94% calc(var(--mesh-ref) * -0.22),
+      rgb(83 58 253 / var(--hot)) 0%,
+      rgb(83 58 253 / calc(var(--hot) * 0.88)) 20%,
+      rgb(83 58 253 / calc(var(--hot) * 0.62)) 40%,
+      rgb(83 58 253 / calc(var(--hot) * 0.33)) 60%,
+      rgb(83 58 253 / calc(var(--hot) * 0.1)) 80%,
+      rgb(83 58 253 / 0) 100%
     ),
     radial-gradient(
-      120% calc(var(--mesh-ref) * 0.9) at 4% calc(var(--mesh-ref) * 0.1),
-      #f5e9d4 0%,
-      rgba(245, 233, 212, 0) 55%
+      42% calc(var(--mesh-ref) * 1.1) at 100% calc(var(--mesh-ref) * 1.1),
+      rgb(83 58 253 / var(--deep)) 0%,
+      rgb(83 58 253 / calc(var(--deep) * 0.88)) 20%,
+      rgb(83 58 253 / calc(var(--deep) * 0.62)) 40%,
+      rgb(83 58 253 / calc(var(--deep) * 0.33)) 60%,
+      rgb(83 58 253 / calc(var(--deep) * 0.1)) 80%,
+      rgb(83 58 253 / 0) 100%
     ),
     radial-gradient(
-      80% calc(var(--mesh-ref) * 0.7) at 26% 0,
-      #ffcf9e 0%,
-      rgba(255, 207, 158, 0) 60%
+      48% calc(var(--mesh-ref) * 1.35) at 58% calc(var(--mesh-ref) * 0.12),
+      rgb(203 194 255 / var(--bloom)) 0%,
+      rgb(203 194 255 / calc(var(--bloom) * 0.88)) 20%,
+      rgb(203 194 255 / calc(var(--bloom) * 0.62)) 40%,
+      rgb(203 194 255 / calc(var(--bloom) * 0.33)) 60%,
+      rgb(203 194 255 / calc(var(--bloom) * 0.1)) 80%,
+      rgb(203 194 255 / 0) 100%
     ),
     radial-gradient(
-      90% calc(var(--mesh-ref) * 0.9) at 52% calc(var(--mesh-ref) * 0.06),
-      #cbc2ff 0%,
-      rgba(203, 194, 255, 0) 62%
+      36% calc(var(--mesh-ref) * 0.7) at 26% calc(var(--mesh-ref) * 0.12),
+      rgb(83 58 253 / var(--glow)) 0%,
+      rgb(83 58 253 / calc(var(--glow) * 0.88)) 20%,
+      rgb(83 58 253 / calc(var(--glow) * 0.62)) 40%,
+      rgb(83 58 253 / calc(var(--glow) * 0.33)) 60%,
+      rgb(83 58 253 / calc(var(--glow) * 0.1)) 80%,
+      rgb(83 58 253 / 0) 100%
     ),
     radial-gradient(
-      85% calc(var(--mesh-ref) * 0.95) at 76% calc(var(--mesh-ref) * -0.06),
-      #533afd 0%,
-      rgba(83, 58, 253, 0) 58%
+      46% calc(var(--mesh-ref) * 1.25) at 12% calc(var(--mesh-ref) * -0.1),
+      rgb(255 207 158 / var(--mesh-warm)) 0%,
+      rgb(255 207 158 / calc(var(--mesh-warm) * 0.88)) 20%,
+      rgb(255 207 158 / calc(var(--mesh-warm) * 0.62)) 40%,
+      rgb(255 207 158 / calc(var(--mesh-warm) * 0.33)) 60%,
+      rgb(255 207 158 / calc(var(--mesh-warm) * 0.1)) 80%,
+      rgb(255 207 158 / 0) 100%
     ),
     radial-gradient(
-      70% calc(var(--mesh-ref) * 0.8) at 96% calc(var(--mesh-ref) * 0.16),
-      #533afd 0%,
-      rgba(83, 58, 253, 0) 60%
+      58% calc(var(--mesh-ref) * 1.1) at 0% calc(var(--mesh-ref) * 1.05),
+      rgb(245 233 212 / var(--mesh-cream)) 0%,
+      rgb(245 233 212 / calc(var(--mesh-cream) * 0.88)) 20%,
+      rgb(245 233 212 / calc(var(--mesh-cream) * 0.62)) 40%,
+      rgb(245 233 212 / calc(var(--mesh-cream) * 0.33)) 60%,
+      rgb(245 233 212 / calc(var(--mesh-cream) * 0.1)) 80%,
+      rgb(245 233 212 / 0) 100%
     ),
-    radial-gradient(
-      60% calc(var(--mesh-ref) * 0.6) at 88% 0,
-      #cbc2ff 0%,
-      rgba(203, 194, 255, 0) 55%
-    ),
-    linear-gradient(180deg, #eef1ff 0, #ffffff calc(var(--mesh-ref) * 0.78));
+    linear-gradient(180deg, var(--mesh-base) 0, var(--mesh-base-end) calc(var(--mesh-ref) * 1.2));
 }
 
-/* NOT DIMMED AND NOT REPLACED: RE-PIGMENTED WITH ITS OWN PIGMENTS. Same six
-   centres, same six radii, same six hexes; only the peak alpha changes, so
-   each stop TINTS the navy instead of painting on it. No new pigment enters in
-   dark, which is what makes the collision rule above impossible to break with
-   a theme. No scrim, and that is a consequence rather than a choice: on navy
-   the indigo stop is the LIGHTEST thing up there, and light ink gains contrast
-   from a ground it is lighter than. */
-[data-theme='dark'] .hero::before {
-  background:
-    radial-gradient(
-      120% calc(var(--mesh-ref) * 0.9) at 4% calc(var(--mesh-ref) * 0.1),
-      rgba(245, 233, 212, 0.16) 0%,
-      rgba(245, 233, 212, 0) 55%
-    ),
-    radial-gradient(
-      80% calc(var(--mesh-ref) * 0.7) at 26% 0,
-      rgba(255, 207, 158, 0.15) 0%,
-      rgba(255, 207, 158, 0) 60%
-    ),
-    radial-gradient(
-      90% calc(var(--mesh-ref) * 0.9) at 52% calc(var(--mesh-ref) * 0.06),
-      rgba(203, 194, 255, 0.18) 0%,
-      rgba(203, 194, 255, 0) 62%
-    ),
-    radial-gradient(
-      85% calc(var(--mesh-ref) * 0.95) at 76% calc(var(--mesh-ref) * -0.06),
-      rgba(83, 58, 253, 0.42) 0%,
-      rgba(83, 58, 253, 0) 58%
-    ),
-    radial-gradient(
-      70% calc(var(--mesh-ref) * 0.8) at 96% calc(var(--mesh-ref) * 0.16),
-      rgba(83, 58, 253, 0.38) 0%,
-      rgba(83, 58, 253, 0) 60%
-    ),
-    radial-gradient(
-      60% calc(var(--mesh-ref) * 0.6) at 88% 0,
-      rgba(203, 194, 255, 0.14) 0%,
-      rgba(203, 194, 255, 0) 55%
-    ),
-    linear-gradient(
-      180deg,
-      rgba(28, 30, 84, 0.9) 0,
-      rgba(28, 30, 84, 0) calc(var(--mesh-ref) * 0.78)
-    );
+/* THE ALPHAS ARE THE THEME; THE GEOMETRY IS NOT. Light is declared on `.hero`
+   and dark re-points the same eight properties, so the six centres, the six
+   radii and the four pigments cannot differ between themes by construction —
+   only how hard each one paints. No new pigment enters in dark, which is what
+   keeps the collision rule above unbreakable by a theme.
+
+   `--mesh-cool` IS THE LAYOUT'S, NOT THE THEME'S. The cool layers are only
+   safe at full strength because from 1100 the figure column is where they
+   land. Below it the hero is one column, the copy runs the full width, and
+   the same percentages put indigo under the eyebrow and the link: measured at
+   400 in light the eyebrow scored 4.35 on rgb(158,143,252) and a long link
+   3.44. A fifth of the cool layers there is one rule for both themes rather
+   than a third copy of the dark block, and it is a fifth and not a half
+   because the link runs to 93% of a 400px hero. */
+.hero {
+  --mesh-cool: 0.2;
+  --mesh-hot: 0.92;
+  --mesh-deep: 0.5;
+  --mesh-bloom: 0.95;
+  --mesh-glow: 0;
+  --mesh-warm: 0.95;
+  --mesh-cream: 0.9;
+  --mesh-base: #f1efff;
+  --mesh-base-end: #ffffff;
 }
 
-/* DESIGN.md rule 2: the dark palette is written twice, and a test enforces
-   identical property sets. The media block is the fallback for JS-off and for
-   a CSP that forgot to nonce the theme script. It has already drifted once. */
-/* (0,4,1) on the hero rule below, (0,3,0) on the bare :root — :not() sums. */
+@media (min-width: 1100px) {
+  .hero {
+    --mesh-cool: 1;
+  }
+}
+
+[data-theme='dark'] .hero {
+  --mesh-hot: 0.78;
+  --mesh-deep: 0.5;
+  --mesh-bloom: 0.2;
+  --mesh-glow: 0.42;
+  --mesh-warm: 0.1;
+  --mesh-cream: 0.05;
+  --mesh-base: rgba(28, 30, 84, 0.9);
+  --mesh-base-end: rgba(28, 30, 84, 0);
+}
+
+/* DESIGN.md rule 2: the dark palette is written twice. The media block is the
+   fallback for JS-off and for a CSP that forgot to nonce the theme script. It
+   has already drifted once, which is why it is eight lines now and not three
+   copies of the mesh. (0,4,0) here, (0,2,0) on the data-theme rule. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']):not([data-theme='dark']) .hero::before {
-    background:
-      radial-gradient(
-        120% calc(var(--mesh-ref) * 0.9) at 4% calc(var(--mesh-ref) * 0.1),
-        rgba(245, 233, 212, 0.16) 0%,
-        rgba(245, 233, 212, 0) 55%
-      ),
-      radial-gradient(
-        80% calc(var(--mesh-ref) * 0.7) at 26% 0,
-        rgba(255, 207, 158, 0.15) 0%,
-        rgba(255, 207, 158, 0) 60%
-      ),
-      radial-gradient(
-        90% calc(var(--mesh-ref) * 0.9) at 52% calc(var(--mesh-ref) * 0.06),
-        rgba(203, 194, 255, 0.18) 0%,
-        rgba(203, 194, 255, 0) 62%
-      ),
-      radial-gradient(
-        85% calc(var(--mesh-ref) * 0.95) at 76% calc(var(--mesh-ref) * -0.06),
-        rgba(83, 58, 253, 0.42) 0%,
-        rgba(83, 58, 253, 0) 58%
-      ),
-      radial-gradient(
-        70% calc(var(--mesh-ref) * 0.8) at 96% calc(var(--mesh-ref) * 0.16),
-        rgba(83, 58, 253, 0.38) 0%,
-        rgba(83, 58, 253, 0) 60%
-      ),
-      radial-gradient(
-        60% calc(var(--mesh-ref) * 0.6) at 88% 0,
-        rgba(203, 194, 255, 0.14) 0%,
-        rgba(203, 194, 255, 0) 55%
-      ),
-      linear-gradient(
-        180deg,
-        rgba(28, 30, 84, 0.9) 0,
-        rgba(28, 30, 84, 0) calc(var(--mesh-ref) * 0.78)
-      );
+  :root:not([data-theme='light']):not([data-theme='dark']) .hero {
+    --mesh-hot: 0.78;
+    --mesh-deep: 0.5;
+    --mesh-bloom: 0.2;
+    --mesh-glow: 0.42;
+    --mesh-warm: 0.1;
+    --mesh-cream: 0.05;
+    --mesh-base: rgba(28, 30, 84, 0.9);
+    --mesh-base-end: rgba(28, 30, 84, 0);
   }
 }
 
