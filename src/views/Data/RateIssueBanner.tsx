@@ -29,9 +29,7 @@ export function RateIssueBanner({ issues }: { issues: ReadonlyArray<RateIssueMod
     <Banner
       type="caution"
       title={
-        one
-          ? issues[0].title
-          : `${issues.length} rates on this card price work the wrong way round`
+        one ? issues[0].title : `${issues.length} rates on this card price work the wrong way round`
       }
       detail={
         one ? (

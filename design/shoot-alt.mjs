@@ -32,7 +32,9 @@ for (const screen of screens) {
   }
   await page.evaluate(() => document.fonts.ready);
   if (THEME !== 'light') {
-    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, THEME);
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, THEME);
     // 300ms, for the same reason contrast.mjs waits: reading in the same tick
     // as a theme flip returns interpolated mid-transition colours.
     await page.waitForTimeout(300);
@@ -43,7 +45,10 @@ for (const screen of screens) {
   await page.addStyleTag({ content: '.mockbar { display: none !important; }' });
   const suffix = THEME === 'light' ? '' : `-${THEME}`;
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
-  await page.screenshot({ path: path.join(OUT, `${screen}-${WIDTH}${suffix}-full.png`), fullPage: true });
+  await page.screenshot({
+    path: path.join(OUT, `${screen}-${WIDTH}${suffix}-full.png`),
+    fullPage: true,
+  });
   await page.screenshot({ path: path.join(OUT, `${screen}-${WIDTH}${suffix}-viewport.png`) });
   console.log(`${screen} ${WIDTH}w ${THEME} ${h}px tall`);
   await page.close();

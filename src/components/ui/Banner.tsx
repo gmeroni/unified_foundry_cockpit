@@ -47,11 +47,7 @@ const ROLE: Record<BannerType, 'alert' | 'status' | undefined> = {
 };
 
 export function Banner({ type = 'default', title, detail, action, className }: BannerProps) {
-  const classes = [
-    'ui-banner',
-    type !== 'default' ? `ui-banner--${type}` : '',
-    className ?? '',
-  ]
+  const classes = ['ui-banner', type !== 'default' ? `ui-banner--${type}` : '', className ?? '']
     .filter(Boolean)
     .join(' ');
 

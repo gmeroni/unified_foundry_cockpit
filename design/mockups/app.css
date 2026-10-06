@@ -338,7 +338,9 @@ td.c-in,
   gap: 1rem;
 }
 @media (min-width: 66rem) {
-  .chartrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .chartrow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 .chartbox {
   background: var(--cds-layer-01);
@@ -357,7 +359,9 @@ td.c-in,
   margin-bottom: 1rem;
 }
 /* Carbon charts sets its own font; keep it on Plex like everything else. */
-.chartbox .cds--cc--chart-wrapper text { font-family: var(--cds-charts-font-family, "IBM Plex Sans"), sans-serif; }
+.chartbox .cds--cc--chart-wrapper text {
+  font-family: var(--cds-charts-font-family, 'IBM Plex Sans'), sans-serif;
+}
 
 /* ══════════ THE DRENCHED CHROME ══════════
    From the IBM Plex site itself: a coral rule of numbered sections over a
@@ -389,12 +393,27 @@ td.c-in,
   letter-spacing: 0.32px;
   white-space: nowrap;
 }
-.railbar__i b { opacity: 0.65; font-weight: 400; }
-.railbar__i:hover { background: rgba(0, 0, 0, 0.18); }
-.railbar__i--on { background: rgba(0, 0, 0, 0.26); font-weight: 600; }
-.railbar__i--on b { opacity: 1; }
-.railbar__i--quiet { font-family: "IBM Plex Mono", monospace; opacity: 0.85; }
-.railbar__sp { flex: 1; }
+.railbar__i b {
+  opacity: 0.65;
+  font-weight: 400;
+}
+.railbar__i:hover {
+  background: rgba(0, 0, 0, 0.18);
+}
+.railbar__i--on {
+  background: rgba(0, 0, 0, 0.26);
+  font-weight: 600;
+}
+.railbar__i--on b {
+  opacity: 1;
+}
+.railbar__i--quiet {
+  font-family: 'IBM Plex Mono', monospace;
+  opacity: 0.85;
+}
+.railbar__sp {
+  flex: 1;
+}
 
 .drench {
   background: var(--chrome-field);
@@ -407,7 +426,10 @@ td.c-in,
   align-items: flex-end;
   gap: 2rem;
 }
-.drench__in { flex: 1; min-width: 0; }
+.drench__in {
+  flex: 1;
+  min-width: 0;
+}
 /* NO OPACITY ON TEXT OVER THE FIELD. Pure white on --chrome-field is 5.00:1 and
    passes; dimmed white does not, and these four sat at 3.47-4.47 on every
    drenched screen while the checker reported clean, because it read the
@@ -417,7 +439,7 @@ td.c-in,
    absorb it, which is exactly why one theme testing clean proves nothing. */
 .drench__eyebrow {
   margin: 0 0 1.5rem;
-  font-family: "IBM Plex Mono", monospace;
+  font-family: 'IBM Plex Mono', monospace;
   font-size: 0.75rem;
   letter-spacing: 0.32px;
 }
@@ -452,17 +474,29 @@ td.c-in,
   padding-top: 1.5rem;
   border-top: 1px solid rgba(255, 255, 255, 0.35);
 }
-.dfig { display: grid; grid-template-rows: subgrid; grid-row: span 3; }
-.dfig__k { font-size: 0.75rem; letter-spacing: 0.32px; }
+.dfig {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+}
+.dfig__k {
+  font-size: 0.75rem;
+  letter-spacing: 0.32px;
+}
 .dfig__v {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: 'IBM Plex Mono', monospace;
   font-size: 2.25rem;
   font-weight: 300;
   line-height: 1.1;
   font-variant-numeric: tabular-nums lining-nums;
 }
-.dfig--lead .dfig__v { font-size: 3.25rem; }
-.dfig__u { font-size: 0.75rem; letter-spacing: 0.32px; }
+.dfig--lead .dfig__v {
+  font-size: 3.25rem;
+}
+.dfig__u {
+  font-size: 0.75rem;
+  letter-spacing: 0.32px;
+}
 
 /* the white disc, straight off the reference */
 .drench__go {
@@ -480,17 +514,34 @@ td.c-in,
   line-height: 1.3;
   transition: transform var(--dur-moderate-01, 150ms) var(--ease-productive, ease);
 }
-.drench__go:hover { transform: scale(1.04); }
+.drench__go:hover {
+  transform: scale(1.04);
+}
 @media (max-width: 66rem) {
-  .drench { flex-direction: column; align-items: flex-start; }
-  .drench__go { width: 7rem; height: 7rem; font-size: 0.8125rem; }
+  .drench {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .drench__go {
+    width: 7rem;
+    height: 7rem;
+    font-size: 0.8125rem;
+  }
 }
 /* the shell had a side nav; the numbered bar replaces it */
-.app-content { padding-top: 2rem; }
+.app-content {
+  padding-top: 2rem;
+}
 
 /* Auto-placement was dropping the rail to row 2 even with two tracks resolved
    (measured 1800px 1544px while the aside still sat below). Place them. */
 @media (min-width: 2560px) {
-  .app-cols > section { grid-column: 1; grid-row: 1; }
-  .app-cols > aside { grid-column: 2; grid-row: 1; }
+  .app-cols > section {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .app-cols > aside {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }

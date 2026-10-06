@@ -113,7 +113,9 @@ for (const screen of targets) {
         // A page much taller than its viewport is not a bug, but it IS the thing a
         // viewport capture silently hides, so say how much went unseen.
         if (h > vp.height * 1.2) {
-          console.log(`${full}   (${h}px tall — ${Math.round((1 - vp.height / h) * 100)}% below the fold)`);
+          console.log(
+            `${full}   (${h}px tall — ${Math.round((1 - vp.height / h) * 100)}% below the fold)`,
+          );
         } else {
           console.log(full);
         }

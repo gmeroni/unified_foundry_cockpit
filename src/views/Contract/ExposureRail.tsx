@@ -46,7 +46,10 @@ export function ExposureRail({ model }: ExposureRailProps) {
                 <span className="ct-ask__n">{a.projectName}</span>
                 <span className="ct-ask__v num">{formatMoney(a.amount)}</span>
                 <span className="meter meter--deficit ct-ask__b" aria-hidden="true">
-                  <span className="meter__seg" style={{ width: `${Math.max(4, Math.round(a.share * 100))}%` }} />
+                  <span
+                    className="meter__seg"
+                    style={{ width: `${Math.max(4, Math.round(a.share * 100))}%` }}
+                  />
                 </span>
                 <span className="ct-ask__m">
                   {a.quarterKey} · {Math.round(a.share * 100)}% of everything unsigned

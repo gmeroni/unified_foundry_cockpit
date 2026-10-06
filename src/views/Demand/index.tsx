@@ -60,7 +60,13 @@ import {
 } from '@/components/ui';
 import { announce } from '@/components/announce';
 import { partitionBySection } from './projectSections';
-import { comparatorFor, matchesQuery, normalizeQuery, SORT_OPTIONS, type SortKey } from './projectFinder';
+import {
+  comparatorFor,
+  matchesQuery,
+  normalizeQuery,
+  SORT_OPTIONS,
+  type SortKey,
+} from './projectFinder';
 import { buildDemandModel } from './demandModel';
 import { heroFigures } from './demandHero';
 import { QuarterLedger } from './QuarterLedger';
@@ -255,7 +261,11 @@ export function Demand() {
   const sections = useMemo(
     () =>
       showSections
-        ? partitionBySection([...visibleProjects].sort(comparator), selectedQuarter, estimatedByProject)
+        ? partitionBySection(
+            [...visibleProjects].sort(comparator),
+            selectedQuarter,
+            estimatedByProject,
+          )
         : [],
     [showSections, visibleProjects, comparator, selectedQuarter, estimatedByProject],
   );
@@ -538,10 +548,7 @@ export function Demand() {
             below is a stretch item of this one box, which is the whole of why
             collapsed rows line up across sections — projectSections.css. */}
         <div className="dm-main">
-          <SectionHead
-            title="Project Estimates"
-            note={model.listNote}
-          />
+          <SectionHead title="Project Estimates" note={model.listNote} />
 
           <EstimatesToolbar
             query={query}

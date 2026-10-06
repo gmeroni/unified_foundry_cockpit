@@ -371,4 +371,3 @@ export const CATALOGUE: readonly CatalogueBlock[] = [
     ),
   },
 ];
-

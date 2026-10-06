@@ -17,8 +17,15 @@
     <meta charset="utf-8" />
     <title>contrast self-test</title>
     <style>
-      body { margin: 0; font-family: sans-serif; background: #ffffff; }
-      div { font-size: 14px; padding: 6px 10px; }
+      body {
+        margin: 0;
+        font-family: sans-serif;
+        background: #ffffff;
+      }
+      div {
+        font-size: 14px;
+        padding: 6px 10px;
+      }
     </style>
   </head>
   <body>
@@ -43,7 +50,11 @@
     <!-- a scaled-away pseudo must NOT be read as the ground. The real ground is
          white, so this passes; if the pseudo is read it reports black-on-black. -->
     <style>
-      .scaled { position: relative; background: #ffffff; color: #595959; }
+      .scaled {
+        position: relative;
+        background: #ffffff;
+        color: #595959;
+      }
       .scaled::after {
         content: '';
         position: absolute;
@@ -59,7 +70,13 @@
          white at 4.58 — a pass. Against the indigo stop actually under it, it
          is 2.00, sampled under the glyphs themselves. The box is given a fixed 320px width on purpose: at full content width the text never reaches the indigo, the sample came back 4.12, and the case stopped testing what it claims to test. This is the Stripi hero's exact shape and the gate was blind
          to every one of them. -->
-    <div style="width: 320px; background: linear-gradient(90deg, #ffffff 0%, #533afd 100%); color: #64748d">
+    <div
+      style="
+        width: 320px;
+        background: linear-gradient(90deg, #ffffff 0%, #533afd 100%);
+        color: #64748d;
+      "
+    >
       FAIL gradient ground 2.00
     </div>
 
@@ -69,15 +86,27 @@
          dark ground with every pair green. The passing one matters as much as
          the failing one: a probe that flags every input is as useless as one
          that flags none. -->
-    <input value="FAIL input value 2.43" size="26"
-           style="color: #a6a6a6; background: #ffffff; border: 0; font-size: 14px" />
-    <input value="PASS input value 7.00" size="26"
-           style="color: #595959; background: #ffffff; border: 0; font-size: 14px" />
+    <input
+      value="FAIL input value 2.43"
+      size="26"
+      style="color: #a6a6a6; background: #ffffff; border: 0; font-size: 14px"
+    />
+    <input
+      value="PASS input value 7.00"
+      size="26"
+      style="color: #595959; background: #ffffff; border: 0; font-size: 14px"
+    />
 
     <!-- And the fix must not simply fail everything with a gradient in it. Both
          stops here are dark, so white on the worst of them is fine. This is the
          .q--pipe hatch, which the unfixed gate reported as white on white. -->
-    <div style="width: 320px; background: repeating-linear-gradient(45deg, #0d253d 0 3px, #4a5b70 3px 6px); color: #ffffff">
+    <div
+      style="
+        width: 320px;
+        background: repeating-linear-gradient(45deg, #0d253d 0 3px, #4a5b70 3px 6px);
+        color: #ffffff;
+      "
+    >
       PASS dark hatch, worst stop still clears
     </div>
   </body>

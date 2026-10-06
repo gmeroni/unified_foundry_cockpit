@@ -29,9 +29,7 @@ export function RateLadder({ model }: { model: DataModel }) {
   return (
     <div className="card dladder">
       <table className="dtab dtab--rl num">
-        <caption className="dladder__c">
-          Every rate this card can charge, lowest first
-        </caption>
+        <caption className="dladder__c">Every rate this card can charge, lowest first</caption>
         <thead>
           <tr>
             <th scope="col">Rate</th>

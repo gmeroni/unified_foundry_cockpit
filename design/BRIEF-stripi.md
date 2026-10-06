@@ -33,7 +33,7 @@ Stripe has two design systems and this direction uses **both**, deliberately.
 **The rule: marketing language above the fold, product language everywhere a
 figure lives.** A pricing page applied to an editable grid is exactly the failure
 this split exists to prevent. If you are unsure which language a block is in, ask
-whether the reader is being *persuaded* or *working*.
+whether the reader is being _persuaded_ or _working_.
 
 Its code cannot be used — Stripe Apps extensions render in a sandboxed iframe in
 the Dashboard and "don't support arbitrary HTML" — so we implement a published
@@ -122,7 +122,7 @@ and it is not the answer the plan predicted.
 
 Do not repeat the 55-column claim. If the app's roadmap scrolls today that is a
 layout bug in the app, not a width shortage — and the honest argument for month
-resolution is not width either: it is that a gap *inside* a quarter (Harbour
+resolution is not width either: it is that a gap _inside_ a quarter (Harbour
 Onboarding pauses in March 27) is invisible at quarter resolution.
 
 ### A working surface opens on its instrument
