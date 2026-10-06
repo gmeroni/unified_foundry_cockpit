@@ -40,22 +40,44 @@
 // is scoped to the origin by the browser, so there is no phishable secret.
 //
 // -------------------------------------------------------------------------
-// EXERCISED AGAINST A REAL TENANT ON 2026-10-02, BOTH WAYS
+// EXERCISED BOTH WAYS, AND `app_user` WAS THE EVIDENCE ALL ALONG
 // -------------------------------------------------------------------------
 //
-// This section used to say no real `amr` had ever been observed and that the
-// list below was a guess. Both halves of the gate have now run against the
-// `...-staging` tenant on a deployed preview:
+// This section used to say that no real `amr` had ever been observed, that no
+// passkey user existed to log in as, and that the list below was a guess.
+// THE FIRST TWO WERE ALREADY FALSE WHEN THEY WERE WRITTEN, and the thing that
+// disproves them is a table this repo reads on every request.
 //
-//   * A NON-PASSKEY sign-in was REFUSED. Auth0 accepted an email/password
-//     login and this function rejected the session; app/denied/page.tsx
-//     rendered. That is the tenant-drift alarm at the top of this file firing
-//     for real, on a tenant that did have a password connection enabled.
-//   * A PASSKEY sign-in was ADMITTED. After passkeys were enabled on the
-//     connection, the same account reached the cockpit as an administrator
-//     (`app_user.last_seen` moved, which only an admitted request does). So
-//     the list below is no longer a guess about whether it admits a real
-//     passkey: it does.
+// THE PROOF MECHANISM, so it can be re-derived rather than trusted.
+// `currentAccess` in server/auth/access.ts calls `isPasskeyAuthentication`
+// and returns `wrong-method` BEFORE it reaches `ensureAppUser`. A refused
+// session therefore never touches the database at all. So every
+// `app_user.last_seen_at` stamp is a request that passed THIS function --
+// the column is an admit log, and it was never read as one.
+//
+//   * ADMITTED, and not for the first time. `npm run role list` on
+//     2026-10-06 shows `auth0|6aa2e0822155ce8368bca10e` with
+//     `last_seen 2026-10-02T15:38:58Z` -- an account that is not the one used
+//     for any of this work, stamped three weeks after `d7297ed` shipped this
+//     gate on 2026-09-10. The admit path has been working in a real
+//     deployment that whole time.
+//   * REFUSED. On 2026-10-02 an email/password login was accepted by Auth0
+//     and rejected here; app/denied/page.tsx rendered. That is the
+//     tenant-drift alarm at the top of this file firing for real, on a tenant
+//     that did have a password connection enabled.
+//
+// WHICH TENANT EACH ROW BELONGS TO CANNOT BE READ OFF THE DATA. `app_user`
+// has no tenant column, and the deployment points Preview and Production at
+// the SAME database while giving them DIFFERENT Auth0 tenants -- so a `sub`
+// identifies a person within a tenant and nothing identifies the tenant. Do
+// not infer from a row that a particular environment is configured; the only
+// safe reading is that at least one tenant has passkeys enabled and the
+// admit path works there.
+//
+// A second account, `auth0|6abfda8becdaf3cbd01cbfe9`, was admitted on
+// 2026-10-02 and again on 2026-10-06 after passkeys were enabled on the
+// staging connection. So the list below is no longer a guess about whether it
+// admits a real passkey: it does.
 //
 // WHAT IS STILL UNREAD, because the distinction matters more than the
 // reassurance. Nobody has read the literal `amr` ARRAY. The accepted login
