@@ -256,6 +256,65 @@ horizon · Q2.26 to Q3.28 · 30 months" on a long one — five characters furthe
 along the curve. Still inside the table's range, and still the one string on
 that page that can walk toward the cliff without anybody editing it.
 
+### The mesh was a strip. It is six blooms now, and the scrim is gone
+
+Every stop above had a vertical radius of 0.6–0.95 of `--mesh-ref` and went
+transparent at 55–62%, so all of the colour was spent in the top ~190px of the
+card; with percentage horizontal radii the ellipses ran to ~10:1 at 2560. It
+read as a compressed band, not a mesh.
+
+The replacement keeps the four pigments the collision rule left — cream,
+peach, lilac, indigo — and changes three things:
+
+- **Round blooms.** Vertical radii are 0.95–1.55 of the ruler, so a compact
+  hero is covered top to bottom. `--mesh-ref` still owns the vertical axis.
+- **An eased fade.** Six stops per bloom (1 / .88 / .62 / .33 / .1 / 0). A
+  two-stop radial is a linear alpha ramp and reads as a rim where it hits
+  zero; the six stops approximate an ease, so no bloom has an edge.
+- **Hues zoned by what sits on them.** Indigo is parked off the top-right and
+  bottom-right corners, behind the opaque figure cards; the copy column sits
+  on peach over cream. That is what made the white scrim unnecessary. Warm
+  stays in the left half because peach over lilac composites to a dusty rose,
+  and rose beside the figure column is the collision above.
+
+**The alphas are custom properties and the geometry is written once.** Dark
+re-points eight `--mesh-*` values on `.hero`; it cannot move a centre. The
+media-query fallback is eight lines instead of a third copy of the mesh.
+
+**The CTA row is the binding text, and where it lands is data.** The indigo
+link owes 4.5 against a ground it is close to in both themes — luminance
+≥ .58 under it in light, ≤ .044 in dark — and the row rises with a one-line
+headline and no lede. The first version of this mesh centred the dark glow on
+the CTA row: the e2e contrast gate failed it at **4.40** on the Cockpit, and a
+short headline took it to **3.81**. The same lesson as `--mesh-ref`, on the
+horizontal half of the hero: **the lower-left stays quiet in both themes**,
+because a headline length must not decide whether the link passes. The glow
+sits high, behind the eyebrow and headline; cream holds the bottom-left.
+
+**Below 1100 the cool layers drop to a fifth (`--mesh-cool`).** The figure
+column is what makes full-strength indigo safe; in the one-column layout the
+copy runs the full width and a long link reaches 93% of a 400px hero. Before
+the factor: eyebrow 4.35 and link 3.44, light, at 400.
+
+Measured off the painted pixels, harness at 400–2560, both registers, CTA row
+from highest to lowest: indigo link **4.63 light / 5.05 dark** at worst
+(the old mesh: 4.06 / 5.69), eyebrow **8.29 / 5.66** (old: 7.51 / 4.67). The
+eyebrow-length table, same harness, old mesh → new:
+
+| eyebrow width at 1280 | dark | light |
+|---|---|---|
+| 4% | 5.36 → 7.26 | 10.39 → 8.59 |
+| 19% | 4.84 → 5.87 | 10.22 → 8.37 |
+| 38% | 4.70 → 5.44 | 9.70 → 8.00 |
+| 51% (full column) | 4.63 → 5.42 | 8.27 → 6.35 |
+
+Dark gains margin at every length while the field gets louder; light trades
+some of its surplus for colour and keeps ≥ 6.35. **The no-text zone grew in
+light:** bare-field `--c-text` measures 3.96 from 50–80% and 3.22 past 90%, so
+the rule is now "body copy stays in the left column", which it already does
+at every width from 1100. A view that puts copy in the right column lowers
+`--mesh-hot` for itself.
+
 ### One indigo cannot do both jobs on a dark page — *if the label is white*
 
 A link owes 4.5:1 **against** the navy page, needing luminance ≥ .208. The same
