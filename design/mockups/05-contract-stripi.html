@@ -64,60 +64,137 @@
          would be "empty" in a naive table. The zero gets the deficit ramp's
          second step and keeps --ink as its figure, which is the ramp's own
          rule; the em dash gets --ink-mute and no ground at all. */
-      .hard { background: var(--tint-deficit-2); font-weight: 500; }
-      .nil { color: var(--ink-mute); }
+      .hard {
+        background: var(--tint-deficit-2);
+        font-weight: 500;
+      }
+      .nil {
+        color: var(--ink-mute);
+      }
       /* a real zero that is simply not remarkable: pipeline in a covered quarter */
-      .z { color: var(--ink-mute); }
+      .z {
+        color: var(--ink-mute);
+      }
       /* the override, which is the only figure on the page that is neither a
          sum nor a source figure. Rule weight and --warn, no fill: it is a
          caution, not a shortfall. */
-      .ovr { color: var(--warn); font-weight: 500; }
+      .ovr {
+        color: var(--warn);
+        font-weight: 500;
+      }
 
       /* the funding swatch column. 3:1 is the bar it has to clear as a
          non-text graphic, and stripi.css tunes the four --fund-* for exactly
          that on both grounds. */
-      td.fsw, th.fsw { width: 30px; padding-right: 0; }
-      .fsw i { display: block; width: 14px; height: 14px; border-radius: 3px; }
+      td.fsw,
+      th.fsw {
+        width: 30px;
+        padding-right: 0;
+      }
+      .fsw i {
+        display: block;
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+      }
       /* the amount bar under a funding row. Same component as everywhere else;
          only the fill is per-row, because that is the row's identity. */
-      .fbar { height: 6px; margin-top: 7px; }
+      .fbar {
+        height: 6px;
+        margin-top: 7px;
+      }
 
       /* UNSIGNED, EVERYWHERE ON THIS PAGE, IS THE NEUTRAL HATCH. Same two
          tokens .q--pipe and .leg__s--pipe use, so the share bar, the quarter
          strip and both legends draw the identical mark. This is what
          .bar > i.hatched would be if the rule in DESIGN.md were applied to it. */
       .bar > i.pipe {
-        background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px);
+        background: repeating-linear-gradient(
+          45deg,
+          var(--surface-inv) 0 3px,
+          var(--hatch-2) 3px 6px
+        );
       }
       /* THE LEGEND USES THIS SCREEN'S OWN MARKS, not .leg__s — the field's marks
          are pill-radius bars and .leg__s is a 2px-radius block. */
-      .leg__b { flex: 0 0 auto; width: 26px; height: 8px; border-radius: var(--pill); background: var(--primary); }
-      .leg__b--un { background: repeating-linear-gradient(45deg, var(--surface-inv) 0 3px, var(--hatch-2) 3px 6px); }
+      .leg__b {
+        flex: 0 0 auto;
+        width: 26px;
+        height: 8px;
+        border-radius: var(--pill);
+        background: var(--primary);
+      }
+      .leg__b--un {
+        background: repeating-linear-gradient(
+          45deg,
+          var(--surface-inv) 0 3px,
+          var(--hatch-2) 3px 6px
+        );
+      }
 
       /* A BANNER HAS NO MEASURE AND AT 3440 IT SHOWED: one 2,400px line, every
          contrast pair passing. Cap belongs in stripi.css; reported. */
-      .banner__d, .banner__t { max-width: 92ch; }
+      .banner__d,
+      .banner__t {
+        max-width: 92ch;
+      }
 
       /* stripi.css aligns the first column left and everything after it right,
          which is correct for a table whose first column is a row label. Here
          the first column is a 14px swatch, so the label and the code both have
          to be told. */
-      .fund td:nth-child(2), .fund th:nth-child(2),
-      .fund td:nth-child(3), .fund th:nth-child(3) { text-align: left; }
+      .fund td:nth-child(2),
+      .fund th:nth-child(2),
+      .fund td:nth-child(3),
+      .fund th:nth-child(3) {
+        text-align: left;
+      }
 
       /* the quarter strip wants its own caption row under it */
-      .qs__k { margin-top: var(--sp-s); font-size: 12px; color: var(--ink-mute); letter-spacing: -.36px; }
+      .qs__k {
+        margin-top: var(--sp-s);
+        font-size: 12px;
+        color: var(--ink-mute);
+        letter-spacing: -0.36px;
+      }
 
       /* the rail's two-row ask */
-      .ask { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline;
-        gap: 0 var(--sp-m); padding: 14px 0 16px; border-top: 1px solid rgba(255,255,255,.12); }
-      .ask:first-child { border-top: 0; }
-      .ask__n { font-size: 15px; }
-      .ask__v { font-size: 19px; font-weight: 400; letter-spacing: -.38px; text-align: right; }
-      .ask__b { grid-column: 1 / 3; margin: 10px 0 6px; }
-      .ask__m { grid-column: 1 / 3; font-size: 12px; color: var(--rail-quiet); }
-      .rail__note { margin-top: var(--sp-l); padding-top: var(--sp-m);
-        border-top: 1px solid rgba(255,255,255,.22); font-size: 13px; color: var(--rail-quiet); }
+      .ask {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
+        gap: 0 var(--sp-m);
+        padding: 14px 0 16px;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .ask:first-child {
+        border-top: 0;
+      }
+      .ask__n {
+        font-size: 15px;
+      }
+      .ask__v {
+        font-size: 19px;
+        font-weight: 400;
+        letter-spacing: -0.38px;
+        text-align: right;
+      }
+      .ask__b {
+        grid-column: 1 / 3;
+        margin: 10px 0 6px;
+      }
+      .ask__m {
+        grid-column: 1 / 3;
+        font-size: 12px;
+        color: var(--rail-quiet);
+      }
+      .rail__note {
+        margin-top: var(--sp-l);
+        padding-top: var(--sp-m);
+        border-top: 1px solid rgba(255, 255, 255, 0.22);
+        font-size: 13px;
+        color: var(--rail-quiet);
+      }
 
       /* ── ultrawide ───────────────────────────────────────────────────────
          The rail's content stops growing at 620; the two ledgers take the
@@ -126,10 +203,22 @@
          the Work Order ledger and the funding breakdown stop stacking and the
          navy ask sits beside both of them instead of below the fold. */
       @media (min-width: 2560px) {
-        .rail, .layout__rail > .leg--box { max-width: 620px; }
-        .ct2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: var(--sp-xl); align-items: start; }
-        .ct2 > .sect { margin-top: 0; }
-        .hero__cols .lede { max-width: 66ch; }
+        .rail,
+        .layout__rail > .leg--box {
+          max-width: 620px;
+        }
+        .ct2 {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: var(--sp-xl);
+          align-items: start;
+        }
+        .ct2 > .sect {
+          margin-top: 0;
+        }
+        .hero__cols .lede {
+          max-width: 66ch;
+        }
       }
     </style>
   </head>
@@ -157,10 +246,9 @@
             <p class="eyebrow">05 · Full horizon · Q2.26 to Q2.27 · 2 work orders · 8 projects</p>
             <h1 class="h1">€639,600 is priced and nobody has signed&nbsp;it.</h1>
             <p class="lede">
-              Contracted is what a Work Order signs for. Net pipeline is everything else
-              that has been priced. The two foot to the portfolio total, and the
-              contracted line stops dead on 31 December 2026 — so every euro after that
-              date is unsigned, not underfunded.
+              Contracted is what a Work Order signs for. Net pipeline is everything else that has
+              been priced. The two foot to the portfolio total, and the contracted line stops dead
+              on 31 December 2026 — so every euro after that date is unsigned, not underfunded.
             </p>
             <div class="cta">
               <button class="btn btn--p">Raise a Work Order for Q1.27</button>
@@ -178,17 +266,19 @@
               <div class="fig__k">Contracted</div>
               <div class="fig__v num">€1,501,600</div>
               <div class="fig__n">SOW-A1 and SOW-B2 · 70%</div>
-              <div class="bar"><i style="width:70%"></i></div>
+              <div class="bar"><i style="width: 70%"></i></div>
             </div>
             <div class="fig">
               <div class="fig__k">Pipeline — net</div>
               <div class="fig__v num fig__v--neg">€639,600</div>
               <div class="fig__n">priced, on no Work Order · 30%</div>
-              <div class="bar"><i class="pipe" style="width:30%"></i></div>
+              <div class="bar"><i class="pipe" style="width: 30%"></i></div>
             </div>
             <div class="fig">
               <div class="fig__k">Quarters covered</div>
-              <div class="fig__v num">3 <span style="font-size:18px;color:var(--ink-mute)">of 5</span></div>
+              <div class="fig__v num">
+                3 <span style="font-size: 18px; color: var(--ink-mute)">of 5</span>
+              </div>
               <div class="fig__n">the contract ends 31 Dec 2026</div>
             </div>
           </div>
@@ -202,22 +292,25 @@
           <div>
             <p class="banner__t">Q1.27 and Q2.27 carry value on no Work Order</p>
             <p class="banner__d">
-              €385,300 and €254,300 are priced past the end of the contract. Five projects
-              are affected and they all stop on the same date, which means the exposure is
-              one signature wide, not five.
+              €385,300 and €254,300 are priced past the end of the contract. Five projects are
+              affected and they all stop on the same date, which means the exposure is one signature
+              wide, not five.
             </p>
-            <p style="margin-top:10px"><a class="link" href="04-roadmap-stripi.html">See the roadmap →</a></p>
+            <p style="margin-top: 10px">
+              <a class="link" href="04-roadmap-stripi.html">See the roadmap →</a>
+            </p>
           </div>
         </div>
 
         <div class="band__cols">
           <div>
-            <h2 class="h2">Seven euros in ten are contracted, and none of them land after December.</h2>
+            <h2 class="h2">
+              Seven euros in ten are contracted, and none of them land after December.
+            </h2>
             <p class="band__d">
-              The bar is the split: how much of the portfolio a Work Order actually
-              covers. The table is when that money lands. The contracted row ends with
-              the Work Orders on 31 December 2026, so the last two quarters of the
-              horizon are pipeline and nothing else.
+              The bar is the split: how much of the portfolio a Work Order actually covers. The
+              table is when that money lands. The contracted row ends with the Work Orders on 31
+              December 2026, so the last two quarters of the horizon are pipeline and nothing else.
             </p>
 
             <div style="margin-top: var(--sp-l)">
@@ -230,8 +323,10 @@
                 <span class="q">Q2.26</span><span class="q">Q3.26</span><span class="q">Q4.26</span>
                 <span class="q q--pipe">Q1.27</span><span class="q q--pipe">Q2.27</span>
               </span>
-              <p class="qs__k">Solid is covered by a Work Order. The hatch is priced and unsigned,
-                and it takes no colour at all — the pattern is the whole signal.</p>
+              <p class="qs__k">
+                Solid is covered by a Work Order. The hatch is priced and unsigned, and it takes no
+                colour at all — the pattern is the whole signal.
+              </p>
             </div>
 
             <div class="leg leg--box" style="margin-top: var(--sp-l)">
@@ -245,43 +340,69 @@
               <thead>
                 <tr>
                   <th>Value, €k</th>
-                  <th>Q2.26</th><th>Q3.26</th><th>Q4.26</th><th>Q1.27</th><th>Q2.27</th>
+                  <th>Q2.26</th>
+                  <th>Q3.26</th>
+                  <th>Q4.26</th>
+                  <th>Q1.27</th>
+                  <th>Q2.27</th>
                   <th>Total</th>
-                  <th style="width:24%">Share of the portfolio</th>
+                  <th style="width: 24%">Share of the portfolio</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td>Contracted</td>
-                  <td>412.0</td><td>586.4</td><td>503.2</td>
-                  <td class="hard">0.0</td><td class="hard">0.0</td>
+                  <td>412.0</td>
+                  <td>586.4</td>
+                  <td>503.2</td>
+                  <td class="hard">0.0</td>
+                  <td class="hard">0.0</td>
                   <td>1,501.6</td>
-                  <td rowspan="2" style="vertical-align:middle">
-                    <div class="bar" style="height:10px;margin:0"><i style="width:70.1%"></i><i class="pipe" style="width:29.9%"></i></div>
-                    <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:13px;color:var(--ink-mute)"><span>70% contracted</span><span class="neg">30% unsigned</span></div>
+                  <td rowspan="2" style="vertical-align: middle">
+                    <div class="bar" style="height: 10px; margin: 0">
+                      <i style="width: 70.1%"></i><i class="pipe" style="width: 29.9%"></i>
+                    </div>
+                    <div
+                      style="
+                        display: flex;
+                        justify-content: space-between;
+                        margin-top: 8px;
+                        font-size: 13px;
+                        color: var(--ink-mute);
+                      "
+                    >
+                      <span>70% contracted</span><span class="neg">30% unsigned</span>
+                    </div>
                   </td>
                 </tr>
                 <tr>
                   <td>Pipeline — net</td>
-                  <td class="z">0.0</td><td class="z">0.0</td><td class="z">0.0</td>
-                  <td>385.3</td><td>254.3</td>
+                  <td class="z">0.0</td>
+                  <td class="z">0.0</td>
+                  <td class="z">0.0</td>
+                  <td>385.3</td>
+                  <td>254.3</td>
                   <td>639.6</td>
                 </tr>
               </tbody>
               <tfoot>
                 <tr>
                   <td>Total portfolio</td>
-                  <td>412.0</td><td>586.4</td><td>503.2</td><td>385.3</td><td>254.3</td>
+                  <td>412.0</td>
+                  <td>586.4</td>
+                  <td>503.2</td>
+                  <td>385.3</td>
+                  <td>254.3</td>
                   <td>2,141.2</td>
                   <td></td>
                 </tr>
               </tfoot>
             </table>
-            <p class="cap" style="padding-bottom:14px">
-              Contracted €1,501.6k plus pipeline €639.6k is the €2,141.2k portfolio, and
-              every quarter column foots the same way. The two €0 cells are defended
-              zeros — the Work Orders genuinely cover nothing in Q1.27 and Q2.27 — which
-              is a different fact from Ember Gateway's em dash two tables down.
+            <p class="cap" style="padding-bottom: 14px">
+              Contracted €1,501.6k plus pipeline €639.6k is the €2,141.2k portfolio, and every
+              quarter column foots the same way. The two €0 cells are defended zeros — the Work
+              Orders genuinely cover nothing in Q1.27 and Q2.27 — which is a different fact from
+              Ember Gateway's em dash two tables down.
             </p>
           </div>
         </div>
@@ -297,24 +418,29 @@
               <span class="sect__c num">2 signed · €1,501,600</span>
               <span class="sect__d">SOW-B2 is signed €22,300 above its own estimate.</span>
             </div>
-            <p class="cap" style="padding-left:0">
-              Effective is what we invoice against: the override where one is set, the
-              estimate where none is. One override is set on the whole portfolio, and it
-              is the only reason the contracted total is not €1,479,300.
+            <p class="cap" style="padding-left: 0">
+              Effective is what we invoice against: the override where one is set, the estimate
+              where none is. One override is set on the whole portfolio, and it is the only reason
+              the contracted total is not €1,479,300.
             </p>
-            <div class="card" style="margin-top:10px">
+            <div class="card" style="margin-top: 10px">
               <table class="num">
                 <thead>
                   <tr>
-                    <th>Work order</th><th>Projects</th><th>Estimate</th>
-                    <th>Override</th><th>Effective</th>
+                    <th>Work order</th>
+                    <th>Projects</th>
+                    <th>Estimate</th>
+                    <th>Override</th>
+                    <th>Effective</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td>
                       SOW-A1
-                      <div style="font-size:12px;color:var(--ink-mute);margin-top:2px">Atlas · Cinder · Fathom · Girder</div>
+                      <div style="font-size: 12px; color: var(--ink-mute); margin-top: 2px">
+                        Atlas · Cinder · Fathom · Girder
+                      </div>
                     </td>
                     <td>4</td>
                     <td>€948,300</td>
@@ -324,7 +450,9 @@
                   <tr>
                     <td>
                       SOW-B2 <span class="tag tag--n">override set</span>
-                      <div style="font-size:12px;color:var(--ink-mute);margin-top:2px">Beacon · Delta · Harbour</div>
+                      <div style="font-size: 12px; color: var(--ink-mute); margin-top: 2px">
+                        Beacon · Delta · Harbour
+                      </div>
                     </td>
                     <td>3</td>
                     <td>€531,000</td>
@@ -334,7 +462,9 @@
                   <tr>
                     <td>
                       Unassigned
-                      <div style="font-size:12px;color:var(--ink-mute);margin-top:2px">Ember Gateway · no effort priced</div>
+                      <div style="font-size: 12px; color: var(--ink-mute); margin-top: 2px">
+                        Ember Gateway · no effort priced
+                      </div>
                     </td>
                     <td>1</td>
                     <td class="nil">—</td>
@@ -344,17 +474,20 @@
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td>All work orders</td><td>8</td><td>€1,479,300</td>
-                    <td class="ovr">€553,300</td><td>€1,501,600</td>
+                    <td>All work orders</td>
+                    <td>8</td>
+                    <td>€1,479,300</td>
+                    <td class="ovr">€553,300</td>
+                    <td>€1,501,600</td>
                   </tr>
                 </tfoot>
               </table>
-              <p class="cap" style="padding-bottom:14px">
-                €948,300 + €531,000 = €1,479,300 of estimate. Replace SOW-B2's €531,000
-                with its €553,300 override and the effective total is €1,501,600 — the
-                €22,300 difference is the whole of it, and it is the figure in the
-                section head. Ember Gateway is on no Work Order and has nothing priced,
-                so it is an em dash on every money line and still the eighth project.
+              <p class="cap" style="padding-bottom: 14px">
+                €948,300 + €531,000 = €1,479,300 of estimate. Replace SOW-B2's €531,000 with its
+                €553,300 override and the effective total is €1,501,600 — the €22,300 difference is
+                the whole of it, and it is the figure in the section head. Ember Gateway is on no
+                Work Order and has nothing priced, so it is an em dash on every money line and still
+                the eighth project.
               </p>
             </div>
           </div>
@@ -365,73 +498,86 @@
               <span class="sect__c num">4 sources · €2,141,200</span>
               <span class="sect__d">EOS Core funds two euros in every five.</span>
             </div>
-            <p class="cap" style="padding-left:0">
-              The one place in the product where a funding source is a colour: it appears
-              alone here, legended, with no state hue beside it. Everywhere else it is the
-              two-letter code.
+            <p class="cap" style="padding-left: 0">
+              The one place in the product where a funding source is a colour: it appears alone
+              here, legended, with no state hue beside it. Everywhere else it is the two-letter
+              code.
             </p>
-            <div class="card" style="margin-top:10px">
+            <div class="card" style="margin-top: 10px">
               <table class="num fund">
                 <thead>
                   <tr>
                     <th class="fsw" scope="col" aria-label="Colour"></th>
-                    <th>Funding source</th><th>Code</th><th>Amount</th>
-                    <th style="width:30%">Share of the portfolio</th>
+                    <th>Funding source</th>
+                    <th>Code</th>
+                    <th>Amount</th>
+                    <th style="width: 30%">Share of the portfolio</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td class="fsw"><i style="background:var(--fund-core)"></i></td>
+                    <td class="fsw"><i style="background: var(--fund-core)"></i></td>
                     <td>EOS Core</td>
                     <td><span class="tag">CO</span></td>
                     <td>€899,300</td>
                     <td>
                       42%
-                      <span class="bar fbar"><i style="width:42%;background:var(--fund-core)"></i></span>
+                      <span class="bar fbar"
+                        ><i style="width: 42%; background: var(--fund-core)"></i
+                      ></span>
                     </td>
                   </tr>
                   <tr>
-                    <td class="fsw"><i style="background:var(--fund-growth)"></i></td>
+                    <td class="fsw"><i style="background: var(--fund-growth)"></i></td>
                     <td>EOS Growth</td>
                     <td><span class="tag">GR</span></td>
                     <td>€556,700</td>
                     <td>
                       26%
-                      <span class="bar fbar"><i style="width:26%;background:var(--fund-growth)"></i></span>
+                      <span class="bar fbar"
+                        ><i style="width: 26%; background: var(--fund-growth)"></i
+                      ></span>
                     </td>
                   </tr>
                   <tr>
-                    <td class="fsw"><i style="background:var(--fund-value)"></i></td>
+                    <td class="fsw"><i style="background: var(--fund-value)"></i></td>
                     <td>EOS Value</td>
                     <td><span class="tag">VA</span></td>
                     <td>€385,400</td>
                     <td>
                       18%
-                      <span class="bar fbar"><i style="width:18%;background:var(--fund-value)"></i></span>
+                      <span class="bar fbar"
+                        ><i style="width: 18%; background: var(--fund-value)"></i
+                      ></span>
                     </td>
                   </tr>
                   <tr>
-                    <td class="fsw"><i style="background:var(--fund-da)"></i></td>
+                    <td class="fsw"><i style="background: var(--fund-da)"></i></td>
                     <td>D&amp;A</td>
                     <td><span class="tag">DA</span></td>
                     <td>€299,800</td>
                     <td>
                       14%
-                      <span class="bar fbar"><i style="width:14%;background:var(--fund-da)"></i></span>
+                      <span class="bar fbar"
+                        ><i style="width: 14%; background: var(--fund-da)"></i
+                      ></span>
                     </td>
                   </tr>
                 </tbody>
                 <tfoot>
                   <tr>
                     <td class="fsw"></td>
-                    <td>Total portfolio</td><td></td><td>€2,141,200</td><td>100%</td>
+                    <td>Total portfolio</td>
+                    <td></td>
+                    <td>€2,141,200</td>
+                    <td>100%</td>
                   </tr>
                 </tfoot>
               </table>
-              <p class="cap" style="padding-bottom:14px">
-                €899,300 + €556,700 + €385,400 + €299,800 = €2,141,200, the same portfolio
-                total the quarter table foots to, cut a fourth way. The four shares are
-                whole percents and add to 100.
+              <p class="cap" style="padding-bottom: 14px">
+                €899,300 + €556,700 + €385,400 + €299,800 = €2,141,200, the same portfolio total the
+                quarter table foots to, cut a fourth way. The four shares are whole percents and add
+                to 100.
               </p>
             </div>
           </div>
@@ -441,9 +587,11 @@
           <div class="layout__rail">
             <div class="rail">
               <h3>One signature closes three fifths of the exposure</h3>
-              <p>Q1.27 is €385,300 of the €639,600 that no Work Order carries. Raise one
-                order for that quarter and what is left unsigned is €254,300 — under a
-                quarter of a million, in the last quarter of the horizon.</p>
+              <p>
+                Q1.27 is €385,300 of the €639,600 that no Work Order carries. Raise one order for
+                that quarter and what is left unsigned is €254,300 — under a quarter of a million,
+                in the last quarter of the horizon.
+              </p>
               <div style="margin-top: var(--sp-l)">
                 <div class="ask">
                   <span class="ask__n">Q1.27 · Jan to Mar 2027</span>
@@ -455,48 +603,68 @@
                        100%-wide bar in that pink is the one place this direction breaks,
                        and scaling the larger of two figures to full width is exactly how
                        you would get there by accident. -->
-                  <span class="meter meter--deficit ask__b"><i style="width:60.2%"></i></span>
-                  <span class="ask__m num">60% of everything unsigned · 3 projects run into it</span>
+                  <span class="meter meter--deficit ask__b"><i style="width: 60.2%"></i></span>
+                  <span class="ask__m num"
+                    >60% of everything unsigned · 3 projects run into it</span
+                  >
                 </div>
                 <div class="ask">
                   <span class="ask__n">Q2.27 · Apr to Jun 2027</span>
                   <span class="ask__v num">€254,300</span>
-                  <span class="meter meter--deficit ask__b"><i style="width:39.8%"></i></span>
+                  <span class="meter meter--deficit ask__b"><i style="width: 39.8%"></i></span>
                   <span class="ask__m num">40% · the tail of the horizon</span>
                 </div>
-                <div class="ask" style="border-top: 1px solid rgba(255,255,255,.55); padding-bottom: 0">
+                <div
+                  class="ask"
+                  style="border-top: 1px solid rgba(255, 255, 255, 0.55); padding-bottom: 0"
+                >
                   <span class="ask__n">Unsigned, both quarters</span>
                   <span class="ask__v num">€639,600</span>
                 </div>
               </div>
-              <p class="rail__note">Two project-quarters carry no priced effort at all —
-                Girder Refresh in Q1.27 and Ember Gateway in Q2.27 — so they are in none
-                of these figures, and signing will not conjure them.</p>
+              <p class="rail__note">
+                Two project-quarters carry no priced effort at all — Girder Refresh in Q1.27 and
+                Ember Gateway in Q2.27 — so they are in none of these figures, and signing will not
+                conjure them.
+              </p>
               <button class="btn btn--p">Raise a Work Order for Q1.27</button>
             </div>
 
             <div class="leg leg--box" style="margin-top: var(--sp-l)">
-              <span class="leg__i" style="flex:1 1 100%; color: var(--ink)">What the contract does not reach</span>
-              <span class="leg__i"><i class="leg__s leg__s--cut"></i> 31 Dec 2026 · both Work Orders end</span>
+              <span class="leg__i" style="flex: 1 1 100%; color: var(--ink)"
+                >What the contract does not reach</span
+              >
+              <span class="leg__i"
+                ><i class="leg__s leg__s--cut"></i> 31 Dec 2026 · both Work Orders end</span
+              >
               <span class="leg__i"><i class="leg__s--pipe leg__s"></i> priced, unsigned</span>
               <!-- AN EM DASH, NOT A SWATCH. --hairline and the pipe hatch are two
                    near-identical greys at 22x8 in dark, and a legend whose two
                    entries look the same is worse than one entry. The em dash is
                    also literally the mark the tables use for "nothing priced",
                    which is what a legend is supposed to be. -->
-              <span class="leg__i"><b style="width:22px;text-align:center;font-weight:400">—</b> nothing priced</span>
-              <span class="leg__i">The cut-off is a date, not a shortfall. Nothing has gone
-                wrong on 31 December; the paperwork simply stops there.</span>
+              <span class="leg__i"
+                ><b style="width: 22px; text-align: center; font-weight: 400">—</b> nothing
+                priced</span
+              >
+              <span class="leg__i"
+                >The cut-off is a date, not a shortfall. Nothing has gone wrong on 31 December; the
+                paperwork simply stops there.</span
+              >
             </div>
           </div>
         </aside>
       </div>
     </section>
 
-    <footer><div class="wrap">Unified Foundry · full horizon · rev C · figures are the scrubbed demo seed</div></footer>
+    <footer>
+      <div class="wrap">
+        Unified Foundry · full horizon · rev C · figures are the scrubbed demo seed
+      </div>
+    </footer>
     <div class="mockbar">
-      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
-      <button onclick="document.documentElement.dataset.theme='dark'">Dark</button>
+      <button onclick="document.documentElement.dataset.theme = 'light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme = 'dark'">Dark</button>
     </div>
   </body>
 </html>

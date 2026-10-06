@@ -182,9 +182,7 @@ describe('the geometry reaches the DOM', () => {
     renderRoadmap();
 
     const laneOf = (id: string) =>
-      document
-        .querySelector(`[data-rm="bar"][data-project="${id}"]`)
-        ?.getAttribute('data-lane');
+      document.querySelector(`[data-rm="bar"][data-project="${id}"]`)?.getAttribute('data-lane');
     expect(laneOf(second.id)).toBe(laneOf(first.id));
     // And the axis grew to hold it rather than clipping the bar.
     expect(monthHeads().length).toBeGreaterThan(3);

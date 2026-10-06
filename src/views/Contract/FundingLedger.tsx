@@ -106,9 +106,7 @@ export function FundingLedger({ model }: FundingLedgerProps) {
                   remainder so this is 100.0 by construction; printing the
                   literal would make the claim unfalsifiable. */}
               <td>
-                {fundingTotal > 0
-                  ? `${funding.reduce((s, f) => s + f.share, 0).toFixed(1)}%`
-                  : '—'}
+                {fundingTotal > 0 ? `${funding.reduce((s, f) => s + f.share, 0).toFixed(1)}%` : '—'}
               </td>
             </tr>
           </tfoot>

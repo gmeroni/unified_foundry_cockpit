@@ -12,8 +12,8 @@ web
 a laptop or — about 60% of the time — a 3440px ultrawide monitor. They reach this
 tool mid-programme, often shortly before a steering committee or a contract-renewal
 conversation, to answer two questions that otherwise live across a spreadsheet
-tangle: *do I need more or fewer people in a given month?* and *what is this
-portfolio worth, and how much of it is actually contracted?*
+tangle: _do I need more or fewer people in a given month?_ and _what is this
+portfolio worth, and how much of it is actually contracted?_
 
 **Secondary: the delivery team.** Domain-literate but not tool-literate. Some hold
 `editor`, some only `viewer`. They read the same six surfaces the lead edits.
@@ -84,8 +84,8 @@ is using; this is a settled rule with a recorded bug behind it.
 - Desktop only. 1280–1440 laptop, 1920 desktop, 3440 ultrawide (~60% of use). No
   tablet, no mobile target.
 - **Undecided, deliberately:** an estimate has no lifecycle beyond `descoped`.
-  "No Work Order this quarter" currently means all of *never sent*, *awaiting an
-  answer*, *quoted and lost*, and *contracted earlier, tail not yet contracted*.
+  "No Work Order this quarter" currently means all of _never sent_, _awaiting an
+  answer_, _quoted and lost_, and _contracted earlier, tail not yet contracted_.
   A per-quarter annotation-only state is specified but not built.
 
 ## Brand Commitments

@@ -67,9 +67,7 @@ export function RoadmapField({ model, read, today, woTitleFor, onNavigate }: Roa
    * rule when that happens; the rule does not move.
    */
   const todayCollides =
-    today.index !== null &&
-    read.cutIndex !== null &&
-    Math.abs(today.index - read.cutIndex) <= 1;
+    today.index !== null && read.cutIndex !== null && Math.abs(today.index - read.cutIndex) <= 1;
 
   return (
     <div className="rm-scroll">

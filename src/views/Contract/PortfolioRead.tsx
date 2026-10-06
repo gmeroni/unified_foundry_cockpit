@@ -101,7 +101,10 @@ function Ledger(p: LedgerProps) {
           <tr key={row.label}>
             <th scope="row">{row.label}</th>
             {row.cells.map((v, j) => (
-              <td key={p.quarters[j].quarterKey} className={row.negative && v > 0 ? 'ct-neg' : undefined}>
+              <td
+                key={p.quarters[j].quarterKey}
+                className={row.negative && v > 0 ? 'ct-neg' : undefined}
+              >
                 {thousands(v)}
               </td>
             ))}
@@ -118,7 +121,10 @@ function Ledger(p: LedgerProps) {
               <td rowSpan={p.rows.length} className="ct-led__share">
                 <span className="ct-bar ct-bar--lg" aria-hidden="true">
                   <i style={{ width: `${pctOf(p.split.solid, whole)}%` }} />
-                  <i className="ct-bar__pipe" style={{ width: `${pctOf(p.split.hatched, whole)}%` }} />
+                  <i
+                    className="ct-bar__pipe"
+                    style={{ width: `${pctOf(p.split.hatched, whole)}%` }}
+                  />
                 </span>
                 <span className="ct-led__sharek">
                   {whole > 0 && p.splitLabels ? (

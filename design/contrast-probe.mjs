@@ -269,7 +269,10 @@ const probe = ({ exempt }) => {
       if (outOfFlowAt(getComputedStyle(n))) outOfFlow = true;
       const painted = paintsAt(n);
       stops.push(...painted);
-      if (painted.some((s) => s.a >= 0.999)) { covered = true; break; }
+      if (painted.some((s) => s.a >= 0.999)) {
+        covered = true;
+        break;
+      }
       const c = bgAt(n);
       if (!c) continue;
       acc = acc ? over(acc, c) : c;
@@ -302,8 +305,7 @@ const probe = ({ exempt }) => {
   // polygon(...)`, which carbon.css uses for a dozen visible arrow shapes, is
   // untouched.
   const clippedAway = (cs) =>
-    cs.clipPath === 'inset(50%)' ||
-    /^rect\(0px,? ?0px,? ?0px,? ?0px\)$/.test(cs.clip ?? '');
+    cs.clipPath === 'inset(50%)' || /^rect\(0px,? ?0px,? ?0px,? ?0px\)$/.test(cs.clip ?? '');
 
   const out = [];
   const pending = [];
@@ -363,7 +365,10 @@ const probe = ({ exempt }) => {
     for (const g of grounds) {
       const a0 = fg0.a < 1 ? over(fg0, g) : fg0;
       const r0 = ratio(a0, g);
-      if (r0 < worst) { worst = r0; bg = g; }
+      if (r0 < worst) {
+        worst = r0;
+        bg = g;
+      }
     }
     // Two reasons the cascade may not be the last word, and they take the same
     // remedy: more than one candidate ground (a gradient), or a box the climb
@@ -453,16 +458,18 @@ const probe = ({ exempt }) => {
       // still yields a rectangle to look at instead of silently vanishing from
       // the gate.
       if (!rects.length && isField) {
-        const edge = (side) =>
-          px(cs[`border${side}Width`]) + px(cs[`padding${side}`]);
+        const edge = (side) => px(cs[`border${side}Width`]) + px(cs[`padding${side}`]);
         const [l, t, w, h] = [
-          edge('Left'), edge('Top'),
+          edge('Left'),
+          edge('Top'),
           r.width - edge('Left') - edge('Right'),
           r.height - edge('Top') - edge('Bottom'),
         ];
         rects.push({
-          x: r.x + scrollX + l, y: r.y + scrollY + t,
-          w: Math.max(1, w), h: Math.max(1, h),
+          x: r.x + scrollX + l,
+          y: r.y + scrollY + t,
+          w: Math.max(1, w),
+          h: Math.max(1, h),
         });
       }
       // Nothing to photograph. Keep the cascade's verdict rather than losing
@@ -473,11 +480,15 @@ const probe = ({ exempt }) => {
       const id = String(pending.length);
       el.setAttribute('data-cg', id);
       pending.push({
-        id, need, bound: Math.round(got * 100) / 100,
+        id,
+        need,
+        bound: Math.round(got * 100) / 100,
         ink: { r: fg0.r, g: fg0.g, b: fg0.b, a: alpha },
         alpha,
         rects,
-        size: Math.round(size), weight, fg: cs.color,
+        size: Math.round(size),
+        weight,
+        fg: cs.color,
         cls: (el.className?.baseVal ?? el.className ?? '').toString().slice(0, 44),
         text: (isField ? fieldText : el.textContent).trim().slice(0, 30),
       });
@@ -572,15 +583,19 @@ export async function measure(page, { exempt = CARBON_EXEMPT } = {}) {
   // gradient is only legible if its worst letter is.
   if (pending.length) {
     await page.addStyleTag({
-      content: '[data-cg], [data-cg] * { color: transparent !important; ' +
+      content:
+        '[data-cg], [data-cg] * { color: transparent !important; ' +
         'text-shadow: none !important; -webkit-text-fill-color: transparent !important; }',
     });
     for (const p of pending) {
-      let worst = Infinity, at = null;
+      let worst = Infinity,
+        at = null;
       for (const rect of p.rects) {
         const clip = {
-          x: Math.max(0, Math.floor(rect.x)), y: Math.max(0, Math.floor(rect.y)),
-          width: Math.max(1, Math.ceil(rect.w)), height: Math.max(1, Math.ceil(rect.h)),
+          x: Math.max(0, Math.floor(rect.x)),
+          y: Math.max(0, Math.floor(rect.y)),
+          width: Math.max(1, Math.ceil(rect.w)),
+          height: Math.max(1, Math.ceil(rect.h)),
         };
         let px;
         try {
@@ -589,23 +604,34 @@ export async function measure(page, { exempt = CARBON_EXEMPT } = {}) {
           const buf = await page.screenshot({ clip, fullPage: true, animations: 'disabled' });
           const { data, info } = await sharp(buf).raw().toBuffer({ resolveWithObject: true });
           px = { data, ch: info.channels };
-        } catch { continue; } // off-screen or zero-area: nothing to read
+        } catch {
+          continue;
+        } // off-screen or zero-area: nothing to read
         for (let i = 0; i < px.data.length; i += px.ch * 4 /* every 4th pixel is plenty */) {
           const g = { r: px.data[i], g: px.data[i + 1], b: px.data[i + 2] };
           const ink = p.ink.a < 1 ? over({ ...p.ink }, g) : p.ink;
           const got = ratioOf(ink, g);
-          if (got < worst) { worst = got; at = g; }
+          if (got < worst) {
+            worst = got;
+            at = g;
+          }
         }
       }
       if (at === null || worst >= p.need) continue;
       const lit = p.alpha < 1 ? over({ ...p.ink }, at) : p.ink;
       fails.push({
-        got: Math.round(worst * 100) / 100, need: p.need, size: p.size, weight: p.weight,
+        got: Math.round(worst * 100) / 100,
+        need: p.need,
+        size: p.size,
+        weight: p.weight,
         fg: p.fg,
-        ink: p.alpha < 1
-          ? `rgb(${Math.round(lit.r)}, ${Math.round(lit.g)}, ${Math.round(lit.b)})`
-          : null,
-        bg: `rgb(${at.r}, ${at.g}, ${at.b})`, cls: p.cls, text: p.text,
+        ink:
+          p.alpha < 1
+            ? `rgb(${Math.round(lit.r)}, ${Math.round(lit.g)}, ${Math.round(lit.b)})`
+            : null,
+        bg: `rgb(${at.r}, ${at.g}, ${at.b})`,
+        cls: p.cls,
+        text: p.text,
         onGradient: true,
       });
     }

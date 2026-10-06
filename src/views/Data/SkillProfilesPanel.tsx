@@ -169,54 +169,54 @@ export function SkillProfilesPanel({ model }: { model: DataModel }) {
           hint="Every grid in the cockpit groups by these. Add one below and the heatmap, the roster and the estimates all get a row."
         />
       ) : (
-      <table className="dtab dtab--sk num">
-        <thead>
-          <tr>
-            <th scope="col" className="dtab__n">
-              #
-            </th>
-            <th scope="col" className="dtab__wide">
-              Skill
-            </th>
-            <th scope="col" className="dtab__mid">
-              Premium flex
-            </th>
-            <th scope="col">People</th>
-            <th scope="col">Rows</th>
-            <th scope="col" className="dtab__act">
-              Order
-            </th>
-            <th scope="col" className="dtab__act">
-              Remove
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {model.skills.map((skill, i) => (
-            <SkillRow
-              key={skill.id}
-              skill={skill}
-              isFirst={i === 0}
-              isLast={i === model.skills.length - 1}
-              onMove={handleMove}
-              onRequestRemove={setPendingRemove}
-            />
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td />
-            <td className="dtab__wide">
-              {model.skillCount} {model.skillCount === 1 ? 'skill' : 'skills'}
-            </td>
-            <td className="dtab__mid">{model.premiumFlexCount} premium flex</td>
-            <td className="num">{model.peopleTotal}</td>
-            <td className="num">{model.skills.reduce((s, r) => s + r.estimateRows, 0)}</td>
-            <td className="dtab__act" />
-            <td className="dtab__act" />
-          </tr>
-        </tfoot>
-      </table>
+        <table className="dtab dtab--sk num">
+          <thead>
+            <tr>
+              <th scope="col" className="dtab__n">
+                #
+              </th>
+              <th scope="col" className="dtab__wide">
+                Skill
+              </th>
+              <th scope="col" className="dtab__mid">
+                Premium flex
+              </th>
+              <th scope="col">People</th>
+              <th scope="col">Rows</th>
+              <th scope="col" className="dtab__act">
+                Order
+              </th>
+              <th scope="col" className="dtab__act">
+                Remove
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {model.skills.map((skill, i) => (
+              <SkillRow
+                key={skill.id}
+                skill={skill}
+                isFirst={i === 0}
+                isLast={i === model.skills.length - 1}
+                onMove={handleMove}
+                onRequestRemove={setPendingRemove}
+              />
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td />
+              <td className="dtab__wide">
+                {model.skillCount} {model.skillCount === 1 ? 'skill' : 'skills'}
+              </td>
+              <td className="dtab__mid">{model.premiumFlexCount} premium flex</td>
+              <td className="num">{model.peopleTotal}</td>
+              <td className="num">{model.skills.reduce((s, r) => s + r.estimateRows, 0)}</td>
+              <td className="dtab__act" />
+              <td className="dtab__act" />
+            </tr>
+          </tfoot>
+        </table>
       )}
 
       <div className="dadd">

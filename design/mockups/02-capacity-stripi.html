@@ -58,27 +58,61 @@
          auto layout it lands off the right edge, and losing that column is
          losing the answer. The percentages carry over from the previous
          direction unchanged, because the constraint is unchanged. */
-      .cg { table-layout: fixed; }
-      .cg col.c-who { width: 15%; }
-      .cg col.c-wk  { width: 5.2%; }
-      .cg col.c-avg { width: 5.4%; }
-      .cg col.c-q   { width: 6.4%; }
+      .cg {
+        table-layout: fixed;
+      }
+      .cg col.c-who {
+        width: 15%;
+      }
+      .cg col.c-wk {
+        width: 5.2%;
+      }
+      .cg col.c-avg {
+        width: 5.4%;
+      }
+      .cg col.c-q {
+        width: 6.4%;
+      }
       /* stripi.css pads a cell 11px/16px, which is right for six columns and
          impossible for seventeen. */
-      .cg th, .cg td { padding: 5px 4px; font-size: 13px; }
-      .cg thead th { font-size: 11px; letter-spacing: 0; white-space: nowrap; }
-      .cg th.who, .cg td.who {
-        padding-left: 14px; padding-right: 8px;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      .cg th,
+      .cg td {
+        padding: 5px 4px;
+        font-size: 13px;
       }
-      .cg .mo { text-align: center; color: var(--ink-2); font-size: 12px; }
+      .cg thead th {
+        font-size: 11px;
+        letter-spacing: 0;
+        white-space: nowrap;
+      }
+      .cg th.who,
+      .cg td.who {
+        padding-left: 14px;
+        padding-right: 8px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .cg .mo {
+        text-align: center;
+        color: var(--ink-2);
+        font-size: 12px;
+      }
       /* A month bounds its four weeks AND their average, so the rule runs the
          full height of the table rather than living in the head. */
-      .cg .sep { border-left: 1px solid var(--hairline); }
+      .cg .sep {
+        border-left: 1px solid var(--hairline);
+      }
       /* stripi.css styles tbody td / tfoot td; these rows lead with a <th>, so
          the same rules have to reach it or the grid loses its horizontals. */
-      .cg tbody th { border-bottom: 1px solid var(--hairline); font-weight: 400; }
-      .cg tfoot th { border-top: 1px solid var(--ink); font-weight: 500; }
+      .cg tbody th {
+        border-bottom: 1px solid var(--hairline);
+        font-weight: 400;
+      }
+      .cg tfoot th {
+        border-top: 1px solid var(--ink);
+        font-weight: 500;
+      }
 
       /* THE COMPUTED COLUMN IS A GROUND, NOT A COLOUR. Every editable week is a
          bordered .cell; every computed average is a bare figure recessed onto
@@ -87,15 +121,22 @@
          which ones take a keystroke before reading any of them. Tinting the
          figure instead would have collided with the deficit ramp two bands
          above. Both tokens flip with the theme. */
-      .cg .ro { background: color-mix(in srgb, var(--hairline) 45%, var(--canvas)); }
-      .cg tbody td.ro, .cg tfoot td.ro { color: var(--ink); }
+      .cg .ro {
+        background: color-mix(in srgb, var(--hairline) 45%, var(--canvas));
+      }
+      .cg tbody td.ro,
+      .cg tfoot td.ro {
+        color: var(--ink);
+      }
       /* THE RECESSED GROUND MOVED THE HEADER'S BINDING PAIR AND THE GATE CAUGHT
          IT. --ink-mute on the recess measures 4.44 in dark, 0.06 under — the
          same class of miss stripi.css records against Stripi's own published
          ink-mute, for the same reason: a second surface nobody re-measured the
          muted ink against. This header sits on a harder ground than the rest of
          the row, so it takes the harder ink. */
-      .cg thead th.ro { color: var(--ink-2); }
+      .cg thead th.ro {
+        color: var(--ink-2);
+      }
 
       /* The editable week. .cell is shared; only its width is local, because a
          fixed 68px box does not fit a 64px column at 1280 and should not grow
@@ -110,10 +151,18 @@
          value is not a text node and the probe never saw it. .field two blocks
          up in the same file DOES set 'font: inherit; color: var(--ink)', which
          is how you can tell this is an omission rather than a decision. */
-      .cg td.wk { text-align: right; vertical-align: middle; }
+      .cg td.wk {
+        text-align: right;
+        vertical-align: middle;
+      }
       .cg .cell {
-        width: 100%; max-width: 62px; padding: 4px 7px; font-size: 13px;
-        font-family: inherit; font-weight: 400; color: var(--ink);
+        width: 100%;
+        max-width: 62px;
+        padding: 4px 7px;
+        font-size: 13px;
+        font-family: inherit;
+        font-weight: 400;
+        color: var(--ink);
       }
       /* THE REJECTED CELL. stripi.css has .cell--f for focus and nothing for
          invalid — Stripe Apps' TextField documents an error state and .cell
@@ -123,54 +172,103 @@
       .cell--bad {
         border-color: var(--fill-deficit);
         box-shadow: 0 0 0 3px var(--tint-deficit-1);
-        color: var(--deficit); font-weight: 500;
+        color: var(--deficit);
+        font-weight: 500;
       }
 
       /* the skill band: a sectioning rule across the grid */
       .cg tbody tr.bnd th {
-        background: var(--canvas-soft); color: var(--ink-mute);
-        font-size: 10px; font-weight: 400; letter-spacing: 1px; text-transform: uppercase;
-        text-align: left; padding: 7px 14px;
+        background: var(--canvas-soft);
+        color: var(--ink-mute);
+        font-size: 10px;
+        font-weight: 400;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        text-align: left;
+        padding: 7px 14px;
       }
 
       /* a true zero in the roll-up: nobody holds this skill at all */
-      .unstaffed td { background: var(--tint-deficit-1); }
-      .unstaffed td:first-child { font-weight: 500; }
-      .nil { color: var(--ink-mute); }
+      .unstaffed td {
+        background: var(--tint-deficit-1);
+      }
+      .unstaffed td:first-child {
+        font-weight: 500;
+      }
+      .nil {
+        color: var(--ink-mute);
+      }
       /* THE FIGURE INSIDE A TINTED CELL IS --ink AT EVERY STEP, and an em dash
          is a figure. Muted ink on --tint-deficit-1 measured 3.87 in light and
          4.06 in dark — the gate caught it, and the fix is the ramp's own rule
          rather than a lighter tint: the dash is a GLYPH, so it carries "there
          is nothing here" without needing to be quiet as well. */
-      .unstaffed .nil { color: inherit; }
+      .unstaffed .nil {
+        color: inherit;
+      }
 
       /* THE LEGEND'S SWATCHES ARE THIS SCREEN'S OWN MARKS. .leg__s is a 22x8
          bar and every mark on this page is a bordered box holding a figure; a
          legend that does not match its field is worse than no legend. */
       .leg__c {
-        flex: 0 0 auto; width: 44px; padding: 3px 7px; font-size: 12px;
-        font-style: normal; text-align: right; border-radius: var(--r-sm);
+        flex: 0 0 auto;
+        width: 44px;
+        padding: 3px 7px;
+        font-size: 12px;
+        font-style: normal;
+        text-align: right;
+        border-radius: var(--r-sm);
         color: var(--ink);
-        background: var(--canvas); border: 1px solid var(--hairline-input);
+        background: var(--canvas);
+        border: 1px solid var(--hairline-input);
       }
-      .leg__c--ro { border-color: transparent; background: color-mix(in srgb, var(--hairline) 45%, var(--canvas)); }
-      .leg__row { flex: 1 1 100%; }
+      .leg__c--ro {
+        border-color: transparent;
+        background: color-mix(in srgb, var(--hairline) 45%, var(--canvas));
+      }
+      .leg__row {
+        flex: 1 1 100%;
+      }
 
       /* A BANNER HAS NO MEASURE AND AT 3440 IT SHOWED. .banner is a flex card
          with no cap, so the orphan warning's four sentences rendered as one
          2,400px line — perfect contrast, unreadable prose. The gate cannot see
          this; only the picture can. Cap belongs in stripi.css; reported. */
-      .banner__d, .banner__t { max-width: 92ch; }
+      .banner__d,
+      .banner__t {
+        max-width: 92ch;
+      }
 
       /* the revision log, on the rail */
-      .chg { display: grid; grid-template-columns: 20px minmax(0,1fr) auto; gap: 0 var(--sp-m);
-        align-items: baseline; padding: 11px 0; border-top: 1px solid rgba(255,255,255,.12); }
-      .chg:first-child { border-top: 0; }
-      .chg__r { font-size: 12px; color: var(--rail-quiet); }
-      .chg__n { font-size: 14px; }
-      .chg__t { font-size: 12px; color: var(--rail-quiet); }
-      .rail__note { margin-top: var(--sp-l); padding-top: var(--sp-m);
-        border-top: 1px solid rgba(255,255,255,.22); font-size: 13px; color: var(--rail-quiet); }
+      .chg {
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr) auto;
+        gap: 0 var(--sp-m);
+        align-items: baseline;
+        padding: 11px 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .chg:first-child {
+        border-top: 0;
+      }
+      .chg__r {
+        font-size: 12px;
+        color: var(--rail-quiet);
+      }
+      .chg__n {
+        font-size: 14px;
+      }
+      .chg__t {
+        font-size: 12px;
+        color: var(--rail-quiet);
+      }
+      .rail__note {
+        margin-top: var(--sp-l);
+        padding-top: var(--sp-m);
+        border-top: 1px solid rgba(255, 255, 255, 0.22);
+        font-size: 13px;
+        color: var(--rail-quiet);
+      }
 
       /* ── ultrawide ───────────────────────────────────────────────────────
          The grid takes the whole 1800 the region rule allows, which is what
@@ -179,10 +277,21 @@
          skill — and every week cell gets its padding back. The rail's own
          content stops growing: a 700px navy card is a poster, not a log. */
       @media (min-width: 2560px) {
-        .rail, .layout__rail > .leg--box { max-width: 620px; }
-        .cg th, .cg td { padding: 7px 6px; font-size: 14px; }
-        .cg thead th { font-size: 12px; }
-        .hero__cols .lede { max-width: 66ch; }
+        .rail,
+        .layout__rail > .leg--box {
+          max-width: 620px;
+        }
+        .cg th,
+        .cg td {
+          padding: 7px 6px;
+          font-size: 14px;
+        }
+        .cg thead th {
+          font-size: 12px;
+        }
+        .hero__cols .lede {
+          max-width: 66ch;
+        }
       }
     </style>
   </head>
@@ -210,10 +319,10 @@
             <p class="eyebrow">Q3 2026 · W27 to W38 · 12 people · 144 editable cells</p>
             <h1 class="h1">Nobody on this roster is a demand&nbsp;analyst.</h1>
             <p class="lede">
-              Twelve people cover eight of the nine skills Q3 asks for. The ninth has
-              nobody against it — 0.3 FTE of demand that no one here can absorb, so it is
-              a hire and not a reshuffle. Everything else that moves this quarter is
-              two people being away in August and one in September.
+              Twelve people cover eight of the nine skills Q3 asks for. The ninth has nobody against
+              it — 0.3 FTE of demand that no one here can absorb, so it is a hire and not a
+              reshuffle. Everything else that moves this quarter is two people being away in August
+              and one in September.
             </p>
             <div class="cta">
               <button class="btn btn--p">Hire a demand analyst</button>
@@ -224,7 +333,9 @@
           <div class="figs">
             <div class="fig fig--lead">
               <div class="fig__k">Skills with nobody</div>
-              <div class="fig__v num">1 <span style="font-size:18px;color:var(--rail-quiet)">of 9</span></div>
+              <div class="fig__v num">
+                1 <span style="font-size: 18px; color: var(--rail-quiet)">of 9</span>
+              </div>
               <div class="fig__n">Demand Analyst · 0 FTE staffed</div>
             </div>
             <div class="fig">
@@ -234,7 +345,9 @@
             </div>
             <div class="fig">
               <div class="fig__k">Staffed supply</div>
-              <div class="fig__v num">11.8 <span style="font-size:18px;color:var(--ink-mute)">FTE/mo</span></div>
+              <div class="fig__v num">
+                11.8 <span style="font-size: 18px; color: var(--ink-mute)">FTE/mo</span>
+              </div>
               <div class="fig__n">Q3 average of all 144 cells</div>
             </div>
             <div class="fig">
@@ -255,13 +368,12 @@
           <div>
             <p class="banner__t">Three week cells belong to a roster that does not exist</p>
             <p class="banner__d">
-              Ada Whitfield holds 1 FTE in W40 and 1 in W41; Farid Lindqvist holds 0.5 in
-              W42. All three weeks fall in Q4.26, nobody has a Q4.26 roster row, and so
-              2.5 FTE-weeks sit in the file and in no total anywhere. Q3.26 below is
-              unaffected and correct — which is exactly why this is easy to miss, and why
-              it has twice been reported as data loss.
+              Ada Whitfield holds 1 FTE in W40 and 1 in W41; Farid Lindqvist holds 0.5 in W42. All
+              three weeks fall in Q4.26, nobody has a Q4.26 roster row, and so 2.5 FTE-weeks sit in
+              the file and in no total anywhere. Q3.26 below is unaffected and correct — which is
+              exactly why this is easy to miss, and why it has twice been reported as data loss.
             </p>
-            <p style="margin-top:10px"><a class="link" href="#">Open the Q4.26 roster →</a></p>
+            <p style="margin-top: 10px"><a class="link" href="#">Open the Q4.26 roster →</a></p>
           </div>
         </div>
 
@@ -269,11 +381,10 @@
           <div>
             <h2 class="h2">August is two people being away. It is not a trend.</h2>
             <p class="band__d">
-              Supply holds at twelve until week 31. Then Delivery loses its test engineer
-              for a week and a half and Platform its architect in week 34 — that is all of
-              August, and it costs 0.47. September loses half of Platform's data engineer
-              in week 38 and nothing else. Four thin weeks, three people, no change of
-              plan, and the quarter still averages 11.8.
+              Supply holds at twelve until week 31. Then Delivery loses its test engineer for a week
+              and a half and Platform its architect in week 34 — that is all of August, and it costs
+              0.47. September loses half of Platform's data engineer in week 38 and nothing else.
+              Four thin weeks, three people, no change of plan, and the quarter still averages 11.8.
             </p>
             <div class="stk stk--x stk--wrap gap-s" style="margin-top: var(--sp-l)">
               <span class="tag tag--cut">1 skill unstaffed</span>
@@ -285,107 +396,114 @@
             <table class="num">
               <thead>
                 <tr>
-                  <th>Skill</th><th>People</th>
-                  <th>Jul 26</th><th>Aug 26</th><th>Sep 26</th>
-                  <th>Q avg</th><th>Weeks short</th>
+                  <th>Skill</th>
+                  <th>People</th>
+                  <th>Jul 26</th>
+                  <th>Aug 26</th>
+                  <th>Sep 26</th>
+                  <th>Q avg</th>
+                  <th>Weeks short</th>
                 </tr>
               </thead>
               <tbody>
-                  <tr>
-                    <td>Solution Architect</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>0.88</td>
-                    <td>1</td>
-                    <td>0.96</td>
-                    <td>1</td>
-                  </tr>
-                  <tr>
-                    <td>Senior Engineer</td>
-                    <td>2</td>
-                    <td>2</td>
-                    <td>2</td>
-                    <td>2</td>
-                    <td>2</td>
-                    <td>0</td>
-                  </tr>
-                  <tr>
-                    <td>Engineer</td>
-                    <td>3</td>
-                    <td>3</td>
-                    <td>3</td>
-                    <td>3</td>
-                    <td>3</td>
-                    <td>0</td>
-                  </tr>
-                  <tr>
-                    <td>Junior Engineer</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>0</td>
-                  </tr>
-                  <tr>
-                    <td>Data Engineer</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>0.88</td>
-                    <td>0.96</td>
-                    <td>1</td>
-                  </tr>
-                  <tr>
-                    <td>Platform Engineer</td>
-                    <td>2</td>
-                    <td>2</td>
-                    <td>2</td>
-                    <td>2</td>
-                    <td>2</td>
-                    <td>0</td>
-                  </tr>
-                  <tr>
-                    <td>Test Engineer</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>0.65</td>
-                    <td>1</td>
-                    <td>0.88</td>
-                    <td>2</td>
-                  </tr>
-                  <tr>
-                    <td>Squad Coordinator</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>1</td>
-                    <td>0</td>
-                  </tr>
-                  <tr class="unstaffed">
-                    <td>Demand Analyst</td>
-                    <td class="neg">0</td>
-                    <td class="neg">0</td>
-                    <td class="neg">0</td>
-                    <td class="neg">0</td>
-                    <td class="neg">0</td>
-                    <td><span class="nil">—</span></td>
-                  </tr>
+                <tr>
+                  <td>Solution Architect</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>0.88</td>
+                  <td>1</td>
+                  <td>0.96</td>
+                  <td>1</td>
+                </tr>
+                <tr>
+                  <td>Senior Engineer</td>
+                  <td>2</td>
+                  <td>2</td>
+                  <td>2</td>
+                  <td>2</td>
+                  <td>2</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <td>Engineer</td>
+                  <td>3</td>
+                  <td>3</td>
+                  <td>3</td>
+                  <td>3</td>
+                  <td>3</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <td>Junior Engineer</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <td>Data Engineer</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>0.88</td>
+                  <td>0.96</td>
+                  <td>1</td>
+                </tr>
+                <tr>
+                  <td>Platform Engineer</td>
+                  <td>2</td>
+                  <td>2</td>
+                  <td>2</td>
+                  <td>2</td>
+                  <td>2</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <td>Test Engineer</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>0.65</td>
+                  <td>1</td>
+                  <td>0.88</td>
+                  <td>2</td>
+                </tr>
+                <tr>
+                  <td>Squad Coordinator</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>1</td>
+                  <td>0</td>
+                </tr>
+                <tr class="unstaffed">
+                  <td>Demand Analyst</td>
+                  <td class="neg">0</td>
+                  <td class="neg">0</td>
+                  <td class="neg">0</td>
+                  <td class="neg">0</td>
+                  <td class="neg">0</td>
+                  <td><span class="nil">—</span></td>
+                </tr>
               </tbody>
               <tfoot>
                 <tr>
-                  <td>Total supply</td><td>12</td>
-                  <td>12</td><td>11.53</td><td>11.88</td>
-                  <td>11.8</td><td>4</td>
+                  <td>Total supply</td>
+                  <td>12</td>
+                  <td>12</td>
+                  <td>11.53</td>
+                  <td>11.88</td>
+                  <td>11.8</td>
+                  <td>4</td>
                 </tr>
               </tfoot>
             </table>
-            <p class="cap" style="padding-bottom:14px">
-              Every month column foots to total supply, and the three months average to
-              the quarter. Demand Analyst is a true zero — nobody holds the skill — so it
-              is a 0 and not an em dash. Its Weeks short is the em dash, because there is
-              no week for it to be short of.
+            <p class="cap" style="padding-bottom: 14px">
+              Every month column foots to total supply, and the three months average to the quarter.
+              Demand Analyst is a true zero — nobody holds the skill — so it is a 0 and not an em
+              dash. Its Weeks short is the em dash, because there is no week for it to be short of.
             </p>
           </div>
         </div>
@@ -397,8 +515,23 @@
         <div>
           <div class="tools">
             <input class="field field--search" placeholder="Search the roster" />
-            <select class="field"><option>All areas</option><option>Platform</option><option>Delivery</option></select>
-            <select class="field"><option>All skills</option><option>Solution Architect</option><option>Senior Engineer</option><option>Engineer</option><option>Junior Engineer</option><option>Data Engineer</option><option>Platform Engineer</option><option>Test Engineer</option><option>Squad Coordinator</option><option>Demand Analyst</option></select>
+            <select class="field">
+              <option>All areas</option>
+              <option>Platform</option>
+              <option>Delivery</option>
+            </select>
+            <select class="field">
+              <option>All skills</option>
+              <option>Solution Architect</option>
+              <option>Senior Engineer</option>
+              <option>Engineer</option>
+              <option>Junior Engineer</option>
+              <option>Data Engineer</option>
+              <option>Platform Engineer</option>
+              <option>Test Engineer</option>
+              <option>Squad Coordinator</option>
+              <option>Demand Analyst</option>
+            </select>
             <button class="btn btn--s btn--sm">Add a person</button>
             <button class="btn btn--s btn--sm">Copy roster from Q2.26</button>
             <button class="btn btn--s btn--sm" disabled>Undo copy</button>
@@ -411,187 +544,779 @@
               <span class="sect__c num">6 people · 5.92 FTE</span>
               <span class="sect__d">Two half-weeks out, and nothing else moves</span>
             </div>
-            <p class="cap" style="padding-left:0; max-width:96ch">Runs the foundry itself: ingestion, environments, the shared model. Twelve editable week cells per person; every average to the right of them computes.</p>
-            <div class="card" style="margin-top:10px; overflow:hidden">
+            <p class="cap" style="padding-left: 0; max-width: 96ch">
+              Runs the foundry itself: ingestion, environments, the shared model. Twelve editable
+              week cells per person; every average to the right of them computes.
+            </p>
+            <div class="card" style="margin-top: 10px; overflow: hidden">
               <table class="cg num" aria-label="Platform weekly FTE by person, Q3.26">
-                  <colgroup>
-                    <col class="c-who" />
-                    <col span="4" class="c-wk" /><col class="c-avg" />
-                    <col span="4" class="c-wk" /><col class="c-avg" />
-                    <col span="4" class="c-wk" /><col class="c-avg" />
-                    <col class="c-q" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th class="who" scope="col">Platform roster</th>
-                      <th class="mo sep" colspan="5" scope="colgroup">Jul 2026</th>
-                      <th class="mo sep" colspan="5" scope="colgroup">Aug 2026</th>
-                      <th class="mo sep" colspan="5" scope="colgroup">Sep 2026</th>
-                      <th class="n ro qcol sep" scope="col">Q3.26</th>
-                    </tr>
-                    <tr>
-                      <th class="who" scope="col">FTE per week</th>
-                      <th class="n sep" scope="col">W27</th>
-                      <th class="n" scope="col">W28</th>
-                      <th class="n" scope="col">W29</th>
-                      <th class="n" scope="col">W30</th>
-                      <th class="n ro" scope="col">Avg</th>
-                      <th class="n sep" scope="col">W31</th>
-                      <th class="n" scope="col">W32</th>
-                      <th class="n" scope="col">W33</th>
-                      <th class="n" scope="col">W34</th>
-                      <th class="n ro" scope="col">Avg</th>
-                      <th class="n sep" scope="col">W35</th>
-                      <th class="n" scope="col">W36</th>
-                      <th class="n" scope="col">W37</th>
-                      <th class="n" scope="col">W38</th>
-                      <th class="n ro" scope="col">Avg</th>
-                      <th class="n ro qcol sep" scope="col">Avg</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr class="bnd"><th colspan="17" scope="colgroup">Solution Architect</th></tr>
-                    <tr>
-                      <th class="who" scope="row">Ada Whitfield</th>
-                      <td class="wk sep"><input id="platform-whitfield-w27" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 27" /></td>
-                      <td class="wk"><input id="platform-whitfield-w28" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 28" /></td>
-                      <td class="wk"><input id="platform-whitfield-w29" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 29" /></td>
-                      <td class="wk"><input id="platform-whitfield-w30" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-whitfield-w31" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 31" /></td>
-                      <td class="wk"><input id="platform-whitfield-w32" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 32" /></td>
-                      <td class="wk"><input id="platform-whitfield-w33" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 33" /></td>
-                      <td class="wk"><input id="platform-whitfield-w34" class="cell num" type="text" value="0.5" aria-label="Ada Whitfield, week 34" /></td>
-                      <td class="n ro">0.88</td>
-                      <td class="wk sep"><input id="platform-whitfield-w35" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 35" /></td>
-                      <td class="wk"><input id="platform-whitfield-w36" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 36" /></td>
-                      <td class="wk"><input id="platform-whitfield-w37" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 37" /></td>
-                      <td class="wk"><input id="platform-whitfield-w38" class="cell num" type="text" value="1" aria-label="Ada Whitfield, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">0.96</td>
-                    </tr>
-                    <tr class="bnd"><th colspan="17" scope="colgroup">Senior Engineer</th></tr>
-                    <tr>
-                      <th class="who" scope="row">Hugo Marchetti</th>
-                      <td class="wk sep"><input id="platform-marchetti-w27" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 27" /></td>
-                      <td class="wk"><input id="platform-marchetti-w28" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 28" /></td>
-                      <td class="wk"><input id="platform-marchetti-w29" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 29" /></td>
-                      <td class="wk"><input id="platform-marchetti-w30" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-marchetti-w31" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 31" /></td>
-                      <td class="wk"><input id="platform-marchetti-w32" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 32" /></td>
-                      <td class="wk"><input id="platform-marchetti-w33" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 33" /></td>
-                      <td class="wk"><input id="platform-marchetti-w34" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 34" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-marchetti-w35" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 35" /></td>
-                      <td class="wk"><input id="platform-marchetti-w36" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 36" /></td>
-                      <td class="wk"><input id="platform-marchetti-w37" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 37" /></td>
-                      <td class="wk"><input id="platform-marchetti-w38" class="cell num" type="text" value="1" aria-label="Hugo Marchetti, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">1</td>
-                    </tr>
-                    <tr class="bnd"><th colspan="17" scope="colgroup">Engineer</th></tr>
-                    <tr>
-                      <th class="who" scope="row">Kira Svensson</th>
-                      <td class="wk sep"><input id="platform-svensson-w27" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 27" /></td>
-                      <td class="wk"><input id="platform-svensson-w28" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 28" /></td>
-                      <td class="wk"><input id="platform-svensson-w29" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 29" /></td>
-                      <td class="wk"><input id="platform-svensson-w30" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-svensson-w31" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 31" /></td>
-                      <td class="wk"><input id="platform-svensson-w32" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 32" /></td>
-                      <td class="wk"><input id="platform-svensson-w33" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 33" /></td>
-                      <td class="wk"><input id="platform-svensson-w34" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 34" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-svensson-w35" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 35" /></td>
-                      <td class="wk"><input id="platform-svensson-w36" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 36" /></td>
-                      <td class="wk"><input id="platform-svensson-w37" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 37" /></td>
-                      <td class="wk"><input id="platform-svensson-w38" class="cell num" type="text" value="1" aria-label="Kira Svensson, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">1</td>
-                    </tr>
-                    <tr class="bnd"><th colspan="17" scope="colgroup">Data Engineer</th></tr>
-                    <tr>
-                      <th class="who" scope="row">Farid Lindqvist</th>
-                      <td class="wk sep"><input id="platform-lindqvist-w27" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 27" /></td>
-                      <td class="wk"><input id="platform-lindqvist-w28" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 28" /></td>
-                      <td class="wk"><input id="platform-lindqvist-w29" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 29" /></td>
-                      <td class="wk"><input id="platform-lindqvist-w30" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-lindqvist-w31" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 31" /></td>
-                      <td class="wk"><input id="platform-lindqvist-w32" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 32" /></td>
-                      <td class="wk"><input id="platform-lindqvist-w33" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 33" /></td>
-                      <td class="wk"><input id="platform-lindqvist-w34" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 34" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-lindqvist-w35" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 35" /></td>
-                      <td class="wk"><input id="platform-lindqvist-w36" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 36" /></td>
-                      <td class="wk"><input id="platform-lindqvist-w37" class="cell num" type="text" value="1" aria-label="Farid Lindqvist, week 37" /></td>
-                      <td class="wk"><input id="platform-lindqvist-w38" class="cell num" type="text" value="0.5" aria-label="Farid Lindqvist, week 38" /></td>
-                      <td class="n ro">0.88</td>
-                      <td class="n ro qcol sep">0.96</td>
-                    </tr>
-                    <tr class="bnd"><th colspan="17" scope="colgroup">Platform Engineer</th></tr>
-                    <tr>
-                      <th class="who" scope="row">Clara Nyberg</th>
-                      <td class="wk sep"><input id="platform-nyberg-w27" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 27" /></td>
-                      <td class="wk"><input id="platform-nyberg-w28" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 28" /></td>
-                      <td class="wk"><input id="platform-nyberg-w29" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 29" /></td>
-                      <td class="wk"><input id="platform-nyberg-w30" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-nyberg-w31" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 31" /></td>
-                      <td class="wk"><input id="platform-nyberg-w32" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 32" /></td>
-                      <td class="wk"><input id="platform-nyberg-w33" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 33" /></td>
-                      <td class="wk"><input id="platform-nyberg-w34" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 34" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-nyberg-w35" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 35" /></td>
-                      <td class="wk"><input id="platform-nyberg-w36" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 36" /></td>
-                      <td class="wk"><input id="platform-nyberg-w37" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 37" /></td>
-                      <td class="wk"><input id="platform-nyberg-w38" class="cell num" type="text" value="1" aria-label="Clara Nyberg, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">1</td>
-                    </tr>
-                    <tr>
-                      <th class="who" scope="row">Elena Okonkwo</th>
-                      <td class="wk sep"><input id="platform-okonkwo-w27" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 27" /></td>
-                      <td class="wk"><input id="platform-okonkwo-w28" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 28" /></td>
-                      <td class="wk"><input id="platform-okonkwo-w29" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 29" /></td>
-                      <td class="wk"><input id="platform-okonkwo-w30" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-okonkwo-w31" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 31" /></td>
-                      <td class="wk"><input id="platform-okonkwo-w32" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 32" /></td>
-                      <td class="wk"><input id="platform-okonkwo-w33" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 33" /></td>
-                      <td class="wk"><input id="platform-okonkwo-w34" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 34" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="platform-okonkwo-w35" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 35" /></td>
-                      <td class="wk"><input id="platform-okonkwo-w36" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 36" /></td>
-                      <td class="wk"><input id="platform-okonkwo-w37" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 37" /></td>
-                      <td class="wk"><input id="platform-okonkwo-w38" class="cell num" type="text" value="1" aria-label="Elena Okonkwo, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">1</td>
-                    </tr>
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <th class="who" scope="row">Platform FTE</th>
-                      <td class="n sep">6</td>
-                      <td class="n">6</td>
-                      <td class="n">6</td>
-                      <td class="n">6</td>
-                      <td class="n ro">6</td>
-                      <td class="n sep">6</td>
-                      <td class="n">6</td>
-                      <td class="n">6</td>
-                      <td class="n">5.5</td>
-                      <td class="n ro">5.88</td>
-                      <td class="n sep">6</td>
-                      <td class="n">6</td>
-                      <td class="n">6</td>
-                      <td class="n">5.5</td>
-                      <td class="n ro">5.88</td>
-                      <td class="n ro qcol sep">5.92</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                <colgroup>
+                  <col class="c-who" />
+                  <col span="4" class="c-wk" />
+                  <col class="c-avg" />
+                  <col span="4" class="c-wk" />
+                  <col class="c-avg" />
+                  <col span="4" class="c-wk" />
+                  <col class="c-avg" />
+                  <col class="c-q" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th class="who" scope="col">Platform roster</th>
+                    <th class="mo sep" colspan="5" scope="colgroup">Jul 2026</th>
+                    <th class="mo sep" colspan="5" scope="colgroup">Aug 2026</th>
+                    <th class="mo sep" colspan="5" scope="colgroup">Sep 2026</th>
+                    <th class="n ro qcol sep" scope="col">Q3.26</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="col">FTE per week</th>
+                    <th class="n sep" scope="col">W27</th>
+                    <th class="n" scope="col">W28</th>
+                    <th class="n" scope="col">W29</th>
+                    <th class="n" scope="col">W30</th>
+                    <th class="n ro" scope="col">Avg</th>
+                    <th class="n sep" scope="col">W31</th>
+                    <th class="n" scope="col">W32</th>
+                    <th class="n" scope="col">W33</th>
+                    <th class="n" scope="col">W34</th>
+                    <th class="n ro" scope="col">Avg</th>
+                    <th class="n sep" scope="col">W35</th>
+                    <th class="n" scope="col">W36</th>
+                    <th class="n" scope="col">W37</th>
+                    <th class="n" scope="col">W38</th>
+                    <th class="n ro" scope="col">Avg</th>
+                    <th class="n ro qcol sep" scope="col">Avg</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="bnd">
+                    <th colspan="17" scope="colgroup">Solution Architect</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Ada Whitfield</th>
+                    <td class="wk sep">
+                      <input
+                        id="platform-whitfield-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-whitfield-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-whitfield-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-whitfield-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-whitfield-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-whitfield-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-whitfield-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-whitfield-w34"
+                        class="cell num"
+                        type="text"
+                        value="0.5"
+                        aria-label="Ada Whitfield, week 34"
+                      />
+                    </td>
+                    <td class="n ro">0.88</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-whitfield-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-whitfield-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-whitfield-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-whitfield-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ada Whitfield, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">0.96</td>
+                  </tr>
+                  <tr class="bnd">
+                    <th colspan="17" scope="colgroup">Senior Engineer</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Hugo Marchetti</th>
+                    <td class="wk sep">
+                      <input
+                        id="platform-marchetti-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-marchetti-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-marchetti-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-marchetti-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-marchetti-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-marchetti-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-marchetti-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-marchetti-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 34"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-marchetti-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-marchetti-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-marchetti-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-marchetti-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Hugo Marchetti, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">1</td>
+                  </tr>
+                  <tr class="bnd">
+                    <th colspan="17" scope="colgroup">Engineer</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Kira Svensson</th>
+                    <td class="wk sep">
+                      <input
+                        id="platform-svensson-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-svensson-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-svensson-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-svensson-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-svensson-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-svensson-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-svensson-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-svensson-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 34"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-svensson-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-svensson-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-svensson-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-svensson-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Kira Svensson, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">1</td>
+                  </tr>
+                  <tr class="bnd">
+                    <th colspan="17" scope="colgroup">Data Engineer</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Farid Lindqvist</th>
+                    <td class="wk sep">
+                      <input
+                        id="platform-lindqvist-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-lindqvist-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-lindqvist-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-lindqvist-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-lindqvist-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-lindqvist-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-lindqvist-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-lindqvist-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 34"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-lindqvist-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-lindqvist-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-lindqvist-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Farid Lindqvist, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-lindqvist-w38"
+                        class="cell num"
+                        type="text"
+                        value="0.5"
+                        aria-label="Farid Lindqvist, week 38"
+                      />
+                    </td>
+                    <td class="n ro">0.88</td>
+                    <td class="n ro qcol sep">0.96</td>
+                  </tr>
+                  <tr class="bnd">
+                    <th colspan="17" scope="colgroup">Platform Engineer</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Clara Nyberg</th>
+                    <td class="wk sep">
+                      <input
+                        id="platform-nyberg-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-nyberg-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-nyberg-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-nyberg-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-nyberg-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-nyberg-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-nyberg-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-nyberg-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 34"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-nyberg-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-nyberg-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-nyberg-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-nyberg-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Clara Nyberg, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">1</td>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Elena Okonkwo</th>
+                    <td class="wk sep">
+                      <input
+                        id="platform-okonkwo-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-okonkwo-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-okonkwo-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-okonkwo-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-okonkwo-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-okonkwo-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-okonkwo-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-okonkwo-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 34"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="platform-okonkwo-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-okonkwo-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-okonkwo-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="platform-okonkwo-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Elena Okonkwo, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">1</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th class="who" scope="row">Platform FTE</th>
+                    <td class="n sep">6</td>
+                    <td class="n">6</td>
+                    <td class="n">6</td>
+                    <td class="n">6</td>
+                    <td class="n ro">6</td>
+                    <td class="n sep">6</td>
+                    <td class="n">6</td>
+                    <td class="n">6</td>
+                    <td class="n">5.5</td>
+                    <td class="n ro">5.88</td>
+                    <td class="n sep">6</td>
+                    <td class="n">6</td>
+                    <td class="n">6</td>
+                    <td class="n">5.5</td>
+                    <td class="n ro">5.88</td>
+                    <td class="n ro qcol sep">5.92</td>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
           </div>
 
@@ -601,216 +1326,814 @@
               <span class="sect__c num">6 people · 5.88 FTE</span>
               <span class="sect__d">Loses a week and a half of testing in August</span>
             </div>
-            <p class="cap" style="padding-left:0; max-width:96ch">Ships against the Work Orders: build, test, coordination. Twelve editable week cells per person; every average to the right of them computes.</p>
+            <p class="cap" style="padding-left: 0; max-width: 96ch">
+              Ships against the Work Orders: build, test, coordination. Twelve editable week cells
+              per person; every average to the right of them computes.
+            </p>
 
-            <div class="banner banner--caution" style="margin-top:14px">
+            <div class="banner banner--caution" style="margin-top: 14px">
               <div>
                 <p class="banner__t">Greta Basile, W36 is above 1 FTE</p>
                 <p class="banner__d">
-                  A person cannot be more than one full-time equivalent. The cell keeps the
-                  1.4 you typed so you can see it; every average on this page still reads
-                  the last saved value, 1.
+                  A person cannot be more than one full-time equivalent. The cell keeps the 1.4 you
+                  typed so you can see it; every average on this page still reads the last saved
+                  value, 1.
                 </p>
               </div>
             </div>
 
-            <div class="card" style="margin-top:14px; overflow:hidden">
+            <div class="card" style="margin-top: 14px; overflow: hidden">
               <table class="cg num" aria-label="Delivery weekly FTE by person, Q3.26">
-                  <colgroup>
-                    <col class="c-who" />
-                    <col span="4" class="c-wk" /><col class="c-avg" />
-                    <col span="4" class="c-wk" /><col class="c-avg" />
-                    <col span="4" class="c-wk" /><col class="c-avg" />
-                    <col class="c-q" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th class="who" scope="col">Delivery roster</th>
-                      <th class="mo sep" colspan="5" scope="colgroup">Jul 2026</th>
-                      <th class="mo sep" colspan="5" scope="colgroup">Aug 2026</th>
-                      <th class="mo sep" colspan="5" scope="colgroup">Sep 2026</th>
-                      <th class="n ro qcol sep" scope="col">Q3.26</th>
-                    </tr>
-                    <tr>
-                      <th class="who" scope="col">FTE per week</th>
-                      <th class="n sep" scope="col">W27</th>
-                      <th class="n" scope="col">W28</th>
-                      <th class="n" scope="col">W29</th>
-                      <th class="n" scope="col">W30</th>
-                      <th class="n ro" scope="col">Avg</th>
-                      <th class="n sep" scope="col">W31</th>
-                      <th class="n" scope="col">W32</th>
-                      <th class="n" scope="col">W33</th>
-                      <th class="n" scope="col">W34</th>
-                      <th class="n ro" scope="col">Avg</th>
-                      <th class="n sep" scope="col">W35</th>
-                      <th class="n" scope="col">W36</th>
-                      <th class="n" scope="col">W37</th>
-                      <th class="n" scope="col">W38</th>
-                      <th class="n ro" scope="col">Avg</th>
-                      <th class="n ro qcol sep" scope="col">Avg</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr class="bnd"><th colspan="17" scope="colgroup">Senior Engineer</th></tr>
-                    <tr>
-                      <th class="who" scope="row">Bruno Castellan</th>
-                      <td class="wk sep"><input id="delivery-castellan-w27" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 27" /></td>
-                      <td class="wk"><input id="delivery-castellan-w28" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 28" /></td>
-                      <td class="wk"><input id="delivery-castellan-w29" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 29" /></td>
-                      <td class="wk"><input id="delivery-castellan-w30" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-castellan-w31" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 31" /></td>
-                      <td class="wk"><input id="delivery-castellan-w32" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 32" /></td>
-                      <td class="wk"><input id="delivery-castellan-w33" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 33" /></td>
-                      <td class="wk"><input id="delivery-castellan-w34" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 34" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-castellan-w35" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 35" /></td>
-                      <td class="wk"><input id="delivery-castellan-w36" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 36" /></td>
-                      <td class="wk"><input id="delivery-castellan-w37" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 37" /></td>
-                      <td class="wk"><input id="delivery-castellan-w38" class="cell num" type="text" value="1" aria-label="Bruno Castellan, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">1</td>
-                    </tr>
-                    <tr class="bnd"><th colspan="17" scope="colgroup">Engineer</th></tr>
-                    <tr>
-                      <th class="who" scope="row">Dmitri Halloran</th>
-                      <td class="wk sep"><input id="delivery-halloran-w27" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 27" /></td>
-                      <td class="wk"><input id="delivery-halloran-w28" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 28" /></td>
-                      <td class="wk"><input id="delivery-halloran-w29" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 29" /></td>
-                      <td class="wk"><input id="delivery-halloran-w30" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-halloran-w31" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 31" /></td>
-                      <td class="wk"><input id="delivery-halloran-w32" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 32" /></td>
-                      <td class="wk"><input id="delivery-halloran-w33" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 33" /></td>
-                      <td class="wk"><input id="delivery-halloran-w34" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 34" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-halloran-w35" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 35" /></td>
-                      <td class="wk"><input id="delivery-halloran-w36" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 36" /></td>
-                      <td class="wk"><input id="delivery-halloran-w37" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 37" /></td>
-                      <td class="wk"><input id="delivery-halloran-w38" class="cell num" type="text" value="1" aria-label="Dmitri Halloran, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">1</td>
-                    </tr>
-                    <tr>
-                      <th class="who" scope="row">Greta Basile</th>
-                      <td class="wk sep"><input id="delivery-basile-w27" class="cell num" type="text" value="1" aria-label="Greta Basile, week 27" /></td>
-                      <td class="wk"><input id="delivery-basile-w28" class="cell num" type="text" value="1" aria-label="Greta Basile, week 28" /></td>
-                      <td class="wk"><input id="delivery-basile-w29" class="cell num" type="text" value="1" aria-label="Greta Basile, week 29" /></td>
-                      <td class="wk"><input id="delivery-basile-w30" class="cell num" type="text" value="1" aria-label="Greta Basile, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-basile-w31" class="cell num" type="text" value="1" aria-label="Greta Basile, week 31" /></td>
-                      <td class="wk"><input id="delivery-basile-w32" class="cell num" type="text" value="1" aria-label="Greta Basile, week 32" /></td>
-                      <td class="wk"><input id="delivery-basile-w33" class="cell num" type="text" value="1" aria-label="Greta Basile, week 33" /></td>
-                      <td class="wk"><input id="delivery-basile-w34" class="cell num" type="text" value="1" aria-label="Greta Basile, week 34" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-basile-w35" class="cell num" type="text" value="1" aria-label="Greta Basile, week 35" /></td>
-                      <td class="wk"><input id="delivery-basile-w36" class="cell cell--bad num" type="text" value="1.4" aria-invalid="true" aria-label="Greta Basile, week 36" /></td>
-                      <td class="wk"><input id="delivery-basile-w37" class="cell num" type="text" value="1" aria-label="Greta Basile, week 37" /></td>
-                      <td class="wk"><input id="delivery-basile-w38" class="cell num" type="text" value="1" aria-label="Greta Basile, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">1</td>
-                    </tr>
-                    <tr class="bnd"><th colspan="17" scope="colgroup">Test Engineer</th></tr>
-                    <tr>
-                      <th class="who" scope="row">Ines Delacroix</th>
-                      <td class="wk sep"><input id="delivery-delacroix-w27" class="cell num" type="text" value="1" aria-label="Ines Delacroix, week 27" /></td>
-                      <td class="wk"><input id="delivery-delacroix-w28" class="cell num" type="text" value="1" aria-label="Ines Delacroix, week 28" /></td>
-                      <td class="wk"><input id="delivery-delacroix-w29" class="cell num" type="text" value="1" aria-label="Ines Delacroix, week 29" /></td>
-                      <td class="wk"><input id="delivery-delacroix-w30" class="cell num" type="text" value="1" aria-label="Ines Delacroix, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-delacroix-w31" class="cell num" type="text" value="0" aria-label="Ines Delacroix, week 31" /></td>
-                      <td class="wk"><input id="delivery-delacroix-w32" class="cell cell--f num" type="text" value="0.6" aria-label="Ines Delacroix, week 32" /></td>
-                      <td class="wk"><input id="delivery-delacroix-w33" class="cell num" type="text" value="1" aria-label="Ines Delacroix, week 33" /></td>
-                      <td class="wk"><input id="delivery-delacroix-w34" class="cell num" type="text" value="1" aria-label="Ines Delacroix, week 34" /></td>
-                      <td class="n ro">0.65</td>
-                      <td class="wk sep"><input id="delivery-delacroix-w35" class="cell num" type="text" value="1" aria-label="Ines Delacroix, week 35" /></td>
-                      <td class="wk"><input id="delivery-delacroix-w36" class="cell num" type="text" value="1" aria-label="Ines Delacroix, week 36" /></td>
-                      <td class="wk"><input id="delivery-delacroix-w37" class="cell num" type="text" value="1" aria-label="Ines Delacroix, week 37" /></td>
-                      <td class="wk"><input id="delivery-delacroix-w38" class="cell num" type="text" value="1" aria-label="Ines Delacroix, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">0.88</td>
-                    </tr>
-                    <tr class="bnd"><th colspan="17" scope="colgroup">Junior Engineer</th></tr>
-                    <tr>
-                      <th class="who" scope="row">Janek Oyelaran</th>
-                      <td class="wk sep"><input id="delivery-oyelaran-w27" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 27" /></td>
-                      <td class="wk"><input id="delivery-oyelaran-w28" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 28" /></td>
-                      <td class="wk"><input id="delivery-oyelaran-w29" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 29" /></td>
-                      <td class="wk"><input id="delivery-oyelaran-w30" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-oyelaran-w31" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 31" /></td>
-                      <td class="wk"><input id="delivery-oyelaran-w32" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 32" /></td>
-                      <td class="wk"><input id="delivery-oyelaran-w33" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 33" /></td>
-                      <td class="wk"><input id="delivery-oyelaran-w34" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 34" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-oyelaran-w35" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 35" /></td>
-                      <td class="wk"><input id="delivery-oyelaran-w36" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 36" /></td>
-                      <td class="wk"><input id="delivery-oyelaran-w37" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 37" /></td>
-                      <td class="wk"><input id="delivery-oyelaran-w38" class="cell num" type="text" value="1" aria-label="Janek Oyelaran, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">1</td>
-                    </tr>
-                    <tr class="bnd"><th colspan="17" scope="colgroup">Squad Coordinator</th></tr>
-                    <tr>
-                      <th class="who" scope="row">Luca Fontaine</th>
-                      <td class="wk sep"><input id="delivery-fontaine-w27" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 27" /></td>
-                      <td class="wk"><input id="delivery-fontaine-w28" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 28" /></td>
-                      <td class="wk"><input id="delivery-fontaine-w29" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 29" /></td>
-                      <td class="wk"><input id="delivery-fontaine-w30" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 30" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-fontaine-w31" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 31" /></td>
-                      <td class="wk"><input id="delivery-fontaine-w32" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 32" /></td>
-                      <td class="wk"><input id="delivery-fontaine-w33" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 33" /></td>
-                      <td class="wk"><input id="delivery-fontaine-w34" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 34" /></td>
-                      <td class="n ro">1</td>
-                      <td class="wk sep"><input id="delivery-fontaine-w35" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 35" /></td>
-                      <td class="wk"><input id="delivery-fontaine-w36" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 36" /></td>
-                      <td class="wk"><input id="delivery-fontaine-w37" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 37" /></td>
-                      <td class="wk"><input id="delivery-fontaine-w38" class="cell num" type="text" value="1" aria-label="Luca Fontaine, week 38" /></td>
-                      <td class="n ro">1</td>
-                      <td class="n ro qcol sep">1</td>
-                    </tr>
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <th class="who" scope="row">Delivery FTE</th>
-                      <td class="n sep">6</td>
-                      <td class="n">6</td>
-                      <td class="n">6</td>
-                      <td class="n">6</td>
-                      <td class="n ro">6</td>
-                      <td class="n sep">5</td>
-                      <td class="n">5.6</td>
-                      <td class="n">6</td>
-                      <td class="n">6</td>
-                      <td class="n ro">5.65</td>
-                      <td class="n sep">6</td>
-                      <td class="n">6</td>
-                      <td class="n">6</td>
-                      <td class="n">6</td>
-                      <td class="n ro">6</td>
-                      <td class="n ro qcol sep">5.88</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                <colgroup>
+                  <col class="c-who" />
+                  <col span="4" class="c-wk" />
+                  <col class="c-avg" />
+                  <col span="4" class="c-wk" />
+                  <col class="c-avg" />
+                  <col span="4" class="c-wk" />
+                  <col class="c-avg" />
+                  <col class="c-q" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th class="who" scope="col">Delivery roster</th>
+                    <th class="mo sep" colspan="5" scope="colgroup">Jul 2026</th>
+                    <th class="mo sep" colspan="5" scope="colgroup">Aug 2026</th>
+                    <th class="mo sep" colspan="5" scope="colgroup">Sep 2026</th>
+                    <th class="n ro qcol sep" scope="col">Q3.26</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="col">FTE per week</th>
+                    <th class="n sep" scope="col">W27</th>
+                    <th class="n" scope="col">W28</th>
+                    <th class="n" scope="col">W29</th>
+                    <th class="n" scope="col">W30</th>
+                    <th class="n ro" scope="col">Avg</th>
+                    <th class="n sep" scope="col">W31</th>
+                    <th class="n" scope="col">W32</th>
+                    <th class="n" scope="col">W33</th>
+                    <th class="n" scope="col">W34</th>
+                    <th class="n ro" scope="col">Avg</th>
+                    <th class="n sep" scope="col">W35</th>
+                    <th class="n" scope="col">W36</th>
+                    <th class="n" scope="col">W37</th>
+                    <th class="n" scope="col">W38</th>
+                    <th class="n ro" scope="col">Avg</th>
+                    <th class="n ro qcol sep" scope="col">Avg</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="bnd">
+                    <th colspan="17" scope="colgroup">Senior Engineer</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Bruno Castellan</th>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-castellan-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-castellan-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-castellan-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-castellan-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-castellan-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-castellan-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-castellan-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-castellan-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 34"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-castellan-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-castellan-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-castellan-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-castellan-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Bruno Castellan, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">1</td>
+                  </tr>
+                  <tr class="bnd">
+                    <th colspan="17" scope="colgroup">Engineer</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Dmitri Halloran</th>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-halloran-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-halloran-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-halloran-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-halloran-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-halloran-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-halloran-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-halloran-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-halloran-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 34"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-halloran-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-halloran-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-halloran-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-halloran-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Dmitri Halloran, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">1</td>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Greta Basile</th>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-basile-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-basile-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-basile-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-basile-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-basile-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-basile-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-basile-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-basile-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 34"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-basile-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-basile-w36"
+                        class="cell cell--bad num"
+                        type="text"
+                        value="1.4"
+                        aria-invalid="true"
+                        aria-label="Greta Basile, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-basile-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-basile-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Greta Basile, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">1</td>
+                  </tr>
+                  <tr class="bnd">
+                    <th colspan="17" scope="colgroup">Test Engineer</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Ines Delacroix</th>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-delacroix-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ines Delacroix, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-delacroix-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ines Delacroix, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-delacroix-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ines Delacroix, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-delacroix-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ines Delacroix, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-delacroix-w31"
+                        class="cell num"
+                        type="text"
+                        value="0"
+                        aria-label="Ines Delacroix, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-delacroix-w32"
+                        class="cell cell--f num"
+                        type="text"
+                        value="0.6"
+                        aria-label="Ines Delacroix, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-delacroix-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ines Delacroix, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-delacroix-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ines Delacroix, week 34"
+                      />
+                    </td>
+                    <td class="n ro">0.65</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-delacroix-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ines Delacroix, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-delacroix-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ines Delacroix, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-delacroix-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ines Delacroix, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-delacroix-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Ines Delacroix, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">0.88</td>
+                  </tr>
+                  <tr class="bnd">
+                    <th colspan="17" scope="colgroup">Junior Engineer</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Janek Oyelaran</th>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-oyelaran-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-oyelaran-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-oyelaran-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-oyelaran-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-oyelaran-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-oyelaran-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-oyelaran-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-oyelaran-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 34"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-oyelaran-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-oyelaran-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-oyelaran-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-oyelaran-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Janek Oyelaran, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">1</td>
+                  </tr>
+                  <tr class="bnd">
+                    <th colspan="17" scope="colgroup">Squad Coordinator</th>
+                  </tr>
+                  <tr>
+                    <th class="who" scope="row">Luca Fontaine</th>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-fontaine-w27"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 27"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-fontaine-w28"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 28"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-fontaine-w29"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 29"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-fontaine-w30"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 30"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-fontaine-w31"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 31"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-fontaine-w32"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 32"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-fontaine-w33"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 33"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-fontaine-w34"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 34"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="wk sep">
+                      <input
+                        id="delivery-fontaine-w35"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 35"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-fontaine-w36"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 36"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-fontaine-w37"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 37"
+                      />
+                    </td>
+                    <td class="wk">
+                      <input
+                        id="delivery-fontaine-w38"
+                        class="cell num"
+                        type="text"
+                        value="1"
+                        aria-label="Luca Fontaine, week 38"
+                      />
+                    </td>
+                    <td class="n ro">1</td>
+                    <td class="n ro qcol sep">1</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th class="who" scope="row">Delivery FTE</th>
+                    <td class="n sep">6</td>
+                    <td class="n">6</td>
+                    <td class="n">6</td>
+                    <td class="n">6</td>
+                    <td class="n ro">6</td>
+                    <td class="n sep">5</td>
+                    <td class="n">5.6</td>
+                    <td class="n">6</td>
+                    <td class="n">6</td>
+                    <td class="n ro">5.65</td>
+                    <td class="n sep">6</td>
+                    <td class="n">6</td>
+                    <td class="n">6</td>
+                    <td class="n">6</td>
+                    <td class="n ro">6</td>
+                    <td class="n ro qcol sep">5.88</td>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
           </div>
 
           <div class="leg leg--box" style="margin-top: var(--sp-l)">
             <span class="leg__i"><i class="leg__c num">1</i> editable week</span>
             <span class="leg__i"><i class="leg__c cell--f num">0.6</i> focused</span>
-            <span class="leg__i"><i class="leg__c cell--bad num">1.4</i> rejected, above 1 FTE</span>
-            <span class="leg__i"><i class="leg__c leg__c--ro num">0.88</i> computed, read-only</span>
-            <span class="leg__i">A month average is four weeks. A quarter average is three months.</span>
+            <span class="leg__i"
+              ><i class="leg__c cell--bad num">1.4</i> rejected, above 1 FTE</span
+            >
+            <span class="leg__i"
+              ><i class="leg__c leg__c--ro num">0.88</i> computed, read-only</span
+            >
+            <span class="leg__i"
+              >A month average is four weeks. A quarter average is three months.</span
+            >
           </div>
 
-          <p class="cap" style="padding-left:0; max-width:96ch">
-            144 cells you can type in; every other figure in both grids is worked out
-            from them. Nothing on this screen fixes the demand analyst, because nobody
-            on the roster can take it.
-            Engineering is the bigger number — 2.2 FTE short across senior and mid — and
-            that one the estimates can move.
+          <p class="cap" style="padding-left: 0; max-width: 96ch">
+            144 cells you can type in; every other figure in both grids is worked out from them.
+            Nothing on this screen fixes the demand analyst, because nobody on the roster can take
+            it. Engineering is the bigger number — 2.2 FTE short across senior and mid — and that
+            one the estimates can move.
           </p>
         </div>
 
@@ -818,18 +2141,44 @@
           <div class="layout__rail">
             <div class="rail">
               <h3>Six revisions, and four of them are week cells</h3>
-              <p>The other two are the copy that created the cells and the quarter opening
-                itself. The averages you are reading were recomputed at 09:42.</p>
+              <p>
+                The other two are the copy that created the cells and the quarter opening itself.
+                The averages you are reading were recomputed at 09:42.
+              </p>
               <div style="margin-top: var(--sp-l)">
-                <div class="chg"><span class="chg__r num">F</span><span class="chg__n">Delacroix W31 set to 0</span><span class="chg__t num">09:42</span></div>
-                <div class="chg"><span class="chg__r num">E</span><span class="chg__n">Delacroix W32 set to 0.6</span><span class="chg__t num">09:41</span></div>
-                <div class="chg"><span class="chg__r num">D</span><span class="chg__n">Lindqvist W38 set to 0.5</span><span class="chg__t num">09:38</span></div>
-                <div class="chg"><span class="chg__r num">C</span><span class="chg__n">Whitfield W34 set to 0.5</span><span class="chg__t num">09:36</span></div>
-                <div class="chg"><span class="chg__r num">B</span><span class="chg__n">Roster copied from Q2.26</span><span class="chg__t num">09:12</span></div>
-                <div class="chg"><span class="chg__r num">A</span><span class="chg__n">Quarter opened</span><span class="chg__t num">09:11</span></div>
+                <div class="chg">
+                  <span class="chg__r num">F</span><span class="chg__n">Delacroix W31 set to 0</span
+                  ><span class="chg__t num">09:42</span>
+                </div>
+                <div class="chg">
+                  <span class="chg__r num">E</span
+                  ><span class="chg__n">Delacroix W32 set to 0.6</span
+                  ><span class="chg__t num">09:41</span>
+                </div>
+                <div class="chg">
+                  <span class="chg__r num">D</span
+                  ><span class="chg__n">Lindqvist W38 set to 0.5</span
+                  ><span class="chg__t num">09:38</span>
+                </div>
+                <div class="chg">
+                  <span class="chg__r num">C</span
+                  ><span class="chg__n">Whitfield W34 set to 0.5</span
+                  ><span class="chg__t num">09:36</span>
+                </div>
+                <div class="chg">
+                  <span class="chg__r num">B</span
+                  ><span class="chg__n">Roster copied from Q2.26</span
+                  ><span class="chg__t num">09:12</span>
+                </div>
+                <div class="chg">
+                  <span class="chg__r num">A</span><span class="chg__n">Quarter opened</span
+                  ><span class="chg__t num">09:11</span>
+                </div>
               </div>
-              <p class="rail__note">The W36 edit is not in this list. A rejected value is
-                never saved, so it never becomes a revision.</p>
+              <p class="rail__note">
+                The W36 edit is not in this list. A rejected value is never saved, so it never
+                becomes a revision.
+              </p>
               <button class="btn btn--p">See what the projects demand</button>
             </div>
 
@@ -844,35 +2193,47 @@
                  stripi.css's own rule, from 01-overview: a meter takes a hue only
                  when the row is outside tolerance. None of these are. -->
             <div class="leg leg--box" style="margin-top: var(--sp-l)">
-              <span class="leg__i leg__row" style="color: var(--ink)">How far under a full roster</span>
+              <span class="leg__i leg__row" style="color: var(--ink)"
+                >How far under a full roster</span
+              >
               <span class="leg__i leg__row">
-                <span class="num" style="flex:0 0 auto;width:34px">Jul</span>
-                <span class="meter" style="flex:1 1 auto"><i style="width:0%"></i></span>
-                <span class="num" style="flex:0 0 auto;width:70px;text-align:right">0 FTE</span>
+                <span class="num" style="flex: 0 0 auto; width: 34px">Jul</span>
+                <span class="meter" style="flex: 1 1 auto"><i style="width: 0%"></i></span>
+                <span class="num" style="flex: 0 0 auto; width: 70px; text-align: right"
+                  >0 FTE</span
+                >
               </span>
               <span class="leg__i leg__row">
-                <span class="num" style="flex:0 0 auto;width:34px">Aug</span>
-                <span class="meter" style="flex:1 1 auto"><i style="width:47%"></i></span>
-                <span class="num" style="flex:0 0 auto;width:70px;text-align:right">0.47 FTE</span>
+                <span class="num" style="flex: 0 0 auto; width: 34px">Aug</span>
+                <span class="meter" style="flex: 1 1 auto"><i style="width: 47%"></i></span>
+                <span class="num" style="flex: 0 0 auto; width: 70px; text-align: right"
+                  >0.47 FTE</span
+                >
               </span>
               <span class="leg__i leg__row">
-                <span class="num" style="flex:0 0 auto;width:34px">Sep</span>
-                <span class="meter" style="flex:1 1 auto"><i style="width:12%"></i></span>
-                <span class="num" style="flex:0 0 auto;width:70px;text-align:right">0.12 FTE</span>
+                <span class="num" style="flex: 0 0 auto; width: 34px">Sep</span>
+                <span class="meter" style="flex: 1 1 auto"><i style="width: 12%"></i></span>
+                <span class="num" style="flex: 0 0 auto; width: 70px; text-align: right"
+                  >0.12 FTE</span
+                >
               </span>
-              <span class="leg__i">Each bar is 12 minus that month, on a scale of one whole
-                person. No bar takes a colour, because no month breaks the half-FTE
-                tolerance — August comes within 0.03 of it and stops.</span>
+              <span class="leg__i"
+                >Each bar is 12 minus that month, on a scale of one whole person. No bar takes a
+                colour, because no month breaks the half-FTE tolerance — August comes within 0.03 of
+                it and stops.</span
+              >
             </div>
           </div>
         </aside>
       </div>
     </section>
 
-    <footer><div class="wrap">Unified Foundry · Q3.26 · rev F · figures are the scrubbed demo seed</div></footer>
+    <footer>
+      <div class="wrap">Unified Foundry · Q3.26 · rev F · figures are the scrubbed demo seed</div>
+    </footer>
     <div class="mockbar">
-      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
-      <button onclick="document.documentElement.dataset.theme='dark'">Dark</button>
+      <button onclick="document.documentElement.dataset.theme = 'light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme = 'dark'">Dark</button>
     </div>
   </body>
 </html>

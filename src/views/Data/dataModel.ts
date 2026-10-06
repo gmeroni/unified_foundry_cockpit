@@ -346,9 +346,11 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
 
   // ---- skills -------------------------------------------------------------
   const peopleBySkill = new Map<string, number>();
-  for (const r of resources) peopleBySkill.set(r.skillProfileId, (peopleBySkill.get(r.skillProfileId) ?? 0) + 1);
+  for (const r of resources)
+    peopleBySkill.set(r.skillProfileId, (peopleBySkill.get(r.skillProfileId) ?? 0) + 1);
   const rowsBySkill = new Map<string, number>();
-  for (const r of estimateRows) rowsBySkill.set(r.skillProfileId, (rowsBySkill.get(r.skillProfileId) ?? 0) + 1);
+  for (const r of estimateRows)
+    rowsBySkill.set(r.skillProfileId, (rowsBySkill.get(r.skillProfileId) ?? 0) + 1);
 
   const ordered = [...skills].sort((a, b) => a.order - b.order);
   const skillRows: SkillRowModel[] = ordered.map((s, i) => {
@@ -461,8 +463,7 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
         : `${e.kind === 'flexPremium' ? 'premium-flex skills' : 'every other skill'} past the pool, on projects created ${e.legacy ? `before ${cutoff}` : `from ${cutoff}`}`,
     legacy: e.legacy,
   }));
-  const rateSpan =
-    card.length > 0 ? { min: card[0].rate, max: card[card.length - 1].rate } : null;
+  const rateSpan = card.length > 0 ? { min: card[0].rate, max: card[card.length - 1].rate } : null;
   const issues = rateIssues(rateConfig, currency);
 
   // ---- inert controls -----------------------------------------------------

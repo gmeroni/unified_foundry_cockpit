@@ -56,62 +56,62 @@ the same change, not a dangling `var()`.
 
 ## Correction to the plan: done-criterion 6 is obsolete
 
-The plan's criterion reads *"`--c-accent` does not exist. Every chromatic pixel
-on screen is data."* That was **SHEET's** argument — a drawing has no brand
+The plan's criterion reads _"`--c-accent` does not exist. Every chromatic pixel
+on screen is data."_ That was **SHEET's** argument — a drawing has no brand
 colour. Stripi is the opposite kind of system: it has one signature indigo and
 spends it on exactly one meaning. So `--c-accent` does not get deleted, it gets
 **repointed to `--primary` `#533afd`**, and the discipline that mattered is kept
-a different way: indigo means *interactive* and nothing else wears it.
+a different way: indigo means _interactive_ and nothing else wears it.
 
 **The test suite settles this independently of the design argument.**
 `roadmapImage.ts`'s pinned constant map includes `ACCENT: '--c-accent'` and
-`ACCENT_WEAK: '--c-accent-weak'`, and `tokens.test.mjs` fails with *"a constant
-this test pins is no longer in roadmapImage.ts"* if either disappears. Deleting
+`ACCENT_WEAK: '--c-accent-weak'`, and `tokens.test.mjs` fails with _"a constant
+this test pins is no longer in roadmapImage.ts"_ if either disappears. Deleting
 `--c-accent` was never available without also rewriting the deck exporter and
 its test. Same for `PIPELINE: '--c-pipeline'` and `NEUTRAL_WEAK:
 '--c-neutral-weak'` — both must keep existing as tokens with values, which is
-why "pipeline takes no hue" has to be implemented as *pointing the token at a
-neutral plus adding the hatch*, not as removing the token.
+why "pipeline takes no hue" has to be implemented as _pointing the token at a
+neutral plus adding the hatch_, not as removing the token.
 
 The collision the criterion was really aimed at is gone regardless.
 `--c-accent #5b5bd6` and `--c-fund-core #3b5bdb` were 12° apart in one family,
 and `--c-status-progress` was byte-identical to `--c-fund-core`. Under this
 port, three of those four tokens no longer exist and `--fund-core` has been
-re-hued to `#2a5b9e` — *after* the same collision reappeared in the mockups
+re-hued to `#2a5b9e` — _after_ the same collision reappeared in the mockups
 between `--fund-core` and `--primary-deep`, which is how little it takes.
 
 ## The light mapping
 
-| `tokens.css` | becomes | note |
-|---|---|---|
-| `--c-bg` `#f3f4f8` | `#ffffff` | the page is white; depth is a keyline |
-| `--c-surface` `#fdfdfe` | `#ffffff` | must still differ from dark — test 3 |
-| ↑ | **check the export** | see below |
-| `--c-surface-2` | `#f6f9fc` | `canvas-soft`, the band ground |
-| `--c-border` | `#e3e8ee` | `hairline` |
-| `--c-border-strong` | `#6b8fb5` | `hairline-input`; 3.38:1, WCAG 1.4.11 |
-| `--c-text` | `#0d253d` | `ink` |
-| `--c-text-muted` | `#273951` | `ink-2` |
-| `--c-text-faint` | `#616f88` | `ink-mute`, darkened from Stripi's 4.49 |
-| `--c-accent` | `#533afd` | `primary` |
-| `--c-accent-weak` | `#b9b9f9` | `primary-subdued` |
-| `--c-accent-text` | `#ffffff` | |
-| `--c-deficit` | `#a8113f` | text ink, 7.46 |
-| `--c-deficit-weak` | `--tint-deficit-1` | and the 2/3 steps are new |
-| `--c-surplus` | `#0e6027` | |
-| `--c-surplus-weak` | `--tint-surplus-1` | |
-| `--c-warn` | `#684e00` | text ink |
-| `--c-neutral` | `#616f88` | |
-| `--c-pipeline` | **no hue** | pipeline is `.hatch`; see below |
-| `--c-fund-core` | `#2a5b9e` | re-hued off `--primary-deep` |
-| `--c-fund-growth` | `#0f766e` | |
-| `--c-fund-value` | `#8a5a2b` | |
-| `--c-fund-da` | `#7c3aed` | |
-| `--r-sm` 8 | 6 | |
-| `--r-input` 10 | 6 | |
-| `--r-card` 16 | 12 | 16 on a flat opaque card reads consumer |
-| `--r-pill` | 9999px | |
-| `--glass-*`, `--sh-glass` | deleted | with `glass.css` |
+| `tokens.css`              | becomes              | note                                    |
+| ------------------------- | -------------------- | --------------------------------------- |
+| `--c-bg` `#f3f4f8`        | `#ffffff`            | the page is white; depth is a keyline   |
+| `--c-surface` `#fdfdfe`   | `#ffffff`            | must still differ from dark — test 3    |
+| ↑                         | **check the export** | see below                               |
+| `--c-surface-2`           | `#f6f9fc`            | `canvas-soft`, the band ground          |
+| `--c-border`              | `#e3e8ee`            | `hairline`                              |
+| `--c-border-strong`       | `#6b8fb5`            | `hairline-input`; 3.38:1, WCAG 1.4.11   |
+| `--c-text`                | `#0d253d`            | `ink`                                   |
+| `--c-text-muted`          | `#273951`            | `ink-2`                                 |
+| `--c-text-faint`          | `#616f88`            | `ink-mute`, darkened from Stripi's 4.49 |
+| `--c-accent`              | `#533afd`            | `primary`                               |
+| `--c-accent-weak`         | `#b9b9f9`            | `primary-subdued`                       |
+| `--c-accent-text`         | `#ffffff`            |                                         |
+| `--c-deficit`             | `#a8113f`            | text ink, 7.46                          |
+| `--c-deficit-weak`        | `--tint-deficit-1`   | and the 2/3 steps are new               |
+| `--c-surplus`             | `#0e6027`            |                                         |
+| `--c-surplus-weak`        | `--tint-surplus-1`   |                                         |
+| `--c-warn`                | `#684e00`            | text ink                                |
+| `--c-neutral`             | `#616f88`            |                                         |
+| `--c-pipeline`            | **no hue**           | pipeline is `.hatch`; see below         |
+| `--c-fund-core`           | `#2a5b9e`            | re-hued off `--primary-deep`            |
+| `--c-fund-growth`         | `#0f766e`            |                                         |
+| `--c-fund-value`          | `#8a5a2b`            |                                         |
+| `--c-fund-da`             | `#7c3aed`            |                                         |
+| `--r-sm` 8                | 6                    |                                         |
+| `--r-input` 10            | 6                    |                                         |
+| `--r-card` 16             | 12                   | 16 on a flat opaque card reads consumer |
+| `--r-pill`                | 9999px               |                                         |
+| `--glass-*`, `--sh-glass` | deleted              | with `glass.css`                        |
 
 **New, and they do not exist today:** the `--fill-*` set (3:1 non-text, distinct
 from the 4.5:1 inks — conflating them is what made an earlier round's charts
@@ -140,7 +140,7 @@ model is a keyline and this direction follows it. **A deck slide is not a
 screen.** If both resolve to `#ffffff` the exported PNG is a white card on a
 white canvas, and whether it still reads depends entirely on whether the
 exporter actually strokes `BORDER`. It pins a `BORDER` constant, so it probably
-does — *probably* is not good enough for the artefact this app exists to
+does — _probably_ is not good enough for the artefact this app exists to
 produce. Generate a roadmap PNG and a projects-summary PNG and **look at them**
 before accepting this row of the mapping. If the card vanishes, the fix is
 `--c-bg: #f6f9fc` (the band ground) rather than weakening the card, because a
@@ -154,7 +154,7 @@ agree perfectly on being white.
 ## Two things the mockups decided that the token file must carry
 
 - **Pipeline takes no hue at all.** `--c-pipeline`/`--c-pipeline-weak` are a
-  cyan today. Under this direction contracted-vs-pipeline is a *fill pattern*,
+  cyan today. Under this direction contracted-vs-pipeline is a _fill pattern_,
   so that indigo keeps meaning "interactive". Keep the token names if their
   call sites need a colour, but point them at neutrals and add the hatch.
 - **`--fill-warn` cannot be a saturated yellow.** It measured 1.68:1 against a
@@ -170,7 +170,7 @@ file.** Transcribing a palette is how drift enters — one agent's legend swatch
 was still mixing at 40% after the cells had moved to 46%, two hand-written
 copies of one intent. Read the source.
 
-What the dark build *decided*, which is not recoverable from the values:
+What the dark build _decided_, which is not recoverable from the values:
 
 **Lightness ordering is preserved, not inverted.** In light, `canvas` (white)
 sits above `canvas-soft`, so a card pops out of a soft band. Dark keeps that
@@ -179,7 +179,7 @@ to learn a second behaviour, and no component needs a dark-only override for
 depth.
 
 **`--brand-dark` goes up, not down.** It is the rail and the lead figure, and
-on a dark ground the raised surface is the *lighter* one. It ends lighter than
+on a dark ground the raised surface is the _lighter_ one. It ends lighter than
 the page (1.62:1 against canvas, white on it 11.27). The token keeps its name
 and its job and reverses its direction of travel.
 
@@ -188,7 +188,7 @@ and its job and reverses its direction of travel.
 4.5 → luminance ≤ .183. **No value exists in that gap at any page darkness.**
 So `--indigo-200/400/500/600/700` are frozen rungs holding Stripi's five
 published indigos, and `--primary`, `--primary-deep`, `--primary-press`,
-`--primary-soft`, `--primary-subdued` are *roles* pointing at rungs. In dark
+`--primary-soft`, `--primary-subdued` are _roles_ pointing at rungs. In dark
 the resting pill drops to `--indigo-400` because `--indigo-500` misses 1.4.11
 at 2.95 on navy; that collided with hover, so the progression deepens on the
 way down rather than brightening. **`tokens.css` inherits this structure — it
@@ -202,8 +202,8 @@ every pair passing contrast. Hence `--surface-inv`. **Audit the app for
 no contrast test will ever find it.
 
 **The binding ground for muted text inverts.** In light, `--canvas-soft` is the
-*harder* ground for `--ink-mute` (4.80 vs 5.08 on canvas); in dark it is the
-*easier* one (5.62 vs 5.34), because a darker ground helps light ink. Any test
+_harder_ ground for `--ink-mute` (4.80 vs 5.08 on canvas); in dark it is the
+_easier_ one (5.62 vs 5.34), because a darker ground helps light ink. Any test
 that assumes the soft band is always the binding pair is testing the wrong pair
 in one of the two themes.
 
@@ -221,7 +221,7 @@ dark against 62% in light**, so a fourth step is available in light and is not
 available in dark.
 
 **The `-on-dark` tokens collapse.** `--deficit-on-dark` and friends were
-invented for the navy rail *inside the light theme*. On a navy page that
+invented for the navy rail _inside the light theme_. On a navy page that
 distinction names nothing, so dark aliases `--deficit: var(--deficit-on-dark)`
 and so on. They stay declared — `.rail .neg` still resolves — but they are one
 value with one job there.

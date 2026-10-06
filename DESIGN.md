@@ -1,6 +1,6 @@
 # Design
 
-The durable rules. Mockups date; this does not. Where a rule is an *argument*
+The durable rules. Mockups date; this does not. Where a rule is an _argument_
 rather than a value, the argument is written down — losing those to a rewrite
 is how the reasoning dies, and this repo has already lost one set of them once.
 
@@ -24,7 +24,7 @@ grid, keylines instead of shadows.
 
 > **Marketing language above the fold. Product language everywhere a figure
 > lives.** If you are unsure which language a block is in, ask whether the
-> reader is being *persuaded* or *working*.
+> reader is being _persuaded_ or _working_.
 
 This is the same structural bargain the previous direction made under a
 different name, and it is the answer to the honest objection against picking a
@@ -53,8 +53,8 @@ mesh stopped scaling with the hero; see the mesh section below.
 **Which register a surface gets is the rule, and it is unchanged. Which one is
 the BASE differs between the mockups and the app, and only the mockups match
 the description below.** In `stripi.css` the hero is a full-bleed band and
-`.hero--compact` subtracts ~260–310px from it. In the app the hero is a *card
-inside a fixed container*, so most of that was vertical padding the card never
+`.hero--compact` subtracts ~260–310px from it. In the app the hero is a _card
+inside a fixed container_, so most of that was vertical padding the card never
 had: the base **is** the compact register, `.hero--compact` carries no CSS at
 all (`PageHero` writes the class because this section names the register by
 it), and `.hero--full` is the addition — measured at 322px → 605px at 1280,
@@ -70,7 +70,7 @@ somebody opens forty times a day to change a number.
 
 **Correction: 1077 was measured on the mockup's five lanes, and the app has
 eight.** Rebuilt against real data the field ends at **1247** at 1280 — hero
-332, band head 159, field 597 — so the cover strip sits ~170px *below* a 1080
+332, band head 159, field 597 — so the cover strip sits ~170px _below_ a 1080
 fold. The committed seed cannot pack at all, since every project is Q3.26, and
 the live set packs 23 projects into roughly eight lanes, so eight is the real
 case and five was the drawing.
@@ -141,17 +141,17 @@ fourth step exists in light and does not exist in dark.
 
 ### Colour is never the only channel
 
-| Meaning | Colour | The other channel |
-|---|---|---|
-| Deficit / surplus | ramp step | the sign, and the figure itself |
-| Pipeline / uncontracted | **none at all** | 45° hatch |
-| Descoped | none | strike-through |
-| Rate tier | none | rule weight |
-| Funding source | only where alone and legended | the two-letter code `CO GR VA DA` |
-| Below threshold | ramp step | rank order — worst first |
+| Meaning                 | Colour                        | The other channel                 |
+| ----------------------- | ----------------------------- | --------------------------------- |
+| Deficit / surplus       | ramp step                     | the sign, and the figure itself   |
+| Pipeline / uncontracted | **none at all**               | 45° hatch                         |
+| Descoped                | none                          | strike-through                    |
+| Rate tier               | none                          | rule weight                       |
+| Funding source          | only where alone and legended | the two-letter code `CO GR VA DA` |
+| Below threshold         | ramp step                     | rank order — worst first          |
 
 Pipeline taking no hue is what keeps indigo meaning "interactive". Note that
-`--c-pipeline` must still *exist* as a token with a value — `roadmapImage.ts`
+`--c-pipeline` must still _exist_ as a token with a value — `roadmapImage.ts`
 pins it — so the rule is implemented by pointing it at a neutral and adding the
 hatch, not by deleting it. The hatch is implemented: `--c-hatch` in
 `src/styles/recipes.css`, one gradient with the ground as a variable so a
@@ -202,20 +202,20 @@ database.**
 
 **The vertical axis now resolves against `--mesh-ref`, a fixed 322px declared
 on `.hero`.** Horizontal stays in percentages, which was never the bug: the
-mesh *should* travel with the width, because the no-text zone on the right
+mesh _should_ travel with the width, because the no-text zone on the right
 fifth is defined as a fraction of the column. Same six centres, same six
 radii, same six hexes, no ink brightened — the acceptance test is the table,
 dark at 1280, hero height the only variable:
 
-| hero height | before | after |
-|---|---|---|
-| compact 322px | 4.84 | 4.84 |
-| compact 332px | 4.84 | 4.84 |
-| compact 375px | 4.70 | 4.84 |
-| compact 418px | 4.62 | 4.84 |
-| full 661px | 4.45 | 5.01 |
-| full 717px | **4.40** | 5.01 |
-| full 773px | **4.40** | 5.01 |
+| hero height   | before   | after |
+| ------------- | -------- | ----- |
+| compact 322px | 4.84     | 4.84  |
+| compact 332px | 4.84     | 4.84  |
+| compact 375px | 4.70     | 4.84  |
+| compact 418px | 4.62     | 4.84  |
+| full 661px    | 4.45     | 5.01  |
+| full 717px    | **4.40** | 5.01  |
+| full 773px    | **4.40** | 5.01  |
 
 **Height no longer moves it at all** — to the hundredth, across a 451px
 spread. The 4.84 / 5.01 step that remains is the two registers' top padding,
@@ -228,11 +228,11 @@ number.** The eyebrow is `width: fit-content`, so a longer eyebrow reaches
 further right into the indigo stop. Measured at 1280, same element, text
 length the only variable:
 
-| eyebrow width | dark | light |
-|---|---|---|
-| ~1 phrase | 5.41 | 10.14 |
-| ~4 | 4.97 | 9.61 |
-| ~8 | 4.94 | 6.83 |
+| eyebrow width     | dark | light    |
+| ----------------- | ---- | -------- |
+| ~1 phrase         | 5.41 | 10.14    |
+| ~4                | 4.97 | 9.61     |
+| ~8                | 4.94 | 6.83     |
 | ~14 (full column) | 4.89 | **3.15** |
 
 Dark degrades gently and light falls off a cliff, because in light the scrim
@@ -247,7 +247,7 @@ the text does not get brighter.
 characters and measures **10.22 light / 4.97 dark at 1280**, which lands on
 the four-phrase row above to the hundredth in dark. Two different people
 measuring two different strings on two different screens and landing on the
-same curve is what makes this a property of text *length* rather than of
+same curve is what makes this a property of text _length_ rather than of
 anything about those pages.
 
 It is also the thinnest margin on that screen at 0.47 over AA, and it moves on
@@ -256,7 +256,7 @@ horizon · Q2.26 to Q3.28 · 30 months" on a long one — five characters furthe
 along the curve. Still inside the table's range, and still the one string on
 that page that can walk toward the cliff without anybody editing it.
 
-### One indigo cannot do both jobs on a dark page — *if the label is white*
+### One indigo cannot do both jobs on a dark page — _if the label is white_
 
 A link owes 4.5:1 **against** the navy page, needing luminance ≥ .208. The same
 colour carrying a **white** button label owes 4.5:1 the other way, needing
@@ -266,7 +266,7 @@ black and the constraints still cross.
 **The premise is the white label, and it is contingent.** The mockups hit this
 wall because `.btn--p` hard-codes `color: #fff`. The app does not: it has
 `--c-accent-text`, which inverts with the theme, so a light indigo carrying
-*navy* text is both a 7.34 link and a 7.34 button. **The constraint dissolves
+_navy_ text is both a 7.34 link and a 7.34 button. **The constraint dissolves
 the moment the label is allowed to invert too.** Stated as a law in an earlier
 draft of this file; it is a law about two-colour systems with a fixed label,
 which is a smaller claim and the honest one.
@@ -280,7 +280,7 @@ So the five `--indigo-*` rungs are **frozen** at Stripi's published values and
 never change, and `--primary`, `--primary-deep`, `--primary-press`,
 `--primary-soft`, `--primary-subdued` are **roles** that point at a rung. In
 dark the resting pill drops a rung; that collides with hover, so the whole
-progression *deepens* on the way down rather than brightening. Lightening is not
+progression _deepens_ on the way down rather than brightening. Lightening is not
 available — a lighter indigo cannot carry a white label at all.
 
 ---
@@ -304,7 +304,7 @@ the direction ships for real, license Söhne.
   digit at the computed font on six numeric surfaces gives a spread of 0 — and
   the spread is still 0 with `font-variant-numeric` forced to `normal`, in both
   Plex Sans and Plex Mono. **IBM Plex ships uniform-width lining figures by
-  design.** The plan chose Plex *for* its `tnum` support; the outcome is right
+  design.** The plan chose Plex _for_ its `tnum` support; the outcome is right
   and the reason was slightly wrong — the guarantee comes from the face, not
   from the property. Keep the declaration anyway: it is the correct guard the
   day the face changes again, and it costs nothing. Six narrower
@@ -362,7 +362,7 @@ table, because a token table is not a data grid.
 **"Copy left, figures right" undercounts the band by two slots.** All three
 mockups put a third thing in the left column — tags on Capacity, a quarter
 strip and a legend on Contract — and two of them put a full-width `Banner`
-*above* the two columns. The shared `Band` therefore has `children` (extra
+_above_ the two columns. The shared `Band` therefore has `children` (extra
 left-column content) and `lead` (full width, above). A rule derived from one
 screen described one screen.
 
@@ -384,7 +384,7 @@ one region to three.
 win is horizontal.
 
 And there is a third case, from Capacity: sometimes it is **neither axis nor
-height, but room inside a single instrument.** That screen gets *taller* from
+height, but room inside a single instrument.** That screen gets _taller_ from
 1920 to 3440. What the width buys is the grid going from ~1222px to 1800, the
 name column from ~183px to 270px — the difference between "Solution Archi…"
 and the skill — and the revision log finding somewhere to live. Seventeen week
@@ -410,14 +410,14 @@ The failure is worse than it looks, because of how it presents. A landmark
 that no longer resolves **aborts the whole sweep at that navigation**, so a
 spec sweeping every route stops at the first broken one and reports a handful
 of failures from routes it did reach. A pairs-counted tripwire catches a sweep
-that measures the *wrong thing* and is silent about a sweep that *never
-finishes*. One such landmark hid 378 pairs per theme for a day.
+that measures the _wrong thing_ and is silent about a sweep that _never
+finishes_. One such landmark hid 378 pairs per theme for a day.
 
 ### The wordmark sits above the headline
 
 The nav box is identical on every screen at every width — chrome that changes
 between screens reads as a different site, which is a worse failure than an
-imperfect seam on one page. Data & Settings keeps a narrow body measure *and* a
+imperfect seam on one page. Data & Settings keeps a narrow body measure _and_ a
 full-width nav.
 
 That produced a better rule than the one it was meant to serve. The original
@@ -462,7 +462,7 @@ not from the board.
 **Where Stripe has no answer, recorded so nobody mistakes an invention for a
 spec:** Banner has exactly three types (`default | caution | critical`) and no
 success register — ours is an invention and is marked as one. Badge's `info`
-register is the brand blue, which here means *interactive*, so `.tag`'s indigo
+register is the brand blue, which here means _interactive_, so `.tag`'s indigo
 is a borrowed colour that works only because funding codes are its sole wearer.
 There is no empty state and no loading skeleton in the inventory, and this app
 needs both. There is no destructive register in the marketing palette, and
@@ -510,7 +510,7 @@ Carried forward deliberately.
    light whatever theme its author is in. `scripts/tokens.test.mjs` pins all 25
    literals, so drift fails the suite instead of reaching a deck.
 5. **Roadmap bar labels take both `color` and `--rm-halo` from tokens** and
-   clear 4.5:1 against the fill *and* the halo, in both themes. Enforced,
+   clear 4.5:1 against the fill _and_ the halo, in both themes. Enforced,
    including that neither is a literal.
 6. **Colour is never the only channel.** See the table.
 7. **Sentence case**, not Title Case, on every heading and button.

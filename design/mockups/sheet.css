@@ -671,5 +671,7 @@ select {
   .grid__rowhead {
     min-height: var(--row-standard);
   }
-  .cellfig { font-size: var(--fs-lg); }
+  .cellfig {
+    font-size: var(--fs-lg);
+  }
 }
