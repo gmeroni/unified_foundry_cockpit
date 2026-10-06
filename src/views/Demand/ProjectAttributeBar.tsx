@@ -206,67 +206,81 @@ export function ProjectAttributeBar({
 
   return (
     <div className="attr-bar">
-      {/* `.attr-bar__name` KEEPS ITS CLASS wherever this markup goes: Demand's
-          index.tsx queries it directly to focus-and-select a freshly added
-          project's name, and recipes.css and demand.css both name it. */}
-      <div className="attr-bar__title">
-        <input className="attr-bar__name" aria-label="Project name" {...nameField.inputProps} />
-        {titleAdornment}
-      </div>
+      {/* The fields wrap; the actions do not, and sit OUTSIDE the wrapping box
+          so an overflowing project pushes a field onto a second row instead of
+          leaving the two icons alone on one. See ProjectAttributeBar.css. */}
+      <div className="attr-bar__fields">
+        {/* `.attr-bar__name` KEEPS ITS CLASS wherever this markup goes: Demand's
+            index.tsx queries it directly to focus-and-select a freshly added
+            project's name, and recipes.css and demand.css both name it. */}
+        <div className="attr-bar__title">
+          {/* As wide as the name: the hidden copy in `data-value` sizes the
+              box and the input fills it. See ProjectAttributeBar.css. */}
+          <span className="attr-bar__name-fit" data-value={nameField.draft}>
+            <input
+              className="attr-bar__name"
+              aria-label="Project name"
+              size={1}
+              {...nameField.inputProps}
+            />
+          </span>
+          {titleAdornment}
+        </div>
 
-      <FundingControl project={project} />
+        <FundingControl project={project} />
 
-      <div className="attr-block attr-quarters" role="group" aria-label="Work order by quarter">
-        {quarters.map((q) => {
-          const wo = woFor(project, q) ?? '';
-          const contracted = wo !== '';
-          return (
+        <div className="attr-block attr-quarters" role="group" aria-label="Work order by quarter">
+          {quarters.map((q) => {
+            const wo = woFor(project, q) ?? '';
+            const contracted = wo !== '';
+            return (
+              <div
+                key={q}
+                className="attr-quarter"
+                style={toneStyle(contracted ? CONTRACTED_TOKEN : PIPELINE_TOKEN)}
+              >
+                <span className="attr-quarter__label">{q}</span>
+                <Select
+                  size="sm"
+                  value={wo}
+                  onChange={(v) => setProjectQuarterWO(project.id, q, v || null)}
+                  options={woOptions}
+                  ariaLabel={`Work order for ${q}`}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="attr-block attr-scope" role="group" aria-label="Status">
+          <Toggle
+            checked={project.descoped}
+            onChange={(descoped) => updateProject(project.id, { descoped })}
+            label="Descoped"
+          />
+
+          {project.descoped && (
             <div
-              key={q}
-              className="attr-quarter"
-              style={toneStyle(contracted ? CONTRACTED_TOKEN : PIPELINE_TOKEN)}
+              className="attr-credit"
+              role="group"
+              aria-label="Where the descoped credit is accounted"
             >
-              <span className="attr-quarter__label">{q}</span>
-              <Select
-                size="sm"
-                value={wo}
-                onChange={(v) => setProjectQuarterWO(project.id, q, v || null)}
-                options={woOptions}
-                ariaLabel={`Work order for ${q}`}
-              />
+              <span className="attr-credit__label">Credit to</span>
+              <div
+                className="attr-select"
+                style={toneStyle(project.creditWo ? CONTRACTED_TOKEN : PIPELINE_TOKEN)}
+              >
+                <Select
+                  size="sm"
+                  value={project.creditWo ?? ''}
+                  onChange={(v) => updateProject(project.id, { creditWo: v || null })}
+                  options={creditWoOptions}
+                  ariaLabel="Credit descoped estimate against a Work Order"
+                />
+              </div>
             </div>
-          );
-        })}
-      </div>
-
-      <div className="attr-block attr-scope" role="group" aria-label="Status">
-        <Toggle
-          checked={project.descoped}
-          onChange={(descoped) => updateProject(project.id, { descoped })}
-          label="Descoped"
-        />
-
-        {project.descoped && (
-          <div
-            className="attr-credit"
-            role="group"
-            aria-label="Where the descoped credit is accounted"
-          >
-            <span className="attr-credit__label">Credit to</span>
-            <div
-              className="attr-select"
-              style={toneStyle(project.creditWo ? CONTRACTED_TOKEN : PIPELINE_TOKEN)}
-            >
-              <Select
-                size="sm"
-                value={project.creditWo ?? ''}
-                onChange={(v) => updateProject(project.id, { creditWo: v || null })}
-                options={creditWoOptions}
-                ariaLabel="Credit descoped estimate against a Work Order"
-              />
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {actions && <div className="attr-bar__actions">{actions}</div>}

@@ -3,11 +3,22 @@
 
 /* ---- Attribute bar -------------------------------------------------------- */
 
-/* Expanded header body: name + attribute blocks (Funding · Contracting ·
-   Status) inline on one row, each separated by a vertical divider like the
-   collapsed row. Blocks STRETCH to a common height so the dividers are uniform;
-   the name + actions stay top-aligned with the chevron. */
+/* Expanded header body: the wrapping fields, then the actions pinned top-right.
+   Two boxes rather than one so the actions never wrap: when the fields overflow
+   a line, a FIELD goes to the second row, not the two icons on their own. */
 .attr-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Name + attribute blocks (Funding · Contracting · Status) inline on one row,
+   each separated by a vertical divider like the collapsed row. Blocks STRETCH
+   to a common height so the dividers are uniform; the name stays top-aligned
+   with the chevron. */
+.attr-bar__fields {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
@@ -29,7 +40,8 @@
 /* The name and the thing that describes it, as one box.
  *
  * The `align-self` used to sit on `.attr-bar__name`; it belongs to whichever
- * element is the direct flex child of `.attr-bar`, and that is now the wrapper.
+ * element is the direct flex child of `.attr-bar__fields`, and that is now the
+ * wrapper.
  * It keeps the title level with the chevron while the attribute blocks below it
  * stretch — see this file's header. */
 .attr-bar__title {
@@ -56,19 +68,47 @@
   margin-left: auto;
 }
 
-.attr-bar__name {
-  /* Takes the wrapper's slack, and still shrinks. `min-width` is load-bearing:
-     an <input>'s content-based `min-width: auto` is roughly its `size` width,
-     so without a smaller explicit floor it refuses to shrink at all. */
-  flex: 1 1 auto;
-  min-width: 140px;
+/* The name box is as wide as the name. It was a fixed ~20 characters, which
+   clipped a long name and left a short one ("NSV") in 170px of empty field —
+   enough on its own to push the status block onto a second row.
+   A hidden copy of the text (`data-value`, the live draft, so it grows as you
+   type) shares one grid cell with the input and sets the column; the input
+   fills it. `field-sizing: content` does this in one line where it is
+   supported; this works everywhere. Every metric that moves a glyph is
+   declared on BOTH halves, or the copy and the input disagree on the width. */
+.attr-bar__name-fit {
+  display: inline-grid;
+  flex: 0 1 auto;
+  /* A floor so an emptied name is still something to click. Below its text
+     only when the row itself is narrower, and then the input scrolls. */
+  min-width: 3em;
+}
+
+.attr-bar__name,
+.attr-bar__name-fit::after {
+  grid-area: 1 / 1;
+  min-width: 0;
   border: 1px solid transparent;
-  border-radius: var(--r-input);
-  background: transparent;
   padding: var(--sp-1) var(--sp-2);
   font-family: var(--font-sans);
   font-size: var(--fs-lg);
   font-weight: 600;
+  letter-spacing: normal;
+}
+
+/* The trailing space is the caret's room, so typing at the end does not
+   scroll the first letter out of view. */
+.attr-bar__name-fit::after {
+  content: attr(data-value) ' ';
+  visibility: hidden;
+  white-space: pre;
+  overflow: hidden;
+}
+
+.attr-bar__name {
+  width: 100%;
+  border-radius: var(--r-input);
+  background: transparent;
   color: var(--c-text);
   transition:
     border-color 120ms ease,
