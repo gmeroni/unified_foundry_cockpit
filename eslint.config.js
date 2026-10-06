@@ -33,6 +33,10 @@ export default tseslint.config(
       // A mirror of `node_modules/next/dist/docs`, written by
       // `npm run docs:mirror`. Somebody else's documentation.
       'vendor-docs',
+      // A built @carbon/charts bundle, vendored so the mockups can render real
+      // charts without a network fetch. Somebody else's minified code, and on
+      // its own the large majority of the errors `npm run lint` was reporting.
+      'design/mockups/vendor',
     ],
   },
   js.configs.recommended,
@@ -191,6 +195,20 @@ export default tseslint.config(
     languageOptions: {
       sourceType: 'module',
       globals: { ...globals.node },
+    },
+  },
+  // design/*.mjs are Playwright harnesses: Node scripts that CARRY browser
+  // code. contrast.mjs's probe, measure.mjs's geometry pass and shoot*.mjs's
+  // fixups are serialised into the page by `page.evaluate`, so `document` and
+  // `window` are legitimately in scope there even though the file runs under
+  // Node. Linting them as Node-only reported 13 `no-undef` errors per file for
+  // code that is correct, which is how `npm run lint` came to be red on a tree
+  // where every app file was clean.
+  {
+    files: ['design/**/*.mjs'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser },
     },
   },
   // infra/ is source that runs somewhere ELSE. `auth0-post-login-action.js` is

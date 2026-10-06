@@ -167,7 +167,7 @@ export function ProjectsSummaryDialog({
       }
       footer={
         <>
-          <Button variant="subtle" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Close
           </Button>
           <Button

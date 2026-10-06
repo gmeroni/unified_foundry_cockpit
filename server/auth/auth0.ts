@@ -47,9 +47,9 @@
 //
 // The SDK defaults to a rolling session (1 day inactivity, 3 day absolute),
 // extended by `auth0.middleware()` on every pass-through request. This app sets
-// `rolling: false` with an 8-hour absolute duration, which is the same working
-// day the cookie it replaces used -- and the reason is not only that eight hours
-// is the right number.
+// `rolling: false` with a ONE-WEEK absolute duration (`SESSION_SECONDS` carries
+// why it is a week and why it was eight hours before 2026-10-05) -- and the
+// reason for `rolling: false` has nothing to do with the number.
 //
 // A rolling session has to be TOUCHED, and touching it means handing every
 // request to `auth0.middleware()`. That handler is not only the four routes
@@ -70,12 +70,31 @@ import { Auth0Client } from '@auth0/nextjs-auth0/server';
 import type { SessionData, User } from '@auth0/nextjs-auth0/types';
 
 /**
- * Eight hours: a working day, so nobody is signed out mid-edit, and no longer.
+ * One week, and it was eight hours until 2026-10-05.
  *
- * The same number the shared-password cookie used, kept deliberately -- the
- * argument for it did not depend on how the session was obtained.
+ * THE ARGUMENT FOR EIGHT HOURS WAS NOT WRONG, IT WAS ANSWERED. It read: a
+ * working day, so nobody is signed out mid-edit, and no longer -- the same
+ * number the shared-password cookie used, on the grounds that the argument did
+ * not depend on how the session was obtained. That last clause is the part
+ * that stopped being true. The shared password was a secret anybody could
+ * replay, so a short window was the only thing limiting a leak; a passkey
+ * cannot be replayed, and `isPasskeyAuthentication` re-reads the evidence on
+ * EVERY request rather than trusting the cookie because it is young.
+ *
+ * SO THE COST OF THE SHORT WINDOW WAS BEING PAID TWICE. `rolling: false` means
+ * eight hours was eight hours of WALL CLOCK, not of idleness: a reader who
+ * opened the cockpit at nine was signed out at five mid-sentence, and the
+ * re-entry was worse than the interruption (see the note on silent
+ * re-authentication below `authorizationParameters`). A week is still a hard
+ * ceiling -- not rolling, so it does not extend on use -- and revocation is
+ * immediate regardless, because `app_user` is read per request and a revoked
+ * row bites on the next one.
+ *
+ * The user asked for a week on 2026-10-05 after being signed out repeatedly
+ * on the preview. It is their data and their risk; this records the reasoning
+ * so the next reader can re-open it rather than guess what the number meant.
  */
-export const SESSION_SECONDS = 8 * 60 * 60;
+export const SESSION_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * The session cookie name, with the strongest prefix a browser enforces.
@@ -402,6 +421,35 @@ export function auth0ClientFor(config: Auth0Config): Auth0Client {
     appBaseUrl: config.appBaseUrl,
     routes: AUTH_ROUTES,
     beforeSessionSaved: (session) => Promise.resolve(keepPasskeyEvidence(session)),
+    // `prompt: login` IS THE FIX FOR A REAL BUG, OBSERVED 2026-10-05: an
+    // expired session landed the reader on /denied rather than on a login
+    // screen. The chain is not obvious. This app's session dies; the gate
+    // sends the browser to /auth/login; AUTH0'S OWN SSO SESSION HAS NOT
+    // EXPIRED, so Auth0 answers without asking the user anything and returns
+    // a fresh code; a silent re-authentication performed no WebAuthn
+    // ceremony, so the new ID token carries no passkey evidence; and
+    // `isPasskeyAuthentication` correctly refuses it. Every step is working
+    // as designed and the result is a dead end that says "you are signed in,
+    // but not with a passkey" to somebody who signed in with one an hour ago.
+    //
+    // `prompt=login` makes that re-authentication INTERACTIVE, so the reader
+    // gets the passkey prompt they expected and comes back with real evidence.
+    // It does not widen the check -- app/denied/page.tsx stays exactly as it
+    // is, as the backstop for a session that really did use another method.
+    //
+    // IT HAS TO BE CONFIGURED HERE AND CANNOT BE A LINK. The Auth0 skill
+    // suggests `<a href="/auth/login?prompt=login">`; in this app
+    // `hasOnlyAllowedAuthParams` (server/auth/gate.ts) permits `returnTo` and
+    // nothing else, so that href is refused by our own gate before it reaches
+    // the SDK. Server-side config is the only route, which is the correct one
+    // anyway: it applies to every login rather than the ones that remembered.
+    //
+    // `scope` IS RESTATED, NOT INHERITED. Setting `authorizationParameters`
+    // replaces the SDK's defaults for the keys it names, and the deployed app
+    // is observably sending `openid profile email offline_access` today (read
+    // off the production authorize redirect). Naming it keeps the wire
+    // identical apart from `prompt`.
+    authorizationParameters: { scope: 'openid profile email offline_access', prompt: 'login' },
     // The SDK's own `/auth/access-token` endpoint, off. This app calls no API
     // with an access token, so an endpoint that hands one to the browser is a
     // way to leak a credential and nothing else. It defaults to ON.

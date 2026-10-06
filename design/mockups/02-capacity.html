@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Q3.26 team capacity — Unified Foundry</title>
+    <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
+    <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="vendor/carbon-charts.css" />
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      /* ═══ 1. State pins, for the screenshot only ═══
+         Carbon has no hover state for a text input — inside a data table the
+         hover affordance is the ROW, `.cds--data-table tbody tr:hover`. A
+         static capture cannot hold a real :hover, so one row repeats Carbon's
+         own declaration under a class. Focus is not pinned: a three-line script
+         at the end of the body calls .focus(), so that outline is the real one. */
+      .cds--data-table tbody tr.is-hover td,
+      .cds--data-table tbody tr.is-hover th {
+        background-color: var(--cds-layer-hover);
+        border-block-end: 1px solid var(--cds-layer-hover);
+        border-block-start: 1px solid var(--cds-layer-hover);
+        color: var(--cds-text-primary);
+      }
+
+      /* ═══ 2. This screen ═══ */
+
+      /* ── NO NEW HUE FOR THE AREA CHART ─────────────────────────────────
+         An earlier cut of this stacked the twelve weeks by SKILL, which
+         needs nine categorical hues. It was nine bands of which eight were
+         perfectly flat, and the one fact it carried that the sorted bar
+         beside it does not — the total pinching at W31 — is not worth a
+         whole new palette dimension to maintain.
+
+         Two areas, two neutrals, no hue: red still only means short and
+         green still only means over. The two greys are far enough apart in
+         value to read as separate bands (8.8:1 against each other in White),
+         and each clears 3:1 against the chart ground as a non-text graphic
+         has to. Which skill each dip costs is the chart beside it. */
+
+      /* The twelve-week chart earns more width than the ranked one: the
+         first is the shape of the quarter, the second is a ranking. */
+      @media (min-width: 66rem) {
+        .cap-charts {
+          grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        }
+      }
+      /* The page is two halves — read the quarter, then edit it. Below 2560
+         the read half is one column, so its last child is a tag row that
+         landed hard against the "Add a person" label. Separate the halves. */
+      .cap-read {
+        margin-bottom: 3rem;
+      }
+
+      /* Carbon's grid caps at 99rem and adds a 1.5rem page margin. Both are
+         right for a marketing page and wrong inside an app frame that already
+         pads; --cds-grid-margin is Carbon's own knob for it. */
+      .cap-areas {
+        --cds-grid-margin: 0rem;
+        max-inline-size: 100%;
+        row-gap: 2rem;
+        margin-bottom: 2rem;
+      }
+      /* THE ULTRAWIDE MOVE: reclaimed width is a second region — the two
+         rosters side by side so they can be read against each other — never a
+         wider grid. Carbon's largest breakpoint is 99rem, so 2560 is ours. */
+      @media (min-width: 2560px) {
+        .cap-area {
+          grid-column: span 8 / span 8;
+        }
+      }
+
+      /* Density. Carbon's data table pads cells 1rem inline, which is correct
+         for six columns and impossible for seventeen: at 1280 it forces the
+         quarter average off the right edge, and losing that column is losing
+         the answer. The week columns are tightened; the name column is not. */
+      .capgrid td.wk,
+      .capgrid td.n,
+      .capgrid th.n {
+        padding-inline: 0.25rem;
+      }
+      .capgrid th.who,
+      .capgrid td.who {
+        padding-inline-end: 0.5rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* Seventeen columns only fit at 1280 if they are told to. A colgroup and
+         a fixed layout put the quarter average on screen at every width; with
+         auto layout it was 15px off the right edge and the answer was lost. */
+      .capgrid {
+        table-layout: fixed;
+        inline-size: 100%;
+      }
+      .capgrid col.c-who {
+        inline-size: 15%;
+      }
+      .capgrid col.c-wk {
+        inline-size: 5.2%;
+      }
+      .capgrid col.c-avg {
+        inline-size: 5.4%;
+      }
+      .capgrid col.c-q {
+        inline-size: 6.4%;
+      }
+      /* A month bounds its four weeks and their average, so the rule runs the
+         whole height of the table, not just the head. */
+      .capgrid th.mo,
+      .capgrid tbody td:nth-child(2),
+      .capgrid tbody td:nth-child(7),
+      .capgrid tbody td:nth-child(12),
+      .capgrid tfoot td:nth-child(2),
+      .capgrid tfoot td:nth-child(7),
+      .capgrid tfoot td:nth-child(12),
+      .capgrid thead tr:last-child th:nth-child(2),
+      .capgrid thead tr:last-child th:nth-child(7),
+      .capgrid thead tr:last-child th:nth-child(12) {
+        border-left: 1px solid var(--cds-border-strong);
+      }
+      .capgrid th.mo,
+      .capgrid th.mo .cds--table-header-label {
+        text-align: center;
+      }
+
+      /* The editable week cell. A real Carbon text input, sized xs and
+         condensed, right-aligned on the same tabular figures as every other
+         number on the page. */
+      .wk-in {
+        --cds-layout-size-height: 1.5rem;
+        --cds-layout-density-padding-inline: 0.25rem;
+        font-family: 'IBM Plex Mono', monospace;
+        font-variant-numeric: tabular-nums lining-nums;
+        text-align: right;
+        display: block;
+        /* at 3440 a column is 160px wide; a field holding "0.5" should not be */
+        max-inline-size: 4.5rem;
+        margin-inline-start: auto;
+      }
+      /* Carbon parks the invalid icon 1rem from the edge, which in a 50px cell
+         sits on top of the figure. Moved in, and the field padded past it. */
+      .cds--text-input--invalid.wk-in {
+        padding-inline-end: 1rem;
+      }
+      .capgrid .cds--text-input__invalid-icon {
+        inline-size: 0.75rem;
+        block-size: 0.75rem;
+        inset-inline-end: 0.125rem;
+      }
+      .capgrid td.wk {
+        vertical-align: middle;
+      }
+
+      /* A skill band: a sectioning rule across the table. Not a Carbon
+         component — Carbon's grouped-row table is not in this build. */
+      .band__c {
+        background: var(--cds-layer-accent-01);
+        color: var(--cds-text-secondary);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.32px;
+        text-align: left !important;
+        text-transform: uppercase;
+      }
+      .cds--data-table--xs tbody tr.band th {
+        block-size: 1.5rem;
+      }
+
+      .tally {
+        flex: 0 0 auto;
+        color: var(--cds-text-secondary);
+        font-size: 0.75rem;
+        letter-spacing: 0.32px;
+        white-space: nowrap;
+      }
+      .cds--data-table-header.sec-head {
+        align-items: flex-end;
+        margin-bottom: 0;
+      }
+
+      /* The toolbar. Carbon's cds--table-toolbar is not in this build, so this
+         is a row of real Carbon form items: each control keeps an explicit
+         basis so it cannot spread to fill the row. */
+      .tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+      }
+      /* Each job is a group, so the row wraps between jobs and never inside
+         one: at 1280 "Copy roster from" would otherwise be orphaned from its
+         own button on the line above. */
+      .tools__grp {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 0.5rem;
+      }
+      .tools__grp + .tools__grp {
+        padding-inline-start: 1.5rem;
+        border-inline-start: 1px solid var(--cds-border-subtle);
+      }
+      .tools__f {
+        flex: 0 0 auto;
+      }
+      .tools__f--name {
+        inline-size: 14rem;
+      }
+      .tools__f--pick {
+        inline-size: 11rem;
+      }
+      .tools__sp {
+        margin-inline-start: auto;
+        align-self: center;
+        color: var(--cds-text-secondary);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        white-space: nowrap;
+      }
+      .tools .cds--btn {
+        flex: 0 0 auto;
+        inline-size: auto;
+      }
+
+      .chg {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 0.5rem 1rem;
+        align-items: baseline;
+        padding: 0.625rem 1rem;
+        border-bottom: 1px solid var(--cds-border-subtle);
+        font-size: 0.875rem;
+      }
+      .chg:last-child {
+        border-bottom: 0;
+      }
+      .chg__r {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--cds-text-helper);
+      }
+      .chg__t {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--cds-text-helper);
+      }
+      .note p {
+        color: var(--cds-text-secondary);
+        margin: 0 0 0.75rem;
+        max-width: 62ch;
+      }
+      /* Below 2560 the aside is the full page width; a six-row change log
+         stretched to 1600px puts its timestamps in another postcode. */
+      .cap-aside > * {
+        max-inline-size: 46rem;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ══ THE PLEX SITE'S OWN STRUCTURE, applied to a cockpit ══
+         A black rule of numbered sections, then a drenched blue field
+         carrying enormous light Plex. Copied from 01-overview; only --on and
+         the quiet status move. The Carbon header and side nav are gone. -->
+    <nav class="railbar" aria-label="Sections">
+      <a class="railbar__i" href="01-overview.html"><b>01</b> Overview</a>
+      <a class="railbar__i railbar__i--on" href="02-capacity.html" aria-current="page"><b>02</b> Team</a>
+      <a class="railbar__i" href="03-estimates.html"><b>03</b> Estimates</a>
+      <a class="railbar__i" href="04-roadmap.html"><b>04</b> Roadmap</a>
+      <a class="railbar__i" href="05-contract.html"><b>05</b> Contract</a>
+      <a class="railbar__i" href="06-data.html"><b>06</b> Data</a>
+      <span class="railbar__sp"></span>
+      <span class="railbar__i railbar__i--quiet">Q3.26 &middot; rev F &middot; saved 09:42</span>
+    </nav>
+
+    <main class="cds--content app-content">
+      <!-- ══ the drenched field: the claim this page makes about its data ══ -->
+      <section class="drench">
+        <div class="drench__in">
+          <p class="drench__eyebrow">02 &mdash; Q3 2026 &middot; W27 to W38 &middot; 12 people</p>
+          <h1 class="drench__h">Nobody on this roster is a demand&nbsp;analyst.</h1>
+          <p class="drench__lede">
+            Twelve people cover eight of the nine skills Q3 needs. The ninth has no one
+            against it. It is only 0.3 FTE of demand, but nobody here can absorb it, so it
+            is a hire rather than a reshuffle.
+          </p>
+
+          <div class="drench__figs">
+            <div class="dfig"><span class="dfig__k">On the roster</span><span class="dfig__v">12</span><span class="dfig__u">people &middot; 2 areas</span></div>
+            <div class="dfig"><span class="dfig__k">Team FTE</span><span class="dfig__v">11.8</span><span class="dfig__u">Q3 average</span></div>
+            <div class="dfig"><span class="dfig__k">Thinnest month</span><span class="dfig__v">11.53</span><span class="dfig__u">August &middot; 0.47 under July</span></div>
+            <div class="dfig dfig--lead"><span class="dfig__k">Skills with nobody</span><span class="dfig__v">1</span><span class="dfig__u">of 9 &middot; Demand Analyst</span></div>
+          </div>
+        </div>
+        <a class="drench__go" href="#roster-tools">Add a<br />demand analyst</a>
+      </section>
+
+      <!-- ══ the rejected cell, named. Carbon's own notification, not a banner ══ -->
+      <div class="cds--inline-notification cds--inline-notification--error" role="status" style="max-width: none; margin-bottom: 2rem">
+        <div class="cds--inline-notification__details">
+          <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M10,1c-5,0-9,4-9,9s4,9,9,9s9-4,9-9S15,1,10,1z M13.5,14.5l-8-8l1-1l8,8L13.5,14.5z"/>
+          </svg>
+          <div class="cds--inline-notification__text-wrapper">
+            <p class="cds--inline-notification__title">Greta Basile, W36 is above 1 FTE</p>
+            <p class="cds--inline-notification__subtitle">
+              A person cannot be more than one full-time equivalent. The averages below still
+              show the last saved value, 1.
+            </p>
+          </div>
+        </div>
+        <button class="cds--inline-notification__action-button cds--btn cds--btn--ghost cds--btn--sm" type="button">Go to cell</button>
+      </div>
+
+      <!-- ══ the shape of the quarter, BEFORE anyone reads a cell ══
+           This page is 144 editable numbers. Two charts carry what those
+           numbers add up to; the roll-up table they replace moves into the
+           <details> underneath, because the exact figure still has to be
+           reachable. The chart answers "when and who", the table answers
+           "by exactly how much". -->
+      <div class="app-cols cap-read">
+        <section>
+          <div class="sec-head">
+            <div>
+              <h2 class="cds--type-heading-03">Supply holds at twelve until week 31, then dips three times</h2>
+              <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
+                Every dip is one person out, not a change of plan: Delivery loses its test
+                engineer across weeks 31 and 32, Platform its architect in week 34 and its
+                data engineer in week 38. What each one costs you is the chart beside it.
+              </p>
+            </div>
+            <div class="cds--tag cds--tag--outline" style="flex: 0 0 auto"><span class="cds--tag__label">Recomputes on save</span></div>
+          </div>
+
+          <div class="chartrow cap-charts">
+            <div class="chartbox"><div id="ch-weeks"></div></div>
+            <div class="chartbox"><div id="ch-supply"></div></div>
+          </div>
+
+          <details class="figures">
+            <summary>The figures behind the charts</summary>
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--sm cds--data-table--zebra" aria-label="Supply in FTE by skill and month, Q3.26">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Skill</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">People</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Jul 26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Aug 26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Sep 26</span></th>
+                    <th scope="col" class="n col-sum"><span class="cds--table-header-label">Q avg</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="">Solution Architect</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">0.88</td>
+                    <td class="n">1</td>
+                    <td class="n col-sum">0.96</td>
+                  </tr>
+                  <tr>
+                    <td class="">Senior Engineer</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n col-sum">2</td>
+                  </tr>
+                  <tr>
+                    <td class="">Engineer</td>
+                    <td class="n">3</td>
+                    <td class="n">3</td>
+                    <td class="n">3</td>
+                    <td class="n">3</td>
+                    <td class="n col-sum">3</td>
+                  </tr>
+                  <tr>
+                    <td class="">Junior Engineer</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n col-sum">1</td>
+                  </tr>
+                  <tr>
+                    <td class="">Data Engineer</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">0.88</td>
+                    <td class="n col-sum">0.96</td>
+                  </tr>
+                  <tr>
+                    <td class="">Platform Engineer</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n">2</td>
+                    <td class="n col-sum">2</td>
+                  </tr>
+                  <tr>
+                    <td class="">Test Engineer</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">0.65</td>
+                    <td class="n">1</td>
+                    <td class="n col-sum">0.88</td>
+                  </tr>
+                  <tr>
+                    <td class="">Squad Coordinator</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n">1</td>
+                    <td class="n col-sum">1</td>
+                  </tr>
+                  <tr>
+                    <td class="c-def">Demand Analyst</td>
+                    <td class="n c-def">0</td>
+                    <td class="n c-def">0</td>
+                    <td class="n c-def">0</td>
+                    <td class="n c-def">0</td>
+                    <td class="n col-sum c-def">0</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total supply</td>
+                    <td class="n">12</td>
+                    <td class="n">12</td>
+                    <td class="n">11.53</td>
+                    <td class="n">11.88</td>
+                    <td class="n col-sum">11.8</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <aside class="cap-aside">
+          <h2 class="cds--type-heading-03" style="margin-bottom: 1rem">What changed</h2>
+          <div class="app-tile app-tile--flush">
+            <div class="chg"><span class="chg__r">F</span><span>Delacroix W31 set to 0</span><span class="chg__t">09:42</span></div>
+            <div class="chg"><span class="chg__r">E</span><span>Delacroix W32 set to 0.6</span><span class="chg__t">09:41</span></div>
+            <div class="chg"><span class="chg__r">D</span><span>Lindqvist W38 set to 0.5</span><span class="chg__t">09:38</span></div>
+            <div class="chg"><span class="chg__r">C</span><span>Whitfield W34 set to 0.5</span><span class="chg__t">09:36</span></div>
+            <div class="chg"><span class="chg__r">B</span><span>Roster copied from Q2.26</span><span class="chg__t">09:12</span></div>
+            <div class="chg"><span class="chg__r">A</span><span>Quarter opened</span><span class="chg__t">09:11</span></div>
+          </div>
+
+          <div class="note" style="margin-top: 1.5rem">
+            <p class="cds--type-body-01">
+              August is the thin month and it is two people, not a trend: the solution
+              architect is out for week 34 and the test engineer for the whole of week 31
+              and most of week 32.
+            </p>
+            <p class="cds--type-body-01">
+              Nothing on this page fixes the demand analyst, because no one on the roster
+              can take it. Engineering is the bigger number — 2.2 FTE short across senior
+              and mid — and that one the estimates can move.
+            </p>
+          </div>
+
+          <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap">
+            <span class="cds--tag cds--tag--red">1 skill unstaffed</span>
+            <span class="cds--tag cds--tag--gray">2 absences in August</span>
+          </div>
+        </aside>
+      </div>
+
+      <!-- ══ toolbar: the two things this screen exists to do ══ -->
+      <div class="tools" id="roster-tools">
+        <div class="tools__grp">
+        <div class="cds--form-item tools__f tools__f--name">
+          <label class="cds--label" for="new-name">Add a person</label>
+          <div class="cds--text-input-wrapper">
+            <div class="cds--text-input__field-wrapper">
+              <input id="new-name" class="cds--text-input cds--layout--size-sm" type="text" placeholder="Full name" />
+            </div>
+          </div>
+        </div>
+        <div class="cds--form-item tools__f tools__f--pick">
+          <label class="cds--label" for="new-skill">Skill</label>
+          <div class="cds--select">
+            <div class="cds--select-input__wrapper">
+              <select id="new-skill" class="cds--select-input cds--layout--size-sm">
+                <option>Solution Architect</option>
+                <option>Senior Engineer</option>
+                <option>Engineer</option>
+                <option>Junior Engineer</option>
+                <option>Data Engineer</option>
+                <option>Platform Engineer</option>
+                <option>Test Engineer</option>
+                <option>Squad Coordinator</option>
+                <option selected>Demand Analyst</option>
+              </select>
+              <svg class="cds--select__arrow" width="10" height="6" viewBox="0 0 10 6" fill="currentColor" aria-hidden="true"><path d="M5 6L0 1 0.7 0.3 5 4.6 9.3 0.3 10 1z"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="cds--form-item tools__f tools__f--pick">
+          <label class="cds--label" for="new-area">Area</label>
+          <div class="cds--select">
+            <div class="cds--select-input__wrapper">
+              <select id="new-area" class="cds--select-input cds--layout--size-sm">
+                <option>Platform</option>
+                <option selected>Delivery</option>
+              </select>
+              <svg class="cds--select__arrow" width="10" height="6" viewBox="0 0 10 6" fill="currentColor" aria-hidden="true"><path d="M5 6L0 1 0.7 0.3 5 4.6 9.3 0.3 10 1z"/></svg>
+            </div>
+          </div>
+        </div>
+        <button class="cds--btn cds--btn--primary cds--layout--size-sm" type="button">Add to roster</button>
+        </div>
+
+        <div class="tools__grp">
+        <div class="cds--form-item tools__f tools__f--pick">
+          <label class="cds--label" for="copy-from">Copy roster from</label>
+          <div class="cds--select">
+            <div class="cds--select-input__wrapper">
+              <select id="copy-from" class="cds--select-input cds--layout--size-sm">
+                <option selected>Q2.26</option>
+                <option>Q1.26</option>
+                <option>Q4.25</option>
+              </select>
+              <svg class="cds--select__arrow" width="10" height="6" viewBox="0 0 10 6" fill="currentColor" aria-hidden="true"><path d="M5 6L0 1 0.7 0.3 5 4.6 9.3 0.3 10 1z"/></svg>
+            </div>
+          </div>
+        </div>
+        <button class="cds--btn cds--btn--tertiary cds--layout--size-sm" type="button">Copy 12 people</button>
+        <button class="cds--btn cds--btn--ghost cds--layout--size-sm" type="button" disabled>Undo copy</button>
+        </div>
+
+        <span class="tools__sp">JUL – SEP 2026 · W27 – W38</span>
+      </div>
+
+      <!-- ══ the two rosters. At 2560 they sit side by side. ══ -->
+      <div class="cds--css-grid cds--css-grid--full-width cds--css-grid--narrow cds--css-grid--with-row-gap cap-areas">
+          <section class="cds--css-grid-column cds--col-span-100 cap-area" aria-labelledby="area-platform">
+            <div class="cds--data-table-container">
+              <div class="cds--data-table-header sec-head">
+                <div>
+                  <h2 class="cds--data-table-header__title" id="area-platform">Platform holds 5.92 FTE through the quarter</h2>
+                  <p class="cds--data-table-header__description">Runs the foundry itself: ingestion, environments, the shared model. Twelve editable week cells per person; the averages compute.</p>
+                </div>
+                <div class="tally">6 people · 5.92 FTE</div>
+              </div>
+              <div class="cds--data-table-content">
+                <table class="cds--data-table cds--data-table--xs capgrid" aria-label="Platform weekly FTE by person, Q3.26">
+                  <caption class="cds--visually-hidden">Weekly FTE per person for Platform. Twelve editable week cells per person; the monthly and quarterly averages compute.</caption>
+                  <colgroup>
+                    <col class="c-who" />
+                    <col span="4" class="c-wk" /><col class="c-avg" />
+                    <col span="4" class="c-wk" /><col class="c-avg" />
+                    <col span="4" class="c-wk" /><col class="c-avg" />
+                    <col class="c-q" />
+                  </colgroup>
+                  <thead>
+                  <tr>
+                    <th class="who" scope="col"><span class="cds--table-header-label">Platform roster</span></th>
+                    <th class="mo" colspan="5" scope="colgroup"><span class="cds--table-header-label">Jul 2026</span></th>
+                    <th class="mo" colspan="5" scope="colgroup"><span class="cds--table-header-label">Aug 2026</span></th>
+                    <th class="mo" colspan="5" scope="colgroup"><span class="cds--table-header-label">Sep 2026</span></th>
+                    <th class="n col-sum col-q" scope="col"><span class="cds--table-header-label">Q3.26</span></th>
+                  </tr>
+                    <th class="who" scope="col"><span class="cds--table-header-label">FTE per week</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W27</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W28</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W29</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W30</span></th>
+                    <th class="n col-sum" scope="col"><span class="cds--table-header-label">Avg</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W31</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W32</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W33</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W34</span></th>
+                    <th class="n col-sum" scope="col"><span class="cds--table-header-label">Avg</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W35</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W36</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W37</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W38</span></th>
+                    <th class="n col-sum" scope="col"><span class="cds--table-header-label">Avg</span></th>
+                    <th class="n col-sum col-q" scope="col"><span class="cds--table-header-label">Avg</span></th>
+                  </thead>
+                  <tbody>
+                <tr class="band"><th class="band__c" colspan="17" scope="colgroup">Solution Architect</th></tr>
+                <tr>
+                  <th class="who" scope="row">Ada Whitfield</th>
+                  <td class="wk"><input id="platform-whitfield-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 27" /></td>
+                  <td class="wk"><input id="platform-whitfield-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 28" /></td>
+                  <td class="wk"><input id="platform-whitfield-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 29" /></td>
+                  <td class="wk"><input id="platform-whitfield-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-whitfield-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 31" /></td>
+                  <td class="wk"><input id="platform-whitfield-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 32" /></td>
+                  <td class="wk"><input id="platform-whitfield-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 33" /></td>
+                  <td class="wk"><input id="platform-whitfield-w34" class="cds--text-input wk-in" type="text" value="0.5" aria-label="Ada Whitfield, week 34" /></td>
+                  <td class="n col-sum">0.88</td>
+                  <td class="wk"><input id="platform-whitfield-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 35" /></td>
+                  <td class="wk"><input id="platform-whitfield-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 36" /></td>
+                  <td class="wk"><input id="platform-whitfield-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 37" /></td>
+                  <td class="wk"><input id="platform-whitfield-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Ada Whitfield, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">0.96</td>
+                </tr>
+                <tr class="band"><th class="band__c" colspan="17" scope="colgroup">Senior Engineer</th></tr>
+                <tr>
+                  <th class="who" scope="row">Hugo Marchetti</th>
+                  <td class="wk"><input id="platform-marchetti-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 27" /></td>
+                  <td class="wk"><input id="platform-marchetti-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 28" /></td>
+                  <td class="wk"><input id="platform-marchetti-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 29" /></td>
+                  <td class="wk"><input id="platform-marchetti-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-marchetti-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 31" /></td>
+                  <td class="wk"><input id="platform-marchetti-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 32" /></td>
+                  <td class="wk"><input id="platform-marchetti-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 33" /></td>
+                  <td class="wk"><input id="platform-marchetti-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 34" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-marchetti-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 35" /></td>
+                  <td class="wk"><input id="platform-marchetti-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 36" /></td>
+                  <td class="wk"><input id="platform-marchetti-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 37" /></td>
+                  <td class="wk"><input id="platform-marchetti-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Hugo Marchetti, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">1</td>
+                </tr>
+                <tr class="band"><th class="band__c" colspan="17" scope="colgroup">Engineer</th></tr>
+                <tr class="is-hover">
+                  <th class="who" scope="row">Kira Svensson</th>
+                  <td class="wk"><input id="platform-svensson-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 27" /></td>
+                  <td class="wk"><input id="platform-svensson-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 28" /></td>
+                  <td class="wk"><input id="platform-svensson-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 29" /></td>
+                  <td class="wk"><input id="platform-svensson-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-svensson-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 31" /></td>
+                  <td class="wk"><input id="platform-svensson-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 32" /></td>
+                  <td class="wk"><input id="platform-svensson-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 33" /></td>
+                  <td class="wk"><input id="platform-svensson-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 34" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-svensson-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 35" /></td>
+                  <td class="wk"><input id="platform-svensson-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 36" /></td>
+                  <td class="wk"><input id="platform-svensson-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 37" /></td>
+                  <td class="wk"><input id="platform-svensson-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Kira Svensson, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">1</td>
+                </tr>
+                <tr class="band"><th class="band__c" colspan="17" scope="colgroup">Data Engineer</th></tr>
+                <tr>
+                  <th class="who" scope="row">Farid Lindqvist</th>
+                  <td class="wk"><input id="platform-lindqvist-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 27" /></td>
+                  <td class="wk"><input id="platform-lindqvist-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 28" /></td>
+                  <td class="wk"><input id="platform-lindqvist-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 29" /></td>
+                  <td class="wk"><input id="platform-lindqvist-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-lindqvist-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 31" /></td>
+                  <td class="wk"><input id="platform-lindqvist-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 32" /></td>
+                  <td class="wk"><input id="platform-lindqvist-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 33" /></td>
+                  <td class="wk"><input id="platform-lindqvist-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 34" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-lindqvist-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 35" /></td>
+                  <td class="wk"><input id="platform-lindqvist-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 36" /></td>
+                  <td class="wk"><input id="platform-lindqvist-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Farid Lindqvist, week 37" /></td>
+                  <td class="wk"><input id="platform-lindqvist-w38" class="cds--text-input wk-in" type="text" value="0.5" aria-label="Farid Lindqvist, week 38" /></td>
+                  <td class="n col-sum">0.88</td>
+                  <td class="n col-sum col-q">0.96</td>
+                </tr>
+                <tr class="band"><th class="band__c" colspan="17" scope="colgroup">Platform Engineer</th></tr>
+                <tr>
+                  <th class="who" scope="row">Clara Nyberg</th>
+                  <td class="wk"><input id="platform-nyberg-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 27" /></td>
+                  <td class="wk"><input id="platform-nyberg-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 28" /></td>
+                  <td class="wk"><input id="platform-nyberg-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 29" /></td>
+                  <td class="wk"><input id="platform-nyberg-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-nyberg-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 31" /></td>
+                  <td class="wk"><input id="platform-nyberg-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 32" /></td>
+                  <td class="wk"><input id="platform-nyberg-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 33" /></td>
+                  <td class="wk"><input id="platform-nyberg-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 34" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-nyberg-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 35" /></td>
+                  <td class="wk"><input id="platform-nyberg-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 36" /></td>
+                  <td class="wk"><input id="platform-nyberg-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 37" /></td>
+                  <td class="wk"><input id="platform-nyberg-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Clara Nyberg, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">1</td>
+                </tr>
+                <tr>
+                  <th class="who" scope="row">Elena Okonkwo</th>
+                  <td class="wk"><input id="platform-okonkwo-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 27" /></td>
+                  <td class="wk"><input id="platform-okonkwo-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 28" /></td>
+                  <td class="wk"><input id="platform-okonkwo-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 29" /></td>
+                  <td class="wk"><input id="platform-okonkwo-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-okonkwo-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 31" /></td>
+                  <td class="wk"><input id="platform-okonkwo-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 32" /></td>
+                  <td class="wk"><input id="platform-okonkwo-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 33" /></td>
+                  <td class="wk"><input id="platform-okonkwo-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 34" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="platform-okonkwo-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 35" /></td>
+                  <td class="wk"><input id="platform-okonkwo-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 36" /></td>
+                  <td class="wk"><input id="platform-okonkwo-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 37" /></td>
+                  <td class="wk"><input id="platform-okonkwo-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Elena Okonkwo, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">1</td>
+                </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                  <th class="who" scope="row">Area FTE</th>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n col-sum">6</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n">5.5</td>
+                  <td class="n col-sum">5.88</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n">5.5</td>
+                  <td class="n col-sum">5.88</td>
+                  <td class="n col-sum col-q">5.92</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section class="cds--css-grid-column cds--col-span-100 cap-area" aria-labelledby="area-delivery">
+            <div class="cds--data-table-container">
+              <div class="cds--data-table-header sec-head">
+                <div>
+                  <h2 class="cds--data-table-header__title" id="area-delivery">Delivery loses a week and a half of testing in August</h2>
+                  <p class="cds--data-table-header__description">Ships against the Work Orders: build, test, coordination. Twelve editable week cells per person; the averages compute.</p>
+                </div>
+                <div class="tally">6 people · 5.88 FTE</div>
+              </div>
+              <div class="cds--data-table-content">
+                <table class="cds--data-table cds--data-table--xs capgrid" aria-label="Delivery weekly FTE by person, Q3.26">
+                  <caption class="cds--visually-hidden">Weekly FTE per person for Delivery. Twelve editable week cells per person; the monthly and quarterly averages compute.</caption>
+                  <colgroup>
+                    <col class="c-who" />
+                    <col span="4" class="c-wk" /><col class="c-avg" />
+                    <col span="4" class="c-wk" /><col class="c-avg" />
+                    <col span="4" class="c-wk" /><col class="c-avg" />
+                    <col class="c-q" />
+                  </colgroup>
+                  <thead>
+                  <tr>
+                    <th class="who" scope="col"><span class="cds--table-header-label">Delivery roster</span></th>
+                    <th class="mo" colspan="5" scope="colgroup"><span class="cds--table-header-label">Jul 2026</span></th>
+                    <th class="mo" colspan="5" scope="colgroup"><span class="cds--table-header-label">Aug 2026</span></th>
+                    <th class="mo" colspan="5" scope="colgroup"><span class="cds--table-header-label">Sep 2026</span></th>
+                    <th class="n col-sum col-q" scope="col"><span class="cds--table-header-label">Q3.26</span></th>
+                  </tr>
+                    <th class="who" scope="col"><span class="cds--table-header-label">FTE per week</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W27</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W28</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W29</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W30</span></th>
+                    <th class="n col-sum" scope="col"><span class="cds--table-header-label">Avg</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W31</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W32</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W33</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W34</span></th>
+                    <th class="n col-sum" scope="col"><span class="cds--table-header-label">Avg</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W35</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W36</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W37</span></th>
+                    <th class="n" scope="col"><span class="cds--table-header-label">W38</span></th>
+                    <th class="n col-sum" scope="col"><span class="cds--table-header-label">Avg</span></th>
+                    <th class="n col-sum col-q" scope="col"><span class="cds--table-header-label">Avg</span></th>
+                  </thead>
+                  <tbody>
+                <tr class="band"><th class="band__c" colspan="17" scope="colgroup">Senior Engineer</th></tr>
+                <tr>
+                  <th class="who" scope="row">Bruno Castellan</th>
+                  <td class="wk"><input id="delivery-castellan-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 27" /></td>
+                  <td class="wk"><input id="delivery-castellan-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 28" /></td>
+                  <td class="wk"><input id="delivery-castellan-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 29" /></td>
+                  <td class="wk"><input id="delivery-castellan-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-castellan-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 31" /></td>
+                  <td class="wk"><input id="delivery-castellan-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 32" /></td>
+                  <td class="wk"><input id="delivery-castellan-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 33" /></td>
+                  <td class="wk"><input id="delivery-castellan-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 34" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-castellan-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 35" /></td>
+                  <td class="wk"><input id="delivery-castellan-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 36" /></td>
+                  <td class="wk"><input id="delivery-castellan-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 37" /></td>
+                  <td class="wk"><input id="delivery-castellan-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Bruno Castellan, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">1</td>
+                </tr>
+                <tr class="band"><th class="band__c" colspan="17" scope="colgroup">Engineer</th></tr>
+                <tr>
+                  <th class="who" scope="row">Dmitri Halloran</th>
+                  <td class="wk"><input id="delivery-halloran-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 27" /></td>
+                  <td class="wk"><input id="delivery-halloran-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 28" /></td>
+                  <td class="wk"><input id="delivery-halloran-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 29" /></td>
+                  <td class="wk"><input id="delivery-halloran-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-halloran-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 31" /></td>
+                  <td class="wk"><input id="delivery-halloran-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 32" /></td>
+                  <td class="wk"><input id="delivery-halloran-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 33" /></td>
+                  <td class="wk"><input id="delivery-halloran-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 34" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-halloran-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 35" /></td>
+                  <td class="wk"><input id="delivery-halloran-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 36" /></td>
+                  <td class="wk"><input id="delivery-halloran-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 37" /></td>
+                  <td class="wk"><input id="delivery-halloran-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Dmitri Halloran, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">1</td>
+                </tr>
+                <tr>
+                  <th class="who" scope="row">Greta Basile</th>
+                  <td class="wk"><input id="delivery-basile-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 27" /></td>
+                  <td class="wk"><input id="delivery-basile-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 28" /></td>
+                  <td class="wk"><input id="delivery-basile-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 29" /></td>
+                  <td class="wk"><input id="delivery-basile-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-basile-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 31" /></td>
+                  <td class="wk"><input id="delivery-basile-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 32" /></td>
+                  <td class="wk"><input id="delivery-basile-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 33" /></td>
+                  <td class="wk"><input id="delivery-basile-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 34" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-basile-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 35" /></td>
+                  <td class="wk">
+                  <div class="cds--text-input-wrapper">
+                    <div class="cds--text-input__field-wrapper" data-invalid>
+                      <svg class="cds--text-input__invalid-icon" focusable="false" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8,1C4.2,1,1,4.2,1,8s3.2,7,7,7s7-3.1,7-7S11.9,1,8,1z M7.5,4h1v5h-1C7.5,9,7.5,4,7.5,4z M8,12.2c-0.4,0-0.8-0.4-0.8-0.8s0.3-0.8,0.8-0.8c0.4,0,0.8,0.4,0.8,0.8S8.4,12.2,8,12.2z"></path><path d="M7.5,4h1v5h-1C7.5,9,7.5,4,7.5,4z M8,12.2c-0.4,0-0.8-0.4-0.8-0.8s0.3-0.8,0.8-0.8c0.4,0,0.8,0.4,0.8,0.8S8.4,12.2,8,12.2z" data-icon-path="inner-path" opacity="0"></path></svg>
+                      <input id="delivery-basile-w36" class="cds--text-input cds--text-input--invalid wk-in" type="text" value="1.4" data-invalid aria-label="Greta Basile, week 36" aria-invalid="true" />
+                    </div>
+                  </div>
+                </td>
+                  <td class="wk"><input id="delivery-basile-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 37" /></td>
+                  <td class="wk"><input id="delivery-basile-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Greta Basile, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">1</td>
+                </tr>
+                <tr class="band"><th class="band__c" colspan="17" scope="colgroup">Test Engineer</th></tr>
+                <tr>
+                  <th class="who" scope="row">Ines Delacroix</th>
+                  <td class="wk"><input id="delivery-delacroix-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Ines Delacroix, week 27" /></td>
+                  <td class="wk"><input id="delivery-delacroix-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Ines Delacroix, week 28" /></td>
+                  <td class="wk"><input id="delivery-delacroix-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Ines Delacroix, week 29" /></td>
+                  <td class="wk"><input id="delivery-delacroix-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Ines Delacroix, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-delacroix-w31" class="cds--text-input wk-in" type="text" value="0" aria-label="Ines Delacroix, week 31" /></td>
+                  <td class="wk"><input id="delivery-delacroix-w32" class="cds--text-input wk-in" type="text" value="0.6" aria-label="Ines Delacroix, week 32" data-autofocus /></td>
+                  <td class="wk"><input id="delivery-delacroix-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Ines Delacroix, week 33" /></td>
+                  <td class="wk"><input id="delivery-delacroix-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Ines Delacroix, week 34" /></td>
+                  <td class="n col-sum">0.65</td>
+                  <td class="wk"><input id="delivery-delacroix-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Ines Delacroix, week 35" /></td>
+                  <td class="wk"><input id="delivery-delacroix-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Ines Delacroix, week 36" /></td>
+                  <td class="wk"><input id="delivery-delacroix-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Ines Delacroix, week 37" /></td>
+                  <td class="wk"><input id="delivery-delacroix-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Ines Delacroix, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">0.88</td>
+                </tr>
+                <tr class="band"><th class="band__c" colspan="17" scope="colgroup">Junior Engineer</th></tr>
+                <tr>
+                  <th class="who" scope="row">Janek Oyelaran</th>
+                  <td class="wk"><input id="delivery-oyelaran-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 27" /></td>
+                  <td class="wk"><input id="delivery-oyelaran-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 28" /></td>
+                  <td class="wk"><input id="delivery-oyelaran-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 29" /></td>
+                  <td class="wk"><input id="delivery-oyelaran-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-oyelaran-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 31" /></td>
+                  <td class="wk"><input id="delivery-oyelaran-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 32" /></td>
+                  <td class="wk"><input id="delivery-oyelaran-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 33" /></td>
+                  <td class="wk"><input id="delivery-oyelaran-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 34" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-oyelaran-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 35" /></td>
+                  <td class="wk"><input id="delivery-oyelaran-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 36" /></td>
+                  <td class="wk"><input id="delivery-oyelaran-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 37" /></td>
+                  <td class="wk"><input id="delivery-oyelaran-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Janek Oyelaran, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">1</td>
+                </tr>
+                <tr class="band"><th class="band__c" colspan="17" scope="colgroup">Squad Coordinator</th></tr>
+                <tr>
+                  <th class="who" scope="row">Luca Fontaine</th>
+                  <td class="wk"><input id="delivery-fontaine-w27" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 27" /></td>
+                  <td class="wk"><input id="delivery-fontaine-w28" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 28" /></td>
+                  <td class="wk"><input id="delivery-fontaine-w29" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 29" /></td>
+                  <td class="wk"><input id="delivery-fontaine-w30" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 30" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-fontaine-w31" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 31" /></td>
+                  <td class="wk"><input id="delivery-fontaine-w32" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 32" /></td>
+                  <td class="wk"><input id="delivery-fontaine-w33" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 33" /></td>
+                  <td class="wk"><input id="delivery-fontaine-w34" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 34" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="wk"><input id="delivery-fontaine-w35" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 35" /></td>
+                  <td class="wk"><input id="delivery-fontaine-w36" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 36" /></td>
+                  <td class="wk"><input id="delivery-fontaine-w37" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 37" /></td>
+                  <td class="wk"><input id="delivery-fontaine-w38" class="cds--text-input wk-in" type="text" value="1" aria-label="Luca Fontaine, week 38" /></td>
+                  <td class="n col-sum">1</td>
+                  <td class="n col-sum col-q">1</td>
+                </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                  <th class="who" scope="row">Area FTE</th>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n col-sum">6</td>
+                  <td class="n">5</td>
+                  <td class="n">5.6</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n col-sum">5.65</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n">6</td>
+                  <td class="n col-sum">6</td>
+                  <td class="n col-sum col-q">5.88</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </section>
+      </div>
+
+      <div class="key" style="border-top: 0; padding-inline: 0; margin-bottom: 2rem">
+        <span class="key__i"><span class="key__s" style="background: var(--cds-field)"></span>editable week — Carbon text input</span>
+        <span class="key__i"><span class="key__s" style="background: var(--cds-layer-hover)"></span>row hover</span>
+        <span class="key__i"><span class="key__s" style="outline: 2px solid var(--cds-focus); outline-offset: -2px; border-color: transparent"></span>focus</span>
+        <span class="key__i"><span class="key__s" style="outline: 2px solid var(--deficit); outline-offset: -2px; border-color: transparent"></span>rejected — above 1 FTE</span>
+        <span class="key__i"><span class="key__s col-sum"></span>computed, read-only</span>
+      </div>
+
+      <!-- ══ the forward move: what these rosters have to answer to ══ -->
+      <a class="cds--btn cds--btn--primary app-cta" href="03-estimates.html">
+        See what the projects demand
+        <svg class="cds--btn__icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8.5 3L7.44 4.06 10.63 7.25H1v1.5h9.63L7.44 11.94 8.5 13 14 7.5 8.5 3z"/>
+        </svg>
+      </a>
+    </main>
+
+    <script src="vendor/carbon-charts.js"></script>
+    <script>
+      /*
+       * Real @carbon/charts. Two charts, and neither of them duplicates the
+       * editable grid above — they are what the grid ADDS UP TO.
+       *
+       *   ch-weeks   stacked BARS, supply by area across the twelve weeks.
+       *              Two series, because an earlier cut by skill spent nine
+       *              categorical hues to draw eight flat bands and one dip,
+       *              and the bar beside it already says which skill.
+       *
+       *              Bars and not a stacked area, which is what this was:
+       *              Carbon paints an area at opacity 0.4 AND stacks the
+       *              paths cumulatively, so the lower band is painted twice
+       *              and the two composite to within ~50 of 255 of each
+       *              other no matter what you put in the scale. Measured
+       *              #959595 against #cbcbcb from an intended #161616 and
+       *              #8d8d8d. Two neutrals cannot separate under that; bars
+       *              paint at full opacity and separate completely. A week
+       *              is a discrete bucket anyway, not a continuum.
+       *
+       *              Every value is a footer cell of a roster table below:
+       *              W27 12.0, W31 11.0, W32 11.6, W34 11.5, W38 11.5. The
+       *              monthly averages those produce are 12 / 11.53 / 11.88,
+       *              which is exactly what the roll-up table foots to, so the
+       *              graphic cannot drift from the numbers.
+       *
+       *   ch-supply  Q3 average supply by skill, SORTED, worst first. A sorted
+       *              bar answers "which skill is thinnest" instantly; the same
+       *              nine numbers in a table do not. Demand Analyst is a zero
+       *              bar, which is the headline drawn.
+       */
+      const C = window.Charts;
+
+      const WEEKS = ['W27','W28','W29','W30','W31','W32','W33','W34','W35','W36','W37','W38'];
+
+      // These twelve pairs ARE the two "Area FTE" footer rows of the two
+      // roster tables below, in order. Nothing is restated and nothing can
+      // drift: if a week cell changes, the footer and this line change with
+      // it. Greta Basile W36 counts as 1, not the rejected 1.4 — the chart
+      // shows the last SAVED value, which is what the notification says the
+      // averages do.
+      const SERIES = [
+        ['Platform', [6, 6, 6, 6, 6, 6, 6, 5.5, 6, 6, 6, 5.5]],
+        ['Delivery', [6, 6, 6, 6, 5, 5.6, 6, 6, 6, 6, 6, 6]],
+      ];
+      const byWeek = SERIES.flatMap(([group, vals]) =>
+        vals.map((value, i) => ({ group, key: WEEKS[i], value })),
+      );
+
+      // Sorted, thinnest skill at the top of the chart. Carbon plots a labels
+      // axis from the BOTTOM up, so the array runs largest-first to put the
+      // smallest bar on the first row — the answer, at the top.
+      const bySkill = [
+        { group: 'Staffed', key: 'Engineer', value: 3 },
+        { group: 'Staffed', key: 'Platform Engineer', value: 2 },
+        { group: 'Staffed', key: 'Senior Engineer', value: 2 },
+        { group: 'Staffed', key: 'Squad Coordinator', value: 1 },
+        { group: 'Staffed', key: 'Junior Engineer', value: 1 },
+        { group: 'Staffed', key: 'Data Engineer', value: 0.96 },
+        { group: 'Staffed', key: 'Solution Architect', value: 0.96 },
+        { group: 'Staffed', key: 'Test Engineer', value: 0.88 },
+        { group: 'Unstaffed', key: 'Demand Analyst', value: 0 },
+      ];
+
+      const ink = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const themeOf = () =>
+        document.documentElement.dataset.theme === 'dark' ? 'g100' : 'white';
+
+      let weekChart, supplyChart;
+      function draw() {
+        document.getElementById('ch-weeks').innerHTML = '';
+        document.getElementById('ch-supply').innerHTML = '';
+
+        weekChart = new C.StackedBarChart(document.getElementById('ch-weeks'), {
+          data: byWeek,
+          options: {
+            title: 'Staffed supply by area, week by week',
+            theme: themeOf(),
+            height: '340px',
+            axes: {
+              left: { mapsTo: 'value', title: 'FTE', stacked: true },
+              bottom: { mapsTo: 'key', scaleType: 'labels' },
+            },
+            // Two neutrals, no hue: 5.5:1 against each other in White and
+            // 4.6:1 in Gray 100, and each clears 3:1 against its own chart
+            // ground as a non-text graphic has to.
+            color: {
+              scale: {
+                Platform: ink('--cds-text-primary'),
+                Delivery: ink('--cds-border-strong'),
+              },
+            },
+            bars: { maxWidth: 34 },
+            legend: { truncation: { type: 'none' } },
+            toolbar: { enabled: false },
+          },
+        });
+
+        supplyChart = new C.SimpleBarChart(document.getElementById('ch-supply'), {
+          data: bySkill,
+          options: {
+            title: 'Q3 average supply by skill',
+            theme: themeOf(),
+            height: '340px',
+            axes: {
+              // without this Carbon clips "Solution Archi…" and "Platform Engin…"
+              left: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'value', title: 'FTE per month' },
+            },
+            bars: { maxWidth: 18 },
+            color: {
+              scale: {
+                Staffed: ink('--cds-border-strong'),
+                Unstaffed: ink('--fill-deficit'),
+              },
+            },
+            toolbar: { enabled: false },
+          },
+        });
+      }
+      draw();
+
+      // Carbon charts bake the theme in at construction, so a theme flip has
+      // to rebuild them. Watching the attribute keeps the toggle honest.
+      new MutationObserver(draw).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+    </script>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">White</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Gray 100</button>
+    </div>
+    <!-- The focus ring in the capture is a real one, not a pinned class. -->
+    <script>
+      document.querySelector('[data-autofocus]').focus({ preventScroll: true });
+    </script>
+  </body>
+</html>

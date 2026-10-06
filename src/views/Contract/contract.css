@@ -1,24 +1,253 @@
 /*
- * contract.css — Contract & SOW VIEW LAYOUT ONLY.
- * Each panel owns its own stylesheet (ContractSummary.css, FundingBreakdown.css,
- * ContractDetailPanel.css, PipelineBreakdown.css, SowTable.css). This file only
- * lays out the view: the header and the vertical stack.
+ * contract.css — the Contract view's page structure, and the two marks the
+ * whole screen is built out of: the proportional bar and the unsigned hatch.
+ *
+ * SIX SHEETS, AND THE OTHER FIVE WERE RENAMED. They used to carry the names
+ * of components this rebuild replaced — ContractSummary, PipelineBreakdown,
+ * SowTable, ContractDetailPanel, FundingBreakdown — and each one is now named
+ * for the REGION it styles. THIS ONE STAYS FIRST in app/globals.css's import
+ * block: it declares the base the other five override, so it is the one entry
+ * in that block whose position matters. The constraint is written there,
+ * above the block, because a filename cannot carry it.
+ *
+ * NOTHING BELOW RE-DECLARES A SHARED NAME. These are all somebody else's and
+ * this view only consumes them:
+ *   `.hero*` `.figs` `.fig*` `.band*` `.sect*` `.rail*` `.spark*`
+ *   `.page-inset` and the `:is(.hero,.band) + …` rhythm — components/ui/page.css
+ *   `.layout` `.layout__rail` `.card` `.panel` `.chip` `.num`  — styles/app.css
+ *   `.meter` `.meter--deficit` `.fund--*` `.eyebrow`           — styles/recipes.css
+ *   `.ui-btn` `.ui-banner`                                     — components/ui/ui.css
+ *
+ * A second declaration of any of those wins or loses on import order, which is
+ * a bug with no error message — so the one thing this file must never grow is
+ * a `.hero` or a `.fig`.
+ *
+ * EVERY SELECTOR THIS VIEW ADDS IS PREFIXED `ct-`, except `.ct2`, which is a
+ * layout modifier inside the region grid. Several agents have this worktree
+ * open; an unprefixed `.bar`, `.leg` or `.ask` — all of which the mockup uses
+ * — is a collision waiting for whichever view declares one second.
  */
 
-.contract-view {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
+/* ---- the two ledgers side by side -------------------------------------
+ *
+ * WHAT ULTRAWIDE BUYS THIS SCREEN IS NOT A WIDER TABLE. Six columns and a
+ * total do not want 1800px of measure — at that width the Work Order code and
+ * its own Effective figure are too far apart to hold in one fixation, which
+ * is the failure `.layout`'s region rule exists to prevent. What the width
+ * buys is HEIGHT: the Work Order ledger and the funding breakdown stop
+ * stacking, and the ask is already beside both of them on the rail.
+ *
+ * 2200 AND NOT THE MOCKUP'S 2560, MEASURED. `.layout` gives the content column
+ * `1fr` beside a 400px rail from 1400, so at 2200 the column is ~1700px and
+ * two ledgers get ~830 each — comfortably over the ~700 the six-column Work
+ * Order table needs before its project sub-line starts wrapping. Holding the
+ * split back to 2560 left 1700px of content column drawing one 830px table
+ * with white space beside it, on every 24:9 monitor between the two.
+ */
+@media (min-width: 2200px) {
+  .ct2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--sp-7);
+    align-items: start;
+  }
 }
 
-.contract-view__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
+.ct-sect + .ct-sect {
+  margin-top: var(--sp-7);
+}
+@media (min-width: 2200px) {
+  .ct-sect + .ct-sect {
+    margin-top: 0;
+  }
 }
 
-.contract-view__caption {
+/* The scope figure in a section head's note. `SectionHead` renders one <p>, so
+   a head that carries BOTH a count and a claim has to break the line itself —
+   the alternative is "2 orders · €0 effective Neither Work Order has an
+   estimate behind it", which reads as one sentence that lost its full stop. */
+.ct-sect__c {
+  display: block;
   color: var(--c-text-muted);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The two marks                                                           */
+/* ---------------------------------------------------------------------- */
+
+/*
+ * THE PROPORTIONAL BAR. Not `.meter`, and the difference is load-bearing:
+ * `.meter` is a single-semantic track with ONE filled segment and a
+ * semantic-coloured fill, which is right for the rail's ask and wrong here.
+ * These bars are a SPLIT — two segments that together are the whole — so the
+ * track is never visible behind them and the second segment is a category
+ * rather than a severity. `.meter` on the rail, `.ct-bar` in the ledgers.
+ */
+.ct-bar {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--c-text) 8%, transparent);
+}
+.ct-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--c-accent);
+}
+.ct-bar--lg {
+  height: 10px;
+}
+
+/*
+ * THE HATCH ITSELF MOVED TO styles/recipes.css AS `--c-hatch-*`, and the whole
+ * argument moved with it: pipeline takes no hue, the gradient is one custom
+ * property so no wearer can draw its own, and `.rail` re-points the two
+ * colours rather than restating the gradient. This view is now a CONSUMER of
+ * that recipe and nothing more. Roadmap is the next wearer and it is in
+ * another directory, which is what made a view sheet the wrong home.
+ */
+
+/* COUNTED, NOT GUESSED. `.ct-bar > i` above is (0,1,1) — one class and one
+   type — so a bare `.ct-bar__pipe` at (0,1,0) loses to it and every hatch on
+   the page renders as the solid indigo fill, with no error anywhere. That is
+   the failure shape DESIGN.md records four times in the mockup sheet and once
+   in the shell; the fix is a compound selector, not `!important`. */
+.ct-bar > i.ct-bar__pipe {
+  background: var(--c-hatch);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Ink registers                                                           */
+/* ---------------------------------------------------------------------- */
+
+/* THE SIGN, WHICH IS A SEPARATE CHANNEL FROM THE CATEGORY. A figure that is
+   exposure takes the deficit ink; the bar beside it stays a hatch. */
+.ct-neg {
+  color: var(--c-deficit);
+}
+
+/* AN OVERRIDE IS A CAUTION, NOT A SHORTFALL. Rule weight and --c-warn, no
+   fill: somebody has replaced a computed figure with a typed one, which is a
+   thing to notice rather than a thing that is wrong. */
+.ct-warn {
+  color: var(--c-warn);
+  font-weight: 500;
+}
+
+/* NOTHING PRICED. The mockup's `.nil`, and the distinction it carries is the
+   argument of the screen: an em dash is an ABSENCE and €0 is a DEFENDED ZERO.
+   This mark is used in exactly two places — a Work Order with no override, and
+   the Unassigned row's three contract columns — and nowhere does it stand in
+   for a figure the roll-up actually returned. */
+.ct-nil {
+  color: var(--c-text-faint);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The ledger table: one recipe, four tables                               */
+/* ---------------------------------------------------------------------- */
+
+/* Shared by the portfolio ledger, the cost ledger, the Work Order ledger and
+   the funding ledger, so the four read as one instrument. Each sheet below
+   adds only its own columns. */
+.ct-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.ct-led {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/* `display` IS NOT TOUCHED ON THE <caption> ITSELF, AND THAT IS A BUG FIX
+   RATHER THAN A STYLE. `caption { display: flex }` drops `table-caption`, so
+   the box stops being the table's caption: it is laid out as an ordinary flex
+   container inside the table wrapper, which rendered it BELOW the <thead> on
+   both ledgers and, on the funding table, squeezed into the 30px swatch
+   column — four words stacked one per line. Nothing errored. The flex row
+   goes on an inner element instead. */
+.ct-led__cap {
+  padding: var(--sp-4) var(--sp-5) var(--sp-2);
+  text-align: left;
+  font-family: var(--font-sans);
   font-size: var(--fs-sm);
-  max-width: 80ch;
+  font-weight: 500;
+  color: var(--c-text-muted);
+}
+
+.ct-led__capin {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+/* The unit, once, in the caption — which is what lets every cell in the grid
+   drop its `€` and its `k` and keep the decimal point as a fixed optical
+   anchor down the column. */
+.ct-led__unit {
+  font-weight: 400;
+  color: var(--c-text-faint);
+}
+
+.ct-led th,
+.ct-led td {
+  padding: var(--sp-3) var(--sp-4);
+  text-align: right;
+  font-size: var(--fs-md);
+  vertical-align: baseline;
+}
+.ct-led th:first-child,
+.ct-led td:first-child {
+  text-align: left;
+}
+
+/* Labels in the sans, figures in the mono. `.num` is on the <table> so no
+   figure can be missed, and the labels have to come back — the same split the
+   Cockpit's month read and the heatmap make. */
+.ct-led thead th,
+.ct-led tbody th,
+.ct-led tfoot th {
+  font-family: var(--font-sans);
+}
+
+.ct-led thead th {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--c-text-faint);
+  border-bottom: var(--keyline);
+  white-space: nowrap;
+}
+.ct-led tbody th {
+  font-weight: 500;
+}
+.ct-led tbody th,
+.ct-led tbody td {
+  border-bottom: var(--keyline);
+}
+
+/* A FOOTER IS A RULE, NOT A FILL. The total row is separated by a single
+   --c-text hairline, which is the accounting convention and is also the only
+   treatment that survives both themes without a dark-only rule: a tinted
+   footer band would need one, because --c-surface-2 and --c-bg are the same
+   value in this palette and the tint would be a no-op. */
+.ct-led tfoot th,
+.ct-led tfoot td {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--c-text);
+  font-weight: 500;
+}
+
+/* The identity, under the table it is about. 92ch because a sentence naming
+   three euro figures and the relation between them runs long, and the two
+   ledgers sit in a ~830px column at 2200. */
+.ct-cap {
+  max-width: 92ch;
+  padding: var(--sp-3) var(--sp-5) var(--sp-4);
+  border-top: var(--keyline);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
 }

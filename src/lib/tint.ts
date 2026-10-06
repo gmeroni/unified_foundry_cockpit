@@ -1,48 +1,31 @@
 import type { CSSProperties } from 'react';
 
 /**
- * Heatmap tinting: two scales, one implementation each, one CSS contract each.
+ * Heatmap tinting: ONE scale, one implementation, one CSS contract.
  *
- * There were four. `tintIntensity` (continuous) and `tintBucket` (quantised)
- * both lived in engine/gap.ts — presentation in the calculation core — and drove
- * the SAME diverging gap scale at two different resolutions, so the Cockpit's
- * deficit list ramped smoothly while the heatmap beside it stepped. Meanwhile
- * `heatmapTintStyle` and an inline copy in WeeklyCapacityGrid did the sequential
- * scale twice, at different ceilings and in different hues.
+ * There were four, then two, now one.
  *
- * The two SCALES stay separate — they are genuinely different jobs:
+ * `tintIntensity` (continuous) and `tintBucket` (quantised) both lived in
+ * engine/gap.ts — presentation in the calculation core — and drove the SAME
+ * diverging gap scale at two different resolutions, so the Cockpit's deficit
+ * list ramped smoothly while the heatmap beside it stepped. Meanwhile
+ * `heatmapTintStyle` and an inline copy in WeeklyCapacityGrid did the
+ * sequential scale twice, at different ceilings and in different hues. That
+ * collapse left two: `divergingTint` and `sequentialTintStyle`.
  *
- *   DIVERGING  a signed gap around zero. Deficit and surplus need opposite hues,
- *              so the strength travels as a `--tint` custom property and the
- *              stylesheet picks the hue from the row's tone modifier.
- *   SEQUENTIAL an unsigned magnitude in one hue. Emitted as an inline
- *              background-IMAGE so it layers over the cell's own background.
+ * THE DIVERGING PAIR IS GONE TOO, and it is worth saying what replaced it
+ * rather than just that it was unused. It scaled a gap RELATIVE to the worst
+ * cell on screen, which makes a quarter where everything is nearly fine look
+ * exactly like a quarter where everything is on fire — the ramp always spends
+ * its full range. The Cockpit's rebuild replaced it with an ABSOLUTE ramp
+ * keyed to the tolerance band (views/Cockpit/GapHeatmap.css), so a cell's
+ * colour means the same thing in every quarter. Verified by grep before
+ * deleting: no consumer, no test, no CSS reading `--tint`.
+ *
+ * SEQUENTIAL an unsigned magnitude in one hue, at one ceiling. Two live
+ *            consumers. Emitted as an inline background-IMAGE so it layers
+ *            over the cell's own background.
  */
-
-/** Below this, a non-zero gap would be invisible; above it the ramp is linear. */
-const MIN_VISIBLE = 1e-6;
-
-/**
- * Quantised 0..1 strength for a signed gap, relative to the largest gap on
- * screen. Four discrete buckets, not a continuous ramp: on a dense grid a
- * continuous scale makes small gaps near-invisible and mid-values impossible to
- * rank by eye, and any non-zero gap deserves a visible bucket.
- */
-export function divergingTint(gap: number, maxAbs: number): number {
-  if (maxAbs <= 0 || Math.abs(gap) < MIN_VISIBLE) return 0;
-  const ratio = Math.min(1, Math.abs(gap) / maxAbs);
-  if (ratio <= 0.25) return 0.3;
-  if (ratio <= 0.5) return 0.5;
-  if (ratio <= 0.75) return 0.72;
-  return 1;
-}
-
-/** Spread `--tint` onto an element the stylesheet tints by tone. */
-export type TintStyle = CSSProperties & { '--tint'?: string };
-
-export function divergingTintStyle(gap: number, maxAbs: number): TintStyle {
-  return { '--tint': String(divergingTint(gap, maxAbs)) };
-}
 
 /**
  * Sequential tint for an unsigned magnitude, as an inline style.
@@ -55,18 +38,20 @@ export function divergingTintStyle(gap: number, maxAbs: number): TintStyle {
  *
  * Returns undefined for empty cells, so callers can pass it straight through.
  *
- * @param hue     a colour token name, e.g. 'accent' -> var(--c-accent)
- * @param ceiling the strongest wash, as a percentage. The demand grids use 55;
- *                the capacity grid uses 40 because its cells also carry text.
+ * ONE HUE AND ONE CEILING, BECAUSE THAT IS ALL THERE EVER WAS. This took `hue`
+ * and `ceiling` parameters and no caller passed either — both live consumers
+ * (Demand's roll-up and the combined-team modal) call it `(value, max)`. So
+ * the 'surplus' and 'deficit' hues were unreachable, and the line explaining
+ * the ceiling named the capacity grid, which does not import this module at
+ * all: the stale comment PROGRESS.md had already flagged. A parameter nobody
+ * passes is a second contract to keep true, and this one was false. A second
+ * ceiling can come back when a second caller needs one.
  */
-export function sequentialTintStyle(
-  value: number,
-  max: number,
-  hue: 'accent' | 'surplus' | 'deficit' = 'accent',
-  ceiling = 55,
-): CSSProperties | undefined {
+const CEILING = 55;
+
+export function sequentialTintStyle(value: number, max: number): CSSProperties | undefined {
   if (value <= 0 || max <= 0) return undefined;
-  const pct = Math.round(Math.min(1, value / max) * ceiling);
-  const tint = `color-mix(in srgb, var(--c-${hue}) ${pct}%, transparent)`;
+  const pct = Math.round(Math.min(1, value / max) * CEILING);
+  const tint = `color-mix(in srgb, var(--c-accent) ${pct}%, transparent)`;
   return { backgroundImage: `linear-gradient(${tint}, ${tint})` };
 }

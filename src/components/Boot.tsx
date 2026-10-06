@@ -1,20 +1,16 @@
 // The two things that can be on screen before the app is.
 //
-// NO STYLESHEET OF THEIR OWN, on purpose. The Next.js migration has to prove the
-// stylesheet came through unchanged (`npm run css:parity`), and a harness that
-// reports "two rules gained" cannot tell a regression from a deliberate
-// addition. So these compose classes that already exist — `.card` and
-// `.eyebrow` — and spell the handful of one-off layout values inline. Give them
-// a sheet of their own once the parity check has served its purpose.
-
-const CENTRED = {
-  minHeight: '100dvh',
-  display: 'grid',
-  placeItems: 'center',
-  padding: 'var(--sp-6)',
-} as const;
-
-const PANEL = { maxWidth: '38rem', textAlign: 'center' } as const;
+// THE SHEET THIS FILE'S HEADER PROMISED EXISTS NOW: app/states.css. It said
+// "no stylesheet of their own, on purpose — the Next.js migration has to prove
+// the stylesheet came through unchanged (`npm run css:parity`), and a harness
+// that reports 'two rules gained' cannot tell a regression from a deliberate
+// addition … give them a sheet of their own once the parity check has served
+// its purpose." It has: app/globals.css now writes the cascade order out in
+// full, which is the property parity was there to protect, and four other
+// files were carrying byte-identical copies of the two objects below.
+//
+// The panel is also no longer centred text. app/states.css carries that
+// argument.
 
 /**
  * Shown while the server reads the store, and again while the app chunk loads.
@@ -22,13 +18,52 @@ const PANEL = { maxWidth: '38rem', textAlign: 'center' } as const;
  * The boot it replaces rendered NOTHING for as long as /api/state took, up to a
  * four-second timeout — a white page with no explanation of what it was doing.
  * `aria-busy` and the live region mean a screen reader is told too.
+ *
+ * THE SKELETON IS AN INVENTION, and it is labelled as one on app/states/page.tsx
+ * rather than only here. There is no loading skeleton in the Stripe Apps
+ * inventory — it ships a Spinner and stops — so block 07 of
+ * design/mockups/07-states-stripi.html is a proposal and so is this.
+ *
+ * IT DRAWS NO CHROME. The mockup's skeleton paints the nav and the card edges
+ * in full colour because on that screen they are not waiting on anything. Here
+ * they are: this renders BEFORE AppShell exists (app/providers.tsx loads the
+ * whole tree with `ssr: false`), so a fake nav would be a nav that is replaced
+ * by a real one a moment later — a jump, which is the single thing a skeleton
+ * is for avoiding. What it draws is the shape of the figure strip that lands,
+ * at the final column count, and nothing else.
+ *
+ * NOTHING PULSES. A skeleton that animates is a spinner with extra steps, and
+ * `prefers-reduced-motion` would have to turn it off anyway — so the reduced
+ * design and the design are the same drawing, which is the cheapest possible
+ * way to satisfy "reduced motion is a second design, not a fallback".
+ *
+ * IT IS `aria-hidden`. The live region below says "Loading the project store…"
+ * in words; the shape of a figure strip is nothing to a screen reader but four
+ * more empty boxes to walk past.
  */
 export function BootPending() {
   return (
-    <div style={CENTRED} aria-busy="true">
-      <p className="eyebrow" role="status" style={{ letterSpacing: '0.08em' }}>
-        Loading the project store…
-      </p>
+    <div className="state-page" aria-busy="true">
+      <div className="state-skel">
+        <p className="eyebrow" role="status">
+          Loading the project store…
+        </p>
+        <div aria-hidden="true">
+          <div className="state-skel__bar state-skel__bar--h" style={{ width: '62%' }} />
+          <div className="state-skel__bar" style={{ width: '44%' }} />
+          <div className="state-skel__figs">
+            {/* THE FINAL COLUMN COUNT, which is the only thing that makes this
+                different from decoration: four figures land, four boxes are
+                drawn, and nothing reflows under a pointer already moving. */}
+            {[66, 56, 80, 62].map((width) => (
+              <div className="state-skel__fig" key={width}>
+                <div className="state-skel__bar" style={{ width: `${width}%` }} />
+                <div className="state-skel__bar state-skel__bar--v" style={{ width: '46%' }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -59,34 +94,27 @@ export function BootPending() {
  */
 export function BootFailed({ reference, remedy }: { reference: string; remedy?: string }) {
   return (
-    <div style={CENTRED}>
-      <div className="card" role="alert" style={PANEL}>
-        <p className="eyebrow" style={{ color: 'var(--c-deficit)' }}>
-          Project store unreachable
-        </p>
-        <h1 style={{ fontSize: 'var(--fs-xl)', margin: 'var(--sp-3) 0 var(--sp-4)' }}>
-          The cockpit did not open
-        </h1>
-        <p style={{ color: 'var(--c-text-muted)', margin: 0 }}>
+    <div className="state-page">
+      <div className="card state-panel state-panel--critical" role="alert">
+        <p className="eyebrow state-panel__kind">Project store unreachable</p>
+        <h1 className="state-panel__h">The cockpit did not open</h1>
+        <p className="state-panel__p">
           Your data is safe where it is — this browser simply could not reach it, so the app has not
           started rather than start on a copy of its own.
         </p>
-        {remedy === undefined ? null : (
-          <p style={{ marginTop: 'var(--sp-4)', marginBottom: 0 }}>{remedy}</p>
-        )}
-        <p
-          className="num"
-          style={{
-            marginTop: 'var(--sp-4)',
-            color: 'var(--c-text-faint)',
-            fontSize: 'var(--fs-xs)',
-          }}
-        >
+        {remedy === undefined ? null : <p className="state-panel__remedy">{remedy}</p>}
+        <p className="num state-panel__ref">
           Reference {reference} — quote it and the server log says why.
         </p>
-        <p style={{ marginBottom: 0, marginTop: 'var(--sp-5)' }}>
-          <a href="/">Try again</a>
-        </p>
+        <div className="state-panel__cta">
+          {/* A plain anchor and a full document request, which is the whole
+              point: reconnecting is the only fix, so the control has to be the
+              thing that re-asks the server rather than something that
+              re-renders a tree that never started. */}
+          <a className="ui-btn ui-btn--sm ui-btn--primary" href="/">
+            Try again
+          </a>
+        </div>
       </div>
     </div>
   );

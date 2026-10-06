@@ -71,7 +71,7 @@ export function DuplicateProjectDialog({ project, open, onClose }: DuplicateProj
       title="Duplicate project"
       footer={
         <>
-          <Button variant="subtle" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
           </Button>
           <Button size="sm" onClick={onConfirm}>

@@ -14,11 +14,17 @@
 //
 // THE PALETTE IS DELIBERATELY NOT HERE. Both exporters hardcode LIGHT-theme
 // literals, because an export is a deck slide and a deck slide is light whatever
-// theme its author happens to be using. `fundModColorLiteral` in
-// src/domain/funding.ts is the one exception and says why: it resolves
-// `--c-fund-*` from the live stylesheet, so a funding colour tracks a token edit.
-// Anything a canvas draws has to be a string, and `getComputedStyle` on the
-// SEMANTIC tokens would make a dark-theme user export a dark PNG.
+// theme its author happens to be using. Anything a canvas draws has to be a
+// string, and `getComputedStyle` on the tokens would make a dark-theme user
+// export a dark PNG.
+//
+// THERE USED TO BE AN EXCEPTION, AND IT WAS THE BUG THE RULE PREDICTS.
+// `fundModColorLiteral` in src/domain/funding.ts resolved `--c-fund-*` from the
+// live stylesheet, justified as tracking a token edit. It tracked the theme as
+// well, so a dark-theme export put the dark palette's pastel funding bars on a
+// hardcoded white card. It returns the light literals now, and
+// scripts/tokens.test.mjs keeps them honest — which is how a value stays in
+// step with a token without reading the document it is not part of.
 
 /** A rounded rectangle path. Radius is clamped so it cannot invert a small box. */
 export function roundRect(
@@ -73,11 +79,45 @@ export function downloadCanvas(canvas: HTMLCanvasElement, filename: string): voi
   }, 'image/png');
 }
 
-/** The two families the app renders in, as canvas font strings. */
-export const CANVAS_FONT =
-  "'Geist Variable', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif";
-export const CANVAS_MONO =
-  "'Geist Mono Variable', 'Geist Variable', ui-monospace, 'Segoe UI', monospace";
+/**
+ * The two families the app renders in, as canvas font strings.
+ *
+ * READ OFF THE DOCUMENT, WHICH IS NOT THE EXCEPTION THE HEADER WARNS ABOUT.
+ * These used to be the literals `'Geist Variable', …` and `'Geist Mono
+ * Variable', …`, and that stopped being possible with the Plex swap: the app
+ * no longer loads a face under a name anybody can type. `next/font/local`
+ * HASHES the family -- `__plexSans_1a2b3c` and a `__plexSans_Fallback_1a2b3c`
+ * beside it -- so a literal here would name a family the document has never
+ * heard of and every exported PNG would quietly come out in Segoe UI. A
+ * string that cannot be written is a string that has to be read.
+ *
+ * The rule in this file's header is about the PALETTE, and it holds: a token
+ * read is dangerous there because `--c-text` MEANS something different in dark
+ * theme, so reading it exports a dark slide. `--font-sans` has one value in
+ * both themes. There is no second meaning to pick up.
+ *
+ * Lazily, and not at module scope: both exporters are in `'use client'`
+ * modules, which still evaluate on the server during SSR, where there is no
+ * `document` to call `getComputedStyle` on.
+ */
+function familyFromToken(token: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback;
+  const v = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  return v === '' ? fallback : v;
+}
+
+/** The app's sans stack, resolved. Call inside the draw, after `fontsReady`. */
+export function canvasFont(): string {
+  return familyFromToken(
+    '--font-sans',
+    "'IBM Plex Sans', 'Segoe UI', system-ui, Arial, sans-serif",
+  );
+}
+
+/** The app's mono stack, resolved. Call inside the draw, after `fontsReady`. */
+export function canvasMono(): string {
+  return familyFromToken('--font-mono', "'IBM Plex Mono', ui-monospace, Consolas, monospace");
+}
 
 /** Backing-store multiplier. Logical px in, retina px out. */
 export const CANVAS_SCALE = 2;

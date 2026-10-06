@@ -20,7 +20,7 @@
 .project-card--descoped {
   border-style: dashed;
   border-color: var(--c-border-strong);
-  background: color-mix(in srgb, var(--c-neutral) 5%, var(--glass-bg));
+  background: color-mix(in srgb, var(--c-neutral) 5%, var(--c-surface));
 }
 
 .project-card__header {
@@ -71,7 +71,7 @@
    to make the (soft, muted-accent) selected border actually win. */
 .project-card.project-card--merge-selected {
   border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-border-strong));
-  background: color-mix(in srgb, var(--c-accent) 5%, var(--glass-bg));
+  background: color-mix(in srgb, var(--c-accent) 5%, var(--c-surface));
 }
 
 .pc-merge {
@@ -184,26 +184,15 @@
   min-width: 0;
 }
 
-/* Informational icon (created date on hover) — reads as a quiet caption, not a
-   button. */
-.pc-icon-info {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  color: var(--c-text-faint);
-  cursor: default;
-}
-
-/* Remove icon: reveal danger intent only on hover, like the old ghost button. */
-.pc-icon-danger:hover {
-  background: var(--c-deficit-weak);
-  color: var(--c-deficit);
-}
-
 /* Description icon: tinted accent when the project already has a description,
-   so it's obvious at a glance which cards carry a note. */
+   so it's obvious at a glance which cards carry a note.
+ *
+ * The LAST of the four `.pc-icon-*` rules. `--info`, `--danger` and `--archived`
+ * went with the icon buttons they styled: the created date is now a line of text
+ * in the kebab's footer, and Remove and Archive are menu rows whose tones live
+ * in Menu.css. This one survives because it is a colour on a control, not a
+ * position — and it reads better next to the name than it did in a row of verbs,
+ * since "carries a note" is a property of the project. */
 .pc-icon-note--set {
   color: var(--c-accent);
 }
@@ -219,7 +208,7 @@
 .project-card--archived {
   border-style: dashed;
   border-color: var(--c-border);
-  background: color-mix(in srgb, var(--c-neutral) 4%, var(--glass-bg));
+  background: color-mix(in srgb, var(--c-neutral) 4%, var(--c-surface));
   opacity: 0.82;
 }
 
@@ -234,10 +223,4 @@
 .pc-sum__unarchive {
   flex: 0 0 auto;
   margin-left: var(--sp-2);
-}
-
-/* The action-row toggle while the project is already archived: filled, so the
-   button reads as "on" rather than as a second chance to archive. */
-.pc-icon-archived {
-  color: var(--c-accent);
 }

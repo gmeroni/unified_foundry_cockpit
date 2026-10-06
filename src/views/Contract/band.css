@@ -1,0 +1,129 @@
+/*
+ * band.css — the soft band: the caution, the quarter strip and its legend.
+ *
+ * RENAMED from ContractSummary.css, which was the name of a component that no
+ * longer exists. A sheet named after a deleted component sends the next
+ * reader looking for a file that is not there; this one is named for the
+ * REGION it styles, which is what the screen and DESIGN.md both call it.
+ * app/globals.css carries the import order and the one constraint on it.
+ */
+
+/* NO PLACEMENT RULE FOR THE CAUTION. It goes in `Band`'s `lead` slot, which
+   is full width above the two columns and carries its own bottom margin
+   (`.band__lead` in components/ui/page.css) — a fact about the whole screen
+   does not belong in a column that is half of an argument. A view-local
+   margin here would be a second opinion about the same gap. */
+
+/* ---- the quarter strip ------------------------------------------------
+ *
+ * ONE CHIP PER QUARTER, SOLID OR HATCHED, AND NOTHING ELSE. This is the
+ * screen's answer to "when does the paperwork run out", and it is deliberately
+ * not a timeline: a quarter is covered or it is not, and the amount is in the
+ * table beside it. Colour is never the only channel — the hatch is a PATTERN
+ * and it is the whole signal here, with no hue at all behind it.
+ */
+.ct-strip {
+  margin-top: var(--sp-5);
+}
+
+.ct-qs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/*
+ * THE CHIP WEARS THE SWATCH; IT IS NOT MADE OF IT. The first render put the
+ * hatch behind the quarter key, which is what the mockup's `.q--pipe` does —
+ * and a 3px/6px texture directly under 12px mono is a contrast pair with no
+ * single answer, because the painted pixel alternates between the stripe and
+ * the gap twice per character stem. A gate samples one of the two and reports
+ * whichever it hit. In dark it was also simply hard to read.
+ *
+ * So the ground stays FLAT in both states and the mark moves to a swatch
+ * inside the chip — which is the same 26x10 object the legend draws, so the
+ * key and the key'd thing are now literally the same rule rather than two
+ * rules that agree today. Nothing on this screen puts text on a texture.
+ */
+.ct-q {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--c-text);
+  background: var(--c-surface);
+}
+
+/* ONE RULE, TWO WEARERS, AND THEY ARE THE KEY AND THE KEY'D THING. A legend
+   whose swatch is a different object from the mark it explains is one meaning
+   drawn twice — which is the seam the deck hit, and the reason these two are
+   a single selector list rather than two rules that happen to agree today.
+
+   THE SOLID STATE IS A TINT OF THE INTERACTION INDIGO AND NOT THE INDIGO
+   ITSELF. A filled indigo mark is the one filled pill this band is allowed,
+   and the pill is the CTA — two solid indigo objects in one band is the
+   collision DESIGN.md's "exactly one chrome hue, and it means interactive"
+   rule is about. A 10% wash reads as "covered" without claiming to be a
+   control. */
+.ct-q::before,
+.ct-leg__b {
+  content: '';
+  flex: 0 0 auto;
+  width: 22px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1px solid var(--c-border-strong);
+  background: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface));
+}
+
+.ct-q--pipe::before,
+.ct-leg__b--pipe {
+  background: var(--c-hatch);
+}
+
+/* HATCHED, NOT RED. The chip says the CATEGORY — this quarter carries work no
+   Work Order covers. Whether that is a problem is the money's job to say, and
+   the money is in the table and on the rail. A SECOND CHANNEL BESIDE THE
+   SWATCH, because an 18x8 mark is small: the chip's own boundary firms up to
+   the body ink, so a covered and an uncovered quarter differ in outline as
+   well as in texture. */
+.ct-q--pipe {
+  border-color: var(--c-text-muted);
+}
+
+/* ---- the legend --------------------------------------------------------
+ *
+ * The two swatches are declared with the chip's, above — one selector list,
+ * so the key and the key'd thing cannot drift.
+ */
+.ct-leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+  margin-top: var(--sp-5);
+  padding: var(--sp-4);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.ct-leg__i {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* The third entry is a sentence rather than a swatch, because the thing it
+   explains is the RULE and not a mark: two near-identical greys at 22x9 are
+   worse than one swatch and a line of prose. */
+.ct-leg__note {
+  flex: 1 1 100%;
+  color: var(--c-text-faint);
+}

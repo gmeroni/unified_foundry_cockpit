@@ -205,12 +205,25 @@ describe('RouteError', () => {
     // centre in 100dvh the way BootFailed does. The six per-route boundaries
     // fire with the top nav still mounted; 100dvh there would push a working
     // nav bar off-screen for a failure that never touched it.
+    //
+    // THE ASSERTION MOVED FROM AN INLINE STYLE TO A CLASS, and the property
+    // under test did not. `minHeight: '100dvh'` used to be an inline object in
+    // route-error.tsx; it is now `.state-page` / `.state-page--in-shell` in
+    // app/states.css, because five files were each carrying their own copy of
+    // the same four declarations. jsdom parses no stylesheet, so `toHaveStyle`
+    // can only ever read an inline value -- keeping the old assertion would
+    // mean keeping the duplication to satisfy a test runner. The class is now
+    // the single place the answer is written, which makes it the honest thing
+    // to assert here; whether that class actually resolves to 100dvh is a
+    // question for a browser, and the modifier is the one knob either way.
     const inShell = render(<RouteError error={thrown('boom')} reset={() => {}} heading="X" />);
-    expect(screen.getByRole('alert').parentElement).not.toHaveStyle({ minHeight: '100dvh' });
+    expect(screen.getByRole('alert').parentElement).toHaveClass('state-page--in-shell');
     inShell.unmount();
 
     render(<RouteError error={thrown('boom')} reset={() => {}} heading="X" fullPage />);
-    expect(screen.getByRole('alert').parentElement).toHaveStyle({ minHeight: '100dvh' });
+    const host = screen.getByRole('alert').parentElement;
+    expect(host).toHaveClass('state-page');
+    expect(host).not.toHaveClass('state-page--in-shell');
   });
 
   it('keeps one reference for the life of the fallback, and a mutation run proved it', () => {

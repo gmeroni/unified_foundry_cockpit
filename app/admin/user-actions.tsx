@@ -92,7 +92,7 @@ const UNEXPLAINED = 'The server refused the change without saying why.';
  * That reasoning does not reach here. This code only executes inside a panel
  * that ALREADY rendered, which required `admin`, so the browser running it has
  * already been told it is an administrator. There is nothing left to conceal
- * from it, and the eight-hour session expiring with the panel open is the one
+ * from it, and the week-long session expiring with the panel open is the one
  * way an admin sees a 401 -- at which point "not signed in, try again" read as
  * a permissions error is the confusing outcome, not the safe one.
  *
@@ -146,29 +146,7 @@ export interface UserActionsProps {
   roles: readonly Role[];
 }
 
-const CELL = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 'var(--sp-2)',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-} as const;
-
-const NOTE = {
-  width: '100%',
-  margin: 0,
-  color: 'var(--c-text-faint)',
-  fontSize: 'var(--fs-xs)',
-  textAlign: 'right',
-} as const;
-
-const ALERT = {
-  width: '100%',
-  margin: 0,
-  color: 'var(--c-deficit)',
-  fontSize: 'var(--fs-xs)',
-  textAlign: 'left',
-} as const;
+// The three inline objects that were here are `.state-act*` in app/states.css.
 
 const SELF_REASON =
   'You are signed in as this account. Ask another administrator to change your own row.';
@@ -271,7 +249,7 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
   }
 
   return (
-    <div style={CELL} aria-busy={busy}>
+    <div className="state-act" aria-busy={busy}>
       <select
         className="ui-select ui-select--sm"
         value={shownRole}
@@ -298,7 +276,7 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
 
       <button
         type="button"
-        className={`ui-btn ui-btn--sm ${revoked ? 'ui-btn--subtle' : 'ui-btn--danger-ghost'}`}
+        className={`ui-btn ui-btn--sm ${revoked ? 'ui-btn--secondary' : 'ui-btn--destructive-ghost'}`}
         disabled={disabled}
         title={isSelf ? SELF_REASON : undefined}
         aria-label={`${revoked ? 'Restore' : 'Revoke'} ${identity}`}
@@ -313,7 +291,7 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
         <>
           <button
             type="button"
-            className="ui-btn ui-btn--sm ui-btn--danger"
+            className="ui-btn ui-btn--sm ui-btn--destructive"
             disabled={disabled}
             aria-label={`Confirm deleting ${identity}`}
             onClick={() => {
@@ -354,13 +332,13 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
           screen reader, is unreachable by touch, and never appears at all for
           a keyboard user who tabs onto a disabled control -- which is exactly
           the reader most likely to wonder why nothing here responds. */}
-      {isSelf ? <p style={NOTE}>{SELF_REASON}</p> : null}
+      {isSelf ? <p className="state-act__note">{SELF_REASON}</p> : null}
 
       {/* Rendered only when there is something to say, so that an empty live
           region is not a permanent `role="alert"` in every row of the table.
           Inserting the node is what triggers the announcement. */}
       {error === null ? null : (
-        <p role="alert" style={ALERT}>
+        <p role="alert" className="state-act__error">
           {error}
         </p>
       )}

@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Full horizon roadmap — Unified Foundry</title>
+    <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
+    <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="vendor/carbon-charts.css" />
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      /* ─────────────────────────────────────────────────────────────────────
+         LOCAL to this screen. Carbon has no gantt, so the field is a CSS grid
+         of 15 month columns and nothing else here re-implements a component:
+         the legend reuses app.css .key, the axis labels are type tokens, the
+         cliff chart is a real @carbon/charts StackedBarChart, and every
+         control, tag, table and notification on the page is real Carbon.
+         Every colour is a var(--cds-*) or an app.css product token.
+         ───────────────────────────────────────────────────────────────────── */
+
+      /* ── the cliff: the one shape the gantt cannot draw ──
+         The gantt shows five bars that happen to stop in the same column, which
+         you have to notice. Stacked by quarter, the same 18 priced
+         project-quarters show the cover running 3, 4, 5 and then nothing —
+         the cut-off as a silhouette rather than as five separate marks. ── */
+      .rm-cliff {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+        align-items: stretch;
+        margin-bottom: 2.5rem;
+      }
+      @media (min-width: 66rem) {
+        .rm-cliff {
+          grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+        }
+      }
+      /* At 3440 a 1fr rail is over a thousand pixels and the label ended up a
+         screen away from its figure. Capping the CONTENT left a tile half
+         empty, which reads as a bug; capping the TRACK is the actual fix. */
+      @media (min-width: 2560px) {
+        .rm-cliff {
+          grid-template-columns: minmax(0, 1fr) 36rem;
+        }
+      }
+      .rm-read {
+        background: var(--cds-layer-01);
+        padding: 1.5rem;
+      }
+      .rm-read__r {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-block: 0.5rem;
+        border-block-end: 1px solid var(--cds-border-subtle);
+        font-size: 0.875rem;
+        line-height: 1.28572;
+      }
+      .rm-read__r:last-of-type {
+        border-block-end: 0;
+      }
+      .rm-read__v {
+        font-family: 'IBM Plex Mono', monospace;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums lining-nums;
+        flex: 0 0 auto;
+      }
+      .rm-read__v--cut {
+        color: var(--deficit);
+      }
+
+      .gantt {
+        display: grid;
+        grid-template-columns: repeat(15, minmax(0, 1fr));
+        background: var(--cds-layer-01);
+        border: 1px solid var(--cds-border-subtle);
+        border-block-end: 0;
+        padding-block-end: 0.5rem;
+        position: relative;
+      }
+
+      /* ── axis ── */
+      .gx {
+        z-index: 2; /* lift the axis text above the quarter banding */
+        font-size: 0.75rem;
+        line-height: 1.33333;
+        letter-spacing: 0.32px;
+        padding: 0.375rem 0.5rem;
+        color: var(--cds-text-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .gx--fy {
+        grid-row: 1;
+        font-family: 'IBM Plex Mono', monospace;
+        color: var(--cds-text-helper);
+        border-block-end: 1px solid var(--cds-border-subtle);
+      }
+      .gx--q {
+        grid-row: 2;
+        color: var(--cds-text-primary);
+        font-weight: 600;
+      }
+      .gx--m {
+        grid-row: 3;
+        font-family: 'IBM Plex Mono', monospace;
+        color: var(--cds-text-helper);
+        padding-block: 0.125rem 0.5rem;
+        border-block-end: 1px solid var(--cds-border-strong);
+      }
+      .gx--qstart {
+        border-inline-start: 1px solid var(--cds-border-subtle);
+      }
+
+      /* ── quarter banding: the only way to read a month back to a quarter.
+         It runs up through the month row, so the axis label and the field
+         below it are visibly the same column. ── */
+      .gband {
+        grid-row: 3 / 10;
+        z-index: 0;
+        border-inline-start: 1px solid var(--cds-border-subtle);
+      }
+      .gband--alt {
+        background: var(--cds-layer-accent-01);
+      }
+
+      /* ── the two boundaries worth naming ── */
+      .gcut {
+        grid-column: 10;
+        grid-row: 2 / 10;
+        z-index: 3;
+        border-inline-start: 2px solid var(--cds-support-error);
+        pointer-events: none;
+      }
+      .gtoday {
+        grid-column: 6;
+        grid-row: 3 / 10;
+        z-index: 3;
+        position: relative;
+        pointer-events: none;
+      }
+      .gtoday::before {
+        content: '';
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 40%;
+        border-inline-start: 1px dashed var(--cds-border-inverse);
+      }
+      .gmark {
+        grid-row: 4;
+        align-self: center;
+        justify-self: start;
+        z-index: 4;
+        padding-inline-start: 0.25rem;
+      }
+      .gmark--cut {
+        padding-inline-start: 0.375rem;
+      }
+
+      /* ── a bar: label over rule, which is how a schedule actually reads ── */
+      .gb {
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        min-width: 0;
+        padding: 0.625rem 0.5rem 0.625rem 0.375rem;
+      }
+      .gb__lab {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        min-width: 0;
+        font-size: 0.75rem;
+        line-height: 1.33333;
+        letter-spacing: 0.16px;
+        color: var(--cds-text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .gb__lab .cds--tag {
+        flex: 0 0 auto;
+        margin: 0;
+      }
+      .gb__lab > b {
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .gb__track {
+        display: grid;
+        grid-template-columns: repeat(var(--q), minmax(0, 1fr));
+        gap: 2px;
+        block-size: 14px;
+      }
+
+      /* contracted is a solid rule in ink; pipeline is the hatch and NO hue. */
+      .gseg--wo {
+        background: var(--cds-text-primary);
+      }
+      /* These outlines are drawn in ink tokens, not border tokens: a segment can
+         land on the alternate quarter band (layer-accent-01), where
+         border-strong falls to about 2.2:1 and the outline disappears. */
+      .gseg--pipe {
+        border: 1px solid var(--pipeline-ink);
+      }
+      .gseg--none {
+        border: 1px dashed var(--cds-text-helper);
+        display: grid;
+        place-items: center;
+        font-size: 0.6875rem;
+        color: var(--cds-text-helper);
+      }
+      /* descoped is a struck-out empty box: the work was there and is not now */
+      .gseg--gone {
+        border: 1px solid var(--cds-text-helper);
+        background: linear-gradient(
+          to bottom,
+          transparent calc(50% - 1px),
+          var(--cds-text-helper) calc(50% - 1px),
+          var(--cds-text-helper) calc(50% + 1px),
+          transparent calc(50% + 1px)
+        );
+      }
+
+      /* legend swatch variants, on top of app.css .key__s */
+      .key__s--wo {
+        background: var(--cds-text-primary);
+        border-color: var(--cds-text-primary);
+      }
+      .key__s--none {
+        border-style: dashed;
+        border-color: var(--cds-text-helper);
+      }
+      .key__s--gone {
+        border-color: var(--cds-text-helper);
+        background: linear-gradient(
+          to bottom,
+          transparent calc(50% - 1px),
+          var(--cds-text-helper) calc(50% - 1px),
+          var(--cds-text-helper) calc(50% + 1px),
+          transparent calc(50% + 1px)
+        );
+      }
+      .key__s--today {
+        border: 0;
+        inline-size: 2px;
+        margin-inline: 7px;
+        background: repeating-linear-gradient(
+          to bottom,
+          var(--cds-border-inverse) 0 3px,
+          transparent 3px 6px
+        );
+      }
+      .key__s--cut {
+        border: 0;
+        inline-size: 2px;
+        margin-inline: 7px;
+        background: var(--cds-support-error);
+      }
+
+      /* the two supporting blocks under the field */
+      .rm-below {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2rem;
+        margin-top: 2rem;
+        align-items: start;
+      }
+      @media (min-width: 99rem) {
+        .rm-below {
+          grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
+        }
+      }
+      .chg .cds--tag {
+        margin-inline: 0 0.5rem;
+      }
+      .chg li {
+        padding-block: 0.375rem;
+        border-block-end: 1px solid var(--cds-border-subtle);
+      }
+      .chg li:last-child {
+        border-block-end: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ══ THE PLEX SITE'S OWN STRUCTURE, applied to a cockpit ══
+         A black rule of numbered sections, then a drenched blue field carrying
+         enormous light Plex. The Carbon side nav and cds--header are gone; the
+         numbered rule is the whole of the navigation. ══ -->
+    <nav class="railbar" aria-label="Sections">
+      <a class="railbar__i" href="01-overview.html"><b>01</b> Overview</a>
+      <a class="railbar__i" href="02-capacity.html"><b>02</b> Team</a>
+      <a class="railbar__i" href="03-estimates.html"><b>03</b> Estimates</a>
+      <a class="railbar__i railbar__i--on" href="04-roadmap.html" aria-current="page"><b>04</b> Roadmap</a>
+      <a class="railbar__i" href="05-contract.html"><b>05</b> Contract</a>
+      <a class="railbar__i" href="06-data.html"><b>06</b> Data</a>
+      <span class="railbar__sp"></span>
+      <span class="railbar__i railbar__i--quiet">Full horizon &middot; rev F &middot; saved 09:42</span>
+    </nav>
+
+    <main class="cds--content app-content">
+      <section class="drench">
+        <div class="drench__in">
+          <p class="drench__eyebrow">04 &mdash; Full horizon &middot; Q2.26 to Q2.27</p>
+          <h1 class="drench__h">Five projects cross the same contract&nbsp;date.</h1>
+          <p class="drench__lede">
+            Every Work Order ends 31 December 2026, and Atlas, Beacon, Girder, Delta and
+            Harbour all carry effort past it. &euro;639,600 of that work is priced and
+            unsigned. One renegotiation, not five.
+          </p>
+
+          <div class="drench__figs">
+            <div class="dfig"><span class="dfig__k">Projects</span><span class="dfig__v">8</span><span class="dfig__u">across 5 lanes</span></div>
+            <div class="dfig"><span class="dfig__k">On a Work Order</span><span class="dfig__v">12</span><span class="dfig__u">project-quarters</span></div>
+            <div class="dfig dfig--lead"><span class="dfig__k">Not contracted</span><span class="dfig__v">9</span><span class="dfig__u">of 21 project-quarters</span></div>
+            <div class="dfig"><span class="dfig__k">Horizon</span><span class="dfig__v">15</span><span class="dfig__u">months, Q2.26 &rarr; Q2.27</span></div>
+          </div>
+        </div>
+        <a class="drench__go" href="05-contract.html">Price<br />Q1.27</a>
+      </section>
+
+      <!-- ══ the cliff, above the gantt: the shape before the detail ══ -->
+      <section>
+        <div class="sec-head">
+          <div>
+            <h2 class="cds--type-heading-03">Contract cover runs 3, 4, 5, then nothing</h2>
+            <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 76ch">
+              Eighteen priced project-quarters, stacked by quarter. Everything left of the
+              cut-off is signed and everything right of it is not &mdash; and the colour changes
+              on the same column the height does. Two further quarters carry no priced effort
+              and one is descoped; the table under the gantt has all&nbsp;21.
+            </p>
+          </div>
+        </div>
+
+        <div class="rm-cliff">
+          <div class="chartbox"><div id="ch-cliff"></div></div>
+          <div class="rm-read">
+            <p class="cds--type-body-01" style="margin: 0 0 1rem; color: var(--cds-text-secondary)">
+              What the shape says
+            </p>
+            <div class="rm-read__r"><span>Signed cover, Q2.26 &rarr; Q4.26</span><span class="rm-read__v">12</span></div>
+            <div class="rm-read__r"><span>Signed cover, Q1.27 &rarr; Q2.27</span><span class="rm-read__v rm-read__v--cut">0</span></div>
+            <div class="rm-read__r"><span>Priced and unsigned</span><span class="rm-read__v">6</span></div>
+            <div class="rm-read__r"><span>No effort priced</span><span class="rm-read__v">2</span></div>
+            <div class="rm-read__r"><span>Descoped</span><span class="rm-read__v">1</span></div>
+            <div style="display: flex; gap: 0.25rem; flex-wrap: wrap; margin-top: 1.25rem">
+              <span class="cds--tag cds--tag--red">5 cut-offs on 31 Dec 26</span>
+              <span class="cds--tag cds--tag--gray">SOW-A1 &middot; 4 projects</span>
+              <span class="cds--tag cds--tag--gray">SOW-B2 &middot; 3 projects</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ the field itself: where the cliff falls, project by project ══ -->
+      <section>
+        <div class="sec-head">
+          <div>
+            <h2 class="cds--type-heading-03">Fifteen months, and the cut-off is one straight line</h2>
+            <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 78ch">
+              The quarter picker does not scope this view. A lane is not a project: projects
+              whose months never overlap share one. Solid is signed, hatched is priced and
+              unsigned, and everything right of the red rule is outside the contract.
+            </p>
+          </div>
+          <div class="cds--content-switcher" role="tablist">
+            <button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Quarters</span></button>
+            <button class="cds--content-switcher-btn" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Months</span></button>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1rem">
+          <div class="cds--toggle">
+            <button class="cds--toggle__button" role="switch" type="button" aria-checked="true" aria-label="Show descoped work" id="tg-descoped"></button>
+            <label class="cds--toggle__label" for="tg-descoped">
+              <div class="cds--toggle__appearance">
+                <div class="cds--toggle__switch cds--toggle__switch--checked">
+                  <svg class="cds--toggle__check" width="6" height="5" viewBox="0 0 6 5" aria-hidden="true">
+                    <path d="M2.2 2.7L5 0 6 1 2.2 5 0 2.7 1 1.7z"/>
+                  </svg>
+                </div>
+                <div class="cds--toggle__text">Show descoped work</div>
+              </div>
+            </label>
+          </div>
+          <div class="cds--toggle">
+            <button class="cds--toggle__button" role="switch" type="button" aria-checked="false" aria-label="Show unpriced quarters" id="tg-unpriced"></button>
+            <label class="cds--toggle__label" for="tg-unpriced">
+              <div class="cds--toggle__appearance">
+                <div class="cds--toggle__switch"></div>
+                <div class="cds--toggle__text">Collapse unpriced quarters</div>
+              </div>
+            </label>
+          </div>
+          <div style="display: flex; gap: 0.25rem; flex-wrap: wrap; margin-inline-start: auto">
+            <span class="cds--tag cds--tag--gray">8 projects</span>
+            <span class="cds--tag cds--tag--gray">5 lanes</span>
+          </div>
+        </div>
+
+        <!-- ══ the field: a CSS grid of 15 month columns ══ -->
+        <div class="gantt" role="img" aria-label="Eight projects across fifteen months, Q2 2026 to Q2 2027. All five contract cut-offs fall on 31 December 2026.">
+          <!-- fiscal year -->
+          <div class="gx gx--fy" style="grid-column: 1 / 10">FY26</div>
+          <div class="gx gx--fy gx--qstart" style="grid-column: 10 / 16">FY27</div>
+
+          <!-- quarter -->
+          <div class="gx gx--q" style="grid-column: 1 / 4">Q2.26</div>
+          <div class="gx gx--q gx--qstart" style="grid-column: 4 / 7">Q3.26</div>
+          <div class="gx gx--q gx--qstart" style="grid-column: 7 / 10">Q4.26</div>
+          <div class="gx gx--q gx--qstart" style="grid-column: 10 / 13">Q1.27</div>
+          <div class="gx gx--q gx--qstart" style="grid-column: 13 / 16">Q2.27</div>
+
+          <!-- month. Every column is explicit: the two rule overlays below are
+               definitely-positioned and would otherwise steal a slot from
+               auto-placement and shift every month after them. That bug shipped. -->
+          <div class="gx gx--m gx--qstart" style="grid-column: 1">Apr</div>
+          <div class="gx gx--m" style="grid-column: 2">May</div>
+          <div class="gx gx--m" style="grid-column: 3">Jun</div>
+          <div class="gx gx--m gx--qstart" style="grid-column: 4">Jul</div>
+          <div class="gx gx--m" style="grid-column: 5">Aug</div>
+          <div class="gx gx--m" style="grid-column: 6">Sep</div>
+          <div class="gx gx--m gx--qstart" style="grid-column: 7">Oct</div>
+          <div class="gx gx--m" style="grid-column: 8">Nov</div>
+          <div class="gx gx--m" style="grid-column: 9">Dec</div>
+          <div class="gx gx--m gx--qstart" style="grid-column: 10">Jan</div>
+          <div class="gx gx--m" style="grid-column: 11">Feb</div>
+          <div class="gx gx--m" style="grid-column: 12">Mar</div>
+          <div class="gx gx--m gx--qstart" style="grid-column: 13">Apr</div>
+          <div class="gx gx--m" style="grid-column: 14">May</div>
+          <div class="gx gx--m" style="grid-column: 15">Jun</div>
+
+          <!-- quarter banding, painted under everything -->
+          <div class="gband" style="grid-column: 1 / 4" aria-hidden="true"></div>
+          <div class="gband gband--alt" style="grid-column: 4 / 7" aria-hidden="true"></div>
+          <div class="gband" style="grid-column: 7 / 10" aria-hidden="true"></div>
+          <div class="gband gband--alt" style="grid-column: 10 / 13" aria-hidden="true"></div>
+          <div class="gband" style="grid-column: 13 / 16" aria-hidden="true"></div>
+
+          <!-- lane 1 — Atlas, then Ember -->
+          <div class="gb" style="grid-column: 1 / 13; grid-row: 5">
+            <div class="gb__lab"><span class="cds--tag">CO</span><b>Atlas Consolidation</b></div>
+            <div class="gb__track" style="--q: 4">
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--pipe hatch"></span>
+            </div>
+          </div>
+          <div class="gb" style="grid-column: 13 / 16; grid-row: 5">
+            <div class="gb__lab"><span class="cds--tag">VA</span><b>Ember Gateway</b></div>
+            <div class="gb__track" style="--q: 1">
+              <span class="gseg gseg--none">—</span>
+            </div>
+          </div>
+
+          <!-- lane 2 — Beacon -->
+          <div class="gb" style="grid-column: 4 / 16; grid-row: 6">
+            <div class="gb__lab">
+              <span class="cds--tag">GR</span><b>Beacon Rollout</b>
+              <span class="cds--tag cds--tag--gray">Girder programme</span>
+            </div>
+            <div class="gb__track" style="--q: 4">
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--pipe hatch"></span>
+              <span class="gseg gseg--pipe hatch"></span>
+            </div>
+          </div>
+
+          <!-- lane 3 — Girder -->
+          <div class="gb" style="grid-column: 4 / 13; grid-row: 7">
+            <div class="gb__lab">
+              <span class="cds--tag">GR</span><b>Girder Refresh</b>
+              <span class="cds--tag cds--tag--gray">Girder programme</span>
+            </div>
+            <div class="gb__track" style="--q: 3">
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--none">—</span>
+            </div>
+          </div>
+
+          <!-- lane 4 — Cinder, then Delta -->
+          <div class="gb" style="grid-column: 1 / 7; grid-row: 8">
+            <div class="gb__lab"><span class="cds--tag">CO</span><b>Cinder Migration</b></div>
+            <div class="gb__track" style="--q: 2">
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--wo"></span>
+            </div>
+          </div>
+          <div class="gb" style="grid-column: 7 / 13; grid-row: 8">
+            <div class="gb__lab"><span class="cds--tag">VA</span><b>Delta Reporting</b></div>
+            <div class="gb__track" style="--q: 2">
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--pipe hatch"></span>
+            </div>
+          </div>
+
+          <!-- lane 5 — Fathom, then Harbour -->
+          <div class="gb" style="grid-column: 1 / 7; grid-row: 9">
+            <div class="gb__lab">
+              <span class="cds--tag">DA</span><b>Fathom Analytics</b>
+              <span class="cds--tag cds--tag--gray">Descoped from Q3.26</span>
+            </div>
+            <div class="gb__track" style="--q: 2">
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--gone"></span>
+            </div>
+          </div>
+          <div class="gb" style="grid-column: 7 / 16; grid-row: 9">
+            <div class="gb__lab"><span class="cds--tag">CO</span><b>Harbour Onboarding</b></div>
+            <div class="gb__track" style="--q: 3">
+              <span class="gseg gseg--wo"></span>
+              <span class="gseg gseg--pipe hatch"></span>
+              <span class="gseg gseg--pipe hatch"></span>
+            </div>
+          </div>
+
+          <!-- the two rules, painted over the bars -->
+          <div class="gtoday" aria-hidden="true"></div>
+          <div class="gcut" aria-hidden="true"></div>
+          <div class="gmark" style="grid-column: 6 / 10"><span class="cds--tag cds--tag--gray">Today · 12 Sep 26</span></div>
+          <div class="gmark gmark--cut" style="grid-column: 10 / 16"><span class="cds--tag cds--tag--red">Contract ends 31 Dec 26</span></div>
+        </div>
+
+        <div class="key" style="border: 1px solid var(--cds-border-subtle); background: var(--cds-layer-01)">
+          <span class="key__i"><span class="key__s key__s--wo"></span>contracted, on a Work Order</span>
+          <span class="key__i"><span class="key__s hatch"></span>pipeline, priced not signed</span>
+          <span class="key__i"><span class="key__s key__s--none"></span>no effort priced</span>
+          <span class="key__i"><span class="key__s key__s--gone"></span>descoped</span>
+          <span class="key__i"><span class="key__s key__s--today"></span>today</span>
+          <span class="key__i"><span class="key__s key__s--cut"></span>contract ends</span>
+        </div>
+      </section>
+
+      <div class="rm-below">
+        <section>
+          <div class="sec-head">
+            <div>
+              <h2 class="cds--type-heading-03">What moved the horizon</h2>
+              <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0">
+                Six changes since the horizon opened.
+              </p>
+            </div>
+          </div>
+          <div class="app-tile">
+            <ul class="cds--list cds--list--unordered cds--list--nested chg" style="list-style: none; margin: 0">
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--red">New</span>Girder Refresh has no priced effort in Q1.27
+              </li>
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--gray">Scope</span>Fathom Analytics descoped from Q3.26
+              </li>
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--gray">Link</span>Beacon and Girder tied into one programme
+              </li>
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--gray">Scope</span>Harbour Onboarding extended to Jun 27
+              </li>
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--gray">Scope</span>Ember Gateway added, not yet priced
+              </li>
+              <li class="cds--list__item">
+                <span class="cds--tag cds--tag--gray">Base</span>Horizon opened at Q2.26
+              </li>
+            </ul>
+          </div>
+
+          <a class="cds--btn cds--btn--primary app-cta" href="05-contract.html" style="margin-top: 1.5rem">
+            Price Q1.27
+            <svg class="cds--btn__icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8.5 3L7.44 4.06 10.63 7.25H1v1.5h9.63L7.44 11.94 8.5 13 14 7.5 8.5 3z"/>
+            </svg>
+          </a>
+        </section>
+
+        <section>
+          <div class="sec-head">
+            <div>
+              <h2 class="cds--type-heading-03">Contract cover goes to zero in Q1.27</h2>
+              <p class="cds--type-body-01" style="color: var(--cds-text-secondary); margin: 0.5rem 0 0; max-width: 70ch">
+                Twenty-one project-quarters on the horizon, all four states. The chart at the top
+                answers where the cover stops; this answers by exactly how many.
+              </p>
+            </div>
+          </div>
+          <!-- The chart above is these same figures. The table is not deleted — the
+               exact count still has to be reachable — but it is no longer the lede. -->
+          <details class="figures" style="margin-top: 0; border-top: 0; padding-top: 0">
+            <summary>All 21 project-quarters, by state</summary>
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--sm">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Project-quarters</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Q2.26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Q3.26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Q4.26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Q1.27</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Q2.27</span></th>
+                    <th scope="col" class="n col-sum"><span class="cds--table-header-label">Total</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>On a Work Order</td>
+                    <td class="n">3</td><td class="n">4</td><td class="n">5</td>
+                    <td class="n c-def">0</td><td class="n c-def">0</td>
+                    <td class="n col-sum">12</td>
+                  </tr>
+                  <tr>
+                    <td>Priced, not contracted</td>
+                    <td class="n c-in">0</td><td class="n c-in">0</td><td class="n c-in">0</td>
+                    <td class="n">4</td><td class="n">2</td>
+                    <td class="n col-sum">6</td>
+                  </tr>
+                  <tr>
+                    <td>No effort priced</td>
+                    <td class="n c-in">0</td><td class="n c-in">0</td><td class="n c-in">0</td>
+                    <td class="n">1</td><td class="n">1</td>
+                    <td class="n col-sum">2</td>
+                  </tr>
+                  <tr>
+                    <td>Descoped</td>
+                    <td class="n c-in">0</td><td class="n">1</td><td class="n c-in">0</td>
+                    <td class="n c-in">0</td><td class="n c-in">0</td>
+                    <td class="n col-sum">1</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>All project-quarters</td>
+                    <td class="n">3</td><td class="n">5</td><td class="n">5</td>
+                    <td class="n">5</td><td class="n">3</td>
+                    <td class="n col-sum">21</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </details>
+        </section>
+      </div>
+    </main>
+
+    <script src="vendor/carbon-charts.js"></script>
+    <script>
+      /*
+       * Real @carbon/charts. The gantt is still the detail view — it is the only
+       * thing that says WHICH project stops WHEN — but it renders the finding as
+       * five bar-ends that happen to line up, and you have to notice them. Stacked
+       * by quarter, the cover is a silhouette: 3, 4, 5, and then the column is
+       * entirely the other series.
+       *
+       * COLOUR. Contracted takes the ink, pipeline takes the mid grey, and neither
+       * takes a hue — pipeline carries no hue anywhere in this product, which is
+       * what keeps IBM Blue meaning "interactive" and red meaning "short". The
+       * series are separated by value and by lightness, not by colour.
+       *
+       * TIES. These are the table's own figures, transposed: contracted 3/4/5/0/0
+       * foots to 12, pipeline 0/0/0/4/2 foots to 6. The remaining three of the 21
+       * (two unpriced, one descoped) are not priced work and are not in the stack;
+       * the <details> table below the gantt carries all four states.
+       */
+      const C = window.Charts;
+
+      const cliff = [
+        { group: 'On a Work Order', key: 'Q2.26', value: 3 },
+        { group: 'On a Work Order', key: 'Q3.26', value: 4 },
+        { group: 'On a Work Order', key: 'Q4.26', value: 5 },
+        { group: 'On a Work Order', key: 'Q1.27', value: 0 },
+        { group: 'On a Work Order', key: 'Q2.27', value: 0 },
+        { group: 'Priced, not contracted', key: 'Q2.26', value: 0 },
+        { group: 'Priced, not contracted', key: 'Q3.26', value: 0 },
+        { group: 'Priced, not contracted', key: 'Q4.26', value: 0 },
+        { group: 'Priced, not contracted', key: 'Q1.27', value: 4 },
+        { group: 'Priced, not contracted', key: 'Q2.27', value: 2 },
+      ];
+
+      const ink = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const themeOf = () =>
+        document.documentElement.dataset.theme === 'dark' ? 'g100' : 'white';
+
+      let cliffChart;
+      function draw() {
+        document.getElementById('ch-cliff').innerHTML = '';
+        cliffChart = new C.StackedBarChart(document.getElementById('ch-cliff'), {
+          data: cliff,
+          options: {
+            title: 'Priced project-quarters, by quarter',
+            theme: themeOf(),
+            height: '330px',
+            axes: {
+              left: { mapsTo: 'value', title: 'Project-quarters', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+            },
+            color: {
+              scale: {
+                'On a Work Order': ink('--cds-text-primary'),
+                'Priced, not contracted': ink('--cds-text-helper'),
+              },
+            },
+            bars: { maxWidth: 96 },
+            // The legend truncates by default and shipped as "Priced, not co…",
+            // which is the one word in the label that carries the meaning.
+            legend: { truncation: { type: 'none' } },
+            toolbar: { enabled: false },
+          },
+        });
+      }
+      draw();
+
+      // Carbon charts bake the theme in at construction, so a theme flip has to
+      // rebuild them. Watching the attribute keeps the toggle honest.
+      new MutationObserver(draw).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+    </script>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">White</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Gray 100</button>
+    </div>
+  </body>
+</html>

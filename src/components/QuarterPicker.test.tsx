@@ -176,12 +176,12 @@ describe('QuarterPicker keyboard navigation', () => {
     expect(highlighted()).toBe('Q1.28');
   });
 
-  it('the disabled indicator has no listbox and no keyboard surface at all', () => {
-    render(
-      <QuarterPicker value="Q3.26" options={OPTIONS} onChange={() => {}} disabled ariaLabel="Q" />,
-    );
-    // On Contract & SOW and Data the quarter does not drive the view.
-    expect(screen.queryByRole('listbox')).toBeNull();
-    expect(screen.queryAllByRole('option')).toHaveLength(0);
-  });
+  // THE `disabled` INDICATOR'S TEST IS DELETED WITH THE INDICATOR, not weakened
+  // into something that still passes. It asserted that the non-interactive
+  // render had no listbox and no options on Contract & SOW and Data — true of a
+  // mode the picker no longer has. AppShell renders the picker only inside the
+  // quarter-scoped cluster now, so on those views there is no picker at all:
+  // absent, rather than present and refusing. A test kept against a `disabled`
+  // prop that nothing in the app passes would be pinning a branch no user can
+  // reach, which is how dead code acquires a reason to stay.
 });

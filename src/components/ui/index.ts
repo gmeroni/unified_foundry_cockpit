@@ -1,5 +1,17 @@
 export { Button } from './Button';
-export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
+export type {
+  ButtonProps,
+  ButtonVariant,
+  ButtonRegister,
+  ButtonLegacyVariant,
+  ButtonSize,
+} from './Button';
+
+export { Field, SearchField } from './Field';
+export type { FieldProps } from './Field';
+
+export { Banner } from './Banner';
+export type { BannerProps, BannerType } from './Banner';
 
 export { Modal } from './Modal';
 export type { ModalProps } from './Modal';
@@ -19,15 +31,25 @@ export type { EmptyStateProps } from './EmptyState';
 export { ToastProvider, useToast } from './Toast';
 export type { ToastApi, ToastItem, ToastTone } from './Toast';
 
+export { Menu } from './Menu';
+export type {
+  MenuActionItem,
+  MenuItem,
+  MenuProps,
+  MenuSeparatorItem,
+  MenuToggleItem,
+} from './Menu';
+
 export {
   ArchiveIcon,
   ChevronIcon,
   CloseIcon,
-  GearIcon,
   CalendarIcon,
   CopyIcon,
   DownloadIcon,
+  MoreIcon,
   NoteIcon,
+  SearchIcon,
   ShiftIcon,
   TrashIcon,
 } from './icons';
@@ -35,3 +57,28 @@ export type { ChevronDir } from './icons';
 
 export { MoneyInput } from './MoneyInput';
 export type { MoneyInputProps } from './MoneyInput';
+
+/* ---- Page furniture: the hero, the argument band, the section head --------
+ *
+ * These four are not controls, and they are here anyway. The alternative was a
+ * second barrel nobody would find, and the thing that actually matters about
+ * them is that a view importing from one place cannot end up with two heroes.
+ * Their shared sheet is ui/page.css. */
+
+export { PageHero } from './PageHero';
+export type {
+  PageHeroProps,
+  PageHeroAction,
+  HeroFigure,
+  HeroFigureNote,
+  HeroMeterTone,
+} from './PageHero';
+
+export { Band } from './Band';
+export type { BandProps } from './Band';
+
+export { SectionHead, SectionCaption } from './SectionHead';
+export type { SectionHeadProps, SectionCaptionProps } from './SectionHead';
+
+export { Sparkline } from './Sparkline';
+export type { SparklineProps } from './Sparkline';

@@ -1,41 +1,40 @@
-// Business Days admin panel: shows the real Mon-Fri count per quarter month
-// next to the effective count (after any override), and lets the override
-// be set or cleared. Used for man-day cost only — capacity/demand roll-ups
-// are driven by allocations/estimates, not this calendar.
+// 03 · Business days — the calendar the man-day cost is computed against.
+//
+// GROUPED BY QUARTER, BECAUSE THREE MONTHS IS THE ROW. A flat list of
+// identical fields hides the one thing a reader is looking for: which quarter
+// has been touched. The group label carries the quarter and whether it has
+// been.
+//
+// THE CALENDAR COUNT IS A VALUE AND THE OVERRIDE IS A FIELD, side by side, and
+// that pairing is the whole point of this panel. The Mon–Fri count is a fact
+// about the calendar — you may read it and copy it, and nothing you do here
+// changes it — so it loses its box and keeps full ink. The override is a
+// control, so it keeps its box. The previous panel drew them as one line of
+// running text ("Real 23 → 23") where neither was identifiable as either.
+//
+// NO CLOSED QUARTER, AND SO NO READ-ONLY MONTH. The mockup's first three
+// months are read-only because its Q2.26 is closed; this app has no closed
+// quarter and no way to produce one, so reproducing that state would be a
+// control state nothing can reach. Every month here is editable, and the
+// read-only half of the pairing is carried by the calendar value instead.
 
-import { memo, useMemo } from 'react';
-import type { BusinessDayOverride, MonthKey } from '@/domain/types';
-import { useData } from '@/state/hooks';
+import { memo } from 'react';
 import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
-import { businessDaysInMonth, monthLabel } from '@/engine';
-import { Button, ChevronIcon } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { Panel, ReadValue, ControlNote } from './Panel';
+import type { DataModel, MonthRowModel } from './dataModel';
 
-// A stable "no overrides" reference for the REAL (unoverridden) Mon-Fri count
-// — reused across every row/render instead of a fresh `[]` literal, which
-// would otherwise be new args into businessDaysInMonth's Date math every time.
-const NO_OVERRIDES: ReadonlyArray<BusinessDayOverride> = [];
-
-interface MonthRowProps {
-  month: MonthKey;
-  /** This month's own override, if any — resolved once by the panel (see the
-   * `overrideByMonth` lookup below) rather than each row re-scanning the full
-   * overrides array, and passed down as JUST the slice this row needs so
-   * editing one month's override doesn't change another month's row's props. */
-  override: BusinessDayOverride | undefined;
-}
-
-function MonthRowImpl({ month, override }: MonthRowProps) {
+function MonthCellImpl({ month }: { month: MonthRowModel }) {
   const setBusinessDayOverride = useStore((s) => s.setBusinessDayOverride);
-  const real = useMemo(() => businessDaysInMonth(month, NO_OVERRIDES), [month]);
-  // Same rule businessDaysInMonth applies (override wins, else the real
-  // count) — inlined since the panel already resolved `override` for us.
-  const effective = override ? override.businessDays : real;
+  const id = `bd-${month.monthKey}`;
+  const helpId = `${id}-h`;
 
-  // null override renders as an empty box; an empty box parses back to null,
-  // which is a no-op rather than a clear (the Clear button does that).
+  // An empty box parses to null, which is a no-op rather than a clear — the
+  // Clear button is the only thing that removes an override, so blurring an
+  // emptied field cannot silently discard one.
   const { inputProps } = useCommittedDraft<number | null>({
-    value: override ? override.businessDays : null,
+    value: month.override ? month.override.businessDays : null,
     toDraft: (v) => (v === null ? '' : String(v)),
     parse: (d) => {
       const trimmed = d.trim();
@@ -44,83 +43,89 @@ function MonthRowImpl({ month, override }: MonthRowProps) {
       return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
     },
     onCommit: (next) => {
-      if (next !== null) setBusinessDayOverride(month, next);
+      if (next !== null) setBusinessDayOverride(month.monthKey, next);
     },
   });
 
-  const overridden = override != null;
-
   return (
-    <li className={'data-row' + (overridden ? ' data-row--override' : '')}>
-      <span className="data-row__name">{monthLabel(month)}</span>
-      <span className="data-row__stat">
-        Real <strong className="num">{real}</strong>
-        <ChevronIcon dir="right" size={11} />
-        <strong className={'num' + (overridden ? ' data-row__stat-value--active' : '')}>
-          {effective}
-        </strong>
-      </span>
-      <input
-        className="data-input data-input--num"
-        type="number"
-        min={0}
-        placeholder="override"
-        {...inputProps}
-        aria-label={`Business day override for ${monthLabel(month)}`}
-      />
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => setBusinessDayOverride(month, null)}
-        disabled={!override}
-      >
-        Clear
-      </Button>
-    </li>
+    <div className={`dmonth${month.overridden ? ' dmonth--on' : ''}`}>
+      <div className="dmonth__hd">
+        <span className="dmonth__m">{month.label}</span>
+        <ReadValue label="Calendar" numeric>
+          {month.calendar}
+        </ReadValue>
+      </div>
+
+      <label className="ui-field-label" htmlFor={id}>
+        Override
+      </label>
+      <div className="dstep">
+        <input
+          id={id}
+          className="ui-field num dstep__f"
+          type="number"
+          min={0}
+          placeholder="—"
+          aria-describedby={helpId}
+          {...inputProps}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          className="dstep__x"
+          onClick={() => setBusinessDayOverride(month.monthKey, null)}
+          disabled={!month.overridden}
+        >
+          Clear
+        </Button>
+      </div>
+      <ControlNote off={!month.overridden} id={helpId}>
+        {month.overridden
+          ? month.delta === 0
+            ? `Set by hand to the same ${month.effective} days the calendar gives.`
+            : `Billing ${month.effective} days, ${Math.abs(month.delta)} ${month.delta < 0 ? 'under' : 'over'} the calendar.`
+          : 'On the calendar, so there is nothing to clear.'}
+      </ControlNote>
+    </div>
   );
 }
 
 /**
- * Memoized: `month` is a primitive and `override` is now just the one
- * BusinessDayOverride object relevant to this row (or undefined) — both
- * shallow-stable across a store mutation that doesn't touch THIS month's
- * override (see `touch()` in state/store.ts, which preserves untouched
- * fields' references). So a row only re-renders when its own override
- * actually changes, not on every unrelated mutation anywhere in the app.
+ * Memoized on the row model, which the panel rebuilds only when the store
+ * actually changes this month's override — `buildDataModel` runs under one
+ * `useMemo` and each MonthRowModel is a fresh object per build, so this stops
+ * at the identity check rather than at nothing. The win it was written for
+ * still holds: a row does not re-render for an unrelated mutation.
  */
-const MonthRow = memo(MonthRowImpl);
+const MonthCell = memo(MonthCellImpl);
 
-export function BusinessDaysPanel() {
-  // Hoisted here (was previously read inside every MonthRow, one whole-AppState
-  // subscription per row) so there's a single subscription for the panel and
-  // each row gets only the slice of data it needs as props.
-  const data = useData();
-
-  // Every month in the estimate horizon (Q3 + any added quarters), so business-day
-  // overrides can be set for the months that actually drive man-day cost.
-  const months = useMemo(() => [...data.estimateMonths].sort(), [data.estimateMonths]);
-
-  // Resolved once per panel render (O(months + overrides)) instead of once
-  // per row (O(overrides) each) — and lets each row receive just its own
-  // override rather than the whole array, for row-level memoization.
-  const overrideByMonth = useMemo(() => {
-    const m = new Map<MonthKey, BusinessDayOverride>();
-    for (const o of data.businessDayOverrides) m.set(o.monthKey, o);
-    return m;
-  }, [data.businessDayOverrides]);
-
+export function BusinessDaysPanel({ model }: { model: DataModel }) {
   return (
-    <section className="card glass data-panel">
-      <h2 className="data-panel__heading">Business Days</h2>
-      <p className="data-panel__hint">
-        An override wins over the computed Mon&ndash;Fri count. Used for man-day cost only.
-      </p>
-      <ul className="data-list">
-        {months.map((m) => (
-          <MonthRow key={m} month={m} override={overrideByMonth.get(m)} />
-        ))}
-      </ul>
-    </section>
+    <Panel
+      id="days"
+      description={
+        <>
+          One FTE-month is one person for all the business days in that month, so this calendar is
+          what turns staffing into man-days and man-days into money. Override a month when a
+          shutdown or a public-holiday run means the Mon&ndash;Fri count is wrong.
+        </>
+      }
+      footnote={model.daysFootnote}
+    >
+      {model.quarters.map((q) => (
+        <section className="dq" key={q.quarterKey} aria-label={`${q.quarterKey} business days`}>
+          <div className="dq__k">
+            <b>{q.quarterKey}</b>
+            <span>{q.note}</span>
+          </div>
+          <div className="dq__m">
+            {q.months.map((m) => (
+              <MonthCell key={m.monthKey} month={m} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </Panel>
   );
 }
 

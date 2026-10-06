@@ -1,0 +1,228 @@
+<!doctype html>
+<!--
+  contrast-selftest.html — the app gate's fixture, with KNOWN ratios.
+
+  A GATE THAT REPORTS ZERO BECAUSE IT IS BROKEN IS WORSE THAN ONE THAT
+  OVER-REPORTS, and the probe behind it has been wrong eleven times, three of
+  those by reporting a clean sweep. e2e/contrast.spec.ts therefore refuses to
+  believe its own silence until it has found exactly the six pairs marked FAIL
+  here and none of the six marked PASS.
+
+  THREE OF THOSE ELEVEN WERE FOUND BY THIS FILE'S SUBJECT, NOT BY THIS FILE.
+  Cases 7 and 8 were added after the gate's first run against the real app
+  reported eleven failures of which five were phantoms — a 10px bullet read as
+  a label's ground, a 5px select caret read as a field's ground, and a Roadmap
+  bar label scored against the track instead of the segment it rides on. Every
+  phantom a gate ships is a reason somebody switches it off, so each of them is
+  now planted here as a PASS that must stay quiet.
+
+  design/mockups/_selftest.html is the same idea for the mockup gate, and this
+  is deliberately NOT a copy of it. That one exercises Carbon's idioms —
+  color-mix grounds, a scaled-away ::before, a repeating hatch. This one
+  exercises the ones this APPLICATION has: a mesh hero whose text sits in the
+  cool corner, `clip-path: inset(50%)` screen-reader text (src/components/AppShell.css,
+  not Carbon's `clip: rect()`), and an ancestor `opacity` on otherwise-fine ink.
+  Two fixtures because the two gates read two different codebases; one probe,
+  because the reading is the part that has been wrong.
+
+  THE NUMBERS ARE MEASURED, NOT COMPUTED. Every expected value in the spec was
+  read off a run of the gate against this file. The _selftest header records
+  that three of six hand-computed guesses were wrong on its first run; there is
+  no reason to believe a second set of guesses would do better, and the whole
+  argument of this machinery is that a reading beats a model.
+
+  file:// AND NOT public/. The gate loads this through `pathToFileURL`. Putting
+  a test fixture under public/ would ship it in the production bundle and serve
+  it to the client at a guessable path, which is a steep price for saving a
+  `page.goto`.
+
+  THE TWO MESH CASES ARE THE POINT OF THE WHOLE FILE. One fails by the bound
+  AND by the pixels; one fails by the bound and PASSES by the pixels. A gate
+  that cannot tell those apart either misses the real one or cries wolf on the
+  phantom, and both failures have shipped here before.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>app contrast self-test</title>
+    <style>
+      /* System stack only. A webfont would make the fixture depend on a network
+         fetch and on glyph metrics, and nothing here measures type. */
+      body {
+        margin: 0;
+        padding: 24px;
+        background: #ffffff;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      .card {
+        background: #ffffff;
+        padding: 10px 14px;
+        font-size: 14px;
+      }
+
+      /* The mesh. Flat white for the first third, then a ramp into the indigo
+         the hero actually uses (#533afd, src/views/Cockpit/cockpit.css). The
+         flat run is what makes the phantom case possible: there is a large
+         region where the worst declared stop is nowhere near the glyphs. */
+      .mesh {
+        width: 900px;
+        height: 72px;
+        background: linear-gradient(90deg, #ffffff 0%, #ffffff 30%, #533afd 100%);
+        display: flex;
+        align-items: center;
+      }
+      /* IN FLOW, AND THAT IS LOAD-BEARING. These spans were absolutely
+         positioned in the first draft, which meant the probe would have
+         photographed them for being out of flow whether or not it understood
+         gradients at all — and the two mesh cases would have stopped testing
+         the thing they are named for. Offset by margin instead. */
+      .mesh span {
+        display: inline-block;
+      }
+
+      /* AN ABSOLUTE BOX OVER A SIBLING. The probe climbs PARENTS; the thing
+         actually under `.over__label` is `.over__fill`, which is not one. This
+         is the Roadmap's bar label exactly (`.rm-bar__label` is
+         `position: absolute; inset: 0 6px 0 10px` riding over a row of coloured
+         segments) and it is where the ancestor-only climb reported 1.06:1 for a
+         label sitting on saturated indigo. */
+      .over {
+        position: relative;
+        width: 420px;
+        height: 32px;
+        background: #ffffff;
+      }
+      .over__fill {
+        position: absolute;
+        inset: 0;
+        background: #533afd;
+      }
+      .over__label {
+        position: absolute;
+        inset: 0 6px 0 10px;
+        display: flex;
+        align-items: center;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      /* THE APPLICATION'S OWN SCREEN-READER TECHNIQUE, copied declaration for
+         declaration from src/components/AppShell.css. `clip-path: inset(50%)`,
+         not Carbon's `clip: rect(0,0,0,0)` — the probe reads the computed value
+         rather than matching either class name, and this is the case that
+         proves the second spelling is covered. */
+      .sr-live {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 1. The ordinary climb: opaque ink on an opaque ground. -->
+    <div class="card" style="color: #a9a9a9">FAIL plain ink on card</div>
+    <div class="card" style="color: #595959">PASS plain ink on card</div>
+
+    <!-- 2. Alpha ink. Composited against the ground, not measured as if opaque. -->
+    <div class="card" style="color: rgba(0, 0, 0, 0.3)">FAIL alpha ink on card</div>
+
+    <!-- 3. ANCESTOR OPACITY IS PART OF THE INK. #1c1e54 on white is a strong
+         pair; at 0.35 it is not. This under-reported for four labels on every
+         drenched screen before the probe learned to accumulate opacity down the
+         chain, and under-reporting is the failure mode that matters. -->
+    <div class="card" style="color: #1c1e54">
+      <span style="opacity: 0.35">FAIL ink dimmed by an ancestor</span>
+    </div>
+
+    <!-- 4. AN INPUT'S VALUE IS NOT A TEXT NODE. Every figure a user types was
+         invisible to this probe once, and a whole editable grid rendered blank
+         on a dark ground with every pair green. -->
+    <input
+      value="FAIL input value"
+      size="24"
+      style="color: #9aa0ae; background: #ffffff; border: 0; font-size: 14px"
+    />
+
+    <!-- 5. THE MESH, FAILING FOR REAL. 11px at weight 600 is the Cockpit hero
+         eyebrow's exact spec, which is where this blind spot was found: token
+         arithmetic scored that pair 6.19 by compositing it against the card
+         beneath the mesh, and the painted pixel read 4.03 light / 3.24 dark. No
+         large-text exemption applies at 11px, whatever the weight. This span
+         sits over the indigo end on purpose. -->
+         THE INK IS DELIBERATELY NOT A NEAR-MATCH FOR THE GROUND. The first
+         spelling of this case used #8f93b5, which measured 1.00:1 — and 1.00 is
+         exactly what this test would also report if the ink-hiding stylesheet
+         stopped being injected and the screenshot photographed the GLYPHS
+         instead of what is behind them. An expected value that two different
+         stories can produce is not evidence. This ink lands near 2, which only
+         the intended story explains. -->
+    <div class="mesh">
+      <span style="margin-left: 620px; color: #dcdcea; font-size: 11px; font-weight: 600">
+        FAIL eyebrow on the hot mesh
+      </span>
+    </div>
+
+    <!-- 6. THE MESH, AND THE PHANTOM. Identical machinery, opposite answer. The
+         worst declared stop is the same #533afd, so the BOUND rejects this pair
+         exactly as hard as it rejects the one above — and the glyphs are sitting
+         on flat white nine hundred pixels away from it. Bounding alone reported
+         six failures on the Stripi hero where two were real; six phantoms is not
+         a conservative gate, it is a gate people learn to ignore. If this line
+         ever shows up as a failure, the pixel pass has stopped running. -->
+    <div class="mesh">
+      <span style="margin-left: 8px; color: #3f3f5a; font-size: 11px; font-weight: 600">
+        PASS eyebrow on the cool mesh
+      </span>
+    </div>
+
+    <!-- 7. THE SIBLING UNDERNEATH, FAILING. The label's only painted ancestor
+         is white; what it is actually on is the indigo fill beside it in the
+         DOM. This ink is poor against BOTH, which is what makes it useful: the
+         reported ground tells you which one the gate used. Against the white
+         ancestor it would read ~2.7; against the indigo it reads ~2.3, and
+         only the second number means the pixels were looked at. -->
+    <div class="over">
+      <div class="over__fill"></div>
+      <span class="over__label" style="color: #9b96d6">FAIL label over a sibling</span>
+    </div>
+
+    <!-- 8. THE SIBLING UNDERNEATH, AND THE PHANTOM. White on the white
+         ancestor is 1.00:1 and the cascade is certain it is a failure. White on
+         the indigo the label is really sitting on is 6.19:1 and perfectly
+         legible. This is the Roadmap bar label verbatim, and before the
+         out-of-flow rule the gate reported it — twice, in both themes, with
+         total confidence, on text that is fine. -->
+    <div class="over">
+      <div class="over__fill"></div>
+      <span class="over__label" style="color: #ffffff">PASS label over a sibling</span>
+    </div>
+
+    <!-- 9. WCAG 1.4.3 exempts an inactive component outright. A disabled control
+         is REQUIRED to read as unavailable; holding it to 4.5 would mean it
+         could not look disabled. Read the attribute, do not guess from colour. -->
+    <div class="card" aria-disabled="true" style="color: #c4c4c4">PASS aria-disabled is exempt</div>
+
+    <!-- 10. SCREEN-READER TEXT IS NOT ON SCREEN. 1.1:1 and nobody can see it.
+         Neither display:none nor visibility:hidden nor opacity:0, so it walks
+         past all three of the probe's cheap checks. -->
+    <div class="card">
+      <span class="sr-live" style="color: #eeeeee">PASS clipped sr-only text</span>
+    </div>
+
+    <!-- 11. LARGE TEXT OWES 3, NOT 4.5. The same ink at 14px would be a failure;
+         at 28px it is not, and a gate that cannot tell them apart will be
+         argued with until it is switched off. -->
+    <div class="card" style="color: #949494; font-size: 28px">PASS large text owes only 3</div>
+
+    <!-- 12. And a second ordinary pass, so the count is six and six and a
+         probe that flagged everything would be as obviously broken as one that
+         flagged nothing. -->
+    <div class="card" style="color: #1c1e54">PASS strong ink on card</div>
+  </body>
+</html>

@@ -23,11 +23,19 @@
   gap: var(--sp-2);
 }
 
-/* Track + segment recipe: styles/recipes.css (.segbar .segbar--framed
-   .segbar--divided). The stacking context is this component's own — the dashed
-   split marker below sits behind the bar. */
+/* Track + segment recipe: styles/recipes.css (.meter .meter--framed
+   .meter--divided). The stacking context is this component's own — the dashed
+   split marker below sits behind the bar.
+
+   NO HEIGHT DECLARATION. This rule carried `--segbar-h: 8px` through the
+   `.segbar` -> `.meter` rename, which made it inert: the variable the recipe
+   reads is `--meter-h` now, and 8px is that recipe's own default, so the bar
+   rendered at exactly the height it always had while the declaration said
+   nothing to anything. recipes.css named it as the one of four sheets left
+   behind and explained why — an unmerged branch owned this directory and a
+   one-token edit here was a merge conflict for no gain. That branch has
+   landed. Dropped rather than renamed, because the default is the value. */
 .fund-split__bar {
-  --segbar-h: 8px;
   position: relative;
   z-index: 1;
 }

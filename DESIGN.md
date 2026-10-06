@@ -1,0 +1,548 @@
+# Design
+
+The durable rules. Mockups date; this does not. Where a rule is an *argument*
+rather than a value, the argument is written down — losing those to a rewrite
+is how the reasoning dies, and this repo has already lost one set of them once.
+
+Values live in `src/styles/tokens.css`, derived from `design/mockups/stripi.css`.
+**Read values from those files, never from this one.** A palette transcribed
+into prose is a palette that drifts: one agent's legend swatch was still mixing
+at 40% after the cells moved to 46%, because there were two hand-written copies
+of one intent.
+
+---
+
+## The direction contract
+
+**Stripe, using both of its design languages, on purpose.**
+
+Stripe ships two systems. The **marketing** language — gradient mesh, 300-weight
+display with negative tracking, one filled indigo pill, tabular figures, the
+navy featured card — comes from a pricing page. The **product** language is the
+Stripe Apps UI toolkit the Dashboard itself is built from: dense, sober, an 8px
+grid, keylines instead of shadows.
+
+> **Marketing language above the fold. Product language everywhere a figure
+> lives.** If you are unsure which language a block is in, ask whether the
+> reader is being *persuaded* or *working*.
+
+This is the same structural bargain the previous direction made under a
+different name, and it is the answer to the honest objection against picking a
+marketing system for a cockpit. A pricing page applied to an editable grid is
+exactly the failure the split exists to prevent.
+
+**The Stripe Apps code cannot be used.** UI extensions render in a sandboxed
+iframe inside the Dashboard and "don't support arbitrary HTML". We implement a
+published specification; we do not take a dependency.
+
+**What Stripe does not publish:** its colour and `font` token tables are
+rendered client-side as swatches and are not in the page source. They are not
+reproduced anywhere in this repo and must not be guessed. Colour and type come
+from the marketing palette, which is complete.
+
+### Two registers of the hero
+
+- **Full hero** — index and overview. Briefing surfaces.
+- **Compact** — capacity, estimates, roadmap, contract. Same mesh, same
+  headline, same single pill, figures beside the copy from 1400.
+
+`app/states/catalogue.tsx` is the only `full` in the app — a catalogue is read
+once and decided on, not worked in. It could not take the register until the
+mesh stopped scaling with the hero; see the mesh section below.
+
+**Which register a surface gets is the rule, and it is unchanged. Which one is
+the BASE differs between the mockups and the app, and only the mockups match
+the description below.** In `stripi.css` the hero is a full-bleed band and
+`.hero--compact` subtracts ~260–310px from it. In the app the hero is a *card
+inside a fixed container*, so most of that was vertical padding the card never
+had: the base **is** the compact register, `.hero--compact` carries no CSS at
+all (`PageHero` writes the class because this section names the register by
+it), and `.hero--full` is the addition — measured at 322px → 605px at 1280,
+with the headline 41px → 54px.
+
+**A working surface opens on its instrument.** Measured: the full hero put the
+roadmap's field at 963px, so on this product's primary 1080-tall viewport the
+instrument was one scroll away. Compact plus a matching seam below it
+(`.hero--compact + .band`) brought the field, the contract rule and the cover
+strip to 1077px — the whole conclusion on one screen. The marketing language
+earns the top of a briefing surface; it does not earn the top of a surface
+somebody opens forty times a day to change a number.
+
+**Correction: 1077 was measured on the mockup's five lanes, and the app has
+eight.** Rebuilt against real data the field ends at **1247** at 1280 — hero
+332, band head 159, field 597 — so the cover strip sits ~170px *below* a 1080
+fold. The committed seed cannot pack at all, since every project is Q3.26, and
+the live set packs 23 projects into roughly eight lanes, so eight is the real
+case and five was the drawing.
+
+The honest claim is **"five lanes fit, eight do not, and ultrawide fixes it"**:
+at 3440 the whole conclusion — hero, head and toolbar on one row, field, cliff,
+legend — clears the 1440 fold with room. That is the height dividend doing
+exactly what this direction says it does, and it is a better argument for
+ultrawide than the one the plan originally made about axis width. The rule
+above is unchanged; only the number it was justified with was a drawing's.
+
+---
+
+## Colour
+
+### The strategy
+
+Restrained ground; colour reserved for meaning. Exactly one chrome hue —
+indigo — and it means **interactive** and nothing else. Every other chromatic
+pixel is data.
+
+### Text and fill are different thresholds
+
+A label owes **4.5:1** and takes `--deficit` / `--surplus` / `--warn`. A bar, a
+chart series or a swatch is a non-text graphic owing **3:1** and takes the
+`--fill-*` set. Using a text ink for a bar made an earlier round's charts muddy;
+using a fill for a label fails AA. They are different tokens because they are
+different jobs.
+
+One qualifier, learned by rendering: this is true of a **multi-series chart**
+and false of a **single-semantic meter or background tint**, where the deeper
+ink is both legible and the only thing separating the product language from the
+mesh. Without the qualifier the rule drives you into the collision below.
+
+### The rule the mesh cost two pigments to learn
+
+> **No chrome pigment may collide with a semantic. When they want the same
+> colour, the decoration yields.**
+
+`--fill-deficit` and `--ruby` were once the same hex — the tool's most urgent
+signal specified as literally the hero's decorative pigment. Splitting the
+tokens fixed a **token identity** and left the failure standing, because what a
+reader sees beside a heat cell is not a token, it is a **composite**. Sampled
+off the rendered canvas at 3440, the mesh where the layout reserves the figure
+column composited to `#f4aec8`; the middle step of the shortfall ramp is
+`#e5b8c5`. **1.02:1 apart, five degrees of hue** — and geometric rather than
+incidental, since the hot stops centred at 96% and 88% while the figure column
+occupies 76%–98%.
+
+The mesh lost its ruby and magenta stops. Same centres, same radii, no new hex.
+
+### The divergent ramp
+
+Six steps, mixed over the canvas, asymmetric on purpose:
+
+> **Deficit 15/30/46, surplus 12/24/38. A shortfall is a decision and a surplus
+> is not; the ramp says so.** This reads as two ramps that happen to differ, so
+> it is written down — otherwise the next person symmetrises it.
+
+**The figure inside a tinted cell is the body ink at every step.** Colouring the
+figure to match its cell caps the ramp near 26% to hold 4.5:1, and the fill is
+already redundant with the sign, so uniform ink costs nothing and buys the whole
+ramp. The ramp is `color-mix()` over the ink and canvas tokens so it flips with
+the theme by construction, not as a second set of numbers to keep in sync.
+
+It caps earlier in dark: the ink crosses 4.5 at **53% in dark, 62% in light**. A
+fourth step exists in light and does not exist in dark.
+
+### Colour is never the only channel
+
+| Meaning | Colour | The other channel |
+|---|---|---|
+| Deficit / surplus | ramp step | the sign, and the figure itself |
+| Pipeline / uncontracted | **none at all** | 45° hatch |
+| Descoped | none | strike-through |
+| Rate tier | none | rule weight |
+| Funding source | only where alone and legended | the two-letter code `CO GR VA DA` |
+| Below threshold | ramp step | rank order — worst first |
+
+Pipeline taking no hue is what keeps indigo meaning "interactive". Note that
+`--c-pipeline` must still *exist* as a token with a value — `roadmapImage.ts`
+pins it — so the rule is implemented by pointing it at a neutral and adding the
+hatch, not by deleting it. The hatch is implemented: `--c-hatch` in
+`src/styles/recipes.css`, one gradient with the ground as a variable so a
+surface re-points two colours rather than restating it.
+
+### Two tokens that cannot be what the brand says
+
+- **`--fill-warn` cannot be a saturated yellow.** It measured 1.68:1 under a
+  declaration that it owes 3. A saturated yellow cannot reach 3:1 on white —
+  arithmetic, not tuning. Carbon solves this with a dark glyph inside the
+  swatch; that only works if every series gets one, and a keyline on a single
+  series breaks the chart grammar. So it darkens.
+- **`--hairline-input` cannot be Stripi's `#a8c3de`.** 1.82:1, where WCAG 1.4.11
+  asks 3:1 of exactly that boundary — and on a grid of 200 cells it is also the
+  only thing separating "you may type here" from "this is a total".
+
+Stripi's own `ink-mute` is 4.49:1 on Stripi's own `canvas-soft`: the brand
+misses AA on its own second surface by 0.01. Darkened.
+
+### Dark is navy, and it is not an inversion
+
+Stripi's document describes a dashboard track that flips polarity, and
+`#1c1e54` was already this deck's card and rail.
+
+- **Lightness ordering is preserved.** The soft band recesses and the card pops
+  in both themes, so no component needs a dark-only rule for depth.
+- **`--brand-dark` goes up, not down.** It is the rail and the lead figure, and
+  on a dark ground the raised surface is the lighter one. It keeps its name and
+  its job and reverses its direction of travel.
+- **The binding ground for muted text inverts.** In light the soft band is the
+  harder ground; in dark it is the easier one, because a darker ground helps
+  light ink. A test assuming the soft band is always binding tests the wrong
+  pair in one theme.
+- **The mesh keeps its own pigments** — same centres, same radii, the same
+  hexes, only peak alpha changes, so each stop tints the navy instead of
+  painting on it. No new pigment enters in dark, so the collision rule above
+  cannot be broken by a theme.
+
+### Hero contrast WAS a function of content length. The mesh's vertical axis is absolute now
+
+The mesh's stops were sized and positioned in **percentages of the hero** on
+both axes, so a taller hero dragged the hot band down onto the eyebrow's row —
+and the eyebrow sits at a fixed distance from the top, because the padding is
+fixed. Since this direction computes its headlines from live data, a skill
+profile long enough to force a fourth line could fail the gate on a page
+nobody edited. **A contrast result must not be a function of a row in a
+database.**
+
+**The vertical axis now resolves against `--mesh-ref`, a fixed 322px declared
+on `.hero`.** Horizontal stays in percentages, which was never the bug: the
+mesh *should* travel with the width, because the no-text zone on the right
+fifth is defined as a fraction of the column. Same six centres, same six
+radii, same six hexes, no ink brightened — the acceptance test is the table,
+dark at 1280, hero height the only variable:
+
+| hero height | before | after |
+|---|---|---|
+| compact 322px | 4.84 | 4.84 |
+| compact 332px | 4.84 | 4.84 |
+| compact 375px | 4.70 | 4.84 |
+| compact 418px | 4.62 | 4.84 |
+| full 661px | 4.45 | 5.01 |
+| full 717px | **4.40** | 5.01 |
+| full 773px | **4.40** | 5.01 |
+
+**Height no longer moves it at all** — to the hundredth, across a 451px
+spread. The 4.84 / 5.01 step that remains is the two registers' top padding,
+so the **full register is now the safer one**, which inverts the reason
+`app/states/catalogue.tsx` was held at compact. It takes `full` now and is the
+app's only consumer of that register.
+
+**The residual is HORIZONTAL and it is the no-text zone, restated as a
+number.** The eyebrow is `width: fit-content`, so a longer eyebrow reaches
+further right into the indigo stop. Measured at 1280, same element, text
+length the only variable:
+
+| eyebrow width | dark | light |
+|---|---|---|
+| ~1 phrase | 5.41 | 10.14 |
+| ~4 | 4.97 | 9.61 |
+| ~8 | 4.94 | 6.83 |
+| ~14 (full column) | 4.89 | **3.15** |
+
+Dark degrades gently and light falls off a cliff, because in light the scrim
+is the only thing holding the top of the field and it runs out before the
+indigo stop does. No live eyebrow is near the right-hand end of that table —
+the longest in the app is Capacity's, at 4.76 dark — but **an eyebrow is
+computed prose too**, so this is the same defect one axis along, bounded
+rather than closed. If a screen wants a full-width eyebrow, the scrim extends;
+the text does not get brighter.
+
+**Independently confirmed on a built view.** The Roadmap's eyebrow is 31
+characters and measures **10.22 light / 4.97 dark at 1280**, which lands on
+the four-phrase row above to the hundredth in dark. Two different people
+measuring two different strings on two different screens and landing on the
+same curve is what makes this a property of text *length* rather than of
+anything about those pages.
+
+It is also the thinnest margin on that screen at 0.47 over AA, and it moves on
+data: "Full horizon · Q3.26 · 3 months" on the committed seed becomes "Full
+horizon · Q2.26 to Q3.28 · 30 months" on a long one — five characters further
+along the curve. Still inside the table's range, and still the one string on
+that page that can walk toward the cliff without anybody editing it.
+
+### One indigo cannot do both jobs on a dark page — *if the label is white*
+
+A link owes 4.5:1 **against** the navy page, needing luminance ≥ .208. The same
+colour carrying a **white** button label owes 4.5:1 the other way, needing
+≤ .183. No value exists in that gap at any page darkness — set the page to pure
+black and the constraints still cross.
+
+**The premise is the white label, and it is contingent.** The mockups hit this
+wall because `.btn--p` hard-codes `color: #fff`. The app does not: it has
+`--c-accent-text`, which inverts with the theme, so a light indigo carrying
+*navy* text is both a 7.34 link and a 7.34 button. **The constraint dissolves
+the moment the label is allowed to invert too.** Stated as a law in an earlier
+draft of this file; it is a law about two-colour systems with a fixed label,
+which is a smaller claim and the honest one.
+
+The ladder and the role indirection stay regardless — they carry the hover
+state and the dark accent, and they are what stopped a default and a hover
+button rendering identically. But do not split the pill's role from the link's
+role in the app unless something forces it.
+
+So the five `--indigo-*` rungs are **frozen** at Stripi's published values and
+never change, and `--primary`, `--primary-deep`, `--primary-press`,
+`--primary-soft`, `--primary-subdued` are **roles** that point at a rung. In
+dark the resting pill drops a rung; that collides with hover, so the whole
+progression *deepens* on the way down rather than brightening. Lightening is not
+available — a lighter indigo cannot carry a white label at all.
+
+---
+
+## Type
+
+**IBM Plex Sans stands in for Söhne.** Söhne is proprietary; the documented open
+fallback is Inter from a CDN, which is forbidden here (it hangs the screenshot
+harness, which is what gives this repo visual regression tests at all). Plex
+Light carries the same editorial air at weight 300 with negative tracking. If
+the direction ships for real, license Söhne.
+
+- **Display is weight 300 with negative tracking.** Bumping to 400 collapses the
+  whole direction; the thin tracking is the typographic signature.
+- **Tabular lining figures on every numeric cell**, declared at `:root` rather
+  than per component — that omission is why the gap heatmap, a bespoke div grid
+  rather than a `DataGrid`, was the one surface entirely about comparing
+  magnitudes down a column and set in proportional figures.
+
+  **Correction, measured: with this face the property is inert.** Ten of each
+  digit at the computed font on six numeric surfaces gives a spread of 0 — and
+  the spread is still 0 with `font-variant-numeric` forced to `normal`, in both
+  Plex Sans and Plex Mono. **IBM Plex ships uniform-width lining figures by
+  design.** The plan chose Plex *for* its `tnum` support; the outcome is right
+  and the reason was slightly wrong — the guarantee comes from the face, not
+  from the property. Keep the declaration anyway: it is the correct guard the
+  day the face changes again, and it costs nothing. Six narrower
+  re-declarations elsewhere are redundant for the same reason and are harmless.
+
+- **Plex is not a variable font on `@fontsource`**, so a weight with no cut is
+  synthesised and looks wrong. `h1 { font-weight: 650 }` was a variable-font
+  trick that survived into this direction and smeared at 28px. Nine static cuts
+  ship: Sans 300/400/500/600/700, Mono 400/500/600/700. Two of those — Mono 500
+  and 600 — exist only because a DOM walk and a read of the canvas exporters
+  found them; a grep would not have. Cost: 174KB against Geist's 58KB, paid
+  deliberately, and now preloaded from the document with metric-matched
+  fallbacks rather than discovered after the stylesheet parses.
+
+- **The scale has no display step yet, so the 300-weight signature is not
+  visible in the app.** It tops out at 28px, where 300 reads as an editorial
+  title; below ~22px it reads as faint, which is why h2/h3/h4 stay at 600. The
+  mockups' signature lives at 40–72px in a hero the app does not have yet. The
+  display step arrives with the hero, not before — adding a 36px token nothing
+  renders would be a dead token.
+- **Type steps at breakpoints; space flows between them.** Fluid headings in
+  product UI shrink in a sidebar and look worse.
+- `--fs-xs: 11px` is pinned by `saveStatusContrast.test.ts`.
+
+---
+
+## Space, shape, depth
+
+Spacing is Stripe's published scale: 2 / 4 / 8 / 16 / 24 / 32 / 48, plus 64 and
+96 for ultrawide region gutters. Layout is modelled as **stacks** rather than
+ad-hoc flex, which is why Apps screens stay on one rhythm.
+
+**Depth is a keyline, not a shadow.** Stripe Apps has no elevation scale;
+containment is 1px. The two shadow tokens belong to the marketing surfaces — the
+figure card, the mesh-edge lift — and appear nowhere else. No translucency
+anywhere: `backdrop-filter` is gone, which is also what stops headless
+screenshots hanging.
+
+Radii tighten: a flat opaque card at 16px reads consumer, and this is an
+instrument.
+
+---
+
+## Layout
+
+> **Reclaimed width becomes a second region, never a wider single grid.** A grid
+> stops being readable around 1600–1800px, because the eye has to travel from a
+> sticky row label to a trailing total.
+
+`.layout` — content, then a rail at 1400, then a wider rail at 2560 with content
+capped at 1800. `.band__cols` — copy left, figures right, same 1800 cap, for any
+band **outside** `.layout` that holds a table. `.meas` — 1240, for a reference
+table, because a token table is not a data grid.
+
+**"Copy left, figures right" undercounts the band by two slots.** All three
+mockups put a third thing in the left column — tags on Capacity, a quarter
+strip and a legend on Contract — and two of them put a full-width `Banner`
+*above* the two columns. The shared `Band` therefore has `children` (extra
+left-column content) and `lead` (full width, above). A rule derived from one
+screen described one screen.
+
+**The 1800 cap is about ROWS.** A gantt's label sits directly above its own mark,
+so the cap buys it nothing and costs it axis; a field whose labels are local to
+their marks takes the full width. Capping a time axis at 1800 on a 3440 screen
+defeats the point.
+
+### The ultrawide dividend is not always an axis
+
+The plan predicted the roadmap would use 3440 to fit a horizon that otherwise
+scrolls. Measured, that was capacity mistaken for payoff: the horizon is fifteen
+months and fits uncompressed at **1280**, with room for thirty. What ultrawide
+actually buys that screen is **692px of height** — the section head and a
+six-control toolbar share one row above 2000px, and the closing band goes from
+one region to three.
+
+**A height dividend is a legitimate answer to "too dense".** Do not assume the
+win is horizontal.
+
+And there is a third case, from Capacity: sometimes it is **neither axis nor
+height, but room inside a single instrument.** That screen gets *taller* from
+1920 to 3440. What the width buys is the grid going from ~1222px to 1800, the
+name column from ~183px to 270px — the difference between "Solution Archi…"
+and the skill — and the revision log finding somewhere to live. Seventeen week
+columns fit at 1280, so nobody should claim that grid needs an ultrawide to
+fit. It needs one to be comfortable.
+
+Two rosters side by side at 3440 is not available: 1800 ÷ 2 puts a week column
+under the minimum cell box. They stay stacked.
+
+### A computed headline breaks every test that pinned the page title
+
+Four views have now had to move their e2e landmark for the same reason: their
+`<h1>` stopped being a constant and became a claim about the data, so
+`getByRole('heading', { name: 'Contract & SOW' })` and its three siblings
+match nothing. Nobody warned anybody; each agent discovered it alone.
+
+**It is a general consequence of this direction.** Headlines assert something
+true about live data — that is the rule that keeps them honest — so no test
+may pin one. Pin a section head, a panel title or a tablist: something whose
+words are the product's vocabulary rather than its reading of the data.
+
+The failure is worse than it looks, because of how it presents. A landmark
+that no longer resolves **aborts the whole sweep at that navigation**, so a
+spec sweeping every route stops at the first broken one and reports a handful
+of failures from routes it did reach. A pairs-counted tripwire catches a sweep
+that measures the *wrong thing* and is silent about a sweep that *never
+finishes*. One such landmark hid 378 pairs per theme for a day.
+
+### The wordmark sits above the headline
+
+The nav box is identical on every screen at every width — chrome that changes
+between screens reads as a different site, which is a worse failure than an
+imperfect seam on one page. Data & Settings keeps a narrow body measure *and* a
+full-width nav.
+
+That produced a better rule than the one it was meant to serve. The original
+was "the wordmark sits at the wrap edge", which held only trivially, because
+the nav and the body shared an edge. On a screen where they do not, the rule
+that survives is **`wordmark.left === h1.left`** — the wordmark sits above the
+headline, always, and on a narrow-measure page that means the nav's left
+content indents to meet the body while the nav box itself does not move.
+
+Residual, stated rather than discovered later: at 2560+ that puts the wordmark
+~350px right of where it sits on the other screens. The trade is "the nav is a
+different width" for "the nav's left content starts further in". The second is
+smaller, and it is the right trade.
+
+### A sticky rail needs somewhere to travel
+
+`align-items: start` collapses a grid item to its content, so a sticky rail
+inside one is inert. This survived four rounds of "render and look" because **a
+full-page screenshot paints a sticky element once, at its start position** — an
+inert rail and a working one are the same picture. Found by scrolling a real
+viewport.
+
+---
+
+## Components
+
+The inventory is Stripe Apps': `Button` `ButtonGroup` `Link` `Menu` `Tabs` ·
+`Accordion` `Badge` `Banner` `Chip` `DataTable` `Table` `PropertyList` `List`
+`TaskList` `Toast` `Tooltip` `Spinner` `Divider` · `Checkbox` `CurrencyField`
+`DateField` `DateRangePicker` `FormFieldGroup` `Radio` `SearchField` `Select`
+`Switch` `TextArea` `TextField` · `BarChart` `LineChart` `Sparkline`
+`MeterChart`. Every control carries all seven states: default, hover, focus,
+active, disabled, loading, error.
+
+**Four of these cannot be specified by a picture** — they are behaviour, and a
+mockup of them is a mockup of one frame: `ButtonGroup` (collapses into an
+overflow menu under pressure), `FormFieldGroup` (shared validation and label
+relationship), `DateField`/`DateRangePicker` (a calendar), `DataTable` (sort,
+selection, pagination, empty, footing). Implement these from the documentation,
+not from the board.
+
+**Where Stripe has no answer, recorded so nobody mistakes an invention for a
+spec:** Banner has exactly three types (`default | caution | critical`) and no
+success register — ours is an invention and is marked as one. Badge's `info`
+register is the brand blue, which here means *interactive*, so `.tag`'s indigo
+is a borrowed colour that works only because funding codes are its sole wearer.
+There is no empty state and no loading skeleton in the inventory, and this app
+needs both. There is no destructive register in the marketing palette, and
+overloading the shortfall red for "this will delete something" is a decision to
+take on purpose — this app descopes projects.
+
+---
+
+## Motion
+
+`MOTION_INTENSITY: 7`, with one discipline that makes it an asset:
+
+> **Motion is how the app shows you what changed** — the same job the product
+> does. Every animation encodes a change or it does not ship.
+
+Quarter switch morphs figures rather than swapping them, because "what changed
+when I moved from Q3 to Q4" is the question the tool exists to answer and is
+currently unanswered. Saving is a record, not a toast. Cells that recalculate
+ripple in dependency order, showing the blast radius of one edit.
+
+Compositor only — `transform` and `opacity`. Never `transition: all` (the repo
+has zero instances; that record holds). Interruptible: a mid-animation click
+wins. `window.addEventListener('scroll')` is banned. **`prefers-reduced-motion`
+is a second design, not a fallback** — every motion has a reduced variant that
+still communicates the same change, never a frozen mid-frame.
+
+---
+
+## Rules that are arguments
+
+Carried forward deliberately.
+
+1. **No translucency anywhere.** The frost is gone, which is what makes headless
+   screenshots stop hanging and gives this repo visual regression tests.
+2. **The dark palette is written twice** — `[data-theme='dark']` and a
+   `prefers-color-scheme` block — and a test enforces identical property sets.
+   The media block is the fallback for JS-off and for a CSP that forgot to nonce
+   the theme script. It has already drifted once for real.
+3. **Lightning CSS keeps the last authored of a prefixed/unprefixed pair.**
+   Moot with the frost gone; the general rule stands, because getting that order
+   wrong silently deleted the standard property in seven rules.
+4. **The canvas exporters hold hardcoded light literals, on purpose.** Resolving
+   them from live CSS was tried and shipped a measured bug — a dark-theme user
+   exported a slide with dark-palette pastels on a light card. A deck slide is
+   light whatever theme its author is in. `scripts/tokens.test.mjs` pins all 25
+   literals, so drift fails the suite instead of reaching a deck.
+5. **Roadmap bar labels take both `color` and `--rm-halo` from tokens** and
+   clear 4.5:1 against the fill *and* the halo, in both themes. Enforced,
+   including that neither is a literal.
+6. **Colour is never the only channel.** See the table.
+7. **Sentence case**, not Title Case, on every heading and button.
+8. **An inverse surface is not the body ink.** `--ink` was doing two jobs —
+   "darkest text" and "inverse surface" — which are one value in light and two
+   in dark. The identical declaration is the quietest mark on a white page and
+   forty shouting near-white pills on navy, **with every contrast pair passing**.
+   Any `background: var(--c-text…)` has this latent bug and no contrast test
+   will find it.
+9. **The gates are necessary and they are not the check.** A contrast gate
+   catches one class of error completely and is silent on the class that makes a
+   design look dull or unreadable: the roadmap's first render had a
+   label-to-rule ambiguity with perfect contrast on every glyph and a field you
+   could not read. **Look at the PNG. Then scroll it.**
+10. **A class with no rule behind it is invisible to every gate, for two
+    different reasons.** jsdom applies no stylesheet, so a render test sees the
+    attribute and asks no further; a contrast gate measures painted pixels, so
+    an element with nothing painted on it has no pair to fail. A legend swatch
+    wearing a class that did not exist rendered as a blank 22×8 box beside the
+    word it was explaining, and everything was green. **This bounds what the
+    unit suite asserts: it can prove a class is applied and nothing about
+    whether it paints.** A legend is where this does the most damage, because
+    its whole job is to be a faithful copy of something else — so walk the
+    sheet and assert each swatch class appears in a rule.
+11. **A CSS syntax error is invisible to three of the four gates.** An
+    unterminated comment in `ui.css` made Turbopack refuse the sheet and every
+    page 500 — with `npm test`, `npm run typecheck` and `npm run lint` all
+    green. Only `npm run build`, or a browser, can see it. A loop of
+    "unit tests, typecheck, lint, hand back" has a hole exactly the shape of a
+    stylesheet.
+12. **Measure, do not model.** Six versions of the contrast checker were wrong
+    the same way — a model of a value standing in for a reading of it. A token
+    file can be read wrong, a `color-mix` can be mixed over the wrong ground, a
+    gradient has no `background-color` at all. A painted pixel cannot lie about
+    what it is.

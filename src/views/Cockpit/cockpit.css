@@ -1,207 +1,342 @@
 /*
- * cockpit.css — the hero, read-only surface. Restrained/premium/exec-facing
- * (VARIANCE 4 / MOTION 3 / DENSITY 7). Chrome (.card/.glass) frames the page;
- * heatmap cells stay OPAQUE per the design-tokens contract — never .glass.
+ * cockpit.css — what is left after the page furniture moved out: the month
+ * read's table, the navy rail with its ranking, and the unstaffed panel.
+ *
+ * THE HERO, THE FIGURES STRIP, THE SOFT BAND, THE SECTION HEAD AND THE
+ * SPARKLINE ARE GONE FROM HERE, to components/ui/page.css. The note that used
+ * to stand at the top of this file set the condition for that move in as many
+ * words — "they live in a VIEW sheet anyway, because the Cockpit is the first
+ * screen to need them... the second screen to want a hero is when these move"
+ * — and four screens want one now. Their arguments went with them verbatim,
+ * not as a summary.
+ *
+ * WHAT STAYED, AND WHY IT IS NOT FURNITURE. A rail is a LAYOUT SLOT —
+ * `.layout > aside` in styles/app.css — and `.rail` below is what the COCKPIT
+ * puts in it: an inverse-surface card holding a ranked shortfall list. The
+ * next screen's rail will hold something else and will not want these rules.
+ * Same for `.qr` (one quarter's supply/demand/gap table) and `.unstaffed`
+ * (the panel for a quarter with no roster at all). Those are arguments this
+ * screen makes, not patterns the system has.
+ *
+ * WHAT IS *NOT* HERE, because it already exists: `.layout` and its sticky rail
+ * (styles/app.css), `.meter` (styles/recipes.css), `.eyebrow`, `.chip`,
+ * `.card`, `.panel`, `.ui-btn`, `.ui-banner`, and the page furniture above.
+ * Nothing below re-implements one.
  */
 
-.cockpit {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-6);
-  padding: var(--sp-6);
-  max-width: 1240px;
-  margin: 0 auto;
-}
-
-.cockpit__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
-
-.cockpit__header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
-}
-
-.cockpit__title {
-  font-size: var(--fs-2xl);
-}
-
-.cockpit__subtitle {
-  color: var(--c-text-muted);
-  font-size: var(--fs-md);
-}
-
-.cockpit__section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-}
-
-.cockpit__section-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  flex-wrap: wrap;
-}
-
-.cockpit__section-title {
-  font-size: var(--fs-lg);
-}
-
-.cockpit__section-sub {
-  margin-top: var(--sp-0);
-  font-size: var(--fs-sm);
-  color: var(--c-text-muted);
-}
-
-.heat-switch__opt.is-active {
-  background: var(--c-surface);
-  color: var(--c-accent);
-  box-shadow: var(--sh-1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .heat-switch__opt {
-    transition: none;
-  }
-}
-
-@media (max-width: 900px) {
-  .kpi-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .kpi-tile--hero {
-    grid-column: span 2;
-  }
-}
-
-@media (max-width: 420px) {
-  .kpi-strip {
-    grid-template-columns: 1fr;
-  }
-  .kpi-tile--hero {
-    grid-column: span 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kpi-tile {
-    transition: none;
-  }
-  .kpi-tile:hover {
-    transform: none;
-  }
-  .kpi-tile__coverage-fill {
-    transition: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .heat-cell {
-    transition: none;
-  }
-  .heat-cell:hover {
-    transform: none;
-  }
+/* An <a> wearing .ui-btn is still an anchor, and an anchor underlines. The
+   hero's own case is in page.css; these two are this view's. */
+.unstaffed__cta .ui-btn,
+.rail__cta {
+  text-decoration: none;
 }
 
 /* ---------------------------------------------------------------------- */
-/* Where you're short                                                      */
+/* The month read                                                          */
 /* ---------------------------------------------------------------------- */
 
-.deficit-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.deficit-row {
-  display: grid;
-  grid-template-columns: auto minmax(120px, 1fr) auto minmax(80px, 160px) auto;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--c-border);
-}
-
-.deficit-row__rank {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--c-text) 8%, transparent);
-  color: var(--c-text-muted);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  flex: none;
-}
-
-.deficit-row__bar {
-  height: 6px;
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--c-text) 8%, transparent);
+.qr-card {
+  padding: 0;
   overflow: hidden;
 }
 
-.deficit-row__bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--r-pill);
-  background: var(--c-deficit);
+.qr {
+  width: 100%;
+  border-collapse: collapse;
 }
 
-.deficit-row--surplus .deficit-row__bar-fill {
+.qr__cap {
+  padding: var(--sp-4) var(--sp-5) 0;
+  text-align: left;
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+.qr th,
+.qr td {
+  padding: var(--sp-3) var(--sp-4);
+  text-align: right;
+  font-size: var(--fs-md);
+}
+.qr th:first-child,
+.qr td:first-child {
+  text-align: left;
+}
+/* The sans for every label, for the reason GapHeatmap.css gives: `.num` is on
+   the <table> so no figure can be missed, and the labels have to come back. */
+.qr caption,
+.qr thead th,
+.qr tbody th,
+.qr__row-k {
+  font-family: var(--font-sans);
+}
+
+.qr thead th {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--c-text-faint);
+  border-bottom: var(--keyline);
+}
+.qr tbody th {
+  font-weight: 500;
+}
+.qr tbody th,
+.qr tbody td {
+  border-bottom: var(--keyline);
+}
+.qr tbody tr:last-child th,
+.qr tbody tr:last-child td {
+  border-bottom: 0;
+}
+.qr__neg {
+  color: var(--c-deficit);
+}
+.qr__pos {
+  color: var(--c-surplus);
+}
+.qr__cover-col {
+  width: 30%;
+}
+.qr__cover-cell {
+  vertical-align: middle;
+  border-left: var(--keyline);
+}
+
+.qr__row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+.qr__row + .qr__row {
+  margin-top: var(--sp-2);
+}
+.qr__row-k {
+  text-align: left;
+}
+.qr__row-v {
+  text-align: right;
+}
+
+.qr__foot {
+  padding: var(--sp-3) var(--sp-5) var(--sp-4);
+  border-top: var(--keyline);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The rail                                                                */
+/* ---------------------------------------------------------------------- */
+
+/* A MEASURE, BECAUSE BELOW 1400 THIS IS NOT A RAIL. `.layout` is one column
+   until 1400, so the aside stacks under the heatmap at full width — and the
+   first render put a ranked row's name 1160px from its own figure, which is
+   the exact failure the region rule exists to prevent, reproduced inside the
+   component that quotes it. 640 is the widest this content reads at; in the
+   rail column (400) it never binds. */
+.rail,
+.rail__banner {
+  max-width: 640px;
+}
+
+.rail {
+  background: var(--c-brand-dark);
+  color: var(--c-on-brand);
+  border-radius: var(--r-card);
+  padding: var(--sp-5);
+}
+
+.rail__h {
+  font-size: var(--fs-xl);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--c-on-brand);
+}
+
+.rail__p {
+  margin-top: var(--sp-3);
+  font-size: var(--fs-md);
+  color: var(--c-on-brand-quiet);
+}
+
+/* A TRACK ON THE INVERSE SURFACE CANNOT BE `--c-text 8%`. That mix is the
+   shared `.meter` track and it is correct on a card; on the rail it resolves
+   to a wash of the BODY ink, which in dark is near-white and in light is
+   near-black — one of them invisible, the other a stripe. It is the inverse
+   surface's own ink, at the same 18% the direction uses. */
+.rail .meter {
+  background: color-mix(in srgb, var(--c-on-brand) 18%, transparent);
+}
+
+/* COMPOUND AND ONE CLASS DEEPER THAN THE SHARED RULE, for the reason
+   recipes.css spells out: `.meter.meter--deficit > .meter__seg` is (0,3,0),
+   so a `.rail .meter__seg` at (0,2,0) would lose to it and every bar on this
+   card would stay the light theme's deficit ink — 1.96:1 on the navy. */
+.rail .meter.meter--deficit > .meter__seg {
+  background: var(--c-deficit-on-brand);
+}
+.rail .meter.meter--surplus > .meter__seg {
   background: var(--c-surplus);
 }
 
-.deficit-row--neutral .deficit-row__bar-fill {
-  background: var(--c-neutral);
+.rank {
+  margin-top: var(--sp-5);
 }
 
-.deficit-row--deficit {
-  background: color-mix(
-    in srgb,
-    var(--c-deficit) calc(var(--tint, 0) * 35%),
-    var(--c-deficit-weak)
-  );
+.rank__r {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 72px;
+  align-items: baseline;
+  gap: 0 var(--sp-3);
+  padding: var(--sp-3) 0 var(--sp-4);
+  border-top: 1px solid color-mix(in srgb, var(--c-on-brand) 14%, transparent);
+}
+.rank__r:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
-.deficit-row--surplus {
-  background: color-mix(
-    in srgb,
-    var(--c-surplus) calc(var(--tint, 0) * 35%),
-    var(--c-surplus-weak)
-  );
-}
-
-.deficit-row--neutral {
-  background: var(--c-surface-2);
-}
-
-.deficit-row__skill {
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.deficit-row__month {
-  color: var(--c-text-muted);
+.rank__i {
   font-size: var(--fs-sm);
+  color: var(--c-on-brand-quiet);
+}
+.rank__n {
+  font-size: var(--fs-lg);
+  font-weight: 400;
+}
+.rank__v {
+  grid-column: 3;
+  grid-row: 1;
+  text-align: right;
+  font-size: var(--fs-xl);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+/* FLOATED CLEAR OF THE LABEL, NOT FLUSH UNDER IT. At 4px, directly beneath the
+   name, the first render read these as underlines rather than measurements. */
+.rank__b {
+  grid-column: 2 / 4;
+  margin: var(--sp-2) 0 var(--sp-2);
+}
+.rank__m {
+  grid-column: 2 / 4;
+  font-size: var(--fs-sm);
+  color: var(--c-on-brand-quiet);
 }
 
-.deficit-row__gap {
-  font-weight: 700;
-  color: var(--c-deficit);
+.rail__note {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-3);
+  border-top: 1px solid color-mix(in srgb, var(--c-on-brand) 24%, transparent);
+  font-size: var(--fs-sm);
+  color: var(--c-on-brand-quiet);
 }
 
-.deficit-row--surplus .deficit-row__gap {
-  color: var(--c-surplus);
+.rail__cta {
+  margin-top: var(--sp-4);
+}
+
+/* THE PILL NEEDS A BOUNDARY ON THIS GROUND AND ONLY ON THIS GROUND. --c-accent
+   against --c-brand-dark measures 2.49:1 in light, under the 3:1 WCAG 1.4.11
+   asks of the visual information that identifies a control — indigo on navy is
+   two dark blues. The keyline is --c-on-brand-quiet: 9.35 light / 6.85 dark
+   against the rail, so the button has a shape in both themes. Nothing else in
+   the app needs this, because nothing else puts a filled pill on the inverse
+   surface. */
+.rail .ui-btn--primary {
+  border-color: var(--c-on-brand-quiet);
+}
+
+.rail__banner {
+  margin-top: var(--sp-5);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The unstaffed quarter                                                   */
+/* ---------------------------------------------------------------------- */
+/* NO HUE AT ALL, and that is the design rather than an omission: a shortfall
+   you have not measured yet is not a shortfall, so the ramp comes off the
+   whole panel. */
+
+.unstaffed {
+  max-width: 92ch;
+}
+
+.unstaffed__h {
+  font-size: var(--fs-xl);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+
+.unstaffed__p {
+  max-width: 70ch;
+  margin-top: var(--sp-3);
+  color: var(--c-text-muted);
+}
+
+.unstaffed__cta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
+.unstaffed__t {
+  width: 100%;
+  margin-top: var(--sp-6);
+  border-collapse: collapse;
+}
+.unstaffed__t th,
+.unstaffed__t td {
+  padding: var(--sp-2) var(--sp-3);
+  text-align: right;
+  font-size: var(--fs-md);
+}
+.unstaffed__t th:first-child,
+.unstaffed__t td:first-child {
+  text-align: left;
+}
+/* Labels in the sans, figures in the mono — the same split the heatmap and the
+   month read make, and for the same reason: `.num` is on the <table> so no
+   figure can be missed, and a skill name in Plex Mono reads as a code listing. */
+.unstaffed__t thead th,
+.unstaffed__t tbody th,
+.unstaffed__t tfoot th {
+  font-family: var(--font-sans);
+}
+
+.unstaffed__t thead th {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--c-text-faint);
+  border-bottom: var(--keyline);
+}
+.unstaffed__t tbody th {
+  font-weight: 400;
+}
+.unstaffed__t tbody th,
+.unstaffed__t tbody td {
+  border-bottom: var(--keyline);
+}
+.unstaffed__t tfoot th,
+.unstaffed__t tfoot td {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--c-text);
+  font-weight: 500;
+}
+
+.unstaffed__cap {
+  max-width: 70ch;
+  margin-top: var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+.unstaffed__cap code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
 }

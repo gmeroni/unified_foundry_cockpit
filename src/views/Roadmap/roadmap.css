@@ -1,118 +1,173 @@
-/* Roadmap — one column per month, and bars PACKED into shared lanes.
+/* Roadmap — one column per month, bars PACKED into shared lanes, and the
+ * label ABOVE a thin rule rather than inside a fat bar.
  *
- * A LANE IS NOT A PROJECT. Any two projects whose months do not overlap share a
- * row, which is what turns 23 rows into roughly eight. So there is no label
- * gutter: there would be nothing for one label on the left to name. The label
- * travels with the bar instead, and losing the 260px gutter is what buys the
- * width that makes an in-bar label legible at all.
+ * THE ONE STRUCTURAL BET ON THIS SCREEN. The previous version spent itself on
+ * in-bar label legibility: a tone taken from the segment the label started on,
+ * a four-direction halo carried across every boundary it ran past, a container
+ * query that dropped the whole label under 92px because "G…" is a smudge
+ * rather than a name. Lifting the label OUT of the bar dissolves all of it —
+ * the label gets the bar's full span as a text measure, and the bar is then
+ * free to fall from 22px to 8px. The field got denser AND more readable in the
+ * same move.
+ *
+ * THE SPACING IS THE LOAD-BEARING PART, NOT THE IDEA, and the mockup's first
+ * render got it wrong: a label floating between two rules binds to neither.
+ * 5px under the label, 18px under the rule, and a hairline on top of every
+ * lane after the first — the label is more than three times closer to its own
+ * rule than to the one above it.
+ *
+ * A LANE IS NOT A PROJECT. Any two projects whose months do not overlap share
+ * a row, which is what turns 23 rows into roughly eight. So there is no label
+ * gutter: there would be nothing for one label on the left to name.
  *
  * NOTHING IS AUTO-PLACED. Every item sets grid-row AND grid-column. Packing
  * makes this stricter, not looser: the whole point is that several bars occupy
  * one row at different columns, which is precisely the arrangement sparse
  * auto-flow would produce BY ACCIDENT for unrelated bars. The lane comes from
- * roadmapModel.packLanes and nothing else.
+ * roadmapModel.packLanes and the ROW MAP from RoadmapField.rowMap.
  *
- * WHY NOT .segbar. recipes.css's proportional bar is semantically the same
- * object — one track, N segments sized by flex-grow — and .rm-bar steals its two
- * good ideas verbatim (overflow: hidden, a min-width on the segment). It is not
- * reused because of border-radius: var(--r-pill). On a 22px bar that is an 11px
- * end cap, and in a gantt the bar's edge IS the value: a pill on a three-month
- * bar reads as "starts mid-May".
+ * NO QUARTER BANDING AND NO FY TINT. Deleting the per-quarter tint was the
+ * single biggest improvement of the mockup's last round: at 3440 the tinted
+ * band happened to be the quarter immediately right of the red contract rule
+ * and read as "the highlighted region" rather than as the next step in an
+ * alternation — a misread on the one boundary this whole screen is about. The
+ * keyline already says where a quarter starts. With the tints gone the red
+ * rule is the only tonal event in the field.
+ *
+ * NOTHING BELOW RE-DECLARES A SHARED NAME. These are all somebody else's:
+ *   `.hero*` `.figs` `.fig*` `.band__h` `.band__d` `.page-inset` and the
+ *   `:is(.hero,.band) + …` rhythm                     — components/ui/page.css
+ *   `.layout` `.layout__rail` `.card` `.num`          — styles/app.css
+ *   `.meter` `.meter--deficit` `.seg-switch` `.c-hatch`  — styles/recipes.css
+ *   `.rail*`                                          — views/Cockpit/cockpit.css
+ *   `.ui-btn` `.focus-ring`                           — components/ui/ui.css
+ * Every selector this view adds is prefixed `rm-`.
  */
 
-.roadmap {
-  display: flex;
-  flex-direction: column;
+/* ---------------------------------------------------------------------- */
+/* The field's band                                                        */
+/* ---------------------------------------------------------------------- */
+
+/* ---- THE GANTT EXEMPTION, TAKEN -----------------------------------------
+ *
+ * DESIGN.md grants this verbatim and this is the first screen it applies to:
+ * "the 1800 cap is about ROWS … a gantt's label sits directly above its own
+ * mark, so the cap buys it nothing and costs it axis; a field whose labels are
+ * local to their marks takes the full width."
+ *
+ * WHAT IT IS OVERRIDING. AppShell.css caps every direct child of the page
+ * container that is not `.layout` or `.meas` at `--page-col` (1800) once the
+ * page declares a second region, which this one does — so above 2560 the
+ * field stopped 880px short of the closing table beneath it. Left edges still
+ * agreed (`margin-inline: 0 auto`, which is correct and is that file's own
+ * fix), but a gantt is the first instrument on this branch where the cap
+ * reads as a short right edge rather than as comfortable whitespace.
+ *
+ * THE SPECIFICITY IS COUNTED, NOT ASSUMED, because `:not(a):not(b)` SUMS and
+ * that has now caught five people on this branch. The shell's selector is
+ *
+ *     .shell:has(.layout) .shell__content > :not(.layout):not(.meas)
+ *      ^1    ^2            ^3                ^4         ^5             = (0,5,0)
+ *
+ * — `:has()` and `:not()` each contribute their most specific argument. Ours:
+ *
+ *     .shell:has(.layout) .shell__content > .band.page-inset.rm-field
+ *      ^1    ^2            ^3                ^4   ^5         ^6       = (0,6,0)
+ *
+ * One class clear, so it does not depend on `roadmap.css` loading after
+ * `AppShell.css` in app/globals.css — which it does (line 106 against 53),
+ * making this belt and braces rather than a coin toss.
+ *
+ * IN THE VIEW SHEET AND NOT IN AppShell.css, because the exemption is a fact
+ * about THIS instrument. The shell's rule is the right default and the next
+ * screen to declare `.layout` should still get the cap. */
+@media (min-width: 2560px) {
+  .shell:has(.layout) .shell__content > .band.page-inset.rm-field {
+    max-width: none;
+  }
+}
+
+/* HEAD AND TOOLBAR ON ONE ROW ONCE THERE IS WIDTH FOR IT, and this is the
+   ultrawide trade this screen is actually for. Measured in the mockup: the
+   horizon is fifteen months and fits uncompressed at 1280 with room for
+   thirty, so ultrawide buys this screen NO AXIS. What it buys is HEIGHT — 692px
+   shorter at 3440 than at 1280 — and this row is most of it. The lede is
+   capped at 64ch by `.band__d` and the toolbar is ~620px, so below 2000px they
+   stack and above it they do not. */
+.rm-fhead {
+  display: grid;
   gap: var(--sp-5);
+  margin-bottom: var(--sp-5);
 }
 
-.roadmap__header h1 {
-  margin: 0;
+/* 1400 AND NOT THE MOCKUP'S 2000, MEASURED ON THE RENDERED ROW. The mockup
+   argues the breakpoint from its own two numbers — "the lede is capped at 64ch
+   by .band__d and the toolbar is ~620px" — and those numbers do not add up to
+   2000: 64ch at --fs-md is ~448px, the toolbar here measures 648px at 1280,
+   and 648 + 448 + a 24px gap is 1120 against the 1180 a 1280 viewport leaves
+   inside the page gutters. It already fits at 1280.
+   IT IS HELD AT 1400 ANYWAY, and the 60px of slack is why: "8 projects · 8
+   lanes · 3 months" is the committed seed, and the live set reads "23
+   projects · 9 lanes · 15 months" — three characters wider in each of three
+   places. At 1400 the margin is 180px and no count can close it; at 1280 the
+   row would wrap on real data and give back the height it was meant to save.
+   1400 is also where `.layout` splits, so the page gains no new breakpoint. */
+@media (min-width: 1400px) {
+  .rm-fhead {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--sp-6);
+  }
 }
 
-.roadmap__caption {
-  margin: var(--sp-2) 0 0;
-  max-width: 68ch;
-  color: var(--c-text-muted);
-  font-size: var(--fs-md);
-  line-height: var(--lh-normal);
+/* THE CLAIM TAKES A WIDER MEASURE HERE, AND ONLY HERE. `.band__h` is capped at
+   24ch because it lives in `.band__cols`' 300–400px left column, where that is
+   the right measure. Neither heading on this page is in that column — the
+   field's owns the full width above an uncapped gantt, and the closing one
+   owns the content column of a `.layout` — so 24ch wraps "Nine months, and the
+   cut-off is one straight line" onto three lines beside 900px of white. The
+   override is a measure, not a restyle: same face, same weight, same tracking.
+   Legal without a fight because a view sheet loads after page.css and this is
+   (0,2,0) against its (0,1,0) — see the import block in app/globals.css. */
+.rm-fhead .band__h,
+[data-rm='states'] .band__h {
+  max-width: 34ch;
 }
 
-.roadmap__caption strong {
-  color: var(--c-text);
-  font-weight: 600;
-}
-
-/* ---- Toolbar and legend --------------------------------------------------- */
-
-.roadmap__bar {
+.rm-tools {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
   flex-wrap: wrap;
-}
-
-.roadmap__controls {
-  display: flex;
-  align-items: center;
   gap: var(--sp-4);
 }
 
-.rm-legend {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
-  flex-wrap: wrap;
+.rm-count {
   font-size: var(--fs-xs);
-  color: var(--c-text-muted);
-}
-
-.rm-legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
+  color: var(--c-text-faint);
   white-space: nowrap;
 }
 
-.rm-legend__swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  flex: none;
+.rm-empty {
+  padding: var(--sp-6);
 }
 
-.rm-legend__swatch--contracted {
-  background: var(--c-accent);
+/* The seam the soft band would have drawn. `.layout` cannot be wrapped in one
+   — AppShell.css caps every direct child of the page container that is not
+   `.layout`, so the wrapper would hand the cap straight back and the rail
+   would never leave the content column. See index.tsx.
+   NO `margin-top`: page.css's `:is(.hero, .band) + :is(.band, .layout, …)`
+   already supplies the rhythm between this grid and the field band above it,
+   at (0,2,0) against this rule's (0,1,0) — so a margin here would lose the
+   cascade and read as a value that does nothing. The padding is inside the
+   keyline and is the only part this rule owns. */
+.rm-close {
+  padding-top: clamp(var(--sp-5), 2.4vw, var(--sp-7));
+  border-top: var(--keyline);
 }
 
-.rm-legend__swatch--pipeline {
-  background: var(--c-pipeline);
-}
-
-.rm-legend__swatch--unpriced {
-  background: var(--c-surface);
-  border: 1px dashed var(--c-border-strong);
-}
-
-.rm-legend__swatch--descoped {
-  background: var(--c-neutral-weak);
-  border: 1px solid var(--c-neutral);
-}
-
-.rm-legend__swatch--link {
-  height: 0;
-  border-radius: 0;
-  border-top: 2px dotted var(--c-border-strong);
-}
-
-.rm-legend__swatch--today {
-  width: 2px;
-  border-radius: 0;
-  background: var(--c-deficit);
-}
-
-/* ---- The grid ------------------------------------------------------------- */
+/* ---------------------------------------------------------------------- */
+/* The grid                                                                */
+/* ---------------------------------------------------------------------- */
 
 .rm-scroll {
   overflow-x: auto;
@@ -122,209 +177,254 @@
 }
 
 .rm-grid {
+  /* 56px holds 'Apr 26' at --fs-xs. Below it the month row stops being
+     readable and the axis has to scroll, which `.rm-scroll` allows and the
+     1280 measurement says never happens on a sane horizon. */
   --rm-col-min: 56px;
-  --rm-bar-h: 22px;
+  --rm-track-h: 8px;
+  --rm-cov-h: 48px;
   display: grid;
   grid-template-columns: repeat(var(--rm-cols), minmax(var(--rm-col-min), 1fr));
-  align-items: center;
-  row-gap: var(--sp-2);
   position: relative;
   min-width: min-content;
+  background: var(--c-bg);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  overflow: hidden;
 }
 
-/* ---- Column rules, and the fiscal-year tint behind them ------------------- */
-/* One empty item per month, full height, first in DOM order so every bar and
-   header paints over it. A repeating-linear-gradient would be pixel math. */
-
-/* `grid-row` is set inline as `1 / span <total rows>`, NOT as `1 / -1`. The
-   grid declares no `grid-template-rows`, so every row is implicit and `-1`
-   resolves to the only explicit line there is — line 1. `1 / -1` therefore
-   collapses to a single row, and the measured symptom was rules and a TODAY
-   marker 26px tall sitting in the header instead of running the chart's height. */
+/* ---- Column rules -------------------------------------------------------
+ * One empty item per month, full height, first in DOM order so every bar and
+ * header paints over it. A repeating-linear-gradient would be pixel math.
+ *
+ * `grid-row` is set inline as `1 / span <total rows>`, NOT as `1 / -1`. The
+ * grid declares no `grid-template-rows`, so every row is implicit and `-1`
+ * resolves to the only explicit line there is — line 1. `1 / -1` therefore
+ * collapses to a single row, and the measured symptom was rules and a TODAY
+ * marker 26px tall sitting in the header instead of running the chart's
+ * height. Columns are different: the template IS explicit, so `-1` there is
+ * the last column line and is used freely. */
 .rm-rule {
   align-self: stretch;
-  border-left: 1px solid var(--c-border);
   pointer-events: none;
   z-index: 0;
 }
 
-.rm-rule--fy-alt {
-  background: color-mix(in srgb, var(--c-accent) 4%, transparent);
+.rm-rule--q {
+  border-left: 1px solid var(--c-border);
 }
 
-.rm-rule--quarter {
-  border-left-color: var(--c-border-strong);
-}
-
-/* ---- Header bands --------------------------------------------------------- */
-
-/* NOT sticky on `top`. `.rm-scroll` is `overflow-x: auto`, and CSS coerces the
-   other axis to `auto` with it, so the scroller — not the page — is the
-   scrollport a sticky header resolves against. `top: var(--nav-dock)` then means
-   "at least 68px down from the top of the chart", which all three header rows
-   satisfy by moving DOWN onto each other: measured, all three landed at the same
-   y and only the month labels were legible, being last in paint order. */
+/* ---- Header bands -------------------------------------------------------
+ * NOT sticky on `top`. `.rm-scroll` is `overflow-x: auto`, and CSS coerces the
+ * other axis to `auto` with it, so the scroller — not the page — is the
+ * scrollport a sticky header resolves against. `top: var(--nav-dock)` then
+ * means "at least 68px down from the top of the chart", which all three header
+ * rows satisfy by moving DOWN onto each other: measured, all three landed at
+ * the same y and only the month labels were legible, being last in paint
+ * order. */
 .rm-head {
   z-index: 3;
-  background: var(--c-bg);
   align-self: stretch;
   display: flex;
   align-items: center;
   font-size: var(--fs-xs);
   color: var(--c-text-muted);
-  padding: var(--sp-1) var(--sp-2);
+  padding: 0 var(--sp-2);
   white-space: nowrap;
   overflow: hidden;
 }
 
+/* FY IS A ROW THE MOCKUP DOES NOT HAVE, and it is kept on purpose. FY ==
+   calendar year in this app (engine/time.ts says so), the live fifteen-month
+   horizon crosses one, and a reader who works in fiscal years should not have
+   to derive the turn from two quarter labels. It is also the row the
+   screenshot suite's three-ascending-y assertion is about. */
 .rm-head--fy {
+  padding-top: var(--sp-2);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--c-text-faint);
-  border-bottom: 1px solid var(--c-border);
 }
 
+/* NO BORDER OF ITS OWN. `.rm-rule--q` is already a full-height keyline on this
+   exact column line and it is painted first, so a second one here would be a
+   1px rule drawn twice in the header and once below it — and on column 1 it
+   would double the card's own edge. The rules are rendered only at quarter
+   starts and only past column 0; see RoadmapField.tsx. */
 .rm-head--quarter {
+  padding-top: var(--sp-1);
+  padding-bottom: var(--sp-1);
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--c-text);
-  border-left: 1px solid var(--c-border-strong);
 }
 
-.rm-head--quarter-current {
-  background: var(--c-accent-weak);
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
+/* PAST THE CUT IS A MUTED LABEL, NOT A TINT. The quarter is still on the axis
+   and still has work in it; what it does not have is a contract, and the red
+   rule immediately to its left already says where that starts. A second tonal
+   event here is the quarter banding coming back under another name. */
+.rm-head--out {
+  color: var(--c-text-muted);
+  font-weight: 400;
 }
 
 .rm-head--month {
-  justify-content: center;
+  justify-content: flex-start;
+  /* 4px, not 8. 56px is the narrowest a month column gets before the axis
+     scrolls, and 'Apr 26' at --fs-xs is ~38px: 16px of padding puts the
+     widest label two pixels from the next column's rule. */
+  padding-inline: var(--sp-1);
   padding-bottom: var(--sp-2);
-  border-bottom: 1px solid var(--c-border-strong);
+  border-bottom: 1px solid var(--c-border);
 }
 
-/* ---- The continuation run ------------------------------------------------- */
-/* Between two bars of one initiative on one lane. Without it a shared lane
-   cannot be told from two unrelated projects that happened to fit. */
+/* ---- The two markers ---------------------------------------------------- */
+
+/* THE MARKER IS EXACTLY ONE COLUMN WIDE AND ITS TAG OVERFLOWS TO THE RIGHT,
+   which is the only arrangement in which the tag travels with its own rule at
+   every width. The grid item is stretched, so `100%` IS one month; the tag is
+   `white-space: nowrap` inside it and simply paints over the columns to its
+   right. Spanning the marker to the end of the axis and offsetting by a
+   percentage of THAT was the first attempt and it drifts: the same fraction
+   is a different number of pixels on a three-month axis and a fifteen-month
+   one. Anchoring in px was the attempt before that, and it put the tag left of
+   its own line at 3440. */
+.rm-mark {
+  z-index: 5;
+  align-self: center;
+  padding: var(--sp-2) 0 var(--sp-1);
+  pointer-events: none;
+}
+
+.rm-mark--today {
+  padding-left: calc(var(--rm-today-frac) * 100% + 4px);
+}
+
+.rm-mark--cut {
+  padding-left: 5px;
+}
+
+/* A MARKER IN THE LAST FOUR COLUMNS HANGS ITS TAG TO THE LEFT. `.rm-grid` is
+   `overflow: hidden` so it can have a radius, which means a tag that overflows
+   the right-hand edge is CLIPPED rather than merely crowded — a 'Cover ends
+   Mar 27' reading 'Cover ends Ma' is a worse failure than a tag on the other
+   side of its own rule. The rule itself does not move. */
+.rm-mark--flip {
+  display: flex;
+  justify-content: flex-end;
+  padding-left: 0;
+  padding-right: 5px;
+}
+
+.rm-mark--flip.rm-mark--today {
+  padding-right: calc((1 - var(--rm-today-frac)) * 100% + 4px);
+}
+
+.rm-tag {
+  display: inline-block;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--c-bg);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rm-tag--today {
+  color: var(--c-text-muted);
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+}
+
+/* TEXT OWES 4.5:1 AND A RULE OWES 3:1, which is why the tag and the rule it
+   names take different tokens in DESIGN.md's scheme. The app has no `--fill-*`
+   tier yet (PROGRESS.md carries it as the highest-value follow-up), so both
+   take `--c-deficit` — 7.06 light / 9.66 dark against the field ground, which
+   clears the stricter of the two thresholds with room. */
+.rm-tag--cut {
+  color: var(--c-deficit);
+  box-shadow: inset 0 0 0 1px var(--c-deficit);
+}
+
+/* ---- The continuation run ------------------------------------------------
+ * Between two bars of one initiative on one lane. Without it a shared lane
+ * cannot be told from two unrelated projects that happened to fit. Drawn at
+ * the TRACK's height inside the row, not at the row's centre, because the row
+ * is now a label plus a rule and its centre is in the label. */
 
 .rm-link {
+  align-self: end;
   height: 0;
-  border-top: 2px dotted var(--c-border-strong);
-  margin: 0 3px;
+  margin: 0 3px calc(18px + var(--rm-track-h) / 2);
+  border-top: 1px dotted var(--c-border-strong);
   pointer-events: none;
   z-index: 0;
 }
 
-/* ---- The bar -------------------------------------------------------------- */
+/* A hairline on top of each lane after the first. This is what makes "this
+   label owns the rule under it" unambiguous — the asymmetry says which rule a
+   label belongs to and the separator says where the lane began. */
+.rm-lsep {
+  align-self: start;
+  height: 0;
+  border-top: 1px solid var(--c-border);
+  pointer-events: none;
+  z-index: 0;
+}
 
+/* ---------------------------------------------------------------------- */
+/* A bar: label over rule                                                  */
+/* ---------------------------------------------------------------------- */
+
+/* `padding-left` is 0 so the rule starts exactly on its month boundary: the
+   claim "all five stop on the same line" is only true if the ends can be
+   trusted to a pixel. Separation between two bars that abut in one lane is a
+   2px right margin on the TRACK, not padding on the bar. */
 .rm-bar {
   position: relative;
-  display: flex;
-  height: var(--rm-bar-h);
-  /* 2px of daylight, so two bars that ABUT on a lane still read as two. A whole
-     empty month column would read better and cost a twelfth of the axis. */
-  margin-right: 2px;
-  border-radius: 3px;
-  overflow: hidden;
   z-index: 1;
-  text-decoration: none;
-  /* The funding source, as a cap on the leading edge — the gutter's colour rail
-     had nowhere left to live. 3px, so it marks without competing with the fill. */
-  box-shadow: inset 3px 0 0 var(--fund, transparent);
-  transition:
-    box-shadow 0.15s ease,
-    transform 0.15s ease;
+  min-width: 0;
+  padding: 10px 0 18px;
+  /* The label's drop-out is a PIXEL question, so it is asked in pixels.
+     MIN_LABEL_SPAN was a column count, which measures the wrong thing in both
+     directions: a two-column bar on a three-column axis is ~600px and lost its
+     label, while a three-column bar on a twenty-month axis is ~168px and kept
+     one. Safe on a grid item — `.rm-bar` takes its inline size from its
+     explicit `grid-column`, not from its contents. */
+  container-type: inline-size;
 }
-
-.rm-bar:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 3px 0 0 var(--fund, transparent),
-    var(--sh-2);
-}
-
-.rm-bar__seg {
-  display: block;
-  height: 100%;
-  min-width: 2px;
-}
-
-/* A hairline between adjacent quarters, so two contracted ones still read as
-   two. The .segbar--divided idea, on --c-surface so it works on either fill. */
-.rm-bar__seg + .rm-bar__seg {
-  border-left: 1px solid var(--c-surface);
-}
-
-.rm-bar__seg--contracted {
-  background: var(--c-accent);
-}
-
-.rm-bar__seg--pipeline {
-  background: var(--c-pipeline);
-}
-
-.rm-bar--has-unpriced {
-  box-shadow:
-    inset 3px 0 0 var(--fund, transparent),
-    inset 0 0 0 1px var(--c-border-strong);
-}
-
-.rm-bar--has-unpriced:hover {
-  box-shadow:
-    inset 3px 0 0 var(--fund, transparent),
-    inset 0 0 0 1px var(--c-border-strong),
-    var(--sh-2);
-}
-
-.rm-bar__seg--unpriced {
-  background-color: var(--c-surface-2);
-  background-image: repeating-linear-gradient(
-    45deg,
-    transparent,
-    transparent 3px,
-    var(--c-border-strong) 3px,
-    var(--c-border-strong) 4px
-  );
-  box-shadow: inset 0 0 0 1px var(--c-border-strong);
-}
-
-/* ---- The label, riding on top of the segments ---------------------------- */
-/*
- * A bar is several fills at once — indigo, teal, a pale hatch — so the label
- * cannot take a colour from "the bar". It takes one from the segment it STARTS
- * on (roadmapModel.labelTone) and carries a HALO in the opposite tone across
- * any boundary it runs past.
- *
- * A crisp four-direction shadow, not a blurred one. Measured: a blurred
- * `0 1px 2px` shadow under white text on the pale unpriced hatch was
- * unreadable — the blur has nothing to bite on. Four 1px offsets draw an
- * actual outline.
- */
 
 .rm-bar__label {
-  position: absolute;
-  inset: 0 6px 0 10px;
   display: flex;
   align-items: center;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin-bottom: 5px;
+  padding-right: 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  /* Never a click target: the per-member hit zones are. Above them in paint
+     order would hide them from the pointer, so the label sits below and lets
+     the pointer through. */
   pointer-events: none;
-}
-
-.rm-bar__label--dark {
-  --rm-halo: rgba(15, 16, 22, 0.65);
-  color: #fff;
-}
-
-.rm-bar__label--light {
-  --rm-halo: rgba(253, 253, 254, 0.9);
-  color: var(--c-text);
-}
-
-.rm-bar__label {
+  /* A CRISP FOUR-DIRECTION OUTLINE, NOT A BLURRED SHADOW, and it still has a
+     job now that the label is off the fill — a NARROWER one than before, so
+     it is worth saying exactly what.
+     WHAT IT PROTECTS AGAINST is the today rule, which runs the height of the
+     field BEHIND the bars: `--c-text-muted` dashed, which a glyph stem lands
+     on at 1.21:1 light. The halo is the page ground — 11.10 / 11.69 against
+     that rule — so the glyph keeps a 1px moat wherever it crosses.
+     WHAT IT DOES NOT PROTECT AGAINST is the contract cut, and claiming it did
+     would be a comment that is false. The cut is painted OVER everything,
+     including this label, because the continuity of that one line is the
+     claim this screen exists to make; broken by every label it passes it is
+     no longer one straight line. `container-type` on `.rm-bar` makes the bar
+     a stacking context, so nothing inside it can be raised above the cut — a
+     2px red rule across a glyph is a boundary, and that is the trade.
+     A blurred shadow has nothing to bite on at 1px; four 1px offsets draw an
+     actual outline. */
   text-shadow:
     1px 0 0 var(--rm-halo),
     -1px 0 0 var(--rm-halo),
@@ -332,36 +432,418 @@
     0 -1px 0 var(--rm-halo);
 }
 
-/* ---- Descoped and archived ------------------------------------------------ */
+/* THE TONE PAIR SURVIVED THE MOVE AND CHANGED WHAT IT MEANS, which is the one
+ * thing in this rewrite worth reading twice.
+ *
+ * It used to be "ink on the fill the label starts on": `--dark` was
+ * `--c-accent-text` because the label sat on a saturated segment, `--light`
+ * was `--c-text` because it sat on a pale one. Once the label is ABOVE the
+ * rule, neither of those grounds exists — the label's ground is the field, in
+ * both cases — and the arithmetic forbids keeping the old pair: `--c-text` on
+ * `--c-accent` is 2.51 light / 2.06 dark, and `--c-accent-text` on `--c-bg` is
+ * 1.06 / 1.05. No single ink can serve both, so an unchanged pair would be two
+ * declarations nothing renders, pinned by a live test.
+ *
+ * `labelTone` still asks the right QUESTION — what is at the head of this bar
+ * — so the split is kept and re-pointed at the two registers that question
+ * actually separates:
+ *
+ *   --dark   the bar's head is CONTRACTED or PIPELINE: a live, priced claim.
+ *            Body ink. 14.73 light / 15.90 dark on the field ground.
+ *   --light  the bar's head is bare, descoped or archived. Muted ink, because
+ *            the row is quieter news. 11.10 / 11.69.
+ *
+ * Both halos are the field ground at full strength. The guard that matters is
+ * still the one roadmapLabelContrast.test.ts was written for — a halo the same
+ * tone as its own ink, which is how the dark theme ate the label last time —
+ * and it is unchanged. Both values are tokens and both invert with the theme.
+ */
+.rm-bar__label--dark {
+  --rm-halo: var(--c-bg);
+  color: var(--c-text);
+}
 
-.rm-bar--descoped .rm-bar__seg,
-.rm-bar--archived .rm-bar__seg {
-  background: var(--c-neutral-weak);
+.rm-bar__label--light {
+  --rm-halo: var(--c-bg);
+  color: var(--c-text-muted);
+}
+
+/* THE ELLIPSIS NEEDS ITS OWN ELEMENT. `text-overflow` applies to BLOCK
+   containers; `.rm-bar__label` is a flex container, so its text would become
+   an anonymous flex item and the property would have nothing to act on.
+   `min-width: 0` is the half a first attempt forgets: a flex item's
+   `min-width: auto` resolves to its content-based minimum, so without it the
+   text overflows the container instead of shrinking. */
+.rm-bar__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+/* "3 projects" on a merged bar. Never shrinks — if anything gives it is the
+   name, which has a tooltip; this has nothing else to say it. */
+.rm-bar__count {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+/* THE READOUT SITS NEXT TO THE NAME, NOT AT THE BAR'S TRAILING EDGE. At 3440 a
+   trailing readout was 1400px from the project it described — exactly the
+   fixation problem DESIGN.md's region rule exists to prevent, reproduced
+   inside one bar. */
+.rm-bar__read {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+/* The two-letter funding code. DESIGN.md's "colour is never the only channel"
+   table gives funding source the code `CO GR VA DA`; the colour is
+   reinforcement, and it is the ink rather than a swatch because all four
+   measure 5.14–6.43 on the field ground in both themes, over the 4.5 text
+   owes. A 3px cap on an 8px rule — where the old leading-edge rail would have
+   gone — is four pixels of hue nobody can name. */
+.rm-fund {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--fund, var(--c-text-muted));
+}
+
+/* ---- The track ---------------------------------------------------------- */
+
+.rm-bar__track {
+  display: flex;
+  height: var(--rm-track-h);
+  /* 2px of daylight, so two bars that ABUT on a lane still read as two. A
+     whole empty month column would read better and cost a twelfth of the
+     axis. */
+  margin-right: 2px;
+}
+
+.rm-seg {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+}
+
+/* A hairline between adjacent quarters, so two contracted ones still read as
+   two. On `--c-bg` so it works on either fill. */
+.rm-seg + .rm-seg {
+  border-left: 1px solid var(--c-bg);
+}
+
+.rm-seg--contracted {
+  background: var(--c-accent);
+}
+
+/* PIPELINE TAKES NO HUE AND THE HATCH CARRIES THE MEANING — DESIGN.md's table,
+   and the half of it PROGRESS.md listed as unimplemented in the app. The
+   gradient is `--c-hatch` from styles/recipes.css and NOTHING ELSE: a fifth
+   wearer re-deriving its own pitch is exactly how the deck ended up with two
+   hatch colours at two angles meaning one thing. The keyline is what stops a
+   hatched right edge dissolving into the column rules behind it — it is still
+   a DATE. */
+.rm-seg--pipeline {
+  background: var(--c-hatch);
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+}
+
+/* NO EFFORT PRICED, AND A PAUSE, ARE ONE MARK. `unpriced` means "inside a
+   horizon, carrying no effort"; `gap` means "no member of this initiative
+   exists here at all". The mockup draws both as a broken run and treats them
+   as the same fact — there is nothing to deliver either way — and that is
+   worth keeping: the bar's SPAN already carries the claim on the horizon, so
+   the run only has to say whether anything is in it. The two are still
+   separate in the DOM (`data-kind`), which is what the suite selects on. */
+.rm-seg--unpriced,
+.rm-seg--gap {
+  position: relative;
+  background: none;
+}
+
+.rm-seg--unpriced::before,
+.rm-seg--gap::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  margin-top: -0.5px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--c-border-strong) 0 3px,
+    transparent 3px 7px
+  );
+}
+
+/* No hairline either side of a break: across one the break already separates
+   the quarters, and a 1px rule at the mouth of a dotted run reads as a glitch. */
+.rm-seg--unpriced,
+.rm-seg--gap,
+.rm-seg--unpriced + .rm-seg,
+.rm-seg--gap + .rm-seg {
+  border-left: 0;
+}
+
+/* ---- Descoped and archived ---------------------------------------------- */
+/* Struck through, outlined, no fill. The strike is the second channel and it
+   is the SAME mark on the rule as on the name. */
+
+/* `.rm-seg--descoped` IS IN THE SAME DECLARATION AND NOT A COPY OF IT. There
+   is no descoped SEGMENT kind — descoped is a bar state — so the legend has no
+   class of its own to wear, and the first draft put `rm-seg--descoped` on the
+   swatch against a rule that did not exist: a `.rm-seg` with no background,
+   which renders as nothing at all beside the word "Descoped". Sharing the
+   selector list rather than writing a swatch rule is the same discipline the
+   legend is for — a key whose mark is a different object from the thing it
+   explains is one meaning drawn twice, and here it was one meaning drawn once
+   and keyed to a blank. */
+.rm-bar--descoped .rm-seg,
+.rm-bar--archived .rm-seg,
+.rm-seg--descoped {
+  background: linear-gradient(
+    to bottom,
+    transparent calc(50% - 0.5px),
+    var(--c-neutral) calc(50% - 0.5px),
+    var(--c-neutral) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
   box-shadow: inset 0 0 0 1px var(--c-neutral);
 }
 
-.rm-bar--descoped .rm-bar__label,
-.rm-bar--archived .rm-bar__label {
-  color: var(--c-text-muted);
-  text-shadow: none;
+.rm-bar--descoped .rm-seg::before,
+.rm-bar--archived .rm-seg::before,
+.rm-seg--descoped::before {
+  content: none;
+}
+
+.rm-bar--descoped .rm-bar__name,
+.rm-bar--archived .rm-bar__name {
   text-decoration: line-through;
 }
 
 .rm-bar--archived {
-  opacity: 0.55;
+  opacity: 0.6;
 }
 
-/* ---- Today ---------------------------------------------------------------- */
-/* The only fractional positioning on the page, and it is scoped INSIDE one
-   month column, so it cannot drift the axis. Nothing is drawn at all when today
-   is off the axis: a full-height red line clamped to column 1 that does not
-   mean "now" is a lie. */
+/* ---- The hit zones ------------------------------------------------------
+ * One per member, over that member's own stretch, and the FULL HEIGHT of the
+ * row now that the label is a sibling of the track: a reader aims at the name,
+ * not at an 8px rule. See RoadmapRow.tsx — a merged bar stands for several
+ * projects and Project Estimates opens one card, so the region you click has
+ * to be the thing that decides which. Invisible by design. */
 
+.rm-bar__hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  border-radius: var(--r-sm);
+  text-decoration: none;
+  /* `left`/`width` are inline percentages of the bar. */
+}
+
+/* THE HOVER AFFORDANCE IS A KEYLINE AND IT DOES NOT ANIMATE, on purpose.
+   DESIGN.md allows `transform` and `opacity` only, and neither can say "this
+   8px rule is a link" without either moving the axis or washing out the fill.
+   An instant outline is a state change rather than motion, so there is nothing
+   here for `prefers-reduced-motion` to have a second design of.
+   FOCUS IS NOT LISTED HERE. The hit zone draws its own `focus-ring-inset`,
+   which is the ring the keyboard owes; a second outline on the track under it
+   would make the focused state louder than the thing it is pointing at. */
+/* AND IT IS ON THE NAME, NOT ON THE RULE. An outline round the track clips
+   against the card on the first and last columns — `.rm-grid` is
+   `overflow: hidden` for its radius — and at `outline-offset: -1px` on an 8px
+   rule it eats the mark it is meant to point at. The name is what a reader is
+   aiming for and an underline is what a link does. */
+.rm-bar:hover .rm-bar__label {
+  color: var(--c-text);
+}
+
+.rm-bar:hover .rm-bar__name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* …except where the name is already struck through. Two line decorations on
+   one string is a project that is both cancelled and clickable saying so by
+   drawing two rules through itself. */
+.rm-bar--descoped:hover .rm-bar__name,
+.rm-bar--archived:hover .rm-bar__name {
+  text-decoration: line-through;
+}
+
+/* ---- Label drop-out -----------------------------------------------------
+ * A container query and not a media query: it is THIS bar's width that
+ * decides, and bars on one axis differ by a factor of twelve.
+ *
+ * THE THRESHOLDS MOVED AND THE APPROACH DID NOT. 92px and 160px measured a
+ * label INSIDE a 22px bar, inset 10px on the left and 6px on the right, at
+ * --fs-xs. Above the rule the same string has the bar's whole span and 10px of
+ * right padding, at --fs-sm — so more text fits in the same width and the
+ * question "is there room for this part" gets a different answer. Three steps
+ * now, because there are three things to lose and they are not equally
+ * valuable.
+ *
+ * THE READOUT GOES FIRST, and that is the mockup's argument rather than a
+ * guess: it is the one part of the label the panels below repeat verbatim, so
+ * it is the only part whose loss costs the reader nothing they cannot get four
+ * inches down the page. */
+@container (max-width: 200px) {
+  .rm-bar__read {
+    display: none;
+  }
+}
+
+@container (max-width: 128px) {
+  .rm-bar__count,
+  .rm-fund {
+    display: none;
+  }
+}
+
+/* Below this the bar is too narrow for a name to say anything. "G…" is not a
+   label, it is a smudge, so the whole label goes rather than being ellipsised
+   to nothing — the tooltip and the hit zone's accessible name still carry it. */
+@container (max-width: 64px) {
+  .rm-bar__label {
+    display: none;
+  }
+}
+
+/* ---- 1280, where the field has to clear the fold -----------------------
+ *
+ * WHAT GIVES IS THE LANE, AND IT IS A MEDIA QUERY BECAUSE IT IS ABOUT THE
+ * PAGE AND NOT ABOUT ONE BAR. DESIGN.md measures the target: the compact hero
+ * plus its seam put the field, the contract rule and the cover strip at
+ * 1077px on this product's primary 1080-tall viewport, and that measurement
+ * was taken over five lanes. The live dataset packs 23 projects into roughly
+ * eight, and the committed seed packs into eight because nothing can pack at
+ * all — 4px a lane is 32px, which is the difference between the cover strip
+ * being on the screen and being one scroll under it.
+ *
+ * THE ASYMMETRY SURVIVES THE SHRINK and that is the whole constraint. 9 above
+ * and 15 below is still three times the 5px under the label, so the label
+ * still binds to its own rule. Taking it out of the 5 instead would save the
+ * same pixels and break the one thing this layout is built on. */
+@media (max-width: 1399px) {
+  .rm-bar {
+    padding: 9px 0 15px;
+  }
+
+  .rm-grid {
+    --rm-cov-h: 42px;
+  }
+
+  .rm-link {
+    margin-bottom: calc(15px + var(--rm-track-h) / 2);
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+/* The cover strip: the cliff, on the field's own axis                     */
+/* ---------------------------------------------------------------------- */
+
+/* Per month, how many projects have signed cover. The predecessor drew this as
+   a separate stacked bar chart, which meant the reader had to carry a shape
+   from one picture to another. On the shared axis the step to zero and the red
+   rule are the same line, and that is the second bet this screen makes. */
+
+.rm-cvc {
+  z-index: 2;
+  padding: var(--sp-4) var(--sp-2) var(--sp-1);
+  border-top: 1px solid var(--c-border);
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* LEFT-ALIGNED, NOT RIGHT: it is a caption on the red rule and belongs beside
+   it. Right-aligned it sat 1400px from the thing it names. */
+.rm-cvc--out {
+  padding-left: var(--sp-3);
+  color: var(--c-deficit);
+}
+
+/* A COLUMN, NOT A BAND, AND THAT IS A FIX FOR WHAT THE FIRST RENDER LOOKED
+   LIKE. The bar filled its whole month cell, so on an axis where consecutive
+   months carry the same count — which is every axis, most of the time, because
+   cover changes at a quarter boundary and not at a month one — the strip drew
+   as one unbroken slab of indigo under the field. At 3440 with three months it
+   was a 2,500px rule and read as a footer border rather than as a chart. The
+   whole claim of putting the strip on this axis is that the reader sees a STEP
+   DOWN, and a step is only visible between two columns that are separated.
+   `min(72%, 56px)` keeps it a column at both ends of the range: 56px centred
+   in an 840px month at 3440, and 30px of a 42px month on a thirty-month axis
+   at 1280. */
+.rm-cov {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: var(--rm-cov-h);
+}
+
+.rm-cov__s,
+.rm-cov__p {
+  display: block;
+  width: min(72%, 88px);
+  min-height: 2px;
+}
+
+.rm-cov__s {
+  background: var(--c-accent);
+}
+
+.rm-cov__p {
+  background: var(--c-hatch);
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+}
+
+.rm-cvn {
+  z-index: 2;
+  padding: var(--sp-1) 0 var(--sp-2);
+  font-size: var(--fs-xs);
+  text-align: center;
+  color: var(--c-text-muted);
+}
+
+.rm-cvn--z {
+  color: var(--c-deficit);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Today, and the cut                                                      */
+/* ---------------------------------------------------------------------- */
+
+/* TWO FULL-HEIGHT RULES CANNOT BOTH BE RED, and the previous version had today
+   in `--c-deficit`. On a screen whose entire argument is one red line at the
+   contract date, a second red line eight columns earlier meaning "now" is the
+   worst available collision. Today is a dashed muted rule — the mockup's
+   choice, and the right one. */
+
+/* BEHIND THE BARS, NOT IN FRONT OF THEM, and that is the half of the pair
+   that makes the label's halo mean something. Today is CONTEXT and the cut is
+   a BOUNDARY: one of them can afford to be interrupted by a bar and the other
+   cannot. Drawn in front it competed with the cut for the reader's attention
+   and crossed every label with nothing able to protect them; drawn behind, a
+   glyph's halo opens a moat over it and the dashes simply stop at each rule
+   they pass under. */
 .rm-today {
   align-self: stretch;
   position: relative;
   pointer-events: none;
-  z-index: 2;
+  z-index: 0;
 }
 
 .rm-today::before {
@@ -370,12 +852,241 @@
   top: 0;
   bottom: 0;
   left: calc(var(--rm-today-frac) * 100%);
-  width: 2px;
-  background: var(--c-deficit);
+  border-left: 1px dashed var(--c-text-muted);
 }
 
-/* ---- Empty state ---------------------------------------------------------- */
-
-.roadmap__empty {
-  padding: var(--sp-6) 0;
+/* The only thing in the field that is not a measurement of a project: the date
+   the contract stops. Painted over everything, through the cover strip as well
+   as the bars, because "cover steps to zero HERE" is the one sentence this
+   screen exists to make. */
+.rm-cut {
+  align-self: stretch;
+  border-left: 2px solid var(--c-deficit);
+  pointer-events: none;
+  z-index: 4;
 }
+
+/* ---------------------------------------------------------------------- */
+/* Legend                                                                  */
+/* ---------------------------------------------------------------------- */
+
+/* THE SWATCHES ARE THIS FIELD'S OWN MARKS, reusing `.rm-seg--*` rather than a
+   parallel set: a legend whose swatch is a different object from the thing it
+   explains is one meaning drawn twice. */
+
+.rm-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-5);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-bg);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+.rm-legend__i {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  white-space: nowrap;
+}
+
+.rm-legend__s {
+  flex: none;
+  width: 22px;
+  height: 8px;
+}
+
+.rm-legend__k {
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.rm-legend__x {
+  color: var(--c-text-faint);
+}
+
+.rm-legend__s--link {
+  height: 0;
+  border-top: 1px dotted var(--c-border-strong);
+}
+
+.rm-legend__s--today {
+  width: 0;
+  height: 16px;
+  border-left: 1px dashed var(--c-text-muted);
+}
+
+.rm-legend__s--cut {
+  width: 0;
+  height: 16px;
+  border-left: 2px solid var(--c-deficit);
+}
+
+.rm-legend__note {
+  margin-left: auto;
+  white-space: normal;
+  max-width: 48ch;
+}
+
+/* ---------------------------------------------------------------------- */
+/* The closing table and the rail's ask                                    */
+/* ---------------------------------------------------------------------- */
+
+/* THE CARD STOPS WHERE THE TABLE DOES. A full-width card around a capped
+   table is a surface with an empty right half, which reads as a column of
+   figures that has lost its other column. The cap is on the card so the two
+   cannot disagree; the table fills it. */
+.rm-card {
+  max-width: 92ch;
+  margin-top: var(--sp-5);
+  padding: 0;
+  overflow: hidden;
+}
+
+/* THE MEASURE IS ON `.rm-card` ABOVE, AND DESIGN.md'S OWN RULE IS WHY THERE
+   IS ONE. The 1800 cap exists because "a row label should not be a metre from
+   its own total" — a fact about ROWS, which is why the gantt is exempt from it
+   and this is not. On the committed seed the horizon is ONE quarter, so this
+   table has a label column and a single figure column; at full width that put
+   "On a Work Order" 1,100px from the 6 it names, inside the component that
+   quotes the rule. */
+.rm-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+/* NOT `display: flex`, WHICH IS WHAT THE FIRST VERSION DID AND IT MOVED THE
+   CAPTION. A `<caption>` is `display: table-caption`; overriding that makes it
+   an ordinary flex box, and the browser then renders it as an anonymous block
+   AFTER the table box instead of above it — the title and its unit appeared
+   BELOW the header row, reading as a second, nameless header. The two parts
+   are laid out with a float instead, which leaves the caption a caption. */
+.rm-tbl__cap {
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  text-align: left;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.rm-tbl__unit {
+  float: right;
+  font-weight: 400;
+  color: var(--c-text-faint);
+}
+
+.rm-tbl th,
+.rm-tbl td {
+  padding: var(--sp-2) var(--sp-3);
+  text-align: right;
+  border-top: 1px solid var(--c-border);
+}
+
+.rm-tbl thead th,
+.rm-tbl tbody th,
+.rm-tbl tfoot th {
+  text-align: left;
+  font-weight: 500;
+}
+
+.rm-tbl thead th {
+  color: var(--c-text-faint);
+  font-weight: 600;
+}
+
+/* COMPOUND, AND ONE TYPE SELECTOR DEEPER THAN IT LOOKS. `.rm-tbl thead th` is
+   (0,1,1) and a bare `.rm-tbl__out` is (0,1,0), so the quarters past the cut
+   would have kept the header ink and the modifier would have been a class
+   that renders nothing — a specificity failure of exactly the shape DESIGN.md
+   records four of: a rule correct in isolation outranking a rule correct in
+   intent. */
+.rm-tbl thead th.rm-tbl__out {
+  color: var(--c-text-muted);
+  font-weight: 400;
+}
+
+.rm-tbl tfoot th,
+.rm-tbl tfoot td {
+  border-top: 1px solid var(--c-border-strong);
+  font-weight: 600;
+}
+
+.rm-neg {
+  color: var(--c-deficit);
+}
+
+.rm-cap {
+  max-width: 92ch;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+/* The rail's table. On the inverse surface, so every colour here is
+   `--c-on-brand*` — DESIGN.md rule 8: an inverse surface is not the body ink,
+   and a `var(--c-text)` here is forty near-white pills on navy with every
+   contrast pair passing. */
+.rm-ask {
+  width: 100%;
+  margin-top: var(--sp-5);
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  color: var(--c-on-brand);
+}
+
+.rm-ask th,
+.rm-ask td {
+  padding: var(--sp-2) 0;
+  text-align: right;
+  border-top: 1px solid color-mix(in srgb, var(--c-on-brand) 14%, transparent);
+}
+
+.rm-ask thead th {
+  border-top: 0;
+  color: var(--c-on-brand-quiet);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.rm-ask tbody th,
+.rm-ask tfoot th,
+.rm-ask thead th:first-child {
+  text-align: left;
+  font-weight: 400;
+}
+
+.rm-ask tfoot th,
+.rm-ask tfoot td {
+  border-top: 1px solid color-mix(in srgb, var(--c-on-brand) 36%, transparent);
+  font-weight: 600;
+}
+
+/* THE ONE BAR ON THIS PAGE THAT CAN REACH 100%, AND IT NEEDS A KEYLINE TO DO
+   IT. views/Contract/ExposureRail.tsx records the finding: the deficit fill on
+   the inverse surface "has no margin" and only reads as a MEASUREMENT while
+   the track behind it is still visible — a full-width bar in that pink is
+   where this direction breaks. That rail avoids it by never scaling a figure
+   to the full track. This one cannot: "every project-quarter past the rule is
+   unsigned" is a real 100%, and shortening it to 92% so the track peeks out
+   would be the chart lying to protect a colour. So the track keeps an outline
+   instead, drawn outside the fill, and the bar is legibly full rather than
+   merely large. --c-on-brand at 28% is a step, not a boundary owing 3:1 —
+   nothing is identified by it; the caption underneath says what it means. */
+.rm-ask__m {
+  display: block;
+  margin-top: var(--sp-4);
+  outline: 1px solid color-mix(in srgb, var(--c-on-brand) 28%, transparent);
+  outline-offset: 1px;
+}
+
+/* NO `prefers-reduced-motion` BLOCK, AND THAT IS A STATEMENT RATHER THAN AN
+   OMISSION. DESIGN.md asks for a second design and not a fallback; this sheet
+   declares no transition, no transform and no animation at all. The previous
+   version lifted a bar 1px on hover and transitioned its shadow — on an 8px
+   rule that reads as the axis moving, which is the one thing a timeline must
+   never appear to do. There is nothing here to reduce. */

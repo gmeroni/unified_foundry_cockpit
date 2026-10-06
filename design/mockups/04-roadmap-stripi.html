@@ -1,0 +1,524 @@
+<!doctype html>
+<!--
+  04-roadmap, in the STRIPI language. Content is lifted from 04-roadmap.html
+  (the drenched-Carbon predecessor); the visual language is stripi.css.
+
+  THE ONE STRUCTURAL BET ON THIS SCREEN: the bar label sits ABOVE a thin rule
+  rather than inside a fat bar. The previous direction spent a long time on
+  in-bar label legibility — truncation, contrast against the fill, what happens
+  when a bar is one month wide. Lifting the label out of the bar dissolves all
+  of it: the label gets the bar's full span as a text measure, and the bar
+  itself is free to drop to 8px. The field got denser AND more readable at the
+  same time.
+
+  THE SECOND BET: the "cliff" is not a separate chart. The predecessor drew a
+  stacked bar chart above the gantt so the reader could see cover go 3, 4, 5,
+  then nothing. Here that shape is a footer strip ON THE SAME MONTH AXIS, so
+  the step down and the red contract rule are the same vertical line in the
+  same picture. One axis, one reading.
+
+  Page-local CSS below is the field only. Everything else — nav, hero, mesh,
+  figs, bands, tables, tags, buttons, the navy card — is stripi.css.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Full horizon roadmap — Stripi language</title>
+    <link rel="stylesheet" href="stripi.css" />
+    <style>
+      /* ═══ THE FIELD ═══════════════════════════════════════════════════════
+         A CSS grid of 15 month columns. Nothing else on this page is local.
+
+         Every column is declared explicitly. The rule overlays are
+         definitely-positioned and would otherwise steal a slot from
+         auto-placement and shift every month after them — that bug shipped in
+         the previous direction and is noted in its source. ═══════════════ */
+      .rmap {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(15, minmax(0, 1fr));
+        background: var(--canvas);
+        border: var(--keyline);
+        border-radius: var(--r-lg);
+        overflow: hidden;
+      }
+
+      /* ── axis ── */
+      .ax { z-index: 2; white-space: nowrap; overflow: hidden; padding: 0 10px; font-size: 12px; letter-spacing: -.2px; color: var(--ink-mute); }
+      .ax--q { grid-row: 1; padding-top: 10px; padding-bottom: 4px; font-size: 13px; font-weight: 500; color: var(--ink); }
+      .ax--m { grid-row: 2; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); }
+      .ax--qs { border-left: 1px solid var(--hairline); }
+      .ax--out { color: var(--ink-mute); }
+
+      /* ── quarter keylines, and NO banding.
+            The first version alternated a --canvas-soft tint per quarter. At
+            3440 the tinted band happened to be Q1.27, which sits immediately
+            right of the red contract rule, and it read as "the highlighted
+            region" rather than as the next step in an alternation — a misread
+            on the one boundary this whole screen is about. The keyline already
+            says where a quarter starts, so the tint was carrying nothing it
+            had to carry. Dropped. ── */
+      .qb { grid-row: 3 / 12; z-index: 0; border-left: 1px solid var(--hairline); }
+
+      /* ── the two boundaries worth naming ──
+            The cut-off is a NON-TEXT graphic and takes --fill-deficit (3:1).
+            Its tag is TEXT and takes --deficit (4.5:1). Different thresholds,
+            which is the whole reason stripi.css carries both. ── */
+      .cut { grid-column: 10; grid-row: 1 / 12; z-index: 4; border-left: 2px solid var(--fill-deficit); pointer-events: none; }
+      .today { grid-column: 6; grid-row: 3 / 10; z-index: 4; position: relative; pointer-events: none; }
+      .today::before { content: ''; position: absolute; top: 0; bottom: 0; left: 40%; border-left: 1px dashed var(--ink-mute); }
+      /* The today marker spans four columns and the dashed rule sits at 40% of
+         the FIRST of them, so 10% of the marker puts the tag on the rule at any
+         width. Anchoring it in px put the tag left of its own line at 3440. */
+      .mk { grid-row: 3; z-index: 5; align-self: center; justify-self: start; padding: 7px 0 4px 10px; }
+      .mk--today { padding-left: 10%; }
+      .mk--cut { padding-left: 12px; }
+
+      /* .tag--n / .tag--quiet / .tag--cut are in stripi.css now. */
+
+      /* ── A BAR. Label over rule.
+            padding-left is 0 so the rule starts exactly on its month boundary:
+            the claim "all five stop on the same line" is only true if the ends
+            can be trusted to a pixel. Separation between two bars that abut in
+            one lane is a 2px right margin on the track, not padding.
+
+            THE SPACING IS THE WHOLE TRICK and the first render got it wrong.
+            A label floating between two rules binds to neither. 5px under the
+            label, 18px under the rule and a lane hairline on top: the label is
+            six times closer to its own rule than to the one above it. ── */
+      .b { z-index: 1; min-width: 0; padding: 10px 0 18px; }
+      .blab { display: flex; align-items: center; gap: var(--sp-xs); min-width: 0; margin-bottom: 5px; padding-right: 10px; font-size: 13px; letter-spacing: -.2px; color: var(--ink); white-space: nowrap; overflow: hidden; }
+      .blab b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+      /* The readout sits NEXT TO the name, not at the bar's trailing edge. At
+         3440 a trailing readout was 1400px from the project it described —
+         exactly the fixation problem the region rule exists to prevent. */
+      .blab .v { flex: 0 1 auto; margin-left: var(--sp-s); font-size: 12px; color: var(--ink-mute); overflow: hidden; text-overflow: ellipsis; }
+      .lsep { grid-column: 1 / 16; z-index: 0; border-top: 1px solid var(--hairline); }
+      .trk { display: grid; grid-template-columns: repeat(var(--m), minmax(0, 1fr)); gap: 2px; height: 8px; margin-right: 2px; }
+
+      /* ── the four segment kinds. COLOUR IS NEVER THE ONLY CHANNEL, and here
+            it is not a channel at all: contracted is a filled rule, pipeline is
+            the hatch and takes NO hue, a gap is a broken run and descoped is
+            struck through. Four shapes, one ink. ── */
+      .sg--wo   { background: var(--ink); }
+      .sg--pipe { background-color: var(--canvas); box-shadow: inset 0 0 0 1px var(--ink-mute); }
+      .sg--gap  { position: relative; background: none; }
+      .sg--gap::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; margin-top: -.5px; background: repeating-linear-gradient(90deg, var(--ink-mute) 0 3px, transparent 3px 7px); }
+      .sg--gone { box-shadow: inset 0 0 0 1px var(--ink-mute); background: linear-gradient(to bottom, transparent calc(50% - .5px), var(--ink-mute) calc(50% - .5px), var(--ink-mute) calc(50% + .5px), transparent calc(50% + .5px)); }
+
+      /* ── THE COVER STRIP: the cliff, on the field's own axis ──
+            Per month, how many projects have signed cover. The predecessor drew
+            this as a separate stacked bar chart, which meant the reader had to
+            carry a shape from one picture to another. On the shared axis the
+            step to zero and the red rule are the same line. ── */
+      .cvc { grid-row: 9; z-index: 2; padding: 12px 10px 4px; border-top: 1px solid var(--hairline); font-size: 12px; letter-spacing: -.2px; color: var(--ink-mute); }
+      /* left-aligned, not right: it is a caption on the red rule and belongs
+         beside it. Right-aligned it sat 1400px away from the thing it names. */
+      .cvc--r { padding-left: 12px; color: var(--deficit); }
+      .cv { grid-row: 10; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 48px; padding-right: 6px; }
+      .cv i { display: block; }
+      .cv .w { background: var(--ink); }
+      .cv .p { background-color: var(--canvas); box-shadow: inset 0 0 0 1px var(--ink-mute); }
+      .cvn { grid-row: 11; z-index: 2; padding: 4px 0 8px; font-size: 12px; text-align: center; color: var(--ink-2); }
+      .cvn--z { color: var(--deficit); }
+
+      /* .leg / .leg__i / .leg__s are shared now. Two swatches are marks this
+         screen invented and no other screen has, so they stay here. */
+      .leg--box { margin-top: var(--sp-s); padding: 10px 16px; background: var(--canvas); border: var(--keyline); border-radius: var(--r-md); }
+      .leg__s.s-today { width: 2px; height: 18px; margin: 0 10px; border-radius: 1px; background: repeating-linear-gradient(to bottom, var(--ink-mute) 0 3px, transparent 3px 6px); }
+
+      /* ── what sits under the field. NOT a rail on the field — the field takes
+            the whole measure. This band is where the region rule applies, and
+            it uses stripi.css's own .layout to do it.
+
+            First attempt was a bespoke three-track grid and at 1920 it put the
+            navy card on a second row under a half-height column, which left a
+            330px hole beside the table. .layout already solves this: content
+            plus a sticky rail, and the content itself splits in two only once
+            there is 2000px to split. ── */
+      /* ── head and toolbar on one row once there is width for it. The lede is
+            capped at 64ch by .band__d and the toolbar is ~620px, so below
+            2000px they stack and above it they do not. This is the ultrawide
+            trade the direction is actually for: spend width, save height, and
+            get the field closer to the fold on the 3440 monitor that is this
+            product's primary viewport. ── */
+      .fhead { display: grid; gap: var(--sp-l); margin-bottom: var(--sp-m); }
+      @media (min-width: 2000px) { .fhead { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--sp-xl); } }
+
+      .bcols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-xl); align-items: start; }
+      @media (min-width: 2000px) { .bcols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: var(--sp-xxl); } }
+      .chg li { display: flex; align-items: baseline; gap: var(--sp-s); padding: 9px 0; border-bottom: 1px solid var(--hairline); font-size: 14px; }
+      .chg li:last-child { border-bottom: 0; }
+      .chg { list-style: none; margin: 0; padding: 0; }
+      .chg .tag { flex: 0 0 auto; }
+
+      /* ── 1280. WHAT DEGRADES, and why, is argued in the report: the axis does
+            not, because it costs nothing; the per-bar readout does, because it
+            is the only thing on the field that is a duplicate of the table. ── */
+      @media (max-width: 1399px) {
+        /* The readout goes, and with it the programme grouping, the descope
+           note and the March pause, which now ride in the same string. It is
+           the one part of the label the panels below repeat verbatim, and at
+           1280 Harbour's label is wider than the 153px between its start and
+           the contract rule — the red rule was cutting through it, which reads
+           as a bug rather than as a boundary. What the field keeps at every
+           width is funding, name and the four states. */
+        .blab .v { display: none; }
+        .blab { font-size: 12px; }
+        .b { padding: 9px 0 15px; }
+        .trk { height: 7px; }
+        .cv { height: 42px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero hero--compact">
+      <div class="wrap">
+        <nav class="nav">
+          <span class="mark">Unified <b>Foundry</b></span>
+          <span class="nav__links">
+            <a href="#">Overview</a><a href="#">Team</a>
+            <a href="03-estimates-stripi.html">Estimates</a>
+            <a href="#" aria-current="page">Roadmap</a>
+            <a href="#">Contract</a><a href="#">Data</a>
+          </span>
+          <span class="nav__end">
+            <span class="meta num">Full horizon · rev F · saved 09:42</span>
+            <button class="btn btn--p btn--sm">Add project</button>
+          </span>
+        </nav>
+
+        <div class="hero__cols">
+          <div>
+            <p class="eyebrow">Full horizon · Q2.26 to Q2.27 · 15 months</p>
+            <h1 class="h1">Five projects cross the same contract date.</h1>
+            <p class="lede">
+              Every Work Order ends 31 December 2026, and Atlas, Beacon, Girder,
+              Delta and Harbour all carry effort past it. €639,600 of that work is
+              priced and unsigned. One renegotiation, not five.
+            </p>
+            <div class="cta">
+              <button class="btn btn--p">Price Q1.27</button>
+              <a class="link" href="#">Open SOW-A1 →</a>
+            </div>
+          </div>
+
+          <div class="figs">
+            <div class="fig fig--lead">
+              <div class="fig__k">Priced past the cut-off</div>
+              <div class="fig__v num">€639,600</div>
+              <div class="fig__n">5 projects · 6 project-quarters</div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">On a Work Order</div>
+              <div class="fig__v num">12</div>
+              <div class="fig__n">of 21 project-quarters · 57%</div>
+              <div class="bar"><i style="width:57%"></i></div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">Past the cut-off</div>
+              <div class="fig__v num fig__v--neg">9</div>
+              <div class="fig__n">6 priced · 2 unpriced · 1 descoped</div>
+              <div class="bar"><i class="hatched" style="width:43%"></i></div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">Contract cover ends</div>
+              <div class="fig__v num">31 Dec 26</div>
+              <div class="fig__n">month 9 of the 15-month horizon</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ══ THE FIELD. No rail, no cap, no scroll: the region here IS the axis. ══ -->
+    <section class="band">
+      <div class="wrap">
+        <div class="fhead">
+        <div>
+        <h2 class="h2">Fifteen months, and the cut-off is one straight line</h2>
+        <!-- Two lines, not four. The cut sentence defined filled, hatched and
+             the broken run — a key, written out in prose, directly above the
+             legend that shows the same four marks. What survives is the two
+             things the legend cannot say: that the quarter picker does not
+             reach this view, and that a lane is not a project. -->
+        <p class="band__d">
+          The quarter picker does not scope this view. A lane is not a project —
+          projects whose months never overlap share one.
+        </p>
+        </div>
+
+        <div class="tools" style="margin: 0">
+          <select class="field field--focus"><option>Months</option><option>Quarters</option></select>
+          <select class="field"><option>All funding</option><option>EOS Core</option><option>EOS Growth</option><option>EOS Value</option><option>D&amp;A</option></select>
+          <select class="field"><option>All work orders</option><option>SOW-A1</option><option>SOW-B2</option></select>
+          <button class="btn btn--s btn--sm">Only unsigned</button>
+          <button class="btn btn--s btn--sm">Hide descoped</button>
+          <span class="count num">8 projects · 5 lanes · 15 months</span>
+        </div>
+        </div>
+
+        <div class="rmap" role="img" aria-label="Eight projects in five lanes across fifteen months, April 2026 to June 2027. All contract cover ends 31 December 2026 and nine of twenty-one project-quarters fall past it.">
+          <!-- quarter -->
+          <div class="ax ax--q" style="grid-column: 1 / 4">Q2.26</div>
+          <div class="ax ax--q ax--qs" style="grid-column: 4 / 7">Q3.26</div>
+          <div class="ax ax--q ax--qs" style="grid-column: 7 / 10">Q4.26</div>
+          <div class="ax ax--q ax--qs ax--out" style="grid-column: 10 / 13">Q1.27</div>
+          <div class="ax ax--q ax--qs ax--out" style="grid-column: 13 / 16">Q2.27</div>
+
+          <!-- month -->
+          <div class="ax ax--m ax--qs num" style="grid-column: 1">Apr 26</div>
+          <div class="ax ax--m num" style="grid-column: 2">May</div>
+          <div class="ax ax--m num" style="grid-column: 3">Jun</div>
+          <div class="ax ax--m ax--qs num" style="grid-column: 4">Jul</div>
+          <div class="ax ax--m num" style="grid-column: 5">Aug</div>
+          <div class="ax ax--m num" style="grid-column: 6">Sep</div>
+          <div class="ax ax--m ax--qs num" style="grid-column: 7">Oct</div>
+          <div class="ax ax--m num" style="grid-column: 8">Nov</div>
+          <div class="ax ax--m num" style="grid-column: 9">Dec</div>
+          <div class="ax ax--m ax--qs num" style="grid-column: 10">Jan 27</div>
+          <div class="ax ax--m num" style="grid-column: 11">Feb</div>
+          <div class="ax ax--m num" style="grid-column: 12">Mar</div>
+          <div class="ax ax--m ax--qs num" style="grid-column: 13">Apr</div>
+          <div class="ax ax--m num" style="grid-column: 14">May</div>
+          <div class="ax ax--m num" style="grid-column: 15">Jun</div>
+
+          <!-- quarter banding, painted under everything -->
+          <div class="qb" style="grid-column: 1 / 4" aria-hidden="true"></div>
+          <div class="qb" style="grid-column: 4 / 7" aria-hidden="true"></div>
+          <div class="qb" style="grid-column: 7 / 10" aria-hidden="true"></div>
+          <div class="qb" style="grid-column: 10 / 13" aria-hidden="true"></div>
+          <div class="qb" style="grid-column: 13 / 16" aria-hidden="true"></div>
+
+          <!-- markers -->
+          <div class="mk mk--today" style="grid-column: 6 / 10"><span class="tag tag--n num">Today · 12 Sep 26</span></div>
+          <div class="mk mk--cut" style="grid-column: 10 / 16"><span class="tag tag--cut num">Contract ends 31 Dec 26</span></div>
+
+          <!-- ── lane 1 — Atlas, then Ember ── -->
+          <div class="b" style="grid-column: 1 / 13; grid-row: 4">
+            <div class="blab"><span class="tag">CO</span><b>Atlas Consolidation</b><span class="v num">3 signed · 1 unsigned</span></div>
+            <div class="trk" style="--m: 12">
+              <i class="sg--wo" style="grid-column: span 9"></i>
+              <i class="sg--pipe hatch" style="grid-column: span 3"></i>
+            </div>
+          </div>
+          <div class="b" style="grid-column: 13 / 16; grid-row: 4">
+            <div class="blab"><span class="tag">VA</span><b>Ember Gateway</b><span class="v num">not priced</span></div>
+            <div class="trk" style="--m: 3">
+              <i class="sg--gap" style="grid-column: span 3"></i>
+            </div>
+          </div>
+
+          <!-- lane separators. A hairline on top of each lane after the first
+               is what makes "this label owns the rule under it" unambiguous. -->
+          <div class="lsep" style="grid-row: 5" aria-hidden="true"></div>
+          <div class="lsep" style="grid-row: 6" aria-hidden="true"></div>
+          <div class="lsep" style="grid-row: 7" aria-hidden="true"></div>
+          <div class="lsep" style="grid-row: 8" aria-hidden="true"></div>
+
+          <!-- ── lane 2 — Beacon ── -->
+          <div class="b" style="grid-column: 4 / 16; grid-row: 5">
+            <div class="blab"><span class="tag">GR</span><b>Beacon Rollout</b><span class="v num">Girder programme · 2 signed · 2 unsigned</span></div>
+            <div class="trk" style="--m: 12">
+              <i class="sg--wo" style="grid-column: span 6"></i>
+              <i class="sg--pipe hatch" style="grid-column: span 6"></i>
+            </div>
+          </div>
+
+          <!-- ── lane 3 — Girder ── -->
+          <div class="b" style="grid-column: 4 / 13; grid-row: 6">
+            <div class="blab"><span class="tag">GR</span><b>Girder Refresh</b><span class="v num">Girder programme · 2 signed · Q1.27 unpriced</span></div>
+            <div class="trk" style="--m: 9">
+              <i class="sg--wo" style="grid-column: span 6"></i>
+              <i class="sg--gap" style="grid-column: span 3"></i>
+            </div>
+          </div>
+
+          <!-- ── lane 4 — Cinder, then Delta ── -->
+          <div class="b" style="grid-column: 1 / 7; grid-row: 7">
+            <div class="blab"><span class="tag">CO</span><b>Cinder Migration</b><span class="v num">2 signed</span></div>
+            <div class="trk" style="--m: 6">
+              <i class="sg--wo" style="grid-column: span 6"></i>
+            </div>
+          </div>
+          <div class="b" style="grid-column: 7 / 13; grid-row: 7">
+            <div class="blab"><span class="tag">VA</span><b>Delta Reporting</b><span class="v num">1 signed · 1 unsigned</span></div>
+            <div class="trk" style="--m: 6">
+              <i class="sg--wo" style="grid-column: span 3"></i>
+              <i class="sg--pipe hatch" style="grid-column: span 3"></i>
+            </div>
+          </div>
+
+          <!-- ── lane 5 — Fathom, then Harbour. Harbour is the merged bar with a
+                 pause in it: Jan and Feb are priced, March is not, April picks
+                 the run back up. At quarter resolution Q1.27 looks solid. ── -->
+          <div class="b" style="grid-column: 1 / 7; grid-row: 8">
+            <div class="blab"><span class="tag">DA</span><b>Fathom Analytics</b><span class="v num">1 signed · descoped from Q3.26</span></div>
+            <div class="trk" style="--m: 6">
+              <i class="sg--wo" style="grid-column: span 3"></i>
+              <i class="sg--gone" style="grid-column: span 3"></i>
+            </div>
+          </div>
+          <div class="b" style="grid-column: 7 / 16; grid-row: 8">
+            <div class="blab"><span class="tag">CO</span><b>Harbour Onboarding</b><span class="v num">1 signed · 2 unsigned · pauses in March</span></div>
+            <div class="trk" style="--m: 9">
+              <i class="sg--wo" style="grid-column: span 3"></i>
+              <i class="sg--pipe hatch" style="grid-column: span 2"></i>
+              <i class="sg--gap" style="grid-column: span 1"></i>
+              <i class="sg--pipe hatch" style="grid-column: span 3"></i>
+            </div>
+          </div>
+
+          <!-- ── the cover strip ── -->
+          <div class="cvc" style="grid-column: 1 / 10">Projects with signed cover, by month</div>
+          <div class="cvc cvc--r" style="grid-column: 10 / 16">None after 31 December</div>
+
+          <div class="cv" style="grid-column: 1"><i class="w" style="height:33px"></i></div>
+          <div class="cv" style="grid-column: 2"><i class="w" style="height:33px"></i></div>
+          <div class="cv" style="grid-column: 3"><i class="w" style="height:33px"></i></div>
+          <div class="cv" style="grid-column: 4"><i class="w" style="height:44px"></i></div>
+          <div class="cv" style="grid-column: 5"><i class="w" style="height:44px"></i></div>
+          <div class="cv" style="grid-column: 6"><i class="w" style="height:44px"></i></div>
+          <div class="cv" style="grid-column: 7"><i class="w" style="height:55px"></i></div>
+          <div class="cv" style="grid-column: 8"><i class="w" style="height:55px"></i></div>
+          <div class="cv" style="grid-column: 9"><i class="w" style="height:55px"></i></div>
+          <div class="cv" style="grid-column: 10"><i class="p hatch" style="height:44px"></i></div>
+          <div class="cv" style="grid-column: 11"><i class="p hatch" style="height:44px"></i></div>
+          <div class="cv" style="grid-column: 12"><i class="p hatch" style="height:33px"></i></div>
+          <div class="cv" style="grid-column: 13"><i class="p hatch" style="height:22px"></i></div>
+          <div class="cv" style="grid-column: 14"><i class="p hatch" style="height:22px"></i></div>
+          <div class="cv" style="grid-column: 15"><i class="p hatch" style="height:22px"></i></div>
+
+          <div class="cvn num" style="grid-column: 1">3</div>
+          <div class="cvn num" style="grid-column: 2">3</div>
+          <div class="cvn num" style="grid-column: 3">3</div>
+          <div class="cvn num" style="grid-column: 4">4</div>
+          <div class="cvn num" style="grid-column: 5">4</div>
+          <div class="cvn num" style="grid-column: 6">4</div>
+          <div class="cvn num" style="grid-column: 7">5</div>
+          <div class="cvn num" style="grid-column: 8">5</div>
+          <div class="cvn num" style="grid-column: 9">5</div>
+          <div class="cvn cvn--z num" style="grid-column: 10">0</div>
+          <div class="cvn cvn--z num" style="grid-column: 11">0</div>
+          <div class="cvn cvn--z num" style="grid-column: 12">0</div>
+          <div class="cvn cvn--z num" style="grid-column: 13">0</div>
+          <div class="cvn cvn--z num" style="grid-column: 14">0</div>
+          <div class="cvn cvn--z num" style="grid-column: 15">0</div>
+
+          <!-- the two rules, painted over everything -->
+          <div class="today" aria-hidden="true"></div>
+          <div class="cut" aria-hidden="true"></div>
+        </div>
+
+        <!-- .leg / .leg__i / .leg__s are shared. The SWATCHES are this screen's
+             own segment classes, not the shared variants: the shared
+             .leg__s--pipe is a solid ink hatch and this field's pipeline is a
+             light hatch inside a keyline, and .leg__s--gap is a 2px dotted rule
+             where this field's gap is 1px. A legend that does not match its
+             marks is worse than no legend, so the swatch reuses the mark. -->
+        <div class="leg leg--box">
+          <span class="leg__i"><i class="leg__s sg--wo"></i>contracted, on a Work Order</span>
+          <span class="leg__i"><i class="leg__s sg--pipe hatch"></i>pipeline, priced not signed</span>
+          <span class="leg__i"><i class="leg__s sg--gap"></i>no effort priced — the run breaks</span>
+          <span class="leg__i"><i class="leg__s sg--gone"></i>descoped</span>
+          <span class="leg__i"><i class="leg__s s-today"></i>today</span>
+          <span class="leg__i"><i class="leg__s leg__s--cut"></i>contract ends</span>
+          <span class="leg__i" style="margin-left:auto;color:var(--ink-mute)">The strip under the field is the same months: how many projects have signed cover.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="band band--soft">
+      <div class="wrap">
+        <h2 class="h2">Cover goes to zero in January, and stays there</h2>
+        <p class="band__d">
+          Twenty-one project-quarters on the horizon in four states. The field says
+          which project stops when; this says by exactly how many, and what moved
+          since the horizon opened.
+        </p>
+
+        <div class="layout" style="margin-top: 32px">
+          <div class="bcols">
+            <div>
+            <div class="sect">
+              <div class="sect__h">
+                <span class="sect__t">What moved the horizon</span>
+                <span class="sect__c num">6 changes</span>
+              </div>
+              <ul class="chg">
+                <li><span class="tag tag--cut">New</span><span>Girder Refresh has no priced effort in Q1.27</span></li>
+                <li><span class="tag tag--n">Scope</span><span>Harbour Onboarding pauses in March 27, then resumes</span></li>
+                <li><span class="tag tag--n">Scope</span><span>Fathom Analytics descoped from Q3.26</span></li>
+                <li><span class="tag tag--n">Link</span><span>Beacon and Girder tied into one programme</span></li>
+                <li><span class="tag tag--n">Scope</span><span>Ember Gateway added, not yet priced</span></li>
+                <li><span class="tag tag--n">Base</span><span>Horizon opened at Q2.26</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <div>
+            <div class="sect">
+              <div class="sect__h">
+                <span class="sect__t">All 21 project-quarters</span>
+                <span class="sect__c num">4 states</span>
+                <span class="sect__d">Every column foots.</span>
+              </div>
+              <div class="card" style="margin-top: 16px">
+                <table class="num">
+                  <thead>
+                    <tr><th>State</th><th>Q2.26</th><th>Q3.26</th><th>Q4.26</th><th>Q1.27</th><th>Q2.27</th><th>Total</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>On a Work Order</td><td>3</td><td>4</td><td>5</td><td class="neg">0</td><td class="neg">0</td><td>12</td></tr>
+                    <tr><td>Priced, not signed</td><td>0</td><td>0</td><td>0</td><td>4</td><td>2</td><td>6</td></tr>
+                    <tr><td>No effort priced</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>2</td></tr>
+                    <tr><td>Descoped</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td></tr>
+                  </tbody>
+                  <tfoot>
+                    <tr><td>All project-quarters</td><td>3</td><td>5</td><td>5</td><td>5</td><td>3</td><td>21</td></tr>
+                  </tfoot>
+                </table>
+                <p class="cap" style="padding-bottom:14px">The first row is the cover strip under the field, counted by quarter instead of by month.</p>
+              </div>
+            </div>
+          </div>
+          </div>
+
+          <aside>
+            <div class="rail layout__rail">
+              <h3>One signature covers four of the six unsigned quarters</h3>
+              <p>
+                SOW-A1 and SOW-B2 both end 31 December 2026. Extending SOW-A1 to
+                Q2.27 covers Atlas, Beacon, Delta and Harbour. The other two
+                projects have nothing priced to cover yet.
+              </p>
+              <!-- Figures stay white and the red lives in the meter. A pink
+                   money label on navy is the confusion this direction is being
+                   tested for; a pink measurement with a track is not. -->
+              <table class="num">
+                <thead><tr><th>Past 31 Dec 26</th><th>Amount</th></tr></thead>
+                <tbody>
+                  <tr><td>Priced, unsigned</td><td>€639,600</td></tr>
+                  <tr><td>Signed</td><td>€0</td></tr>
+                  <tr><td>Quarters to price</td><td>6</td></tr>
+                  <tr><td>Quarters with no figure</td><td>2</td></tr>
+                </tbody>
+                <tfoot><tr><td>Projects affected</td><td>5 of 8</td></tr></tfoot>
+              </table>
+              <div class="meter meter--deficit" style="margin-top:20px"><i style="width:100%"></i></div>
+              <p style="margin-top:10px">Every euro on the horizon past 31 December is unsigned. The bar is full because nothing is covered, not because everything is.</p>
+              <button class="btn btn--p">Extend SOW-A1 to Q2.27</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <footer><div class="wrap">Unified Foundry · full horizon Q2.26 → Q2.27 · rev F · figures are the scrubbed demo seed</div></footer>
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Dark</button>
+    </div>
+  </body>
+</html>

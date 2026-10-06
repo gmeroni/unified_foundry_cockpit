@@ -1,8 +1,17 @@
 // ProjectCard — one project's compact editable header (ProjectAttributeBar),
 // an Estimate/Actual/Variance/Effort stat strip (Estimate split by quarter,
 // each quarter tagged contracted vs pipeline), and its T4 role x month
-// estimate grid (ProjectEstimateGrid), collapsible via a header chevron, with
-// a guarded remove action.
+// estimate grid (ProjectEstimateGrid), collapsible via a header chevron.
+//
+// TWO ACTIONS ARE VISIBLE AND THE REST ARE IN A MENU, which is a hierarchy the
+// header row did not have: six equally loud icon buttons meant none of them read
+// as the one you wanted. The description now sits beside the NAME, because that
+// is what it describes, and Duplicate stays out because it is the one thing
+// people reach for repeatedly. Shift, Archive and Remove — plus the created
+// date, as text — moved behind the kebab.
+//
+// Remove is still guarded by the same ConfirmDialog; only the thing you click to
+// reach it changed.
 
 import { useMemo, useState } from 'react';
 import type { Project } from '@/domain/types';
@@ -12,13 +21,14 @@ import { useStore } from '@/state/store';
 import {
   ArchiveIcon,
   Button,
-  CalendarIcon,
   ConfirmDialog,
   CopyIcon,
+  Menu,
   MoneyInput,
   NoteIcon,
   ShiftIcon,
   TrashIcon,
+  type MenuItem,
 } from '@/components/ui';
 import { ProjectAttributeBar } from './ProjectAttributeBar';
 import { ProjectEstimateGrid } from './ProjectEstimateGrid';
@@ -114,6 +124,47 @@ export function ProjectCard({
 
   const bodyId = `project-card__body-${project.id}`;
 
+  // The kebab's contents. The long sentences below used to be hover-only `title`
+  // attributes on icon buttons, which meant only a mouse user who hovered and
+  // waited could ever read them; as menu hints they are simply text. That is the
+  // substantive win here, not the tidier row.
+  const menuItems = useMemo<MenuItem[]>(
+    () => [
+      {
+        id: 'shift',
+        label: 'Shift months',
+        icon: <ShiftIcon />,
+        hint: 'Move to a different start month, keeping the monthly effort',
+        opensDialog: true,
+        onSelect: () => setShiftOpen(true),
+      },
+      {
+        kind: 'toggle',
+        id: 'archive',
+        label: archived ? 'Unarchive' : 'Archive',
+        icon: <ArchiveIcon />,
+        hint: archived
+          ? 'Put it back into demand, cost and pipeline'
+          : 'Keep the project, take it out of every figure',
+        checked: archived,
+        onSelect: () => setProjectArchived(project.id, !archived),
+      },
+      // Destructive last, behind a rule: the platform convention, and also the
+      // mechanical safeguard — the row that destroys is the one furthest from
+      // where the pointer enters.
+      { kind: 'separator', id: 'sep-danger' },
+      {
+        id: 'remove',
+        label: 'Remove project',
+        icon: <TrashIcon />,
+        tone: 'danger',
+        opensDialog: true,
+        onSelect: () => setConfirmOpen(true),
+      },
+    ],
+    [archived, project.id, setProjectArchived],
+  );
+
   return (
     <section className={className} id={`project-card-${project.id}`}>
       <div className="project-card__header">
@@ -181,7 +232,7 @@ export function ProjectCard({
             </span>
             {archived && (
               <Button
-                variant="subtle"
+                variant="secondary"
                 size="sm"
                 className="pc-sum__unarchive"
                 aria-label={`Unarchive ${project.name}`}
@@ -215,70 +266,47 @@ export function ProjectCard({
         ) : (
           <ProjectAttributeBar
             project={project}
+            titleAdornment={
+              <Button
+                variant="icon"
+                size="sm"
+                className={hasDescription ? 'pc-icon-note pc-icon-note--set' : 'pc-icon-note'}
+                title={descriptionHint}
+                aria-label={hasDescription ? 'Edit project description' : 'Add project description'}
+                aria-haspopup="dialog"
+                onClick={() => setDescriptionOpen(true)}
+              >
+                <NoteIcon filled={hasDescription} />
+              </Button>
+            }
             actions={
               <>
-                <span
-                  className="pc-icon-info"
-                  title={`Created ${formatDate(project.createdAt)}`}
-                  aria-label={`Created ${formatDate(project.createdAt)}`}
-                >
-                  <CalendarIcon size={15} />
-                </span>
-                <Button
-                  variant="icon"
-                  size="sm"
-                  className={hasDescription ? 'pc-icon-note pc-icon-note--set' : 'pc-icon-note'}
-                  title={descriptionHint}
-                  aria-label={
-                    hasDescription ? 'Edit project description' : 'Add project description'
-                  }
-                  onClick={() => setDescriptionOpen(true)}
-                >
-                  <NoteIcon filled={hasDescription} />
-                </Button>
                 <Button
                   variant="icon"
                   size="sm"
                   title="Duplicate project"
                   aria-label="Duplicate project"
+                  aria-haspopup="dialog"
                   onClick={() => setDuplicateOpen(true)}
                 >
                   <CopyIcon />
                 </Button>
-                <Button
-                  variant="icon"
-                  size="sm"
-                  title="Shift this project to a different start month, keeping its monthly effort"
-                  aria-label="Shift project months"
-                  onClick={() => setShiftOpen(true)}
-                >
-                  <ShiftIcon />
-                </Button>
-                <Button
-                  variant="icon"
-                  size="sm"
-                  className={archived ? 'pc-icon-archived' : undefined}
-                  title={
-                    archived
-                      ? 'Unarchive — put this project back into demand, cost and pipeline'
-                      : 'Archive — keep the project, take it out of every figure'
+                <Menu
+                  label={`More actions for ${project.name}`}
+                  items={menuItems}
+                  // The created date, as a line of TEXT rather than a menu item.
+                  // It was a <span> with a hover-only `title` and an aria-label
+                  // on a generic role, which is to say it was invisible on touch
+                  // and unreliable to a screen reader. A disabled menuitem would
+                  // be worse: it is not a command, and a focus stop that does
+                  // nothing is noise on every arrow pass.
+                  footer={
+                    <>
+                      Created{' '}
+                      <time dateTime={project.createdAt}>{formatDate(project.createdAt)}</time>
+                    </>
                   }
-                  aria-label={archived ? 'Unarchive project' : 'Archive project'}
-                  aria-pressed={archived}
-                  onClick={() => setProjectArchived(project.id, !archived)}
-                >
-                  <ArchiveIcon />
-                </Button>
-                <Button
-                  variant="icon"
-                  size="sm"
-                  className="pc-icon-danger"
-                  title="Remove project"
-                  aria-label="Remove project"
-                  onClick={() => setConfirmOpen(true)}
-                >
-                  <TrashIcon />
-                </Button>
+                />
               </>
             }
           />

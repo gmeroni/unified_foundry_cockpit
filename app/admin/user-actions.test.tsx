@@ -341,7 +341,7 @@ describe('UserActions', () => {
     // The one status this component rewords, and the reasoning is narrow: this
     // code only runs inside a panel that already rendered, which required
     // `admin`, so there is nothing left to conceal from this browser. An
-    // eight-hour session expiring with the panel open is the only way an admin
+    // week-long session expiring with the panel open is the only way an admin
     // sees a 401, and "Not signed in. Open this deployment in a browser..."
     // reads as a permissions error at exactly that moment.
     const user = userEvent.setup();

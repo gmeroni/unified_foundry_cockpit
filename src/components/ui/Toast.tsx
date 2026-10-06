@@ -132,7 +132,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`ui-toast glass ui-toast--${t.tone}${leaving.has(t.id) ? ' is-leaving' : ''}`}
+            className={`ui-toast panel ui-toast--${t.tone}${leaving.has(t.id) ? ' is-leaving' : ''}`}
           >
             <ToastIcon tone={t.tone} />
             <span className="ui-toast__msg">{t.message}</span>

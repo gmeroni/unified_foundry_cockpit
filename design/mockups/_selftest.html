@@ -1,0 +1,84 @@
+<!doctype html>
+<!--
+  _selftest.html — a fixture with KNOWN ratios, so the checker can be checked.
+
+  A gate that reports zero because it is broken is worse than one that
+  over-reports, and contrast.mjs has been wrong eight times. `node
+  design/contrast.mjs _selftest` must find exactly the five marked FAIL and
+  none of the five marked PASS.
+
+  The numbers below are the MEASURED ones. On the first run they were my
+  hand-computed guesses and three of the six were wrong — which is the whole
+  argument for this file existing, and the reason not to write the expected
+  value by hand anywhere else either.
+-->
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>contrast self-test</title>
+    <style>
+      body { margin: 0; font-family: sans-serif; background: #ffffff; }
+      div { font-size: 14px; padding: 6px 10px; }
+    </style>
+  </head>
+  <body>
+    <!-- 1.92 — must be caught -->
+    <div style="background: #ffffff; color: #bbbbbb">FAIL plain rgb 1.92</div>
+    <!-- 7.00 — must not be caught -->
+    <div style="background: #ffffff; color: #595959">PASS plain rgb 7.00</div>
+
+    <!-- the color-mix ground that six versions of the parser got wrong.
+         #a2191f on color-mix(#da1e28 6%, #f4f4f4) = 6.40 measured -->
+    <div style="background: color-mix(in srgb, #da1e28 6%, #f4f4f4); color: #a2191f">
+      PASS color-mix ground 6.40
+    </div>
+    <!-- same ground, deliberately too light an ink: 1.38 -->
+    <div style="background: color-mix(in srgb, #da1e28 6%, #f4f4f4); color: #c8c8c8">
+      FAIL color-mix ground 1.38
+    </div>
+
+    <!-- alpha ink over a known ground: rgba(0,0,0,.25) over #ffffff composites to #bfbfbf = 1.84 -->
+    <div style="background: #ffffff; color: rgba(0, 0, 0, 0.25)">FAIL alpha ink 1.84</div>
+
+    <!-- a scaled-away pseudo must NOT be read as the ground. The real ground is
+         white, so this passes; if the pseudo is read it reports black-on-black. -->
+    <style>
+      .scaled { position: relative; background: #ffffff; color: #595959; }
+      .scaled::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: #000000;
+        transform: scaleY(0);
+      }
+    </style>
+    <div class="scaled">PASS scaled-away pseudo ignored 7.00</div>
+
+    <!-- THE GRADIENT GROUND. A gradient has no background-color, so before the
+         fix the climb walked past it to <body> and scored this pair against
+         white at 4.58 — a pass. Against the indigo stop actually under it, it
+         is 2.00, sampled under the glyphs themselves. The box is given a fixed 320px width on purpose: at full content width the text never reaches the indigo, the sample came back 4.12, and the case stopped testing what it claims to test. This is the Stripi hero's exact shape and the gate was blind
+         to every one of them. -->
+    <div style="width: 320px; background: linear-gradient(90deg, #ffffff 0%, #533afd 100%); color: #64748d">
+      FAIL gradient ground 2.00
+    </div>
+
+    <!-- AN INPUT'S VALUE IS NOT A TEXT NODE. Before the probe learned about
+         form controls it skipped these two elements entirely and reported the
+         page clean — which is how a whole editable grid rendered blank on a
+         dark ground with every pair green. The passing one matters as much as
+         the failing one: a probe that flags every input is as useless as one
+         that flags none. -->
+    <input value="FAIL input value 2.43" size="26"
+           style="color: #a6a6a6; background: #ffffff; border: 0; font-size: 14px" />
+    <input value="PASS input value 7.00" size="26"
+           style="color: #595959; background: #ffffff; border: 0; font-size: 14px" />
+
+    <!-- And the fix must not simply fail everything with a gradient in it. Both
+         stops here are dark, so white on the worst of them is fine. This is the
+         .q--pipe hatch, which the unfixed gate reported as white on white. -->
+    <div style="width: 320px; background: repeating-linear-gradient(45deg, #0d253d 0 3px, #4a5b70 3px 6px); color: #ffffff">
+      PASS dark hatch, worst stop still clears
+    </div>
+  </body>
+</html>

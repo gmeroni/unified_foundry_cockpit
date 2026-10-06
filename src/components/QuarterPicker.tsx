@@ -1,7 +1,18 @@
-// Compact quarter picker for the top nav: a calendar mark + the selected
-// quarter, opening a popover of quarters grouped by year. When `disabled` (on
-// views the quarter doesn't drive — Contract & SOW, Data) it renders as a quiet,
-// non-interactive indicator so the current context still shows.
+// Quarter picker for the top nav: a calendar mark + the selected quarter,
+// opening a popover of quarters grouped by year.
+//
+// IT IS THE BAR'S ONE FILLED INDIGO PILL, which is an IA statement rather than
+// a paint job. Stripi allows exactly one filled pill per band; this is the only
+// control up here that rewrites every figure on the page, and AppShell renders
+// it only inside the quarter-scoped cluster — so the bar's single focal mark
+// appears on the three views the quarter drives and nowhere else.
+//
+// THE `disabled` PROP IS GONE AND SO IS THE STATIC INDICATOR IT RENDERED. It
+// drew a dashed, greyed pill on Contract & SOW and Data, which is a control
+// saying "I am here and I refuse you" — and it was not refusing anybody, it was
+// irrelevant there. A dashed outline is also the one border treatment in this
+// system that means nothing, and it sat in the chrome of half the product.
+// Absent beats disabled whenever the answer is "this view has no quarter".
 
 import {
   useEffect,
@@ -18,8 +29,6 @@ export interface QuarterPickerProps {
   /** Ordered quarter keys, chronological (e.g. ['Q1.26', …, 'Q4.28']). */
   options: string[];
   onChange: (q: string) => void;
-  /** Non-interactive indicator (still shows the value). */
-  disabled?: boolean;
   ariaLabel?: string;
 }
 
@@ -34,7 +43,6 @@ export function QuarterPicker({
   value,
   options,
   onChange,
-  disabled = false,
   ariaLabel = 'Quarter',
 }: QuarterPickerProps) {
   const [open, setOpen] = useState(false);
@@ -116,17 +124,6 @@ export function QuarterPicker({
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
-
-  if (disabled) {
-    return (
-      <div className="qpick qpick--static" aria-label={`${ariaLabel} (fixed on this view)`}>
-        <span className="qpick__icon" aria-hidden="true">
-          <CalendarIcon />
-        </span>
-        <span className="qpick__value num">{value}</span>
-      </div>
-    );
-  }
 
   const choose = (q: string) => {
     onChange(q);

@@ -79,6 +79,9 @@ playwright-report
 # `/.claude/skills/` for the same reason `/data/*` is spelled that way above:
 # git never descends into an excluded DIRECTORY, so this negation would be dead
 # against the directory form. wo-check encodes how a Work Order reconciles
-# against the cockpit — the per-funding-source split that exists in no table and
-# no view — and losing it means re-deriving it under challenge.
+# against the cockpit -- the per-funding-source split that exists in no table
+# and no view -- and losing it means re-deriving it under challenge.
 !/.claude/skills/wo-check/
+
+design/shots/
+design/mockups/carbon.css

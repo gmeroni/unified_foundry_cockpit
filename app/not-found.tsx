@@ -15,22 +15,38 @@
 // is not a reason to open a database, and this page has nothing to say that
 // needs one.
 
+// NO SEMANTIC RULE ON THIS ONE, and that is the decision worth stating. A 404
+// is the `default` register of design/mockups/07-states-stripi.html's four:
+// something is true and you should know it. Nothing failed, nothing was
+// refused, nothing was lost -- a URL does not name a page here. Giving it the
+// critical rule would spend the one mark this direction reserves for "the
+// thing you asked for did not happen" on a mistyped address, and a reader who
+// has seen the red bar on a typo reads it as furniture the next time it means
+// something.
+//
+// IT LISTS THE SIX BY NAME rather than apologising, for the same reason the
+// mockup's empty states name the filter: a page that only says "not found"
+// turns a stale bookmark into a bug report. The list IS the answer to "then
+// where is it".
+
 import Link from 'next/link';
 
 export default function NotFound() {
   return (
-    <section className="card" style={{ maxWidth: '38rem', margin: 'var(--sp-6) auto' }}>
-      <p className="eyebrow">404</p>
-      <h1 style={{ fontSize: 'var(--fs-xl)', margin: 'var(--sp-3) 0 var(--sp-4)' }}>
-        No such view
-      </h1>
-      <p style={{ color: 'var(--c-text-muted)', margin: 0 }}>
-        The cockpit has six: the overview, Team Capacity, Project Estimates, Roadmap, Contract &amp;
-        SOW, and Data &amp; Settings.
-      </p>
-      <p style={{ marginBottom: 0, marginTop: 'var(--sp-5)' }}>
-        <Link href="/">Back to the cockpit</Link>
-      </p>
-    </section>
+    <div className="state-page">
+      <section className="card state-panel">
+        <p className="eyebrow state-panel__kind">404</p>
+        <h1 className="state-panel__h">No such view</h1>
+        <p className="state-panel__p">
+          The cockpit has six: the overview, Team Capacity, Project Estimates, Roadmap, Contract
+          &amp; SOW, and Data &amp; Settings.
+        </p>
+        <div className="state-panel__cta">
+          <Link className="ui-btn ui-btn--sm ui-btn--primary" href="/">
+            Back to the cockpit
+          </Link>
+        </div>
+      </section>
+    </div>
   );
 }

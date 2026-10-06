@@ -1,0 +1,81 @@
+/*
+ * fundingLedger.css — the funding ledger, and the only table in the product
+ * where a funding source is a COLOUR. (Renamed from FundingBreakdown.css;
+ * `FundingLedger.tsx` is what renders it.)
+ *
+ * IT EARNS THE FOUR HUES BECAUSE IT IS ALONE AND LEGENDED. There is no state
+ * colour anywhere on this table — no deficit ink, no surplus, no accent — so
+ * a reader never has to decide whether a hue means "EOS Growth" or "short".
+ * The moment a second meaning joins this table the swatches have to go and
+ * the two-letter code carries it, which is what every other surface does.
+ *
+ * THE SWATCH AND THE BAR ARE BOTH NON-TEXT GRAPHICS owing 3:1, which is the
+ * threshold tokens.css tunes the four --c-fund-* values against on both
+ * grounds. Nothing on this table takes a fund colour as an INK: the source
+ * name, the amount and the share are all --c-text, because a label owes 4.5
+ * and these four hues were not chosen for it.
+ */
+
+/* The key column. 30px and no right padding, so the swatch sits tight to the
+   name it keys — a 14px square with 16px of air beside it reads as a bullet
+   belonging to nothing.
+   COMPOUND, BECAUSE `.ct-led th, .ct-led td` IS (0,1,1) and sets the padding
+   shorthand. A bare `.ct-fund__sw` at (0,1,0) loses to it silently, which is
+   the specificity failure this repo has recorded five times. */
+.ct-led th.ct-fund__sw,
+.ct-led td.ct-fund__sw {
+  width: 30px;
+  padding-right: 0;
+}
+
+.ct-fund__sw > i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--fund);
+}
+
+/* stripi.css aligns the first column left and everything after it right,
+   which is correct for a table whose first column is a row label. Here the
+   first column is a 14px swatch and the SECOND is the label, so the next
+   three have to be told. */
+.ct-fund td:nth-child(2),
+.ct-fund th:nth-child(2),
+.ct-fund td:nth-child(3),
+.ct-fund th:nth-child(3) {
+  text-align: left;
+}
+
+.ct-fund__sharecol {
+  width: 30%;
+  min-width: 150px;
+}
+
+/* The amount bar under a share. Same object as every other bar on the page;
+   only the fill is per-row, because that is the row's identity — and it comes
+   from `--fund`, which `.fund--*` in styles/recipes.css sets, so adding a
+   fifth funding source is still one edit there and none here. */
+.ct-bar--fund {
+  height: 6px;
+  margin-top: 7px;
+}
+.ct-bar--fund > i {
+  background: var(--fund);
+}
+
+/* The chip carrying the two-letter code. `.chip--core` and friends already
+   give it the tinted ground and the fund ink; this only tightens it, because
+   a two-character chip at the default padding is wider than it is tall by
+   three times. */
+.ct-fund .chip {
+  padding-inline: var(--sp-2);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 1099px) {
+  .ct-fund {
+    min-width: 560px;
+  }
+}

@@ -1,12 +1,25 @@
 // DemandRollup — read-only T3 roll-up: demand (FTE) by skill x month, summed
 // from every non-Descoped project's T4 estimates (see engine/demand.ts).
 //
+// IT IS THE CLOSING INSTRUMENT OF THE ESTIMATES PAGE NOW, AND IT USED TO BE A
+// CLOSED DRAWER. views/Cockpit/index.tsx dropped that screen's gap/demand
+// toggle on the stated grounds that "the sequential demand heatmap still lives
+// in Demand where it answers that screen's question" — and it did not, in any
+// useful sense: it lived inside a `SummaryDrawer` whose body starts `inert`
+// behind a handle teasing one average. It is a section with a head, a caption
+// and nothing in front of it.
+//
 // SCOPED TO THE SELECTED QUARTER'S THREE MONTHS. It used to follow the whole
-// estimate horizon, which put up to twenty month columns under a drawer handle
-// that teased one quarter's average ("Avg · Q1.27") and inside a page that
-// already hides projects whose effort sits entirely in other quarters. The grid
-// now agrees with both. Its Avg was always the selected quarter's, so that
-// column needs no separate month list any more.
+// estimate horizon, which put up to twenty month columns inside a page that
+// already hides projects whose effort sits entirely in other quarters. Its Avg
+// was always the selected quarter's, so that column needs no separate month
+// list.
+//
+// IT TAKES THE CELLS RATHER THAN FETCHING THEM. The rail ranks the same
+// series, the hero's lede quotes its average, and `useDemandBySkillMonth`
+// memoizes per component instance — so three callers were three chances for
+// the three to disagree about what "in view" meant, plus two extra passes over
+// every estimate cell on every keystroke. index.tsx holds the one pass.
 //
 // Cells are colour-coded by how many resources (FTE) that skill-month needs,
 // on a sequential accent ramp relative to the busiest cell IN THIS QUARTER. A
@@ -14,6 +27,7 @@
 
 import { useMemo } from 'react';
 import type { SkillProfile } from '@/domain/types';
+import type { SkillMonthCell } from '@/engine';
 import { monthLabel, quarterMonths } from '@/engine';
 import { formatFte } from '@/lib/format';
 import {
@@ -22,21 +36,27 @@ import {
   type DataGridFooterCell,
   type DataGridGroup,
 } from '@/components/DataGrid';
-import { useDemandBySkillMonth, useOrderedSkills } from '@/state/hooks';
+import { useOrderedSkills } from '@/state/hooks';
 import { useSelectedQuarter } from '@/state/quarter';
 import { sequentialTintStyle } from '@/lib/tint';
 import { indexFteBySkillMonth, skillMonthKey } from '@/engine/rollup';
 import { averageOverMonths } from '@/engine/rollup';
 import { bandGroups } from '@/components/bandGroups';
 
-export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string> }) {
+export interface DemandRollupProps {
+  /** The quarter's skill × month demand, already scoped by the caller. */
+  demand: ReadonlyArray<SkillMonthCell>;
+  /** The table's accessible name. A NAME, not the method — that is the caption
+   *  under the instrument, where a reader checks it after looking. */
+  tableName: string;
+}
+
+export function DemandRollup({ demand, tableName }: DemandRollupProps) {
   const skills = useOrderedSkills();
   const { selectedQuarter } = useSelectedQuarter();
-  // The selected quarter's months — the same one-liner Cockpit, Capacity and
-  // the drawer's own teaser open with.
+  // The selected quarter's months — the same one-liner Cockpit and Capacity
+  // open with.
   const months = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
-  // When scoped (a filter is active in the Demand view) only these projects count.
-  const demand = useDemandBySkillMonth(months, projectIds);
 
   const demandByKey = useMemo(() => indexFteBySkillMonth(demand), [demand]);
 
@@ -145,12 +165,7 @@ export function DemandRollup({ projectIds }: { projectIds?: ReadonlyArray<string
         footer={footer}
         rows={skills}
         rowKey={(skill) => skill.id}
-        caption={
-          (projectIds
-            ? `Demand by skill × month for ${selectedQuarter}, scoped to the filtered projects. Excludes Descoped projects.`
-            : `Demand by skill × month for ${selectedQuarter}, across all projects. Excludes Descoped projects.`) +
-          " Avg is the quarter's monthly average."
-        }
+        caption={tableName}
         emptyTitle="No demand yet"
         emptyHint="Add priced estimate rows to projects to populate this roll-up."
       />

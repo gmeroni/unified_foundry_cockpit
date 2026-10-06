@@ -1,0 +1,70 @@
+/*
+ * portfolioLedger.css — the portfolio ledger and the cost ledger, which are
+ * the two tables stacked inside the band's card.
+ *
+ * RENAMED from PipelineBreakdown.css. The two-grid DataGrid drilldown that
+ * name belonged to is gone; the sheet is named for what it styles now.
+ *
+ * WHY TWO TABLES AND NOT ONE WITH SIX ROWS. They are different MEASUREMENTS —
+ * one in client estimate, one in internal cost — and a single tbody would
+ * invite the reader to add a row of the first to a row of the second. Two
+ * tables, two captions, two footings, one card: the card says "the same
+ * portfolio", the captions say "measured two ways".
+ */
+
+/* The second table takes the full keyline above it, so the card reads as two
+   footed blocks rather than one table that lost its nerve halfway down. */
+.ct-led--second {
+  border-top: var(--keyline);
+}
+.ct-led--second .ct-led__cap {
+  padding-top: var(--sp-5);
+}
+
+/* ---- the share column --------------------------------------------------
+ *
+ * ONE CELL SPANNING BOTH DATA ROWS, with the split bar in it. The bar belongs
+ * to the pair of rows, not to either one, and a rowspan is the only honest
+ * way to say so in a table — the alternative (a bar in each row, each at its
+ * own width) draws the same proportion twice and invites the reader to
+ * compare two bars that are two halves of one.
+ */
+.ct-led__sharecol {
+  width: 26%;
+  min-width: 170px;
+}
+
+.ct-led__share {
+  vertical-align: middle;
+  border-left: var(--keyline);
+}
+
+.ct-led__sharek {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+/* The footer's own share cell carries the full euro figure rather than a
+   percentage, because 100% is not a reading. */
+.ct-led__total {
+  border-left: var(--keyline);
+}
+
+/* AT 1100 THE BAND IS TWO COLUMNS AND THE CARD IS THE WIDER ONE, so the
+   quarter columns have room. Below it the card is full width and a horizon
+   past about six quarters needs to scroll rather than crush the row labels —
+   the first column is the only one that cannot shrink, because it is what
+   tells the reader which basis they are reading. */
+@media (max-width: 1099px) {
+  .ct-card {
+    overflow-x: auto;
+  }
+  .ct-led {
+    min-width: 560px;
+  }
+}

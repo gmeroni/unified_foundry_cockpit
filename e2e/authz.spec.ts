@@ -450,7 +450,7 @@ test.describe('revoking a live editor', () => {
     // read on every gated request precisely so a revocation lands on the next
     // CLICK rather than the next login -- the obvious wrong implementation
     // decides at session issue and leaves a revoked colleague reading client
-    // data for the eight hours a session lasts.
+    // data for the week a session lasts.
     //
     // THE SAME COOKIE THROUGHOUT, AND NO RE-LOGIN. Both halves below use the
     // session that was already live when the revocation happened; a fresh

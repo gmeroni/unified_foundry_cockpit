@@ -12,7 +12,19 @@
  * whole recipe and quietly diverging.
  */
 
-/* ---- Eyebrow: the small uppercase caption above a value -------------------- */
+/* ---- Eyebrow: the small uppercase caption above a value --------------------
+ *
+ * MUTED, NOT FAINT. The whole argument is on the "Eyebrow: applied" block
+ * below, which is the same recipe reaching the selectors that cannot take this
+ * class; the short version is that faint measures 5.08 on white and three of
+ * this recipe's wearers failed 4.5 the moment their ground was tinted, and a
+ * recipe cannot know its ground.
+ *
+ * `.eyebrow--strong` WAS DELETED HERE, not overlooked. It existed to say "on a
+ * surface where faint is too quiet" and pointed at exactly the token this rule
+ * now carries, so it became a modifier that changed nothing. It had no call
+ * site anywhere in src/ or app/ on the day it was removed — it was written for
+ * the KPI tile and the stat strip, and the KPI strip is gone. */
 
 .eyebrow {
   font-family: var(--font-sans);
@@ -20,11 +32,6 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--c-text-faint);
-}
-
-/** On a surface where faint is too quiet — a KPI tile, a stat strip. */
-.eyebrow--strong {
   color: var(--c-text-muted);
 }
 
@@ -59,37 +66,75 @@
   box-shadow: 0 0 0 2px var(--c-accent-weak);
 }
 
-/* ---- Proportional segmented bar -------------------------------------------- */
-/*
+/* ---- Meter: a proportion of a whole, with a track --------------------------
+ *
+ * RENAMED FROM `.segbar`, WHICH NOTHING IN THE APP WAS WEARING. The primitive
+ * was declared here, four component classes were pointed at its declarations
+ * further down ("Segmented bar: applied"), and the generic name itself appeared
+ * in no markup at all — a dead name beside a live recipe. `.meter` is the name
+ * the direction keeps: stripi.css carries the same object twice, as `.bar` from
+ * the approved estimates screen and `.meter` from the Stripe Apps inventory,
+ * and says in as many words that when it ports to the app `.meter` is the one
+ * that survives. The applied list below is unchanged, so no markup moved.
+ *
  * One track, N segments sized by flex-grow or width. Height is the only thing
  * callers routinely vary, so it is a variable rather than a new class each time.
+ *
+ * TEXT AND FILL ARE DIFFERENT THRESHOLDS and a bar is the FILL side: it is a
+ * non-text graphic owing 3:1, not 4.5. This app has no --fill-* set, so the
+ * semantic variants below take the text inks, which clear 3:1 against the track
+ * by a wide margin in both themes (4.12 to 5.03). That is a known simplification
+ * and DESIGN.md names it as one: where it would actually cost something is a
+ * MULTI-SERIES chart, where several deep inks go muddy together. A single
+ * semantic meter is the case the rule's own qualifier exempts.
  */
 
-.segbar {
-  --segbar-h: 8px;
+.meter {
+  --meter-h: 8px;
   display: flex;
   width: 100%;
-  height: var(--segbar-h);
+  height: var(--meter-h);
   border-radius: var(--r-pill);
   overflow: hidden;
   background: color-mix(in srgb, var(--c-text) 8%, transparent);
 }
 
-/** A framed track, for bars that sit on their own rather than inside a cell. */
-.segbar--framed {
+/** A framed track, for meters that sit on their own rather than inside a cell. */
+.meter--framed {
   background: var(--c-surface-2);
   border: 1px solid var(--c-border);
 }
 
-.segbar__seg {
+.meter__seg {
   display: block;
   height: 100%;
   min-width: 2px;
+  background: var(--c-text-faint);
 }
 
 /** Hairline between adjacent segments, so two similar hues stay legible. */
-.segbar--divided .segbar__seg + .segbar__seg {
+.meter--divided .meter__seg + .meter__seg {
   border-left: 1px solid var(--c-surface);
+}
+
+/* The semantic registers. COMPOUND SELECTORS, and that is not style — the base
+   `.meter__seg` above declares a background at (0,1,0), and a single-class
+   modifier at the same specificity declared earlier would lose to it on source
+   order alone. stripi.css shipped exactly that bug: every semantic bar on every
+   screen rendered grey, and the one that worked only worked because a
+   descendant selector accidentally outranked the base. Source order is not a
+   guarantee; specificity is. */
+.meter.meter--deficit > .meter__seg {
+  background: var(--c-deficit);
+}
+.meter.meter--surplus > .meter__seg {
+  background: var(--c-surplus);
+}
+.meter.meter--warn > .meter__seg {
+  background: var(--c-warn);
+}
+.meter.meter--brand > .meter__seg {
+  background: var(--c-accent);
 }
 
 /* ---- Funding-source colour ------------------------------------------------- */
@@ -113,9 +158,66 @@
   --fund: var(--c-fund-da);
 }
 
-/** A bar segment tinted by its funding source. */
-.segbar__seg--fund {
+/** A meter segment tinted by its funding source. */
+.meter__seg--fund {
   background: var(--fund);
+}
+
+/* ---- Segmented switch: pick one of two or three views ----------------------
+ *
+ * A pill of buttons where exactly one is active — `role="tablist"` with
+ * `role="tab"` children, because the choice re-renders a panel in place rather
+ * than navigating.
+ *
+ * LIFTED OUT OF THE COCKPIT when the Roadmap needed the same object for
+ * "Per project | By initiative". It was `.heat-switch`, and it was already
+ * spread across two sheets — the shell and the hover in GapHeatmap.css, the
+ * active state in cockpit.css — so a second copy would have been a second copy
+ * of a thing that was already hard to find. Same argument canvasImage.ts's
+ * header makes: the second time is when you extract rather than the third.
+ */
+
+.seg-switch {
+  display: inline-flex;
+  gap: var(--sp-0);
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  flex: none;
+}
+
+.seg-switch__opt {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: var(--sp-1) var(--sp-4);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.seg-switch__opt:hover {
+  color: var(--c-text);
+}
+
+.seg-switch__opt.is-active {
+  background: var(--c-surface);
+  color: var(--c-accent);
+  box-shadow: var(--sh-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg-switch__opt {
+    transition: none;
+  }
 }
 
 /* ---- Focus ring: applied ---------------------------------------------------
@@ -142,16 +244,25 @@
   outline-offset: 2px;
 }
 
-/* Inside a grid cell an outward ring is clipped by the cell, so it goes inward. */
+/* Inside a grid cell an outward ring is clipped by the cell, so it goes inward.
+   `.ui-menu__item` joins them for the same reason and not by analogy: its list
+   is `overflow-y: auto`, so an outward ring on the first or last row is clipped
+   by the scroll container. The inward rule also already carries the radius a
+   menu row wants. */
 .dg__cell :focus-visible,
-.contract-expand:focus-visible {
+.contract-expand:focus-visible,
+.ui-menu__item:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: -2px;
   border-radius: var(--r-sm);
 }
 
 /* Text-like fields: the border IS the affordance, so recolour it and add a halo
-   rather than stacking an outline on top of it. */
+   rather than stacking an outline on top of it.
+   `.ui-field` leads the list because it is the shared primitive the rest of
+   these are gradually becoming; the per-screen classes below it are the ones
+   that still hand-roll an input. */
+.ui-field:focus-visible,
 input.cell-fte:focus-visible,
 .capacity__add-input:focus-visible,
 .attr-bar__name:focus-visible,
@@ -184,6 +295,57 @@ input.cell-fte:focus-visible,
  * Three keep an override in their own file, and say why there: the two tinted
  * headers stay MUTED against their accent-weak background, and the heat cell's
  * unit is 9px because it sits under a figure inside a 76px tile.
+ *
+ * THE INK IS MUTED AND NOT FAINT, AND THE REASON IS THAT A RECIPE CANNOT KNOW
+ * ITS GROUND. This rule shipped on --c-text-faint, which measures 5.08:1 on
+ * white — a pass with half a point in hand, and half a point is not enough to
+ * survive a tint. The app's own rendered-pixel gate found three, all 11px/600
+ * where no large-text exemption applies:
+ *
+ *     .summary-drawer__teaser-label      3.93 light  ·  4.09 dark
+ *     tfoot .dg__foot.dg__cell--sticky   4.19
+ *
+ * Every one of those is this recipe on a ground that is not white. The recipe
+ * is applied by twenty-odd selectors in fifteen files and has no way to ask
+ * what is behind any of them, so the ink has to be one that clears 4.5 on
+ * every ground in the palette rather than only on the page.
+ *
+ * MUTED IS NOT A TUNED VALUE, IT IS THE ONE THE DIRECTION ALREADY NAMED for
+ * this field. stripi.css's --ink-2 is this token, and its own note says
+ * --ink-mute — which is what --c-text-faint ports — "does not belong on this
+ * field" in either theme. Four of this recipe's own wearers had already
+ * overridden back to muted for exactly that reason (the two tinted headers
+ * named above, and components/ui/page.css's .hero__eyebrow, which measured
+ * 3.30 light / 2.35 dark on faint and carries the whole argument in its
+ * docblock). A default that four of its consumers opt out of is the default
+ * being wrong, not four exceptions.
+ *
+ * MEASURED, NOT COMPUTED — see DESIGN.md rule 11, and note that the hand
+ * arithmetic on this project has been wrong every time it was tried. The
+ * teaser label was A/B'd on the same pixel in the same run, the shipped ink
+ * against the old one forced back by a style tag:
+ *
+ *     .summary-drawer__teaser-label      3.93 → 9.09 light  ·  4.09 → 8.51 dark
+ *
+ * Those two "before" readings reproduce the gate's own to the hundredth,
+ * which is what licenses the "after" pair beside them.
+ *
+ * THE FOOTER CELL IS NOT QUOTED WITH A NUMBER, ON PURPOSE. It is
+ * `position: sticky`, and an ad-hoc reading of it is a reading of the wrong
+ * rectangle twice over — of its UNSTUCK document position if you build the
+ * clip by hand, and of its KEYLINE if you score the element box instead of
+ * the line boxes, which drags the worst pixel onto a border that has no glyph
+ * on it. Both mistakes were made getting to this comment. What is known is
+ * what the gate says: it scored this pair at 4.19 before and does not report
+ * it now, over 1188 pairs per theme across six routes. A number nobody can
+ * reproduce is worse in this file than no number.
+ *
+ * WHAT IT COSTS: every eyebrow in the app is one step darker. That is a real
+ * change to the page and it is the right one — an 11px uppercase label at
+ * 0.04em tracking is the hardest text in the system to read, and setting the
+ * hardest text in the faintest ink was the drift this recipe was written to
+ * end. --c-text-faint keeps its other jobs (captions, .sect__d, the in-band
+ * heatmap figure, which GapHeatmap.css argues for by name); it loses this one.
  */
 
 .contract-hero__label,
@@ -203,11 +365,13 @@ tfoot .dg__foot.dg__cell--sticky,
 .summary-drawer__teaser-label,
 .combined-team__avg-label,
 .fund-split__title,
-.kpi-tile__label,
-.heatmap__corner,
-.heatmap__col-head,
-.heatmap__foot-label,
-.heat-cell__unit,
+/* THE FIVE COCKPIT SELECTORS ARE GONE, and that is the list shrinking for the
+   right reason. `.kpi-tile__label` went with the KPI strip; the heatmap's
+   corner, column head and footer label went with the div grid, and the table
+   that replaced it sets its headers at 12px with NO letter-spacing and no
+   uppercase, because a column of month names is a table header and not an
+   eyebrow — the eyebrow recipe was making "JUL 26" out of "Jul 26".
+   `.heat-cell__unit` went with the tile. */
 .attr-credit__label,
 .horizon__label,
 .proj-summary__lens-label,
@@ -217,23 +381,31 @@ tfoot .dg__foot.dg__cell--sticky,
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--c-text-faint);
+  color: var(--c-text-muted);
 }
 
-/* ---- Segmented bar: applied ------------------------------------------------
+/* ---- Meter: applied --------------------------------------------------------
  *
  * Four bars carried the same recipe at three heights, two of them adding a
  * frame. The height is now a variable each sets; everything else is here.
+ *
+ * The variable is `--meter-h` now, with the primitive's rename, and three of
+ * the four sheets that set it were updated with it. THE FOURTH WAS NOT:
+ * views/Demand/FundingSplitBreakdown.css still says `--segbar-h: 8px`, which
+ * is inert and harmless — 8px is this rule's own default, so `.fund-split__bar`
+ * renders at exactly the height it did. It is left alone because an unmerged
+ * branch owns that directory and a one-token edit there is a merge conflict for
+ * no gain. Drop the dead declaration when that branch lands.
  */
 
 .pb-bar,
 .contract-bar,
 .funding-stack,
 .fund-split__bar {
-  --segbar-h: 8px;
+  --meter-h: 8px;
   display: flex;
   width: 100%;
-  height: var(--segbar-h);
+  height: var(--meter-h);
   border-radius: var(--r-pill);
   overflow: hidden;
   background: color-mix(in srgb, var(--c-text) 8%, transparent);
@@ -298,3 +470,62 @@ tfoot .dg__foot.dg__cell--sticky,
 
 /* A chip is a tinted pill of it — see .chip--fund in styles/app.css, which
    must sit beside the .chip base it overrides. */
+
+/* ---- The unsigned hatch ----------------------------------------------------
+ *
+ * MOVED UP FROM views/Contract/contract.css, where it was `--ct-hatch-*`, and
+ * the move is the point rather than the tidying. DESIGN.md's "colour is never
+ * the only channel" table gives pipeline / uncontracted NO HUE AT ALL and puts
+ * the whole meaning on a 45° hatch, and PROGRESS.md carried "pipeline's hatch
+ * is not implemented in the app" as an open item for exactly as long as the
+ * only implementation lived inside one view's sheet. Roadmap is the named next
+ * wearer and it is a different directory.
+ *
+ * UNSIGNED IS A NEUTRAL HATCH. Hatch is the CATEGORY and red ink is the
+ * JUDGEMENT; conflating them breaks that table twice over — pipeline takes no
+ * hue, and the money figure beside a hatched bar carries --c-deficit while the
+ * bar does not. The deck shipped this two ways, a neutral hatch in the quarter
+ * strip and a red one in the share bar eighteen inches apart meaning the same
+ * thing, and resolved it to the neutral one.
+ *
+ * --c-pipeline IS THE STRIPE, which is the whole reason that token still
+ * exists with a value. tokens.css points it at a neutral slate precisely so
+ * the hatch can carry the meaning instead of a hue; a 55% mix over the surface
+ * keeps the stripe visible as a TEXTURE without reading as a fifth category
+ * colour. Measured against the track it sits in: 3.41:1 light, 3.26 dark —
+ * over the 3:1 WCAG 1.4.11 asks of a non-text graphic that carries meaning.
+ *
+ * ONE DECLARATION, AND A WEARER SAYS `background: var(--c-hatch)` AND NOTHING
+ * ELSE. Every attempt to let each wearer draw its own produced a disagreement:
+ * the deck shipped two hatch colours and then two pitches (`.bar > i.hatched`
+ * at 4/8 against `.q--pipe` and `.leg__s--pipe` at 3/6), and the first draft of
+ * contract.css reproduced the second of those faithfully — 3/6 on the bars,
+ * 4/8 on the chips, at two different mix percentages. A fifth wearer cannot
+ * reintroduce the disagreement because there is nothing for it to get wrong.
+ *
+ * THE GROUND IS A VARIABLE TOO, AND THAT IS THE PART WORTH SHARING. Custom
+ * property substitution is LAZY, so a surface that re-points the two colours
+ * re-resolves `--c-hatch` for everything inside it — two declarations instead
+ * of a second copy of the gradient, and no way for the copy to drift. */
+:root {
+  --c-hatch-a: 3px;
+  --c-hatch-b: 6px;
+  --c-hatch-gap: var(--c-surface);
+  --c-hatch-ink: color-mix(in srgb, var(--c-pipeline) 55%, var(--c-surface));
+  --c-hatch: repeating-linear-gradient(
+    45deg,
+    var(--c-hatch-gap) 0 var(--c-hatch-a),
+    var(--c-hatch-ink) var(--c-hatch-a) var(--c-hatch-b)
+  );
+}
+
+/* The inverse surface has a different ground, so the stripe is mixed over
+   THAT — the same mistake `.rail .meter` exists to prevent, one object along.
+   Without it the gaps are `--c-surface`, which on navy is a white bar rather
+   than a texture. Here and not in a view sheet because `.rail` is a LAYOUT
+   SLOT (`.layout > aside`, styles/app.css) and the lazy re-point IS the
+   mechanism, so it ships with the mechanism rather than with its first user. */
+.rail {
+  --c-hatch-gap: var(--c-brand-dark);
+  --c-hatch-ink: color-mix(in srgb, var(--c-on-brand) 45%, var(--c-brand-dark));
+}

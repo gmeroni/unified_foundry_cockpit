@@ -1,0 +1,380 @@
+<!doctype html>
+<!--
+  index, in the STRIPI language. The hub for the eight-screen deck.
+
+  A BRIEFING SURFACE, so it takes the FULL hero. DESIGN.md splits the hero into
+  two registers and puts the index and the overview on the full one: nobody
+  opens this page forty times a day to change a number, and there is no
+  instrument below the fold for a compact hero to pull up.
+
+  THE HEADLINE IS THE DIRECTION'S ONE RESTRAINT, stated as a fact rather than as
+  a policy. The previous deck's index said "red means exactly one thing", which
+  was true of a palette with one semantic doing the shouting. This deck's
+  equivalent is the other end of the same rule: INDIGO means exactly one thing,
+  and everything that is not interactive has to find another channel. That is
+  what the hatch is for, and the strike, and the rule weight, and the two-letter
+  funding code. Red still means short; it just is not the scarce resource here.
+
+  NO CHART. Eight cards and five paragraphs; there is no quantity on this page.
+
+  ALL EIGHT ARE LINKED, including the two that did not exist when this page was
+  drafted. A hub that only lists what is finished is a hub that is wrong once a
+  day. 02 and 05 landed before hand-off and the recessed "landing now" treatment
+  came back out; the comment in the <style> block records what it was.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The eight screens — Stripi direction</title>
+    <link rel="stylesheet" href="stripi.css" />
+    <style>
+      /* ── the screen grid ──────────────────────────────────────────────────
+         EIGHT CARDS, SO THE COLUMN COUNT MUST DIVIDE EIGHT. The first render
+         stepped 1 → 2 → 3 → 4 and the three-column band left a hole in the
+         bottom-right of a grid whose whole job is to look complete: 3 + 3 + 2.
+         Eight divides by 1, 2 and 4, so those are the only counts allowed.
+         This is the region rule, not an exception to it — a card's label sits
+         directly above its own text, so nothing here has a row label a metre
+         from its total, and the cards may take the full width. */
+      .screens { display: grid; gap: var(--sp-m); grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 700px)  { .screens { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (min-width: 1400px) { .screens { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+      @media (min-width: 2560px) { .screens { gap: var(--sp-l); } }
+
+      .sc { display: block; padding: var(--sp-l); text-decoration: none; color: inherit; }
+      .sc__n { font-family: 'PlexM', ui-monospace, monospace; font-size: 12px; color: var(--ink-mute); }
+      .sc__t { margin-top: var(--sp-s); font-size: 19px; font-weight: 400; letter-spacing: -.2px; }
+      .sc__d { margin-top: var(--sp-s); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+      .sc__g { margin-top: var(--sp-m); font-size: 14px; color: var(--primary); }
+      /* Hover is a keyline change, not a lift. Depth is a keyline in this
+         system; a card that rises on hover is the marketing language leaking
+         into a list. */
+      .sc:hover { border-color: var(--hairline-input); }
+      .sc:hover .sc__g { color: var(--primary-deep); }
+      /* `.sc--soon` WAS HERE AND IS GONE. Two of the eight were still being
+         written when this page was drafted, and a link that quietly 404s is
+         worse than one that says it will — so they were drawn recessed, with
+         "Landing now" in place of the arrow and no hue, because "not built
+         yet" is a fact rather than a warning. All eight landed before hand-off.
+         Recorded rather than silently deleted: if a ninth screen is ever added
+         ahead of itself, the answer already exists and it is not a spinner. */
+
+      .howto { display: grid; gap: var(--sp-l) var(--sp-xl); grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 1000px) { .howto { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (min-width: 2560px) { .howto { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+      .howto h3 { font-size: 16px; font-weight: 500; }
+      .howto p { max-width: 62ch; margin-top: var(--sp-s); font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+      .banner__a { margin-left: auto; align-self: center; white-space: nowrap; }
+      .chan { max-width: 900px; margin-top: var(--sp-l); }
+      .chan td:first-child, .chan th:first-child { width: 34%; }
+      .chan td:nth-child(2), .chan th:nth-child(2) { text-align: left; width: 26%; }
+      .chan td:last-child, .chan th:last-child { text-align: left; }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <nav class="nav">
+          <span class="mark">Unified <b>Foundry</b></span>
+          <span class="nav__links">
+            <a href="index-stripi.html" aria-current="page">Index</a>
+            <a href="01-overview-stripi.html">Overview</a>
+            <a href="02-capacity-stripi.html">Team</a>
+            <a href="03-estimates-stripi.html">Estimates</a>
+            <a href="04-roadmap-stripi.html">Roadmap</a>
+            <a href="05-contract-stripi.html">Contract</a>
+            <a href="06-data-stripi.html">Data</a>
+            <a href="07-states-stripi.html">States</a>
+            <a href="08-system-stripi.html">System</a>
+          </span>
+          <span class="nav__end">
+            <span class="meta num">8 screens · 2 themes · 3 widths</span>
+            <button class="btn btn--p btn--sm">Start at the overview</button>
+          </span>
+        </nav>
+
+        <div class="hero__cols">
+          <div>
+            <p class="eyebrow">Unified Foundry · resource &amp; contract cockpit · the Stripi direction</p>
+            <h1 class="h1">Eight screens, and indigo means exactly one thing.</h1>
+            <p class="lede">
+              Indigo is interactive. It is never a status, never a funding source, never
+              a chart series and never a heading. Pipeline takes no hue at all — it is a
+              45° hatch — and holding that across eight screens is most of what this
+              system is. It is also what lets a figure go red and be believed.
+            </p>
+            <div class="cta">
+              <button class="btn btn--p">Start at the overview</button>
+              <a class="link" href="08-system-stripi.html">Read the system board →</a>
+            </div>
+          </div>
+
+          <div class="figs">
+            <div class="fig fig--lead">
+              <div class="fig__k">Screens</div>
+              <div class="fig__v num">8</div>
+              <div class="fig__n">one shared stylesheet</div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">Chrome hues</div>
+              <div class="fig__v num">1</div>
+              <div class="fig__n">indigo, and it means interactive</div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">Semantic inks</div>
+              <div class="fig__v num">3</div>
+              <div class="fig__n">short, over, approaching</div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">Themes</div>
+              <div class="fig__v num">2</div>
+              <div class="fig__n">white, and a navy that is not an inversion</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="band band--soft">
+      <div class="wrap">
+        <h2 class="h2">Stripe ships two design languages and this deck uses both</h2>
+        <p class="band__d">
+          The marketing language — gradient mesh, 300-weight display, one filled indigo
+          pill — owns the chrome and the hero. The product language, the Stripe Apps UI
+          toolkit the Dashboard itself is built from, owns every surface where a figure
+          has to be read. If you cannot tell which language a block is in, ask whether
+          the reader is being persuaded or working.
+        </p>
+
+        <div class="banner banner--caution" role="status" style="margin-top: var(--sp-l); max-width: 1240px">
+          <div>
+            <p class="banner__t">Four things on these screens are ours, not Stripe's</p>
+            <p class="banner__d">
+              The success banner register, the empty state, the loading skeleton and the
+              destructive button. Stripe's Banner has exactly three types and no success;
+              the inventory has no empty state and no skeleton at all; the marketing
+              palette has no destructive register. Every one of them is marked as an
+              invention on the screen that draws it, so nobody downstream implements a
+              proposal against a specification that does not contain it.
+            </p>
+          </div>
+          <a class="link banner__a" href="07-states-stripi.html">See them drawn →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <div class="sect">
+          <div class="sect__h">
+            <span class="sect__t">The eight screens</span>
+            <span class="sect__c num">8 built</span>
+            <span class="sect__d">Every one renders at 1280, 1920 and 3440, in both themes, with no page-level horizontal scroll.</span>
+          </div>
+
+          <div class="screens" style="margin-top: var(--sp-l)">
+            <a class="card sc" href="01-overview-stripi.html">
+              <span class="sc__n">01</span>
+              <div class="sc__t">Overview</div>
+              <p class="sc__d">
+                Gap by skill and month. Seven of twenty-seven cells are out of tolerance,
+                and two of the three shortfalls are one hire.
+              </p>
+              <div class="sc__g">Open →</div>
+            </a>
+
+            <a class="card sc" href="02-capacity-stripi.html">
+              <span class="sc__n">02</span>
+              <div class="sc__t">Team capacity</div>
+              <p class="sc__d">
+                Weekly FTE for twelve people across two areas, Platform and Delivery.
+                Two rosters side by side above 2560.
+              </p>
+              <div class="sc__g">Open →</div>
+            </a>
+
+            <a class="card sc" href="03-estimates-stripi.html">
+              <span class="sc__n">03</span>
+              <div class="sc__t">Project estimates</div>
+              <p class="sc__d">
+                €891,450 of estimate and €78,400 of it with no Work Order behind it. All
+                of that gap is one project, so one signature closes it.
+              </p>
+              <div class="sc__g">Open →</div>
+            </a>
+
+            <a class="card sc" href="04-roadmap-stripi.html">
+              <span class="sc__n">04</span>
+              <div class="sc__t">Roadmap</div>
+              <p class="sc__d">
+                Q2.26 to Q2.27 at month resolution, because a gap inside a quarter —
+                Harbour Onboarding pauses in March 27 — is invisible at quarter
+                resolution.
+              </p>
+              <div class="sc__g">Open →</div>
+            </a>
+
+            <a class="card sc" href="05-contract-stripi.html">
+              <span class="sc__n">05</span>
+              <div class="sc__t">Contract &amp; SOW</div>
+              <p class="sc__d">
+                Contracted plus net pipeline across SOW-A1 and SOW-B2, footing to a
+                portfolio total of €381,700.
+              </p>
+              <div class="sc__g">Open →</div>
+            </a>
+
+            <a class="card sc" href="06-data-stripi.html">
+              <span class="sc__n">06</span>
+              <div class="sc__t">Data &amp; settings</div>
+              <p class="sc__d">
+                Five panels of forms, and one rate is invalid — €90 premium flex under a
+                €380 simple flex — which is holding the whole card unwritten.
+              </p>
+              <div class="sc__g">Open →</div>
+            </a>
+
+            <a class="card sc" href="07-states-stripi.html">
+              <span class="sc__n">07</span>
+              <div class="sc__t">States</div>
+              <p class="sc__d">
+                Seventeen states in nine blocks, with no raw error strings anywhere. Two
+                of them are incidents that reached production, not illustrations.
+              </p>
+              <div class="sc__g">Open →</div>
+            </a>
+
+            <a class="card sc" href="08-system-stripi.html">
+              <span class="sc__n">08</span>
+              <div class="sc__t">System board</div>
+              <p class="sc__d">
+                Every token pair, component state and chart fill, measured in the browser
+                at paint time rather than transcribed — and re-measured on a theme switch.
+              </p>
+              <div class="sc__g">Open →</div>
+            </a>
+          </div>
+        </div>
+
+        <div class="sect">
+          <div class="sect__h">
+            <span class="sect__t">How to read these</span>
+            <span class="sect__d">Five rules. Four of them are arguments, and the argument is why they survive a rewrite.</span>
+          </div>
+
+          <div class="howto" style="margin-top: var(--sp-l)">
+            <div>
+              <h3>Marketing above the fold, product everywhere a figure lives</h3>
+              <p>
+                A pricing page applied to an editable grid is exactly the failure this
+                split exists to prevent. The mesh belongs on the hero and nowhere else; a
+                mesh behind a data table is unreadable, and a bare-canvas hero is off
+                brand. Working surfaces — capacity, estimates, roadmap, contract, data —
+                take the compact hero, because a screen somebody opens forty times a day
+                has to open on its instrument, not on its masthead.
+              </p>
+            </div>
+
+            <div>
+              <h3>Colour is never the only channel</h3>
+              <p>
+                Deficit and surplus get a ramp step, a sign and the figure itself.
+                Pipeline gets a 45° hatch and no hue at all, which is what keeps indigo
+                meaning interactive. Descoped is a strike. A rate tier is rule weight. A
+                funding source is the two-letter code CO GR VA DA, and the four
+                categorical hues appear only where funding is alone and legended.
+              </p>
+            </div>
+
+            <div>
+              <h3>Text and fill are different thresholds</h3>
+              <p>
+                A label owes 4.5:1 and takes the semantic ink. A bar, a chart series or a
+                swatch is a non-text graphic owing 3:1 and takes the fill. Conflating
+                them is what made an earlier round's charts muddy in one direction and
+                fail AA in the other. One qualifier, learned by rendering: that is true
+                of a multi-series chart and false of a single-semantic meter, where the
+                deeper ink is both legible and the only thing separating the product
+                language from the mesh.
+              </p>
+            </div>
+
+            <div>
+              <h3>Reclaimed width becomes a second region, never a wider grid</h3>
+              <p>
+                A grid stops being readable somewhere around 1600–1800px, because the eye
+                has to travel from a sticky row label to a trailing total. 3440 is this
+                product's primary viewport and about 60% of its use, so the extra width
+                becomes a rail that stays with you — and sometimes the dividend is not
+                horizontal at all. Measured on the roadmap, ultrawide buys 692px of
+                <em>height</em>, because a section head and a six-control toolbar share
+                one row above 2000px. Data is the deliberate exception: a form keeps a
+                fixed measure at every width and the page centres instead.
+              </p>
+            </div>
+
+            <div>
+              <h3>Dark is navy, and it is not an inversion</h3>
+              <p>
+                Lightness ordering is preserved, so the soft band still recesses and the
+                card still pops and no component needs a dark-only rule for depth. The
+                mesh keeps its own pigments — same centres, same radii, same hexes, only
+                the peak alpha moves — so it tints the navy instead of painting on it,
+                and no new pigment can enter to collide with a semantic. The one thing
+                that reverses is the navy rail: on a dark ground the raised surface is
+                the lighter one, so it goes up.
+              </p>
+            </div>
+
+            <div>
+              <h3>An inverse surface is not the body ink</h3>
+              <p>
+                The quietest bug in this repo and the one no contrast gate can find. One
+                token was doing two jobs — "darkest text" and "inverse surface" — which
+                are the same value in light and two different values in dark. The
+                identical declaration renders as the faintest mark on a white page and
+                forty shouting near-white pills on navy, <em>with every contrast pair
+                passing</em>. Every quarter chip, toast, tooltip and revision marker in
+                this deck resolves from the surface token, not from the ink.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="sect">
+          <div class="sect__h">
+            <span class="sect__t">The channel table</span>
+            <span class="sect__d">Desaturate any screen in this deck and every one of these still reads.</span>
+          </div>
+          <table class="chan" style="margin-top: var(--sp-m)">
+            <thead><tr><th>Meaning</th><th>Colour</th><th>The other channel</th></tr></thead>
+            <tbody>
+              <tr><td>Deficit / surplus</td><td>ramp step</td><td>the sign, and the figure itself</td></tr>
+              <tr><td>Pipeline / uncontracted</td><td><b>none at all</b></td><td>45° hatch</td></tr>
+              <tr><td>Descoped</td><td>none</td><td>strike-through</td></tr>
+              <tr><td>Rate tier</td><td>none</td><td>rule weight</td></tr>
+              <tr><td>Funding source</td><td>only where alone and legended</td><td>the two-letter code CO GR VA DA</td></tr>
+              <tr><td>Below threshold</td><td>ramp step</td><td>rank order — worst first</td></tr>
+            </tbody>
+          </table>
+          <p class="cap" style="max-width: 900px">
+            Pipeline taking no hue is the load-bearing row. Give it one and indigo stops
+            meaning interactive on every screen at once.
+          </p>
+        </div>
+
+        <div class="cta" style="margin-top: var(--sp-xxl)">
+          <button class="btn btn--p">Start at the overview</button>
+          <a class="link" href="08-system-stripi.html">Read the system board →</a>
+        </div>
+      </div>
+    </section>
+
+    <footer><div class="wrap">Unified Foundry · the Stripi direction · IBM Plex Sans stands in for Söhne, which is proprietary · figures are the scrubbed demo seed</div></footer>
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Dark</button>
+    </div>
+  </body>
+</html>

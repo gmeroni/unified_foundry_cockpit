@@ -371,16 +371,44 @@ const LANDMARK: Record<RouteName, { role: Parameters<Page['getByRole']>[0]; name
   cockpit: { role: 'table', name: 'Supply minus demand gap, by skill and month' },
   capacity: { role: 'form', name: 'Add resource' },
   demand: { role: 'heading', name: 'Project Estimates' },
-  // The <h1>. The nav link carries the same string, which is why this asks for
-  // the heading role rather than the name alone.
-  roadmap: { role: 'heading', name: 'Roadmap' },
+  // NOT A HEADING AT ALL, and that is the third instance on this branch of
+  // the same finding. This view's <h1> is a computed claim now, so "Roadmap"
+  // survives only as the NAV LINK's label and no heading by that name exists.
+  // PROGRESS.md records what missing that costs: the `data` landmark went on
+  // asking for a heading the rebuild had deleted and EVERY route in
+  // e2e/contrast.spec.ts was blocked behind the sixth navigation, reporting
+  // nothing rather than reporting a gap.
+  //
+  // THERE IS NO STABLE HEADING LEFT TO USE, which is the part worth writing
+  // down rather than solving twice. Both <h2>s are computed sentences, and the
+  // field's own `role="group"` carries its month range in its accessible name
+  // — "Project horizons, Jul 26 to Sep 26" — so it differs between the seed
+  // and the deployment, and `landmark()` matches exactly. The row-grouping
+  // switch is the one thing on this page that is a fixed string, unique in the
+  // app (nothing else declares `role="tablist"`), and present whenever the
+  // instrument is. It is also the right thing to wait for: it renders beside
+  // the field, not above it.
+  roadmap: { role: 'tablist', name: 'Row grouping' },
   // The <h1>, NOT the by-quarter strip: "Contracted vs pipeline, by quarter" is
   // the only accessible name duplicated anywhere in the app (ContractSummary and
   // PipelineBreakdown both use it), and the second one appears as soon as a spec
   // opens the hero's detail panel. That would break every contract test in strict
   // mode, for a reason with nothing to do with the app.
-  contract: { role: 'heading', name: 'Contract & SOW' },
-  data: { role: 'heading', name: 'Data & Settings' },
+  // The <h1> is a computed claim now, as on the Cockpit, so the landmark is a
+  // section head instead of the page title.
+  contract: { role: 'heading', name: 'Work orders' },
+  // A PANEL HEAD, NOT THE PAGE TITLE, for the same reason Contract's is one:
+  // this view's <h1> is a computed claim now, so "Data & Settings" survives
+  // only as the NAV LINK's label and there is no heading by that name. The
+  // landmark went on asking for one and every route in e2e/contrast.spec.ts
+  // was blocked behind the sixth navigation — the sweep could not reach `data`
+  // and so reported nothing rather than reporting a gap, which is the failure
+  // mode that whole file's header is about.
+  //
+  // `Work Order registry` is dataModel.ts's PANELS[3].title, rendered as the
+  // <h3> in Panel.tsx, and it is the one panel name that is not also a figure
+  // label in this page's own hero.
+  data: { role: 'heading', name: 'Work Order registry' },
 };
 
 export function landmark(page: Page, route: RouteName): Locator {

@@ -1,0 +1,675 @@
+/*
+ * sheet.css — the SHEET component layer.
+ *
+ * ISO 5457 gives the sheet and its frame, ISO 7200 the title block, ISO 129 the
+ * dimensioning. What those standards actually supply is a LINE-WEIGHT GRAMMAR with
+ * semantics, and that is the part doing work here: thin divides, thick bounds,
+ * dashed is a field to be filled, chain-dash is a datum, a zigzag break means "this
+ * continues but is not drawn". Each maps onto something this product already needed
+ * a symbol for.
+ *
+ * NOTHING HERE IS TRANSLUCENT. No backdrop-filter, no glass. Beyond the look, that
+ * is what lets headless screenshots stop hanging, which is what finally gives this
+ * repo visual regression tests.
+ */
+
+/* ---------------------------------------------------------------- reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--c-board);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  text-wrap: balance;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* ------------------------------------------------------- the annotation */
+/* ISO 3098 lettering is narrow. Every column head, zone marker and label. */
+.annot {
+  font-family: var(--font-condensed);
+  font-size: var(--annot-size);
+  font-weight: 600;
+  letter-spacing: var(--annot-track);
+  text-transform: uppercase;
+  color: var(--c-ink-muted);
+}
+.annot--faint {
+  color: var(--c-ink-faint);
+}
+
+/* Every figure, everywhere. */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'zero' 1;
+}
+
+/* ------------------------------------------------------------- the sheet */
+/* The board holds the nav and the sheet side by side. The nav is app chrome and
+   sits OUTSIDE the frame, because a drawing's frame encloses the drawing. */
+.board {
+  min-height: 100dvh;
+  padding: var(--frame-inset);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--frame-inset);
+  align-items: start;
+}
+
+.sheet {
+  position: relative;
+  /* A sheet is the size of its drawing. No dead paper below the content. */
+  min-height: min-content;
+  background: var(--c-sheet);
+  border: var(--w-line-thick) solid var(--c-line-thick);
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 18px;
+  grid-template-rows: 18px minmax(0, 1fr) auto;
+}
+
+/* ---- Zone markers. The signature: any cell can be cited as "zone D3" in a
+   chat message or a steering deck. Progressive — they vanish at 1280. ---- */
+.zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  color: var(--c-ink-faint);
+  font-family: var(--font-condensed);
+  font-size: 10px;
+  letter-spacing: var(--annot-track);
+  user-select: none;
+}
+.zone--top {
+  grid-column: 2;
+  grid-row: 1;
+  border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+}
+.zone--left {
+  grid-column: 1;
+  grid-row: 2;
+  flex-direction: column;
+  border-right: var(--w-line-thin) solid var(--c-line-thin);
+}
+.zone--right {
+  grid-column: 3;
+  grid-row: 2;
+  flex-direction: column;
+  border-left: var(--w-line-thin) solid var(--c-line-thin);
+}
+
+/* ------------------------------------------------------------ the body */
+.sheet__body {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* the revision table is the sheet's left margin, inside the frame */
+.sheet__work {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- The datum strip: headline figures, no boxes, no delta chips ---- */
+.datum {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-6);
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+  flex-wrap: wrap;
+}
+.datum__id {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding-right: var(--sp-6);
+  border-right: var(--w-line-thin) solid var(--c-line-thin);
+}
+.datum__title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.datum__figs {
+  display: flex;
+  gap: var(--sp-7);
+  align-items: flex-start;
+  margin-left: auto;
+}
+.fig {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fig__val {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xl);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.fig__val--hero {
+  font-size: var(--fs-3xl);
+}
+.fig__unit {
+  font-size: var(--fs-xs);
+  color: var(--c-ink-faint);
+  font-family: var(--font-mono);
+}
+.fig--deficit .fig__val {
+  color: var(--c-deficit);
+}
+.fig--surplus .fig__val {
+  color: var(--c-surplus);
+}
+
+/* ------------------------------------------------- the dimensioned field */
+/*
+ * A drawing dimensions only what is OUT OF TOLERANCE. Everything inside the
+ * corridor is drawn and left silent — no number, no colour, no annotation. That
+ * is the direction's single strongest claim about this product: the shortfall is
+ * the only annotated thing on the sheet, so it cannot be missed.
+ */
+.field {
+  padding: var(--sp-5);
+  min-width: 0;
+  overflow-x: auto;
+}
+.field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+.field__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.field__cap {
+  color: var(--c-ink-muted);
+  font-size: var(--fs-xs);
+  max-width: 78ch;
+}
+
+/* ---- The grid itself. Cells butt together on hairlines; zero radius. ---- */
+.grid {
+  display: grid;
+  border: var(--w-line-thin) solid var(--c-line-thin);
+  border-right: 0;
+  border-bottom: 0;
+  min-width: max-content;
+  width: 100%;
+  max-width: var(--grid-max);
+}
+.grid__cell,
+.grid__head,
+.grid__rowhead {
+  border-right: var(--w-line-thin) solid var(--c-line-thin);
+  border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+  padding: 0 var(--sp-3);
+  min-height: var(--row-dense);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.grid__head {
+  background: var(--c-sheet-2);
+  border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+  /* column, so the zone letter sits ABOVE the label rather than beside it */
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 1px;
+  font-family: var(--font-condensed);
+  font-size: var(--annot-size);
+  font-weight: 600;
+  letter-spacing: var(--annot-track);
+  text-transform: uppercase;
+  color: var(--c-ink-muted);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-grid-head);
+}
+.grid__head--start {
+  align-items: flex-start;
+}
+.grid__rowhead {
+  justify-content: flex-start;
+  position: sticky;
+  left: 0;
+  background: var(--c-sheet);
+  z-index: var(--z-grid-cell);
+  gap: var(--sp-2);
+}
+.grid__cell {
+  justify-content: flex-end;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+/* A total is bounded by the thick line — ISO's boundary, and here that means
+   "everything above adds up to this". */
+.grid__cell--total,
+.grid__rowhead--total,
+.grid__head--total {
+  border-top: var(--w-line-thick) solid var(--c-line-thick);
+  font-weight: 600;
+}
+.grid__cell--summary {
+  border-left: var(--w-line-thick) solid var(--c-line-thick);
+  background: var(--c-sheet-2);
+  font-weight: 600;
+}
+.grid__head--summary {
+  border-left: var(--w-line-thick) solid var(--c-line-thick);
+}
+
+/* ---- Zone letter above a column head ---- */
+.grid__zone {
+  font-family: var(--font-condensed);
+  font-size: 9px;
+  color: var(--c-ink-faint);
+  letter-spacing: var(--annot-track);
+  display: block;
+  text-align: center;
+  padding-top: 2px;
+}
+
+/* ------------------------------------------------------ the tolerance band */
+.tol {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: var(--sp-2);
+}
+/* the chain-dash zero datum */
+.tol::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--c-neutral) 0 6px,
+    transparent 6px 9px,
+    var(--c-neutral) 9px 11px,
+    transparent 11px 14px
+  );
+  opacity: 0.7;
+}
+/* inside tolerance: drawn, and deliberately silent */
+.cell--within {
+  color: var(--c-ink-faint);
+}
+.cell--deficit {
+  background: var(--t-deficit);
+  color: var(--c-deficit);
+  font-weight: 600;
+}
+.cell--surplus {
+  background: var(--t-surplus);
+  color: var(--c-surplus);
+}
+/* the dimension: an arrowheaded line under an out-of-tolerance figure */
+.dim {
+  position: relative;
+  padding-bottom: 7px;
+}
+.dim::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 1px;
+  background: currentColor;
+}
+.dim::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border: 2.5px solid transparent;
+  border-right-color: currentColor;
+}
+
+/* ---------------------------------------------------------- the hatch */
+/* Pipeline is a FILL PATTERN first and a hue second. Colour is the redundant
+   channel here, not the only one. */
+.hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 2px,
+    color-mix(in srgb, var(--c-pipeline) 45%, transparent) 2px 3px
+  );
+}
+
+/* -------------------------------------------------------------- controls */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  background: transparent;
+  color: var(--c-ink);
+  border: var(--w-line-thin) solid var(--c-line-thick);
+  border-radius: var(--r-none);
+  font-family: var(--font-condensed);
+  font-size: var(--annot-size);
+  font-weight: 600;
+  letter-spacing: var(--annot-track);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+.btn:hover {
+  background: var(--c-sheet-2);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn--primary {
+  border-width: var(--w-line-thick);
+  background: var(--c-ink);
+  color: var(--c-sheet);
+}
+.btn--primary:hover {
+  background: var(--c-ink-muted);
+}
+/* ISO's phantom line: "shown for reference, not to be manufactured".
+   The label still owes AA — a disabled label is still information. */
+.btn:disabled {
+  border-style: dashed;
+  border-width: var(--w-line-thin);
+  background: transparent;
+  color: var(--c-ink-faint);
+  cursor: not-allowed;
+}
+
+/* Focus is geometry, not colour: a box with corner ticks outside it. */
+.focusable:focus-visible,
+.btn:focus-visible {
+  outline: var(--w-line-thick) solid var(--c-ink);
+  outline-offset: 2px;
+}
+
+/* ---- Segmented control ---- */
+.seg {
+  display: inline-flex;
+  border: var(--w-line-thin) solid var(--c-line-thick);
+}
+.seg__opt {
+  padding: 5px var(--sp-3);
+  background: transparent;
+  border: 0;
+  border-right: var(--w-line-thin) solid var(--c-line-thin);
+  font-family: var(--font-condensed);
+  font-size: var(--annot-size);
+  font-weight: 600;
+  letter-spacing: var(--annot-track);
+  text-transform: uppercase;
+  color: var(--c-ink-muted);
+  cursor: pointer;
+}
+.seg__opt:last-child {
+  border-right: 0;
+}
+.seg__opt[aria-selected='true'] {
+  background: var(--c-ink);
+  color: var(--c-sheet);
+}
+
+/* ---- Chip: a code, not a colour, where state colour is nearby ---- */
+.code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 1px 4px;
+  border: var(--w-line-thin) solid var(--c-line-thin);
+  color: var(--c-ink-muted);
+  white-space: nowrap;
+}
+.code--contracted {
+  border-color: var(--c-line-thick);
+  color: var(--c-ink);
+}
+.code--pipeline {
+  border-style: dashed;
+  color: var(--c-pipeline);
+  border-color: var(--c-pipeline);
+}
+
+/* --------------------------------------------------------- the title block */
+/* ISO 7200. It is also the save indicator: REV increments on every committed
+   save, and a save notification lands as a row in the revision table — so the
+   toast and the audit log are the same object. */
+.titleblock {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  justify-self: end;
+  align-self: end;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(90px, auto));
+  border-top: var(--w-line-thick) solid var(--c-line-thick);
+  border-left: var(--w-line-thick) solid var(--c-line-thick);
+}
+.tb__cell {
+  padding: 5px var(--sp-3);
+  border-right: var(--w-line-thin) solid var(--c-line-thin);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tb__cell:last-child {
+  border-right: 0;
+}
+.tb__k {
+  font-family: var(--font-condensed);
+  font-size: 9px;
+  letter-spacing: var(--annot-track);
+  text-transform: uppercase;
+  color: var(--c-ink-faint);
+}
+.tb__v {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.tb__v--rev {
+  color: var(--c-surplus);
+}
+
+/* --------------------------------------------------------- revision table */
+.revs {
+  border-right: var(--w-line-thin) solid var(--c-line-thin);
+  padding: var(--sp-4) var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  align-content: start;
+}
+.revs__t {
+  border-bottom: var(--w-line-thick) solid var(--c-line-thick);
+  padding-bottom: 4px;
+}
+.rev {
+  display: grid;
+  grid-template-columns: 18px 26px 1fr;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  padding: 3px 0;
+  border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+  color: var(--c-ink-muted);
+}
+.rev__id,
+.rev__zone {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--c-ink);
+}
+.rev--new {
+  background: var(--t-surplus);
+}
+
+/* ------------------------------------------------------------- the nav */
+.nav {
+  width: 168px;
+  padding: var(--sp-2) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: sticky;
+  top: var(--frame-inset);
+}
+.nav__brand {
+  padding: 0 var(--sp-4) var(--sp-4);
+  border-bottom: var(--w-line-thin) solid var(--c-line-thin);
+  margin-bottom: var(--sp-3);
+}
+.nav__group {
+  padding: var(--sp-3) var(--sp-4) 4px;
+}
+.nav__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 5px var(--sp-4);
+  color: var(--c-ink-muted);
+  text-decoration: none;
+  font-family: var(--font-condensed);
+  font-size: var(--annot-size);
+  font-weight: 600;
+  letter-spacing: var(--annot-track);
+  text-transform: uppercase;
+}
+.nav__item:hover {
+  background: var(--c-sheet-2);
+  color: var(--c-ink);
+}
+/* current view is a filled square in the margin — geometry, not colour */
+.nav__item[aria-current='page'] {
+  color: var(--c-ink);
+}
+.nav__item[aria-current='page']::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--c-ink);
+}
+.nav__item:not([aria-current='page'])::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+}
+
+/* --------------------------------------------------------------- legend */
+.legend {
+  display: flex;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: var(--w-line-thin) solid var(--c-line-thin);
+}
+.legend__k {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--c-ink-muted);
+}
+.legend__sw {
+  width: 16px;
+  height: 10px;
+  border: var(--w-line-thin) solid var(--c-line-thin);
+  display: inline-block;
+}
+
+/* --------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ------------------------------------------ 1280: the apparatus thins out */
+@media (max-width: 1420px) {
+  .zone,
+  .grid__zone {
+    display: none;
+  }
+  .revs {
+    display: none;
+  }
+  .sheet {
+    border-width: var(--w-line-thin);
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+    grid-template-rows: 0 minmax(0, 1fr) auto;
+  }
+  .sheet__work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .datum__figs {
+    gap: var(--sp-5);
+  }
+  .fig__val {
+    font-size: var(--fs-xl);
+  }
+  .fig__val--hero {
+    font-size: var(--fs-2xl);
+  }
+}
+
+/* Rows breathe on a big screen: the dense step is a laptop compromise. */
+@media (min-width: 1920px) {
+  .grid__cell,
+  .grid__head,
+  .grid__rowhead {
+    min-height: var(--row-standard);
+  }
+  .cellfig { font-size: var(--fs-lg); }
+}

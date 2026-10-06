@@ -114,16 +114,22 @@ export function TrashIcon({ size = 15 }: { size?: number }) {
   );
 }
 
-/** Admin / settings cog — the entry point to Data & Settings from the top nav.
- * A rim ring + a hollow hub + eight teeth OUTSIDE the rim, so it reads as a gear
- * (not a sun) next to the theme toggle. */
-export function GearIcon({ size = 16 }: { size?: number }) {
+/* THE GEAR IS DELETED, not left here unused. It was the top nav's only entry to
+   Data & Settings — an unlabelled 32px square at the far right, which is where
+   an application puts something it would rather you did not open. Data &
+   Settings is a section of this product (it holds the rate card, the SOW
+   registry and the business-day calendar, all of which change what every other
+   screen computes), so it is a section link now. An icon kept "in case" is a
+   second answer to a question that already has one. */
+
+/** The search field's leading mark — a lens, not a magnifier with a fat handle:
+ * at 14px a thick handle merges with the ring and reads as a lollipop. */
+export function SearchIcon({ size = 14 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
-        <circle cx="8" cy="8" r="4.9" />
-        <circle cx="8" cy="8" r="1.8" />
-        <path d="M12.9 8h1.5M1.6 8h1.5M8 12.9v1.5M8 1.6v1.5M11.46 11.46l1.06 1.06M3.48 3.48l1.06 1.06M4.54 11.46l-1.06 1.06M12.52 3.48l-1.06 1.06" />
+      <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+        <circle cx="7" cy="7" r="4.25" />
+        <path d="M10.2 10.2L14 14" />
       </g>
     </svg>
   );
@@ -184,6 +190,28 @@ export function ShiftIcon({ size = 15 }: { size?: number }) {
         <path d="M8.8 13.4H3.4A1.4 1.4 0 0 1 2 12V4.6a1.4 1.4 0 0 1 1.4-1.4h7.2A1.4 1.4 0 0 1 12 4.6v2.2" />
         <path d="M2 6.4h10M5 2v2.4M9 2v2.4" />
         <path d="M9.8 11h4.4m-1.8-1.8L14.2 11l-1.8 1.8" />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * More actions — a vertical kebab, for the button that opens a menu.
+ *
+ * THE ONLY FILLED MARK IN THIS SET, which the header's "stroked" claim does not
+ * cover, so: at 15px a 1.4-width stroked ring of radius 1.35 renders as three
+ * grey smudges rather than three dots. Solid discs are the only way this reads.
+ *
+ * VERTICAL AND NOT HORIZONTAL. A horizontal ellipsis reads as truncated text,
+ * and this one sits at the end of a header row that is full of text.
+ */
+export function MoreIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g fill="currentColor">
+        <circle cx="8" cy="3.4" r="1.35" />
+        <circle cx="8" cy="8" r="1.35" />
+        <circle cx="8" cy="12.6" r="1.35" />
       </g>
     </svg>
   );

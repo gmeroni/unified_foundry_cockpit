@@ -29,6 +29,7 @@
 import { headers } from 'next/headers';
 import type { Metadata, Viewport } from 'next';
 import { ThemeScript } from './theme-script';
+import { fontVariables } from './fonts';
 import './globals.css';
 
 export const dynamic = 'force-dynamic';
@@ -84,8 +85,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // which on a 2,500-line Demand view is a long, disorienting glide. The
   // attribute asks Next to do what it used to: swap to `auto` for the
   // transition, jump, and put smooth back for in-page anchors.
+  //
+  // className: ON <html> AND NOT <body>, because app/fonts.ts's two
+  // `next/font` loaders define `--font-plex-sans` and `--font-plex-mono` on
+  // whatever element carries this class, and src/styles/tokens.css reads them
+  // from `:root`. `:root` is <html>. On <body> the tokens would resolve to
+  // their literal fallback and the whole swap would be silently inert.
   return (
-    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={fontVariables}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <body>
         <ThemeScript nonce={nonce} />
         {children}

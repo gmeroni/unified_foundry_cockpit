@@ -1,24 +1,43 @@
-/* QuarterPicker — calendar mark + quarter label + popover. Lives in the top nav. */
+/* QuarterPicker — calendar mark + quarter label + popover. Lives in the top nav.
+ *
+ * THE ONE FILLED INDIGO PILL. Stripi's nav carries exactly one, and the choice
+ * of which control gets it is the whole content of the decision: this is the
+ * only thing in the bar that re-scopes every figure on the page. It was an
+ * outlined white pill, visually a peer of the theme toggle and the gear, which
+ * described the quarter as one setting among three.
+ *
+ * ITS LABEL IS --c-accent-text AND THAT IS WHY ONE INDIGO SUFFICES. DESIGN.md's
+ * "one indigo cannot do both jobs on a dark page" is a law about a system with
+ * a FIXED white label; this app's inverts, so the same --c-accent carries a
+ * white label in light and a navy one in dark, and both clear 4.5. Measured:
+ * 6.19 light, 7.34 dark, and the pill itself is 5.86 / 7.73 against the page,
+ * which is the 1.4.11 boundary it also owes.
+ *
+ * The static `--static` indicator is deleted with the `disabled` prop; see
+ * QuarterPicker.tsx's header. */
 
 .qpick {
   position: relative;
   display: inline-flex;
 }
 
-.qpick__trigger,
-.qpick--static {
+.qpick__trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
   height: 32px;
   padding: 0 var(--sp-4);
   border-radius: var(--r-pill);
-  border: 1px solid var(--c-border-strong);
-  background: var(--c-surface);
-  color: var(--c-text);
+  border: 1px solid var(--c-accent);
+  background: var(--c-accent);
+  color: var(--c-accent-text);
   font: inherit;
   line-height: 1;
   white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 /* Icon + caret never shrink or wrap, so the quarter value always has its room. */
@@ -30,51 +49,34 @@
   flex: none;
 }
 
-.qpick__trigger {
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-}
-.qpick__trigger:hover {
-  background: var(--c-surface-2);
-  border-color: var(--c-text-faint);
-}
+/* Hover takes the accent's own next rung rather than a tint, for the reason
+   ui.css gives for the primary button: the label stays put, so the ground has
+   to move away from it — which deepens in light and lightens in dark.
+   OPEN SHARES THAT GROUND RATHER THAN TAKING A THIRD ONE, and the reason is
+   measured rather than aesthetic: in dark the ladder has no rung past hover
+   that can carry a navy label (tokens.css records the 3.99 that killed the
+   next one), so a distinct open colour would exist in light only. The channel
+   that works in both themes is already here and is the stronger one — the
+   caret flips, and `aria-expanded` says the same thing out loud. */
+.qpick__trigger:hover,
 .qpick.is-open .qpick__trigger {
-  background: var(--c-accent-weak);
-  border-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
-  color: var(--c-accent);
+  background: var(--c-accent-hover);
+  border-color: var(--c-accent-hover);
 }
 
-/* Non-interactive indicator on views the quarter doesn't drive. */
-.qpick--static {
-  border-style: dashed;
-  border-color: var(--c-border);
-  background: transparent;
-  color: var(--c-text-muted);
-  cursor: default;
-}
-
-.qpick__icon {
+/* Inside a filled pill the mark and the caret are the label's own colour. They
+   were --c-accent and --c-text-faint, which were readings of an outlined pill
+   and are invisible on a filled one. */
+.qpick__icon,
+.qpick__caret {
   display: inline-flex;
-  color: var(--c-accent);
-}
-.qpick--static .qpick__icon {
-  color: var(--c-text-faint);
+  color: currentColor;
 }
 
 .qpick__value {
   font-size: var(--fs-sm);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.01em;
-}
-
-.qpick__caret {
-  display: inline-flex;
-  color: var(--c-text-faint);
-}
-.qpick.is-open .qpick__caret {
-  color: var(--c-accent);
 }
 
 /* ---- Popover ---- */

@@ -1,0 +1,496 @@
+/*
+ * app.css — the thin layer on top of real Carbon.
+ *
+ * carbon.css is compiled from @carbon/styles and owns everything Carbon owns:
+ * the UI shell, tiles, the data table, buttons, tags, the grid, both themes.
+ * This file adds ONLY what Carbon has no opinion about, which is this product's
+ * own semantics, and it defines them in terms of Carbon's own variables so there
+ * is one source of truth rather than two.
+ *
+ * COLOUR IS NEVER THE ONLY CHANNEL, and the budget is deliberately small:
+ *   deficit / surplus / warn ... hue (Carbon's support tokens)
+ *   contracted vs pipeline .... a 45-degree hatch. NO hue at all, so IBM Blue
+ *                               keeps meaning "interactive" and nothing else.
+ *   baseline vs flex tier ..... rule weight under the figure
+ *   funding source ............ a two-letter code; the four categorical hues
+ *                               appear only where funding is alone and legended
+ *
+ * Every pair is measured by design/contrast.mjs, including hue-on-tint — the class
+ * of pair an earlier audit missed while reporting zero failures.
+ */
+
+/* ══════════ THE PALETTE, AND THE ONE RULE THAT SHAPES IT ══════════
+ *
+ * RED IS A SEMANTIC. It means "short", and nothing else may borrow it. The first
+ * pass put Carbon red-60 in the navigation rule because the Plex site's bar is
+ * coral — which set a full-saturation red against a full-saturation blue (they
+ * are near-complementary, so they vibrate) AND spent the one hue the data needs
+ * on decoration. Both problems have the same fix: the chrome gets no hue the data
+ * is using.
+ *
+ * So the chrome is ONE family — IBM Blue over Carbon's shell black. That is IBM's
+ * own product chrome plus the Plex site's field, and it leaves red and green free
+ * to mean only what they mean.
+ *
+ * TEXT AND FILL ARE DIFFERENT THRESHOLDS, and conflating them is what made the
+ * charts muddy. A label is text and owes 4.5:1, so it takes the 70-step ink. A bar
+ * is a non-text graphic and owes 3:1, so it can take the brighter 50/60 step and
+ * look like a colour rather than a stain.
+ */
+:root {
+  --chrome-rule: #161616; /* Carbon shell black */
+  --chrome-field: #0f62fe; /* IBM Blue 60 */
+
+  /* fills — non-text, 3:1 */
+  --fill-deficit: #da1e28;
+  --fill-surplus: #24a148;
+  --fill-warn: #f1c21b;
+}
+[data-theme='dark'] {
+  --chrome-rule: #000000;
+  --chrome-field: #0043ce;
+  --fill-deficit: #fa4d56;
+  --fill-surplus: #42be65;
+  --fill-warn: #f1c21b;
+}
+
+/* ---- product semantics, derived from Carbon's own tokens where they exist ---- */
+:root {
+  /* 70-step inks, NOT Carbon's support-* tokens. support-error #da1e28 is tuned
+     for an icon and for text on #ffffff, where it clears 4.83. This app paints it
+     on layer-01 (#f4f4f4) and then tints it, and there it is 4.47 BEFORE any tint —
+     already under 4.5, so no tint percentage could ever have saved it. The fix was
+     never the mix, it was the ink. */
+  --deficit: #a2191f; /* red-70   */
+  --surplus: #0e6027; /* green-70 */
+  --warn: #684e00; /* yellow-70  */
+  --pipeline-ink: var(--cds-text-secondary, #525252);
+
+  /* categorical, from Carbon's data-vis palette */
+  --fund-core: #6929c4;
+  --fund-growth: #005d5d;
+  --fund-value: #9f1853;
+  --fund-da: #684e00;
+
+  --tint-deficit: color-mix(in srgb, var(--deficit) 6%, var(--cds-layer, #fff));
+  --tint-surplus: color-mix(in srgb, var(--surplus) 6%, var(--cds-layer, #fff));
+}
+[data-theme='dark'] {
+  --deficit: #ff8389; /* red-40; support-error-inverse is 3.93 on its own tint */
+  --surplus: #42be65;
+  --warn: #f1c21b;
+  --fund-core: #be95ff;
+  --fund-growth: #08bdba;
+  --fund-value: #ff7eb6;
+  --fund-da: #d2a106;
+  --tint-deficit: color-mix(in srgb, var(--deficit) 12%, var(--cds-layer, #262626));
+  --tint-surplus: color-mix(in srgb, var(--surplus) 12%, var(--cds-layer, #262626));
+}
+
+/* ---- the page sits on the background; tiles carry the content ----
+   This is the layering that was missing: a flat white page reads as unfinished,
+   and Carbon's whole product look comes from tiles on a layer. */
+.app-content {
+  background: var(--cds-background);
+  padding: 2rem;
+  min-height: calc(100dvh - 3rem);
+}
+@media (min-width: 66rem) {
+  .app-content {
+    padding: 2rem 2rem 4rem;
+  }
+}
+
+.app-tile {
+  background: var(--cds-layer-01);
+  padding: 1.5rem;
+}
+.app-tile--flush {
+  padding: 0;
+}
+
+/* a page header, Carbon's "page header" pattern */
+.app-pagehead {
+  background: var(--cds-layer-01);
+  padding: 1.5rem 2rem 2rem;
+  margin: -2rem -2rem 2rem;
+  border-bottom: 1px solid var(--cds-border-subtle);
+}
+
+/* ---- the KPI row: fluid heading 04 at weight 300, Carbon's expressive cut ---- */
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem 0 0;
+}
+.kpi__k {
+  font-size: 0.75rem;
+  line-height: 1.33333;
+  letter-spacing: 0.32px;
+  color: var(--cds-text-secondary);
+}
+.kpi__v {
+  font-family: var(--cds-code-02-font-family, 'IBM Plex Mono', monospace);
+  font-size: 2.625rem;
+  line-height: 1.199;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.kpi__u {
+  font-size: 0.75rem;
+  letter-spacing: 0.32px;
+  color: var(--cds-text-helper);
+}
+.kpi--deficit .kpi__v {
+  color: var(--deficit);
+}
+.kpi--surplus .kpi__v {
+  color: var(--surplus);
+}
+
+/* ---- data-table cell semantics ---- */
+.n {
+  text-align: right !important;
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+/* ══ THESE MUST OUT-SPECIFY CARBON, AND FOR A LONG TIME THEY DID NOT ══
+ * Carbon declares `.cds--data-table td { color: text-secondary }` at (0,1,1).
+ * A bare `.c-def` is (0,1,0) and loses. So every short cell on every screen
+ * painted its tint correctly and then rendered the FIGURE in Carbon's grey —
+ * measured rgb(82,82,82) where #a2191f was intended. The ink channel, which is
+ * the whole point of the semantic palette, was dead in every table in the deck
+ * and had been since the tokens landed. Nothing in the markup or the token file
+ * showed it; only reading the computed colour off a painted cell did.
+ *
+ * `.c-in` is deliberately NOT just promoted. Its intended --cds-text-helper is
+ * 4.57 on layer-01, while the Carbon grey it was accidentally getting is 7.10.
+ * Promoting it as-written would have traded a silent no-op for a worse ratio, so
+ * it takes text-secondary on purpose and keeps the better number.
+ */
+.cds--data-table td.c-def,
+td.c-def,
+.c-def {
+  background: var(--tint-deficit);
+  color: var(--deficit);
+  font-weight: 600;
+}
+.cds--data-table td.c-sur,
+td.c-sur,
+.c-sur {
+  background: var(--tint-surplus);
+  color: var(--surplus);
+}
+.cds--data-table td.c-in,
+td.c-in,
+.c-in {
+  color: var(--cds-text-secondary);
+}
+/* .col-sum is a COLUMN marker and .c-def/.c-sur are CELL semantics. Declared in
+   this order the summary grey won on equal specificity and erased the deficit
+   tint wherever both landed on one cell — the quarter-average column, which is
+   exactly where the tint matters most. The state has to win. */
+.col-sum {
+  border-left: 1px solid var(--cds-border-strong);
+  background: var(--cds-layer-accent-01);
+}
+.col-sum.c-def {
+  background: var(--tint-deficit);
+}
+.col-sum.c-sur {
+  background: var(--tint-surplus);
+}
+.cds--data-table tfoot td,
+.cds--data-table tfoot th {
+  border-top: 2px solid var(--cds-border-inverse);
+  font-weight: 600;
+  background: var(--cds-layer-accent-01);
+}
+
+/* pipeline: the hatch is the whole channel */
+.hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--pipeline-ink) 30%, transparent) 3px 4px
+  );
+}
+
+/* ---- the ranked shortfall list ---- */
+.rank__r {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto 7rem;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--cds-border-subtle);
+}
+.rank__r:last-child {
+  border-bottom: 0;
+}
+.rank__r:hover {
+  background: var(--cds-layer-hover);
+}
+.rank__i {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--cds-text-helper);
+}
+.rank__m {
+  font-size: 0.75rem;
+  letter-spacing: 0.32px;
+  color: var(--cds-text-secondary);
+}
+.rank__v {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  color: var(--deficit);
+  text-align: right;
+}
+
+/* ---- legend ---- */
+.key {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 1rem;
+  border-top: 1px solid var(--cds-border-subtle);
+}
+.key__i {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.32px;
+  color: var(--cds-text-secondary);
+}
+.key__s {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--cds-border-subtle-01);
+}
+
+/* ---- ultrawide: reclaimed width is a SECOND REGION, never a wider grid ---- */
+.app-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+@media (min-width: 2560px) {
+  .app-cols {
+    grid-template-columns: minmax(0, 1800px) minmax(360px, 1fr);
+  }
+}
+
+/* the harness toggle; not product */
+.mockbar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  z-index: 9000;
+  display: flex;
+}
+.mockbar button {
+  border: 0;
+  background: #161616;
+  color: #f4f4f4;
+  padding: 6px 12px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* A section header: title + caption on the left, a control on the right.
+   Carbon controls are width:100% by default, so the control needs an explicit
+   flex basis and the text needs min-width:0, or the text collapses to its
+   longest word and the control spans the row. Both happened at 3440. */
+.sec-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+}
+.sec-head > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sec-head .cds--content-switcher {
+  min-width: 13rem;
+  flex: 0 0 auto;
+  width: auto;
+}
+.app-cta {
+  display: inline-flex;
+  width: auto;
+  max-width: 100%;
+}
+
+/* ---- charts ---- */
+/* A tool about quantities over time was rendering every quantity as a number in
+   a grey row. Two charts carry the answer; the table moves into a <details>
+   underneath, because the exact figure still has to be reachable. */
+.chartrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 66rem) {
+  .chartrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.chartbox {
+  background: var(--cds-layer-01);
+  padding: 1rem;
+}
+.figures {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--cds-border-subtle);
+  padding-top: 1rem;
+}
+.figures > summary {
+  cursor: pointer;
+  color: var(--cds-link-primary);
+  font-size: 0.875rem;
+  letter-spacing: 0.16px;
+  margin-bottom: 1rem;
+}
+/* Carbon charts sets its own font; keep it on Plex like everything else. */
+.chartbox .cds--cc--chart-wrapper text { font-family: var(--cds-charts-font-family, "IBM Plex Sans"), sans-serif; }
+
+/* ══════════ THE DRENCHED CHROME ══════════
+   From the IBM Plex site itself: a coral rule of numbered sections over a
+   full-bleed saturated blue field carrying enormous light Plex.
+
+   THE RULE THIS ESTABLISHES: drench the chrome, keep the data crisp. Colour at
+   page scale where the page is telling you something, and a legible neutral
+   ground everywhere a number has to be read. It is the same structural bargain
+   the incumbent glass made ("frost on the chrome, crisp on the data") and the
+   opposite material. A drenched data table would be unreadable; a grey hero is
+   what made this look like an accountants book. */
+.railbar {
+  display: flex;
+  align-items: stretch;
+  background: var(--chrome-rule);
+  color: #fff;
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header, 20);
+}
+.railbar__i {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.75rem;
+  letter-spacing: 0.32px;
+  white-space: nowrap;
+}
+.railbar__i b { opacity: 0.65; font-weight: 400; }
+.railbar__i:hover { background: rgba(0, 0, 0, 0.18); }
+.railbar__i--on { background: rgba(0, 0, 0, 0.26); font-weight: 600; }
+.railbar__i--on b { opacity: 1; }
+.railbar__i--quiet { font-family: "IBM Plex Mono", monospace; opacity: 0.85; }
+.railbar__sp { flex: 1; }
+
+.drench {
+  background: var(--chrome-field);
+  color: #fff;
+  /* -2rem at the top cancels .app-content's padding. Without it the field sits
+     under a 2rem white band and reads as a gap rather than a masthead. */
+  margin: -2rem -2rem 2rem;
+  padding: 3rem 2rem 2.5rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 2rem;
+}
+.drench__in { flex: 1; min-width: 0; }
+/* NO OPACITY ON TEXT OVER THE FIELD. Pure white on --chrome-field is 5.00:1 and
+   passes; dimmed white does not, and these four sat at 3.47-4.47 on every
+   drenched screen while the checker reported clean, because it read the
+   DECLARED rgb(255,255,255) and never the element opacity. Size and
+   letter-spacing already carry the hierarchy the dimming was signalling, so
+   this costs nothing. Gray 100 passed throughout: #0043ce is dark enough to
+   absorb it, which is exactly why one theme testing clean proves nothing. */
+.drench__eyebrow {
+  margin: 0 0 1.5rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.32px;
+}
+/* The signature: huge, and LIGHT. A hero set at 600 is every other dashboard. */
+.drench__h {
+  margin: 0;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-size: clamp(2.75rem, 5.2vw, 6rem);
+  max-width: 18ch;
+}
+.drench__lede {
+  margin: 1.25rem 0 0;
+  max-width: 58ch;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+/* Three shared rows, so a --lead figure grows without dropping its unit line a
+   row below its neighbours — which reads as a layout bug rather than emphasis.
+   row-gap must be set explicitly: the 2.5rem column gap applies to both axes on
+   a grid and blows the three lines of each figure apart. */
+.drench__figs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  grid-template-rows: auto auto auto;
+  align-items: end;
+  column-gap: 2.5rem;
+  row-gap: 0.25rem;
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+}
+.dfig { display: grid; grid-template-rows: subgrid; grid-row: span 3; }
+.dfig__k { font-size: 0.75rem; letter-spacing: 0.32px; }
+.dfig__v {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 2.25rem;
+  font-weight: 300;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.dfig--lead .dfig__v { font-size: 3.25rem; }
+.dfig__u { font-size: 0.75rem; letter-spacing: 0.32px; }
+
+/* the white disc, straight off the reference */
+.drench__go {
+  flex: none;
+  width: 9.5rem;
+  height: 9.5rem;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--chrome-field);
+  display: grid;
+  place-content: center;
+  text-align: center;
+  text-decoration: none;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  transition: transform var(--dur-moderate-01, 150ms) var(--ease-productive, ease);
+}
+.drench__go:hover { transform: scale(1.04); }
+@media (max-width: 66rem) {
+  .drench { flex-direction: column; align-items: flex-start; }
+  .drench__go { width: 7rem; height: 7rem; font-size: 0.8125rem; }
+}
+/* the shell had a side nav; the numbered bar replaces it */
+.app-content { padding-top: 2rem; }
+
+/* Auto-placement was dropping the rail to row 2 even with two tracks resolved
+   (measured 1800px 1544px while the aside still sat below). Place them. */
+@media (min-width: 2560px) {
+  .app-cols > section { grid-column: 1; grid-row: 1; }
+  .app-cols > aside { grid-column: 2; grid-row: 1; }
+}

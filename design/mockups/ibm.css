@@ -1,0 +1,622 @@
+/*
+ * ibm.css — the component layer, in Carbon's idiom.
+ *
+ * Carbon's recognisable moves, and why each is here rather than as decoration:
+ *
+ *  - THE SHELL HEADER IS BLACK IN BOTH THEMES. Not a bug and not laziness — it is
+ *    the single most identifiable thing about an IBM product surface, and it gives
+ *    the light theme a hard anchor that a white-on-white header never has.
+ *  - BUTTON LABELS ARE LEFT-ALIGNED, with the icon pushed to the right edge and a
+ *    fixed 48px height. Every other design system centres its button text. This one
+ *    detail reads as Carbon from across a room.
+ *  - LARGE TYPE IS LIGHT. heading-06 is 42px at weight 300. A dashboard that sets
+ *    its hero figure at 600 looks like every other dashboard.
+ *  - DATA TABLES HAVE NO VERTICAL RULES. Rows are separated by a subtle horizontal
+ *    line and nothing else; the column head takes the only strong border. Carbon's
+ *    density comes from restraint, not from boxing every cell.
+ *  - ZERO RADIUS, and focus is a 2px IBM-blue box.
+ *
+ * Every value resolves from tokens.css. No literals.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  letter-spacing: var(--ls-14);
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: var(--w-regular);
+  line-height: var(--lh-20);
+  text-wrap: balance;
+}
+button,
+input,
+select {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+/* ---------------------------------------------------------------- type */
+.t-label {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  letter-spacing: var(--ls-12);
+  color: var(--text-secondary);
+}
+.t-helper {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  letter-spacing: var(--ls-12);
+  color: var(--text-helper);
+}
+.t-body {
+  font-size: var(--fs-14);
+  line-height: 1.42857;
+  letter-spacing: var(--ls-14);
+}
+.t-h02 {
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: var(--w-semibold);
+}
+.t-h03 {
+  font-size: var(--fs-20);
+  line-height: var(--lh-20);
+  font-weight: var(--w-regular);
+}
+.t-h04 {
+  font-size: var(--fs-28);
+  line-height: var(--lh-28);
+  font-weight: var(--w-regular);
+}
+/* the Plex display cut: large and LIGHT */
+.t-h06 {
+  font-size: var(--fs-42);
+  line-height: var(--lh-42);
+  font-weight: var(--w-light);
+}
+.t-h07 {
+  font-size: var(--fs-54);
+  line-height: var(--lh-54);
+  font-weight: var(--w-light);
+}
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* -------------------------------------------------------------- the shell */
+.shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  grid-template-rows: var(--header-h) minmax(0, 1fr);
+}
+
+/* Black in both themes. The IBM signature. */
+.hdr {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  background: #161616;
+  color: #f4f4f4;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+  padding-right: var(--sp-05);
+  border-bottom: 1px solid #393939;
+}
+.hdr__brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-03);
+  padding: 0 var(--sp-05);
+  height: 100%;
+  align-items: center;
+  border-right: 1px solid #393939;
+  min-width: var(--rail-w);
+}
+.hdr__brand b {
+  font-weight: var(--w-semibold);
+}
+.hdr__brand span {
+  color: #c6c6c6;
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-12);
+}
+.hdr__spacer {
+  flex: 1;
+}
+.hdr__act {
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-03);
+  padding: 0 var(--sp-05);
+  color: #f4f4f4;
+  text-decoration: none;
+  font-size: var(--fs-14);
+  border: 0;
+  cursor: pointer;
+}
+.hdr__act:hover {
+  background: #353535;
+}
+.hdr__rev {
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  color: #c6c6c6;
+}
+.hdr__rev b {
+  color: #42be65;
+  font-weight: var(--w-semibold);
+}
+
+/* ---------------------------------------------------------------- side nav */
+.rail {
+  grid-column: 1;
+  grid-row: 2;
+  background: var(--layer-01);
+  border-right: 1px solid var(--border-subtle);
+  padding: var(--sp-05) 0;
+  align-self: stretch;
+  min-height: calc(100dvh - var(--header-h));
+  overflow-y: auto;
+}
+.rail__grp {
+  padding: var(--sp-05) var(--sp-05) var(--sp-02);
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-12);
+  color: var(--text-helper);
+}
+.rail__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-04) var(--sp-05);
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: var(--fs-14);
+  letter-spacing: var(--ls-14);
+  border-left: 3px solid transparent;
+  transition: background-color var(--dur-fast-02) var(--ease-productive);
+}
+.rail__item:hover {
+  background: var(--layer-hover);
+  color: var(--text-primary);
+}
+/* Carbon marks the current nav item with a 3px interactive bar. */
+.rail__item[aria-current='page'] {
+  background: var(--selected);
+  color: var(--text-primary);
+  font-weight: var(--w-semibold);
+  border-left-color: var(--interactive);
+}
+
+/* ------------------------------------------------------------------ main */
+.main {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  padding: var(--sp-07);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-07);
+}
+
+/* ---- the hero band: big light figures, no tiles ---- */
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-09);
+  align-items: flex-end;
+  padding-bottom: var(--sp-06);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.hero__id {
+  margin-right: auto;
+}
+.hero__eyebrow {
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-12);
+  color: var(--text-helper);
+  margin-bottom: var(--sp-02);
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-02);
+  min-width: 0;
+}
+.stat__k {
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-12);
+  color: var(--text-secondary);
+}
+.stat__v {
+  font-family: var(--font-mono);
+  font-size: var(--fs-32);
+  line-height: 1.1;
+  font-weight: var(--w-light);
+}
+.stat__v--hero {
+  font-size: var(--fs-42);
+}
+.stat__u {
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-12);
+  color: var(--text-helper);
+}
+.stat--deficit .stat__v {
+  color: var(--deficit);
+}
+.stat--surplus .stat__v {
+  color: var(--surplus);
+}
+
+/* a Carbon meter: 8px, square, no radius */
+.meter {
+  height: 8px;
+  background: var(--layer-accent);
+  margin-top: var(--sp-02);
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  background: var(--deficit);
+}
+
+/* --------------------------------------------------------------- section */
+.sec__hd {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-05);
+  margin-bottom: var(--sp-05);
+}
+.sec__cap {
+  color: var(--text-secondary);
+  font-size: var(--fs-14);
+  letter-spacing: var(--ls-14);
+  max-width: 80ch;
+  margin: var(--sp-02) 0 0;
+}
+
+/* ------------------------------------------------------------ data table */
+/*
+ * Carbon's table: NO vertical rules. A subtle horizontal line per row, a strong
+ * border under the head, and nothing else. The density comes from restraint.
+ */
+.dt {
+  width: 100%;
+  max-width: var(--grid-max);
+  border-collapse: collapse;
+  background: var(--layer-02);
+  font-size: var(--fs-14);
+  letter-spacing: var(--ls-14);
+}
+.dt caption {
+  text-align: left;
+  padding: var(--sp-04) var(--sp-05);
+  background: var(--layer-01);
+  color: var(--text-secondary);
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-12);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.dt th,
+.dt td {
+  text-align: left;
+  padding: 0 var(--sp-05);
+  height: var(--row-standard);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.dt thead th {
+  background: var(--layer-accent);
+  font-weight: var(--w-semibold);
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-12);
+  color: var(--text-primary);
+  height: var(--row-standard);
+  position: sticky;
+  top: var(--header-h);
+  z-index: var(--z-grid-head);
+}
+.dt td.n,
+.dt th.n {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.dt tbody tr:hover td {
+  background: var(--layer-hover);
+}
+/* a total row is bounded, not tinted */
+.dt tfoot td,
+.dt tfoot th {
+  border-top: 2px solid var(--border-inverse);
+  border-bottom: 0;
+  font-weight: var(--w-semibold);
+  background: var(--layer-01);
+}
+.dt .col-sum {
+  border-left: 1px solid var(--border-subtle-01);
+  background: var(--layer-01);
+}
+
+/* ---- cell states. Colour plus a second channel, always. ---- */
+.c-def {
+  background: var(--tint-deficit);
+  color: var(--deficit);
+  font-weight: var(--w-semibold);
+}
+.c-sur {
+  background: var(--tint-surplus);
+  color: var(--surplus);
+}
+.c-in {
+  color: var(--text-helper);
+}
+
+/* pipeline takes NO hue; the hatch is the channel */
+.hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--pipeline-ink) 30%, transparent) 3px 4px
+  );
+}
+
+/* --------------------------------------------------------------- controls */
+/*
+ * Carbon's button: 48px tall, label LEFT, icon right, zero radius. The
+ * left-aligned label is the tell.
+ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-07);
+  min-height: 48px;
+  padding: 0 var(--sp-05);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: var(--fs-14);
+  letter-spacing: var(--ls-14);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color var(--dur-fast-02) var(--ease-productive);
+}
+.btn--primary {
+  background: var(--button-primary);
+  color: var(--text-on-color);
+}
+.btn--primary:hover {
+  background: var(--button-primary-hover);
+}
+.btn--secondary {
+  background: transparent;
+  color: var(--interactive);
+  border-color: var(--interactive);
+}
+.btn--secondary:hover {
+  background: color-mix(in srgb, var(--interactive) 10%, transparent);
+}
+.btn--ghost {
+  color: var(--interactive);
+}
+.btn--ghost:hover {
+  background: var(--layer-hover);
+}
+.btn--sm {
+  min-height: 32px;
+  gap: var(--sp-05);
+}
+.btn:disabled {
+  background: var(--layer-accent);
+  color: var(--text-helper);
+  border-color: transparent;
+  cursor: not-allowed;
+}
+
+/* Carbon's focus: a 2px interactive box, inset. */
+:where(a, button, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* ---- content switcher (Carbon's segmented control) ---- */
+.cs {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+}
+.cs__o {
+  padding: 0 var(--sp-05);
+  height: 32px;
+  border: 0;
+  border-right: 1px solid var(--border-strong);
+  font-size: var(--fs-14);
+  letter-spacing: var(--ls-14);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.cs__o:last-child {
+  border-right: 0;
+}
+.cs__o[aria-selected='true'] {
+  background: var(--text-primary);
+  color: var(--bg);
+}
+
+/* ---- tag: Carbon tags are rectangular ---- */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-02);
+  height: 24px;
+  padding: 0 var(--sp-03);
+  background: var(--layer-accent);
+  color: var(--text-primary);
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-12);
+  white-space: nowrap;
+}
+.tag--code {
+  font-family: var(--font-mono);
+  font-weight: var(--w-semibold);
+}
+.tag--outline {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+}
+.tag--pipeline {
+  background: transparent;
+  border: 1px dashed var(--pipeline-ink);
+  color: var(--text-secondary);
+}
+
+/* ------------------------------------------------------------ the list */
+.rank {
+  border-top: 1px solid var(--border-subtle);
+}
+.rank__r {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto auto;
+  gap: var(--sp-05);
+  align-items: center;
+  padding: var(--sp-04) var(--sp-05);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.rank__r:hover {
+  background: var(--layer-hover);
+}
+.rank__i {
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  color: var(--text-helper);
+}
+.rank__m {
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-12);
+  color: var(--text-secondary);
+}
+.rank__v {
+  font-family: var(--font-mono);
+  font-weight: var(--w-semibold);
+  color: var(--deficit);
+  text-align: right;
+  min-width: 6rem;
+}
+
+/* ---------------------------------------------------------------- legend */
+.key {
+  display: flex;
+  gap: var(--sp-06);
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: var(--sp-05);
+}
+.key__i {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-03);
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-12);
+  color: var(--text-secondary);
+}
+.key__s {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border-subtle-01);
+}
+
+/* ----------------------------------------------------------------- rail2 */
+/* At 2560+ reclaimed width becomes a SECOND REGION, never a wider grid. */
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-07);
+  align-items: start;
+}
+@media (min-width: 2560px) {
+  .cols {
+    grid-template-columns: minmax(0, var(--grid-max)) minmax(360px, 1fr);
+  }
+}
+
+/* --------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* --------------------------------------------------------------- 1280 */
+@media (max-width: 1420px) {
+  .shell {
+    grid-template-columns: 12rem minmax(0, 1fr);
+  }
+  .hdr__brand {
+    min-width: 12rem;
+  }
+  .main {
+    padding: var(--sp-06);
+    gap: var(--sp-06);
+  }
+  .hero {
+    gap: var(--sp-07);
+  }
+  .stat__v {
+    font-size: var(--fs-28);
+  }
+  .stat__v--hero {
+    font-size: var(--fs-32);
+  }
+  .dt th,
+  .dt td {
+    height: var(--row-dense);
+    padding: 0 var(--sp-04);
+  }
+}
+
+/* the harness toggle; not product */
+.mockbar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  z-index: 999;
+  display: flex;
+}
+.mockbar button {
+  border: 0;
+  background: #161616;
+  color: #f4f4f4;
+  padding: 6px 12px;
+  font-size: 11px;
+  cursor: pointer;
+}

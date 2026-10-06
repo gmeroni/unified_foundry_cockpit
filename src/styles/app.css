@@ -1,11 +1,20 @@
 /*
- * app.css — modern reset, base typography/color, body mesh backdrop,
- * root layout helpers, scrollbar, and small shared primitives
- * (.card, .chip, .num, focus-visible ring).
+ * app.css — modern reset, base typography/color, root layout helpers,
+ * scrollbar, and small shared primitives (.panel, .card, .chip, .num,
+ * focus-visible ring).
+ *
+ * NO BODY BACKDROP ANY MORE, and its removal is part of the palette port
+ * rather than housekeeping. `body::before` painted a three-stop accent/surplus
+ * mesh and `body::after` a 4% turbulence grain, both sized for a frosted shell
+ * that has been deleted: the grain existed so "flat surfaces and the frosted
+ * glass pick up a subtle film texture", and the mesh existed so there was
+ * something for the blur to blur. With an opaque keyline panel over them, a
+ * tinted page is no longer depth — it is just a tint under every card, and it
+ * spends the one chromatic signal this direction has on decoration. The page
+ * is --c-bg and nothing else.
  */
 
 @import './tokens.css';
-@import './glass.css';
 
 /* ---- Reset ---- */
 *,
@@ -91,6 +100,11 @@ body {
   line-height: var(--lh-normal);
   color: var(--c-text);
   background-color: var(--c-bg);
+  /* ON :root RATHER THAN PER COMPONENT, and the omission had a cost. The
+     heatmap is a bespoke div grid rather than a DataGrid, so it never picked
+     up `.num` — the one surface in the app entirely about comparing
+     magnitudes down a column was set in proportional figures. */
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 h1,
@@ -103,10 +117,31 @@ h4 {
   text-wrap: balance;
 }
 
+/* 650 WAS A VARIABLE-FONT TRICK AND THERE IS NO SUCH CUT ANY MORE. Geist
+   Variable interpolated the weight axis, so 650 was a real instance a quarter
+   of the way from semibold to bold. IBM Plex on @fontsource is static cuts --
+   300/400/500/600/700 and nothing between -- so `650` resolves to the 600 file
+   and the browser SMEARS it to fake the extra weight. Synthetic bold thickens
+   the stems without redrawing them, which is visible at 28px and is the exact
+   "looks slightly wrong and you cannot say why" the face swap exists to end.
+
+   IT LANDS ON 300, WHICH IS THE WHOLE POINT AND NOT THE NEAREST NUMBER. 700
+   was nearer and is the wrong direction; 600 was safe and leaves the h1 and
+   the section heads speaking in one voice at two sizes, which is what the page
+   did before. DESIGN.md's Type section is unambiguous -- "display is weight
+   300 with negative tracking, bumping to 400 collapses the whole direction" --
+   and h1 is the only display level this scale has. The tracking it needs was
+   already here.
+
+   h2/h3/h4 STAY AT 600, and that is a judgement the mockup supports rather
+   than contradicts: its lightest 300 is .h3 at 22px, and these three are
+   20/16/14px. 300 at 14px in a dense grid is not editorial, it is faint. So
+   the page now separates a TITLE from a LABEL -- large and light against small
+   and solid -- instead of separating two sizes of the same voice. */
 h1 {
   font-size: var(--fs-2xl);
   letter-spacing: -0.02em;
-  font-weight: 650;
+  font-weight: 300;
 }
 
 h2 {
@@ -121,56 +156,6 @@ h3 {
   font-size: var(--fs-lg);
 }
 
-/* ---- Body backdrop: calm layered mesh, low-saturation ---- */
-/* Rendered on a fixed, pointer-transparent pseudo-element behind everything
-   (z-index -1) rather than `background-attachment: fixed`, which forces an
-   expensive per-scroll repaint and composites badly under backdrop-filter
-   (scroll jank + headless-render stalls). The pseudo-element pins cheaply. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background-color: var(--c-bg);
-  background-image:
-    radial-gradient(
-      760px 520px at 12% -8%,
-      color-mix(in srgb, var(--c-accent) 16%, transparent),
-      transparent 60%
-    ),
-    radial-gradient(
-      680px 560px at 108% 12%,
-      color-mix(in srgb, var(--c-surplus) 12%, transparent),
-      transparent 65%
-    ),
-    radial-gradient(
-      900px 700px at 50% 118%,
-      color-mix(in srgb, var(--c-accent) 8%, transparent),
-      transparent 70%
-    );
-  background-repeat: no-repeat;
-}
-
-/* Fine grain over the ambient backdrop (behind all content) so flat surfaces
-   and the frosted glass pick up a subtle film texture, not digital flatness.
-   Opaque data grids sit above it, so legibility is untouched. */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.04;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-/* Slightly stronger grain in dark mode (keyed to the app theme, which the
-   toggle controls — not the OS preference). */
-html[data-theme='dark'] body::after {
-  opacity: 0.055;
-}
-
 /* ---- Focus ring ---- */
 :focus-visible {
   outline: 2px solid var(--c-accent);
@@ -178,25 +163,151 @@ html[data-theme='dark'] body::after {
   border-radius: var(--r-sm);
 }
 
-/* ---- Shared primitives ---- */
-.card {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+/* ---- The panel: this app's one containment primitive ----------------------
+ *
+ * REPLACES styles/glass.css, WHICH IS DELETED, AND THE CLASS WAS RENAMED
+ * RATHER THAN REDEFINED. `.glass` drew a translucent fill, a blur, a light
+ * inner highlight and a tinted 32px shadow. All four are gone: Stripe Apps —
+ * the product half of this direction, and the half every surface with a
+ * number on it follows — publishes no elevation scale at all, because
+ * containment is a 1px rule. Keeping the NAME on a rule that draws a keyline
+ * would have been the quiet lie this codebase spends its comments hunting,
+ * and `.glass` is a class in markup rather than a token, so a rename is
+ * mechanical and complete. Nineteen files, no compound selector left behind.
+ *
+ * THE BLUR'S REMOVAL IS ALSO AN UNBLOCKING. scripts/css-parity.mjs records
+ * that backdrop-filter panels "hang headless screenshotting", which is why
+ * this repo could never hold screenshot baselines. Nothing here blurs now.
+ */
+.panel {
+  background: var(--c-surface);
+  border: var(--keyline);
   border-radius: var(--r-card);
-  box-shadow: var(--sh-glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+}
+
+/* For the three surfaces that genuinely float OVER content and therefore owe
+   the reader a depth cue a keyline cannot give: the sticky nav, a modal, a
+   popover. Everywhere else, a shadow is decoration. */
+.panel--raised {
+  box-shadow: var(--sh-2);
+}
+
+/* A panel with the standard interior. */
+.card {
+  background: var(--c-surface);
+  border: var(--keyline);
+  border-radius: var(--r-card);
   padding: var(--sp-5);
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .card {
-    background: var(--c-surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+/* ---- The region rule, and the two measures ---------------------------------
+ *
+ * > RECLAIMED WIDTH BECOMES A SECOND REGION, NEVER A WIDER SINGLE GRID.
+ *
+ * The container (`.shell__content`, components/AppShell.css) decides how wide
+ * the page is. These decide what a view is allowed to do with it.
+ *
+ * `.layout`   content + rail. One column to 1400; a rail from 1400; a WIDER
+ *             rail from 2560 with the content column held at --page-col,
+ *             because past ~1800 a row's label and its trailing total are too
+ *             far apart to hold in one fixation.
+ * `.meas`     a measure, not a container: 1240, for a page of reference tables
+ *             and forms. A token table stretched to the grid cap puts the name
+ *             a metre from the value it names. This is what `.data-view` takes
+ *             instead of the 880 it used to invent for itself.
+ *
+ * NOTHING DECLARES `.layout` YET. It is here because the container's ultrawide
+ * behaviour is written against it and a rule the container depends on should
+ * not be invented by the first view that wants one.
+ *
+ * 1400 AND 2560 ARE LITERALS AND HAVE TO BE. A custom property cannot appear
+ * in a media query's condition, so the breakpoints live where they are used.
+ * These two and the twin pair in AppShell.css are the only width breakpoints
+ * in the app that count UP; everything else in src/ counts down from a max.
+ */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+@media (min-width: 1400px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) var(--rail-w);
   }
 }
 
+@media (min-width: 2560px) {
+  .layout {
+    grid-template-columns: minmax(0, var(--page-col)) minmax(var(--rail-w), 1fr);
+    gap: var(--sp-8);
+  }
+}
+
+/* A STICKY BOX CANNOT TRAVEL INSIDE A BOX ITS OWN HEIGHT, and this is the one
+   finding in DESIGN.md that four rounds of "render and look" could not catch:
+   `align-items: start` collapses a grid item to its content, so `position:
+   sticky` on a rail has no distance to move through and is completely inert —
+   and a full-page screenshot paints a sticky element once, at its start
+   position, so an inert rail and a working one are the same picture. The
+   `stretch` is what gives it somewhere to travel. */
+.layout > aside {
+  align-self: stretch;
+}
+/* THE NAV IS FIXED, SO A RAIL THAT STICKS AT 24px PARKS UNDER IT. This read
+   `top: var(--sp-5)` and the top bar sits at `--nav-dock`, so a stuck rail
+   put its first ~48px — INCLUDING ITS OWN HEADING — behind the chrome.
+   Measured at 3440 with cards expanded: railTop read 24 and the <h2> was off
+   screen entirely.
+
+   It survived three screens because nobody scrolled far enough to see it. On
+   two of them the rail is taller than its content column on the committed
+   seed, so sticky has nowhere to travel and the bug cannot appear; it only
+   shows once the content grows, which on this app means once somebody opens
+   a few cards. Found by the one agent whose screen can grow to 5,949px.
+
+   A full-page screenshot cannot see this either — it paints a sticky element
+   once, at its start position — which is the same reason DESIGN.md already
+   records for checking rails by scrolling a real viewport. */
+.layout__rail {
+  position: sticky;
+  top: calc(var(--nav-dock) + var(--sp-3));
+}
+
+/* Centred, because the container around it is wider than it is at every width
+   above 1240 and a left-aligned measure under a centred nav reads as a mistake. */
+.meas {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+
+/* ---- Tag / Badge: FOUR REGISTERS, and the base is one of them --------------
+ *
+ * Stripe Apps' Badge documents six types; the Stripi board carries four and
+ * says why the other two are missing. The four, and what this app calls them:
+ *
+ *   neutral    `.chip` itself. Muted ink, soft ground, hairline. The default,
+ *              and the one to reach for first.
+ *   info       `.chip--info`. Indigo. A BORROWED COLOUR, recorded as one:
+ *              indigo means "interactive" everywhere else in this system and a
+ *              badge is explicitly read-only. It works because the only things
+ *              wearing it are a Work Order's contracted state and a funding
+ *              code, both of which sit beside a real link. It stops working
+ *              the moment a second kind of label takes it.
+ *   quiet      `.chip--quiet`. Outlined, no fill, for an annotation that is
+ *              not a status — a date marker, a revision. ITS OUTLINE IS
+ *              --c-border-strong AND NOT --c-border: the board's own quiet tag
+ *              measured 1.23:1 and was "bare uppercase text jammed against a
+ *              project name". 3.38 / 3.25 here, which is what WCAG 1.4.11 asks
+ *              of a boundary that has to be seen.
+ *   negative   `.chip--negative`. Outlined in the deficit, for "this is not
+ *              signed" / "this will be removed". Outlined rather than filled
+ *              for the same reason the destructive button is — see ui.css.
+ *
+ * `.chip--contracted` is `info` wearing a domain name and shares its rule, so
+ * the two can never drift into being different indigos.
+ */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -242,13 +353,37 @@ html[data-theme='dark'] body::after {
 .chip--value,
 .chip--da {
   color: var(--fund);
-  background: color-mix(in srgb, var(--fund) 13%, var(--c-surface));
+  /* 8% AND NOT 13%. The dark funding hues are lighter than the light ones by
+     design, so the same tint percentage lands a lighter chip ground under a
+     lighter ink: --c-fund-core measured 4.42:1 on a 13% wash in dark, which is
+     a miss nobody would see. 8% clears AA on all four in both themes, worst 4.52. */
+  background: color-mix(in srgb, var(--fund) 8%, var(--c-surface));
   border-color: color-mix(in srgb, var(--fund) 32%, transparent);
 }
+/* info — and `.chip--contracted` IS info, sharing the rule rather than copying
+   the three declarations. 5.12 light / 4.98 dark for the label on its ground. */
+.chip--info,
 .chip--contracted {
   color: var(--c-accent);
   background: var(--c-accent-weak);
   border-color: color-mix(in srgb, var(--c-accent) 32%, transparent);
+}
+
+/* quiet — an annotation, not a status. No fill at all, so it does not read as
+   one more coloured pill in a row of them. */
+.chip--quiet {
+  color: var(--c-text-muted);
+  background: transparent;
+  border-color: var(--c-border-strong);
+}
+
+/* negative — outlined, never filled, for exactly the reason .ui-btn--destructive
+   is: a solid red pill and a solid indigo pill are the same object at a glance,
+   and this system allows one filled pill per band. 7.45 / 9.18 on the card. */
+.chip--negative {
+  color: var(--c-deficit);
+  background: transparent;
+  border-color: var(--c-deficit);
 }
 .chip--pipeline {
   color: var(--c-pipeline);

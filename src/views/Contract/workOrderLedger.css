@@ -1,0 +1,85 @@
+/*
+ * workOrderLedger.css — the Work Order ledger, and the one editable cell on
+ * this screen.
+ *
+ * RENAMED from SowTable.css. "SOW" is the word this product stopped using;
+ * the screen, the model and the component all say Work Order.
+ */
+
+.ct-wo__code {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+/* The projects behind a Work Order, under its code. In the SANS and at --fs-sm:
+   a list of project names in Plex Mono reads as a code listing, which is the
+   same correction the Cockpit's rail made to its own sub-line. */
+.ct-wo__sub {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--c-text-faint);
+}
+
+.ct-wo__note {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--c-text-faint);
+}
+
+/* ---- the override input ------------------------------------------------
+ *
+ * THE ONLY MUTATION SURFACE ON THIS PAGE, so it has to look like one. WCAG
+ * 1.4.11 asks 3:1 of the boundary that says "you may type here", and
+ * --c-border measures 1.23 against the row rule it sits in — the failure
+ * DESIGN.md names as the reason --hairline-input could not be the brand's
+ * value. --c-border-strong is 3.38 / 3.25.
+ */
+.ct-wo__ovr {
+  padding-block: var(--sp-2);
+}
+
+.ct-wo__input {
+  width: 100%;
+  min-width: 96px;
+  max-width: 130px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-input);
+  background: var(--c-surface);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-md);
+  text-align: right;
+  color: var(--c-text);
+}
+
+/* A SET OVERRIDE IS A CAUTION AND NOT AN ERROR. Somebody has replaced a
+   computed figure with a typed one; the ink matches the Effective cell it
+   changes, so the two read as one fact. No fill — a tinted input is an input
+   in an error state everywhere else in this app. */
+.ct-wo__input.is-set {
+  color: var(--c-warn);
+  border-color: var(--c-warn);
+  font-weight: 500;
+}
+
+/* A row with no Work Order behind it. NO TINT: the engine still attributes
+   its cost, so it is a live line of the ledger and not a disabled one. It is
+   told apart by three em dashes and by sitting last. */
+.ct-wo__unassigned th {
+  font-weight: 400;
+}
+
+.ct-orphan {
+  max-width: 92ch;
+  margin-top: var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--c-deficit);
+}

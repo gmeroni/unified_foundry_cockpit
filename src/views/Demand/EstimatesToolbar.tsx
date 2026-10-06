@@ -1,0 +1,110 @@
+// The toolbar: find a project, narrow the list, change its order, act on all
+// of it.
+//
+// IT STOPPED BEING A PAGE HEADER. What was here was a sticky bar carrying an
+// `<h1>`, a six-control cluster, four buttons and a quarter chip — the page's
+// title and its controls in one object, pinned under the nav, ~96px tall at
+// 1280 and taller whenever it wrapped. The title is the hero's job now and the
+// quarter is stated three times above this (eyebrow, ledger caption, the note
+// under the section head), so what is left is six controls and a count.
+//
+// AND IT STOPPED BEING STICKY, WHICH IS THE PART WORTH ARGUING. A sticky bar
+// whose height is a function of viewport width is also the reason the section
+// headings below could never be sticky — projectSections.css says so in as
+// many words: "there is no correct static `top` for a second sticky layer
+// underneath it". One sticky layer on this page is the rail, and the rail is
+// the thing worth keeping on screen while you edit, because it is the
+// CONSEQUENCE of the edit. A filter control is not: you set it once and then
+// work.
+//
+// THE COUNT KEEPS ITS SHAPE. `N of M`, one element, nothing else on the page
+// matching `/^\d+ of \d+$/` — announcement.test.tsx reads it off the screen and
+// asserts the live region says the same thing, which is the only way to catch
+// a count derived twice and drifting. projectSections.css's section counts are
+// bare numbers for the same reason.
+
+import { Button, DownloadIcon, SearchField, Select, type SelectOption } from '@/components/ui';
+import { SORT_OPTIONS, type SortKey } from './projectFinder';
+
+export interface EstimatesToolbarProps {
+  query: string;
+  onQuery: (value: string) => void;
+  filter: string;
+  onFilter: (value: string) => void;
+  filterOptions: SelectOption[];
+  sortKey: SortKey;
+  onSort: (value: SortKey) => void;
+  /** Projects on the page, and projects still in the plan. */
+  inView: number;
+  liveCount: number;
+  onCollapseAll: () => void;
+  onExpandAll: () => void;
+  collapseDisabled: boolean;
+  expandDisabled: boolean;
+  onExport: () => void;
+  exportDisabled: boolean;
+  onAdd: () => void;
+}
+
+export function EstimatesToolbar(p: EstimatesToolbarProps) {
+  return (
+    <div className="dm-tools">
+      <SearchField
+        size="sm"
+        value={p.query}
+        onChange={(e) => p.onQuery(e.target.value)}
+        placeholder="Search projects"
+        aria-label="Search projects"
+        title="Searches names, descriptions and Work Order codes — across every quarter, not just this one."
+      />
+
+      <Select
+        size="sm"
+        value={p.filter}
+        onChange={p.onFilter}
+        options={p.filterOptions}
+        ariaLabel="Filter projects"
+      />
+
+      <Select
+        size="sm"
+        value={p.sortKey}
+        onChange={(v) => p.onSort(v as SortKey)}
+        options={SORT_OPTIONS as unknown as SelectOption[]}
+        ariaLabel="Sort projects"
+      />
+
+      <span className="dm-tools__count num">
+        {p.inView} of {p.liveCount}
+      </span>
+
+      <span className="dm-tools__gap" />
+
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={p.onCollapseAll}
+        disabled={p.collapseDisabled}
+      >
+        Collapse all
+      </Button>
+      <Button variant="secondary" size="sm" onClick={p.onExpandAll} disabled={p.expandDisabled}>
+        Expand all
+      </Button>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={p.onExport}
+        disabled={p.exportDisabled}
+        title="Export a summary of pipeline or Work-Order amounts"
+      >
+        <DownloadIcon /> Export
+      </Button>
+      <Button size="sm" onClick={p.onAdd}>
+        Add project
+      </Button>
+    </div>
+  );
+}
+
+export default EstimatesToolbar;

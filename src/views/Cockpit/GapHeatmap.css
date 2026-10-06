@@ -1,219 +1,322 @@
-/* GapHeatmap — the skill x month grid, its gap/demand mode switch, and the
-   tint legend. */
+/*
+ * GapHeatmap.css — the skill x month table, its Cover meters, its Trend
+ * sparklines and its legend.
+ *
+ * IT ABSORBS HeatCell.css, WHICH IS DELETED, and the argument in that file is
+ * carried forward below rather than summarised. The tile component is gone
+ * with it: in a real <table> a cell IS a <td>, and a <div> inside one that
+ * re-implements padding, a border and a radius is a tile pretending to be a
+ * cell. The ramp survives; the box around it does not.
+ *
+ * ────────────────────────────────────────────────────────────────────────
+ * THE RAMP IS CAPPED, AND THE CAP IS THE POINT RATHER THAN A TRIM.
+ *
+ * The figure inside a tinted cell is --c-text at EVERY step. That is the rule
+ * the divergent ramp is built on and it is the right one — letting the figure
+ * take --c-deficit would cap the ramp far earlier to hold 4.5:1, and the fill
+ * is already redundant with the sign, so a uniform ink costs nothing and buys
+ * the whole ramp. It only holds if the ramp stops before the ink does.
+ *
+ * It did not, once. `--tint * 100%` drove the cell to the SOLID semantic
+ * colour, and at full tint --c-text measured 2.09:1 on it in light and 1.28:1
+ * in dark — the busiest cell on the app's central instrument, illegible, in
+ * both themes. The caps land the top step exactly where stripi.css measured
+ * its ramp: 46% deficit, 38% surplus. Measured again here, on the tokens
+ * themselves rather than on an expression: --c-text is 11.86 / 8.89 / 6.34 on
+ * the three deficit steps in light and 11.50 / 8.04 / 5.34 in dark, 12.87 /
+ * 10.50 and 11.89 / 8.59 on the two surplus steps. All clear 4.5.
+ *
+ * THE ASYMMETRY IS DELIBERATE AND IS NOT A ROUNDING ERROR. 15/30/46 against
+ * 12/24, so −1.2 gets a stronger mark than +1.2 at equal magnitude: a
+ * shortfall is a decision and a surplus is not. It reads as two ramps that
+ * happen to differ, which is how somebody eventually "fixes" it into symmetry.
+ *
+ * THE ON-SOLID INK FLIP IS GONE AND MUST NOT COME BACK. It read: past an
+ * intensity of 0.7 the fill is dark enough that on-surface text no longer
+ * clears AA, so flip the figure to white. That was true when the ramps ran to
+ * 100%. Capping them made it false and dangerous in the same stroke — on a 36%
+ * wash white measured 1.67 to 2.44:1 — and the measurements in the commit that
+ * made the cap were all taken against --c-text, which was not the ink that
+ * rendered there. The figure is the body ink at every step; that rule is why
+ * the ramp can be capped at all.
+ *
+ * THE STEPS ARE TOKENS NOW, not an expression plus a hand-written gradient in
+ * the legend. See tokens.css: --c-tint-deficit-1/2/3 and --c-tint-surplus-1/2,
+ * mixed over --c-surface so they flip with the theme by construction. A legend
+ * swatch that disagrees with the cell it explains has happened here before.
+ * ────────────────────────────────────────────────────────────────────────
+ */
 
-/* ---- Segmented switch: Gap / Demand -------------------------------------- */
-.heat-switch {
-  display: inline-flex;
-  gap: var(--sp-0);
-  padding: 3px;
-  border-radius: var(--r-pill);
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
+.hm-wrap {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* The scroller is the TABLE's, not the card's, so the legend and the keyboard
+   hint below it stay put while the grid scrolls sideways on a narrow screen. */
+.hm-scroll {
+  overflow-x: auto;
+}
+
+.hm {
+  width: 100%;
+  min-width: 860px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+/* Percentage columns so the grid grows with the content region instead of
+   stranding the row label 1200px from the first figure — the failure the
+   region rule exists to prevent, recurring inside one table. */
+.hm__c-skill {
+  width: 15%;
+}
+.hm__c-n {
+  width: 7%;
+}
+.hm__c-cov {
+  width: 16%;
+}
+.hm__c-mon {
+  width: 9%;
+}
+.hm__c-q {
+  width: 11%;
+}
+.hm__c-tr {
+  width: 17%;
+}
+
+.hm th,
+.hm td {
+  padding: var(--sp-2) var(--sp-3);
+  text-align: right;
+  font-size: var(--fs-md);
+  vertical-align: middle;
+}
+
+/* `.hm th` is (0,1,1) and a single class is (0,1,0), so every alignment
+   override here has to name the element too — a one-class modifier loses to
+   the base rule on specificity, not on source order. recipes.css records the
+   same lesson for `.meter`, where getting it wrong rendered every semantic bar
+   grey. */
+.hm th.hm__left,
+.hm td.hm__left,
+.hm th:first-child,
+.hm td:first-child {
+  text-align: left;
+}
+
+/* MONO IS FOR FIGURES, AND `.num` ON THE <table> GIVES IT TO EVERYTHING. The
+   class is on the table because every numeric cell wants it and tagging
+   thirty-odd <td>s individually is how one gets missed; the cost is that the
+   skill names and the column headings come out in Plex Mono too, which reads
+   as a code listing. Labels go back to the sans. */
+.hm thead th,
+.hm__skill,
+.hm tfoot th,
+.hm__cover-none,
+.hm__foot-note {
+  font-family: var(--font-sans);
+}
+
+/* The first and last columns take the card's own inset, so the table reads as
+   part of the card rather than as a grid dropped into one. */
+.hm th:first-child,
+.hm td:first-child {
+  padding-left: var(--sp-5);
+}
+.hm th:last-child,
+.hm td:last-child {
+  padding-right: var(--sp-5);
+}
+
+/* NO `position: sticky` ON THE HEADER, and that is a decision rather than an
+   omission. `.hm-scroll` is `overflow-x: auto`, which computes `overflow-y`
+   to `auto` as well and makes it the sticky container — a header stuck to the
+   top of a box that never scrolls vertically is inert, and DESIGN.md's own
+   sticky finding is that an inert sticky element and a working one are the
+   same screenshot. Nine rows fit on a screen; there is nothing to stick to. */
+.hm thead th {
+  padding-top: var(--sp-4);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--c-text-faint);
+  border-bottom: var(--keyline);
+}
+
+/* A column seam, not a border on every cell: the three month columns are one
+   block, and the quarter column and the trend are each their own. */
+.hm__sep {
+  border-left: var(--keyline);
+}
+
+.hm tbody th,
+.hm tbody td {
+  border-bottom: var(--keyline);
+}
+
+.hm__skill {
+  text-align: left;
+  font-weight: 400;
+  color: var(--c-text);
+}
+
+/* The hovered row gets an indigo spine on its label — the one interactive
+   affordance in a read-only grid, and indigo because pointing at a row is the
+   only interaction there is. */
+.hm tbody tr:hover .hm__skill {
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+
+.hm tfoot th,
+.hm tfoot td {
+  padding-top: var(--sp-3);
+  padding-bottom: var(--sp-3);
+  border-top: 1px solid var(--c-text);
+  font-weight: 500;
+}
+.hm tfoot th {
+  text-align: left;
+}
+
+.hm__foot-note {
+  font-weight: 300;
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+.hm__neg {
+  color: var(--c-deficit);
+}
+.hm__pos {
+  color: var(--c-surplus);
+}
+
+/* ---- cell state ----
+ *
+ * THREE CHANNELS BEFORE HUE IS COUNTED: the value, the weight and the fill.
+ * Inside the tolerance band there is no fill, the ink is recessive and the
+ * weight is 400. Outside it there is a tint, the ink is the body ink and the
+ * weight is 500. Desaturate the screen and the distinction survives twice
+ * over.
+ *
+ * --c-text-faint AND NOT --c-text-muted for the in-band figure. It is the
+ * token the direction's own `.k` resolves to (stripi's --ink-mute IS this
+ * value), it measures 5.08 light / 5.34 dark on the bare cell, and the whole
+ * job of the class is to recede. */
+.hm__k {
+  color: var(--c-text-faint);
+  font-weight: 400;
+}
+.hm__kk {
+  color: var(--c-text);
+  font-weight: 500;
+}
+
+.hm__d1 {
+  background: var(--c-tint-deficit-1);
+}
+.hm__d2 {
+  background: var(--c-tint-deficit-2);
+}
+.hm__d3 {
+  background: var(--c-tint-deficit-3);
+}
+.hm__s1 {
+  background: var(--c-tint-surplus-1);
+}
+.hm__s2 {
+  background: var(--c-tint-surplus-2);
+}
+
+/* `.hm__sr` — read, never seen — IS NOT DECLARED HERE. It joined the existing
+   selector list in components/AppShell.css beside `.sr-live` and
+   `.savestate__detail`, which is what that file's own comment asks for: "a
+   selector list here is the version of DRY that does not cross a boundary."
+   Copying its eight declarations into a view sheet would have been the third
+   copy of one rule, and the one that drifts is always the copy. */
+
+/* ---- Cover ---- */
+
+.hm__cover {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.hm__cover .meter {
+  flex: 1 1 auto;
+}
+.hm__cover-v {
+  flex: 0 0 auto;
+  width: 46px;
+  text-align: right;
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+.hm__cover-none {
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+/* ---- Trend ----
+   THE SPARKLINE IS components/ui/Sparkline.tsx AND components/ui/page.css NOW,
+   with the tolerance-band argument carried verbatim. Nothing is set here
+   because nothing needs to be: `.spark` reads --spark-w and --spark-h, and
+   this column's 190x30 is their default. A view with a wider trend column sets
+   those two on the cell rather than re-declaring `.spark`. */
+
+/* ---- the keyboard hint and the legend ---- */
+
+.hm__hint {
+  padding: var(--sp-3) var(--sp-5) 0;
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+}
+
+/* NOT aria-hidden ANY MORE. The previous legend was a gradient strip with
+   three labels, hidden from assistive technology outright — so the only
+   explanation of the colour ramp in the app was unavailable to the readers
+   most likely to need an explanation that is not a colour. The words are the
+   legend now and the swatches are the decoration, which is the way round that
+   lets the swatches be the hidden ones. */
+.hm-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+  padding: var(--sp-3) var(--sp-5) var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+.hm-key li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.hm-key__sw {
+  display: inline-block;
+  width: 26px;
+  height: 14px;
+  border-radius: var(--r-sm);
+  border: var(--keyline);
   flex: none;
 }
-
-.heat-switch__opt {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--c-text-muted);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  padding: var(--sp-1) var(--sp-4);
-  border-radius: var(--r-pill);
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.heat-switch__opt:hover {
-  color: var(--c-text);
+.hm-key__note {
+  flex-basis: 100%;
+  max-width: 92ch;
+  color: var(--c-text-faint);
 }
 
 /* ---------------------------------------------------------------------- */
-/* Heatmap — bespoke opaque rounded-tile grid (gap | demand)               */
+/* Narrow                                                                  */
 /* ---------------------------------------------------------------------- */
 
-.heatmap-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-}
-
-.heatmap-scroll {
-  overflow-x: auto;
-  /* room so tile hover/focus rings + shadows aren't clipped by the scroller */
-  margin: calc(var(--sp-1) * -1);
-  padding: var(--sp-1);
-}
-
-.heatmap {
-  display: grid;
-  gap: var(--sp-2);
-  min-width: 520px;
-}
-
-.heatmap__row {
-  display: contents;
-}
-
-/* Column + row headers: quiet labels, not tiles. Sticky so they hold while the
-   grid scrolls horizontally on narrow viewports. */
-.heatmap__corner,
-.heatmap__col-head {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  padding: 0 var(--sp-2) var(--sp-1);
-}
-
-.heatmap__col-head {
-  justify-content: center;
-}
-
-.heatmap__col-head--summary {
-  color: var(--c-text-muted);
-}
-
-.heatmap__corner {
-  left: 0;
-  z-index: 3;
-  justify-content: flex-start;
-}
-
-.heatmap__row-head {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  padding-right: var(--sp-2);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--c-text);
-  background: var(--c-surface);
-}
-
-.heatmap__cell {
-  display: flex;
-}
-
-/* ---- per-skill quarter-average summary tile (trailing column) ---- */
-.heatmap__summary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 76px;
-  padding: var(--sp-2);
-  border-radius: var(--r-sm);
-  border: 1px dashed var(--c-border-strong);
-  background: color-mix(in srgb, var(--c-surface-2) 60%, transparent);
-  font-size: var(--fs-md);
-  font-weight: 700;
-  color: var(--c-text);
-}
-
-.heatmap__summary--deficit {
-  color: var(--c-deficit);
-}
-
-.heatmap__summary--surplus {
-  color: var(--c-surplus);
-}
-
-/* ---- totals row ---- */
-.heatmap__foot-label {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  padding: var(--sp-2) var(--sp-2) 0;
-  background: var(--c-surface);
-}
-
-.heatmap__foot-cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--sp-2);
-  margin-top: var(--sp-1);
-  border-top: 2px solid var(--c-border-strong);
-  font-size: var(--fs-md);
-  font-weight: 700;
-  color: var(--c-text);
-}
-
-.heatmap__foot-cell--deficit {
-  color: var(--c-deficit);
-}
-
-.heatmap__foot-cell--surplus {
-  color: var(--c-surplus);
-}
-
-.heatmap__foot-cell--summary {
-  color: var(--c-accent);
-}
-
-/* ---- legend ---- */
-
-.heatmap-legend {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  max-width: 440px;
-}
-
-.heatmap-legend__ramp {
-  height: 8px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--c-border);
-}
-
-.heatmap-legend__ramp--diverging {
-  background: linear-gradient(
-    90deg,
-    var(--c-deficit),
-    var(--c-deficit-weak) 32%,
-    var(--c-surface) 50%,
-    var(--c-surplus-weak) 68%,
-    var(--c-surplus)
-  );
-}
-
-.heatmap-legend__ramp--sequential {
-  background: linear-gradient(
-    90deg,
-    var(--c-surface-2),
-    color-mix(in srgb, var(--c-accent) 45%, var(--c-surface)) 55%,
-    var(--c-accent)
-  );
-}
-
-.heatmap-legend__ticks {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--fs-xs);
-  color: var(--c-text-muted);
-}
-
-.heatmap-wrap--gap .heatmap-legend__ticks span:first-child {
-  color: var(--c-deficit);
-  font-weight: 600;
-}
-
-.heatmap-wrap--gap .heatmap-legend__ticks span:last-child {
-  color: var(--c-surplus);
-  font-weight: 600;
-}
-
-.heatmap-wrap--demand .heatmap-legend__ticks span:last-child {
-  color: var(--c-accent);
-  font-weight: 600;
+@media (max-width: 900px) {
+  .hm__hint,
+  .hm-key {
+    padding-inline: var(--sp-4);
+  }
 }

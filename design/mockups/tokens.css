@@ -1,0 +1,330 @@
+/*
+ * tokens.css — the IBM design language, as the Unified Foundry cockpit.
+ *
+ * SOURCE OF RECORD, NOT A PASTICHE. Every value below was extracted from
+ * @carbon/themes, @carbon/colors, @carbon/layout and @carbon/type by
+ * design/extract-carbon.mjs and design/extract-type.mjs, which read the packages
+ * rather than a screenshot or a docs page. Carbon IS the productised IBM Plex
+ * design language — same authors, same grid, same typeface — and it is built for
+ * exactly this: dense, data-bearing product UI.
+ *
+ * WHAT MAKES IT READ AS PLEX RATHER THAN AS A GENERIC DASHBOARD, in order:
+ *   1. Large display type at weight 300. heading06 is 42px/300 and heading07 is
+ *      54px/300. The light cut at size is the signature of that site; a 600-weight
+ *      heading is what every other dashboard does.
+ *   2. IBM Blue #0f62fe, and it means INTERACTION ONLY — link, focus, selected,
+ *      primary. It is never data. That is the discipline that keeps the semantic
+ *      colours legible, and it is Carbon's own rule.
+ *   3. Zero radius. Carbon is angular everywhere.
+ *   4. The 2x grid: a 13-step rem spacing scale, not an 8px ad-hoc ladder.
+ *   5. Letter-spacing on small text (0.16px at 14px, 0.32px at 12px). Tiny, and it
+ *      is a large part of why Carbon text looks engineered rather than default.
+ *
+ * COLOUR IS NEVER THE ONLY CHANNEL. Contracted vs pipeline is a 45-degree hatch;
+ * pipeline takes no hue of its own at all, because the pattern already carries it
+ * and the hue budget is better spent elsewhere. Rate tier is rule weight. Funding
+ * is a two-letter code plus, where it appears alone and legended, one of four
+ * CATEGORICAL colours from Carbon's data-visualisation palette — categorical data
+ * gets categorical colour, which is what that palette exists for.
+ *
+ * EVERY PAIR IS MEASURED, INCLUDING THE ONES NOTHING OBVIOUSLY RENDERS. The last
+ * palette shipped a header claiming zero failures while three semantic fills sat
+ * under 4.5:1, because the audit measured hue-on-surface and the heat cell paints
+ * hue-on-tint. Measure the pair the user reads. design/contrast.mjs does.
+ */
+
+/* ---- IBM Plex, self-hosted, vendored by design/vendor-fonts.mjs. No CDN. ---- */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-sans-latin-300-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans Condensed';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-sans-condensed-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: light;
+
+  /* ---- Surface. Carbon "white" theme, verbatim. ---- */
+  --bg: #ffffff;
+  --layer-01: #f4f4f4;
+  --layer-02: #ffffff;
+  --layer-hover: #e8e8e8;
+  --layer-accent: #e0e0e0;
+  --field-01: #f4f4f4;
+
+  /* ---- Border ---- */
+  --border-subtle: #e0e0e0;
+  --border-subtle-01: #c6c6c6;
+  --border-strong: #8d8d8d;
+  --border-inverse: #161616;
+
+  /* ---- Text ---- */
+  --text-primary: #161616;
+  --text-secondary: #525252;
+  --text-helper: #6f6f6f;
+  --text-on-color: #ffffff;
+  --text-inverse: #ffffff;
+
+  /* ---- IBM Blue. INTERACTION ONLY. Never data. ---- */
+  --interactive: #0f62fe;
+  --button-primary: #0f62fe;
+  --button-primary-hover: #0043ce;
+  --link: #0f62fe;
+  --link-hover: #0043ce;
+  --focus: #0f62fe;
+  --selected: #e0e0e0;
+
+  /* ---- Data semantics. Four meanings, four hues. ---- */
+  --deficit: #da1e28; /* support-error */
+  --surplus: #198038; /* green-60; darker than support-success so text clears AA */
+  --warn: #8e6a00; /* yellow-60; support-warning #f1c21b is an icon colour, not a text one */
+  --neutral: #525252; /* gray-70 */
+
+  /* ---- Pipeline takes NO hue. The 45-degree hatch is the channel. ---- */
+  --pipeline-ink: #525252;
+
+  /* ---- Rate tier: the channel is rule weight; this is only the label ink ---- */
+  --flex: #6f6f6f;
+
+  /* ---- Funding: CATEGORICAL, from Carbon's data-vis palette. Used only where
+     funding appears alone and legended; elsewhere it is the two-letter code. ---- */
+  --fund-core: #6929c4; /* purple-70 */
+  --fund-growth: #005d5d; /* teal-70 */
+  --fund-value: #9f1853; /* magenta-70 */
+  --fund-da: #684e00; /* yellow-70 */
+
+  /* ---- Tints. 12%, because at 22% the hue-on-tint pair failed AA. ---- */
+  --tint-deficit: color-mix(in srgb, var(--deficit) 6%, var(--bg));
+  --tint-surplus: color-mix(in srgb, var(--surplus) 6%, var(--bg));
+  --tint-warn: color-mix(in srgb, var(--warn) 6%, var(--bg));
+  --tint-selected: #edf5ff; /* blue-10 */
+
+  /* ---- The 2x grid. @carbon/layout spacing, verbatim. ---- */
+  --sp-01: 0.125rem;
+  --sp-02: 0.25rem;
+  --sp-03: 0.5rem;
+  --sp-04: 0.75rem;
+  --sp-05: 1rem;
+  --sp-06: 1.5rem;
+  --sp-07: 2rem;
+  --sp-08: 2.5rem;
+  --sp-09: 3rem;
+  --sp-10: 4rem;
+  --sp-11: 5rem;
+  --sp-12: 6rem;
+  --sp-13: 10rem;
+
+  /* ---- Type. @carbon/type sets, verbatim. ---- */
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-condensed: 'IBM Plex Sans Condensed', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Menlo', 'DejaVu Sans Mono', Courier, monospace;
+
+  --w-light: 300;
+  --w-regular: 400;
+  --w-semibold: 600;
+
+  /* label-01 / helper-text-01 / code-01 */
+  --fs-12: 0.75rem;
+  --ls-12: 0.32px;
+  --lh-12: 1.33333;
+  /* body-compact-01 / heading-compact-01 / code-02 */
+  --fs-14: 0.875rem;
+  --ls-14: 0.16px;
+  --lh-14: 1.28572;
+  /* body-02 / heading-02 */
+  --fs-16: 1rem;
+  --lh-16: 1.5;
+  /* heading-03 */
+  --fs-20: 1.25rem;
+  --lh-20: 1.4;
+  /* heading-04 */
+  --fs-28: 1.75rem;
+  --lh-28: 1.28572;
+  /* heading-05 */
+  --fs-32: 2rem;
+  --lh-32: 1.25;
+  /* heading-06 — 42/300, the Plex display cut */
+  --fs-42: 2.625rem;
+  --lh-42: 1.199;
+  /* heading-07 — 54/300 */
+  --fs-54: 3.375rem;
+  --lh-54: 1.199;
+
+  /* ---- Shape: Carbon is angular. ---- */
+  --radius: 0;
+
+  /* ---- Motion. @carbon/motion, verbatim.
+     Productive for anything the user is waiting on; expressive for anything
+     that is telling a story about a change. ---- */
+  --ease-productive: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-expressive: cubic-bezier(0.4, 0.14, 0.3, 1);
+  --ease-entrance: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+  --dur-fast-01: 70ms;
+  --dur-fast-02: 110ms;
+  --dur-moderate-01: 150ms;
+  --dur-moderate-02: 240ms;
+  --dur-slow-01: 400ms;
+  --dur-slow-02: 700ms;
+
+  /* ---- Z ladder ---- */
+  --z-grid-cell: 1;
+  --z-grid-head: 2;
+  --z-grid-corner: 4;
+  --z-header: 20;
+  --z-skip: 30;
+  --z-popover: 40;
+  --z-modal: 100;
+  --z-toast: 200;
+
+  /* ---- Layout ---- */
+  --header-h: 48px; /* Carbon's shell header is 3rem */
+  --rail-w: 16rem;
+  --grid-max: 1800px; /* a data grid past this stops being readable */
+  --row-dense: 2rem; /* Carbon data-table "xs"/compact */
+  --row-standard: 2.5rem; /* "sm" */
+}
+
+/* ======================================================================
+   g100 — Carbon's dark theme, verbatim. Near-black, not a blue cast.
+   ====================================================================== */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #161616;
+  --layer-01: #262626;
+  --layer-02: #393939;
+  --layer-hover: #333333;
+  --layer-accent: #393939;
+  --field-01: #262626;
+
+  --border-subtle: #393939;
+  --border-subtle-01: #525252;
+  --border-strong: #6f6f6f;
+  --border-inverse: #f4f4f4;
+
+  --text-primary: #f4f4f4;
+  --text-secondary: #c6c6c6;
+  --text-helper: #a8a8a8;
+  --text-on-color: #ffffff;
+  --text-inverse: #161616;
+
+  --interactive: #4589ff;
+  --button-primary: #0f62fe;
+  --button-primary-hover: #0353e9;
+  --link: #78a9ff;
+  --link-hover: #a6c8ff;
+  --focus: #ffffff;
+  --selected: #393939;
+
+  --deficit: #fa4d56;
+  --surplus: #42be65;
+  --warn: #f1c21b;
+  --neutral: #a8a8a8;
+
+  --pipeline-ink: #a8a8a8;
+  --flex: #a8a8a8;
+
+  --fund-core: #be95ff; /* purple-40 */
+  --fund-growth: #08bdba; /* teal-40 */
+  --fund-value: #ff7eb6; /* magenta-40 */
+  --fund-da: #d2a106; /* yellow-40 */
+
+  --tint-deficit: color-mix(in srgb, var(--deficit) 12%, var(--bg));
+  --tint-surplus: color-mix(in srgb, var(--surplus) 12%, var(--bg));
+  --tint-warn: color-mix(in srgb, var(--warn) 12%, var(--bg));
+  --tint-selected: #002d9c; /* blue-80 */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) {
+    color-scheme: dark;
+
+    --bg: #161616;
+    --layer-01: #262626;
+    --layer-02: #393939;
+    --layer-hover: #333333;
+    --layer-accent: #393939;
+    --field-01: #262626;
+
+    --border-subtle: #393939;
+    --border-subtle-01: #525252;
+    --border-strong: #6f6f6f;
+    --border-inverse: #f4f4f4;
+
+    --text-primary: #f4f4f4;
+    --text-secondary: #c6c6c6;
+    --text-helper: #a8a8a8;
+    --text-on-color: #ffffff;
+    --text-inverse: #161616;
+
+    --interactive: #4589ff;
+    --button-primary: #0f62fe;
+    --button-primary-hover: #0353e9;
+    --link: #78a9ff;
+    --link-hover: #a6c8ff;
+    --focus: #ffffff;
+    --selected: #393939;
+
+    --deficit: #fa4d56;
+    --surplus: #42be65;
+    --warn: #f1c21b;
+    --neutral: #a8a8a8;
+
+    --pipeline-ink: #a8a8a8;
+    --flex: #a8a8a8;
+
+    --fund-core: #be95ff;
+    --fund-growth: #08bdba;
+    --fund-value: #ff7eb6;
+    --fund-da: #d2a106;
+
+    --tint-deficit: color-mix(in srgb, var(--deficit) 12%, var(--bg));
+    --tint-surplus: color-mix(in srgb, var(--surplus) 12%, var(--bg));
+    --tint-warn: color-mix(in srgb, var(--warn) 12%, var(--bg));
+    --tint-selected: #002d9c;
+  }
+}

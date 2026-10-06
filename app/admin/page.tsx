@@ -44,38 +44,22 @@ import { AccessRefused, AccessUnavailable } from '../access-refused';
 import { isRevoked, listAppUsers, ROLES, type Role } from '../../db/roles.ts';
 import { UserActions } from './user-actions';
 
-const PAGE = { maxWidth: '72rem', margin: '0 auto', padding: 'var(--sp-6) var(--sp-5)' } as const;
-
-const TABLE = {
-  width: '100%',
-  borderCollapse: 'collapse',
-  fontSize: 'var(--fs-sm)',
-  textAlign: 'left',
-} as const;
-
-const TH = {
-  padding: 'var(--sp-2) var(--sp-3)',
-  borderBottom: '1px solid var(--c-border-strong)',
-  whiteSpace: 'nowrap',
-} as const;
-
-const TD = {
-  padding: 'var(--sp-3)',
-  borderBottom: '1px solid var(--c-border)',
-  verticalAlign: 'top',
-} as const;
-
-// `overflowX` because six columns of identifiers do not fit a laptop in
-// portrait, and a table that overflows its card silently clips the actions
-// column -- the one column the page exists for.
-const SCROLLER = { overflowX: 'auto' } as const;
-
-const SUB = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 'var(--fs-xs)',
-  color: 'var(--c-text-faint)',
-  wordBreak: 'break-all',
-} as const;
+// THE SIX INLINE OBJECTS ARE app/states.css's `.state-admin*` NOW, and one of
+// them was a carried defect rather than a style.
+//
+// `/admin` WAS THE APP'S FOURTH PAGE WIDTH. PROGRESS.md recorded it: an inline
+// `maxWidth: '72rem'`, invented here because the route sits outside the
+// `(cockpit)` group and so never received `.shell__content`. It is still
+// outside the group -- it must be, it reads no store and must not cause one to
+// be read -- but it no longer invents a measure. `.state-admin` takes
+// `--page-max` and the same `--page-gutter` and the same 2560 step the shell
+// uses, so a change to the page measure now reaches this page too instead of
+// leaving it behind at a number nobody remembers choosing.
+//
+// It also got WIDER, from 1152 to 1480, and that is the fix rather than a side
+// effect: this table has six columns, one of which is a 40-character opaque
+// identifier, and `72rem` is most of why the horizontal scroller below was
+// needed on an ordinary laptop in the first place.
 
 /**
  * What each role actually grants, in the reader's words rather than the
@@ -120,9 +104,9 @@ function Timestamp({ iso }: { iso: string | null }) {
   // a claim about the account's whole history that a NULL does not make -- the
   // column was added by a migration, so an older row can be null and still
   // belong to somebody who signs in daily.
-  if (iso === null) return <span style={{ color: 'var(--c-text-faint)' }}>&mdash;</span>;
+  if (iso === null) return <span className="state-admin__dash">&mdash;</span>;
   return (
-    <time dateTime={iso} className="num" style={{ whiteSpace: 'nowrap' }}>
+    <time dateTime={iso} className="num state-admin__when">
       {readableUtc(iso)}
     </time>
   );
@@ -148,43 +132,38 @@ export default async function AdminPage() {
   const users = await listAppUsers(await adminStore());
 
   return (
-    <main style={PAGE}>
+    <main className="state-admin">
       <p className="eyebrow">Administration</p>
-      <h1 style={{ fontSize: 'var(--fs-2xl)', margin: 'var(--sp-2) 0 var(--sp-3)' }}>
-        Who may use this cockpit
-      </h1>
-      <p style={{ color: 'var(--c-text-muted)', marginTop: 0, maxWidth: '46rem' }}>
+      <h1 className="state-admin__h">Who may use this cockpit</h1>
+      <p className="state-admin__lede">
         Anybody can register a passkey; nobody gets anything by doing it. A new sign-in lands here
         as <strong>pending</strong> and stays there until somebody on this page says otherwise.
       </p>
 
-      <section className="card" style={{ marginTop: 'var(--sp-5)' }}>
-        <div style={SCROLLER}>
-          <table style={TABLE}>
-            <caption
-              className="eyebrow"
-              style={{ textAlign: 'left', paddingBottom: 'var(--sp-3)' }}
-            >
+      <section className="card state-admin__card">
+        <div className="state-admin__scroll">
+          <table className="state-admin__t">
+            <caption className="eyebrow">
               {users.length === 1 ? '1 identity' : `${users.length} identities`}, oldest first
             </caption>
             <thead>
               <tr>
-                <th scope="col" className="eyebrow" style={TH}>
+                <th scope="col" className="eyebrow">
                   Identity
                 </th>
-                <th scope="col" className="eyebrow" style={TH}>
+                <th scope="col" className="eyebrow">
                   Role
                 </th>
-                <th scope="col" className="eyebrow" style={TH}>
+                <th scope="col" className="eyebrow">
                   Registered
                 </th>
-                <th scope="col" className="eyebrow" style={TH}>
+                <th scope="col" className="eyebrow">
                   Last seen
                 </th>
-                <th scope="col" className="eyebrow" style={TH}>
+                <th scope="col" className="eyebrow">
                   Status
                 </th>
-                <th scope="col" className="eyebrow" style={{ ...TH, textAlign: 'right' }}>
+                <th scope="col" className="eyebrow state-admin__right">
                   Actions
                 </th>
               </tr>
@@ -224,48 +203,35 @@ export default async function AdminPage() {
                 const identity = user.sub;
                 return (
                   <tr key={user.sub}>
-                    <th scope="row" style={{ ...TD, fontWeight: 400 }}>
-                      <code style={SUB}>{user.sub}</code>
+                    <th scope="row">
+                      <code className="state-admin__sub">{user.sub}</code>
                       {user.email === null ? null : (
-                        <div
-                          style={{
-                            marginTop: 'var(--sp-1)',
-                            color: 'var(--c-text-faint)',
-                            fontSize: 'var(--fs-xs)',
-                          }}
-                        >
+                        <div className="state-admin__hint">
                           self-asserted, unverified: {user.email}
                         </div>
                       )}
                       {isSelf ? (
-                        <div className="eyebrow" style={{ marginTop: 'var(--sp-1)' }}>
-                          This is you
-                        </div>
+                        <div className="eyebrow state-admin__hint">This is you</div>
                       ) : null}
                     </th>
-                    <td style={TD}>
-                      <div style={{ fontWeight: 600 }}>{user.role}</div>
-                      <div style={{ color: 'var(--c-text-faint)', fontSize: 'var(--fs-xs)' }}>
-                        {GRANTS[user.role]}
-                      </div>
+                    <td>
+                      <div className="state-admin__role">{user.role}</div>
+                      <div className="state-admin__grant">{GRANTS[user.role]}</div>
                     </td>
-                    <td style={TD}>
+                    <td>
                       <Timestamp iso={user.createdAt} />
                     </td>
-                    <td style={TD}>
+                    <td>
                       <Timestamp iso={user.lastSeenAt} />
                     </td>
-                    <td style={TD}>
+                    <td>
                       <span
-                        style={{
-                          fontWeight: 600,
-                          color: revoked ? 'var(--c-deficit)' : 'var(--c-surplus)',
-                        }}
+                        className={`state-admin__status state-admin__status--${revoked ? 'revoked' : 'active'}`}
                       >
                         {revoked ? 'Revoked' : 'Active'}
                       </span>
                     </td>
-                    <td style={{ ...TD, textAlign: 'right' }}>
+                    <td className="state-admin__right">
                       <UserActions
                         sub={user.sub}
                         identity={identity}
@@ -292,14 +258,14 @@ export default async function AdminPage() {
         503 and changes nothing rather than removing the row and letting the
         account come straight back as a new pending sign-up.
       */}
-      <p style={{ color: 'var(--c-text-muted)', fontSize: 'var(--fs-sm)', maxWidth: '46rem' }}>
+      <p className="state-admin__note">
         <strong>Revoke</strong> shuts an account out on its very next request and survives a
         re-login, and you can undo it. <strong>Delete</strong> also removes the identity from Auth0,
         so it needs that connection to be working — if it is not, nothing is deleted and the button
         says so.
       </p>
 
-      <p style={{ marginTop: 'var(--sp-6)' }}>
+      <p className="state-admin__back">
         <Link href="/">Back to the cockpit</Link>
       </p>
     </main>

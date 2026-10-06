@@ -1,52 +1,95 @@
 'use client';
 
-// Demand view — T4 project estimates (editable) + attributes, and the T3
-// demand-by-skill rollup. Owns: this file, ProjectCard, ProjectAttributeBar,
-// ProjectEstimateGrid, DemandRollup, demand.css.
+// Project Estimates — where the client estimate gets written, and where the
+// cost of writing it shows up.
+//
+// THE SHAPE IS THE STRIPI ESTIMATES SCREEN: a compact mesh hero asserting
+// something true about the quarter, a soft band carrying the two bases and
+// their arithmetic, then the card list in a two-region layout with the demand
+// rail beside it, and the skill × month heatmap as the closing instrument.
+// design/mockups/03-estimates-stripi.html is the reference; DESIGN.md is the
+// law where they disagree, and the three places they disagreed against real
+// data are written down in demandModel.ts, demandHero.ts and DemandRail.tsx.
+//
+// NOTHING IS DERIVED IN THIS FILE. Every figure and every sentence comes out
+// of demandModel.ts in one pass. This file owns STATE — which cards are open,
+// what is typed in the search box, which projects are picked for a merge, and
+// which dialog is mounted — and nothing else. What was here before was 808
+// lines with eight derivations in it, two of which had already drifted: the
+// header counted the in-quarter list while the drawer underneath it summed a
+// different set, and only the second one was scoped by search.
+//
+// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css widens the
+// container past 1800 only for a page that declares a second region, with
+// `.shell:has(.layout) .shell__content > :not(.layout):not(.meas)` — a
+// DIRECT-CHILD selector at (0,5,0), so a wrapping <div> would absorb it and
+// cancel the ultrawide behaviour. The rhythm between the blocks is margin, in
+// page.css. `--pc-cols` therefore lives on the layout's content column rather
+// than on a page wrapper; projectSections.css explains why every card list has
+// to be a stretch item of one box of one width.
+//
+// WHAT THIS FILE NO LONGER CONTAINS, each moved rather than deleted:
+//   the toolbar          -> EstimatesToolbar.tsx
+//   the sections + shelf -> EstimatesSections.tsx  (and its disclosure state)
+//   the card column      -> ProjectList.tsx
+//   the drawer           -> DemandRail.tsx, which is not a drawer any more
+//   every figure         -> demandModel.ts
+//   the hero strip       -> demandHero.ts
+//   the band             -> QuarterLedger.tsx
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Project } from '@/domain/types';
 import { estimatedQuartersByProject, quarterMonths } from '@/engine';
-import { formatMoney, formatSignedMoney } from '@/lib/format';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { useCost, useData, useKnownWoCodes } from '@/state/hooks';
+import {
+  useCost,
+  useData,
+  useDemandBySkillMonth,
+  useKnownWoCodes,
+  useOrderedSkills,
+} from '@/state/hooks';
 import { useSelectedQuarter } from '@/state/quarter';
 import { useStore } from '@/state/store';
-import { Button, DownloadIcon, EmptyState, Select } from '@/components/ui';
-import { announce } from '@/components/announce';
-import { ProjectCard } from './ProjectCard';
-import { partitionBySection } from './projectSections';
 import {
-  comparatorFor,
-  matchesQuery,
-  normalizeQuery,
-  SORT_OPTIONS,
-  type SortKey,
-} from './projectFinder';
-import { DemandSummaryDrawer } from './DemandSummaryDrawer';
+  Button,
+  EmptyState,
+  PageHero,
+  SectionCaption,
+  SectionHead,
+  type SelectOption,
+} from '@/components/ui';
+import { announce } from '@/components/announce';
+import { partitionBySection } from './projectSections';
+import { comparatorFor, matchesQuery, normalizeQuery, SORT_OPTIONS, type SortKey } from './projectFinder';
+import { buildDemandModel } from './demandModel';
+import { heroFigures } from './demandHero';
+import { QuarterLedger } from './QuarterLedger';
+import { EstimatesToolbar } from './EstimatesToolbar';
+import { EstimatesSections } from './EstimatesSections';
+import { DemandRail } from './DemandRail';
+import { DemandRollup } from './DemandRollup';
+import { MergeBar } from './MergeBar';
 import { CombinedTeamModal } from './CombinedTeamModal';
 import { ProjectsSummaryDialog } from './ProjectsSummaryDialog';
 import type { AmountLens } from '@/derive/estimateSplit';
-import {
-  isContractedIn,
-  projectEstimateSplit,
-  reducesNetPipeline,
-  woFor,
-  woLabel,
-} from '@/derive/project';
+import { isContractedIn, reducesNetPipeline, woFor, woLabel } from '@/derive/project';
 
 const FILTER_ALL = 'all';
 
 // How long the search box waits before it moves the page. See useDebouncedValue
-// for why this exists at all: the query scopes the money band and the demand
-// rollup, not just the card list.
+// for why this exists at all: the query scopes the band, the rail and the
+// heatmap, not just the card list.
 const SEARCH_DEBOUNCE_MS = 200;
 
 export function Demand() {
   const data = useData();
   const cost = useCost();
+  const skills = useOrderedSkills();
   const { selectedQuarter, setSelectedQuarter } = useSelectedQuarter();
   const addProject = useStore((s) => s.addProject);
+
+  const months = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
+
   // Projects open COLLAPSED by default — the page is a long list, so a compact
   // overview beats a wall of expanded grids. Seed from whatever projects exist
   // at first render…
@@ -62,6 +105,7 @@ export function Demand() {
     didInitCollapse.current = true;
     setCollapsedIds(new Set(data.projects.map((p) => p.id)));
   }, [data.projects]);
+
   // The just-added project to scroll into view + focus (cleared once handled).
   const [pendingScrollId, setPendingScrollId] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>(FILTER_ALL);
@@ -73,30 +117,7 @@ export function Demand() {
   // to preview a combined team composition. Nothing is persisted.
   const [mergeIds, setMergeIds] = useState<Set<string>>(new Set());
   const [mergeOpen, setMergeOpen] = useState(false);
-  // The projects-summary export dialog (table of the currently-visible projects).
   const [summaryOpen, setSummaryOpen] = useState(false);
-  // The archived shelf starts CLOSED, and its cards are not mounted until it
-  // opens. That is the whole reason archiving is worth having: the point is to
-  // stop looking at these, so the default cannot be a screenful of them.
-  const [archiveOpen, setArchiveOpen] = useState(false);
-  // The shelf keeps its OWN expansion set, and it is the mirror image of
-  // `collapsedIds`: that one lists what is explicitly collapsed (so the default
-  // is expanded, seeded shut at mount), this one lists what is explicitly
-  // expanded (so the default is collapsed, for ever).
-  //
-  // Sharing `collapsedIds` looked simpler and was wrong. You reach the Archive
-  // button by expanding the card, so a just-archived project is by definition
-  // NOT in `collapsedIds` -- it would land on the shelf fully open, grid and
-  // all, which is the opposite of putting something away.
-  const [shelfExpandedIds, setShelfExpandedIds] = useState<Set<string>>(new Set());
-  const toggleShelfExpanded = useCallback((id: string) => {
-    setShelfExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
 
   const toggleMerge = useCallback((id: string) => {
     setMergeIds((prev) => {
@@ -111,32 +132,26 @@ export function Demand() {
   const toggleCollapsed = useCallback((id: string) => {
     setCollapsedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }, []);
+  const isCollapsed = useCallback((id: string) => collapsedIds.has(id), [collapsedIds]);
 
   const collapseAll = () => setCollapsedIds(new Set(data.projects.map((p) => p.id)));
   const expandAll = () => setCollapsedIds(new Set());
-
   const allCollapsed = data.projects.length > 0 && collapsedIds.size >= data.projects.length;
   const allExpanded = collapsedIds.size === 0;
 
   // Filter options: status buckets + one entry per Work Order.
-  const filterOptions = useMemo(
+  const filterOptions = useMemo<SelectOption[]>(
     () => [
       { value: FILTER_ALL, label: 'All projects' },
       { value: 'pipeline', label: 'Pipeline (uncontracted)' },
       { value: 'contracted', label: 'Contracted (any WO)' },
       { value: 'descoped', label: 'Descoped' },
-      ...data.sows.map((s) => ({
-        value: `wo:${s.code}`,
-        label: woLabel(s.code, s.label),
-      })),
+      ...data.sows.map((s) => ({ value: `wo:${s.code}`, label: woLabel(s.code, s.label) })),
     ],
     [data.sows],
   );
@@ -149,14 +164,14 @@ export function Demand() {
   }, [filter]);
 
   // The query the page actually runs on: settled, not per-keystroke. See
-  // useDebouncedValue — this value scopes the money band and the demand rollup,
+  // useDebouncedValue — this value scopes the band, the rail and the heatmap,
   // so letting it change on every character makes the quarter's € a typing
   // artifact and fires one screen-reader announcement per letter.
   const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
   const normalizedQuery = useMemo(() => normalizeQuery(debouncedQuery), [debouncedQuery]);
 
   // projectId -> quarters with a priced (fte>0) cell. Drives both the "pipeline"
-  // dropdown test AND the selected-quarter scoping below.
+  // filter AND the selected-quarter scoping below.
   const estimatedByProject = useMemo(
     () => estimatedQuartersByProject(data.estimates, data.estimateRows),
     [data.estimates, data.estimateRows],
@@ -184,11 +199,11 @@ export function Demand() {
       Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.order - a.order;
     return data.projects
       .filter((p) => {
-        // ARCHIVED FIRST, and unconditionally: this array feeds the demand
-        // rollup, the Estimate/Actual/Variance band and the merge selection,
-        // all of which mean "the plan". A shelved project is in none of them,
-        // under any filter. It is listed in its own section at the foot of the
-        // page instead, so it is out of the way rather than out of reach.
+        // ARCHIVED FIRST, and unconditionally: this array feeds the model, the
+        // rail, the heatmap and the merge selection, all of which mean "the
+        // plan". A shelved project is in none of them, under any filter. It is
+        // listed in its own section at the foot of the page instead, so it is
+        // out of the way rather than out of reach.
         if (p.archived) return false;
         if (!matchesQuery(p, normalizedQuery)) return false; // search (all quarters)
         if (!inSelectedQuarter(p.id)) return false; // quarter scope (all filters)
@@ -201,26 +216,22 @@ export function Demand() {
           return filter === 'pipeline' && reducesNetPipeline(p, knownWo);
         }
         // The page is scoped to the selected quarter, so the status filters
-        // describe THAT quarter's state — not the project's other quarters. A
-        // project contracted for the selected quarter but with an uncontracted
-        // tail in a later quarter is "contracted" here, not "pipeline".
+        // describe THAT quarter's state — not the project's other quarters.
         if (filter === 'contracted') return isContractedIn(p, selectedQuarter);
         if (filter === 'pipeline') {
           const qs = estimatedByProject.get(p.id);
           return !!qs && qs.has(selectedQuarter) && !isContractedIn(p, selectedQuarter);
         }
-        if (filter.startsWith('wo:')) {
-          return woFor(p, selectedQuarter) === filter.slice(3);
-        }
+        if (filter.startsWith('wo:')) return woFor(p, selectedQuarter) === filter.slice(3);
         return true;
       })
       .sort(byNewest);
     // THE SORT STAYS `byNewest` even when the user has picked another order, and
-    // that is not an oversight. `quarterTotals` folds `estimate +=` / `actual +=`
-    // in this array's iteration order, and float addition is not associative — so
-    // re-sorting here could move the quarter's Estimate in its last bits, and the
-    // surplus/deficit colour class is chosen from that raw float. The user's sort
-    // is applied downstream, to arrays nothing sums.
+    // that is not an oversight. demandModel.ts folds `estimate +=` / `cost +=`
+    // in this array's iteration order, float addition is not associative, and
+    // the sign of the variance picks a colour class — so re-sorting here could
+    // move a rendered euro in its last bits. The user's sort is applied
+    // downstream, to arrays nothing sums.
   }, [
     data.projects,
     estimatedByProject,
@@ -237,24 +248,14 @@ export function Demand() {
   // projects the user never touched.
   const comparator = useMemo(() => comparatorFor(sortKey), [sortKey]);
 
-  // Sections for the selected quarter — ONLY under "All projects".
-  //
-  // Under a narrower filter the page renders one flat list, because sectioning
-  // there would contradict the control above it: the Pipeline filter admits an
-  // uncredited descoped project on purpose (it still reduces net pipeline), and
-  // filing that project under a "Descoped" heading while the dropdown reads
-  // "Pipeline (uncontracted)" states two opposite facts about it on one screen.
-  // A `wo:` filter is a single bucket by definition and would render three
-  // empty headings.
+  // Sections for the selected quarter — ONLY under "All projects". Under a
+  // narrower filter the page renders one flat list; EstimatesSections.tsx has
+  // the argument.
   const showSections = filter === FILTER_ALL;
   const sections = useMemo(
     () =>
       showSections
-        ? partitionBySection(
-            [...visibleProjects].sort(comparator),
-            selectedQuarter,
-            estimatedByProject,
-          )
+        ? partitionBySection([...visibleProjects].sort(comparator), selectedQuarter, estimatedByProject)
         : [],
     [showSections, visibleProjects, comparator, selectedQuarter, estimatedByProject],
   );
@@ -263,15 +264,22 @@ export function Demand() {
     [showSections, visibleProjects, comparator],
   );
 
-  // THE POINT OF THE WHOLE PAGE CHANGE: the projects the quarter scope hides.
+  // THE WAY OUT OF THE QUARTER SCOPE, AND IT IS NOT A LIST.
   //
-  // This used to be a number in the header and nothing else — the page told you
-  // an estimate existed and gave you no way to reach it. Search applies here
-  // too, so typing a name finds a project staffed in a quarter you are not
-  // looking at. It is deliberately NOT part of `visibleProjects`: nothing in
-  // this array may enter the demand rollup, the Estimate/Actual/Variance band,
-  // or the combined-team selection, all of which mean "this quarter".
-  const otherQuarterProjects = useMemo(
+  // The page hides projects whose priced effort lies entirely in other
+  // quarters, while the search box advertises "across every quarter". For a
+  // while those two facts were reconciled by a standing "Estimated in other
+  // quarters" section at the foot of the page. That section is gone — it was a
+  // second, read-only rendering of a project that also has a card somewhere,
+  // and it asked "which of these two do I edit?" on every page view.
+  //
+  // What must NOT come back with it is the failure it was added to end: a
+  // search that matches only out-of-quarter projects landing on "nothing found"
+  // with the answer unreachable. So the matches are still computed — but only
+  // to aim the EMPTY STATE at the quarter they live in. Nothing renders them,
+  // and the model is handed the conclusion rather than the list so that no
+  // component downstream is even able to.
+  const elsewhereMatches = useMemo(
     () =>
       data.projects
         .filter((p) => !p.archived && !inSelectedQuarter(p.id) && matchesQuery(p, normalizedQuery))
@@ -279,16 +287,28 @@ export function Demand() {
     [data.projects, inSelectedQuarter, normalizedQuery, comparator],
   );
 
+  // The quarter to send the user to, and the project that justifies it.
+  //
+  // CHRONOLOGICALLY, not lexically. A bare .sort() on quarter KEYS puts 'Q1.27'
+  // before 'Q4.26', so a project running Nov 26 - Jan 27 would send you to the
+  // far END of its range. Invisible while the seed spanned one quarter; the
+  // shift action makes a year-crossing horizon ordinary.
+  const elsewhereJump = useMemo(() => {
+    const first = elsewhereMatches[0];
+    if (!first) return null;
+    const quarters = [...(estimatedByProject.get(first.id) ?? [])].sort((a, b) =>
+      quarterMonths(a)[0].localeCompare(quarterMonths(b)[0]),
+    );
+    const quarter = quarters[0];
+    return quarter ? { name: first.name, quarter, others: elsewhereMatches.length - 1 } : null;
+  }, [elsewhereMatches, estimatedByProject]);
+
   // The shelf. DELIBERATELY NOT QUARTER-SCOPED, unlike every other list on
   // this page: quarter scope is a planning question, and an archived project
   // has left the plan. Scoping it would hide a shelved project behind whichever
   // quarter it used to run in — and since archiving also removes its months
   // from the global horizon, that quarter may no longer be offered in the
   // picker at all, which would make it unreachable rather than tucked away.
-  //
-  // Search still applies, so a name finds it. The page filter does NOT: those
-  // buckets (pipeline / contracted / a WO) all describe a project's place in
-  // the plan, and an archived project has none.
   const archivedProjects = useMemo(
     () =>
       data.projects.filter((p) => p.archived && matchesQuery(p, normalizedQuery)).sort(comparator),
@@ -304,8 +324,8 @@ export function Demand() {
   // The merge selection is scoped to what is on screen: a project the active
   // filter or quarter now hides drops out of it. DERIVED rather than pruned in
   // an effect — the effect version left one render where a hidden project still
-  // counted toward "can combine", and `mergeIds` itself can keep the raw picks
-  // so re-widening the filter brings them back.
+  // counted toward "can combine", and `mergeIds` itself keeps the raw picks so
+  // re-widening the filter brings them back.
   const visibleMergeIds = useMemo(() => {
     if (mergeIds.size === 0) return mergeIds;
     const visible = new Set(visibleProjects.map((p) => p.id));
@@ -313,19 +333,12 @@ export function Demand() {
     for (const id of mergeIds) if (visible.has(id)) next.add(id);
     return next.size === mergeIds.size ? mergeIds : next;
   }, [mergeIds, visibleProjects]);
-
-  // Stable array for the modal / demand hook (identity changes only on toggle).
   const mergeIdList = useMemo(() => [...visibleMergeIds], [visibleMergeIds]);
   const canCombine = mergeIdList.length >= 2;
 
   // If the picked set drops below 2 while the popup is open (cleared, filtered
   // away), close it — there's nothing left to merge.
   if (mergeOpen && !canCombine) setMergeOpen(false);
-
-  // The name at the top of the list, for the sort announcement.
-  const firstDisplayed = showSections
-    ? (sections[0]?.projects[0]?.name ?? otherQuarterProjects[0]?.name)
-    : (flatProjects[0]?.name ?? otherQuarterProjects[0]?.name);
 
   // Reset a stale filter (e.g. its Work Order was deleted) so the Select never
   // shows a value that's no longer an option. During render: an effect would
@@ -334,67 +347,56 @@ export function Demand() {
     setFilter(FILTER_ALL);
   }
 
-  // ANNOUNCE THE FILTER, because changing it silently rewrites the list of cards
-  // that exists — the whole page, as far as a screen reader is concerned — and
-  // the only thing that moves is a <select> the user is already standing on.
-  //
-  // AN EFFECT AND NOT THE onChange HANDLER, which is the opposite of the choice
-  // made for the quarter in AppShell, and the difference is the count. The
-  // useful sentence is "N of M", and N does not exist until `visibleProjects`
-  // has been recomputed for the new filter — the handler runs a render too
-  // early and would have to duplicate the whole predicate above to know it.
-  //
-  // Announcing the filter's PROGRAMMATIC changes as well is a feature here, not
-  // the accident it would have been for the quarter: `setFilter(FILTER_ALL)`
-  // above and in `handleAddProject` both change the visible list without the
-  // user touching the control, which is exactly the case that needs saying out
-  // loud. What must NOT announce is the count moving on its own — adding a
-  // project, editing an estimate into or out of the quarter — so the ref gates
-  // on the filter and the length is only ever read once that has changed.
-  //
-  // SEARCH AND SORT JOIN THE SAME GATE rather than getting their own announcers.
-  // The ref holds the CONTROLS — filter, the settled query, the sort key — so the
-  // rule above survives intact: none of them moves when a project is added or an
-  // estimate crosses the quarter boundary. Gating on the DEBOUNCED query and not
-  // the raw one matters for the same reason the debounce exists; per-keystroke
-  // announcements are the interruption this whole comment is about.
-  //
-  // Sort announces the new ORDER and the new first item, not a count: membership
-  // did not change, so "Showing N of M" would be a sentence about nothing, and
-  // the count-bearing shape stays unambiguous by being reserved for the two
-  // controls that really do change what is on the page.
-  const announcedControls = useRef({ filter, query: normalizedQuery, sortKey });
-  useEffect(() => {
-    const prev = announcedControls.current;
-    if (prev.filter === filter && prev.query === normalizedQuery && prev.sortKey === sortKey) {
-      return;
-    }
-    const sortOnly = prev.filter === filter && prev.query === normalizedQuery;
-    announcedControls.current = { filter, query: normalizedQuery, sortKey };
-    if (sortOnly) {
-      const order = SORT_OPTIONS.find((o) => o.value === sortKey)?.label ?? 'Newest';
-      announce(
-        firstDisplayed ? `Sorted by ${order}. ${firstDisplayed} first.` : `Sorted by ${order}.`,
-      );
-      return;
-    }
-    const label = filterOptions.find((o) => o.value === filter)?.label ?? 'All projects';
-    const n = visibleProjects.length;
-    const elsewhere = otherQuarterProjects.length;
-    announce(
-      `${label}. Showing ${n} of ${data.projects.length} project${n === 1 ? '' : 's'}.` +
-        (elsewhere > 0 ? ` ${elsewhere} more in other quarters.` : ''),
-    );
-  }, [
-    filter,
-    normalizedQuery,
-    sortKey,
-    filterOptions,
-    firstDisplayed,
-    visibleProjects.length,
-    otherQuarterProjects.length,
-    data.projects.length,
-  ]);
+  // SEARCH COUNTS AS NARROWING, and missing that is the subtle way to break
+  // this page: were this `filter !== FILTER_ALL`, typing in the search box
+  // would shrink the card list while the rail and the heatmap underneath kept
+  // summing every project in the quarter. One definition of "in view", used by
+  // the model, the rail and the roll-up alike.
+  const searching = normalizedQuery !== '';
+  const filtered = filter !== FILTER_ALL;
+  const scoped = filtered || searching;
+  const rollupProjectIds = useMemo(
+    () => (scoped ? visibleProjects.map((p) => p.id) : undefined),
+    [scoped, visibleProjects],
+  );
+
+  // ONE DEMAND PASS, SHARED. The rail ranks it, the heatmap draws it and the
+  // hero's lede quotes its average; three calls to the hook would be three
+  // chances for the three to disagree about what "in view" meant.
+  const demandCells = useDemandBySkillMonth(months, rollupProjectIds);
+
+  const model = useMemo(
+    () =>
+      buildDemandModel({
+        quarterKey: selectedQuarter,
+        months,
+        liveProjects,
+        visibleProjects,
+        cost,
+        demandCells,
+        skills,
+        searching,
+        filtered,
+        elsewhereJump,
+      }),
+    [
+      selectedQuarter,
+      months,
+      liveProjects,
+      visibleProjects,
+      cost,
+      demandCells,
+      skills,
+      searching,
+      filtered,
+      elsewhereJump,
+    ],
+  );
+
+  // The name at the top of the list, for the sort announcement. Only what is
+  // actually rendered: the out-of-quarter matches no longer appear on the page,
+  // so naming one of them as "first" would describe a list nobody can see.
+  const firstDisplayed = showSections ? sections[0]?.projects[0]?.name : flatProjects[0]?.name;
 
   // Add a project, then jump to it (newest-first, so it renders at the top) and
   // focus its name so it can be renamed straight away.
@@ -410,7 +412,6 @@ export function Demand() {
     // would silently no-op against an element that was never rendered.
     setQuery('');
     setCollapsedIds((prev) => {
-      // Ensure the new card is expanded even if "Collapse all" was active.
       if (!prev.has(project.id)) return prev;
       const next = new Set(prev);
       next.delete(project.id);
@@ -434,366 +435,179 @@ export function Demand() {
     setPendingScrollId(null);
   }, [pendingScrollId]);
 
-  // Scope the demand rollup to the visible projects when the page is narrowed
-  // (undefined = all projects). Memoized so the rollup's demand memo stays stable.
+  // ANNOUNCE THE FILTER, because changing it silently rewrites the list of cards
+  // that exists — the whole page, as far as a screen reader is concerned — and
+  // the only thing that moves is a <select> the user is already standing on.
   //
-  // SEARCH COUNTS AS NARROWING, and missing that is the subtle way to break this
-  // page: were this still `filter !== FILTER_ALL`, typing in the search box would
-  // shrink the card list while the demand drawer underneath kept summing every
-  // project in the quarter. One definition of "in view", used by both.
-  const searching = normalizedQuery !== '';
-  const scoped = filter !== FILTER_ALL || searching;
-  const rollupProjectIds = useMemo(
-    () => (scoped ? visibleProjects.map((p) => p.id) : undefined),
-    [scoped, visibleProjects],
-  );
-
-  // Selected-quarter roll-up across the VISIBLE projects: each project's Estimate
-  // share for this quarter (the same prorated figure its per-quarter chip shows)
-  // and its Actual, so the header reads "how much of the estimate lands in Q…".
-  const quarterTotals = useMemo(() => {
-    let estimate = 0;
-    let actual = 0;
-    let withEstimate = 0;
-    for (const p of visibleProjects) {
-      const byQuarter = cost.projectCostByQuarter.get(p.id);
-      actual += byQuarter?.get(selectedQuarter) ?? 0;
-      if (p.clientEstimate != null) {
-        withEstimate += 1;
-        estimate += projectEstimateSplit(p, cost).estimateByQuarter.get(selectedQuarter) ?? 0;
-      }
+  // AN EFFECT AND NOT THE onChange HANDLER, which is the opposite of the choice
+  // made for the quarter in AppShell, and the difference is the count. The
+  // useful sentence is "N of M", and N does not exist until `visibleProjects`
+  // has been recomputed for the new filter — the handler runs a render too
+  // early and would have to duplicate the whole predicate above to know it.
+  //
+  // Announcing the filter's PROGRAMMATIC changes as well is a feature here, not
+  // the accident it would have been for the quarter: `setFilter(FILTER_ALL)`
+  // above and in `handleAddProject` both change the visible list without the
+  // user touching the control. What must NOT announce is the count moving on
+  // its own — adding a project, editing an estimate into or out of the quarter
+  // — so the ref gates on the CONTROLS and the length is only ever read once
+  // one of those has changed.
+  //
+  // Sort announces the new ORDER and the new first item, not a count:
+  // membership did not change, so "Showing N of M" would be a sentence about
+  // nothing, and the count-bearing shape stays unambiguous by being reserved
+  // for the two controls that really do change what is on the page.
+  const announcedControls = useRef({ filter, query: normalizedQuery, sortKey });
+  useEffect(() => {
+    const prev = announcedControls.current;
+    if (prev.filter === filter && prev.query === normalizedQuery && prev.sortKey === sortKey) {
+      return;
     }
-    return { estimate, actual, variance: estimate - actual, withEstimate };
-  }, [visibleProjects, cost, selectedQuarter]);
+    const sortOnly = prev.filter === filter && prev.query === normalizedQuery;
+    announcedControls.current = { filter, query: normalizedQuery, sortKey };
+    if (sortOnly) {
+      const order = SORT_OPTIONS.find((o) => o.value === sortKey)?.label ?? 'Newest';
+      announce(
+        firstDisplayed ? `Sorted by ${order}. ${firstDisplayed} first.` : `Sorted by ${order}.`,
+      );
+      return;
+    }
+    const label = filterOptions.find((o) => o.value === filter)?.label ?? 'All projects';
+    const n = visibleProjects.length;
+    const elsewhere = elsewhereMatches.length;
+    // NAMES THE QUARTER rather than just counting. The out-of-quarter matches
+    // have no section to be listed in any more, so a bare "3 more in other
+    // quarters" would be a count with nothing behind it — the very dead end the
+    // section was built to close. Saying WHERE they are is the affordance.
+    announce(
+      `${label}. Showing ${n} of ${data.projects.length} project${n === 1 ? '' : 's'}.` +
+        (elsewhere > 0 && elsewhereJump
+          ? ` ${elsewhere} more outside ${selectedQuarter}, starting in ${elsewhereJump.quarter}.`
+          : ''),
+    );
+  }, [
+    filter,
+    normalizedQuery,
+    sortKey,
+    filterOptions,
+    firstDisplayed,
+    visibleProjects.length,
+    elsewhereMatches.length,
+    elsewhereJump,
+    selectedQuarter,
+    data.projects.length,
+  ]);
 
-  return (
-    <div className="demand">
-      <header className="demand__header">
-        <div className="demand__header-row">
-          <h1>Project Estimates</h1>
-          <div className="demand__header-tools">
-            <div className="demand__filter">
-              <input
-                type="search"
-                className="demand__search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search projects…"
-                aria-label="Search projects"
-                title="Search names, descriptions and Work Order codes — across every quarter, not just this one."
-              />
-              <span className="demand__filter-label">Show</span>
-              <Select
-                size="sm"
-                value={filter}
-                onChange={setFilter}
-                options={filterOptions}
-                ariaLabel="Filter projects"
-              />
-              <span className="demand__filter-label">Sort</span>
-              <Select
-                size="sm"
-                value={sortKey}
-                onChange={(v) => setSortKey(v as SortKey)}
-                options={
-                  SORT_OPTIONS as unknown as { value: string; label: string; title?: string }[]
-                }
-                ariaLabel="Sort projects"
-              />
-              <span className="demand__filter-count num">
-                {visibleProjects.length} of {liveProjects.length}
-              </span>
-              <span
-                className="demand__scope"
-                title={`Scoped to ${selectedQuarter} (set from the top bar). Projects staffed in other quarters are listed at the foot of the page.`}
-              >
-                <span className="demand__scope-q num">{selectedQuarter}</span>
-              </span>
-            </div>
-            <div className="demand__header-actions">
-              <Button
-                variant="subtle"
-                size="sm"
-                onClick={collapseAll}
-                disabled={data.projects.length === 0 || allCollapsed}
-              >
-                Collapse all
-              </Button>
-              <Button variant="subtle" size="sm" onClick={expandAll} disabled={allExpanded}>
-                Expand all
-              </Button>
-              <Button
-                variant="subtle"
-                size="sm"
-                onClick={() => setSummaryOpen(true)}
-                disabled={data.projects.length === 0}
-                title="Export a summary of pipeline or Work-Order amounts"
-              >
-                <DownloadIcon /> Export
-              </Button>
-              <Button onClick={handleAddProject}>Add project</Button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <p className="demand__hint">
-        Each project sets its own month horizon — extend or trim its columns from the project’s own
-        controls, and price each spanned quarter to a Work Order below. The cards are scoped to{' '}
-        <strong>{selectedQuarter}</strong> (set from the top bar); anything staffed in another
-        quarter is listed at the foot of the page, and search reaches all of them.
-      </p>
-
-      {visibleProjects.length > 0 && (
-        <section
-          className="quarter-estimate"
-          aria-label={`${selectedQuarter} estimate summary across the projects in view`}
-        >
-          <div className="quarter-estimate__lead">
-            <span className="quarter-estimate__q num">{selectedQuarter}</span>
-            <span className="quarter-estimate__caption">
-              across {visibleProjects.length} project{visibleProjects.length === 1 ? '' : 's'} in
-              view
-            </span>
-          </div>
-          <div className="quarter-estimate__figs">
-            <div className="qe-fig qe-fig--primary">
-              <span className="qe-fig__label">Estimate</span>
-              <span
-                className="qe-fig__value num"
-                title="Sum of each project's estimate share for this quarter (matches the per-quarter chips)."
-              >
-                {formatMoney(quarterTotals.estimate)}
-              </span>
-            </div>
-            <div className="qe-fig">
-              <span className="qe-fig__label">Actual</span>
-              <span className="qe-fig__value num">{formatMoney(quarterTotals.actual)}</span>
-            </div>
-            <div className="qe-fig">
-              <span className="qe-fig__label">Variance</span>
-              <span
-                className={
-                  'qe-fig__value num' +
-                  (quarterTotals.variance >= 0
-                    ? ' qe-fig__value--surplus'
-                    : ' qe-fig__value--deficit')
-                }
-              >
-                {formatSignedMoney(quarterTotals.variance)}
-              </span>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {data.projects.length === 0 ? (
+  // THE ONE BRANCH THAT IS NOT THE PAGE. An empty store has no quarter, no
+  // cost and no demand, so a hero asserting something about it would be a
+  // sentence computed from nothing. Contract takes the same exit for the same
+  // reason.
+  if (data.projects.length === 0) {
+    return (
+      <div className="card">
         <EmptyState
           title="No projects yet"
-          hint="Add a project to start building T4 role estimates."
+          hint="Add a project and this page gets a quarter: an estimate to write, a cost to check it against, and a demand profile for the team."
           action={<Button onClick={handleAddProject}>Add project</Button>}
         />
-      ) : (
-        <>
-          {visibleProjects.length === 0 ? (
-            <EmptyState
-              title={
-                searching
-                  ? `Nothing matching that search in ${selectedQuarter}`
-                  : filter === FILTER_ALL
-                    ? `No projects with effort in ${selectedQuarter}`
-                    : 'No projects match this filter'
-              }
-              hint={
-                otherQuarterProjects.length > 0
-                  ? 'There are matches in other quarters \u2014 they are listed below.'
-                  : searching
-                    ? 'No project in any quarter matches that search.'
-                    : filter === FILTER_ALL
-                      ? 'Switch quarters from the top bar to see projects staffed in another quarter.'
-                      : 'Try a different filter, or switch quarters from the top bar.'
-              }
-              action={
-                searching ? (
-                  <Button variant="subtle" onClick={() => setQuery('')}>
-                    Clear search
-                  </Button>
-                ) : filter === FILTER_ALL ? undefined : (
-                  <Button variant="subtle" onClick={() => setFilter(FILTER_ALL)}>
-                    Clear filter
-                  </Button>
-                )
-              }
-            />
-          ) : showSections ? (
-            sections.map(({ section, label, hint, projects }) => (
-              <section
-                key={section}
-                className="demand__section"
-                aria-labelledby={`demand-section-${section}`}
-              >
-                <div className="demand__section-head">
-                  <h2 id={`demand-section-${section}`} className="demand__section-title">
-                    {label}
-                    <span className="demand__section-count num">{projects.length}</span>
-                  </h2>
-                  <p className="demand__section-hint">{hint}</p>
-                </div>
-                <div className="demand__projects">
-                  {projects.map((project) => (
-                    <ProjectCard
-                      key={project.id}
-                      project={project}
-                      collapsed={collapsedIds.has(project.id)}
-                      onToggleCollapsed={() => toggleCollapsed(project.id)}
-                      mergeSelected={mergeIds.has(project.id)}
-                      onToggleMerge={() => toggleMerge(project.id)}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))
-          ) : (
-            <div className="demand__projects">
-              {flatProjects.map((project) => (
-                <ProjectCard
-                  key={project.id}
-                  project={project}
-                  collapsed={collapsedIds.has(project.id)}
-                  onToggleCollapsed={() => toggleCollapsed(project.id)}
-                  mergeSelected={mergeIds.has(project.id)}
-                  onToggleMerge={() => toggleMerge(project.id)}
-                />
-              ))}
-            </div>
-          )}
+      </div>
+    );
+  }
 
-          {/* OUTSIDE the empty-state branch above, on purpose: a search that
-              matches only projects staffed in other quarters must not land on
-              "nothing found" with the answer hidden underneath it. That is the
-              exact failure this section was added to end. */}
-          {otherQuarterProjects.length > 0 && (
-            <section
-              className="demand__section demand__section--elsewhere"
-              aria-labelledby="demand-section-elsewhere"
-            >
-              <div className="demand__section-head">
-                <h2 id="demand-section-elsewhere" className="demand__section-title">
-                  Estimated in other quarters
-                  <span className="demand__section-count num">{otherQuarterProjects.length}</span>
-                </h2>
-                <p className="demand__section-hint">
-                  No effort in {selectedQuarter}. Jump to the quarter a project runs in to edit it.
-                </p>
-              </div>
-              <ul className="elsewhere">
-                {otherQuarterProjects.map((project) => {
-                  // CHRONOLOGICALLY, not lexically. A bare .sort() on quarter
-                  // KEYS puts 'Q1.27' before 'Q4.26', so a project running
-                  // Nov 26 - Jan 27 read "Q1.27 - Q4.26" and its Go-to button
-                  // jumped to the far END of the range. Invisible while the
-                  // seed spanned one quarter; the shift action makes a
-                  // year-crossing horizon ordinary. Same trap the roster
-                  // migration calls out in db/migrations/0003_resource_quarter.sql.
-                  const quarters = [...(estimatedByProject.get(project.id) ?? [])].sort((a, b) =>
-                    quarterMonths(a)[0].localeCompare(quarterMonths(b)[0]),
-                  );
-                  const first = quarters[0];
-                  const horizon =
-                    quarters.length > 1
-                      ? `${first} \u2013 ${quarters[quarters.length - 1]}`
-                      : first;
-                  return (
-                    <li key={project.id} className="elsewhere__row">
-                      <span className="elsewhere__name">{project.name}</span>
-                      <span className="elsewhere__horizon num">{horizon}</span>
-                      {/* An em dash, not a euro zero: ProjectCard renders an
-                          unpriced project the same way, and "not priced yet" is
-                          a different statement from "worth nothing". */}
-                      <span className="elsewhere__est num">
-                        {project.clientEstimate != null
-                          ? formatMoney(project.clientEstimate)
-                          : '\u2014'}
-                      </span>
-                      <Button
-                        variant="subtle"
-                        size="sm"
-                        onClick={() => setSelectedQuarter(first)}
-                        title={`Switch the page to ${first}, where this project is staffed`}
-                      >
-                        Go to {first}
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-        </>
-      )}
+  return (
+    <>
+      {/* `register` IS LEFT AT ITS DEFAULT, WHICH IS COMPACT. DESIGN.md lists
+          estimates among the four screens that take it, and the reason applies
+          here harder than anywhere: this is the surface somebody opens forty
+          times a day to change a number, and a full hero would put the first
+          card below the fold on a 1080-tall screen. */}
+      <PageHero
+        eyebrow={model.eyebrow}
+        headline={model.headline}
+        lede={model.lede}
+        primary={{ label: model.ctaLabel, href: '/contract' }}
+        secondary={{ label: 'See when it lands →', href: '/roadmap' }}
+        figures={heroFigures(model)}
+      />
 
-      {/* OUTSIDE the "are there any projects" branch above, on purpose: the
-          shelf has to be reachable on a page whose live list is empty, which
-          is exactly the page you get after archiving the last of them. */}
-      {archivedProjects.length > 0 && (
-        <section
-          className="demand__section demand__section--archived"
-          aria-labelledby="demand-section-archived"
-        >
-          <div className="demand__section-head">
-            <h2 id="demand-section-archived" className="demand__section-title">
-              <button
-                type="button"
-                className="demand__disclosure"
-                aria-expanded={archiveOpen}
-                aria-controls="demand-archived-list"
-                onClick={() => setArchiveOpen((v) => !v)}
-              >
-                <span
-                  className={`demand__disclosure-chevron${archiveOpen ? ' is-open' : ''}`}
-                  aria-hidden="true"
-                />
-                Archived
-                <span className="demand__section-count num">{archivedProjects.length}</span>
-              </button>
-            </h2>
-            <p className="demand__section-hint">
-              Kept, but out of every figure &mdash; no demand, no cost, no pipeline. Unarchive to
-              put one back into the plan.
-            </p>
-          </div>
-          {archiveOpen && (
-            <div className="demand__projects" id="demand-archived-list">
-              {archivedProjects.map((project) => (
-                <ProjectCard
-                  key={project.id}
-                  project={project}
-                  collapsed={!shelfExpandedIds.has(project.id)}
-                  onToggleCollapsed={() => toggleShelfExpanded(project.id)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+      <QuarterLedger model={model} />
 
-      <DemandSummaryDrawer projectIds={rollupProjectIds} />
+      <div className="layout page-inset">
+        {/* `--pc-cols` LIVES HERE AND NOT ON A PAGE WRAPPER, because a wrapper
+            is what the ultrawide selector cannot survive. Every card list
+            below is a stretch item of this one box, which is the whole of why
+            collapsed rows line up across sections — projectSections.css. */}
+        <div className="dm-main">
+          <SectionHead
+            title="Project Estimates"
+            note={model.listNote}
+          />
+
+          <EstimatesToolbar
+            query={query}
+            onQuery={setQuery}
+            filter={filter}
+            onFilter={setFilter}
+            filterOptions={filterOptions}
+            sortKey={sortKey}
+            onSort={setSortKey}
+            inView={model.inView}
+            liveCount={model.liveCount}
+            onCollapseAll={collapseAll}
+            onExpandAll={expandAll}
+            // NO `projects.length === 0` GUARD ON THESE TWO, unlike the
+            // version this replaces: the empty store takes the early return
+            // above, so this toolbar never renders without a project and the
+            // guard would be dead logic that reads as a live condition.
+            collapseDisabled={allCollapsed}
+            expandDisabled={allExpanded}
+            onExport={() => setSummaryOpen(true)}
+            exportDisabled={false}
+            onAdd={handleAddProject}
+          />
+
+          <EstimatesSections
+            model={model}
+            sections={sections}
+            flatProjects={flatProjects}
+            archivedProjects={archivedProjects}
+            isCollapsed={isCollapsed}
+            onToggleCollapsed={toggleCollapsed}
+            isMergeSelected={(id) => mergeIds.has(id)}
+            onToggleMerge={toggleMerge}
+            onJump={setSelectedQuarter}
+            onClearSearch={() => setQuery('')}
+            onClearFilter={() => setFilter(FILTER_ALL)}
+          />
+        </div>
+
+        <aside>
+          <DemandRail model={model} />
+        </aside>
+      </div>
+
+      {/* THE CLOSING INSTRUMENT, AND IT USED TO BE A CLOSED DRAWER. The Cockpit
+          dropped its gap/demand toggle on the stated grounds that the
+          sequential demand heatmap "still lives in Demand where it answers
+          that screen's question". It lived behind an `inert` body under a
+          handle. It does not any more. */}
+      <section className="dm-heat page-inset" aria-labelledby="dm-heat-h">
+        <SectionHead
+          id="dm-heat-h"
+          title={`What ${model.quarterKey} asks of each skill`}
+          note={model.heatNote}
+        />
+        <DemandRollup demand={demandCells} tableName={model.heatTableName} />
+        <SectionCaption>{model.heatCap}</SectionCaption>
+      </section>
 
       {mergeIds.size > 0 && (
-        <div className="merge-bar" role="region" aria-label="Combined team selection">
-          <span className="merge-bar__count num">{mergeIds.size} selected</span>
-          <span className="merge-bar__hint">
-            {canCombine ? 'Preview the merged team' : 'Pick at least one more project'}
-          </span>
-          <div className="merge-bar__actions">
-            <Button variant="subtle" size="sm" onClick={clearMerge}>
-              Clear
-            </Button>
-            <Button size="sm" disabled={!canCombine} onClick={() => setMergeOpen(true)}>
-              Combine team
-            </Button>
-          </div>
-        </div>
+        <MergeBar
+          count={mergeIds.size}
+          canCombine={canCombine}
+          onClear={clearMerge}
+          onCombine={() => setMergeOpen(true)}
+        />
       )}
 
       {mergeOpen && (
@@ -811,7 +625,7 @@ export function Demand() {
           initialLens={initialLens}
         />
       )}
-    </div>
+    </>
   );
 }
 

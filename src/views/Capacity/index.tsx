@@ -1,8 +1,7 @@
 'use client';
 
-// Team Capacity view (T1 weekly capacity + T2 supply roll-up). Staff the
-// selected quarter, edit its weekly FTE per area, and read the resulting
-// skill × month supply.
+// Team Capacity — the roster, and the 144 cells everything else on this screen
+// is worked out from.
 //
 // EVERY PERSON COUNT ON THIS PAGE IS THE SELECTED QUARTER'S ROSTER, never
 // `data.resources`. The two differ the moment anybody is staffed in one quarter
@@ -10,32 +9,57 @@
 // people the engagement has ever had, and this view is about who is on the team
 // in Q4. Reading the global list here is what made Headcount identical in every
 // quarter and made a person added while viewing Q4 appear in Q3 as well.
+//
+// THE SHAPE IS design/mockups/02-capacity-stripi.html: a compact mesh hero that
+// asserts something true about the roster, the orphan warning directly under
+// it, a soft band carrying the skill roll-up and the argument, then the grids
+// in a two-region layout with a rail. DESIGN.md is the law where the two
+// disagree, and views/Cockpit/ is the pattern this follows — a model file
+// computes every figure and every sentence in one pass, so the hero, the band,
+// the grids and the rail cannot disagree with each other.
+//
+// NOTHING IS DERIVED IN THIS FILE except what the Add form needs to offer. The
+// numbers come out of capacityModel.ts.
+//
+// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css widens the
+// container past 1800 only for a page that declares a second region, and it
+// does it with `.shell:has(.layout) .shell__content > :not(.layout)` — a
+// DIRECT-CHILD selector, so the blocks have to be children of <main>. One
+// wrapper <div> around them caps the rail grid at 1800 on a 3440 screen and
+// quietly cancels the ultrawide behaviour. The rhythm between them is margin
+// (cockpit.css's `.hero + .band` / `.band + .layout` pair).
 
 import { useMemo, useState, type FormEvent } from 'react';
 import { AREAS } from '@/domain/period';
 import type { Area } from '@/domain/types';
-import { useData, useOrderedSkills, useQuarterRoster, useSupplyBySkillMonth } from '@/state/hooks';
+import { useData, useOrderedSkills, useQuarterRoster } from '@/state/hooks';
 import { useStore } from '@/state/store';
 import { useSelectedQuarter } from '@/state/quarter';
-import { quarterMonths } from '@/engine';
+import { indexAllocations, quarterMonths } from '@/engine';
+import { orphanAllocations } from '@/engine/capacity';
 import { formatFte } from '@/lib/format';
-import { Button, EmptyState, Select } from '@/components/ui';
-import { SummaryDrawer } from '@/components/SummaryDrawer';
+import { Button, EmptyState, SectionCaption, SectionHead, Select } from '@/components/ui';
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { CopyRosterControl } from './CopyRosterControl';
-import { SupplyRollup } from './SupplyRollup';
-import { areaOptions, areaSections } from './areaSections';
-import { averageMonthlyTotal } from '@/engine/rollup';
+import { CapacityHero } from './CapacityHero';
+import { OrphanBanner } from './OrphanBanner';
+import { SkillRead } from './SkillRead';
+import { RosterRail } from './RosterRail';
+import { areaOptions } from './areaSections';
+import { buildCapacityModel, orphanReport } from './capacityModel';
 
 /** The Add form's "not an existing person" sentinel. Not a valid resource id. */
 const NEW_PERSON = '';
+
+/** The hero's one filled pill scrolls here. */
+const ROSTER_ANCHOR = 'capacity-roster';
 
 export function Capacity() {
   const data = useData();
   const skills = useOrderedSkills();
   const addResource = useStore((s) => s.addResource);
   const addExistingResourceToQuarter = useStore((s) => s.addExistingResourceToQuarter);
-  const { selectedQuarter, availableQuarters } = useSelectedQuarter();
+  const { selectedQuarter, availableQuarters, setSelectedQuarter } = useSelectedQuarter();
   const months = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
   const roster = useQuarterRoster(selectedQuarter);
 
@@ -91,9 +115,6 @@ export function Capacity() {
 
   // Quarters that could be copied FROM: they hold a roster, they are not this
   // one, and the switcher offers them — chronological, because that list is.
-  // Restricting to the switcher's quarters keeps the ordering honest without a
-  // second quarter-key parser, and a quarter you cannot navigate to is not one
-  // whose copy you could go and check.
   const sourceQuarters = useMemo(() => {
     const staffed = new Set(data.resourceQuarters.map((m) => m.quarterKey));
     return availableQuarters.filter((q) => q !== selectedQuarter && staffed.has(q));
@@ -107,14 +128,30 @@ export function Capacity() {
     return before.at(-1) ?? sourceQuarters[0] ?? '';
   }, [sourceQuarters, availableQuarters, selectedQuarter]);
 
-  // The DATA decides which sections exist; AREAS only decides the order of the
-  // ones it knows about. ./areaSections.ts carries why that distinction is not
-  // a nicety — as a filter it returned [] for the live store and the view went
-  // blank under a Headcount tile still reading 15.
-  const areasWithResources = useMemo(() => areaSections(AREAS, roster), [roster]);
+  const allocIdx = useMemo(() => indexAllocations(data.allocations), [data.allocations]);
 
-  const supply = useSupplyBySkillMonth(months);
-  const teamFteQAvg = averageMonthlyTotal(supply, months);
+  // THE CORRUPTION CHECK RUNS OVER THE WHOLE FILE, not over the quarter on
+  // screen, and that is the entire point of surfacing it here: an orphan cell
+  // is invisible precisely where it lives. `orphanAllocations` is pure and
+  // cheap and has had no caller since the day it was written.
+  const orphans = useMemo(
+    () => orphanReport(orphanAllocations(data), data.resources, selectedQuarter, availableQuarters),
+    [data, selectedQuarter, availableQuarters],
+  );
+
+  const model = useMemo(
+    () =>
+      buildCapacityModel({
+        quarterKey: selectedQuarter,
+        months,
+        roster,
+        skills,
+        areaOrder: AREAS,
+        allocIdx,
+        orphans,
+      }),
+    [selectedQuarter, months, roster, skills, allocIdx, orphans],
+  );
 
   const canAdd = picked !== null || (name.trim().length > 0 && skillProfileId.length > 0);
 
@@ -137,140 +174,173 @@ export function Capacity() {
         target={selectedQuarter}
         sources={sourceQuarters}
         defaultSource={defaultSource}
-        placement={roster.length === 0 ? 'empty' : 'toolbar'}
+        placement={model.empty ? 'empty' : 'toolbar'}
       />
     ) : null;
 
   return (
-    <div className="capacity">
-      <header className="capacity__header">
-        <div className="capacity__header-row">
-          <h1>Team Capacity — {selectedQuarter}</h1>
-        </div>
-        <p className="capacity__caption">
-          Every quarter carries its own roster and its own weekly FTE: staffing someone here staffs
-          them in {selectedQuarter} and nowhere else. Copy a quarter forward when the team carries
-          over, then edit what changed. Monthly FTE is the plain average of the 4 weeks.
-        </p>
-      </header>
+    <>
+      <CapacityHero model={model} rosterAnchor={ROSTER_ANCHOR} />
 
-      <div className="capacity__summary">
-        <div className="capacity__stat glass">
-          <span className="capacity__stat-label">Headcount</span>
-          <span className="capacity__stat-value num">{roster.length}</span>
-        </div>
-        <div className="capacity__stat glass">
-          <span className="capacity__stat-label">Team FTE · Q avg</span>
-          <span className="capacity__stat-value num">
-            {formatFte(teamFteQAvg)}
-            <span className="capacity__stat-unit">FTE</span>
-          </span>
-        </div>
-        <div className="capacity__stat glass">
-          <span className="capacity__stat-label">Areas staffed</span>
-          <span className="capacity__stat-value num">{areasWithResources.length}</span>
-        </div>
-      </div>
-
-      <div className="capacity__toolbar">
-        {/* aria-label="Add resource" is the landmark e2e/fixtures.ts waits on for
-            every capacity assertion, so this form stays mounted in every state
-            of the view and keeps that exact name. Extend it; never rename it. */}
-        <form className="capacity__add" onSubmit={handleSubmit} aria-label="Add resource">
-          <span className="capacity__add-label">Add resource</span>
-          {offRoster.length > 0 && (
-            <Select
-              value={existingId}
-              onChange={setExistingId}
-              options={[
-                { value: NEW_PERSON, label: 'New person…' },
-                ...offRoster.map((r) => ({
-                  value: r.id,
-                  label: r.name,
-                  title: `${r.area} · ${skillNameById.get(r.skillProfileId) ?? '—'}`,
-                })),
-              ]}
-              ariaLabel="Who to add"
-            />
-          )}
-          {picked ? (
-            // Name, area and skill are person-level facts, shared by every
-            // quarter they are staffed in and already set. Showing the inputs
-            // would invite an edit this form does not make — the grid's
-            // inline-editable name and Data & Settings are where that happens.
-            <span className="capacity__add-note">
-              {picked.area} · {skillNameById.get(picked.skillProfileId) ?? '—'} · already on the
-              team, joining {selectedQuarter}
-            </span>
-          ) : (
-            <>
-              <input
-                className="capacity__add-input"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Resource name"
-                aria-label="Resource name"
-              />
-              <Select
-                value={area}
-                onChange={setArea}
-                options={areaChoices.map((a) => ({ value: a, label: a }))}
-                ariaLabel="Area"
-              />
-              <Select
-                value={skillProfileId}
-                onChange={setSkillProfileId}
-                options={skills.map((s) => ({ value: s.id, label: s.name }))}
-                ariaLabel="Skill"
-              />
-            </>
-          )}
-          <Button type="submit" variant="subtle" disabled={!canAdd}>
-            Add
-          </Button>
-        </form>
-
-        {roster.length > 0 && copyControl}
-      </div>
-
-      {/* An unstaffed quarter used to be a BLANK PAGE: the sections below are one
-          per staffed area, so zero areas rendered zero sections and DataGrid's
-          own empty state never mounted to say anything. */}
-      {roster.length === 0 ? (
-        <EmptyState
-          title={`Nobody is staffed in ${selectedQuarter}`}
-          hint={
-            copyControl
-              ? // The copied FTE is a starting point and the hint has to say so:
-                // the live data staffs Q3.26 and Q4.26 at genuinely different
-                // levels, so a copy taken as the answer would be wrong.
-                'Copy a quarter that already has one, or add someone above. Copied FTE is a starting point to edit — quarters are rarely staffed alike.'
-              : 'Add someone above to start the roster. Once another quarter is staffed you can copy it forward instead of typing the team out twice.'
-          }
-          action={copyControl}
-        />
-      ) : (
-        areasWithResources.map((a) => (
-          <section key={a} className="capacity__section">
-            <h2 className="capacity__section-title">{a}</h2>
-            <WeeklyCapacityGrid area={a} months={months} quarterKey={selectedQuarter} />
-          </section>
-        ))
-      )}
-
-      <SummaryDrawer
-        title="Supply by skill and month"
-        teaser={
-          <>
-            <span className="summary-drawer__teaser-label">Avg</span>
-            {formatFte(teamFteQAvg)} FTE/mo
-          </>
+      {/* THE ORPHAN WARNING RIDES THE BAND'S `lead` SLOT rather than sitting
+          between the hero and the band as its own block. Same position on
+          screen — `band__lead` is full width and above the two columns — and
+          it costs no local CSS: the slot has the measure and the rhythm, both
+          of which a bare `.ui-banner` between two page blocks would have had
+          to restate. page.css's rhythm rule is
+          `:is(.hero, .band) + :is(.band, .layout, ...)`, so a block wedged
+          between the hero and the band stops that selector matching across
+          itself and collapses the three. */}
+      <SkillRead
+        model={model}
+        lead={
+          model.orphans ? (
+            <OrphanBanner report={model.orphans} onGoToQuarter={setSelectedQuarter} />
+          ) : null
         }
-      >
-        <SupplyRollup months={months} />
-      </SummaryDrawer>
-    </div>
+      />
+
+      <div className="layout page-inset capacity-layout">
+        <div id={ROSTER_ANCHOR}>
+          <div className="capacity__toolbar">
+            {/* aria-label="Add resource" is the landmark e2e/fixtures.ts waits on for
+                every capacity assertion, so this form stays mounted in every state
+                of the view and keeps that exact name. Extend it; never rename it. */}
+            <form className="capacity__add" onSubmit={handleSubmit} aria-label="Add resource">
+              <span className="capacity__add-label">Add resource</span>
+              {offRoster.length > 0 && (
+                <Select
+                  value={existingId}
+                  onChange={setExistingId}
+                  options={[
+                    { value: NEW_PERSON, label: 'New person…' },
+                    ...offRoster.map((r) => ({
+                      value: r.id,
+                      label: r.name,
+                      title: `${r.area} · ${skillNameById.get(r.skillProfileId) ?? '—'}`,
+                    })),
+                  ]}
+                  ariaLabel="Who to add"
+                />
+              )}
+              {picked ? (
+                // Name, area and skill are person-level facts, shared by every
+                // quarter they are staffed in and already set. Showing the inputs
+                // would invite an edit this form does not make — the grid's
+                // inline-editable name and Data & Settings are where that happens.
+                <span className="capacity__add-note">
+                  {picked.area} · {skillNameById.get(picked.skillProfileId) ?? '—'} · already on the
+                  team, joining {selectedQuarter}
+                </span>
+              ) : (
+                <>
+                  <input
+                    className="capacity__add-input"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Resource name"
+                    aria-label="Resource name"
+                  />
+                  <Select
+                    value={area}
+                    onChange={setArea}
+                    options={areaChoices.map((a) => ({ value: a, label: a }))}
+                    ariaLabel="Area"
+                  />
+                  <Select
+                    value={skillProfileId}
+                    onChange={setSkillProfileId}
+                    options={skills.map((s) => ({ value: s.id, label: s.name }))}
+                    ariaLabel="Skill"
+                  />
+                </>
+              )}
+              <Button type="submit" variant="subtle" disabled={!canAdd}>
+                Add
+              </Button>
+            </form>
+
+            {!model.empty && copyControl}
+
+            {!model.empty ? (
+              <span className="capacity__count num">
+                {model.headcount} {model.headcount === 1 ? 'person' : 'people'} · {model.cellCount}{' '}
+                editable cells · {formatFte(model.qAvg)} FTE/mo
+              </span>
+            ) : null}
+          </div>
+
+          {/* An unstaffed quarter used to be a BLANK PAGE: the sections below are one
+              per staffed area, so zero areas rendered zero sections and DataGrid's
+              own empty state never mounted to say anything. */}
+          {model.empty ? (
+            <EmptyState
+              title={`Nobody is staffed in ${selectedQuarter}`}
+              hint={
+                copyControl
+                  ? // The copied FTE is a starting point and the hint has to say so:
+                    // the live data staffs Q3.26 and Q4.26 at genuinely different
+                    // levels, so a copy taken as the answer would be wrong.
+                    'Copy a quarter that already has one, or add someone above. Copied FTE is a starting point to edit — quarters are rarely staffed alike.'
+                  : 'Add someone above to start the roster. Once another quarter is staffed you can copy it forward instead of typing the team out twice.'
+              }
+              action={copyControl}
+            />
+          ) : (
+            model.areas.map((section) => (
+              <section
+                key={section.area}
+                className="capacity__section"
+                aria-labelledby={`cap-area-${section.area}`}
+              >
+                <SectionHead
+                  id={`cap-area-${section.area}`}
+                  title={section.area}
+                  note={
+                    <>
+                      {section.people.length} {section.people.length === 1 ? 'person' : 'people'} ·{' '}
+                      {formatFte(section.qAvg)} FTE · {section.note}
+                    </>
+                  }
+                />
+                <WeeklyCapacityGrid
+                  section={section}
+                  months={months}
+                  quarterKey={selectedQuarter}
+                />
+              </section>
+            ))
+          )}
+
+          {/* THE LEGEND'S SWATCHES ARE THIS SCREEN'S OWN MARKS, which is the
+              mockup's note about it: every mark in these grids is a box holding
+              a figure, and a legend drawn as coloured bars would not match the
+              field it explains. */}
+          {!model.empty ? (
+            <div className="cap-leg">
+              <span className="cap-leg__i">
+                <i className="cap-leg__c num">1</i> a week you can type in
+              </span>
+              <span className="cap-leg__i">
+                <i className="cap-leg__c cap-leg__c--ro num">0.88</i> computed, read-only
+              </span>
+              <span className="cap-leg__i">
+                A month average is four weeks. A quarter average is {model.months.length} months.
+              </span>
+            </div>
+          ) : null}
+
+          <div className="capacity__note">
+            <SectionCaption>{model.pageNote}</SectionCaption>
+          </div>
+        </div>
+
+        <aside>
+          <RosterRail model={model} />
+        </aside>
+      </div>
+    </>
   );
 }
 

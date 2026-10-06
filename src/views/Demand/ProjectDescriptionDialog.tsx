@@ -73,7 +73,7 @@ export function ProjectDescriptionDialog({
       className="desc-dialog-modal"
       footer={
         <>
-          <Button variant="subtle" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
           </Button>
           <Button size="sm" onClick={onSave} disabled={!dirty}>

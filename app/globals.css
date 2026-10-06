@@ -15,43 +15,69 @@
  * the last Vite build) — this file changed where the order is decided, not what
  * it is. Moving a line here moves a rule in the cascade; that is the point.
  *
- * The two font sheets are first because they were: @font-face descriptors do not
- * cascade, but the parity harness compares position, so they stay put.
+ * THE TWO FONT SHEETS ARE GONE, and they were the first two lines. They were
+ * `@import '@fontsource-variable/geist/wght.css'` and its mono twin, kept at
+ * the top because that is where Vite had them -- @font-face descriptors do not
+ * cascade, but the parity harness compares position. Nothing replaces them in
+ * this file: app/fonts.ts loads IBM Plex through `next/font/local`, which emits
+ * its own @font-face rules plus the preload links and the `size-adjust`
+ * fallback that an `@import` cannot. The parity harness is now one position out
+ * from the Vite bundle at the top of the file, which is correct and not drift.
  *
  * ONE DIFFERENCE FROM THE VITE BUNDLE, and it is the compiler's, not this file's.
- * glass.css and app.css carry `@import` lines of their own. postcss-import
- * inlined them per parent, so the Vite bundle held THREE copies of tokens.css
- * and TWO of glass.css — 40 KB of repetition. Turbopack resolves each module
- * once, so each appears here exactly once, at its first position. The imports
- * stay in those two files: they are true statements about what those sheets need,
- * and a bundler that honours them once is the bundler behaving.
+ * app.css carries an `@import` line of its own. postcss-import inlined it per
+ * parent, so the Vite bundle held several copies of tokens.css — tens of KB of
+ * repetition. Turbopack resolves each module once, so it appears here exactly
+ * once, at its first position. The import stays in that file: it is a true
+ * statement about what the sheet needs, and a bundler that honours it once is
+ * the bundler behaving.
  *
- * That collapse moves `.glass` from after recipes.css to before it, which is the
- * only cascade change in the whole migration. It is inert, and checked rather
- * than assumed: recipes.css is the only sheet whose position relative to `.glass`
- * changed, and no element in the app carries `glass` (or `glass--strong`)
- * together with any selector recipes.css defines — every co-occurrence is with
- * ui.css, AppShell.css, KpiStrip.css, capacity.css, app.css or a Contract sheet,
- * all of which sit after both copies either way.
+ * ONE SHEET FEWER THAN THIRTY-SIX. styles/glass.css is deleted with the frost
+ * and `.panel` in app.css replaces it, which moves the primitive one slot
+ * later — from before recipes.css to after it. Inert for the same reason the
+ * migration's own move was: no element in the app carries `panel` together
+ * with any selector recipes.css defines. Every co-occurrence is with ui.css,
+ * AppShell.css, KpiStrip.css, capacity.css, app.css or a Contract sheet, all
+ * of which sit after app.css either way.
  */
 
-@import '@fontsource-variable/geist/wght.css';
-@import '@fontsource-variable/geist-mono/wght.css';
-
-/* ---- Base: tokens, the glass primitive, shared recipes, reset + layout ---- */
+/* ---- Base: tokens, shared recipes, reset + layout + the panel primitive ---- */
 @import '../src/styles/tokens.css';
-@import '../src/styles/glass.css';
 @import '../src/styles/recipes.css';
 @import '../src/styles/app.css';
 
 /* ---- Shell and shared components ---- */
 @import '../src/components/ui/ui.css';
+@import '../src/components/ui/Menu.css';
 @import '../src/components/QuarterPicker.css';
 @import '../src/components/AppShell.css';
 
-/* ---- Cockpit ---- */
-@import '../src/views/Cockpit/KpiStrip.css';
-@import '../src/views/Cockpit/HeatCell.css';
+/* THE PAGE FURNITURE, AFTER THE SHELL AND BEFORE EVERY VIEW. ui/page.css holds
+   the hero, the figures strip, the soft band, the section head and the
+   sparkline — all of it lifted out of views/Cockpit/cockpit.css now that four
+   more screens want it.
+
+   THE POSITION IS LOAD-BEARING IN BOTH DIRECTIONS. It must come after
+   styles/recipes.css, because `.hero__eyebrow` overrides `.eyebrow` at EQUAL
+   specificity and so wins on sheet order and on nothing else. And it must come
+   before every view sheet, so a view can still override a primitive without a
+   specificity fight — which is the same relationship GapHeatmap.css and
+   cockpit.css already have with each other. */
+@import '../src/components/ui/page.css';
+
+/* ---- The refusal surfaces: error, not-found, admin ----
+   app/ routes rather than entries in src/views/, so the sheet is co-located
+   with them. Near-inert wherever it sits — a refusal surface and a view never
+   render together — so it takes the position that makes it findable instead. */
+@import './states.css';
+
+/* ---- Cockpit ----
+   TWO SHEETS, NOT FOUR. KpiStrip.css went with the strip it styled — the hero
+   figure card says everything it said — and HeatCell.css was absorbed into
+   GapHeatmap.css when the heat tile stopped being a <div> inside a cell and
+   became the cell. The ramp's argument moved with it rather than being
+   summarised. cockpit.css stays last of the two, so the page structure can
+   override the instrument and not the other way round. */
 @import '../src/views/Cockpit/GapHeatmap.css';
 @import '../src/views/Cockpit/cockpit.css';
 
@@ -79,13 +105,25 @@
 /* ---- Roadmap ---- */
 @import '../src/views/Roadmap/roadmap.css';
 
-/* ---- Contract ---- */
+/* ---- Contract ----
+ *
+ * THE ORDER OF THIS BLOCK IS LOAD-BEARING IN EXACTLY ONE WAY, and a filename
+ * cannot say so, which is why it is said here: `contract.css` DECLARES the
+ * things the other five override — the `.ct-bar` base the pipe fill is
+ * compounded against, and the view's ink registers — so it stays FIRST. The
+ * five below it are interchangeable with each other; none of them overrides
+ * another and none of them should start.
+ *
+ * The five were renamed off their old component names
+ * (ContractSummary / PipelineBreakdown / SowTable / ContractDetailPanel /
+ * FundingBreakdown) and onto what the screen calls the regions they style.
+ * Pure move: no rule, no selector and no order changed with the names. */
 @import '../src/views/Contract/contract.css';
-@import '../src/views/Contract/ContractSummary.css';
-@import '../src/views/Contract/PipelineBreakdown.css';
-@import '../src/views/Contract/SowTable.css';
-@import '../src/views/Contract/ContractDetailPanel.css';
-@import '../src/views/Contract/FundingBreakdown.css';
+@import '../src/views/Contract/band.css';
+@import '../src/views/Contract/portfolioLedger.css';
+@import '../src/views/Contract/workOrderLedger.css';
+@import '../src/views/Contract/exposureRail.css';
+@import '../src/views/Contract/fundingLedger.css';
 
 /* ---- Data & Settings ---- */
 @import '../src/views/Data/data.css';

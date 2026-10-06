@@ -66,7 +66,22 @@ test('a stale write is refused, and the losing tab adopts the winner', async ({
   ).toBeVisible();
   // The winner's snapshot is on screen: the rename arrived and the refused edit
   // is gone from the cell rather than lingering as a value the store never took.
-  await expect(page.getByText(MARKER)).toBeVisible();
+  //
+  // `exact`, BECAUSE A SECOND MATCH ARRIVED THE SAME WAY THE `status` ONE DID.
+  // The rebuilt collapsed-card summary prints project NAMES in its generated
+  // prose ("2 projects · Fathom Analytics and Renamed by the other window"), so
+  // a bare substring match resolves to both that line and the card's own name
+  // cell, and strict mode refuses the pair. BOTH matches prove the rename
+  // arrived, so this was an ambiguous locator and never a failed assertion --
+  // the same shape as the live-region clash above, arriving from a different
+  // branch. Found by the first serial gate run, 2026-10-02; no agent that
+  // reported this file green had run it against the rebuilt card.
+  //
+  // `exact: true` AND NOT THE NAME CELL'S CLASS: the note above commits this
+  // file to role and accessible name over CSS, and an exact text match is the
+  // narrowest thing that keeps that promise. The prose line can never equal
+  // the marker exactly -- it always carries its own count and conjunction.
+  await expect(page.getByText(MARKER, { exact: true })).toBeVisible();
   await expect(cell).toHaveValue('1');
 
   // And the refusal was real: the store moved exactly once, for the winner.

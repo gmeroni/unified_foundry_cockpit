@@ -496,7 +496,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
           ariaLabel="New role skill"
         />
         <Button
-          variant="subtle"
+          variant="secondary"
           size="sm"
           disabled={!newLabel.trim() || !newSkillId}
           onClick={handleAdd}

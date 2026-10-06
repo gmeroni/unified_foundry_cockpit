@@ -30,9 +30,14 @@
   }
 }
 
-/* Read, never seen. Two consumers, one rule:
+/* Read, never seen. Three consumers, one rule:
      .sr-live           the app's polite live region (components/Announcer.tsx)
      .savestate__detail the save indicator's explanation (SaveStatus.tsx)
+     .hm__sr            the per-cell supply/demand and the Trend column's shape
+                        in words, in the Cockpit heatmap (GapHeatmap.tsx). The
+                        third consumer joined the list rather than copying the
+                        eight declarations into a view sheet, which is what the
+                        paragraph at the bottom of this comment asks for.
 
    `clip-path` and a 1px box rather than `display:none`, `visibility:hidden` or
    a zero size — each of those removes the node from the accessibility tree, so
@@ -47,7 +52,8 @@
    simply wrong: a class carries no `role` and no `aria-live`, and region-ness
    comes from the attributes in Announcer.tsx. */
 .sr-live,
-.savestate__detail {
+.savestate__detail,
+.hm__sr {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -59,92 +65,144 @@
   border: 0;
 }
 
-/* ---- Top navigator: a FLOATING pill bar (brand · sections · quarter · admin ·
-   theme) that detaches from the edges and rides over the ambient mesh as you
-   scroll. Centered to the content width; glass + soft elevation sell the float. */
+/* ---- Top navigator ---------------------------------------------------------
+   A floating bar that detaches from the edges and rides over the page as you
+   scroll, matched to the content column.
+
+   IN STRIPI'S LANGUAGE NOW, WHICH IS A SUBTRACTION. The reference nav
+   (design/mockups/01-overview-stripi.html) is a wordmark, a row of PLAIN TEXT
+   links, a quiet status line and exactly one filled indigo pill. The previous
+   bar drew each section as a pill with a tinted active state — six pill-shaped
+   objects competing with each other and with the picker, in a system whose
+   whole chrome budget is one indigo. Links are text; the active one is indigo
+   and nothing else changes shape.
+
+   THE ONE FILLED PILL IS THE QUARTER PICKER, and that is a choice the IA makes
+   rather than a decoration. The picker is the only control up here that
+   rewrites every number on the page, and it is present on exactly the three
+   views it drives. So the bar's single focal mark appears when, and only when,
+   there is something for it to do.
+
+   ONE OF THE THREE SURFACES THAT STILL CARRY A SHADOW. The depth model is a
+   keyline everywhere else, but this bar passes OVER content rather than
+   sitting beside it, and a 1px rule cannot say which of two overlapping
+   things is in front. It is an opaque `.panel`, not a frosted one: with the
+   body mesh gone there was nothing behind it worth blurring, and the blur is
+   what made this repo unable to hold a headless screenshot.
+
+   WIDTH TRACKS THE CONTENT COLUMN, including past the ultrawide step — the bar
+   and the page under it are one column or they are visibly two. See
+   .shell__content at the bottom of this file for the whole arrangement. */
 .topnav {
+  /* The cap the bar shares with the page container, as a local variable so the
+     ultrawide rule below moves ONE declaration instead of restating the width
+     arithmetic. */
+  --nav-cap: var(--page-max);
   position: sticky;
   top: var(--sp-3);
   z-index: 20;
   align-self: center;
-  width: min(1480px, calc(100% - var(--sp-5)));
+  /* `min(cap, 100%) - gutters`, NOT `min(cap, 100% - gutters)`, and the
+     difference is visible at every width above the cap. `.shell__content` is
+     `border-box`, so its max-width INCLUDES its own padding and its content
+     column is `cap - 2 * gutter`; the other form subtracts the gutter from the
+     VIEWPORT instead, which left the bar 128px wider than the column under it
+     at 3440 and perfectly aligned at 1280, where it was checked. */
+  width: calc(min(var(--nav-cap), 100%) - 2 * var(--page-gutter));
   margin-top: var(--sp-3);
   display: flex;
   align-items: center;
   gap: var(--sp-5);
   min-height: var(--topbar-h);
-  padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-3);
-  border: 1px solid var(--glass-border);
+  padding: var(--sp-2) var(--sp-4);
+  border: var(--keyline);
   border-radius: var(--r-pill);
-  box-shadow: var(--sh-glass), var(--sh-2);
+  box-shadow: var(--sh-2);
 }
 
+/* 2560: the bar follows the container, whichever of the two widths it took.
+   See .shell__content at the bottom of this file for both. */
+@media (min-width: 2560px) {
+  .topnav {
+    --nav-cap: calc(var(--page-col) + 2 * var(--page-gutter));
+  }
+  .shell:has(.layout) .topnav {
+    --nav-cap: var(--page-wide);
+  }
+}
+
+/* The wordmark. Two words, the second in the one indigo — Stripi's own mark
+   treatment, and the only place on the page indigo appears without being
+   clickable. It is inside the home link, so it IS clickable; the exception is
+   apparent rather than real. */
 .topnav__brand {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3ch;
   flex: none;
-}
-.topnav__mark {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-sm);
-  background: linear-gradient(135deg, var(--c-accent), var(--c-surplus));
-  box-shadow: var(--sh-1);
-  flex: none;
-}
-.topnav__brandtext {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-}
-.topnav__brandtext strong {
-  font-size: var(--fs-md);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--c-text);
+  text-decoration: none;
+  white-space: nowrap;
 }
-.topnav__brandtext span {
-  font-size: var(--fs-xs);
-  color: var(--c-text-muted);
+.topnav__brand b {
+  font-weight: 600;
+  color: var(--c-accent);
 }
 
-/* Section links: a horizontal pill row. Pushes the tools cluster to the right. */
+/* Sections: two clusters inside ONE landmark.
+   ONE <nav>, NOT TWO, and that is load-bearing rather than tidy. e2e/authz.spec
+   reaches for `page.getByRole('navigation')` and Playwright's strict mode fails
+   on two matches — a second landmark would break three authorisation tests for
+   a reason that has nothing to do with authorisation. The clusters are groups
+   inside it, told apart by a separator rather than by a role. */
 .topnav__nav {
   display: flex;
   align-items: center;
-  gap: var(--sp-0);
+  gap: var(--sp-4);
   flex: 1 1 auto;
   min-width: 0;
   flex-wrap: wrap;
 }
-.topnav__link {
-  display: inline-block;
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--r-pill);
-  color: var(--c-text-muted);
-  text-decoration: none;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  white-space: nowrap;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-.topnav__link:hover {
-  background: var(--c-surface-2);
-  color: var(--c-text);
-}
-.topnav__link.is-active {
-  background: var(--c-accent-weak);
-  color: var(--c-accent);
-  font-weight: 600;
-}
-
-/* Right cluster: quarter picker + admin gear + theme toggle. */
-.topnav__tools {
+.topnav__cluster {
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+/* The seam between the quarter-scoped cluster and the portfolio one. A hairline
+   rather than a label: the distinction is real and it is not worth a word in a
+   56px bar. aria-hidden, because a divider read aloud is noise. */
+.topnav__seam {
+  width: 1px;
+  height: 18px;
   flex: none;
+  background: var(--c-border);
+}
+
+.topnav__link {
+  color: var(--c-text-muted);
+  text-decoration: none;
+  font-size: var(--fs-md);
+  font-weight: 400;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+.topnav__link:hover {
+  color: var(--c-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* ACTIVE IS INK AND WEIGHT, NOT A FILL. The previous bar gave it an
+   --c-accent-weak pill, which is the same object as the one filled pill the
+   direction allows exactly one of. Indigo at 6.19 (light) / 7.34 (dark) says
+   "you are here" without claiming to be a button. */
+.topnav__link[aria-current] {
+  color: var(--c-accent);
+  font-weight: 500;
 }
 
 /* ---- Save indicator (components/SaveStatus.tsx) ----------------------------
@@ -159,7 +217,7 @@
    failed WCAG 1.4.3: `color-mix(tone 15%, surface)` lands lighter than the
    `-weak` token the palette was actually built against, and at --fs-xs (11px,
    600) the large-text exemption does not apply — needs >=18.66px bold. Measured
-   against the glass pill these sit on, five of the six states were under 4.5:1
+   against the nav panel these sit on, five of the six states were under 4.5:1
    in the light theme, `saved` worst at 3.15.
 
    So each state now uses the palette's OWN designed pairing: the solid semantic
@@ -282,62 +340,149 @@
    a dot on its own leaves colour as the only carrier of the state — the exact
    shape of WCAG 1.4.1. The words stay at every width. */
 
-.topnav__admin {
-  display: inline-flex;
+/* Right cluster: save status · quarter picker · theme.
+   THE GEAR IS GONE. Data & Settings was an unlabelled 32px square at the far
+   right of the bar, which is where an application puts the thing it does not
+   want you to find. It is a section of this product — it is where the rate
+   card, the SOW registry and the business-day calendar live — so it is a
+   section link now, in the portfolio cluster, carrying the same accessible
+   name the gear's aria-label carried. e2e/routes.ts needed no edit, which is
+   the test that this was a presentation change and not an IA invention. */
+.topnav__tools {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--c-border-strong);
-  background: var(--c-surface);
-  color: var(--c-text-muted);
-  text-decoration: none;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease,
-    border-color 0.15s ease;
-}
-.topnav__admin:hover {
-  background: var(--c-surface-2);
-  color: var(--c-text);
-  border-color: var(--c-text-faint);
-}
-.topnav__admin.is-active {
-  background: var(--c-accent-weak);
-  color: var(--c-accent);
-  border-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+  gap: var(--sp-3);
+  flex: none;
 }
 
+/* The theme toggle is the quietest control in the bar on purpose: it changes
+   nothing about the data and it is pressed roughly once per person. Ghost, no
+   keyline — the previous bordered pill read as a peer of the quarter picker. */
 .topnav__theme {
   appearance: none;
-  border: 1px solid var(--c-border-strong);
-  background: var(--c-surface);
-  color: var(--c-text);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--c-text-muted);
   font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 600;
+  font-size: var(--fs-sm);
   padding: var(--sp-1) var(--sp-3);
   border-radius: var(--r-pill);
   cursor: pointer;
   transition:
     transform 0.1s ease,
-    background-color 0.15s ease;
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 .topnav__theme:hover {
   background: var(--c-surface-2);
+  color: var(--c-text);
 }
 .topnav__theme:active {
   transform: translateY(1px);
 }
 
-/* ---- Content: full reclaimed width, centered. ---- */
+/* ---- The page container ----------------------------------------------------
+ *
+ * ONE CONTAINER, REPLACING THREE. `.shell__content` capped at 1480, `.cockpit`
+ * and `.capacity` at 1240 inside it, `.data-view` at 880 inside that — three
+ * widths, three paddings, and no file that said which was the rule and which
+ * was the exception. The two inner caps are deleted; `.data-view` keeps a
+ * MEASURE rather than a container (`.meas`, styles/app.css), because a page of
+ * reference tables and forms is a different object from a grid of figures and
+ * DESIGN.md already carves that out.
+ *
+ * WHAT IT DOES AT EACH WIDTH:
+ *
+ *   below 1480   fluid, on --page-gutter. The gutter flows from 16 to 64, so a
+ *                1280 laptop keeps its content and a 2000px window does not
+ *                read as a column stranded in a field.
+ *   1480-2559    1480 centred. Unchanged from today, deliberately: every view
+ *                is tuned for this measure and widening them was not the job.
+ *   2560 and up  the column grows to --page-col (1800), and the container
+ *                grows PAST that only for a page that has declared a second
+ *                region to spend the width on.
+ *
+ * THE CAP IS THE RULE AND THE SECOND REGION IS THE ONLY WAY PAST IT. 1480 ->
+ * 1800 is the growth DESIGN.md measured for exactly this app — the Capacity
+ * grid's name column going from "Solution Archi…" to the skill — and 1800 is
+ * where it stops, because past that a row's label and its trailing total are
+ * too far apart to hold in one fixation. Width beyond that becomes a rail or
+ * it becomes gutter; it never becomes a wider grid.
+ *
+ * THE CONTAINER MOVES, NOT JUST THE CONTENT, and the alternative was tried. The
+ * obvious shape — container always 2680, inner children capped at 1800 — puts
+ * the top nav 376px wider than the column it sits over on each side, and that
+ * does not read as a region rule, it reads as a misalignment. So the container
+ * is sized to what the page actually has: `--page-col` plus its gutters when
+ * there is one column, `--page-wide` when there are two. The nav reads the
+ * same answer (`--nav-cap`, above) so the bar and the column cannot disagree.
+ *
+ * A SELECTOR RATHER THAN A PROP THREADED THROUGH REACT. The question is "does
+ * this page declare a second region", the page is the only thing that knows,
+ * and the answer is already in the DOM as a class. Threading a boolean from
+ * six route files up into AppShell would be the same fact written seven times
+ * and would make the shell's layout depend on every view remembering to say so.
+ * `:has()` on `.shell` rather than on `.shell__content`, because the NAV needs
+ * the same answer and it is a sibling of the main element, not a child.
+ *
+ * NO VIEW DECLARES A RAIL TODAY. `.layout` is defined (styles/app.css) and the
+ * escape hatch is wired; nothing uses it yet, which is stated rather than left
+ * to be discovered, because an un-exercised branch is the kind of thing that is
+ * broken when it is first needed. What IS exercised at 2560 is the 1480 -> 1800
+ * growth, and that is the behaviour to look at on a wide monitor.
+ */
 .shell__content {
   flex: 1;
   width: 100%;
-  max-width: 1480px;
+  max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--sp-6) var(--sp-6) var(--sp-7);
+  padding: var(--sp-6) var(--page-gutter) var(--sp-7);
+}
+
+@media (min-width: 2560px) {
+  /* One column: the container is the column cap plus its own gutters. */
+  .shell__content {
+    max-width: calc(var(--page-col) + 2 * var(--page-gutter));
+  }
+
+  /* Two regions: spend the rest. */
+  .shell:has(.layout) .shell__content {
+    max-width: var(--page-wide);
+  }
+
+  /* Inside a two-region page, anything that is NOT the region grid is still a
+     column of rows and still owes the cap.
+     `.meas` is excluded as well as `.layout` because it is ALREADY a cap and a
+     narrower one — so without the exclusion this would quietly widen the one
+     page that had asked to stay narrow. Both exclusions say the same thing:
+     this rule is
+     the DEFAULT cap, and a view that has stated its own measure has answered
+     the question already.
+
+     THIS SELECTOR IS (0,5,0). It said (0,3,0) here until a gate computed it,
+     and that wrong number is not harmless trivia — an agent overriding this
+     rule read it, wrote a (0,4,0) selector, and got a page that rendered
+     EXACTLY as before. They found it by re-measuring a pixel distance, not by
+     reading the sheet. `:not(a):not(b)` sums: .shell + :has(.layout) +
+     .shell__content + :not(.layout) + :not(.meas) is five classes. To beat
+     it from a view sheet you need six, and `scripts/specificity.test.mjs`
+     will now make you write the number down. */
+  .shell:has(.layout) .shell__content > :not(.layout):not(.meas) {
+    max-width: var(--page-col);
+    /* `0 auto`, NOT `auto`. Centring was wrong and this branch was unexercised
+       when it was written — the comment above literally predicted it would be
+       broken when first needed, and the Cockpit was the first view to declare
+       `.layout`. At 3440 the nav grows to --page-wide and the region grid
+       starts at the gutter, so centring a non-grid child put the hero's
+       headline 400px right of the grid beneath it and of the wordmark above
+       it. Everything in a two-region page shares the left edge; only the
+       right edge differs, because only the grid has a rail.
+
+       Note the specificity if you ever override this: `:not(a):not(b)` SUMS,
+       so this selector is (0,5,0), not (0,3,0). A (0,4,0) override loses
+       silently and renders identically to no override at all. */
+    margin-inline: 0 auto;
+  }
 }
 
 /* Gentle entrance so navigating between sections feels intentional, not abrupt. */
@@ -373,15 +518,28 @@
   .topnav__tools {
     margin-left: auto;
   }
+  /* The seam separates two clusters that are now stacked, where a vertical
+     hairline reads as a stray mark rather than a divider. */
+  .topnav__seam {
+    display: none;
+  }
+  /* THE GUTTER, NOT `.shell__content`'s PADDING, and the distinction is what
+     keeps the bar and the column aligned down here. The bar's width is derived
+     from --page-gutter; overriding only the padding set the column's inset to
+     16 while the bar kept computing 2.2vw, so the two drifted apart by a few
+     pixels exactly where there is least room to spare. One token, on the
+     element both of them descend from. */
+  .shell {
+    --page-gutter: var(--sp-4);
+  }
   .shell__content {
-    padding: var(--sp-4);
+    padding-bottom: var(--sp-5);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .topnav__link,
-  .topnav__theme,
-  .topnav__admin {
+  .topnav__theme {
     transition: none;
   }
 }

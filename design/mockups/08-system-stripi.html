@@ -1,0 +1,1345 @@
+<!doctype html>
+<!--
+  08-system, in the STRIPI language. The catalogue.
+
+  Two jobs. (1) Rule on whether ten live semantics can coexist with indigo and
+  with the mesh — specifically whether --deficit still reads as "short" when the
+  hero carries decorative ruby and magenta. (2) Be the inventory Phase 2
+  implements from: every Stripe Apps component this app actually has, in every
+  documented state.
+
+  EVERY RATIO ON THIS PAGE WAS MEASURED, NOT ASSERTED. The token pairs come from
+  a WCAG 2.x relative-luminance pass over the literal values in stripi.css. The
+  mesh figures come from screenshotting .hero at 3440 in the same headless
+  Chromium the gate uses and reading the composited pixels back off a canvas —
+  because the stops in stripi.css are layer INPUTS and the contrast gate reads
+  background-color, which a gradient does not have. A failure is marked three
+  ways: the word Fail, the deficit ink, and bold weight. That is the rule this
+  board documents and it applies to the board.
+
+  PAGE-LOCAL CSS BELOW IS A BUG REPORT. Everything in <style> is a component the
+  Stripe Apps inventory documents and stripi.css does not yet carry. It is
+  listed in section 11 and in the report. A page-local component on the
+  inventory board is a component that gets written twice.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>System board — Stripi direction</title>
+    <link rel="stylesheet" href="stripi.css" />
+    <style>
+      /* ── board furniture ───────────────────────────────────────────── */
+      .sec { margin-top: var(--sp-xxl); scroll-margin-top: 24px; }
+      .sec:first-child { margin-top: 0; }
+      .sec__n { display: flex; align-items: baseline; gap: var(--sp-m); padding-bottom: var(--sp-s);
+                border-bottom: 1px solid var(--ink); }
+      .sec__i { font-size: 11px; letter-spacing: 1.4px; color: var(--ink-mute); }
+      .sec__p { max-width: 78ch; margin-top: var(--sp-m); font-size: 14px; color: var(--ink-2); line-height: 1.55; }
+      .sub { margin-top: var(--sp-xl); font-size: 15px; font-weight: 500; }
+      /* A REFERENCE TABLE DOES NOT WANT 1800px. .layout caps content at 1800
+         because a row label should not be a metre from its own total, and at
+         3440 a six-column token table hits that cap with 700px of dead middle.
+         Same rule, tighter measure: these cap at 1240. */
+      .meas { max-width: 1240px; }
+      .meas th:nth-child(2), .meas td:nth-child(2) { text-align: left; }
+      .note { margin-top: var(--sp-s); max-width: 84ch; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+      .scroll { overflow-x: auto; }
+
+      /* a measured ratio. Colour is never the only channel: the word, the ink
+         and the weight all move together. */
+      .rat { font-family: 'PlexM', ui-monospace, monospace; font-size: 12px; white-space: nowrap; }
+      .rat b { font-weight: 400; }
+      .rat--f { color: var(--deficit); font-weight: 600; }
+      .rat--f b { font-weight: 600; }
+      .rat--x { color: var(--ink-mute); }
+
+      /* swatches */
+      .sw { display: inline-block; width: 40px; height: 22px; border-radius: var(--r-xs);
+            border: 1px solid rgba(13,37,61,.14); vertical-align: middle; }
+      .sw--lg { width: 100%; height: 56px; border-radius: var(--r-sm); }
+
+      /* specimen frame — one component, drawn, with its state named under it */
+      .spx { display: grid; gap: var(--sp-m); grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+             margin-top: var(--sp-m); }
+      .spx--wide { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+      .spx--xw { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+      .sp { border: var(--keyline); border-radius: var(--r-md); background: var(--canvas); overflow: hidden; }
+      .sp__b { display: flex; align-items: center; gap: var(--sp-s); flex-wrap: wrap;
+               min-height: 78px; padding: var(--sp-m); }
+      .sp__b--y { display: block; }
+      .sp__c { padding: var(--sp-s) var(--sp-m); border-top: var(--keyline); background: var(--canvas-soft);
+               font-size: 12px; color: var(--ink-2); }
+      .sp__c code { font-family: 'PlexM', ui-monospace, monospace; font-size: 11px; color: var(--ink); }
+
+      /* the mesh specimens. These reproduce .hero::before's own stops so the two
+         can be compared; the "proposed" one only REMOVES stops and re-uses
+         hexes already present in the file. No new hex is introduced. */
+      .mesh { position: relative; height: 260px; border-radius: var(--r-lg); overflow: hidden; }
+      .mesh--now {
+        background:
+          linear-gradient(180deg, rgba(255,255,255,.94) 0, rgba(255,255,255,.62) 40px, rgba(255,255,255,0) 92px),
+          radial-gradient(120% 90% at 4% 10%, #f5e9d4 0%, rgba(245,233,212,0) 55%),
+          radial-gradient(80% 70% at 26% 0%, #ffcf9e 0%, rgba(255,207,158,0) 60%),
+          radial-gradient(90% 90% at 52% 6%, #cbc2ff 0%, rgba(203,194,255,0) 62%),
+          radial-gradient(85% 95% at 76% -6%, #533afd 0%, rgba(83,58,253,0) 58%),
+          radial-gradient(70% 80% at 96% 16%, #ea2261 0%, rgba(234,34,97,0) 60%),
+          radial-gradient(60% 60% at 88% 0%, #f96bee 0%, rgba(249,107,238,0) 55%),
+          linear-gradient(180deg, #eef1ff 0%, #ffffff 78%);
+      }
+      /* Same seven stops, same centres, same radii. Only the two pigments
+         change: #ea2261 → #533afd and #f96bee → #cbc2ff, both already in the
+         file. This is a substitution, not a redesign, which is the whole
+         argument — the mesh keeps its shape and loses its collision. */
+      .mesh--fix {
+        background:
+          linear-gradient(180deg, rgba(255,255,255,.94) 0, rgba(255,255,255,.62) 40px, rgba(255,255,255,0) 92px),
+          radial-gradient(120% 90% at 4% 10%, #f5e9d4 0%, rgba(245,233,212,0) 55%),
+          radial-gradient(80% 70% at 26% 0%, #ffcf9e 0%, rgba(255,207,158,0) 60%),
+          radial-gradient(90% 90% at 52% 6%, #cbc2ff 0%, rgba(203,194,255,0) 62%),
+          radial-gradient(85% 95% at 76% -6%, #533afd 0%, rgba(83,58,253,0) 58%),
+          radial-gradient(70% 80% at 96% 16%, #533afd 0%, rgba(83,58,253,0) 60%),
+          radial-gradient(60% 60% at 88% 0%, #cbc2ff 0%, rgba(203,194,255,0) 55%),
+          linear-gradient(180deg, #eef1ff 0%, #ffffff 78%);
+      }
+      .mesh--strip { height: 190px; }
+      /* a flex row, not eight absolute lefts: at 1920 the 98% probe's label was
+         wider than its swatch and the strip's overflow:hidden ate it. The x% is
+         in the label now, which is where it should have been — the swatches are
+         sampled from .hero at 3440, not from this strip. */
+      .mesh__probes { position: absolute; left: 20px; right: 20px; top: 92px;
+                      display: flex; justify-content: space-between; gap: 4px; }
+      .mesh__probe { display: flex; flex-direction: column; align-items: center; gap: 5px;
+                     font-family: 'PlexM', ui-monospace, monospace; font-size: 10px; color: var(--ink); }
+      .mesh__probe i { display: block; width: 30px; height: 30px; border-radius: 3px;
+                       border: 1px solid rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(13,37,61,.3); }
+      .mesh__probe u { text-decoration: none; padding: 1px 4px; border-radius: 3px;
+                       background: rgba(255,255,255,.88); white-space: nowrap; }
+      .mesh__probe s { text-decoration: none; color: var(--ink-2); }
+      /* the acute case: the 2560+ hero drops an opaque figure card onto the
+         mesh's right end, which is exactly where the two hot stops live. */
+      .acute { position: absolute; top: 26px; right: 20px; width: 300px; }
+      /* the cell sits immediately LEFT of the card, which puts it in the pink
+         rather than 900px away from it. Adjacency is the whole point. */
+      .acute__cell { position: absolute; top: 30px; right: 344px; padding: 10px 14px; border-radius: var(--r-sm);
+                     background: var(--tint-deficit-2); font-size: 14px; text-align: center; }
+
+      /* the greyscale clone — identical DOM, desaturated, not redrawn */
+      .grey { filter: grayscale(1); }
+      .two { display: grid; gap: var(--sp-l); grid-template-columns: minmax(0,1fr); margin-top: var(--sp-m); }
+      @media (min-width: 1000px) { .two { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+      .two__h { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-mute);
+                padding-bottom: var(--sp-s); border-bottom: var(--keyline); }
+
+      /* ── COMPONENTS stripi.css DOES NOT CARRY. Every rule below is a gap. ── */
+
+      /* Tabs */
+      .tabs { display: flex; gap: var(--sp-l); border-bottom: var(--keyline); }
+      .tabs a { padding: 0 0 10px; font-size: 14px; color: var(--ink-2); text-decoration: none;
+                border-bottom: 2px solid transparent; margin-bottom: -1px; }
+      .tabs a[aria-selected='true'] { color: var(--primary); border-bottom-color: var(--primary); font-weight: 500; }
+      .tabs a[aria-disabled='true'] { color: var(--ink-mute); cursor: not-allowed; }
+
+      /* Accordion */
+      .acc { border: var(--keyline); border-radius: var(--r-md); overflow: hidden; }
+      .acc__h { display: flex; align-items: center; gap: var(--sp-s); width: 100%; padding: 12px var(--sp-m);
+                background: var(--canvas); border: 0; font: inherit; font-size: 14px; text-align: left;
+                cursor: pointer; color: var(--ink); }
+      .acc__h + .acc__h { border-top: var(--keyline); }
+      .acc__h i { font-style: normal; font-size: 11px; color: var(--ink-mute); width: 10px; }
+      .acc__b { padding: 0 var(--sp-m) var(--sp-m) 34px; font-size: 13px; color: var(--ink-2);
+                border-top: var(--keyline); background: var(--canvas-soft); padding-top: 12px; }
+
+      /* Menu */
+      .menu { width: 230px; padding: var(--sp-xs) 0; background: var(--canvas); border: var(--keyline);
+              border-radius: var(--r-md); box-shadow: var(--sh-2); }
+      .menu__i { display: flex; justify-content: space-between; gap: var(--sp-m); padding: 8px 14px; font-size: 14px; }
+      .menu__i span { color: var(--ink-mute); font-size: 12px; }
+      .menu__i--hov { background: var(--canvas-soft); }
+      .menu__i--sel { color: var(--primary); font-weight: 500; }
+      .menu__i--dis { color: var(--ink-mute); }
+      .menu__i--des { color: var(--deficit); }
+      .menu__d { height: 1px; margin: var(--sp-xs) 0; background: var(--hairline); }
+
+      /* Chip (ChipList) */
+      .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--r-sm);
+              background: var(--canvas-soft); box-shadow: inset 0 0 0 1px var(--hairline-input);
+              font-size: 13px; color: var(--ink); }
+      .chip b { font-weight: 400; color: var(--ink-mute); }
+      .chip i { font-style: normal; color: var(--ink-2); font-size: 13px; cursor: pointer; }
+      .chip--sug { background: transparent; box-shadow: inset 0 0 0 1px dashed; color: var(--primary);
+                   box-shadow: inset 0 0 0 1px var(--primary-subdued); }
+      .chip--f { box-shadow: inset 0 0 0 1px var(--primary), 0 0 0 3px rgba(83,58,253,.16); }
+
+      /* Checkbox / Radio / Switch */
+      .ck { display: inline-flex; align-items: center; gap: var(--sp-s); font-size: 14px; }
+      .ck i { flex: 0 0 auto; width: 16px; height: 16px; border-radius: var(--r-xs); background: var(--canvas);
+              box-shadow: inset 0 0 0 1px var(--hairline-input); display: grid; place-items: center;
+              font-style: normal; font-size: 10px; color: #fff; line-height: 1; }
+      .ck--r i { border-radius: var(--pill); }
+      .ck--on i { background: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+      .ck--ind i { background: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+      .ck--f i { box-shadow: inset 0 0 0 1px var(--primary), 0 0 0 3px rgba(83,58,253,.16); }
+      .ck--e i { box-shadow: inset 0 0 0 1px var(--fill-deficit); }
+      .ck--e { color: var(--deficit); }
+      .ck--d { color: var(--ink-mute); }
+      .ck--d i { background: var(--hairline); box-shadow: inset 0 0 0 1px var(--hairline-input); }
+      .sw2 { display: inline-flex; align-items: center; gap: var(--sp-s); font-size: 14px; }
+      .sw2 i { flex: 0 0 auto; position: relative; width: 34px; height: 20px; border-radius: var(--pill);
+               background: var(--hairline); box-shadow: inset 0 0 0 1px var(--hairline-input); }
+      .sw2 i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+                      border-radius: var(--pill); background: var(--canvas); box-shadow: var(--sh-1); }
+      .sw2--on i { background: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+      .sw2--on i::after { left: 17px; }
+      .sw2--f i { box-shadow: inset 0 0 0 1px var(--primary), 0 0 0 3px rgba(83,58,253,.16); }
+      .sw2--d { color: var(--ink-mute); }
+
+      /* field furniture the shared .field does not model */
+      .fl { display: block; margin-bottom: 6px; font-size: 13px; color: var(--ink-2); }
+      .fh { margin-top: 6px; font-size: 12px; color: var(--ink-mute); }
+      .fh--e { color: var(--deficit); font-weight: 400; }
+      .field--e { border-color: var(--fill-deficit); }
+      .field--d { background: var(--canvas-soft); color: var(--ink-mute); border-color: var(--hairline); }
+      .field--w { width: 100%; }
+      .cur { display: flex; align-items: stretch; }
+      .cur__p { display: grid; place-items: center; padding: 0 10px; font-size: 14px; color: var(--ink-2);
+                background: var(--canvas-soft); border: 1px solid var(--hairline-input); border-right: 0;
+                border-radius: var(--r-sm) 0 0 var(--r-sm); }
+      .cur .field { flex: 1 1 auto; border-radius: 0 var(--r-sm) var(--r-sm) 0; text-align: right; }
+      .cur__s { display: grid; place-items: center; padding: 0 10px; font-size: 12px; color: var(--ink-mute); }
+      .srch { position: relative; }
+      .srch i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-style: normal;
+                color: var(--ink-mute); font-size: 13px; }
+      .srch .field { padding-left: 30px; }
+
+      /* PropertyList */
+      .pl { border-top: var(--keyline); }
+      .pl__r { display: flex; justify-content: space-between; gap: var(--sp-m); padding: 9px 0;
+               border-bottom: var(--keyline); font-size: 14px; }
+      .pl__k { color: var(--ink-mute); }
+
+      /* Toast / Tooltip / Spinner */
+      .toast { display: inline-flex; align-items: center; gap: var(--sp-s); padding: 10px var(--sp-m);
+               background: var(--ink); color: #fff; border-radius: var(--r-md); font-size: 14px; box-shadow: var(--sh-2); }
+      .toast a { color: #fff; text-decoration: underline; }
+      .tip { position: relative; display: inline-block; padding: 7px 10px; background: var(--ink); color: #fff;
+             border-radius: var(--r-sm); font-size: 12px; max-width: 230px; line-height: 1.35; }
+      .tip::after { content: ''; position: absolute; left: 18px; bottom: -5px; width: 10px; height: 10px;
+                    background: var(--ink); transform: rotate(45deg); }
+      .spin { display: inline-block; width: 18px; height: 18px; border-radius: 50%;
+              border: 2px solid var(--hairline); border-top-color: var(--primary); }
+      .spin--lg { width: 28px; height: 28px; border-width: 3px; }
+      .skel { height: 12px; border-radius: var(--r-xs); background: var(--hairline); }
+
+      /* DataTable furniture */
+      .dt th[aria-sort] { color: var(--primary); cursor: pointer; }
+      .dt th[aria-sort]::after { content: ' ↓'; }
+      .dt tbody tr.is-hover { background: var(--canvas-soft); }
+      .dt tbody tr.is-sel { background: color-mix(in srgb, var(--primary) 7%, var(--canvas)); }
+      .dt__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-m);
+                 padding: 10px var(--sp-m); border-bottom: var(--keyline); font-size: 13px; color: var(--ink-2); }
+      .dt__pg { display: flex; align-items: center; gap: var(--sp-xs); }
+      .dt__pg b { font-weight: 400; padding: 3px 8px; border-radius: var(--r-xs); background: var(--primary);
+                  color: #fff; font-size: 12px; }
+      .dt__pg span { padding: 3px 8px; font-size: 12px; color: var(--ink-2); }
+      .empty { padding: var(--sp-xl) var(--sp-m); text-align: center; color: var(--ink-mute); font-size: 14px; }
+
+      /* ── A LIVE BUG IN stripi.css, DRAWN CORRECTLY HERE SO THE BOARD SHOWS
+         INTENT. `.meter--deficit > i` is declared at line 339 and the base
+         `.meter > i, .bar > i { background: var(--ink-mute) }` at line 414.
+         Identical specificity (0,1,1), later declaration wins — so all three
+         modifiers resolve to --ink-mute anywhere outside `.rail`, where the
+         descendant selector buys the extra class. Measured in Chromium:
+         `.meter--deficit > i` computes to rgb(97,111,136).
+
+         This is the IDENTICAL source-order failure the file already documents
+         and fixed for `.hero__cols .figs`, recurring two blocks later. The real
+         fix belongs in the shared file — either move the base rule above the
+         modifiers, or give the modifiers a compound selector as the hero fix
+         did. Restored here with one extra class of specificity. */
+      .meter.meter--deficit > i { background: var(--fill-deficit); }
+      .meter.meter--surplus > i { background: var(--fill-surplus); }
+      .meter.meter--brand > i { background: var(--primary); }
+      .meter--asis > i { background: var(--ink-mute); }
+
+      /* heat cells */
+      .hc { display: inline-block; min-width: 62px; padding: 7px 10px; border-radius: var(--r-xs);
+            text-align: right; font-size: 14px; color: var(--ink); }
+
+      /* scales */
+      .scale { width: 100%; }
+      .scale td, .scale th { padding: 7px 12px; vertical-align: baseline; }
+      .spacer { display: inline-block; height: 14px; background: var(--primary-subdued);
+                border-radius: 2px; vertical-align: middle; }
+
+      /* charts */
+      .bars { display: flex; align-items: flex-end; gap: 10px; height: 110px; }
+      .bars > div { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; height: 100%; }
+      .bars b { display: block; border-radius: 2px 2px 0 0; font-weight: 400; }
+      .bars u { display: block; text-decoration: none; font-size: 11px; color: var(--ink-mute); text-align: center; }
+      .axis { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--hairline); }
+
+      /* rail index */
+      .rail ol { margin: 18px 0 0; padding: 0; list-style: none; }
+      .rail ol a { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 13px;
+                   color: #c3c9e0; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,.1); }
+      .rail ol a b { color: #fff; font-weight: 400; }
+      .rail .ledger { margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.35); }
+      .rail .ledger li { font-size: 13px; color: #fff; padding: 5px 0; line-height: 1.35; }
+      .rail .ledger ul { margin: 10px 0 0; padding-left: 16px; }
+      .rail .ledger em { font-style: normal; color: var(--deficit-on-dark); font-family: 'PlexM', ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <!-- ══════════ HERO · full register. This is a BRIEFING surface, so it
+         gets the full hero; .hero--compact is for surfaces somebody opens
+         forty times a day. Both registers are boarded in section 09. ══════ -->
+    <header class="hero">
+      <div class="wrap">
+        <nav class="nav">
+          <span class="mark">Unified <b>Foundry</b></span>
+          <span class="nav__links">
+            <a href="#">Overview</a><a href="#">Team</a><a href="#">Estimates</a>
+            <a href="#">Roadmap</a><a href="#">Contract</a><a href="#">Data</a>
+            <a href="#" aria-current="page">System</a>
+          </span>
+          <span class="nav__end">
+            <span class="meta num">122 ratios printed · 4 live failures · rev E</span>
+            <button class="btn btn--p btn--sm">Cut the two hot stops</button>
+          </span>
+        </nav>
+
+        <div class="hero__cols">
+          <div>
+            <p class="eyebrow">System board · Stripi · measured in headless Chromium</p>
+            <h1 class="h1">The mesh and the shortfall tint are the same pink.</h1>
+            <p class="lede">
+              At 2560 and up the hero puts its figure card across the right 24% of the
+              field. Screenshot that field at 3440 and read the pixels back: the mesh
+              composites to <span class="mono">#f4aec8</span> there. <span class="mono">--tint-deficit-2</span>,
+              the middle step of the shortfall ramp, is <span class="mono">#e5b8c5</span>. They are
+              1.02:1 apart — the same value, five degrees of hue apart. Splitting
+              <span class="mono">--fill-deficit</span> off <span class="mono">--ruby</span> fixed the token
+              and left the screen alone.
+            </p>
+            <div class="cta">
+              <button class="btn btn--p">Cut the two hot stops</button>
+              <a class="link" href="#s01">See the evidence →</a>
+            </div>
+          </div>
+
+          <div class="figs">
+            <div class="fig fig--lead">
+              <div class="fig__k">Ratios printed on this board</div>
+              <div class="fig__v num">122</div>
+              <div class="fig__n">Text owes 4.5, non-text fill owes 3</div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">Pairs it renders that are not legible</div>
+              <div class="fig__v num fig__v--neg">4</div>
+              <div class="fig__n">Plus 7 marked failing and explained</div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">Mesh against the shortfall tint</div>
+              <div class="fig__v num fig__v--neg">1.02:1</div>
+              <div class="fig__n">Decoration and signal, same value</div>
+            </div>
+            <div class="fig">
+              <div class="fig__k">Inventory drawn</div>
+              <div class="fig__v num">27 <span style="font-size:18px;color:var(--ink-mute)">of 33</span></div>
+              <div class="fig__n">6 are Phase 2 risks — section 11</div>
+              <div class="meter bar"><i style="width:82%"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ══════════ 01 · THE COLLISION ══════════ -->
+    <section class="band band--soft" id="s01">
+      <div class="wrap">
+        <h2 class="h2">Ruby is not the deficit's problem. The mesh's right end is.</h2>
+        <p class="band__d">
+          The question put to this board was whether a deepened ruby still reads as
+          "this is short" with decorative pink in the same system. The token split
+          answered half of it. The half that is left is geometric, and it fails.
+        </p>
+
+        <div class="band__cols" style="margin-top:var(--sp-l)">
+          <div>
+            <h3 class="h3">The verdict</h3>
+            <p class="note" style="margin-top:var(--sp-m)">
+              <b style="font-weight:500">It still collides, and it collides in the one place the layout
+              guarantees an overlap.</b> Not on a heat grid — a heat grid sits on an opaque
+              card and structure separates it cleanly. It collides in the hero, because
+              <span class="mono">.hero__cols</span> at 2560+ reserves 560–780px on the right for
+              figures, and the mesh's two hot stops are centred at 96% and 88%. The
+              direction puts its most important numbers exactly where it puts its most
+              saturated decoration. That is not a coincidence to be tuned around; it is
+              two rules in the same file pointing at the same pixels.
+            </p>
+            <p class="note">
+              The measurement that settles it: the composited mesh at the figure card's
+              own row is <span class="mono">#f4aec8</span>, hsl 338 76 82.
+              <span class="mono">--tint-deficit-2</span> is <span class="mono">#e5b8c5</span>, hsl 343 46 81.
+              Same lightness, five degrees apart. A reader who learns "pink cell means
+              short" on the capacity screen is being taught the opposite by the hero of
+              every other screen.
+            </p>
+
+            <h3 class="h3" style="margin-top:var(--sp-xl)">Cut the stops. Do not move the deficit.</h3>
+            <p class="note" style="margin-top:var(--sp-m)">
+              <b style="font-weight:500">One.</b> There is nowhere for the deficit to go. Indigo is
+              interactive and is the only filled button on a page. Green is surplus. Amber
+              is warn. Purple is D&amp;A funding and teal is EOS Growth. Red is the last
+              family left, and red-for-shortfall is the one convention this audience reads
+              without a legend. Option (b) has no landing site — it only relocates the
+              collision into a hue that is already spoken for.
+            </p>
+            <p class="note">
+              <b style="font-weight:500">Two.</b> The cut costs almost nothing, because it is a
+              substitution and not a redesign. Same seven stops, same centres, same radii;
+              <span class="mono">#ea2261</span> becomes <span class="mono">#533afd</span> and
+              <span class="mono">#f96bee</span> becomes <span class="mono">#cbc2ff</span>, both already in
+              the file. Cream → peach → lilac → indigo is still unmistakably the Stripi
+              gradient. Decoration yields to signal, every time: the mesh's job is to look
+              like Stripe, and the deficit's job is to stop somebody missing a number that
+              costs money.
+            </p>
+            <p class="note">
+              <b style="font-weight:500">Three.</b> It closes the semantic gap all the way. The
+              proposed mesh's right end composites to <span class="mono">#7a66fe</span> — hsl 246 98
+              72, a hundred degrees from the deficit family. There is no value anywhere along
+              it that a reader could confuse with a heat cell.
+            </p>
+            <p class="note">
+              <b style="font-weight:500">What the cut does NOT fix, and I am not going to pretend it
+              does.</b> The right end stays too dark for body text. <span class="mono">--ink</span> on
+              the shipped mesh at 98% is <span class="rat rat--f"><b>3.95:1</b></span>; on the proposed
+              one it is <span class="rat rat--f"><b>3.82:1</b></span>, marginally worse. That is not a
+              live failure today — at 2560+ the right 24% is the opaque figure card, and below
+              2560 <span class="mono">.h1</span> caps at 20ch and <span class="mono">.lede</span> at 58ch, so
+              nothing ever reaches 80% of the field. <b style="font-weight:500">But nothing in the
+              file says so.</b> The hero has a no-text zone on its right fifth and it is
+              undocumented, which makes it the next bug rather than the current one.
+            </p>
+            <p class="note">
+              <b style="font-weight:500">And the cut does not remove all pink.</b> Peach under lilac
+              still composites warm in the midfield — <span class="mono">#e3d5e1</span> at 45%. But
+              that is 1.13:1 from white at 11% saturation: it does not read as a colour, so it
+              cannot read as a meaning. Both probe strips use the same eight sample points, so
+              the comparison is not flattered.
+            </p>
+
+            <div class="card" style="margin-top:var(--sp-xl);padding:var(--sp-l)">
+              <p class="two__h" style="border:0;padding:0">The edit, in full</p>
+              <pre class="mono" style="margin:12px 0 0;font-size:12px;line-height:1.7;white-space:pre-wrap;color:var(--ink-2)">.hero::before {
+  …
+- radial-gradient(70% 80% at 96% 16%,
+-   <span style="color:var(--deficit);font-weight:600">#ea2261</span> 0%, rgba(234,34,97,0) 60%),
++ radial-gradient(70% 80% at 96% 16%,
++   <span style="color:var(--surplus);font-weight:600">#533afd</span> 0%, rgba(83,58,253,0) 60%),
+- radial-gradient(60% 60% at 88% 0%,
+-   <span style="color:var(--deficit);font-weight:600">#f96bee</span> 0%, rgba(249,107,238,0) 55%),
++ radial-gradient(60% 60% at 88% 0%,
++   <span style="color:var(--surplus);font-weight:600">#cbc2ff</span> 0%, rgba(203,194,255,0) 55%),
+  …
+}</pre>
+              <p class="note" style="margin-top:14px">
+                Two pigments. No new hex, no geometry change, nothing else in the file moves.
+                <span class="mono">--ruby</span> and <span class="mono">--magenta</span> stay as tokens — they
+                are still Stripi's palette — they just stop being painted on a surface that
+                also carries a deficit.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <p class="two__h">The shipped mesh, with the pixels read back off it</p>
+            <div class="mesh mesh--now mesh--strip" style="margin-top:var(--sp-s)">
+              <span class="mesh__probes">
+                <span class="mesh__probe"><i style="background:#efe0d8"></i><u>#efe0d8</u><s>30%</s></span>
+                <span class="mesh__probe"><i style="background:#e4d4e0"></i><u>#e4d4e0</u><s>45%</s></span>
+                <span class="mesh__probe"><i style="background:#cbbcf1"></i><u>#cbbcf1</u><s>60%</s></span>
+                <span class="mesh__probe"><i style="background:#be9cec"></i><u>#be9cec</u><s>72%</s></span>
+                <span class="mesh__probe"><i style="background:#b983dc"></i><u>#b983dc</u><s>80%</s></span>
+                <span class="mesh__probe"><i style="background:#bc6fcc"></i><u>#bc6fcc</u><s>87%</s></span>
+                <span class="mesh__probe"><i style="background:#c05eba"></i><u>#c05eba</u><s>93%</s></span>
+                <span class="mesh__probe"><i style="background:#c755ad"></i><u>#c755ad</u><s>98%</s></span>
+              </span>
+            </div>
+            <p class="note">
+              Sampled at 3440 from <span class="mono">.hero</span> itself, at y=170 — headline height.
+              The swatches are the composited pixels, not the stops, which is the only way to
+              see this: the contrast gate reads <span class="mono">background-color</span>, a gradient
+              has none, so it climbs past the mesh to the white body and scores every pair on
+              the hero 15.9. From 87% rightwards <span class="mono">--ink</span> is under 4.5 —
+              <span class="rat rat--f"><b>4.11:1</b></span> at 93%, <span class="rat rat--f"><b>3.95:1</b></span>
+              at 98%. The hero has an undocumented no-text zone on its right fifth.
+            </p>
+
+            <p class="two__h" style="margin-top:var(--sp-xl)">As shipped · the acute adjacency, reproduced</p>
+            <div class="mesh mesh--now" style="margin-top:var(--sp-s)">
+              <div class="acute">
+                <div class="figs" style="grid-template-columns:1fr;margin-top:0">
+                  <div class="fig" style="padding:14px 16px 12px">
+                    <div class="fig__k">Estimated, unsigned</div>
+                    <div class="fig__v num fig__v--neg" style="font-size:26px">€78.4k</div>
+                    <div class="fig__n">1 project · Girder Refresh</div>
+                  </div>
+                </div>
+              </div>
+              <div class="acute__cell">
+                <span class="hc" style="background:var(--tint-deficit-2)">−1.2</span>
+                <span class="mono" style="font-size:10px;display:block;margin-top:4px">--tint-deficit-2</span>
+              </div>
+            </div>
+            <p class="note">
+              The hero's own figure card, over the hero's own mesh, at the position
+              <span class="mono">.hero__cols</span> puts it — and immediately to its left, a heat cell
+              in <span class="mono">--tint-deficit-2</span>, unaltered. That is the pair. The card is
+              opaque, so nothing here fails contrast:
+              <span class="rat"><b>--ink on #f4aec8 = 8.70:1</b></span> and
+              <span class="rat"><b>--deficit on white inside the card = 7.45:1</b></span>. It is a
+              meaning failure, and no gate can see one.
+            </p>
+
+            <p class="two__h" style="margin-top:var(--sp-xl)">Proposed · the same two stops in indigo and lilac</p>
+            <div class="mesh mesh--fix mesh--strip" style="margin-top:var(--sp-s)">
+              <span class="mesh__probes">
+                <span class="mesh__probe"><i style="background:#efe0d9"></i><u>#efe0d9</u><s>30%</s></span>
+                <span class="mesh__probe"><i style="background:#e3d5e1"></i><u>#e3d5e1</u><s>45%</s></span>
+                <span class="mesh__probe"><i style="background:#c8bdf7"></i><u>#c8bdf7</u><s>60%</s></span>
+                <span class="mesh__probe"><i style="background:#aca1ff"></i><u>#aca1ff</u><s>72%</s></span>
+                <span class="mesh__probe"><i style="background:#998bfd"></i><u>#998bfd</u><s>80%</s></span>
+                <span class="mesh__probe"><i style="background:#8b7afe"></i><u>#8b7afe</u><s>87%</s></span>
+                <span class="mesh__probe"><i style="background:#7f6cfe"></i><u>#7f6cfe</u><s>93%</s></span>
+                <span class="mesh__probe"><i style="background:#7a66fe"></i><u>#7a66fe</u><s>98%</s></span>
+              </span>
+            </div>
+            <p class="note">
+              The same eight sample points, on the same 3440 field. Everything from 60%
+              rightwards is now in the indigo family — hue 246 at the far end against the
+              deficit's 342. The two swatch rows are the comparison, and they are the whole
+              argument: one of them has values a reader could mistake for a heat cell and one
+              of them does not.
+            </p>
+
+            <p class="two__h" style="margin-top:var(--sp-xl)">Proposed · the adjacency, redrawn</p>
+            <div class="mesh mesh--fix" style="margin-top:var(--sp-s)">
+              <div class="acute">
+                <div class="figs" style="grid-template-columns:1fr;margin-top:0">
+                  <div class="fig" style="padding:14px 16px 12px">
+                    <div class="fig__k">Estimated, unsigned</div>
+                    <div class="fig__v num fig__v--neg" style="font-size:26px">€78.4k</div>
+                    <div class="fig__n">1 project · Girder Refresh</div>
+                  </div>
+                </div>
+              </div>
+              <div class="acute__cell">
+                <span class="hc" style="background:var(--tint-deficit-2)">−1.2</span>
+                <span class="mono" style="font-size:10px;display:block;margin-top:4px">--tint-deficit-2</span>
+              </div>
+            </div>
+            <p class="note">
+              Nothing moved. <span class="mono">#ea2261</span> → <span class="mono">#533afd</span> at
+              96%/16%, <span class="mono">#f96bee</span> → <span class="mono">#cbc2ff</span> at 88%/0%,
+              both hexes already in <span class="mono">.hero::before</span>. The card's deficit figure
+              is now the only warm-red on the field and the heat cell has the hue to itself.
+            </p>
+
+            <div class="banner banner--error" style="margin-top:var(--sp-l)">
+              <div>
+                <div class="banner__t">Two mesh hexes have no token</div>
+                <div class="banner__d">
+                  <span class="mono">#ffcf9e</span> and <span class="mono">#cbc2ff</span> are literals inside
+                  <span class="mono">.hero::before</span>. Rule 1 says never invent a hex, and a screen that
+                  needs to reference the mesh has to copy a literal to do it. They want
+                  <span class="mono">--mesh-peach</span> and <span class="mono">--mesh-lilac</span>.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ the catalogue, with the reclaimed width as a rail ══════════ -->
+    <section class="band">
+      <div class="wrap layout">
+        <div>
+
+          <!-- ── 02 · PALETTE ── -->
+          <div class="sec" id="s02">
+            <div class="sec__n"><span class="sec__i">02</span><h2 class="h2">Every token, on the ground it is actually painted on</h2></div>
+            <p class="sec__p">
+              Two grounds, because this system has two: <span class="mono">--canvas</span> and the
+              <span class="mono">--canvas-soft</span> that <span class="mono">.band--soft</span> puts under half
+              the page. A token that clears white and misses the soft band has not passed;
+              <span class="mono">--ink-mute</span> was exactly that case at <span class="mono">#64748d</span>
+              — 4.58 on white, 4.49 on the brand's own second surface — and has been darkened
+              to <span class="mono">#616f88</span>. The old value is left in the table because a
+              catalogue that deletes its failures teaches nothing.
+            </p>
+
+            <p class="sub">Text inks · these owe 4.5:1</p>
+            <div class="card scroll meas" style="margin-top:var(--sp-s)">
+              <table>
+                <thead><tr>
+                  <th style="width:56px">Swatch</th><th>Token</th><th style="text-align:left">Hex</th>
+                  <th style="text-align:left">What it means</th><th>on --canvas</th><th>on --canvas-soft</th>
+                </tr></thead>
+                <tbody>
+                  <tr><td><span class="sw" style="background:var(--ink)"></span></td><td class="mono">--ink</td><td class="mono" style="text-align:left">#0d253d</td><td style="text-align:left">Body, figures, table rules</td><td><span class="rat" data-r>15.57:1</span></td><td><span class="rat" data-r>14.73:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--ink-2)"></span></td><td class="mono">--ink-2</td><td class="mono" style="text-align:left">#273951</td><td style="text-align:left">Prose, nav links, quiet text on the mesh</td><td><span class="rat" data-r>11.73:1</span></td><td><span class="rat" data-r>11.10:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--ink-mute)"></span></td><td class="mono">--ink-mute</td><td class="mono" style="text-align:left">#616f88</td><td style="text-align:left">Captions, keys, counts</td><td><span class="rat" data-r>5.08:1</span></td><td><span class="rat" data-r>4.80:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:#64748d"></span></td><td class="mono rat--x">#64748d <i style="font-style:normal">was</i></td><td class="mono" style="text-align:left">#64748d</td><td style="text-align:left">Stripi's published muted ink, superseded</td><td><span class="rat" data-r>4.58:1</span></td><td><span class="rat rat--f" data-r><b>4.49:1 · Fail</b></span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--primary)"></span></td><td class="mono">--primary</td><td class="mono" style="text-align:left">#533afd</td><td style="text-align:left">Interactive, and nothing else is</td><td><span class="rat" data-r>6.19:1</span></td><td><span class="rat" data-r>5.86:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--primary-deep)"></span></td><td class="mono">--primary-deep</td><td class="mono" style="text-align:left">#4434d4</td><td style="text-align:left">Eyebrow, and EOS Core when funding is alone</td><td><span class="rat" data-r>7.81:1</span></td><td><span class="rat" data-r>7.39:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--primary-press)"></span></td><td class="mono">--primary-press</td><td class="mono" style="text-align:left">#2e2b8c</td><td style="text-align:left">Pressed pill, tag label</td><td><span class="rat" data-r>11.41:1</span></td><td><span class="rat rat--x">n/a</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--primary-soft)"></span></td><td class="mono">--primary-soft</td><td class="mono" style="text-align:left">#665efd</td><td style="text-align:left">Hover on the pill. Only just clears as text</td><td><span class="rat" data-r>4.58:1</span></td><td><span class="rat rat--f" data-r><b>4.34:1 · Fail</b></span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--deficit)"></span></td><td class="mono">--deficit</td><td class="mono" style="text-align:left">#a8113f</td><td style="text-align:left">Short of tolerance. Always with a sign</td><td><span class="rat" data-r>7.45:1</span></td><td><span class="rat" data-r>7.06:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--surplus)"></span></td><td class="mono">--surplus</td><td class="mono" style="text-align:left">#0e6027</td><td style="text-align:left">Over tolerance</td><td><span class="rat" data-r>7.72:1</span></td><td><span class="rat" data-r>7.30:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--warn)"></span></td><td class="mono">--warn</td><td class="mono" style="text-align:left">#684e00</td><td style="text-align:left">Approaching a threshold</td><td><span class="rat" data-r>7.84:1</span></td><td><span class="rat" data-r>7.42:1</span></td></tr>
+                </tbody>
+              </table>
+              <p class="cap" style="padding-bottom:14px">
+                <span class="mono">--primary-soft</span> is the hover ink for the pill, where it sits on
+                indigo, not on canvas — so its 4.34 on the soft band is a trap rather than a
+                live failure. It is on the board because nothing in the file says so.
+              </p>
+            </div>
+
+            <p class="sub">Non-text fills · these owe 3:1</p>
+            <div class="card scroll meas" style="margin-top:var(--sp-s)">
+              <table>
+                <thead><tr>
+                  <th style="width:56px">Swatch</th><th>Token</th><th style="text-align:left">Hex</th>
+                  <th style="text-align:left">Where it is legal</th><th>on --canvas</th><th>on --canvas-soft</th>
+                </tr></thead>
+                <tbody>
+                  <tr><td><span class="sw" style="background:var(--fill-deficit)"></span></td><td class="mono">--fill-deficit</td><td class="mono" style="text-align:left">#bf1740</td><td style="text-align:left">Bars, series, keylines. Never a label</td><td><span class="rat" data-r>6.15:1</span></td><td><span class="rat" data-r>5.83:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:#ea2261"></span></td><td class="mono rat--x">#ea2261 <i style="font-style:normal">was</i></td><td class="mono" style="text-align:left">#ea2261</td><td style="text-align:left">Byte-identical to <span class="mono">--ruby</span>, a mesh stop. Split</td><td><span class="rat" data-r>4.29:1</span></td><td><span class="rat" data-r>4.06:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--fill-surplus)"></span></td><td class="mono">--fill-surplus</td><td class="mono" style="text-align:left">#24a148</td><td style="text-align:left">Bars, series</td><td><span class="rat" data-r>3.35:1</span></td><td><span class="rat" data-r>3.17:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--fill-warn)"></span></td><td class="mono">--fill-warn</td><td class="mono" style="text-align:left">#f1c21b</td><td style="text-align:left">Banner left rule, warning series</td><td><span class="rat rat--f" data-r><b>1.68:1 · Fail</b></span></td><td><span class="rat rat--f" data-r><b>1.59:1 · Fail</b></span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--primary)"></span></td><td class="mono">--primary</td><td class="mono" style="text-align:left">#533afd</td><td style="text-align:left">The one brand series, the meter's fill</td><td><span class="rat" data-r>6.19:1</span></td><td><span class="rat" data-r>5.86:1</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--hairline)"></span></td><td class="mono">--hairline</td><td class="mono" style="text-align:left">#e3e8ee</td><td style="text-align:left">Table rules, card edges, the meter's track</td><td><span class="rat rat--f" data-r><b>1.23:1 · Fail</b></span></td><td><span class="rat rat--x">n/a</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--hairline-input)"></span></td><td class="mono">--hairline-input</td><td class="mono" style="text-align:left">#a8c3de</td><td style="text-align:left">The border of every field and every cell</td><td><span class="rat rat--f" data-r><b>1.82:1 · Fail</b></span></td><td><span class="rat rat--x">n/a</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--ruby)"></span></td><td class="mono">--ruby</td><td class="mono" style="text-align:left">#ea2261</td><td style="text-align:left">Mesh stop. Decoration only</td><td><span class="rat" data-r>4.29:1</span></td><td><span class="rat rat--x">decorative</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--magenta)"></span></td><td class="mono">--magenta</td><td class="mono" style="text-align:left">#f96bee</td><td style="text-align:left">Mesh stop. Decoration only</td><td><span class="rat rat--f" data-r><b>2.51:1 · Fail</b></span></td><td><span class="rat rat--x">decorative</span></td></tr>
+                  <tr><td><span class="sw" style="background:var(--cream)"></span></td><td class="mono">--cream</td><td class="mono" style="text-align:left">#f5e9d4</td><td style="text-align:left">Mesh stop. <span class="mono">--ink</span> on it is 12.96:1</td><td><span class="rat rat--x">decorative</span></td><td><span class="rat rat--x">decorative</span></td></tr>
+                </tbody>
+              </table>
+              <p class="cap" style="padding-bottom:14px">
+                Five fails, and they are not equal. <b style="font-weight:500">--fill-warn is the one that
+                matters</b>: it is a fill token, declared to owe 3:1, and it delivers 1.68 —
+                the amber left rule on <span class="mono">.banner--warn</span> is effectively invisible
+                against white. <span class="mono">--hairline-input</span> is the second: it is the only
+                thing that says where a text field begins, which is precisely what WCAG 1.4.11
+                asks 3:1 of. <span class="mono">--hairline</span> and <span class="mono">--magenta</span> are
+                boarded for completeness — a table rule is decoration, and the mesh is
+                decoration by definition. They are marked failing because the number is the
+                number.
+              </p>
+            </div>
+
+            <p class="sub">The four funding hues · used only where funding is alone and legended</p>
+            <div class="spx spx--wide">
+              <div class="sp"><div class="sp__b"><span class="sw" style="background:var(--fund-core)"></span><span class="mono" style="font-size:12px">--fund-core #4434d4</span></div><div class="sp__c">EOS Core · <span class="rat" data-r>7.81:1</span> text and fill</div></div>
+              <div class="sp"><div class="sp__b"><span class="sw" style="background:var(--fund-growth)"></span><span class="mono" style="font-size:12px">--fund-growth #0f766e</span></div><div class="sp__c">EOS Growth · <span class="rat" data-r>5.47:1</span> text and fill</div></div>
+              <div class="sp"><div class="sp__b"><span class="sw" style="background:var(--fund-value)"></span><span class="mono" style="font-size:12px">--fund-value #9b6829</span></div><div class="sp__c">EOS Value · <span class="rat" data-r>4.77:1</span> text and fill</div></div>
+              <div class="sp"><div class="sp__b"><span class="sw" style="background:var(--fund-da)"></span><span class="mono" style="font-size:12px">--fund-da #7c3aed</span></div><div class="sp__c">D&amp;A · <span class="rat" data-r>5.70:1</span> text and fill</div></div>
+            </div>
+            <p class="note">
+              All four clear both thresholds, which is unusual and worth saying: they can be
+              a swatch and a label without a second token.
+              <b style="font-weight:500">The live problem is not contrast, it is that
+              <span class="mono">--fund-core #4434d4</span> is <span class="mono">--primary-deep</span>.</b>
+              Same hex, two meanings, and one of those meanings is "interactive". Everywhere
+              funding is not alone, the two-letter code carries it and the hue does not
+              appear — which is the rule, and the rule is load-bearing for this reason.
+            </p>
+          </div>
+
+          <!-- ── 03 · TEXT VS FILL ── -->
+          <div class="sec" id="s03">
+            <div class="sec__n"><span class="sec__i">03</span><h2 class="h2">A label and a bar owe different numbers</h2></div>
+            <p class="sec__p">
+              This is the distinction that made an earlier round's charts muddy, and it runs
+              both ways. A text ink in a bar is too dark and kills the chart. A fill in a
+              label is too light and fails AA. Both errors are drawn here rather than
+              described.
+            </p>
+            <div class="spx spx--xw">
+              <div class="sp">
+                <div class="sp__b sp__b--y">
+                  <div class="stk stk--x gap-m">
+                    <span class="num" style="font-size:22px;color:var(--deficit)">−2.5 FTE</span>
+                    <span style="flex:1"><span class="meter meter--deficit" style="display:flex"><i style="width:62%"></i></span></span>
+                  </div>
+                </div>
+                <div class="sp__c"><b>Right.</b> Label <code>--deficit</code> <span class="rat" data-r>7.45:1</span> · bar <code>--fill-deficit</code> <span class="rat" data-r>6.15:1</span></div>
+              </div>
+              <div class="sp">
+                <div class="sp__b sp__b--y">
+                  <div class="stk stk--x gap-m">
+                    <span class="num" style="font-size:22px;color:var(--fill-warn)">−2.5 FTE</span>
+                    <span style="flex:1"><span class="meter" style="display:flex"><i style="width:62%;background:var(--warn)"></i></span></span>
+                  </div>
+                </div>
+                <div class="sp__c"><b class="rat rat--f">Wrong, both ways.</b> Label in <code>--fill-warn</code> <span class="rat rat--f" data-r><b>1.68:1 · Fail</b></span> · bar in the text ink, which reads as a rule, not a quantity</div>
+              </div>
+            </div>
+
+            <div class="banner banner--error" style="margin-top:var(--sp-l)">
+              <div>
+                <div class="banner__t">--fill-warn does not meet the threshold its own comment claims</div>
+                <div class="banner__d">
+                  <span class="mono">#f1c21b</span> is 1.68:1 on canvas and 1.59:1 on canvas-soft. It is
+                  the left rule of <span class="mono">.banner--warn</span>, drawn above with the rule you
+                  can barely see. A saturated yellow cannot reach 3:1 against white — this is
+                  not a tuning problem, it is arithmetic. Either the warn fill takes a keyline
+                  (Carbon's answer), or it darkens toward <span class="mono">--lemon #9b6829</span>,
+                  which already measures 4.77:1 and is already in the file. Recommendation:
+                  darken. A keyline on one series and not the others breaks the chart's grammar.
+                </div>
+              </div>
+            </div>
+            <div class="spx spx--wide" style="margin-top:var(--sp-m)">
+              <div class="sp"><div class="sp__b"><span class="banner banner--warn" style="flex:1"><span><span class="banner__t">Caution</span><span class="banner__d">As shipped</span></span></span></div><div class="sp__c">Left rule <code>--fill-warn</code> <span class="rat rat--f" data-r><b>1.68:1 · Fail</b></span></div></div>
+              <div class="sp"><div class="sp__b"><span class="banner" style="flex:1;border-left-color:var(--lemon)"><span><span class="banner__t" style="color:var(--warn)">Caution</span><span class="banner__d">Proposed, no new hex</span></span></span></div><div class="sp__c">Left rule <code>--lemon</code> <span class="rat" data-r>4.77:1</span></div></div>
+            </div>
+          </div>
+
+          <!-- ── 04 · THE RAMP ── -->
+          <div class="sec" id="s04">
+            <div class="sec__n"><span class="sec__i">04</span><h2 class="h2">The heat ramp holds because the figure never changes colour</h2></div>
+            <p class="sec__p">
+              Inks and fills are two points; a gap cell needs a scale. Six steps, mixed over
+              <span class="mono">--canvas</span>, with the figure in <span class="mono">--ink</span> at every
+              one. That uniformity is the whole trick: putting the figure in
+              <span class="mono">--deficit</span> caps the ramp at about 26% to hold 4.5:1, and the
+              fill is already redundant with the sign, so uniform ink costs nothing and buys
+              the full range.
+            </p>
+            <div class="card scroll meas" style="margin-top:var(--sp-m)">
+              <table>
+                <thead><tr><th style="text-align:left">Step</th><th style="text-align:left">Mix</th><th style="text-align:left">Computed</th><th style="text-align:left">Cell</th><th>--ink on it</th><th>--deficit / --surplus on it</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">--tint-deficit-1</td><td style="text-align:left">15% over canvas</td><td class="mono" style="text-align:left">#f2dbe2</td><td style="text-align:left"><span class="hc num" style="background:var(--tint-deficit-1)">−0.4</span></td><td><span class="rat" data-r>11.86:1</span></td><td><span class="rat rat--x">not used</span></td></tr>
+                  <tr><td class="mono">--tint-deficit-2</td><td style="text-align:left">30% over canvas</td><td class="mono" style="text-align:left">#e5b8c5</td><td style="text-align:left"><span class="hc num" style="background:var(--tint-deficit-2)">−1.2</span></td><td><span class="rat" data-r>8.89:1</span></td><td><span class="rat rat--x">not used</span></td></tr>
+                  <tr><td class="mono">--tint-deficit-3</td><td style="text-align:left">46% over canvas</td><td class="mono" style="text-align:left">#d792a7</td><td style="text-align:left"><span class="hc num" style="background:var(--tint-deficit-3)">−3.6</span></td><td><span class="rat" data-r>6.34:1</span></td><td><span class="rat rat--f" data-r><b>3.04:1 · Fail</b></span></td></tr>
+                  <tr><td class="mono">--tint-surplus-1</td><td style="text-align:left">12% over canvas</td><td class="mono" style="text-align:left">#e2ece5</td><td style="text-align:left"><span class="hc num" style="background:var(--tint-surplus-1)">0.3</span></td><td><span class="rat" data-r>12.87:1</span></td><td><span class="rat rat--x">not used</span></td></tr>
+                  <tr><td class="mono">--tint-surplus-2</td><td style="text-align:left">24% over canvas</td><td class="mono" style="text-align:left">#c5d9cb</td><td style="text-align:left"><span class="hc num" style="background:var(--tint-surplus-2)">0.7</span></td><td><span class="rat" data-r>10.50:1</span></td><td><span class="rat rat--x">not used</span></td></tr>
+                  <tr><td class="mono">--tint-surplus-3</td><td style="text-align:left">38% over canvas</td><td class="mono" style="text-align:left">#a3c3ad</td><td style="text-align:left"><span class="hc num" style="background:var(--tint-surplus-3)">1.9</span></td><td><span class="rat" data-r>8.13:1</span></td><td><span class="rat rat--f" data-r><b>4.03:1 · Fail</b></span></td></tr>
+                </tbody>
+              </table>
+              <p class="cap" style="padding-bottom:14px">
+                The two failures in the right column are not bugs — they are the constraint,
+                shown. This is what happens the moment somebody colours the figure to match
+                its cell, which is the obvious thing to do and the wrong one.
+              </p>
+            </div>
+            <p class="note">
+              <b style="font-weight:500">The surplus side is deliberately quieter.</b> 12/24/38 against
+              15/30/46, so −1.2 gets a stronger mark than +1.2 at the same magnitude. A
+              shortfall is a decision and a surplus is not.
+            </p>
+            <p class="note">
+              <b style="font-weight:500">And the ramp is not a channel on its own.</b> Step 1 to step 2
+              measures <span class="rat rat--f" data-r><b>1.33:1</b></span> and step 2 to step 3
+              <span class="rat rat--f" data-r><b>1.40:1</b></span>. Nobody reads a magnitude off those
+              differences, and step 1 against bare canvas is
+              <span class="rat rat--f" data-r><b>1.31:1</b></span>. The tint is an orientation aid; the
+              sign and the figure are the data. Drawn grey below to prove it.
+            </p>
+            <div class="two">
+              <div>
+                <p class="two__h">In colour</p>
+                <div class="stk stk--x gap-xs" style="margin-top:var(--sp-s)" id="ramp">
+                  <span class="hc num" style="background:var(--tint-deficit-3)">−3.6</span>
+                  <span class="hc num" style="background:var(--tint-deficit-2)">−1.2</span>
+                  <span class="hc num" style="background:var(--tint-deficit-1)">−0.4</span>
+                  <span class="hc num">0.0</span>
+                  <span class="hc num" style="background:var(--tint-surplus-1)">0.3</span>
+                  <span class="hc num" style="background:var(--tint-surplus-2)">0.7</span>
+                  <span class="hc num" style="background:var(--tint-surplus-3)">1.9</span>
+                </div>
+              </div>
+              <div class="grey">
+                <p class="two__h">The same DOM, desaturated</p>
+                <div class="stk stk--x gap-xs" style="margin-top:var(--sp-s)">
+                  <span class="hc num" style="background:var(--tint-deficit-3)">−3.6</span>
+                  <span class="hc num" style="background:var(--tint-deficit-2)">−1.2</span>
+                  <span class="hc num" style="background:var(--tint-deficit-1)">−0.4</span>
+                  <span class="hc num">0.0</span>
+                  <span class="hc num" style="background:var(--tint-surplus-1)">0.3</span>
+                  <span class="hc num" style="background:var(--tint-surplus-2)">0.7</span>
+                  <span class="hc num" style="background:var(--tint-surplus-3)">1.9</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── 05 · DARK SURFACES ── -->
+          <div class="sec" id="s05">
+            <div class="sec__n"><span class="sec__i">05</span><h2 class="h2">Navy needs its own pair, and one of them has no margin left</h2></div>
+            <p class="sec__p">
+              <span class="mono">--fill-deficit</span> is tuned for white. On
+              <span class="mono">--brand-dark</span> it measures 2.50:1 and disappears. Three tokens
+              exist for the navy rail, and until recently they were literals buried inside
+              <span class="mono">.rail</span>'s own selectors where nothing else could reach them.
+            </p>
+            <div class="card scroll meas" style="margin-top:var(--sp-m)">
+              <table>
+                <thead><tr><th style="width:56px">Swatch</th><th>Token</th><th style="text-align:left">Hex</th><th style="text-align:left">Use</th><th>on --brand-dark</th><th>Owes</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="sw" style="background:#fff"></span></td><td class="mono">#fff</td><td class="mono" style="text-align:left">#ffffff</td><td style="text-align:left">Every figure on navy, by default</td><td><span class="rat" data-r>15.41:1</span></td><td class="rat--x">4.5</td></tr>
+                  <tr><td><span class="sw" style="background:#c3c9e0"></span></td><td class="mono">#c3c9e0</td><td class="mono" style="text-align:left">#c3c9e0</td><td style="text-align:left">Rail prose and column heads. Still a literal</td><td><span class="rat" data-r>9.35:1</span></td><td class="rat--x">4.5</td></tr>
+                  <tr><td><span class="sw" style="background:var(--deficit-on-dark)"></span></td><td class="mono">--deficit-on-dark</td><td class="mono" style="text-align:left">#ff9ab5</td><td style="text-align:left">A figure that must carry the sign alone</td><td><span class="rat" data-r>7.73:1</span></td><td class="rat--x">4.5</td></tr>
+                  <tr><td><span class="sw" style="background:var(--surplus-on-dark)"></span></td><td class="mono">--surplus-on-dark</td><td class="mono" style="text-align:left">#7fe3b0</td><td style="text-align:left">Same, for surplus</td><td><span class="rat" data-r>9.92:1</span></td><td class="rat--x">4.5</td></tr>
+                  <tr><td><span class="sw" style="background:var(--fill-deficit-on-dark)"></span></td><td class="mono">--fill-deficit-on-dark</td><td class="mono" style="text-align:left">#ff7a9c</td><td style="text-align:left">A bar on navy. With a visible track, always</td><td><span class="rat" data-r>6.25:1</span></td><td class="rat--x">3</td></tr>
+                  <tr><td><span class="sw" style="background:var(--fill-deficit)"></span></td><td class="mono">--fill-deficit</td><td class="mono" style="text-align:left">#bf1740</td><td style="text-align:left">Illegal on navy. This is the reason the pair exists</td><td><span class="rat rat--f" data-r><b>2.50:1 · Fail</b></span></td><td class="rat--x">3</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="note">
+              <b style="font-weight:500">The one with no margin is <span class="mono">--fill-deficit-on-dark</span>.</b>
+              <span class="mono">#ff7a9c</span> is hsl 345 100 74; the mesh's composited right end is
+              hsl 338 76 82. A wide pink bar on navy is the closest thing on any screen to
+              "pink as decoration", and it only survives because the track behind it is
+              visible and the figure beside it is white. Cutting the mesh's hot stops is
+              also what buys this token its distance back.
+            </p>
+            <div class="rail" style="margin-top:var(--sp-m)">
+              <h3>These estimates outrun the team by 2.5 FTE</h3>
+              <p>White figures, red in the bar, track visible. This is the pattern the rail should use.</p>
+              <table class="num">
+                <thead><tr><th>Skill</th><th>Need</th><th>Have</th><th>Gap</th><th style="width:34%">Coverage</th></tr></thead>
+                <tbody>
+                  <tr><td>Senior Engineer</td><td>3.2</td><td>2</td><td>−1.2</td><td style="padding-left:20px"><span class="meter meter--deficit" style="display:flex;margin-top:2px"><i style="width:62%"></i></span></td></tr>
+                  <tr><td>Engineer</td><td>4</td><td>3</td><td>−1</td><td style="padding-left:20px"><span class="meter meter--deficit" style="display:flex;margin-top:2px"><i style="width:75%"></i></span></td></tr>
+                  <tr><td>Platform Engineer</td><td>1.7</td><td>2</td><td class="pos">0.3</td><td style="padding-left:20px"><span class="meter" style="display:flex;margin-top:2px"><i style="width:100%;background:var(--surplus-on-dark)"></i></span></td></tr>
+                </tbody>
+                <tfoot><tr><td>Q3.26</td><td>14.3</td><td>11.8</td><td class="neg">−2.5</td><td></td></tr></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- ── 06 · CHANNELS ── -->
+          <div class="sec" id="s06">
+            <div class="sec__n"><span class="sec__i">06</span><h2 class="h2">Take the colour out and the table still reads</h2></div>
+            <p class="sec__p">
+              Ten live meanings, each drawn beside the channel that carries it. The right
+              column is the identical DOM under <span class="mono">filter: grayscale(1)</span> —
+              nothing is redrawn for it, so the comparison cannot be flattered. Pipeline takes
+              no hue at all, which is what keeps indigo meaning "interactive" and nothing else.
+            </p>
+            <div class="two">
+              <div>
+                <p class="two__h">In colour</p>
+                <table style="margin-top:var(--sp-s)">
+                  <thead><tr><th style="text-align:left">Meaning</th><th style="text-align:left">Channel</th><th style="text-align:left;width:34%">Drawn</th></tr></thead>
+                  <tbody>
+                    <tr><td>Short of tolerance</td><td style="text-align:left">Tint, minus sign, ink figure</td><td style="text-align:left"><span class="hc num" style="background:var(--tint-deficit-3)">−3.6</span> <span class="hc num" style="background:var(--tint-deficit-2)">−1.2</span></td></tr>
+                    <tr><td>Over tolerance</td><td style="text-align:left">Quieter tint, no sign</td><td style="text-align:left"><span class="hc num" style="background:var(--tint-surplus-2)">0.7</span></td></tr>
+                    <tr><td>Approaching a threshold</td><td style="text-align:left">Warn ink on the figure</td><td style="text-align:left"><span class="num" style="color:var(--warn);font-weight:500">−0.5</span></td></tr>
+                    <tr><td>Inside tolerance</td><td style="text-align:left">No fill at all</td><td style="text-align:left"><span class="hc num">0.0</span></td></tr>
+                    <tr><td>Contracted</td><td style="text-align:left">Plain fill</td><td style="text-align:left"><span class="qs"><i class="q">Q3.26</i><i class="q">Q4.26</i></span></td></tr>
+                    <tr><td>Pipeline, not contracted</td><td style="text-align:left">45° hatch. No hue at all</td><td style="text-align:left"><span class="qs"><i class="q q--pipe">Q3.26</i><i class="q q--pipe">Q4.26</i></span></td></tr>
+                    <tr><td>Descoped</td><td style="text-align:left">Strike-through</td><td style="text-align:left"><span class="qs"><i class="q q--out">Q3.26</i><i class="q q--off">Q4.26</i></span></td></tr>
+                    <tr><td>Baseline / flex rate tier</td><td style="text-align:left">Rule weight under the figure</td><td style="text-align:left"><span class="num" style="border-bottom:1px solid var(--ink)">€800</span> &nbsp; <span class="num" style="border-bottom:3px double var(--ink)">€1,100</span></td></tr>
+                    <tr><td>Funding source</td><td style="text-align:left">Two-letter code in a tag</td><td style="text-align:left"><span class="tag">CO</span> <span class="tag">GR</span> <span class="tag">VA</span> <span class="tag">DA</span></td></tr>
+                    <tr><td>Interactive</td><td style="text-align:left">Indigo, and nothing else is</td><td style="text-align:left"><a class="link" href="#">Open SOW-B2</a></td></tr>
+                    <tr><td>Below threshold</td><td style="text-align:left">Word, ink and weight together</td><td style="text-align:left"><span class="rat rat--f"><b>1.68:1 · Fail</b></span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="grey">
+                <p class="two__h">The same DOM, desaturated</p>
+                <table style="margin-top:var(--sp-s)">
+                  <thead><tr><th style="text-align:left">Meaning</th><th style="text-align:left">Channel</th><th style="text-align:left;width:34%">Drawn</th></tr></thead>
+                  <tbody>
+                    <tr><td>Short of tolerance</td><td style="text-align:left">Tint, minus sign, ink figure</td><td style="text-align:left"><span class="hc num" style="background:var(--tint-deficit-3)">−3.6</span> <span class="hc num" style="background:var(--tint-deficit-2)">−1.2</span></td></tr>
+                    <tr><td>Over tolerance</td><td style="text-align:left">Quieter tint, no sign</td><td style="text-align:left"><span class="hc num" style="background:var(--tint-surplus-2)">0.7</span></td></tr>
+                    <tr><td>Approaching a threshold</td><td style="text-align:left">Warn ink on the figure</td><td style="text-align:left"><span class="num" style="color:var(--warn);font-weight:500">−0.5</span></td></tr>
+                    <tr><td>Inside tolerance</td><td style="text-align:left">No fill at all</td><td style="text-align:left"><span class="hc num">0.0</span></td></tr>
+                    <tr><td>Contracted</td><td style="text-align:left">Plain fill</td><td style="text-align:left"><span class="qs"><i class="q">Q3.26</i><i class="q">Q4.26</i></span></td></tr>
+                    <tr><td>Pipeline, not contracted</td><td style="text-align:left">45° hatch. No hue at all</td><td style="text-align:left"><span class="qs"><i class="q q--pipe">Q3.26</i><i class="q q--pipe">Q4.26</i></span></td></tr>
+                    <tr><td>Descoped</td><td style="text-align:left">Strike-through</td><td style="text-align:left"><span class="qs"><i class="q q--out">Q3.26</i><i class="q q--off">Q4.26</i></span></td></tr>
+                    <tr><td>Baseline / flex rate tier</td><td style="text-align:left">Rule weight under the figure</td><td style="text-align:left"><span class="num" style="border-bottom:1px solid var(--ink)">€800</span> &nbsp; <span class="num" style="border-bottom:3px double var(--ink)">€1,100</span></td></tr>
+                    <tr><td>Funding source</td><td style="text-align:left">Two-letter code in a tag</td><td style="text-align:left"><span class="tag">CO</span> <span class="tag">GR</span> <span class="tag">VA</span> <span class="tag">DA</span></td></tr>
+                    <tr><td>Interactive</td><td style="text-align:left">Indigo, and nothing else is</td><td style="text-align:left"><a class="link" href="#">Open SOW-B2</a></td></tr>
+                    <tr><td>Below threshold</td><td style="text-align:left">Word, ink and weight together</td><td style="text-align:left"><span class="rat rat--f"><b>1.68:1 · Fail</b></span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="banner" style="margin-top:var(--sp-l)">
+              <div>
+                <div class="banner__t">What does not survive greyscale, honestly</div>
+                <div class="banner__d">
+                  Two things. <b>Approaching a threshold</b> loses its distinction from a plain
+                  figure — weight is the only thing left and weight is weak at 14px. And the
+                  <b>deficit and surplus tints collapse toward each other</b> at steps 1 and 2:
+                  grey −0.4 and grey 0.3 are close enough that only the sign separates them.
+                  Which is fine, because the sign is always there — but it means the tint is
+                  never allowed to be the only difference between two cells.
+                </div>
+              </div>
+            </div>
+            <p class="sub">Legend · <span class="mono">.leg</span>, the shared component three screens hand-rolled first</p>
+            <div class="card" style="margin-top:var(--sp-s);padding:var(--sp-m)">
+              <div class="leg">
+                <span class="leg__i"><i class="leg__s"></i>Contracted</span>
+                <span class="leg__i"><i class="leg__s leg__s--pipe"></i>Pipeline</span>
+                <span class="leg__i"><i class="leg__s leg__s--out"></i>Out of scope</span>
+                <span class="leg__i"><i class="leg__s leg__s--gap"></i>Gap</span>
+                <span class="leg__i"><i class="leg__s leg__s--def"></i>Short of tolerance</span>
+                <span class="leg__i"><i class="leg__s leg__s--sur"></i>Over tolerance</span>
+                <span class="leg__i"><i class="leg__s leg__s--cut"></i>Contract cut-off</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── 07 · TYPE ── -->
+          <div class="sec" id="s07">
+            <div class="sec__n"><span class="sec__i">07</span><h2 class="h2">Display type is weight 300, and bumping it to 400 collapses the direction</h2></div>
+            <p class="sec__p">
+              IBM Plex Sans stands in for Söhne — declared, vendored, no CDN. The editorial
+              air comes from the Light cut plus negative tracking, and the negative tracking
+              is not decoration: at 56px, −1.4px is what stops a 300-weight headline reading
+              as thin rather than as light. Every figure takes <span class="mono">.num</span>.
+            </p>
+            <div class="card scroll" style="margin-top:var(--sp-m)">
+              <table class="scale">
+                <thead><tr><th style="text-align:left">Class</th><th style="text-align:left">Size / weight / tracking</th><th style="text-align:left">Specimen</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">.h1</td><td class="mono" style="text-align:left">56 / 300 / −1.4</td><td style="text-align:left"><span style="font-size:56px;font-weight:300;letter-spacing:-1.4px;line-height:1.03">September is short</span></td></tr>
+                  <tr><td class="mono">.hero__cols .h1 <span class="rat--x">@2560</span></td><td class="mono" style="text-align:left">72 / 300 / −1.8</td><td style="text-align:left"><span style="font-size:48px;font-weight:300;letter-spacing:-1.2px">shown at 48 to fit</span></td></tr>
+                  <tr><td class="mono">.hero--compact .h1</td><td class="mono" style="text-align:left">40 / 300 / −0.9</td><td style="text-align:left"><span style="font-size:40px;font-weight:300;letter-spacing:-.9px">Working-surface headline</span></td></tr>
+                  <tr><td class="mono">.h2</td><td class="mono" style="text-align:left">32 / 300 / −0.64</td><td style="text-align:left"><span class="h2">Estimate runs €78,400 ahead</span></td></tr>
+                  <tr><td class="mono">.h3 / .rail h3</td><td class="mono" style="text-align:left">22 / 300 / −0.22</td><td style="text-align:left"><span class="h3">These estimates outrun the team</span></td></tr>
+                  <tr><td class="mono">.fig__v</td><td class="mono" style="text-align:left">32 / 300 / −0.64 · tnum</td><td style="text-align:left"><span class="fig__v num" style="margin:0">€891.5k</span></td></tr>
+                  <tr><td class="mono">.sect__t</td><td class="mono" style="text-align:left">18 / 400</td><td style="text-align:left"><span class="sect__t">Contracted</span></td></tr>
+                  <tr><td class="mono">.btn</td><td class="mono" style="text-align:left">16 / 400</td><td style="text-align:left"><span style="font-size:16px">Sign Girder Refresh</span></td></tr>
+                  <tr><td class="mono">.lede</td><td class="mono" style="text-align:left">16 / 300 / 1.5 lh</td><td style="text-align:left"><span style="font-size:16px">Eight projects, €891,450 of estimate.</span></td></tr>
+                  <tr><td class="mono">body / .field</td><td class="mono" style="text-align:left">15 / 300 / 1.4 lh</td><td style="text-align:left"><span style="font-size:15px">The rate comes from the card unless a flat rate is pinned.</span></td></tr>
+                  <tr><td class="mono">td / .btn--sm</td><td class="mono" style="text-align:left">14 / 300</td><td style="text-align:left"><span class="num" style="font-size:14px">€267,750</span></td></tr>
+                  <tr><td class="mono">thead th / .cap / .fig__k</td><td class="mono" style="text-align:left">13 / 400 / −0.39</td><td style="text-align:left"><span style="font-size:13px;color:var(--ink-mute)">6 of 8 priced</span></td></tr>
+                  <tr><td class="mono">.tag / .q</td><td class="mono" style="text-align:left">10 / 400 / +0.1 · upper</td><td style="text-align:left"><span class="tag">CO</span> <span class="q" style="display:inline-block">Q3.26</span></td></tr>
+                  <tr><td class="mono">.eyebrow</td><td class="mono" style="text-align:left">10 / 400 / +1.4 · upper</td><td style="text-align:left"><span class="eyebrow" style="margin:0">Q3 2026 · 8 projects</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="sub">Figures are tabular wherever a column of them exists</p>
+            <div class="two">
+              <div class="card" style="padding:var(--sp-m)">
+                <p class="two__h">With <span class="mono">.num</span></p>
+                <div class="num" style="font-size:20px;line-height:1.5;margin-top:8px">€283,500<br />€300,300<br />€1,100<br />€891,450</div>
+              </div>
+              <div class="card" style="padding:var(--sp-m)">
+                <p class="two__h">Without</p>
+                <div style="font-size:20px;line-height:1.5;margin-top:8px;font-variant-numeric:proportional-nums">€283,500<br />€300,300<br />€1,100<br />€891,450</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── 08 · SPACE ── -->
+          <div class="sec" id="s08">
+            <div class="sec__n"><span class="sec__i">08</span><h2 class="h2">Eight spacing steps, two fluid clamps, and depth that is a rule not a shadow</h2></div>
+            <p class="sec__p">
+              The steps are Stripe's real published scale, which is why they stop at 48 —
+              anything larger is a layout decision, and layout decisions here are the two
+              clamps. Stripe Apps has no elevation scale at all: containment is a 1px
+              keyline. The two shadow tokens belong to the marketing surfaces (the figure
+              card, the mesh-edge lift) and appear nowhere else.
+            </p>
+            <div class="card scroll meas" style="margin-top:var(--sp-m)">
+              <table class="scale">
+                <thead><tr><th style="text-align:left">Token</th><th style="text-align:left">Value</th><th style="text-align:left;width:52%">Drawn</th><th style="text-align:left">Where</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">--sp-xxs</td><td class="mono" style="text-align:left">2px</td><td style="text-align:left"><i class="spacer" style="width:2px"></i></td><td style="text-align:left">Figure note offsets</td></tr>
+                  <tr><td class="mono">--sp-xs</td><td class="mono" style="text-align:left">4px</td><td style="text-align:left"><i class="spacer" style="width:4px"></i></td><td style="text-align:left">Quarter-strip gap, tag padding</td></tr>
+                  <tr><td class="mono">--sp-s</td><td class="mono" style="text-align:left">8px</td><td style="text-align:left"><i class="spacer" style="width:8px"></i></td><td style="text-align:left">Inside a control</td></tr>
+                  <tr><td class="mono">--sp-m</td><td class="mono" style="text-align:left">16px</td><td style="text-align:left"><i class="spacer" style="width:16px"></i></td><td style="text-align:left">Default stack gap, cell padding</td></tr>
+                  <tr><td class="mono">--sp-l</td><td class="mono" style="text-align:left">24px</td><td style="text-align:left"><i class="spacer" style="width:24px"></i></td><td style="text-align:left">Between blocks in a card</td></tr>
+                  <tr><td class="mono">--sp-xl</td><td class="mono" style="text-align:left">32px</td><td style="text-align:left"><i class="spacer" style="width:32px"></i></td><td style="text-align:left">Layout column gap</td></tr>
+                  <tr><td class="mono">--sp-xxl</td><td class="mono" style="text-align:left">48px</td><td style="text-align:left"><i class="spacer" style="width:48px"></i></td><td style="text-align:left">Between sections</td></tr>
+                  <tr><td class="mono">--gutter</td><td class="mono" style="text-align:left">clamp(24, 2.2vw, 64)</td><td style="text-align:left"><i class="spacer" style="width:var(--gutter)"></i> <span class="rat--x mono" style="font-size:11px">drawn live at this width</span></td><td style="text-align:left">Page edge</td></tr>
+                  <tr><td class="mono">--band-y</td><td class="mono" style="text-align:left">clamp(44, 4.4vw, 96)</td><td style="text-align:left"><i class="spacer" style="width:var(--band-y)"></i> <span class="rat--x mono" style="font-size:11px">drawn live at this width</span></td><td style="text-align:left">Band top and bottom</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="sub">Radius, and the two depth rules</p>
+            <div class="spx">
+              <div class="sp"><div class="sp__b"><span style="width:60px;height:40px;background:var(--primary-subdued);border-radius:var(--r-xs)"></span></div><div class="sp__c"><code>--r-xs</code> 4px · quarter chip</div></div>
+              <div class="sp"><div class="sp__b"><span style="width:60px;height:40px;background:var(--primary-subdued);border-radius:var(--r-sm)"></span></div><div class="sp__c"><code>--r-sm</code> 6px · field, cell</div></div>
+              <div class="sp"><div class="sp__b"><span style="width:60px;height:40px;background:var(--primary-subdued);border-radius:var(--r-md)"></span></div><div class="sp__c"><code>--r-md</code> 8px · banner, specimen</div></div>
+              <div class="sp"><div class="sp__b"><span style="width:60px;height:40px;background:var(--primary-subdued);border-radius:var(--r-lg)"></span></div><div class="sp__c"><code>--r-lg</code> 12px · card, rail, figs</div></div>
+              <div class="sp"><div class="sp__b"><span style="width:60px;height:40px;background:var(--primary-subdued);border-radius:var(--pill)"></span></div><div class="sp__c"><code>--pill</code> · every button, every tag</div></div>
+              <div class="sp"><div class="sp__b"><span style="width:60px;height:40px;background:var(--canvas);border:var(--keyline);border-radius:var(--r-md)"></span></div><div class="sp__c"><code>--keyline</code> · product language. Default depth</div></div>
+              <div class="sp"><div class="sp__b"><span style="width:60px;height:40px;background:var(--canvas);border:var(--keyline-strong);border-radius:var(--r-md)"></span></div><div class="sp__c"><code>--keyline-strong</code> · an editable boundary</div></div>
+              <div class="sp"><div class="sp__b"><span style="width:60px;height:40px;background:var(--canvas);border-radius:var(--r-md);box-shadow:var(--sh-2)"></span></div><div class="sp__c"><code>--sh-2</code> · marketing only. The figure card</div></div>
+            </div>
+          </div>
+
+          <!-- ── 09 · COMPONENTS ── -->
+          <div class="sec" id="s09">
+            <div class="sec__n"><span class="sec__i">09</span><h2 class="h2">Every state a control can be in, drawn at once</h2></div>
+            <p class="sec__p">
+              This is the inventory Phase 2 implements from. Names and variant values are
+              Stripe Apps', taken from the published prop tables — <span class="mono">Button.type</span>
+              is <span class="mono">primary | secondary | destructive</span>,
+              <span class="mono">Badge.type</span> is
+              <span class="mono">neutral | info | positive | negative | warning | urgent</span>,
+              <span class="mono">Banner.type</span> is <span class="mono">default | caution | critical</span>.
+              Where <span class="mono">stripi.css</span> already carries the component, the shared class is
+              named in the caption; where it does not, the caption says
+              <b style="font-weight:500">gap</b> and section 11 lists it.
+            </p>
+
+            <p class="sub">Button · <span class="mono">.btn</span> · three types, three sizes, four states</p>
+            <div class="spx spx--wide">
+              <div class="sp"><div class="sp__b"><button class="btn btn--p">Sign Girder Refresh</button></div><div class="sp__c"><code>type="primary"</code> default · one per band · white on <span class="rat" data-r>6.19:1</span></div></div>
+              <div class="sp"><div class="sp__b"><button class="btn btn--p" style="background:var(--primary-soft)">Sign Girder Refresh</button></div><div class="sp__c"><code>:hover</code> · <code>--primary-soft</code> · white on <span class="rat" data-r>4.58:1</span></div></div>
+              <div class="sp"><div class="sp__b"><button class="btn btn--p" style="background:var(--primary-press)">Sign Girder Refresh</button></div><div class="sp__c"><code>:active</code> · <code>--primary-press</code> · white on <span class="rat" data-r>11.41:1</span></div></div>
+              <div class="sp"><div class="sp__b"><button class="btn btn--p" style="outline:2px solid var(--primary);outline-offset:2px">Sign Girder Refresh</button></div><div class="sp__c"><code>:focus-visible</code> · 2px indigo, 2px offset</div></div>
+              <div class="sp"><div class="sp__b"><button class="btn btn--s">Export</button></div><div class="sp__c"><code>type="secondary"</code> · inset 1px, no fill</div></div>
+              <div class="sp"><div class="sp__b"><button class="btn btn--s" style="background:var(--canvas-soft)">Export</button></div><div class="sp__c"><code>type="secondary"</code> <code>:hover</code></div></div>
+              <div class="sp"><div class="sp__b"><button class="btn btn--s" style="color:var(--deficit);box-shadow:inset 0 0 0 1px var(--fill-deficit)">Descope Ember Gateway</button></div><div class="sp__c"><b style="font-weight:500">gap.</b> <code>type="destructive"</code> has no class. Label <span class="rat" data-r>7.45:1</span></div></div>
+              <div class="sp"><div class="sp__b"><button class="btn" disabled>Sign Girder Refresh</button></div><div class="sp__c"><code>disabled</code> · <span class="rat rat--x" data-r>4.12:1 · below 4.5, WCAG-exempt</span></div></div>
+              <div class="sp"><div class="sp__b"><button class="btn btn--p" style="background:var(--primary-subdued);color:var(--primary-press)"><span class="stk stk--x gap-s" style="display:inline-flex"><i class="spin" style="width:13px;height:13px;border-top-color:var(--primary-press)"></i>Signing…</span></button></div><div class="sp__c"><b style="font-weight:500">gap.</b> <code>pending</code> · disables and shows progress. Label <span class="rat" data-r>6.18:1</span></div></div>
+              <div class="sp"><div class="sp__b stk--baseline"><button class="btn btn--p btn--sm">Small</button><button class="btn btn--p">Medium</button><button class="btn btn--p" style="font-size:17px;padding:13px 22px">Large</button></div><div class="sp__c"><code>size</code> · <code>.btn--sm</code> exists · <b style="font-weight:500">gap:</b> no large</div></div>
+              <div class="sp"><div class="sp__b"><span class="stk stk--x gap-s" style="display:inline-flex"><button class="btn btn--s btn--sm">Collapse all</button><button class="btn btn--s btn--sm">Export</button><button class="btn btn--s btn--sm">⋯</button></span></div><div class="sp__c">ButtonGroup · collapses to an overflow menu when tight. <b style="font-weight:500">gap</b></div></div>
+              <div class="sp"><div class="sp__b stk--baseline gap-m"><a class="link" href="#">Open the contract →</a><a class="link" href="#" style="text-decoration:underline">hovered</a></div><div class="sp__c">Link · <code>.link</code> · <span class="rat" data-r>6.19:1</span>. Underline on hover only</div></div>
+            </div>
+
+            <p class="sub">Badge · <span class="mono">.tag</span> · Stripe documents six registers, the file carries four</p>
+            <div class="spx spx--wide">
+              <div class="sp"><div class="sp__b"><span class="tag">CO</span><span class="tag">GR</span><span class="tag">VA</span><span class="tag">DA</span></div><div class="sp__c"><code>.tag</code> indigo · funding codes. <span class="rat" data-r>6.18:1</span></div></div>
+              <div class="sp"><div class="sp__b"><span class="tag tag--n">SOW-A1</span><span class="tag tag--n">Rev E</span></div><div class="sp__c"><code>.tag--n</code> → <code>type="neutral"</code>. <span class="rat" data-r>9.52:1</span></div></div>
+              <div class="sp"><div class="sp__b"><span class="tag tag--quiet">Jul 2026</span><span class="tag tag--quiet">Baseline</span></div><div class="sp__c"><code>.tag--quiet</code> outlined. Label <span class="rat" data-r>11.73:1</span>, border <span class="rat rat--f" data-r><b>1.23:1 · Fail</b></span></div></div>
+              <div class="sp"><div class="sp__b"><span class="tag tag--cut">Unsigned</span><span class="tag tag--cut">Cut-off</span></div><div class="sp__c"><code>.tag--cut</code> → <code>type="negative"</code>. Label <span class="rat" data-r>7.45:1</span>, border <span class="rat" data-r>6.15:1</span></div></div>
+              <div class="sp"><div class="sp__b"><span class="tag" style="background:color-mix(in srgb, var(--fill-surplus) 22%, var(--canvas));color:var(--surplus)">Fully staffed</span></div><div class="sp__c"><b style="font-weight:500">gap.</b> <code>type="positive"</code> has no class. Label <span class="rat" data-r>6.03:1</span></div></div>
+              <div class="sp"><div class="sp__b"><span class="tag" style="background:color-mix(in srgb, var(--fill-warn) 34%, var(--canvas));color:var(--warn)">Near tolerance</span></div><div class="sp__c"><b style="font-weight:500">gap.</b> <code>type="warning"</code> has no class. Label <span class="rat" data-r>6.52:1</span></div></div>
+            </div>
+            <p class="note">
+              The mapping is not clean and the board should say so. Stripe's
+              <span class="mono">type="info"</span> is the indigo register — but on these screens indigo
+              means <i>interactive</i> and a Badge is explicitly read-only, so
+              <span class="mono">.tag</span>'s indigo is a borrowed colour with a borrowed meaning. It
+              works because funding codes are the only thing wearing it and they are always
+              adjacent to a real link. It would stop working the moment a second kind of
+              label took it.
+            </p>
+
+            <p class="sub">Banner · <span class="mono">.banner</span> · keyline card, semantic left rule, no tinted fill</p>
+            <div class="stk stk--y gap-m" style="margin-top:var(--sp-m)">
+              <div class="banner"><div><div class="banner__t">Q3.26 closed for edits on 30 September</div><div class="banner__d"><code class="mono">type="default"</code> · <span class="mono">.banner</span> · left rule <span class="mono">--ink-mute</span> <span class="rat" data-r>5.08:1</span></div></div></div>
+              <div class="banner banner--warn"><div><div class="banner__t">Two skills are within 0.5 FTE of tolerance</div><div class="banner__d"><code class="mono">type="caution"</code> · <span class="mono">.banner--warn</span> · left rule <span class="rat rat--f" data-r><b>1.68:1 · Fail</b></span>, title ink <span class="rat" data-r>7.84:1</span></div></div></div>
+              <div class="banner banner--error"><div><div class="banner__t">€78,400 of estimate has no Work Order behind it</div><div class="banner__d"><code class="mono">type="critical"</code> · <span class="mono">.banner--error</span> · left rule <span class="rat" data-r>6.15:1</span>, title ink <span class="rat" data-r>7.45:1</span></div></div></div>
+              <div class="banner banner--success"><div><div class="banner__t">Every column foots</div><div class="banner__d"><b style="font-weight:500">Not in the spec.</b> Stripe's Banner has three types and no success register. <span class="mono">.banner--success</span> is this system's invention — keep it, but know it is an extension</div></div></div>
+              <div class="banner banner--error">
+                <div style="flex:1">
+                  <div class="banner__t">Sign-off is overdue</div>
+                  <div class="banner__d">Banner also documents <code class="mono">actions</code> and <code class="mono">onDismiss</code>; neither is modelled.</div>
+                  <div class="stk stk--x gap-s" style="margin-top:var(--sp-m)"><button class="btn btn--s btn--sm">Open SOW-B2</button><button class="btn btn--s btn--sm">Dismiss</button></div>
+                </div>
+              </div>
+            </div>
+
+            <p class="sub">Fields · <span class="mono">.field</span>, <span class="mono">.cell</span> · and the borders that do not measure up</p>
+            <div class="spx spx--wide">
+              <div class="sp"><div class="sp__b sp__b--y"><label class="fl">Project name</label><input class="field field--w" value="Girder Refresh" /></div><div class="sp__c">TextField · rest · border <span class="rat rat--f" data-r><b>1.82:1 · Fail</b></span></div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><label class="fl">Project name</label><input class="field field--w field--focus" value="Girder Refresh" /></div><div class="sp__c">TextField · <code>:focus</code> · indigo border + 3px ring <span class="rat" data-r>6.19:1</span></div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><label class="fl">Project name</label><input class="field field--w field--e" value="" placeholder="Required" /><span class="fh fh--e">Enter a project name</span></div><div class="sp__c"><b style="font-weight:500">gap.</b> Error state · border <span class="rat" data-r>6.15:1</span>, message <span class="rat" data-r>7.45:1</span></div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><label class="fl">Project name</label><input class="field field--w field--d" value="Locked by SOW-A1" disabled /><span class="fh">Contracted rows cannot be renamed</span></div><div class="sp__c"><b style="font-weight:500">gap.</b> Disabled + helper text</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><label class="fl">Monthly run rate</label><span class="cur"><span class="cur__p">€</span><input class="field num" value="112,350" /><span class="cur__s">EUR</span></span></div><div class="sp__c"><b style="font-weight:500">gap.</b> CurrencyField · prefix, tnum, right-aligned, code suffix</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><label class="fl">Search projects</label><span class="srch" style="display:block"><i>⌕</i><input class="field field--w" placeholder="Search projects" /></span></div><div class="sp__c"><b style="font-weight:500">gap.</b> SearchField · <code>.field--search</code> has no icon slot</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><label class="fl">Sort</label><select class="field field--w"><option>Estimate, high to low</option><option>Name, A to Z</option></select></div><div class="sp__c">Select · rest</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><label class="fl">Sort</label><select class="field field--w field--focus"><option>Unsigned first</option></select></div><div class="sp__c">Select · <code>:focus</code></div></div>
+              <div class="sp"><div class="sp__b"><span class="cell num">1.5</span><span class="cell cell--f num">2.5</span><span class="cell cell--ro num">0.5</span></div><div class="sp__c"><code>.cell</code> · editable, focused, read-only. The grid's atom</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><span class="fl">Quarter</span><div class="stk stk--x gap-m"><span class="ck ck--r ck--on"><i>●</i>Q3.26</span><span class="ck ck--r"><i></i>Q4.26</span><span class="ck ck--r ck--d"><i></i>Q1.27</span></div></div><div class="sp__c"><b style="font-weight:500">gap.</b> Radio · on, off, disabled</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><span class="fl">Include</span><div class="stk stk--y gap-s"><span class="ck ck--on"><i>✓</i>Contracted</span><span class="ck ck--ind"><i>–</i>Pipeline</span><span class="ck"><i></i>Descoped</span><span class="ck ck--d"><i></i>Not yet priced</span></div></div><div class="sp__c"><b style="font-weight:500">gap.</b> Checkbox · on, indeterminate, off, disabled</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><div class="stk stk--y gap-s"><span class="sw2 sw2--on"><i></i>Show unsigned only</span><span class="sw2"><i></i>Pin flat rates</span><span class="sw2 sw2--d"><i></i>Auto-staff (needs a rate card)</span></div></div><div class="sp__c"><b style="font-weight:500">gap.</b> Switch · on, off, disabled</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><span class="fl">Quarter range</span><div class="stk stk--x gap-s"><input class="field" style="width:100%" value="Jul 2026" /><span style="color:var(--ink-mute)">→</span><input class="field" style="width:100%" value="Sep 2026" /></div></div><div class="sp__c"><b style="font-weight:500">gap.</b> DateField / DateRangePicker · no picker drawn</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><span class="fl">Filters</span><div class="stk stk--x stk--wrap gap-s"><span class="chip">Funding <b>EOS Core</b> <i>▾</i></span><span class="chip">Skill <b>Senior Engineer</b> <i>×</i></span><span class="chip chip--sug">+ Work Order</span></div></div><div class="sp__c"><b style="font-weight:500">gap.</b> Chip / ChipList · dropdown, closeable, suggested</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><span class="fl">Rate basis</span><div class="stk stk--x gap-s"><input class="field" style="width:100%" value="€800" /><select class="field"><option>per day</option></select></div><span class="fh">Two controls, one label, one validation</span></div><div class="sp__c"><b style="font-weight:500">gap.</b> FormFieldGroup</div></div>
+            </div>
+            <div class="banner banner--warn" style="margin-top:var(--sp-m)">
+              <div>
+                <div class="banner__t">The field border is 1.82:1 and it is the only thing that says where a field is</div>
+                <div class="banner__d">
+                  <span class="mono">--hairline-input #a8c3de</span> draws every
+                  <span class="mono">.field</span> and every <span class="mono">.cell</span> in the editable grid.
+                  WCAG 1.4.11 asks 3:1 of exactly this: the visual boundary needed to identify a
+                  control. On a grid of 200 cells it is also the difference between "this row is
+                  editable" and "this row is a total". It needs to darken to roughly
+                  <span class="mono">#7f9cbb</span> territory — which is a token decision, not a
+                  literal I am allowed to write here.
+                </div>
+              </div>
+            </div>
+
+            <p class="sub">Navigation · Tabs, Menu, Accordion</p>
+            <div class="spx spx--xw">
+              <div class="sp"><div class="sp__b sp__b--y"><nav class="tabs"><a href="#" aria-selected="true">Estimates</a><a href="#">Contracts</a><a href="#">Variance</a><a href="#" aria-disabled="true">Actuals</a></nav></div><div class="sp__c"><b style="font-weight:500">gap.</b> Tabs · selected, rest, disabled. Indigo underline <span class="rat" data-r>6.19:1</span></div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><div class="acc"><button class="acc__h"><i>▾</i>Atlas Consolidation<span style="margin-left:auto" class="num">€267,750</span></button><div class="acc__b">Five roles against three months.</div><button class="acc__h"><i>▸</i>Beacon Rollout<span style="margin-left:auto" class="num">€184,800</span></button></div></div><div class="sp__c"><b style="font-weight:500">gap.</b> Accordion · open and closed. The estimates screen hand-rolled <code>.proj--open</code></div></div>
+              <div class="sp"><div class="sp__b"><div class="menu"><div class="menu__i menu__i--sel">Estimate, high to low<span>✓</span></div><div class="menu__i menu__i--hov">Name, A to Z</div><div class="menu__i">Unsigned first</div><div class="menu__d"></div><div class="menu__i menu__i--dis">Actuals (no data)</div><div class="menu__i menu__i--des">Descope project</div></div></div><div class="sp__c"><b style="font-weight:500">gap.</b> Menu · selected, hover, rest, disabled, destructive · with Divider</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><div class="pl"><div class="pl__r"><span class="pl__k">Work Order</span><span>SOW-A1</span></div><div class="pl__r"><span class="pl__k">Funding</span><span class="tag">CO</span></div><div class="pl__r"><span class="pl__k">Rate basis</span><span class="num" style="border-bottom:1px solid var(--ink)">€800 / day</span></div><div class="pl__r"><span class="pl__k">Quarter estimate</span><span class="num">€267,750</span></div><div class="pl__r"><span class="pl__k">Actuals</span><span style="color:var(--ink-mute)">—</span></div></div></div><div class="sp__c"><b style="font-weight:500">gap.</b> PropertyList · key-value. Em dash for not-priced-yet, never €0</div></div>
+            </div>
+
+            <p class="sub">Feedback · Toast, Tooltip, Spinner, Divider, and the two empty registers</p>
+            <div class="spx spx--wide">
+              <div class="sp"><div class="sp__b"><span class="toast">Saved · rev E <a href="#">Undo</a></span></div><div class="sp__c"><b style="font-weight:500">gap.</b> Toast · white on <code>--ink</code> <span class="rat" data-r>15.57:1</span></div></div>
+              <div class="sp"><div class="sp__b"><span class="tip">Baseline rate. Pin a flat rate on the row to override it.</span></div><div class="sp__c"><b style="font-weight:500">gap.</b> Tooltip · <span class="rat" data-r>15.57:1</span></div></div>
+              <div class="sp"><div class="sp__b gap-m"><i class="spin"></i><i class="spin spin--lg"></i><span style="font-size:13px;color:var(--ink-mute)">Loading estimates…</span></div><div class="sp__c"><b style="font-weight:500">gap.</b> Spinner · two sizes</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><div class="stk stk--y gap-s"><span class="skel" style="width:70%"></span><span class="skel" style="width:90%"></span><span class="skel" style="width:45%"></span></div></div><div class="sp__c"><b style="font-weight:500">gap.</b> Loading skeleton · not in the Stripe inventory but this app needs it</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><div style="height:1px;background:var(--hairline)"></div><p style="margin-top:10px;font-size:13px;color:var(--ink-mute)">Divider · a 1px rule, and that is the whole component</p></div><div class="sp__c">Divider · <code>--keyline</code>. Already everywhere; no class of its own</div></div>
+              <div class="sp"><div class="sp__b sp__b--y"><div class="empty">No projects match “gantry”.<br /><a class="link" href="#">Clear the search</a></div></div><div class="sp__c"><b style="font-weight:500">gap.</b> Empty state · every filterable surface needs one</div></div>
+            </div>
+
+            <p class="sub">Hero · two registers, and which surface gets which</p>
+            <div class="two">
+              <div class="sp"><div class="sp__b sp__b--y" style="padding:0"><div class="hero" style="padding-bottom:20px"><div style="padding:0 20px"><p class="eyebrow" style="margin-top:20px">Q3 2026 · 8 projects</p><h1 class="h1" style="font-size:30px;letter-spacing:-.7px">One project is doing all of the unsigned work.</h1><p class="lede" style="font-size:13px">Eight projects, €891,450 of estimate.</p></div></div></div><div class="sp__c"><code>.hero</code> · index and overview. A reader arriving to be told something</div></div>
+              <div class="sp"><div class="sp__b sp__b--y" style="padding:0"><div class="hero hero--compact" style="padding-bottom:16px"><div style="padding:0 20px"><p class="eyebrow" style="margin-top:16px">Q3 2026 · 8 projects</p><h1 class="h1" style="font-size:24px;letter-spacing:-.5px">One project is doing all of the unsigned work.</h1><p class="lede" style="font-size:13px">Eight projects, €891,450 of estimate.</p></div></div></div><div class="sp__c"><code>.hero--compact</code> · capacity, estimates, roadmap, contract. ~260px shorter, so the instrument is above the fold at 1080</div></div>
+            </div>
+          </div>
+
+          <!-- ── 10 · CHARTS AND TABLES ── -->
+          <div class="sec" id="s10">
+            <div class="sec__n"><span class="sec__i">10</span><h2 class="h2">Three chart types carry the cockpit, and every fill in them is a 3:1 token</h2></div>
+            <p class="sec__p">
+              Stripe Apps documents four chart components. This app uses three of them.
+              A series is a non-text graphic, so every fill here resolves to
+              <span class="mono">--fill-*</span> or <span class="mono">--primary</span>, never to a text ink —
+              which is the section-03 rule applied where it was originally broken.
+            </p>
+            <div class="spx spx--xw">
+              <div class="sp">
+                <div class="sp__b sp__b--y">
+                  <div class="bars">
+                    <div><b style="height:44%;background:var(--primary)"></b></div>
+                    <div><b style="height:52%;background:var(--primary)"></b></div>
+                    <div><b style="height:58%;background:var(--primary)"></b></div>
+                    <div><b style="height:74%;background:var(--primary)"></b></div>
+                    <div><b style="height:88%;background:var(--fill-deficit)"></b></div>
+                    <div><b style="height:69%;background:var(--primary)"></b></div>
+                  </div>
+                  <div class="bars axis" style="height:auto;align-items:stretch">
+                    <div><u>Apr</u></div><div><u>May</u></div><div><u>Jun</u></div>
+                    <div><u>Jul</u></div><div><u>Aug</u></div><div><u>Sep</u></div>
+                  </div>
+                </div>
+                <div class="sp__c"><b style="font-weight:500">gap.</b> BarChart · <code>--primary</code> <span class="rat" data-r>6.19:1</span>, marked bar <code>--fill-deficit</code> <span class="rat" data-r>6.15:1</span></div>
+              </div>
+              <div class="sp">
+                <div class="sp__b sp__b--y">
+                  <div class="bars">
+                    <div><b style="height:22%;background:var(--fill-deficit)"></b><b style="height:48%;background:var(--primary)"></b></div>
+                    <div><b style="height:18%;background:var(--fill-deficit)"></b><b style="height:54%;background:var(--primary)"></b></div>
+                    <div><b style="height:30%;background:var(--fill-deficit)"></b><b style="height:56%;background:var(--primary)"></b></div>
+                  </div>
+                  <div class="bars axis" style="height:auto;align-items:stretch">
+                    <div><u>Jul 26</u></div><div><u>Aug 26</u></div><div><u>Sep 26</u></div>
+                  </div>
+                  <div class="leg" style="margin-top:10px"><span class="leg__i"><i class="leg__s" style="background:var(--primary)"></i>On a Work Order</span><span class="leg__i"><i class="leg__s leg__s--def"></i>Unsigned</span></div>
+                </div>
+                <div class="sp__c"><b style="font-weight:500">gap.</b> BarChart, stacked, legended with <code>.leg</code>. Two fills only — a third would need a fourth 3:1 token</div>
+              </div>
+              <div class="sp">
+                <div class="sp__b sp__b--y">
+                  <div class="stk stk--y gap-m">
+                    <div><div class="stk stk--x stk--between" style="font-size:13px"><span>Senior Engineer</span><span class="num neg">−1.2</span></div><span class="meter meter--deficit" style="display:flex;margin-top:6px"><i style="width:62%"></i></span></div>
+                    <div><div class="stk stk--x stk--between" style="font-size:13px"><span>Engineer</span><span class="num neg">−1</span></div><span class="meter meter--deficit" style="display:flex;margin-top:6px"><i style="width:75%"></i></span></div>
+                    <div><div class="stk stk--x stk--between" style="font-size:13px"><span>Platform Engineer</span><span class="num pos">0.3</span></div><span class="meter meter--surplus" style="display:flex;margin-top:6px"><i style="width:100%"></i></span></div>
+                    <div><div class="stk stk--x stk--between" style="font-size:13px"><span>Squad Coordinator</span><span class="num">0</span></div><span class="meter meter--brand" style="display:flex;margin-top:6px"><i style="width:100%"></i></span></div>
+                  </div>
+                </div>
+                <div class="sp__c">MeterChart · <code>.meter</code> with <code>--deficit --surplus --brand</code>. <code>.bar</code> is the legacy name for the same component</div>
+              </div>
+              <div class="sp">
+                <div class="sp__b sp__b--y">
+                  <div class="stk stk--y gap-m">
+                    <div><div style="font-size:12px;color:var(--ink-mute)">As the file resolves it today</div><span class="meter meter--asis" style="display:flex;margin-top:6px"><i style="width:62%"></i></span></div>
+                    <div><div style="font-size:12px;color:var(--ink-mute)">As it is meant to resolve</div><span class="meter meter--deficit" style="display:flex;margin-top:6px"><i style="width:62%"></i></span></div>
+                  </div>
+                </div>
+                <div class="sp__c"><b class="rat rat--f">Live bug.</b> <code>.meter--deficit &gt; i</code> (line 339) and <code>.meter &gt; i</code> (line 414) are the same specificity and the later one wins. Measured in Chromium, all three modifiers compute to <code>rgb(97,111,136)</code> outside <code>.rail</code>. The same source-order failure the file already documents for <code>.hero__cols .figs</code></div>
+              </div>
+              <div class="sp">
+                <div class="sp__b sp__b--y">
+                  <table class="num" style="margin:0">
+                    <tbody>
+                      <tr><td style="border:0;padding:6px 0">Senior Engineer</td><td style="border:0;padding:6px 0;width:110px">
+                        <svg viewBox="0 0 100 24" width="100" height="24" preserveAspectRatio="none" aria-hidden="true">
+                          <polyline points="0,6 20,9 40,7 60,14 80,18 100,21" fill="none" stroke="var(--fill-deficit)" stroke-width="2" vector-effect="non-scaling-stroke" />
+                        </svg></td><td style="border:0;padding:6px 0" class="neg">−1.2</td></tr>
+                      <tr><td style="border:0;padding:6px 0">Platform Engineer</td><td style="border:0;padding:6px 0">
+                        <svg viewBox="0 0 100 24" width="100" height="24" preserveAspectRatio="none" aria-hidden="true">
+                          <polyline points="0,16 20,14 40,15 60,11 80,9 100,6" fill="none" stroke="var(--fill-surplus)" stroke-width="2" vector-effect="non-scaling-stroke" />
+                        </svg></td><td style="border:0;padding:6px 0" class="pos">0.3</td></tr>
+                      <tr><td style="border:0;padding:6px 0">Data Engineer</td><td style="border:0;padding:6px 0">
+                        <svg viewBox="0 0 100 24" width="100" height="24" preserveAspectRatio="none" aria-hidden="true">
+                          <polyline points="0,12 20,12 40,13 60,12 80,13 100,12" fill="none" stroke="var(--ink-mute)" stroke-width="2" vector-effect="non-scaling-stroke" />
+                        </svg></td><td style="border:0;padding:6px 0">−0.5</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="sp__c"><b style="font-weight:500">gap.</b> Sparkline · a stroke is a non-text graphic and owes 3:1. <code>--fill-deficit</code> <span class="rat" data-r>6.15:1</span>, <code>--fill-surplus</code> <span class="rat" data-r>3.35:1</span>, <code>--ink-mute</code> <span class="rat" data-r>5.08:1</span></div>
+              </div>
+            </div>
+            <p class="note">
+              <b style="font-weight:500">LineChart is not drawn.</b> Nothing in this cockpit is a
+              continuous series over enough points to need one — the horizon is five quarters,
+              which is a bar chart. If it is ever needed it will need a categorical series
+              palette, and this system does not have one: four funding hues that all clear
+              4.5:1 are a funding legend, not a chart palette, and reusing them for series
+              would put the funding meaning on a line that has nothing to do with funding.
+
+            </p>
+
+            <p class="sub">DataTable · sort, selection, footing, pagination, empty</p>
+            <div class="card scroll" style="margin-top:var(--sp-s)">
+              <div class="dt__bar">
+                <span class="stk stk--x gap-s"><span class="ck ck--ind"><i>–</i></span><span>2 of 8 selected</span><button class="btn btn--s btn--sm">Export selected</button></span>
+                <span class="dt__pg"><span>‹</span><b>1</b><span>2</span><span>›</span></span>
+              </div>
+              <table class="dt num">
+                <thead><tr><th style="width:34px"></th><th style="text-align:left">Project</th><th style="text-align:left">Funding</th><th aria-sort="descending">Quarter estimate</th><th>On a Work Order</th><th>Variance</th><th style="width:16%">Share contracted</th></tr></thead>
+                <tbody>
+                  <tr class="is-sel"><td><span class="ck ck--on"><i>✓</i></span></td><td style="text-align:left">Atlas Consolidation</td><td style="text-align:left"><span class="tag">CO</span></td><td>€267,750</td><td>€267,750</td><td>0</td><td><span class="meter meter--brand" style="display:flex;margin-top:2px"><i style="width:100%"></i></span></td></tr>
+                  <tr class="is-hover"><td><span class="ck"><i></i></span></td><td style="text-align:left">Beacon Rollout</td><td style="text-align:left"><span class="tag">GR</span></td><td>€184,800</td><td>€184,800</td><td>0</td><td><span class="meter meter--brand" style="display:flex;margin-top:2px"><i style="width:100%"></i></span></td></tr>
+                  <tr><td><span class="ck"><i></i></span></td><td style="text-align:left">Cinder Migration</td><td style="text-align:left"><span class="tag">CO</span></td><td>€142,100</td><td>€142,100</td><td>0</td><td><span class="meter meter--brand" style="display:flex;margin-top:2px"><i style="width:100%"></i></span></td></tr>
+                  <tr class="is-sel"><td><span class="ck ck--on"><i>✓</i></span></td><td style="text-align:left">Girder Refresh <span class="tag tag--cut">Unsigned</span></td><td style="text-align:left"><span class="tag">GR</span></td><td>€78,400</td><td class="neg">€0</td><td class="neg">−€78,400</td><td><span class="meter" style="display:flex;margin-top:2px"><i class="hatched" style="width:100%"></i></span></td></tr>
+                  <tr><td><span class="ck"><i></i></span></td><td style="text-align:left">Ember Gateway</td><td style="text-align:left"><span class="tag">CO</span></td><td style="color:var(--ink-mute)">—</td><td style="color:var(--ink-mute)">—</td><td style="color:var(--ink-mute)">—</td><td><span class="qs"><i class="q q--out">Q3.26</i></span></td></tr>
+                </tbody>
+                <tfoot><tr><td></td><td style="text-align:left">Q3.26 · 8 projects</td><td></td><td>€891,450</td><td>€813,050</td><td class="neg">−€78,400</td><td><span class="meter" style="display:flex;margin-top:2px"><i style="width:91.2%;background:var(--primary)"></i><i class="hatched" style="width:8.8%"></i></span></td></tr></tfoot>
+              </table>
+              <p class="cap" style="padding-bottom:14px">
+                <b style="font-weight:500">gap.</b> Every column foots. Sorted column indigo, selected row a 7%
+                indigo wash, hovered row <span class="mono">--canvas-soft</span>, unsigned row hatched
+                rather than hued. <span class="mono">€0</span> here is a real contracted zero; the em dash
+                on Ember Gateway is "not priced yet", and the two must never be the same glyph.
+              </p>
+            </div>
+          </div>
+
+          <!-- ── 11 · WHAT IS MISSING ── -->
+          <div class="sec" id="s11">
+            <div class="sec__n"><span class="sec__i">11</span><h2 class="h2">Everything on this board that Phase 2 has to write from scratch</h2></div>
+            <p class="sec__p">
+              Every rule in this page's <span class="mono">&lt;style&gt;</span> block is a component the
+              Stripe Apps inventory documents and <span class="mono">stripi.css</span> does not carry. A
+              page-local component on the inventory board is a component that gets written
+              twice, so here they are, sorted by how much they cost to get wrong.
+            </p>
+            <div class="card scroll" style="margin-top:var(--sp-m)">
+              <table>
+                <thead><tr><th style="text-align:left">Component</th><th style="text-align:left">Drawn here as</th><th style="text-align:left">Why it is a risk</th><th>Risk</th></tr></thead>
+                <tbody>
+                  <tr><td style="text-align:left">DataTable</td><td class="mono" style="text-align:left">.dt</td><td style="text-align:left">Sort, selection, pagination, empty and footing are five behaviours, not a stylesheet. Three screens need it and each will invent its own</td><td><span class="tag tag--cut">High</span></td></tr>
+                  <tr><td style="text-align:left">Sparkline</td><td class="mono" style="text-align:left">inline &lt;svg&gt;</td><td style="text-align:left">Needs a data-to-path function. Nothing shared exists and the roadmap screen hit the same wall</td><td><span class="tag tag--cut">High</span></td></tr>
+                  <tr><td style="text-align:left">Checkbox / Radio / Switch</td><td class="mono" style="text-align:left">.ck .ck--r .sw2</td><td style="text-align:left">Drawn with spans. A real one needs a focusable input, an indeterminate state and a label association. Every filter surface needs all three</td><td><span class="tag tag--cut">High</span></td></tr>
+                  <tr><td style="text-align:left">Field error / disabled / helper</td><td class="mono" style="text-align:left">.field--e .field--d .fh</td><td style="text-align:left">An editable grid with no error state is the one thing a cockpit cannot ship without</td><td><span class="tag tag--cut">High</span></td></tr>
+                  <tr><td style="text-align:left">Accordion</td><td class="mono" style="text-align:left">.acc</td><td style="text-align:left">The approved estimates screen already hand-rolled it as <code>.proj--open</code>. Two implementations exist before Phase 1 is finished</td><td><span class="tag tag--cut">High</span></td></tr>
+                  <tr><td style="text-align:left">CurrencyField</td><td class="mono" style="text-align:left">.cur</td><td style="text-align:left">Prefix, tnum, right alignment and the em-dash-not-zero rule. Currently hand-rolled per screen</td><td><span class="tag">Medium</span></td></tr>
+                  <tr><td style="text-align:left">Chip / ChipList</td><td class="mono" style="text-align:left">.chip</td><td style="text-align:left">Four registers in the spec — suggested, closeable, dropdown, fixed. Filters need all four</td><td><span class="tag">Medium</span></td></tr>
+                  <tr><td style="text-align:left">Tabs</td><td class="mono" style="text-align:left">.tabs</td><td style="text-align:left">Straightforward, but the selected underline is the second place indigo means something and it needs to be one rule</td><td><span class="tag">Medium</span></td></tr>
+                  <tr><td style="text-align:left">Menu</td><td class="mono" style="text-align:left">.menu</td><td style="text-align:left">Five item states including destructive. Needed for row actions and the ButtonGroup overflow</td><td><span class="tag">Medium</span></td></tr>
+                  <tr><td style="text-align:left">PropertyList</td><td class="mono" style="text-align:left">.pl</td><td style="text-align:left">Named in the brief as something this app already hand-rolls</td><td><span class="tag">Medium</span></td></tr>
+                  <tr><td style="text-align:left">Toast / Tooltip / Spinner</td><td class="mono" style="text-align:left">.toast .tip .spin</td><td style="text-align:left">Cheap to draw, but a toast needs a stacking region and a dismiss timer</td><td><span class="tag tag--n">Low</span></td></tr>
+                  <tr><td style="text-align:left">Button destructive / pending / large</td><td class="mono" style="text-align:left">inline overrides</td><td style="text-align:left">Three of Stripe's documented Button props have no class. Descoping is a destructive action and has no button</td><td><span class="tag">Medium</span></td></tr>
+                  <tr><td style="text-align:left">Badge positive / warning</td><td class="mono" style="text-align:left">inline color-mix</td><td style="text-align:left">Two of six registers missing. Both measured and both pass; they just need names</td><td><span class="tag tag--n">Low</span></td></tr>
+                  <tr><td style="text-align:left">Empty state, skeleton</td><td class="mono" style="text-align:left">.empty .skel</td><td style="text-align:left">Not in Stripe's inventory. This app needs both and nobody has specified them</td><td><span class="tag">Medium</span></td></tr>
+                  <tr><td style="text-align:left">ButtonGroup, FormFieldGroup, DateField, DateRangePicker</td><td class="mono" style="text-align:left">approximated</td><td style="text-align:left"><b style="font-weight:500">Could not be drawn convincingly.</b> All four are behaviour, not appearance: collapse-to-overflow, shared validation, a calendar. What is above is a sketch and should not be implemented from</td><td><span class="tag tag--cut">High</span></td></tr>
+                  <tr><td style="text-align:left">LineChart, TaskList, List, Code, Icon, Img</td><td style="text-align:left">not drawn</td><td style="text-align:left">Documented in the inventory, no live use in this cockpit. Deliberately out of scope</td><td><span class="tag tag--n">None</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <p class="sub">And the token work, in priority order</p>
+            <div class="stk stk--y gap-m" style="margin-top:var(--sp-s)">
+              <div class="banner banner--error"><div><div class="banner__t">1 · Swap <span class="mono">#ea2261</span> → <span class="mono">#533afd</span> and <span class="mono">#f96bee</span> → <span class="mono">#cbc2ff</span> in <span class="mono">.hero::before</span></div><div class="banner__d">The verdict in section 01. Two pigments, same centres, same radii, no new hex. Closes the 1.02:1 collision between the mesh and the shortfall ramp. Does <b style="font-weight:500">not</b> fix the mesh's dark right fifth — that needs item 7.</div></div></div>
+              <div class="banner banner--error"><div><div class="banner__t">2 · <span class="mono">.meter--deficit</span>, <span class="mono">--surplus</span> and <span class="mono">--brand</span> are dead outside <span class="mono">.rail</span></div><div class="banner__d">Same specificity as the base <span class="mono">.meter &gt; i</span>, declared 75 lines above it, so the base wins. All three compute to <span class="mono">rgb(97,111,136)</span> — measured, not read. This is the source-order failure the file already documents and fixes for <span class="mono">.hero__cols .figs</span>, recurring two blocks later. Every screen drawing a semantic bar is drawing a grey one right now. Fix by compound selector, as the hero fix did, not by moving the block.</div></div></div>
+              <div class="banner banner--error"><div><div class="banner__t">3 · <span class="mono">--fill-warn</span> is 1.68:1 and claims 3</div><div class="banner__d">Darken toward <span class="mono">--lemon #9b6829</span>, which is already in the file at 4.77:1. A saturated yellow cannot reach 3:1 on white; this is arithmetic, not tuning.</div></div></div>
+              <div class="banner banner--warn"><div><div class="banner__t">4 · <span class="mono">--hairline-input</span> is 1.82:1 and it is the boundary of every editable cell</div><div class="banner__d">WCAG 1.4.11 asks 3:1 of the visual boundary that identifies a control. This is the grid's entire affordance.</div></div></div>
+              <div class="banner banner--warn"><div><div class="banner__t">5 · Two mesh hexes and one rail ink are still literals</div><div class="banner__d"><span class="mono">#ffcf9e</span>, <span class="mono">#cbc2ff</span> and the rail's <span class="mono">#c3c9e0</span> have no tokens, so a screen that needs them must copy a literal and break rule 1.</div></div></div>
+              <div class="banner"><div><div class="banner__t">6 · <span class="mono">--fund-core</span> and <span class="mono">--primary-deep</span> are the same hex</div><div class="banner__d">One of them means "interactive". It holds only because funding hues are legal in exactly one context; it will not survive a second.</div></div></div>
+              <div class="banner"><div><div class="banner__t">7 · No categorical series palette</div><div class="banner__d">Two 3:1 fills plus indigo is three series. A fourth needs a token, and the funding hues must not be borrowed for it.</div></div></div>
+              <div class="banner"><div><div class="banner__t">8 · Write down the hero's no-text zone</div><div class="banner__d">The right fifth of the mesh is 3.82–3.95:1 against <span class="mono">--ink</span> in both the shipped and the proposed version. Nothing is drawn there today because <span class="mono">.h1</span> caps at 20ch and the 2560+ figure card is opaque. Either extend the top scrim across the right end, or say in the file that the zone exists. Right now it is load-bearing and undocumented.</div></div></div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ══ the reclaimed width, as a second region ══
+             `align-self: stretch` is load-bearing and is a finding, not a
+             preference. `.layout` sets `align-items: start`, which collapses
+             this grid item to its own content height — and a sticky element
+             cannot travel inside a box that is exactly its own size, so
+             `.layout__rail` silently does nothing. Caught by scrolling the
+             page, not by reading it: a full-page screenshot paints a sticky
+             element once, at its start position, so the rail looked fine in
+             every shot. -->
+        <aside style="align-self: stretch">
+          <div class="layout__rail">
+            <div class="rail">
+              <h3>Four pairs this system renders today are not legible</h3>
+              <p>
+                Measured in the same headless Chromium the gate runs in. A pair counts here
+                only if the shipped CSS actually draws it. It stays on the board, marked by
+                the word, the ink and the weight together.
+              </p>
+              <div class="ledger">
+                <ul style="padding-left:0;list-style:none;margin:0">
+                  <li><em>1.68:1</em> — <span class="mono">--fill-warn</span>, the rule on a caution banner. Owes 3</li>
+                  <li><em>1.59:1</em> — the same rule inside a <span class="mono">.band--soft</span>. Owes 3</li>
+                  <li><em>1.82:1</em> — <span class="mono">--hairline-input</span>, the border of every field and every editable cell. Owes 3</li>
+                  <li><em>1.23:1</em> — <span class="mono">--hairline</span>, the only boundary an outlined tag or an off-quarter chip has. Owes 3</li>
+                </ul>
+                <p style="margin-top:14px;font-size:13px;color:#c3c9e0">
+                  Seven more pairs are marked failing on the board and are deliberately
+                  <b style="color:#fff;font-weight:400">not</b> in that four, each labelled where it
+                  appears: two superseded values, two decorative mesh stops, a hover ink that
+                  only ever sits on indigo, the disabled button (WCAG exempts it), and
+                  <span class="mono">--fill-deficit</span> on navy at 2.50 — reachable, never rendered,
+                  and the reason the on-dark pair exists.
+                </p>
+                <p style="margin-top:12px;font-size:13px;color:#c3c9e0">
+                  Two more are not contrast failures at all and matter more than the four.
+                  <b style="color:#fff;font-weight:400">1.02:1</b>, the mesh against
+                  <span class="mono">--tint-deficit-2</span>, is a meaning failure. And
+                  <b style="color:#fff;font-weight:400">3.95:1</b>, <span class="mono">--ink</span> on the
+                  mesh's right fifth, is a trap: nothing is drawn there today and nothing in
+                  the file says why not.
+                </p>
+              </div>
+              <ol>
+                <li><a href="#s01"><span>01 · The collision</span><b>1.02:1</b></a></li>
+                <li><a href="#s02"><span>02 · Palette</span><b>7 marked</b></a></li>
+                <li><a href="#s03"><span>03 · Text vs fill</span><b>1 fail</b></a></li>
+                <li><a href="#s04"><span>04 · The heat ramp</span><b>6 steps</b></a></li>
+                <li><a href="#s05"><span>05 · Dark surfaces</span><b>3 tokens</b></a></li>
+                <li><a href="#s06"><span>06 · Channels</span><b>10 meanings</b></a></li>
+                <li><a href="#s07"><span>07 · Type</span><b>14 steps</b></a></li>
+                <li><a href="#s08"><span>08 · Space</span><b>9 steps</b></a></li>
+                <li><a href="#s09"><span>09 · Components</span><b>27 drawn</b></a></li>
+                <li><a href="#s10"><span>10 · Charts and tables</span><b>4 drawn</b></a></li>
+                <li><a href="#s11"><span>11 · Phase 2 risks</span><b>16 + 8</b></a></li>
+              </ol>
+              <button class="btn btn--p">Cut the two hot stops</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <footer><div class="wrap">Unified Foundry · system board · Stripi direction · every ratio measured, none asserted · figures are the scrubbed demo seed</div></footer>
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Dark</button>
+    </div>
+  </body>
+</html>

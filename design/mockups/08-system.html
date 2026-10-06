@@ -1,0 +1,3071 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>System board — Unified Foundry</title>
+    <!-- carbon.css is compiled from @carbon/styles: real components, real anatomy. -->
+    <link rel="stylesheet" href="carbon.css" />
+    <link rel="stylesheet" href="vendor/carbon-charts.css" />
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      /* ═══════════════════════════════════════════════════════════════════
+         08-system local styles.
+
+         Three kinds of rule live here and nothing else:
+
+         1. THE TYPE SHIM. carbon.css contains every `--cds-<set>-font-size`
+            custom property but emits NO `.cds--type-*` utility class — grep
+            it, there are zero. Markup that says `class="cds--type-body-01"`
+            is therefore styling nothing. The shim below rebuilds those
+            classes from the tokens Carbon does ship, so the class names in
+            the brief actually resolve. Delete it the day the Sass entry
+            emits them.
+
+         2. FORCED VISUAL STATES. A screenshot cannot hover. Every `.is-*`
+            rule below mirrors exactly one real Carbon pseudo-class rule,
+            copied declaration for declaration out of carbon.css, so the
+            specimen is the state rather than an impression of it. The
+            selector is the only thing that changes.
+
+         3. BOARD FURNITURE. Layout for this page only: the swatch, the
+            spacing bar, the grid drawing, the frame the modal sits in.
+
+         No hex is written anywhere in this file.
+         ═══════════════════════════════════════════════════════════════════ */
+
+      /* ── 1. type shim ─────────────────────────────────────────────────── */
+      .cds--type-label-01 {
+        font-size: var(--cds-label-01-font-size);
+        font-weight: var(--cds-label-01-font-weight);
+        line-height: var(--cds-label-01-line-height);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+      }
+      .cds--type-label-02 {
+        font-size: var(--cds-label-02-font-size);
+        font-weight: var(--cds-label-02-font-weight);
+        line-height: var(--cds-label-02-line-height);
+        letter-spacing: var(--cds-label-02-letter-spacing);
+      }
+      .cds--type-helper-text-01 {
+        font-size: var(--cds-helper-text-01-font-size);
+        font-weight: var(--cds-helper-text-01-font-weight);
+        line-height: var(--cds-helper-text-01-line-height);
+        letter-spacing: var(--cds-helper-text-01-letter-spacing);
+      }
+      .cds--type-body-01 {
+        font-size: var(--cds-body-01-font-size);
+        font-weight: var(--cds-body-01-font-weight);
+        line-height: var(--cds-body-01-line-height);
+        letter-spacing: var(--cds-body-01-letter-spacing);
+      }
+      .cds--type-body-02 {
+        font-size: var(--cds-body-02-font-size);
+        font-weight: var(--cds-body-02-font-weight);
+        line-height: var(--cds-body-02-line-height);
+        letter-spacing: var(--cds-body-02-letter-spacing);
+      }
+      .cds--type-body-compact-01 {
+        font-size: var(--cds-body-compact-01-font-size);
+        font-weight: var(--cds-body-compact-01-font-weight);
+        line-height: var(--cds-body-compact-01-line-height);
+        letter-spacing: var(--cds-body-compact-01-letter-spacing);
+      }
+      .cds--type-heading-compact-01 {
+        font-size: var(--cds-heading-compact-01-font-size);
+        font-weight: var(--cds-heading-compact-01-font-weight);
+        line-height: var(--cds-heading-compact-01-line-height);
+        letter-spacing: var(--cds-heading-compact-01-letter-spacing);
+      }
+      .cds--type-heading-03 {
+        font-size: var(--cds-heading-03-font-size);
+        font-weight: var(--cds-heading-03-font-weight);
+        line-height: var(--cds-heading-03-line-height);
+        letter-spacing: var(--cds-heading-03-letter-spacing);
+      }
+      .cds--type-heading-04 {
+        font-size: var(--cds-heading-04-font-size);
+        font-weight: var(--cds-heading-04-font-weight);
+        line-height: var(--cds-heading-04-line-height);
+        letter-spacing: var(--cds-heading-04-letter-spacing);
+      }
+      .cds--type-fluid-heading-03 {
+        font-size: var(--cds-fluid-heading-03-font-size);
+        font-weight: var(--cds-fluid-heading-03-font-weight);
+        line-height: var(--cds-fluid-heading-03-line-height);
+        letter-spacing: var(--cds-fluid-heading-03-letter-spacing);
+      }
+      .cds--type-fluid-heading-05 {
+        font-size: var(--cds-fluid-heading-05-font-size);
+        font-weight: var(--cds-fluid-heading-05-font-weight);
+        line-height: var(--cds-fluid-heading-05-line-height);
+        letter-spacing: var(--cds-fluid-heading-05-letter-spacing);
+      }
+      .cds--type-code-01 {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: var(--cds-code-01-font-size);
+        font-weight: var(--cds-code-01-font-weight);
+        line-height: var(--cds-code-01-line-height);
+        letter-spacing: var(--cds-code-01-letter-spacing);
+      }
+      .cds--type-code-02 {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: var(--cds-code-02-font-size);
+        font-weight: var(--cds-code-02-font-weight);
+        line-height: var(--cds-code-02-line-height);
+        letter-spacing: var(--cds-code-02-letter-spacing);
+      }
+
+      /* ── 2. forced visual states ──────────────────────────────────────── */
+      /* cds--btn — carbon.css 2900-3160 */
+      .cds--btn.is-focus {
+        border-color: var(--cds-focus);
+        box-shadow:
+          inset 0 0 0 1px var(--cds-focus),
+          inset 0 0 0 2px var(--cds-background);
+      }
+      .cds--btn--primary.is-hover {
+        background-color: var(--cds-button-primary-hover);
+        color: var(--cds-text-on-color);
+      }
+      .cds--btn--primary.is-active {
+        background-color: var(--cds-button-primary-active);
+      }
+      .cds--btn--secondary.is-hover {
+        background-color: var(--cds-button-secondary-hover);
+        color: var(--cds-text-on-color);
+      }
+      .cds--btn--secondary.is-active {
+        background-color: var(--cds-button-secondary-active);
+      }
+      .cds--btn--tertiary.is-hover {
+        background-color: var(--cds-button-tertiary-hover);
+        color: var(--cds-text-inverse);
+      }
+      .cds--btn--tertiary.is-focus {
+        background-color: var(--cds-button-tertiary);
+        color: var(--cds-text-inverse);
+      }
+      .cds--btn--tertiary.is-active {
+        border-color: transparent;
+        background-color: var(--cds-button-tertiary-active);
+        color: var(--cds-text-inverse);
+      }
+      .cds--btn--ghost.is-hover {
+        background-color: var(--cds-background-hover);
+        color: var(--cds-link-primary-hover);
+      }
+      .cds--btn--ghost.is-active {
+        background-color: var(--cds-background-active);
+        color: var(--cds-link-primary-hover);
+      }
+      .cds--btn--danger.is-hover {
+        background-color: var(--cds-button-danger-hover);
+        color: var(--cds-text-on-color);
+      }
+      .cds--btn--danger.is-active {
+        background-color: var(--cds-button-danger-active);
+      }
+
+      /* cds--tag — carbon.css 6193+ (hover is defined only for operational tags) */
+      .cds--tag--red.is-hover {
+        background-color: var(--cds-tag-hover-red);
+      }
+      .cds--tag--gray.is-hover {
+        background-color: var(--cds-tag-hover-gray);
+      }
+
+      /* cds--text-input / cds--select — carbon.css 11365, 12197 */
+      .cds--text-input.is-focus,
+      .cds--text-input.is-active {
+        outline: 2px solid var(--cds-focus);
+        outline-offset: -2px;
+      }
+      .cds--select-input.is-hover {
+        background-color: var(--cds-field-hover);
+      }
+      .cds--select-input.is-focus,
+      .cds--select-input.is-active {
+        outline: 2px solid var(--cds-focus);
+        outline-offset: -2px;
+      }
+
+      /* cds--toggle — carbon.css 13598 */
+      .cds--toggle.is-focus .cds--toggle__switch::after,
+      .cds--toggle.is-active .cds--toggle__switch::after {
+        display: block;
+        border-radius: 1rem;
+        block-size: 100%;
+        content: '';
+        outline: 2px solid var(--cds-focus);
+        outline-offset: 1px;
+      }
+
+      /* cds--content-switcher — carbon.css 10017-10062 */
+      .cds--content-switcher-btn.is-hover,
+      .cds--content-switcher-btn.is-active {
+        z-index: 3;
+        background-color: var(--cds-layer-hover);
+        color: var(--cds-text-primary);
+      }
+      .cds--content-switcher-btn.is-focus::after {
+        border-radius: 0.25rem;
+        box-shadow:
+          inset 0 0 0 2px var(--cds-focus),
+          inset 0 0 0 3px var(--cds-focus-inset);
+      }
+      .cds--content-switcher-btn.is-focus:not(.cds--content-switcher--selected)::before {
+        display: block;
+        border-radius: 0.25rem;
+        block-size: 100%;
+        box-shadow: inset 0 0 0 0.125rem var(--cds-focus);
+        content: '';
+        inline-size: 100%;
+      }
+      .cds--content-switcher-btn.is-focus:not(.cds--content-switcher--selected)::after {
+        background-color: var(--cds-focus-inset);
+        transform: scaleY(1);
+      }
+
+      /* cds--data-table — carbon.css 5277-5288 */
+      .cds--data-table tbody tr.is-hover {
+        background-color: var(--cds-layer-hover);
+      }
+      .cds--data-table tbody tr.is-hover td,
+      .cds--data-table tbody tr.is-hover th {
+        border-block-end: 1px solid var(--cds-layer-hover);
+        border-block-start: 1px solid var(--cds-layer-hover);
+        color: var(--cds-text-primary);
+      }
+
+      /* cds--link */
+      .cds--link.is-hover {
+        color: var(--cds-link-primary-hover);
+        text-decoration: underline;
+      }
+      .cds--link.is-focus {
+        outline: 1px solid var(--cds-focus);
+        outline-offset: 2px;
+      }
+
+      /* ── 3. board furniture ───────────────────────────────────────────── */
+      .board > section {
+        margin-bottom: 4rem;
+      }
+      /* Ultrawide. The drenched field is full-bleed by design, but its CONTENT
+         must not be: a 3400px measure is not a headline, it is a banner. The
+         same 110rem cap the tables take applies to the field's text. */
+      .drench__in {
+        max-inline-size: 110rem;
+      }
+      /* …but the cap also stopped the action disc halfway across a 3440 page,
+         where it read as something that had come loose. The field is
+         full-bleed, so the disc belongs at the far edge of it. */
+      .drench__go {
+        margin-inline-start: auto;
+      }
+      /* A 3300px-wide table is not a wider table, it is an unreadable one. The
+         component grids below tile, so they are left to use the full width. */
+      .board .cds--data-table-container,
+      .board .app-tile,
+      .board .modal-frame,
+      .board > section > .lede,
+      .board .cds--inline-notification,
+      #topnote {
+        max-inline-size: 110rem;
+      }
+      .sec-n {
+        display: flex;
+        align-items: baseline;
+        gap: 0.75rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid var(--cds-border-inverse);
+        margin-bottom: 1.5rem;
+      }
+      .sec-n__i {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: var(--cds-label-01-font-size);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        color: var(--cds-text-helper);
+      }
+      .lede {
+        color: var(--cds-text-secondary);
+        margin: 0 0 1.5rem;
+        max-width: 78ch;
+      }
+      .sub {
+        color: var(--cds-text-secondary);
+        margin: 0 0 1rem;
+        max-width: 78ch;
+      }
+      h3.subhead {
+        font-size: var(--cds-heading-compact-01-font-size);
+        font-weight: var(--cds-heading-compact-01-font-weight);
+        letter-spacing: var(--cds-heading-compact-01-letter-spacing);
+        margin: 2rem 0 0.75rem;
+      }
+      h3.subhead:first-of-type {
+        margin-top: 0;
+      }
+
+      /* palette table */
+      .pal-sw i {
+        display: block;
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
+        border: 1px solid var(--cds-border-subtle-01);
+      }
+      .pal-sw--pair {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        inline-size: 2.25rem;
+        block-size: 1.25rem;
+        border: 1px solid var(--cds-border-subtle-01);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.6875rem;
+        line-height: 1;
+      }
+      td.tok,
+      td.hexv,
+      td.rat,
+      td.need {
+        font-family: 'IBM Plex Mono', monospace;
+        font-variant-numeric: tabular-nums lining-nums;
+      }
+      td.tok,
+      td.hexv {
+        white-space: nowrap;
+      }
+      /* a pair reads as two lines rather than as a ragged wrap */
+      td.tok .on,
+      td.hexv .on {
+        display: block;
+        padding-left: 1.25rem;
+        color: var(--cds-text-secondary);
+      }
+      td.note b {
+        font-weight: 600;
+        color: var(--cds-text-primary);
+      }
+      td.note .on {
+        display: block;
+        color: var(--cds-text-secondary);
+      }
+      #chromebody td.note:first-child {
+        min-inline-size: 12rem;
+      }
+      #pairbody td.note {
+        min-inline-size: 11rem;
+      }
+      #palbody td.note {
+        max-inline-size: 18rem;
+      }
+      td.rat,
+      td.need {
+        text-align: right !important;
+      }
+      td.note {
+        color: var(--cds-text-secondary);
+      }
+      td.rat.is-fail {
+        color: var(--cds-text-error);
+        font-weight: 600;
+      }
+      .cds--data-table tr.grp td {
+        background: var(--cds-layer-accent-01);
+        font-weight: 600;
+        border-top: 1px solid var(--cds-border-strong);
+      }
+      .verdict-fail strong {
+        font-weight: 600;
+      }
+      .verdict-quiet {
+        color: var(--cds-text-secondary);
+      }
+
+      /* ── text vs fill: the rule that caused a real defect ──────────────
+         A label owes 4.5:1 and takes the 70-step ink. A bar is a non-text
+         graphic, owes 3:1, and takes --fill-*. The fourth column draws the
+         defect: the same bar in the text ink. It is not a contrast failure —
+         it clears 3:1 easily — it is a VALUE failure, and the only way to
+         show that is to put the two bars on the same ground side by side. */
+      .tf {
+        display: grid;
+        grid-template-columns: minmax(10rem, 14rem) repeat(3, minmax(11rem, 1fr));
+        border-top: 1px solid var(--cds-border-subtle);
+        background: var(--cds-layer-01);
+      }
+      .tf > div {
+        padding: 0.875rem 1rem;
+        border-bottom: 1px solid var(--cds-border-subtle);
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        justify-content: center;
+      }
+      .tf__h {
+        font-size: var(--cds-label-01-font-size);
+        line-height: var(--cds-label-01-line-height);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        color: var(--cds-text-secondary);
+        background: var(--cds-layer-accent-01);
+      }
+      .tf__h b {
+        color: var(--cds-text-primary);
+        font-weight: 600;
+        display: block;
+      }
+      .tf__m {
+        font-weight: 600;
+      }
+      .tf__tok {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.6875rem;
+        color: var(--cds-text-secondary);
+      }
+      /* the bar specimen: a non-text graphic, drawn at a real chart width */
+      .tf__bar {
+        display: block;
+        block-size: 1rem;
+      }
+      .tf__r {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums lining-nums;
+        color: var(--cds-text-secondary);
+      }
+      .tf__r b {
+        color: var(--cds-text-primary);
+        font-weight: 600;
+      }
+      /* the board marks its own failures the way it tells everyone else to */
+      .tf__r.is-fail,
+      .tf__r.is-fail b {
+        color: var(--cds-text-error);
+        font-weight: 600;
+      }
+      .tf--wrong {
+        background: var(--cds-layer-01);
+      }
+
+      /* ── charts ─────────────────────────────────────────────────────── */
+      .chartgrid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.5rem;
+      }
+      @media (min-width: 66rem) {
+        .chartgrid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      /* THREE cards, so the track count wants to be three as soon as a chart
+         still reads at a third of the page. Two tracks left the stacked bar
+         alone in row 2 beside an empty cell at every width above 1056. */
+      @media (min-width: 100rem) {
+        .chartgrid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      .chartcard {
+        background: var(--cds-layer-01);
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .chartcard__k {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--cds-text-secondary);
+      }
+      .chartcard__w {
+        font-size: var(--cds-label-01-font-size);
+        line-height: var(--cds-label-01-line-height);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        color: var(--cds-text-secondary);
+      }
+      .chartcard .cds--cc--chart-wrapper text {
+        font-family: var(--cds-charts-font-family, 'IBM Plex Sans'), sans-serif;
+      }
+      .serieslist {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.25rem;
+        border-top: 1px solid var(--cds-border-subtle);
+        padding-top: 0.75rem;
+      }
+      .series {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.75rem;
+      }
+      .series i {
+        inline-size: 1rem;
+        block-size: 1rem;
+        border: 1px solid var(--cds-border-subtle-01);
+        flex: none;
+      }
+      .series span {
+        font-family: 'IBM Plex Mono', monospace;
+        font-variant-numeric: tabular-nums lining-nums;
+        color: var(--cds-text-secondary);
+      }
+      .series span.is-fail {
+        color: var(--cds-text-error);
+        font-weight: 600;
+      }
+
+      /* the channel drawing */
+      .chan {
+        display: grid;
+        grid-template-columns: minmax(10rem, 14rem) minmax(8rem, 12rem) minmax(9rem, 1fr);
+        border-top: 1px solid var(--cds-border-subtle);
+      }
+      .chan > div {
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--cds-border-subtle);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+      .chan__h {
+        font-size: var(--cds-label-01-font-size);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        color: var(--cds-text-secondary);
+        background: var(--cds-layer-accent-01);
+      }
+      .chan__m {
+        font-weight: 600;
+      }
+      .chan__c {
+        color: var(--cds-text-secondary);
+        font-size: var(--cds-label-01-font-size);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+      }
+      .cell {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        min-inline-size: 4.25rem;
+        padding: 0.25rem 0.5rem;
+        font-family: 'IBM Plex Mono', monospace;
+        font-variant-numeric: tabular-nums lining-nums;
+        border: 1px solid var(--cds-border-subtle-01);
+      }
+      .swatch {
+        display: inline-block;
+        inline-size: 2.5rem;
+        block-size: 1.25rem;
+        border: 1px solid var(--cds-border-subtle-01);
+        vertical-align: middle;
+      }
+      .tier {
+        font-family: 'IBM Plex Mono', monospace;
+        font-variant-numeric: tabular-nums lining-nums;
+        padding-bottom: 2px;
+      }
+      .tier--base {
+        border-bottom: 1px solid var(--cds-border-strong);
+      }
+      .tier--flex {
+        border-bottom: 3px double var(--cds-border-inverse);
+      }
+      .grey-wrap {
+        filter: grayscale(1);
+      }
+      .chan-pair {
+        display: grid;
+        gap: 2rem;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 90rem) {
+        .chan-pair {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        }
+      }
+      .chan-cap {
+        font-size: var(--cds-label-01-font-size);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        color: var(--cds-text-secondary);
+        margin: 0 0 0.75rem;
+      }
+
+      /* type specimen table */
+      td.spec {
+        /* 20rem keeps the whole type table inside 1280 without the data-table
+           container needing to scroll; the specimen ellipsises instead. */
+        max-inline-size: 20rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .fig-demo {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+        gap: 1.5rem;
+      }
+      .fig-col p {
+        margin: 0 0 0.5rem;
+        font-size: var(--cds-label-01-font-size);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        color: var(--cds-text-secondary);
+      }
+      .fig-col div {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        text-align: right;
+        inline-size: 9rem;
+      }
+      .fig-col--tab div {
+        font-variant-numeric: tabular-nums lining-nums;
+      }
+      .fig-col--prop div {
+        font-family: 'IBM Plex Sans', sans-serif;
+        font-variant-numeric: proportional-nums;
+      }
+
+      /* component state grid */
+      .st {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+        gap: 1.75rem 1.25rem;
+        padding: 1.5rem;
+        background: var(--cds-layer-01);
+      }
+      .st--wide {
+        grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      }
+      .st__l {
+        display: block;
+        font-size: var(--cds-label-01-font-size);
+        line-height: var(--cds-label-01-line-height);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        color: var(--cds-text-secondary);
+        margin-bottom: 0.5rem;
+      }
+      .st__l b {
+        color: var(--cds-text-primary);
+        font-weight: 600;
+      }
+      .st__b {
+        display: flex;
+        align-items: center;
+        min-block-size: 2.5rem;
+      }
+      .st__na {
+        color: var(--cds-text-helper);
+        font-size: var(--cds-label-01-font-size);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        border-left: 2px solid var(--cds-border-subtle-01);
+        padding-left: 0.5rem;
+      }
+      .st .cds--content-switcher {
+        inline-size: 100%;
+      }
+      /* Brief rule 5, again: in a flex row a Carbon control collapses to its
+         longest word unless it is told to take the row. */
+      .st__b > .cds--inline-loading {
+        flex: 1 1 100%;
+        min-inline-size: 0;
+      }
+      .cds--inline-loading__animation {
+        flex: 0 0 auto;
+      }
+      .cds--inline-loading__text {
+        flex: 1 1 auto;
+        min-inline-size: 0;
+      }
+
+      /* modal, shown in place rather than over the page */
+      .modal-frame {
+        position: relative;
+        overflow: hidden;
+        block-size: 20rem;
+        border: 1px solid var(--cds-border-subtle-01);
+        background: var(--cds-background);
+      }
+      .modal-frame .cds--modal {
+        position: absolute;
+        inline-size: 100%;
+        block-size: 100%;
+        opacity: 1;
+        visibility: visible;
+      }
+      .modal-frame .cds--modal-container {
+        position: relative;
+        inline-size: 92%;
+        max-inline-size: 30rem;
+        max-block-size: 90%;
+      }
+
+      /* spacing bars */
+      .sp__r {
+        display: grid;
+        grid-template-columns: 8rem 4rem minmax(0, 1fr);
+        gap: 1rem;
+        align-items: center;
+        padding: 0.3125rem 0;
+      }
+      .sp__tok,
+      .sp__px {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums lining-nums;
+      }
+      .sp__px {
+        text-align: right;
+        color: var(--cds-text-secondary);
+      }
+      .sp__bar {
+        display: block;
+        block-size: 0.75rem;
+        background: var(--cds-border-inverse);
+      }
+
+      /* the 2x grid drawing */
+      .gridrule .cds--css-grid {
+        padding-inline: 0;
+        /* Carbon centres a grid inside its 99rem cap. With the page header
+           gone this drawing is the only grid left on the board, and centred it
+           sat 136px right of every section rule above it — a drawing of the
+           grid that does not line up with the page it is describing. */
+        margin-inline: 0;
+      }
+      .gridrule .cds--css-grid-column > b {
+        display: block;
+        block-size: 3rem;
+        background: var(--tint-grid);
+        border-top: 2px solid var(--cds-border-inverse);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.625rem;
+        color: var(--cds-text-secondary);
+        padding: 0.25rem;
+        font-weight: 400;
+        overflow: hidden;
+      }
+      .gridrule .cds--css-grid-column > b.tall {
+        block-size: 4.5rem;
+      }
+      .gridfacts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem 2.5rem;
+        padding: 1rem 0 1.5rem;
+      }
+      .gridfacts div {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+      .gridfacts span:first-child {
+        font-size: var(--cds-label-01-font-size);
+        letter-spacing: var(--cds-label-01-letter-spacing);
+        color: var(--cds-text-secondary);
+      }
+      .gridfacts span:last-child {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 1.25rem;
+        font-variant-numeric: tabular-nums lining-nums;
+      }
+
+      /* the tint the grid drawing is filled with, and the tint --warn is missing */
+      :root {
+        --tint-grid: color-mix(in srgb, var(--cds-interactive) 12%, var(--cds-layer-01));
+        --tint-warn: color-mix(in srgb, var(--warn) 6%, var(--cds-layer, #fff));
+      }
+      [data-theme='dark'] {
+        --tint-warn: color-mix(in srgb, var(--warn) 12%, var(--cds-layer, #262626));
+      }
+      .c-warn {
+        background: var(--tint-warn);
+        color: var(--warn);
+        font-weight: 600;
+      }
+
+      .app-cols--one {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ══ THE NUMBERED RULE ══
+         The Carbon header and side nav are gone. One black rule of numbered
+         sections carries navigation for the whole cockpit.
+
+         DELIBERATE DIVERGENCE FROM 01-overview, and the reason is on this page:
+         the reference rail lists 01–06 only, so neither this board nor the index
+         can mark itself current and no screen has a way back to the index. 00 and
+         07/08 are added here. At 1280 the whole rule measures ~1160px, so it still
+         fits without a page-level scroll — section 07 of this board measures it. -->
+    <nav class="railbar" aria-label="Sections">
+      <a class="railbar__i" href="index.html"><b>00</b> Index</a>
+      <a class="railbar__i" href="01-overview.html"><b>01</b> Overview</a>
+      <a class="railbar__i" href="02-capacity.html"><b>02</b> Team</a>
+      <a class="railbar__i" href="03-estimates.html"><b>03</b> Estimates</a>
+      <a class="railbar__i" href="04-roadmap.html"><b>04</b> Roadmap</a>
+      <a class="railbar__i" href="05-contract.html"><b>05</b> Contract</a>
+      <a class="railbar__i" href="06-data.html"><b>06</b> Data</a>
+      <a class="railbar__i" href="07-states.html"><b>07</b> States</a>
+      <a class="railbar__i railbar__i--on" href="08-system.html" aria-current="page"><b>08</b> System</a>
+      <span class="railbar__sp"></span>
+      <span class="railbar__i railbar__i--quiet" id="railstat">measuring…</span>
+    </nav>
+
+
+    <main class="cds--content app-content">
+      <!-- ══ THE DRENCHED FIELD ══
+           The grey page header is gone. Everything numeric in this field is
+           measured at paint time like the rest of the board, including the
+           field's OWN legibility: section 01 takes white-on-field off these
+           exact elements rather than off the token, which is how the opacity
+           defect below was found.
+
+           Note what the field does NOT do: the failure count stays white. The
+           red ink that marks a failure everywhere else in this product would be
+           a chrome hue borrowing a semantic, and on this blue it would be
+           illegible as well as wrong. Colour is not the only channel, so the
+           count is spelled out in the notification underneath instead. -->
+      <section class="drench">
+        <div class="drench__in">
+          <p class="drench__eyebrow">08 &mdash; System board &middot; read at paint time</p>
+          <h1 class="drench__h">Two defects here were invisible to the&nbsp;scripts.</h1>
+          <p class="drench__lede">
+            Every hex, ratio, box and bar on this page is read out of the live render.
+            Nothing is transcribed, so nothing can quietly go stale, and a theme switch
+            measures all of it again. Twice now that has caught a pair the standalone
+            checker reported as passing.
+          </p>
+
+          <div class="drench__figs">
+            <div class="dfig"><span class="dfig__k">Pairs measured</span><span class="dfig__v" data-count="pairs">&mdash;</span><span class="dfig__u">this theme, this width</span></div>
+            <div class="dfig dfig--lead"><span class="dfig__k">Below threshold</span><span class="dfig__v" data-count="fails">&mdash;</span><span class="dfig__u" data-count="failsub">&nbsp;</span></div>
+            <div class="dfig"><span class="dfig__k">Chrome hues</span><span class="dfig__v">2</span><span class="dfig__u">a black rule, a blue field</span></div>
+            <div class="dfig"><span class="dfig__k">Theme</span><span class="dfig__v" id="themeflag" style="font-size: 1.75rem">&mdash;</span><span class="dfig__u" id="wflag">&nbsp;</span></div>
+          </div>
+        </div>
+        <a class="drench__go" href="#s01">See the<br />failures</a>
+      </section>
+
+
+      <div
+        class="cds--inline-notification cds--inline-notification--info"
+        role="status"
+        style="max-inline-size: 110rem; margin-bottom: 2.5rem"
+        id="topnote"
+      >
+        <div class="cds--inline-notification__details">
+          <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M10 1a9 9 0 109 9 9 9 0 00-9-9zm1 14H9V8h2zm-1-9.2a1.1 1.1 0 111.1-1.1A1.1 1.1 0 0110 5.8z"/>
+          </svg>
+          <div class="cds--inline-notification__text-wrapper">
+            <p class="cds--inline-notification__title" id="palverdict">Measuring…</p>
+            <p class="cds--inline-notification__subtitle" id="palnote">&nbsp;</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="board">
+        <!-- ════════════ 01 · PALETTE ════════════ -->
+        <section id="s01">
+          <div class="sec-n">
+            <span class="sec-n__i">01</span>
+            <h2 class="cds--type-heading-04">Palette, measured against what it is actually painted on</h2>
+          </div>
+          <p class="lede cds--type-body-01">
+            Three tables. The first takes every token against the two grounds it is set on:
+            the page and the layer. The second takes the pairs a token table cannot see —
+            a label on its own pill, a figure on its own tint, on-colour text on a filled
+            button. An earlier audit ran the first table only, reported zero failures, and
+            shipped three semantic fills that were unreadable in a heat cell. The third
+            takes the chrome, and it does not read tokens at all: it reads the pixels of
+            the field at the top of this page. A failure is marked three ways here — the
+            word <b>Fail</b>, a red tag, and bold weight — because that is the rule this
+            board documents and it applies to the board too.
+          </p>
+
+          <h3 class="subhead">Token on the page and on the layer</h3>
+          <div class="cds--data-table-container">
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--xs">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Swatch</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Token</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Hex</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Meaning</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">on background</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">on layer-01</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Needs</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Verdict</span></th>
+                  </tr>
+                </thead>
+                <tbody id="palbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <h3 class="subhead">The pairs a token table cannot see</h3>
+          <p class="sub cds--type-body-01">
+            Hue on its own tint is the class of pair that was missed. So is a tag label on
+            its own pill — the cockpit puts a two-letter funding code in a coloured tag on
+            four screens, and nobody had measured the label against the pill it sits in.
+          </p>
+          <div class="cds--data-table-container">
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--xs">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Swatch</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Foreground on background</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Hex</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Where it is painted</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Ratio</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Needs</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Verdict</span></th>
+                  </tr>
+                </thead>
+                <tbody id="pairbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <h3 class="subhead">The chrome, and the two thresholds it straddles</h3>
+          <p class="sub cds--type-body-01">
+            The chrome has exactly two hues: <code class="cds--type-code-01">--chrome-rule</code>,
+            Carbon's shell black, and <code class="cds--type-code-01">--chrome-field</code>,
+            IBM Blue. Red is excluded by rule — it is a semantic, it means short, and the
+            first pass spent it on a navigation bar. Every row below is read off the
+            <em>rendered element</em> named in the first column, not off a token: the
+            computed colour, the accumulated element opacity, the ground climbed to until
+            something is opaque, and the font size and weight as the browser resolved them.
+          </p>
+          <p class="sub cds--type-body-01">
+            <b>Which threshold, and why.</b> WCAG 1.4.3 defines large text as 24px, or
+            18.66px at weight 700 or above, and gives it 3:1 instead of 4.5:1. A drenched
+            field is mostly large text — the headline resolves past 60px at this width, and
+            the lead figure past 50 — so most of the white on that blue is judged at 3:1 and
+            clears it by a wide margin. The eyebrow, the figure keys and the figure units are
+            12px. They are body text, they owe 4.5:1, and reading them off the render rather
+            than off the token is the only way to see what they actually are, because
+            <code class="cds--type-code-01">app.css</code> dims each of them with
+            <code class="cds--type-code-01">opacity</code> and a token cannot show that.
+          </p>
+          <div class="cds--data-table-container">
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--xs">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Specimen</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Element</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Painted hex</span></th>
+                    <th scope="col"><span class="cds--table-header-label">As rendered</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Threshold, and why</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Ratio</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Needs</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Verdict</span></th>
+                  </tr>
+                </thead>
+                <tbody id="chromebody"></tbody>
+              </table>
+            </div>
+          </div>
+          <p class="sub cds--type-body-01" id="chromenote" style="margin-top:1rem">&nbsp;</p>
+
+          <h3 class="subhead">One source of truth, not two</h3>
+          <p class="sub cds--type-body-01">
+            <code class="cds--type-code-01">design/contrast.mjs</code> and this board disagree,
+            and they disagree in both directions. It over-reports, because it cannot tell a
+            decorative <code class="cds--type-code-01">::before</code> from a fill and reads a
+            checkbox's 16px square as the ground behind the label beside it. It under-reports,
+            because it does not composite element <code class="cds--type-code-01">opacity</code> —
+            which is why it passes the field above and this board fails four of it. Neither is
+            a reason to keep both opinions.
+          </p>
+          <p class="sub cds--type-body-01">
+            So the board publishes what it measured. After the page settles,
+            <code class="cds--type-code-01">window.__board</code> holds
+            <code class="cds--type-code-01">{ theme, width, pairs, fails, failed, chrome[],
+            textVsFill[], charts[] }</code>, with each chrome row carrying its selector, its
+            painted ink and ground, the size and weight it resolved to, the accumulated
+            opacity, the threshold applied and why. A checker that does
+            <code class="cds--type-code-01">await page.evaluate(() =&gt; window.__board)</code>
+            inherits this page's grounds, this page's opacity handling and this page's
+            thresholds, and stops having a second opinion to reconcile. The measuring belongs
+            in the browser next to the pixels; the script's job is to open the page, read the
+            object and fail the build.
+          </p>
+        </section>
+
+        <!-- ════════════ 02 · TEXT VS FILL ════════════ -->
+        <section id="s02">
+          <div class="sec-n">
+            <span class="sec-n__i">02</span>
+            <h2 class="cds--type-heading-04">A label and a bar owe different numbers, and that is why the first charts were muddy</h2>
+          </div>
+          <p class="lede cds--type-body-01">
+            This is the newest rule in the system and it is the one that caused a real
+            defect. A label is <b>text</b>: it owes 4.5:1, and it takes the 70-step ink —
+            <code class="cds--type-code-01">--deficit</code>,
+            <code class="cds--type-code-01">--surplus</code>,
+            <code class="cds--type-code-01">--warn</code>. A bar, a chart series or a swatch
+            is a <b>non-text graphic</b>: WCAG 1.4.11 asks it for 3:1, and it takes
+            <code class="cds--type-code-01">--fill-deficit</code>,
+            <code class="cds--type-code-01">--fill-surplus</code>,
+            <code class="cds--type-code-01">--fill-warn</code>. Both are drawn below on the
+            same ground with their live ratios, and so is the mistake.
+          </p>
+          <p class="sub cds--type-body-01">
+            The fourth column is the defect as it shipped, and the honest version of the
+            argument is not that it fails. It passes: the text ink on a light layer clears
+            3:1 with room. It is a <em>value</em> failure. The ink is tuned to be readable
+            as 14px letters, which on a light ground means nearly black with a red cast —
+            and nine of those in a row is a bar chart drawn in maroon, which is what "muddy"
+            meant. The two ratio figures under each bar are the whole argument: more
+            contrast is correct for a letterform and wrong for a 16px slab.
+          </p>
+          <div class="tf" id="tf"></div>
+          <p class="sub cds--type-body-01" id="tfnote" style="margin-top:1rem">&nbsp;</p>
+        </section>
+
+        <!-- ════════════ 03 · CHANNELS ════════════ -->
+        <section id="s03">
+          <div class="sec-n">
+            <span class="sec-n__i">03</span>
+            <h2 class="cds--type-heading-04">Take the colour out and the table still reads</h2>
+          </div>
+          <p class="lede cds--type-body-01">
+            Each meaning is drawn beside the channel that carries it. The same markup is
+            then cloned into the right-hand column and put under
+            <code class="cds--type-code-01">filter: grayscale(1)</code>. Nothing is redrawn
+            for the greyscale copy — it is the identical DOM, so the comparison cannot be
+            flattered. The gap cells drawn below use the same hue-on-tint pair that section
+            01 marks as failing. That is deliberate: this is what 4.15:1 looks like, and it
+            is why the sign and the weight are not decoration.
+          </p>
+
+          <div class="chan-pair">
+            <div>
+              <p class="chan-cap">In colour</p>
+              <div class="chan" id="chan">
+                <div class="chan__h">Meaning</div>
+                <div class="chan__h">Channel</div>
+                <div class="chan__h">Drawn</div>
+
+                <div class="chan__m">Short of tolerance</div>
+                <div class="chan__c">Hue, tint fill, minus sign, bold</div>
+                <div><span class="cell c-def">−2.4</span><span class="cell c-def">−3.6</span></div>
+
+                <div class="chan__m">Over tolerance</div>
+                <div class="chan__c">Hue, tint fill, no sign</div>
+                <div><span class="cell c-sur">1.2</span><span class="cell c-sur">0.8</span></div>
+
+                <div class="chan__m">Approaching a threshold</div>
+                <div class="chan__c">Hue, tint fill, bold</div>
+                <div><span class="cell c-warn">−0.5</span></div>
+
+                <div class="chan__m">Inside tolerance</div>
+                <div class="chan__c">No fill at all. Helper ink</div>
+                <div><span class="cell c-in">−0.2</span><span class="cell c-in">0.0</span></div>
+
+                <div class="chan__m">Contracted</div>
+                <div class="chan__c">Plain fill</div>
+                <div><span class="swatch" style="background: var(--cds-layer-accent-01)"></span></div>
+
+                <div class="chan__m">Pipeline, not contracted</div>
+                <div class="chan__c">45&deg; hatch. No hue at all</div>
+                <div><span class="swatch hatch"></span></div>
+
+                <div class="chan__m">Baseline rate tier</div>
+                <div class="chan__c">Single rule under the figure</div>
+                <div><span class="tier tier--base">€800</span></div>
+
+                <div class="chan__m">Flex rate tier</div>
+                <div class="chan__c">Double rule under the figure</div>
+                <div><span class="tier tier--flex">€1,100</span></div>
+
+                <div class="chan__m">Funding source</div>
+                <div class="chan__c">Two-letter code in a tag</div>
+                <div>
+                  <span class="cds--tag cds--tag--purple">CO</span>
+                  <span class="cds--tag cds--tag--teal">GR</span>
+                  <span class="cds--tag cds--tag--magenta">VA</span>
+                  <span class="cds--tag cds--tag--blue">DA</span>
+                </div>
+
+                <div class="chan__m">Interactive</div>
+                <div class="chan__c">IBM Blue, and nothing else is</div>
+                <div><a class="cds--link" href="#">Open SOW-B2</a></div>
+
+                <div class="chan__m">Below threshold</div>
+                <div class="chan__c">Word, tag, and bold weight</div>
+                <div><span class="cds--tag cds--tag--red"><strong>Fail</strong></span></div>
+              </div>
+            </div>
+
+            <div>
+              <p class="chan-cap">The same DOM, desaturated</p>
+              <div class="grey-wrap" id="chan-grey" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <div
+            class="cds--inline-notification cds--inline-notification--warning"
+            role="status"
+            style="max-inline-size: 110rem; margin-top: 1.5rem"
+          >
+            <div class="cds--inline-notification__details">
+              <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path d="M10,1c-5,0-9,4-9,9s4,9,9,9s9-4,9-9S15,1,10,1z M9.2,5h1.5v7H9.2V5z M10,16c-0.6,0-1-0.4-1-1s0.4-1,1-1 s1,0.4,1,1S10.6,16,10,16z"/>
+              </svg>
+              <div class="cds--inline-notification__text-wrapper">
+                <p class="cds--inline-notification__title">What does not survive greyscale, honestly</p>
+                <p class="cds--inline-notification__subtitle" id="greynote">&nbsp;</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════════════ 04 · CHARTS ════════════ -->
+        <section id="s04">
+          <div class="sec-n">
+            <span class="sec-n__i">04</span>
+            <h2 class="cds--type-heading-04">Three chart types carry the cockpit, and nobody had measured a chart fill</h2>
+          </div>
+          <p class="lede cds--type-body-01">
+            Charts arrived after the palette was signed off, so until this section no fill
+            in any of them had been measured against anything. These are the three
+            <code class="cds--type-code-01">@carbon/charts</code> types actually in use —
+            not a catalogue of what the bundle can draw. Each one is rebuilt here with the
+            same colour scale the screen uses, and then interrogated: every series colour
+            is read back out of the rendered SVG and taken against the plot background it
+            sits on <em>and</em> against the series next to it.
+          </p>
+          <p class="sub cds--type-body-01">
+            Both readings matter and they catch different things. A series against the plot
+            background is whether you can see the bar at all. A series against its
+            neighbour is whether you can tell two stacked segments apart, which 1.4.11 also
+            asks for at 3:1 and which a background check cannot see. The stacked bars are
+            the case in point: they carry no hue by design, so the entire distinction rests
+            on that adjacency figure.
+          </p>
+          <div class="chartgrid" id="chartgrid">
+            <div class="chartcard">
+              <div class="chartcard__k">SimpleBarChart</div>
+              <div class="chartcard__w">01 Overview &middot; quarter gap by skill, sorted by value. Hue carries sign and nothing else.</div>
+              <div id="cc-simple"></div>
+              <div class="serieslist" id="cs-simple"></div>
+            </div>
+            <div class="chartcard">
+              <div class="chartcard__k">GroupedBarChart</div>
+              <div class="chartcard__w">01 Overview &middot; supply against demand by month. Demand takes the deficit fill; supply is neutral.</div>
+              <div id="cc-grouped"></div>
+              <div class="serieslist" id="cs-grouped"></div>
+            </div>
+            <div class="chartcard">
+              <div class="chartcard__k">StackedBarChart</div>
+              <div class="chartcard__w">04 Roadmap &middot; contracted against priced-only. No hue at all, so the adjacency figure is the whole channel.</div>
+              <div id="cc-stacked"></div>
+              <div class="serieslist" id="cs-stacked"></div>
+            </div>
+          </div>
+          <p class="sub cds--type-body-01" id="chartnote" style="margin-top:1.5rem">&nbsp;</p>
+        </section>
+
+        <!-- ════════════ 05 · TYPE ════════════ -->
+        <section id="s05">
+          <div class="sec-n">
+            <span class="sec-n__i">05</span>
+            <h2 class="cds--type-heading-04">Ten type sets do the whole cockpit</h2>
+          </div>
+          <p class="lede cds--type-body-01">
+            Size, weight, line height and family in the table below are not written down —
+            each row measures its own specimen with
+            <code class="cds--type-code-01">getComputedStyle</code>, so a set that is not
+            actually applying shows up as the wrong number rather than as a correct-looking
+            label.
+          </p>
+
+          <div class="cds--data-table-container">
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--xs">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Carbon set</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Specimen</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Size · weight · line height</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Family</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Where it is used</span></th>
+                  </tr>
+                </thead>
+                <tbody id="typebody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <h3 class="subhead">Figures are tabular everywhere a column of them exists</h3>
+          <p class="sub cds--type-body-01">
+            Every FTE, euro and ratio in this product is IBM Plex Mono with
+            <code class="cds--type-code-01">tabular-nums lining-nums</code>. The right-hand
+            column shows the same numbers in the proportional sans: the decimal point
+            wanders, and a reader scanning for the worst month has to read instead of look.
+          </p>
+          <div class="app-tile">
+            <div class="fig-demo">
+              <div class="fig-col fig-col--tab">
+                <p>IBM Plex Mono, tabular</p>
+                <div>−11,842.50</div>
+                <div>1,109.00</div>
+                <div>−3.60</div>
+                <div>381,700.00</div>
+                <div>0.75</div>
+              </div>
+              <div class="fig-col fig-col--prop">
+                <p>IBM Plex Sans, proportional</p>
+                <div>−11,842.50</div>
+                <div>1,109.00</div>
+                <div>−3.60</div>
+                <div>381,700.00</div>
+                <div>0.75</div>
+              </div>
+              <div class="fig-col fig-col--tab">
+                <p>The same column in a table</p>
+                <div style="text-align:right">11.8 FTE</div>
+                <div style="text-align:right">14.3 FTE</div>
+                <div style="text-align:right; color: var(--deficit); font-weight:600">−2.5 FTE</div>
+                <div style="text-align:right">€381.7k</div>
+                <div style="text-align:right">&mdash;</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════════════ 06 · COMPONENTS ════════════ -->
+        <section id="s06">
+          <div class="sec-n">
+            <span class="sec-n__i">06</span>
+            <h2 class="cds--type-heading-04">Every state a control can be in, photographed at once</h2>
+          </div>
+          <p class="lede cds--type-body-01">
+            A screenshot cannot hover, so each specimen below carries an
+            <code class="cds--type-code-01">.is-hover</code>,
+            <code class="cds--type-code-01">.is-focus</code> or
+            <code class="cds--type-code-01">.is-active</code> class that mirrors the real
+            Carbon pseudo-class rule, declaration for declaration. Disabled, read-only and
+            invalid use Carbon's own attributes and modifier classes and are not simulated
+            at all. Where Carbon defines no such state, the cell says so rather than
+            inventing one.
+          </p>
+
+          <h3 class="subhead">Geometry, read off the box rather than off the stylesheet</h3>
+          <p class="sub cds--type-body-01">
+            Carbon derives the height and the inline padding of every button and field from
+            a <code class="cds--type-code-01">clamp()</code> over a layout scale that nothing
+            emits at <code class="cds--type-code-01">:root</code> by default. When that scale
+            is absent the <code class="cds--type-code-01">var()</code> is invalid at
+            computed-value time, the declaration falls back to
+            <code class="cds--type-code-01">auto</code>, and every control silently collapses
+            to about 20px with no padding — while the markup, the class names and the
+            stylesheet all stay correct. Reading the source never finds it. Measuring the box
+            does, so the box is measured here, on the same specimens shown below.
+          </p>
+          <div class="cds--data-table-container">
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--xs">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Control</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Selector</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Measured</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Inline padding</span></th>
+                    <th scope="col" style="text-align:right"><span class="cds--table-header-label">Carbon says</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Verdict</span></th>
+                  </tr>
+                </thead>
+                <tbody id="geobody"></tbody>
+              </table>
+            </div>
+          </div>
+          <h3 class="subhead" style="margin-top:1.5rem">The layout scale those clamps depend on</h3>
+          <p class="sub cds--type-body-01">
+            A zero in this strip is the defect above, caught before it reaches a screenshot.
+          </p>
+          <div class="app-tile">
+            <div id="layoutscale"></div>
+          </div>
+          <p class="sub cds--type-body-01" id="geonote" style="margin-top:1rem">&nbsp;</p>
+
+          <h3 class="subhead">cds--btn · five variants</h3>
+          <div class="st">
+            <div><span class="st__l"><b>Primary</b> · default</span><div class="st__b"><button class="cds--btn cds--btn--primary" type="button">Staff September</button></div></div>
+            <div><span class="st__l"><b>Primary</b> · hover</span><div class="st__b"><button class="cds--btn cds--btn--primary is-hover" type="button">Staff September</button></div></div>
+            <div><span class="st__l"><b>Primary</b> · focus</span><div class="st__b"><button class="cds--btn cds--btn--primary is-focus" type="button">Staff September</button></div></div>
+            <div><span class="st__l"><b>Primary</b> · active</span><div class="st__b"><button class="cds--btn cds--btn--primary is-active" type="button">Staff September</button></div></div>
+            <div><span class="st__l"><b>Primary</b> · disabled</span><div class="st__b"><button class="cds--btn cds--btn--primary" type="button" disabled>Staff September</button></div></div>
+
+            <div><span class="st__l"><b>Secondary</b> · default</span><div class="st__b"><button class="cds--btn cds--btn--secondary" type="button">Cancel</button></div></div>
+            <div><span class="st__l"><b>Secondary</b> · hover</span><div class="st__b"><button class="cds--btn cds--btn--secondary is-hover" type="button">Cancel</button></div></div>
+            <div><span class="st__l"><b>Secondary</b> · focus</span><div class="st__b"><button class="cds--btn cds--btn--secondary is-focus" type="button">Cancel</button></div></div>
+            <div><span class="st__l"><b>Secondary</b> · active</span><div class="st__b"><button class="cds--btn cds--btn--secondary is-active" type="button">Cancel</button></div></div>
+            <div><span class="st__l"><b>Secondary</b> · disabled</span><div class="st__b"><button class="cds--btn cds--btn--secondary" type="button" disabled>Cancel</button></div></div>
+
+            <div><span class="st__l"><b>Tertiary</b> · default</span><div class="st__b"><button class="cds--btn cds--btn--tertiary" type="button">Add a Work Order</button></div></div>
+            <div><span class="st__l"><b>Tertiary</b> · hover</span><div class="st__b"><button class="cds--btn cds--btn--tertiary is-hover" type="button">Add a Work Order</button></div></div>
+            <div><span class="st__l"><b>Tertiary</b> · focus</span><div class="st__b"><button class="cds--btn cds--btn--tertiary is-focus" type="button">Add a Work Order</button></div></div>
+            <div><span class="st__l"><b>Tertiary</b> · active</span><div class="st__b"><button class="cds--btn cds--btn--tertiary is-active" type="button">Add a Work Order</button></div></div>
+            <div><span class="st__l"><b>Tertiary</b> · disabled</span><div class="st__b"><button class="cds--btn cds--btn--tertiary" type="button" disabled>Add a Work Order</button></div></div>
+
+            <div><span class="st__l"><b>Ghost</b> · default</span><div class="st__b"><button class="cds--btn cds--btn--ghost" type="button">View contract</button></div></div>
+            <div><span class="st__l"><b>Ghost</b> · hover</span><div class="st__b"><button class="cds--btn cds--btn--ghost is-hover" type="button">View contract</button></div></div>
+            <div><span class="st__l"><b>Ghost</b> · focus</span><div class="st__b"><button class="cds--btn cds--btn--ghost is-focus" type="button">View contract</button></div></div>
+            <div><span class="st__l"><b>Ghost</b> · active</span><div class="st__b"><button class="cds--btn cds--btn--ghost is-active" type="button">View contract</button></div></div>
+            <div><span class="st__l"><b>Ghost</b> · disabled</span><div class="st__b"><button class="cds--btn cds--btn--ghost" type="button" disabled>View contract</button></div></div>
+
+            <div><span class="st__l"><b>Danger</b> · default</span><div class="st__b"><button class="cds--btn cds--btn--danger" type="button">Delete estimate</button></div></div>
+            <div><span class="st__l"><b>Danger</b> · hover</span><div class="st__b"><button class="cds--btn cds--btn--danger is-hover" type="button">Delete estimate</button></div></div>
+            <div><span class="st__l"><b>Danger</b> · focus</span><div class="st__b"><button class="cds--btn cds--btn--danger is-focus" type="button">Delete estimate</button></div></div>
+            <div><span class="st__l"><b>Danger</b> · active</span><div class="st__b"><button class="cds--btn cds--btn--danger is-active" type="button">Delete estimate</button></div></div>
+            <div><span class="st__l"><b>Danger</b> · disabled</span><div class="st__b"><button class="cds--btn cds--btn--danger" type="button" disabled>Delete estimate</button></div></div>
+
+            <div><span class="st__l">Read-only</span><div class="st__b"><span class="st__na">Carbon defines no read-only button. A button that cannot be pressed is disabled.</span></div></div>
+            <div><span class="st__l">Invalid</span><div class="st__b"><span class="st__na">Carbon defines no invalid button. Validation lives on the field.</span></div></div>
+          </div>
+
+          <h3 class="subhead">cds--tag</h3>
+          <div class="st">
+            <div><span class="st__l">Red · deficit count</span><div class="st__b"><span class="cds--tag cds--tag--red">3 skills short</span></div></div>
+            <div><span class="st__l">Green · surplus count</span><div class="st__b"><span class="cds--tag cds--tag--green">2 skills over</span></div></div>
+            <div><span class="st__l">Purple · EOS Core</span><div class="st__b"><span class="cds--tag cds--tag--purple">CO</span></div></div>
+            <div><span class="st__l">Teal · EOS Growth</span><div class="st__b"><span class="cds--tag cds--tag--teal">GR</span></div></div>
+            <div><span class="st__l">Magenta · EOS Value</span><div class="st__b"><span class="cds--tag cds--tag--magenta">VA</span></div></div>
+            <div><span class="st__l">Blue · D&amp;A</span><div class="st__b"><span class="cds--tag cds--tag--blue">DA</span></div></div>
+            <div><span class="st__l">Gray · default</span><div class="st__b"><span class="cds--tag cds--tag--gray">SOW-A1</span></div></div>
+            <div><span class="st__l">Outline</span><div class="st__b"><span class="cds--tag cds--tag--outline">SOW-B2 · 5 projects</span></div></div>
+            <div><span class="st__l">Operational · hover</span><div class="st__b"><span class="cds--tag cds--tag--red cds--tag--operational is-hover">3 skills short</span></div></div>
+            <div><span class="st__l">Disabled</span><div class="st__b"><span class="cds--tag cds--tag--red cds--tag--disabled">3 skills short</span></div></div>
+            <div><span class="st__l">Small</span><div class="st__b"><span class="cds--tag cds--tag--sm cds--tag--gray">CO</span></div></div>
+            <div><span class="st__l">Focus / active / read-only / invalid</span><div class="st__b"><span class="st__na">A static tag takes no focus and has no validity. Only the interactive and selectable variants do.</span></div></div>
+          </div>
+
+          <h3 class="subhead">cds--text-input</h3>
+          <div class="st st--wide">
+            <div>
+              <span class="st__l">Default</span>
+              <div class="cds--form-item cds--text-input-wrapper">
+                <div class="cds--text-input__label-wrapper"><label class="cds--label" for="ti1">Baseline rate, EUR / day</label></div>
+                <div class="cds--text-input__field-outer-wrapper"><div class="cds--text-input__field-wrapper">
+                  <input id="ti1" type="text" class="cds--text-input" value="800" />
+                </div></div>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Hover</span>
+              <div class="cds--form-item cds--text-input-wrapper">
+                <div class="cds--text-input__label-wrapper"><label class="cds--label" for="ti2">Baseline rate, EUR / day</label></div>
+                <div class="cds--text-input__field-outer-wrapper"><div class="cds--text-input__field-wrapper">
+                  <input id="ti2" type="text" class="cds--text-input" value="800" />
+                </div></div>
+                <div class="cds--form__helper-text">Carbon defines no hover for a text input. Identical to default, on purpose.</div>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Focus</span>
+              <div class="cds--form-item cds--text-input-wrapper">
+                <div class="cds--text-input__label-wrapper"><label class="cds--label" for="ti3">Baseline rate, EUR / day</label></div>
+                <div class="cds--text-input__field-outer-wrapper"><div class="cds--text-input__field-wrapper">
+                  <input id="ti3" type="text" class="cds--text-input is-focus" value="800" />
+                </div></div>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Active</span>
+              <div class="cds--form-item cds--text-input-wrapper">
+                <div class="cds--text-input__label-wrapper"><label class="cds--label" for="ti4">Baseline rate, EUR / day</label></div>
+                <div class="cds--text-input__field-outer-wrapper"><div class="cds--text-input__field-wrapper">
+                  <input id="ti4" type="text" class="cds--text-input is-active" value="800" />
+                </div></div>
+                <div class="cds--form__helper-text">Carbon draws active and focus identically.</div>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Disabled</span>
+              <div class="cds--form-item cds--text-input-wrapper">
+                <div class="cds--text-input__label-wrapper"><label class="cds--label" for="ti5">Baseline rate, EUR / day</label></div>
+                <div class="cds--text-input__field-outer-wrapper"><div class="cds--text-input__field-wrapper">
+                  <input id="ti5" type="text" class="cds--text-input" value="800" disabled />
+                </div></div>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Read-only</span>
+              <div class="cds--form-item cds--text-input-wrapper cds--text-input-wrapper--readonly">
+                <div class="cds--text-input__label-wrapper"><label class="cds--label" for="ti6">Baseline rate, EUR / day</label></div>
+                <div class="cds--text-input__field-outer-wrapper"><div class="cds--text-input__field-wrapper">
+                  <input id="ti6" type="text" class="cds--text-input" value="800" readonly />
+                </div></div>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Invalid</span>
+              <div class="cds--form-item cds--text-input-wrapper">
+                <div class="cds--text-input__label-wrapper"><label class="cds--label" for="ti7">Baseline rate, EUR / day</label></div>
+                <div class="cds--text-input__field-outer-wrapper"><div class="cds--text-input__field-wrapper" data-invalid>
+                  <input id="ti7" type="text" class="cds--text-input cds--text-input--invalid" value="-800" aria-invalid="true" />
+                  <svg class="cds--text-input__invalid-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M8 1a7 7 0 107 7 7 7 0 00-7-7zm2.7 10.4L4.6 5.3l.7-.7 6.1 6.1z"/>
+                  </svg>
+                  <div class="cds--form-requirement">A day rate cannot be negative.</div>
+                </div></div>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Placeholder</span>
+              <div class="cds--form-item cds--text-input-wrapper">
+                <div class="cds--text-input__label-wrapper"><label class="cds--label" for="ti8">Client estimate, MD</label></div>
+                <div class="cds--text-input__field-outer-wrapper"><div class="cds--text-input__field-wrapper">
+                  <input id="ti8" type="text" class="cds--text-input" placeholder="Not priced yet" />
+                </div></div>
+                <div class="cds--form__helper-text">See section 01: this is the one Carbon token that reads as text and does not clear 4.5:1.</div>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="subhead">cds--select</h3>
+          <div class="st st--wide">
+            <div>
+              <span class="st__l">Default</span>
+              <div class="cds--form-item"><div class="cds--select">
+                <label class="cds--label" for="se1">Quarter</label>
+                <div class="cds--select-input__wrapper">
+                  <select id="se1" class="cds--select-input"><option>Q3.26 · Jul–Sep 2026</option></select>
+                  <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z"/></svg>
+                </div>
+              </div></div>
+            </div>
+            <div>
+              <span class="st__l">Hover</span>
+              <div class="cds--form-item"><div class="cds--select">
+                <label class="cds--label" for="se2">Quarter</label>
+                <div class="cds--select-input__wrapper">
+                  <select id="se2" class="cds--select-input is-hover"><option>Q3.26 · Jul–Sep 2026</option></select>
+                  <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z"/></svg>
+                </div>
+              </div></div>
+            </div>
+            <div>
+              <span class="st__l">Focus</span>
+              <div class="cds--form-item"><div class="cds--select">
+                <label class="cds--label" for="se3">Quarter</label>
+                <div class="cds--select-input__wrapper">
+                  <select id="se3" class="cds--select-input is-focus"><option>Q3.26 · Jul–Sep 2026</option></select>
+                  <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z"/></svg>
+                </div>
+              </div></div>
+            </div>
+            <div>
+              <span class="st__l">Active</span>
+              <div class="cds--form-item"><div class="cds--select">
+                <label class="cds--label" for="se4">Quarter</label>
+                <div class="cds--select-input__wrapper">
+                  <select id="se4" class="cds--select-input is-active"><option>Q3.26 · Jul–Sep 2026</option></select>
+                  <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z"/></svg>
+                </div>
+              </div></div>
+            </div>
+            <div>
+              <span class="st__l">Disabled</span>
+              <div class="cds--form-item"><div class="cds--select cds--select--disabled">
+                <label class="cds--label" for="se5">Quarter</label>
+                <div class="cds--select-input__wrapper">
+                  <select id="se5" class="cds--select-input" disabled><option>Q3.26 · Jul–Sep 2026</option></select>
+                  <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z"/></svg>
+                </div>
+              </div></div>
+            </div>
+            <div>
+              <span class="st__l">Read-only</span>
+              <div class="cds--form-item"><div class="cds--select cds--select--readonly">
+                <label class="cds--label" for="se6">Quarter</label>
+                <div class="cds--select-input__wrapper">
+                  <select id="se6" class="cds--select-input"><option>Q3.26 · Jul–Sep 2026</option></select>
+                  <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z"/></svg>
+                </div>
+              </div></div>
+            </div>
+            <div>
+              <span class="st__l">Invalid</span>
+              <div class="cds--form-item"><div class="cds--select cds--select--invalid">
+                <label class="cds--label" for="se7">Work Order</label>
+                <div class="cds--select-input__wrapper" data-invalid>
+                  <select id="se7" class="cds--select-input" aria-invalid="true"><option>Choose a Work Order</option></select>
+                  <svg class="cds--select__invalid-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M8 1a7 7 0 107 7 7 7 0 00-7-7zm2.7 10.4L4.6 5.3l.7-.7 6.1 6.1z"/>
+                  </svg>
+                  <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11L3 6l.7-.7L8 9.6l4.3-4.3L13 6z"/></svg>
+                </div>
+                <div class="cds--form-requirement">Q1.27 demand needs a Work Order.</div>
+              </div></div>
+            </div>
+          </div>
+
+          <h3 class="subhead">cds--toggle</h3>
+          <div class="st">
+            <div>
+              <span class="st__l">Off</span>
+              <div class="cds--toggle">
+                <button class="cds--toggle__button" role="switch" type="button" aria-checked="false" id="tg1"></button>
+                <label class="cds--toggle__label" for="tg1">
+                  <span class="cds--toggle__label-text">Show pipeline</span>
+                  <div class="cds--toggle__appearance">
+                    <div class="cds--toggle__switch"><svg class="cds--toggle__check" width="6" height="5" viewBox="0 0 6 5" aria-hidden="true"><path d="M2.2 2.7L5 0 6 1 2.2 5 0 2.7 1 1.5z"/></svg></div>
+                    <span class="cds--toggle__text">Off</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">On</span>
+              <div class="cds--toggle">
+                <button class="cds--toggle__button" role="switch" type="button" aria-checked="true" id="tg2"></button>
+                <label class="cds--toggle__label" for="tg2">
+                  <span class="cds--toggle__label-text">Show pipeline</span>
+                  <div class="cds--toggle__appearance">
+                    <div class="cds--toggle__switch cds--toggle__switch--checked"><svg class="cds--toggle__check" width="6" height="5" viewBox="0 0 6 5" aria-hidden="true"><path d="M2.2 2.7L5 0 6 1 2.2 5 0 2.7 1 1.5z"/></svg></div>
+                    <span class="cds--toggle__text">On</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Focus</span>
+              <div class="cds--toggle is-focus">
+                <button class="cds--toggle__button" role="switch" type="button" aria-checked="true" id="tg3"></button>
+                <label class="cds--toggle__label" for="tg3">
+                  <span class="cds--toggle__label-text">Show pipeline</span>
+                  <div class="cds--toggle__appearance">
+                    <div class="cds--toggle__switch cds--toggle__switch--checked"><svg class="cds--toggle__check" width="6" height="5" viewBox="0 0 6 5" aria-hidden="true"><path d="M2.2 2.7L5 0 6 1 2.2 5 0 2.7 1 1.5z"/></svg></div>
+                    <span class="cds--toggle__text">On</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Active</span>
+              <div class="cds--toggle is-active">
+                <button class="cds--toggle__button" role="switch" type="button" aria-checked="false" id="tg4"></button>
+                <label class="cds--toggle__label" for="tg4">
+                  <span class="cds--toggle__label-text">Show pipeline</span>
+                  <div class="cds--toggle__appearance">
+                    <div class="cds--toggle__switch"><svg class="cds--toggle__check" width="6" height="5" viewBox="0 0 6 5" aria-hidden="true"><path d="M2.2 2.7L5 0 6 1 2.2 5 0 2.7 1 1.5z"/></svg></div>
+                    <span class="cds--toggle__text">Off</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Disabled</span>
+              <div class="cds--toggle cds--toggle--disabled">
+                <button class="cds--toggle__button" role="switch" type="button" aria-checked="true" id="tg5" disabled></button>
+                <label class="cds--toggle__label" for="tg5">
+                  <span class="cds--toggle__label-text">Show pipeline</span>
+                  <div class="cds--toggle__appearance">
+                    <div class="cds--toggle__switch cds--toggle__switch--checked"><svg class="cds--toggle__check" width="6" height="5" viewBox="0 0 6 5" aria-hidden="true"><path d="M2.2 2.7L5 0 6 1 2.2 5 0 2.7 1 1.5z"/></svg></div>
+                    <span class="cds--toggle__text">On</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Read-only</span>
+              <div class="cds--toggle cds--toggle--readonly">
+                <button class="cds--toggle__button" role="switch" type="button" aria-checked="true" id="tg6" aria-readonly="true"></button>
+                <label class="cds--toggle__label" for="tg6">
+                  <span class="cds--toggle__label-text">Show pipeline</span>
+                  <div class="cds--toggle__appearance">
+                    <div class="cds--toggle__switch cds--toggle__switch--checked"><svg class="cds--toggle__check" width="6" height="5" viewBox="0 0 6 5" aria-hidden="true"><path d="M2.2 2.7L5 0 6 1 2.2 5 0 2.7 1 1.5z"/></svg></div>
+                    <span class="cds--toggle__text">On</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <div><span class="st__l">Invalid</span><div class="st__b"><span class="st__na">Carbon gives the toggle no invalid state. A switch is always in a legal position.</span></div></div>
+          </div>
+
+          <h3 class="subhead">cds--checkbox</h3>
+          <div class="st">
+            <div><span class="st__l">Unchecked</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb1" /><label class="cds--checkbox-label" for="cb1"><span class="cds--checkbox-label-text">Atlas Consolidation</span></label></div></div>
+            <div><span class="st__l">Checked</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb2" checked /><label class="cds--checkbox-label" for="cb2"><span class="cds--checkbox-label-text">Beacon Rollout</span></label></div></div>
+            <div><span class="st__l">Indeterminate</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb3" data-indeterminate /><label class="cds--checkbox-label" for="cb3"><span class="cds--checkbox-label-text">Cinder Migration</span></label></div></div>
+            <div><span class="st__l">Focus</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb4" checked /><label class="cds--checkbox-label cds--checkbox-label__focus" for="cb4"><span class="cds--checkbox-label-text">Delta Reporting</span></label></div></div>
+            <div><span class="st__l">Active</span><div class="st__b"><span class="st__na">Carbon styles no <code>:active</code> on a checkbox. Pressing one shows the focus ring and nothing more.</span></div></div>
+            <div><span class="st__l">Disabled</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb6" disabled /><label class="cds--checkbox-label" for="cb6"><span class="cds--checkbox-label-text">Fathom Analytics</span></label></div></div>
+            <div><span class="st__l">Checked, disabled</span><div class="cds--form-item cds--checkbox-wrapper"><input type="checkbox" class="cds--checkbox" id="cb7" checked disabled /><label class="cds--checkbox-label" for="cb7"><span class="cds--checkbox-label-text">Girder Refresh</span></label></div></div>
+            <div><span class="st__l">Read-only</span><div class="cds--form-item cds--checkbox-wrapper cds--checkbox-wrapper--readonly"><input type="checkbox" class="cds--checkbox" id="cb8" checked /><label class="cds--checkbox-label" for="cb8"><span class="cds--checkbox-label-text">Harbour Onboarding</span></label></div></div>
+            <div><span class="st__l">Hover</span><div class="st__b"><span class="st__na">Carbon gives the checkbox box no hover fill. The label cursor is the only change.</span></div></div>
+            <div>
+              <span class="st__l">Invalid</span>
+              <div class="cds--form-item cds--checkbox-wrapper cds--checkbox-wrapper--invalid">
+                <input type="checkbox" class="cds--checkbox" id="cb9" /><label class="cds--checkbox-label" for="cb9"><span class="cds--checkbox-label-text">Accept the give-back</span></label>
+                <div class="cds--checkbox__validation-msg"><div class="cds--form-requirement">Required before the WO can be signed.</div></div>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="subhead">cds--content-switcher</h3>
+          <div class="st st--wide">
+            <div><span class="st__l">Default</span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button></div></div>
+            <div><span class="st__l">Hover, unselected</span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn is-hover" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button></div></div>
+            <div><span class="st__l">Focus, unselected</span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn is-focus" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button></div></div>
+            <div><span class="st__l">Focus, selected</span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected is-focus" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button></div></div>
+            <div><span class="st__l">Active <span style="font-weight:400">— Carbon draws it exactly as hover</span></span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true"><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn is-active" role="tab" aria-selected="false"><span class="cds--content-switcher__label">Demand</span></button></div></div>
+            <div><span class="st__l">Disabled</span><div class="cds--content-switcher" role="tablist"><button class="cds--content-switcher-btn cds--content-switcher--selected" role="tab" aria-selected="true" disabled><span class="cds--content-switcher__label">Gap</span></button><button class="cds--content-switcher-btn" role="tab" aria-selected="false" disabled><span class="cds--content-switcher__label">Demand</span></button></div></div>
+            <div><span class="st__l">Read-only / invalid</span><div class="st__b"><span class="st__na">Neither exists. A content switcher chooses a view, so it has no value to validate.</span></div></div>
+          </div>
+
+          <h3 class="subhead">cds--inline-notification</h3>
+          <div class="st st--wide" style="grid-template-columns: minmax(0,1fr)">
+            <div>
+              <span class="st__l">Error</span>
+              <div class="cds--inline-notification cds--inline-notification--error" role="alert" style="max-inline-size:110rem">
+                <div class="cds--inline-notification__details">
+                  <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1a9 9 0 109 9 9 9 0 00-9-9zm3.5 11.1l-1.4 1.4L10 11.4l-2.1 2.1-1.4-1.4L8.6 10 6.5 7.9l1.4-1.4L10 8.6l2.1-2.1 1.4 1.4L11.4 10z"/></svg>
+                  <div class="cds--inline-notification__text-wrapper">
+                    <p class="cds--inline-notification__title">Two descriptions were truncated at 600 characters</p>
+                    <p class="cds--inline-notification__subtitle">The original text is not recoverable from this database.</p>
+                  </div>
+                </div>
+                <button class="cds--inline-notification__close-button" type="button" aria-label="Close">
+                  <svg class="cds--inline-notification__close-icon" width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M24 9.4L22.6 8 16 14.6 9.4 8 8 9.4l6.6 6.6L8 22.6 9.4 24l6.6-6.6 6.6 6.6 1.4-1.4-6.6-6.6L24 9.4z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Warning</span>
+              <div class="cds--inline-notification cds--inline-notification--warning" role="status" style="max-inline-size:110rem">
+                <div class="cds--inline-notification__details">
+                  <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10,1c-5,0-9,4-9,9s4,9,9,9s9-4,9-9S15,1,10,1z M9.2,5h1.5v7H9.2V5z M10,16c-0.6,0-1-0.4-1-1s0.4-1,1-1 s1,0.4,1,1S10.6,16,10,16z"/></svg>
+                  <div class="cds--inline-notification__text-wrapper">
+                    <p class="cds--inline-notification__title">Q1.27 has demand and no Work Order</p>
+                    <p class="cds--inline-notification__subtitle">Five projects carry effort past 31 Dec 26. None of it is contracted.</p>
+                  </div>
+                </div>
+                <a class="cds--inline-notification__action-button cds--btn cds--btn--ghost cds--btn--sm" href="05-contract.html">View contract</a>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Success</span>
+              <div class="cds--inline-notification cds--inline-notification--success" role="status" style="max-inline-size:110rem">
+                <div class="cds--inline-notification__details">
+                  <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1a9 9 0 109 9 9 9 0 00-9-9zM8.7 13.5L5.5 10.3l1-1 2.2 2.2 4.8-4.8 1 1z"/></svg>
+                  <div class="cds--inline-notification__text-wrapper">
+                    <p class="cds--inline-notification__title">SOW-B2 now foots to the estimates</p>
+                    <p class="cds--inline-notification__subtitle">€381,700 contracted against €381,700 estimated across eight projects.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Info</span>
+              <div class="cds--inline-notification cds--inline-notification--info" role="status" style="max-inline-size:110rem">
+                <div class="cds--inline-notification__details">
+                  <svg class="cds--inline-notification__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1a9 9 0 109 9 9 9 0 00-9-9zm1 14H9V8h2zm-1-9.2a1.1 1.1 0 111.1-1.1A1.1 1.1 0 0110 5.8z"/></svg>
+                  <div class="cds--inline-notification__text-wrapper">
+                    <p class="cds--inline-notification__title">Tolerance is ±0.5 FTE on every gap cell</p>
+                    <p class="cds--inline-notification__subtitle">Change it in Data &amp; settings; every screen re-reads it.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="subhead">cds--data-table</h3>
+          <div class="cds--data-table-container">
+            <div class="cds--data-table-content">
+              <table class="cds--data-table cds--data-table--sm cds--data-table--zebra">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="cds--table-header-label">Row state</span></th>
+                    <th scope="col"><span class="cds--table-header-label">Skill</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Jul 26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Aug 26</span></th>
+                    <th scope="col" class="n"><span class="cds--table-header-label">Sep 26</span></th>
+                    <th scope="col" class="n col-sum"><span class="cds--table-header-label">Q avg</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Default, odd</td><td>Solution Architect</td><td class="n c-in">−0.2</td><td class="n c-in">0.0</td><td class="n c-in">−0.3</td><td class="n col-sum c-in">−0.2</td></tr>
+                  <tr><td>Default, zebra even</td><td>Senior Engineer</td><td class="n c-in">−0.4</td><td class="n c-def">−1.8</td><td class="n c-def">−2.1</td><td class="n col-sum c-def">−1.4</td></tr>
+                  <tr class="is-hover"><td>Hover</td><td>Engineer</td><td class="n c-in">0.3</td><td class="n c-def">−2.4</td><td class="n c-def">−3.6</td><td class="n col-sum c-def">−1.9</td></tr>
+                  <tr class="cds--data-table--selected"><td>Selected</td><td>Junior Engineer</td><td class="n c-sur">1.2</td><td class="n c-in">0.4</td><td class="n c-in">−0.1</td><td class="n col-sum c-sur">0.5</td></tr>
+                  <tr><td>Pipeline, not contracted</td><td>Data Engineer</td><td class="n c-in hatch">−0.5</td><td class="n c-in hatch">−1.2</td><td class="n c-in hatch">−0.4</td><td class="n col-sum c-in hatch">−0.7</td></tr>
+                  <tr><td>Approaching tolerance</td><td>Test Engineer</td><td class="n c-in">0.1</td><td class="n c-warn">−0.5</td><td class="n c-def">−1.5</td><td class="n col-sum c-in">−0.6</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr><td>Total rule, 2px</td><td>Net gap</td><td class="n">1.0</td><td class="n c-def">−5.6</td><td class="n c-def">−9.1</td><td class="n col-sum c-def">−2.5</td></tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="key">
+              <span class="key__i"><span class="key__s" style="background: var(--tint-deficit)"></span>short of tolerance</span>
+              <span class="key__i"><span class="key__s" style="background: var(--tint-surplus)"></span>over tolerance</span>
+              <span class="key__i"><span class="key__s" style="background: var(--tint-warn)"></span>approaching it</span>
+              <span class="key__i"><span class="key__s"></span>within ±0.5 FTE</span>
+              <span class="key__i"><span class="key__s hatch"></span>pipeline, not contracted</span>
+            </div>
+          </div>
+          <p class="sub cds--type-body-01" style="margin-top:1rem">
+            Read-only and invalid do not exist on a Carbon data table. A cell that cannot be
+            edited is simply not an input, and a cell that fails validation carries the
+            invalid text input above.
+          </p>
+
+          <h3 class="subhead">cds--modal</h3>
+          <div class="modal-frame">
+            <div class="cds--modal is-visible" role="presentation">
+              <div class="cds--modal-container cds--modal-container--sm" role="dialog" aria-modal="true" aria-label="Delete estimate">
+                <div class="cds--modal-header">
+                  <p class="cds--modal-header__label cds--type-label-01">Atlas Consolidation</p>
+                  <p class="cds--modal-header__heading cds--type-heading-03">Delete the Q4.26 estimate?</p>
+                </div>
+                <div class="cds--modal-content">
+                  <p class="cds--type-body-01">
+                    40 MD across two skills, all of it already on SOW-B2. Deleting the
+                    estimate moves the portfolio total to €341,700 and leaves that Work
+                    Order holding €40,000 with nothing behind it.
+                  </p>
+                </div>
+                <div class="cds--modal-footer">
+                  <button class="cds--btn cds--btn--secondary" type="button">Cancel</button>
+                  <button class="cds--btn cds--btn--danger" type="button">Delete</button>
+                </div>
+                <div class="cds--modal-close-button">
+                  <button class="cds--modal-close" type="button" aria-label="Close">
+                    <svg class="cds--modal-close__icon" width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M24 9.4L22.6 8 16 14.6 9.4 8 8 9.4l6.6 6.6L8 22.6 9.4 24l6.6-6.6 6.6 6.6 1.4-1.4-6.6-6.6L24 9.4z"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="sub cds--type-body-01" style="margin-top:1rem">
+            Carbon's modal is <code class="cds--type-code-01">position: fixed</code> over the
+            whole viewport, which would swallow this page. The frame above re-anchors it to
+            <code class="cds--type-code-01">position: absolute</code> inside a 20rem box and
+            changes nothing else — the container, header, content and footer are Carbon's.
+          </p>
+
+          <h3 class="subhead">cds--skeleton and cds--inline-loading</h3>
+          <div class="st st--wide">
+            <div>
+              <span class="st__l">Skeleton text</span>
+              <div style="inline-size:100%">
+                <p class="cds--skeleton__text cds--skeleton__heading" style="inline-size:60%"></p>
+                <p class="cds--skeleton__text"></p>
+                <p class="cds--skeleton__text"></p>
+                <p class="cds--skeleton__text" style="inline-size:40%"></p>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Skeleton placeholder</span>
+              <div class="st__b"><div class="cds--skeleton__placeholder"></div></div>
+            </div>
+            <div>
+              <span class="st__l">Skeleton, form control</span>
+              <div class="st__b" style="inline-size:100%"><div class="cds--skeleton cds--text-input" style="inline-size:100%"></div></div>
+            </div>
+            <div>
+              <span class="st__l">Inline loading · active</span>
+              <div class="st__b">
+                <div class="cds--inline-loading">
+                  <div class="cds--inline-loading__animation">
+                    <div class="cds--loading cds--loading--small">
+                      <svg class="cds--loading__svg" viewBox="0 0 100 100"><circle class="cds--loading__background" cx="50%" cy="50%" r="44" /><circle class="cds--loading__stroke" cx="50%" cy="50%" r="44" /></svg>
+                    </div>
+                  </div>
+                  <p class="cds--inline-loading__text">Recomputing 27 cells…</p>
+                </div>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Inline loading · finished</span>
+              <div class="st__b">
+                <div class="cds--inline-loading">
+                  <div class="cds--inline-loading__animation">
+                    <svg class="cds--inline-loading__checkmark-container" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a7 7 0 107 7 7 7 0 00-7-7zM7 10.8L4.2 8l.9-.9L7 9l3.9-3.9.9.9z"/></svg>
+                  </div>
+                  <p class="cds--inline-loading__text">Saved 09:42</p>
+                </div>
+              </div>
+            </div>
+            <div>
+              <span class="st__l">Inline loading · error</span>
+              <div class="st__b">
+                <div class="cds--inline-loading cds--inline-loading--error">
+                  <div class="cds--inline-loading__animation">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="var(--cds-support-error)" aria-hidden="true"><path d="M8 1a7 7 0 107 7 7 7 0 00-7-7zm2.7 10.4L4.6 5.3l.7-.7 6.1 6.1z"/></svg>
+                  </div>
+                  <p class="cds--inline-loading__text">Save failed — a newer revision exists</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════════════ 07 · SPACING AND GRID ════════════ -->
+        <section id="s07">
+          <div class="sec-n">
+            <span class="sec-n__i">07</span>
+            <h2 class="cds--type-heading-04">Thirteen spacing steps, a sixteen-column grid, and a rule that has to fit</h2>
+          </div>
+          <p class="lede cds--type-body-01">
+            Each bar below is set to <code class="cds--type-code-01">width: var(--cds-spacing-NN)</code>
+            and then asked how wide it came out. The pixel figure is the answer, not the
+            intention, so a token that has been overridden somewhere shows up here as a bar
+            of the wrong length.
+          </p>
+
+          <div class="app-cols app-cols--one">
+            <div class="app-tile">
+              <div id="sp"></div>
+            </div>
+          </div>
+
+          <h3 class="subhead">The 2x grid, drawn at this window width</h3>
+          <p class="sub cds--type-body-01">
+            Carbon's CSS grid puts the gutter on the column as horizontal <em>margin</em>,
+            not padding — so a column box is narrower than its track, and the white channel
+            between the filled blocks below is the gutter. Every figure here is the
+            difference between the track and the box, measured off this drawing.
+          </p>
+          <div class="gridfacts">
+            <div><span>Columns</span><span id="g-cols">—</span></div>
+            <div><span>Gutter</span><span id="g-gutter">—</span></div>
+            <div><span>Page margin</span><span id="g-margin">—</span></div>
+            <div><span>One column</span><span id="g-col">—</span></div>
+            <div><span>Grid width</span><span id="g-width">—</span></div>
+          </div>
+
+          <h3 class="subhead">The numbered rule has to fit at 1280, and that is a measurement</h3>
+          <p class="sub cds--type-body-01">
+            The rail is one row of <code class="cds--type-code-01">white-space: nowrap</code>
+            items with a spacer between the sections and the status. Add one section too
+            many and it does not wrap — it overflows the document and every screen gets a
+            page-level horizontal scrollbar, which is the one thing the brief forbids
+            outright. This board carries nine items where the reference carries six, so the
+            figure below is the check that paid for that.
+          </p>
+          <div class="gridfacts">
+            <div><span>Rail content</span><span id="r-content">—</span></div>
+            <div><span>Rail track</span><span id="r-track">—</span></div>
+            <div><span>Slack at this width</span><span id="r-slack">—</span></div>
+            <div><span>Slack at 1280</span><span id="r-1280">—</span></div>
+          </div>
+          <div class="gridrule">
+            <div class="cds--css-grid" id="g16" style="margin-bottom: 1.5rem"></div>
+            <div class="cds--css-grid" style="margin-bottom: 1.5rem">
+              <div class="cds--css-grid-column cds--col-span-4"><b class="tall">col-span-4<br />a KPI</b></div>
+              <div class="cds--css-grid-column cds--col-span-4"><b class="tall">col-span-4<br />a KPI</b></div>
+              <div class="cds--css-grid-column cds--col-span-4"><b class="tall">col-span-4<br />a KPI</b></div>
+              <div class="cds--css-grid-column cds--col-span-4"><b class="tall">col-span-4<br />a KPI</b></div>
+            </div>
+            <div class="cds--css-grid">
+              <div class="cds--css-grid-column cds--col-span-8"><b class="tall">col-span-8<br />the headline and its claim</b></div>
+              <div class="cds--css-grid-column cds--col-span-8"><b class="tall">col-span-8<br />the KPI row</b></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <div class="mockbar">
+      <button onclick="document.documentElement.dataset.theme='light'">White</button>
+      <button onclick="document.documentElement.dataset.theme='dark'">Gray 100</button>
+    </div>
+
+    <script src="vendor/carbon-charts.js"></script>
+    <script>
+      /* ══════════════════════════════════════════════════════════════════
+         Everything numeric on this page is MEASURED from the live render.
+         Nothing is transcribed, so nothing can quietly go stale, and a
+         theme switch re-runs every single measurement.
+         ══════════════════════════════════════════════════════════════════ */
+
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;inline-size:0';
+      document.body.appendChild(probe);
+
+      /* Chromium serialises a resolved color-mix() as `color(srgb 0.96 0.88 …)`,
+         NOT as rgb(). Parsing that with an rgb() regex read every derived tint as
+         near-black and reported five phantom failures once already. And several
+         Carbon tokens are rgba — text-disabled, text-placeholder, background-hover
+         — so alpha must be composited over the real ground before any luminance is
+         taken, or a 40% ink measures as if it were opaque. Both are handled. */
+      const parse = (v) => {
+        const m = v.match(/-?[\d.]+(?:e-?\d+)?%?/g);
+        if (!m) return [0, 0, 0, 1];
+        const n = m.map((s) => (s.endsWith('%') ? parseFloat(s) / 100 : parseFloat(s)));
+        if (v.startsWith('color(')) return [n[0] * 255, n[1] * 255, n[2] * 255, n.length > 3 ? n[3] : 1];
+        return [n[0], n[1], n[2], n.length > 3 ? n[3] : 1];
+      };
+      const rgba = (token) => {
+        probe.style.color = '';
+        probe.style.color = `var(${token})`;
+        return parse(getComputedStyle(probe).color);
+      };
+      /* composite a possibly-translucent foreground over an opaque ground */
+      const over = (fg, bg) =>
+        fg[3] >= 1 ? fg.slice(0, 3) : [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+      const hex = (c) =>
+        '#' + c.slice(0, 3).map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
+      const lin = (c) => {
+        c /= 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      };
+      const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+      const ratio = (a, b) => {
+        const x = lum(a), y = lum(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+      };
+      /* CSS `filter: grayscale(1)` works on gamma-encoded sRGB, so does this. */
+      const grey = (c) => {
+        const g = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        return [g, g, g];
+      };
+      const px = (token) => {
+        probe.style.inlineSize = `var(${token})`;
+        const w = parseFloat(getComputedStyle(probe).inlineSize);
+        probe.style.inlineSize = '0';
+        return w;
+      };
+      const fmt = (n) => n.toFixed(2);
+
+      /* ══ READING THE RENDER, not the stylesheet ══════════════════════════
+         Three things a token lookup cannot do, all of which this page needs:
+
+         1. CLIMB TO AN OPAQUE GROUND. A transparent background is not white,
+            it is whatever is behind it, composited. Carbon also paints several
+            selected states with a ::before that covers the element, which
+            getComputedStyle(el).backgroundColor cannot see, so the pseudos are
+            checked at each level too.
+         2. ACCUMULATE `opacity`. This is the one that mattered. `opacity` on an
+            element composites the whole element — text included — over its
+            ground, and it is inherited multiplicatively through the tree. A
+            white label at opacity 0.75 on IBM Blue is not white on IBM Blue.
+            design/contrast.mjs reads cs.color, sees rgb(255,255,255), and
+            passes it. This does not.
+         3. APPLY THE RIGHT THRESHOLD. WCAG 1.4.3 exempts large text — 24px, or
+            18.66px at weight 700 — down to 3:1, and the drenched field is
+            mostly large text. Guessing which is which from a class name is how
+            a board starts lying; the size and weight are read off the box.  */
+      const bgAt = (n) => {
+        for (const pseudo of [null, '::before', '::after']) {
+          const cs = getComputedStyle(n, pseudo);
+          if (pseudo && cs.content === 'none') continue;
+          const c = parse(cs.backgroundColor);
+          if (c && c[3] > 0) return c;
+        }
+        return null;
+      };
+      /* the painted colour of the backdrop stack from this node upward, with
+         each level's own `opacity` applied as it composites */
+      const paintedBackdrop = (n) => {
+        if (!n || n.nodeType !== 1) return rgba('--cds-background').slice(0, 3);
+        const behind = paintedBackdrop(n.parentElement);
+        const c = bgAt(n);
+        if (!c) return behind;
+        const o = parseFloat(getComputedStyle(n).opacity);
+        const a = c[3] * (Number.isNaN(o) ? 1 : o);
+        return [0, 1, 2].map((i) => c[i] * a + behind[i] * (1 - a));
+      };
+      /* the product of every `opacity` from this element up to the document */
+      const opacityOf = (el) => {
+        let a = 1;
+        for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+          const o = parseFloat(getComputedStyle(n).opacity);
+          if (!Number.isNaN(o)) a *= o;
+        }
+        return a;
+      };
+      const largeText = (size, weight) => size >= 24 || (size >= 18.66 && weight >= 700);
+      /* read one rendered element: painted ink, painted ground, threshold */
+      const readPainted = (el) => {
+        const cs = getComputedStyle(el);
+        const ground = paintedBackdrop(el);
+        const raw = parse(cs.color);
+        const alpha = raw[3] * opacityOf(el);
+        const ink = [0, 1, 2].map((i) => raw[i] * alpha + ground[i] * (1 - alpha));
+        const size = parseFloat(cs.fontSize);
+        const weight = Number(cs.fontWeight) || 400;
+        const large = largeText(size, weight);
+        return { ink, ground, size, weight, large, need: large ? 3 : 4.5, alpha, r: ratio(ink, ground) };
+      };
+
+      /* ── what gets measured ───────────────────────────────────────────
+         need:  number → judged against it
+                0      → measured, but WCAG exempts it; never called a pass
+                null   → a ground, no ratio to take                         */
+      const GROUPS = [
+        ['Surfaces — the grounds every other ratio is taken against', [
+          ['--cds-background', null, 'The page'],
+          ['--cds-layer-01', null, 'Tiles, page header, table body'],
+          ['--cds-layer-02', null, 'A layer sitting on a layer'],
+          ['--cds-layer-accent-01', null, 'Summary columns and table totals'],
+          ['--cds-layer-hover-01', null, 'Row hover'],
+          ['--cds-layer-selected-01', null, 'Selected row'],
+          ['--cds-field-01', null, 'Every form control fill'],
+          ['--cds-background-inverse', null, 'Tooltip and inverse notification'],
+        ]],
+        ['Text — 4.5:1, except the two WCAG exempts', [
+          ['--cds-text-primary', 4.5, 'Figures, headings, body'],
+          ['--cds-text-secondary', 4.5, 'Captions, labels, annotation'],
+          ['--cds-text-helper', 4.5, 'Helper text, units, in-tolerance cells'],
+          ['--cds-text-error', 4.5, 'Form requirement text'],
+          ['--cds-link-primary', 4.5, 'A link, and nothing but a link'],
+          ['--cds-link-visited', 4.5, 'Visited link'],
+          ['--cds-link-secondary', 4.5, 'Link inside a hovered row'],
+          ['--cds-text-placeholder', 4.5, 'Placeholder — it is text, so 4.5:1 applies'],
+          ['--cds-text-disabled', 0, 'Disabled — 1.4.3 exempts it. Measured anyway'],
+        ]],
+        ['Borders — a rule owes 3:1, a divider owes nothing', [
+          ['--cds-border-subtle-01', 0, 'Decorative divider. Carbon ships it under 3:1 on purpose'],
+          ['--cds-border-strong-01', 3, 'Component boundary'],
+          ['--cds-border-inverse', 3, 'Switcher outline, 2px total rule'],
+          ['--cds-border-interactive', 3, 'Selected control boundary'],
+          ['--cds-border-disabled', 0, 'Disabled boundary — exempt'],
+        ]],
+        ['Support and interactive — graphics, so 3:1', [
+          ['--cds-support-error', 3, 'Error icon and fill'],
+          ['--cds-support-success', 3, 'Success icon. NOT a text colour — see --surplus'],
+          ['--cds-support-warning', 3, 'Warning disc. Legible only because Carbon draws a dark glyph inside it'],
+          ['--cds-support-info', 3, 'Info icon'],
+          ['--cds-support-caution-major', 3, 'Major caution. Same mitigation, same shortfall without it'],
+          ['--cds-support-caution-minor', 3, 'Minor caution. The warning yellow again'],
+          ['--cds-focus', 3, 'The focus ring, on every control'],
+          ['--cds-interactive', 3, 'Active control boundary'],
+          ['--cds-button-primary', 3, 'Primary button fill'],
+          ['--cds-button-danger-primary', 3, 'Danger button fill'],
+        ]],
+        ['This product, as TEXT — 4.5:1. These are the 70-step inks', [
+          ['--deficit', 4.5, 'Short of tolerance — the label, never the bar'],
+          ['--surplus', 4.5, 'Over tolerance — the label, never the bar'],
+          ['--warn', 4.5, 'Approaching a threshold — the label, never the bar'],
+          ['--pipeline-ink', 4.5, 'Pipeline annotation — the hatch carries it too'],
+          ['--fund-core', 4.5, 'EOS Core · CO'],
+          ['--fund-growth', 4.5, 'EOS Growth · GR'],
+          ['--fund-value', 4.5, 'EOS Value · VA'],
+          ['--fund-da', 4.5, 'D&A · DA'],
+        ]],
+        ['This product, as FILL — 3:1, because a bar is not a letterform', [
+          ['--fill-deficit', 3, 'Every deficit bar and chart series. Section 02 draws the difference'],
+          ['--fill-surplus', 3, 'Every surplus bar and chart series'],
+          ['--fill-warn', 3, 'Every warning bar. Yellow needs the 3:1 threshold to exist at all'],
+        ]],
+        ['Chrome — two hues, and red is not one of them', [
+          ['--chrome-rule', null, 'The numbered rule. Carbon shell black'],
+          ['--chrome-field', null, 'The drenched field. IBM Blue. Section 01 measures the text on it'],
+        ]],
+      ];
+
+      /* fg token, bg token, need, swatch text, where it is painted */
+      const PAIRS = [
+        ['THE PAIR THE LAST TWO AUDITS DID NOT TAKE — a hue on its own tint', [
+          ['--deficit', '--tint-deficit', 4.5, '−2.4', 'Every out-of-tolerance gap cell'],
+          ['--surplus', '--tint-surplus', 4.5, '1.2', 'Every over-tolerance gap cell'],
+          ['--warn', '--tint-warn', 4.5, '−0.5', 'Approaching tolerance. app.css defines no --tint-warn; this is the same recipe, proposed'],
+          ['--cds-text-primary', '--tint-deficit', 4.5, 'Aa', 'The skill name in a row that has a deficit cell'],
+          ['--cds-text-primary', '--tint-surplus', 4.5, 'Aa', 'The skill name in a row that has a surplus cell'],
+        ]],
+        ['A tag label on its own pill — the other pair a token table cannot see', [
+          ['--cds-tag-color-red', '--cds-tag-background-red', 4.5, 'Aa', '"3 skills short" on the overview'],
+          ['--cds-tag-color-green', '--cds-tag-background-green', 4.5, 'Aa', '"2 skills over" on the overview'],
+          ['--cds-tag-color-purple', '--cds-tag-background-purple', 4.5, 'CO', 'EOS Core, on four screens'],
+          ['--cds-tag-color-teal', '--cds-tag-background-teal', 4.5, 'GR', 'EOS Growth, on four screens'],
+          ['--cds-tag-color-magenta', '--cds-tag-background-magenta', 4.5, 'VA', 'EOS Value, on four screens'],
+          ['--cds-tag-color-blue', '--cds-tag-background-blue', 4.5, 'DA', 'D&A, on four screens'],
+          ['--cds-tag-color-gray', '--cds-tag-background-gray', 4.5, 'Aa', 'Work Order codes'],
+          ['--cds-tag-color-cool-gray', '--cds-tag-background-cool-gray', 4.5, 'Aa', 'Secondary chips'],
+        ]],
+        ['Text on a filled surface', [
+          ['--cds-text-primary', '--cds-support-warning', 4.5, '!', 'The dark glyph inside the warning disc — this is the pair that makes that icon readable'],
+          ['--cds-text-on-color', '--cds-support-error', 4.5, '!', 'The light glyph inside the error disc'],
+          ['--cds-text-on-color', '--cds-button-primary', 4.5, 'Aa', 'Primary button label'],
+          ['--cds-text-on-color', '--cds-button-danger-primary', 4.5, 'Aa', 'Danger button label'],
+          ['--cds-text-inverse', '--cds-background-inverse', 4.5, 'Aa', 'Tooltip and inverse notification'],
+          ['--cds-text-primary', '--cds-layer-accent-01', 4.5, 'Aa', 'Table total row and summary column'],
+          ['--cds-text-secondary', '--cds-layer-accent-01', 4.5, 'Aa', 'Column head inside a summary column'],
+          ['--cds-text-primary', '--cds-layer-hover-01', 4.5, 'Aa', 'A hovered row'],
+          ['--cds-text-primary', '--cds-layer-selected-01', 4.5, 'Aa', 'A selected row'],
+          ['--cds-text-primary', '--cds-field-01', 4.5, 'Aa', 'The value inside every form control'],
+          ['--cds-text-placeholder', '--cds-field-01', 4.5, 'Aa', '"Not priced yet" inside an empty control'],
+          ['--deficit', '--cds-layer-accent-01', 4.5, '−2.5', 'The net gap in the total row'],
+          ['--surplus', '--cds-layer-accent-01', 4.5, '0.5', 'A positive total'],
+        ]],
+      ];
+
+      /* ── the chrome, read off the RENDER rather than off a token ───────
+         Every other table on this page resolves a custom property and does
+         arithmetic on it. This one does not, and the difference is the whole
+         point: app.css dims the eyebrow, the figure keys and the figure units
+         with `opacity`, and a token cannot show that. Resolve --chrome-field
+         and white and you get 5.05:1 and a clean bill of health. Read the
+         pixels and three of these rows are below threshold.
+
+         selector, what it is, where it is used                             */
+      const CHROME = [
+        ['.drench__eyebrow', 'The field eyebrow', 'Section number and scope, top of every screen'],
+        ['.drench__h', 'The field headline', 'The claim the screen is making'],
+        ['.drench__lede', 'The field lede', 'Two sentences of prose on the blue'],
+        ['.dfig--lead .dfig__v', 'The lead figure', 'The one number the screen is about'],
+        ['.dfig:not(.dfig--lead) .dfig__v', 'A supporting figure', 'The other three figures in the field'],
+        ['.dfig__k', 'A figure key', 'The label above every figure'],
+        ['.dfig__u', 'A figure unit', 'The unit under every figure'],
+        ['.drench__go', 'The action disc', 'White disc, field-blue label — the inverse pair'],
+        ['.railbar__i--on', 'The current section', 'The marked item in the numbered rule'],
+        ['.railbar__i:not(.railbar__i--on):not(.railbar__i--quiet)', 'An unmarked section', 'The other eight items'],
+        ['.railbar__i b', 'A section number', 'The two digits, dimmed to 0.65'],
+        ['.railbar__i--quiet', 'The rail status', 'Right-aligned mono, dimmed to 0.85'],
+      ];
+
+      /* ── text vs fill ──────────────────────────────────────────────────
+         ink token, fill token, tint token, meaning, the figure a label shows */
+      const TF = [
+        ['--deficit', '--fill-deficit', '--tint-deficit', 'Short of tolerance', '−2.2', 0.92],
+        ['--surplus', '--fill-surplus', '--tint-surplus', 'Over tolerance', '0.7', 0.38],
+        ['--warn', '--fill-warn', '--tint-warn', 'Approaching tolerance', '−0.5', 0.24],
+      ];
+
+      /* ── charts ────────────────────────────────────────────────────────
+         Only the types actually in use. A catalogue of what the bundle can
+         draw would be a lie about this product by the end of the week. */
+      const gapBySkill = [
+        { group: 'Short', key: 'Senior Engineer', value: -1.2 },
+        { group: 'Short', key: 'Engineer', value: -1.0 },
+        { group: 'Short', key: 'Data Engineer', value: -0.5 },
+        { group: 'Short', key: 'Test Engineer', value: -0.4 },
+        { group: 'Within', key: 'Squad Coordinator', value: 0.0 },
+        { group: 'Over', key: 'Platform Engineer', value: 0.3 },
+        { group: 'Over', key: 'Junior Engineer', value: 0.7 },
+      ];
+      const byMonth = [
+        { group: 'Supply', key: 'Jul 26', value: 12.0 },
+        { group: 'Supply', key: 'Aug 26', value: 11.8 },
+        { group: 'Supply', key: 'Sep 26', value: 11.6 },
+        { group: 'Demand', key: 'Jul 26', value: 11.0 },
+        { group: 'Demand', key: 'Aug 26', value: 14.8 },
+        { group: 'Demand', key: 'Sep 26', value: 17.1 },
+      ];
+      const cliff = [
+        { group: 'On a Work Order', key: 'Q3.26', value: 8 },
+        { group: 'On a Work Order', key: 'Q4.26', value: 7 },
+        { group: 'On a Work Order', key: 'Q1.27', value: 0 },
+        { group: 'Priced, not contracted', key: 'Q3.26', value: 1 },
+        { group: 'Priced, not contracted', key: 'Q4.26', value: 2 },
+        { group: 'Priced, not contracted', key: 'Q1.27', value: 5 },
+      ];
+
+      const SPACE = Array.from({ length: 13 }, (_, i) => '--cds-spacing-' + String(i + 1).padStart(2, '0'));
+
+      /* label, selector, the block-size Carbon documents for the default size */
+      const GEO = [
+        ['cds--btn · primary, lg', '.cds--btn--primary', 48],
+        ['cds--btn · ghost, sm', '.cds--btn--sm', 32],
+        ['cds--tag · md', '.cds--tag--red', 24],
+        ['cds--tag · sm', '.cds--tag--sm', 18],
+        ['cds--text-input · md', '#ti1', 40],
+        ['cds--select-input · md', '#se1', 40],
+        ['cds--content-switcher · md', '.cds--content-switcher', 40],
+        ['cds--toggle__switch', '.cds--toggle__switch', 24],
+        ['cds--data-table row · xs', '#palbody tr:not(.grp)', 24],
+        ['cds--data-table row · sm', '.cds--data-table--sm tbody tr', 32],
+        ['cds--modal-footer', '.cds--modal-footer', 64],
+        ['cds--inline-loading', '.cds--inline-loading', 32],
+      ];
+
+      /* the scale every one of those clamps reads from */
+      const LAYOUT = [
+        ['--cds-layout-size-height-xs', 24],
+        ['--cds-layout-size-height-sm', 32],
+        ['--cds-layout-size-height-md', 40],
+        ['--cds-layout-size-height-lg', 48],
+        ['--cds-layout-size-height-xl', 64],
+        ['--cds-layout-density-padding-inline-normal', 16],
+      ];
+
+      const TYPE = [
+        ['cds--type-label-01', 'Supply · FTE per month', 'Every KPI key, legend and column tag'],
+        ['cds--type-helper-text-01', 'A day rate cannot be negative.', 'Form helper and requirement text'],
+        ['cds--type-body-01', 'Staffed supply covers 82% of what the portfolio demands.', 'Every paragraph of prose'],
+        ['cds--type-body-compact-01', 'Solution Architect · Platform', 'Table cells, buttons, form values'],
+        ['cds--type-heading-compact-01', 'Where you are short', 'Sub-headings inside a section'],
+        ['cds--type-heading-03', 'Supply minus demand, by skill', 'Section headings'],
+        ['cds--type-heading-04', 'Palette, measured', 'The heading on a board section'],
+        ['cds--type-fluid-heading-05', 'September is short three skills', 'The one page headline'],
+        ['cds--type-code-01', '−2.4 FTE', 'Inline token and code references'],
+        ['cds--type-code-02', '€381,700', 'The KPI figure and every table number'],
+      ];
+
+      const el = (tag, cls, txt) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (txt !== undefined) n.textContent = txt;
+        return n;
+      };
+      const cell = (cls, txt) => el('td', cls, txt);
+
+      function verdictCell(state) {
+        const td = el('td');
+        if (state === 'fail') {
+          td.className = 'verdict-fail';
+          const tag = el('span', 'cds--tag cds--tag--red');
+          tag.appendChild(el('strong', null, 'Fail'));
+          td.appendChild(tag);
+        } else if (state === 'pass') {
+          td.className = 'verdict-quiet';
+          td.textContent = 'Pass';
+        } else if (state === 'exempt') {
+          td.className = 'verdict-quiet';
+          td.textContent = 'Exempt';
+        } else {
+          td.className = 'verdict-quiet';
+          td.textContent = 'Ground';
+        }
+        return td;
+      }
+
+      /* the counts render() publishes, so the async chart pass can add to them
+         rather than overwrite them or — worse — quietly be left out */
+      let base = { theme: 'White', pairs: 0, fails: 0, failed: [] };
+      function publish(extraFails, extraMsgs) {
+        const { theme, pairs, failed } = base;
+        const fails = base.fails + extraFails;
+        const all = failed.concat(extraMsgs);
+        document.querySelector('[data-count="pairs"]').textContent = String(pairs);
+        document.querySelector('[data-count="fails"]').textContent = String(fails);
+        document.querySelector('[data-count="failsub"]').textContent =
+          fails === 0 ? 'in the ' + theme + ' theme' : 'in the ' + theme + ' theme — listed below';
+        /* Kept short on purpose. The rule is one nowrap row and section 07
+           measures its slack at 1280; a chattier status eats that slack, and
+           the theme is already a figure in the field. */
+        document.getElementById('railstat').textContent = `${fails} of ${pairs} below threshold`;
+
+        const note = document.getElementById('topnote');
+        note.classList.toggle('cds--inline-notification--error', fails > 0);
+        note.classList.toggle('cds--inline-notification--info', fails === 0);
+        document.getElementById('palverdict').textContent =
+          fails === 0
+            ? `All ${pairs} measured pairs clear their threshold in the ${theme} theme`
+            : `${fails} of ${pairs} pairs are below threshold in the ${theme} theme`;
+        document.getElementById('palnote').textContent =
+          fails === 0
+            ? 'Switch the theme with the control at the bottom right and every one of them is measured again.'
+            : all.join('. ') + '. These are real, and they are not rounded in this page’s favour.';
+      }
+
+      function render() {
+        const bg = rgba('--cds-background');
+        const layer = rgba('--cds-layer-01');
+        let pairs = 0;
+        let fails = 0;
+        const failed = [];
+
+        /* ── table A: token on the page and on the layer ── */
+        const body = document.getElementById('palbody');
+        body.textContent = '';
+        for (const [title, rows] of GROUPS) {
+          const gr = el('tr', 'grp');
+          const gd = el('td', null, title);
+          gd.colSpan = 8;
+          gr.appendChild(gd);
+          body.appendChild(gr);
+
+          for (const [token, need, note] of rows) {
+            const raw = rgba(token);
+            const tr = el('tr');
+
+            const sw = el('td', 'pal-sw');
+            const i = el('i');
+            i.style.background = `var(${token})`;
+            sw.appendChild(i);
+            tr.appendChild(sw);
+
+            tr.appendChild(cell('tok', token));
+            tr.appendChild(cell('hexv', hex(over(raw, bg)) + (raw[3] < 1 ? ' @' + Math.round(raw[3] * 100) + '%' : '')));
+            tr.appendChild(cell('note', note));
+
+            if (need === null) {
+              tr.appendChild(cell('rat', '—'));
+              tr.appendChild(cell('rat', '—'));
+              tr.appendChild(cell('need', '—'));
+              tr.appendChild(verdictCell('ground'));
+              body.appendChild(tr);
+              continue;
+            }
+
+            const r1 = ratio(over(raw, bg), bg);
+            const r2 = ratio(over(raw, layer), layer);
+            const judged = need > 0;
+            if (judged) pairs += 2;
+            const bad1 = judged && r1 < need;
+            const bad2 = judged && r2 < need;
+            if (bad1) fails++;
+            if (bad2) fails++;
+            if (bad1 || bad2) {
+              failed.push(`${token} ${fmt(Math.min(r1, r2))}:1 on ${bad1 && bad2 ? 'both grounds' : bad1 ? 'background' : 'layer-01'} (needs ${need}:1)`);
+            }
+            const c1 = cell('rat' + (bad1 ? ' is-fail' : ''), fmt(r1));
+            const c2 = cell('rat' + (bad2 ? ' is-fail' : ''), fmt(r2));
+            tr.appendChild(c1);
+            tr.appendChild(c2);
+            tr.appendChild(cell('need', judged ? need + ':1' : 'exempt'));
+            tr.appendChild(verdictCell(!judged ? 'exempt' : bad1 || bad2 ? 'fail' : 'pass'));
+            body.appendChild(tr);
+          }
+        }
+
+        /* ── table B: the pairs a token table cannot see ── */
+        const pb = document.getElementById('pairbody');
+        pb.textContent = '';
+        for (const [title, rows] of PAIRS) {
+          const gr = el('tr', 'grp');
+          const gd = el('td', null, title);
+          gd.colSpan = 7;
+          gr.appendChild(gd);
+          pb.appendChild(gr);
+
+          for (const [fgTok, bgTok, need, glyph, where] of rows) {
+            const groundRaw = rgba(bgTok);
+            const ground = over(groundRaw, bg);
+            const fg = over(rgba(fgTok), ground);
+            const r = ratio(fg, ground);
+            pairs++;
+            const bad = r < need;
+            if (bad) {
+              fails++;
+              failed.push(`${fgTok} on ${bgTok} ${fmt(r)}:1 (needs ${need}:1)`);
+            }
+
+            const tr = el('tr');
+            const sw = el('td');
+            const box = el('span', 'pal-sw--pair', glyph);
+            box.style.background = `var(${bgTok})`;
+            box.style.color = `var(${fgTok})`;
+            sw.appendChild(box);
+            tr.appendChild(sw);
+            const tokTd = el('td', 'tok');
+            tokTd.appendChild(el('span', null, fgTok));
+            tokTd.appendChild(el('span', 'on', 'on ' + bgTok));
+            tr.appendChild(tokTd);
+            const hexTd = el('td', 'hexv');
+            hexTd.appendChild(el('span', null, hex(fg)));
+            hexTd.appendChild(el('span', 'on', 'on ' + hex(ground)));
+            tr.appendChild(hexTd);
+            tr.appendChild(cell('note', where));
+            tr.appendChild(cell('rat' + (bad ? ' is-fail' : ''), fmt(r)));
+            tr.appendChild(cell('need', need + ':1'));
+            tr.appendChild(verdictCell(bad ? 'fail' : 'pass'));
+            pb.appendChild(tr);
+          }
+        }
+
+        /* ── table C: the chrome, read off the render ── */
+        const cb = document.getElementById('chromebody');
+        cb.textContent = '';
+        let chromeBad = 0;
+        const chromeRows = [];
+        for (const [sel, what, where] of CHROME) {
+          const node = document.querySelector(sel);
+          const tr = el('tr');
+          if (!node) {
+            tr.appendChild(cell('note', what));
+            tr.appendChild(cell('tok', sel));
+            tr.appendChild(cell('hexv', '—'));
+            tr.appendChild(cell('note', 'not on this page'));
+            tr.appendChild(cell('note', '—'));
+            tr.appendChild(cell('rat is-fail', 'missing'));
+            tr.appendChild(cell('need', '—'));
+            tr.appendChild(verdictCell('fail'));
+            cb.appendChild(tr);
+            chromeBad++;
+            fails++;
+            failed.push(`${sel} is not on this page, so the chrome could not be measured`);
+            continue;
+          }
+          const m = readPainted(node);
+          pairs++;
+          const bad = m.r < m.need;
+          if (bad) {
+            fails++;
+            chromeBad++;
+            failed.push(`${sel} ${fmt(m.r)}:1 on the field (needs ${m.need}:1)`);
+          }
+          chromeRows.push({ sel, what, ...m });
+
+          const sw = el('td', 'note');
+          sw.appendChild(el('b', null, what));
+          sw.appendChild(el('span', 'on', where));
+          tr.appendChild(sw);
+          tr.appendChild(cell('tok', sel));
+          const hx = el('td', 'hexv');
+          hx.appendChild(el('span', null, hex(m.ink)));
+          hx.appendChild(el('span', 'on', 'on ' + hex(m.ground)));
+          tr.appendChild(hx);
+          const asr = el('td', 'note');
+          asr.textContent =
+            Math.round(m.size * 10) / 10 + 'px · w' + m.weight +
+            (m.alpha < 0.999 ? ' · opacity ' + Math.round(m.alpha * 100) + '%' : '');
+          tr.appendChild(asr);
+          tr.appendChild(
+            cell(
+              'note',
+              m.large
+                ? `3:1 — ${Math.round(m.size)}px clears the 1.4.3 large-text exemption`
+                : m.alpha < 0.999
+                  ? `4.5:1 — ${Math.round(m.size)}px is body text, and the opacity is part of the colour`
+                  : `4.5:1 — ${Math.round(m.size)}px is body text`,
+            ),
+          );
+          tr.appendChild(cell('rat' + (bad ? ' is-fail' : ''), fmt(m.r)));
+          tr.appendChild(cell('need', m.need + ':1'));
+          tr.appendChild(verdictCell(bad ? 'fail' : 'pass'));
+          cb.appendChild(tr);
+        }
+
+        const dimFails = chromeRows.filter((c) => c.r < c.need && c.alpha < 0.999);
+        const whiteOnField = ratio([255, 255, 255], rgba('--chrome-field').slice(0, 3));
+        let chromeMsg;
+        if (chromeBad === 0) {
+          chromeMsg =
+            `All ${chromeRows.length} chrome pairs clear the threshold this reading assigns them. ` +
+            `The ones that clear it most easily are the ones the field exists for: the headline and the ` +
+            `lead figure are large text, judged at 3:1, and nowhere near it. Pure white on this field is ` +
+            `${fmt(whiteOnField)}:1, which is the number a token lookup would give every row — the ` +
+            `dimmed rows above are lower than that, and this theme is simply dark enough to absorb it.`;
+        } else {
+          chromeMsg =
+            `${chromeBad} of ${chromeRows.length} chrome pairs are below threshold. ` +
+            (dimFails.length
+              ? `${dimFails.length} of them fail only because of opacity. Resolve --chrome-field against ` +
+                `white and the pair reads ${fmt(whiteOnField)}:1 and passes; but app.css dims ` +
+                dimFails.map((c) => `${c.sel} to ${Math.round(c.alpha * 100)}%`).join(', ') +
+                `, and at that size they are body text owing 4.5:1. This is exactly the class of defect ` +
+                `design/contrast.mjs cannot see: it reads getComputedStyle().color, gets rgb(255,255,255), ` +
+                `and passes the row. Raising those ${dimFails.length} declarations to full opacity clears every one of ` +
+                `them and costs the field nothing — size and letter-spacing already carry the hierarchy ` +
+                `that the opacity was there to signal.`
+              : `None of them are an opacity problem.`);
+        }
+        document.getElementById('chromenote').textContent = chromeMsg;
+
+        /* ── text vs fill, drawn ── */
+        renderTF();
+
+        /* ── the datum strip ──
+           The chart fills settle a few frames after this runs, so the totals
+           are published as a base that measureCharts() adds to. A count that
+           quietly excluded the charts would be the exact failure mode this
+           board exists to prevent. */
+        const theme = document.documentElement.dataset.theme === 'dark' ? 'Gray 100' : 'White';
+        document.getElementById('themeflag').textContent = theme;
+        document.getElementById('wflag').textContent = 'measured at ' + window.innerWidth + 'px';
+        base = { theme, pairs, fails, failed };
+        publish(0, []);
+
+        /* ── greyscale honesty: what the desaturated copy actually loses ── */
+        const gd1 = grey(over(rgba('--tint-deficit'), bg));
+        const gs1 = grey(over(rgba('--tint-surplus'), bg));
+        const gw1 = grey(over(rgba('--tint-warn'), bg));
+        const gTagRed = grey(over(rgba('--cds-tag-background-red'), bg));
+        const gTagGray = grey(over(rgba('--cds-tag-background-gray'), bg));
+        document.getElementById('greynote').textContent =
+          `Survives: the minus sign, the bold weight, the 45° hatch, the single versus double rule under a rate, ` +
+          `and the two-letter funding code. Does not survive: the fills. Desaturated, the deficit and surplus ` +
+          `tints differ by ${fmt(ratio(gd1, gs1))}:1 and the warn tint sits ${fmt(ratio(gd1, gw1))}:1 from ` +
+          `deficit, so a cell's colour tells a reader nothing and the sign and the weight are doing all the work. ` +
+          `The red tag against the grey tag differs by ${fmt(ratio(gTagRed, gTagGray))}:1, which is why a failure ` +
+          `is also spelled "Fail" in bold rather than left to the pill. And one thing genuinely fails here: ` +
+          `Carbon's link carries no underline at rest, so desaturated it is ordinary text. Position and an ` +
+          `imperative verb are the only channels left, and that is thinner than this page would like.`;
+
+        /* ── spacing bars, at their live computed width ── */
+        const sp = document.getElementById('sp');
+        sp.textContent = '';
+        for (const token of SPACE) {
+          const w = px(token);
+          const r = el('div', 'sp__r');
+          r.appendChild(el('span', 'sp__tok', token.replace('--cds-', '--')));
+          r.appendChild(el('span', 'sp__px', w + 'px'));
+          const wrap = el('span');
+          const bar = el('span', 'sp__bar');
+          bar.style.inlineSize = `var(${token})`;
+          wrap.appendChild(bar);
+          r.appendChild(wrap);
+          sp.appendChild(r);
+        }
+
+        /* ── type, measured off its own specimen ── */
+        const tb = document.getElementById('typebody');
+        tb.textContent = '';
+        for (const [cls, text, where] of TYPE) {
+          const tr = el('tr');
+          tr.appendChild(cell('tok', '.' + cls));
+          const spec = el('td', 'spec ' + cls, text);
+          tr.appendChild(spec);
+          tb.appendChild(tr);
+          const cs = getComputedStyle(spec);
+          const fam = cs.fontFamily.split(',')[0].replace(/["']/g, '');
+          const lh = (parseFloat(cs.lineHeight) / parseFloat(cs.fontSize)).toFixed(3);
+          tr.appendChild(cell('rat', `${cs.fontSize} · ${cs.fontWeight} · ${lh}`));
+          tr.appendChild(cell('tok', fam));
+          tr.appendChild(cell('note', where));
+        }
+
+        /* ── geometry: the box, not the stylesheet ── */
+        const gb = document.getElementById('geobody');
+        gb.textContent = '';
+        let geoBad = 0;
+        for (const [label, sel, want] of GEO) {
+          const node = document.querySelector(sel);
+          const tr = el('tr');
+          tr.appendChild(cell('note', label));
+          tr.appendChild(cell('tok', sel));
+          if (!node) {
+            geoBad++;
+            tr.appendChild(cell('rat is-fail', 'missing'));
+            tr.appendChild(cell('rat', '—'));
+            tr.appendChild(cell('rat', want + 'px'));
+            tr.appendChild(verdictCell('fail'));
+            gb.appendChild(tr);
+            continue;
+          }
+          const r = node.getBoundingClientRect();
+          const cs = getComputedStyle(node);
+          const pad = parseFloat(cs.paddingLeft) || 0;
+          /* a tolerance of 1px: sub-pixel layout, not a defect */
+          const bad = r.height < want - 1;
+          if (bad) geoBad++;
+          tr.appendChild(cell('rat' + (bad ? ' is-fail' : ''), Math.round(r.width) + ' × ' + Math.round(r.height * 10) / 10));
+          tr.appendChild(cell('rat', pad + 'px'));
+          tr.appendChild(cell('rat', '≥ ' + want + 'px'));
+          tr.appendChild(verdictCell(bad ? 'fail' : 'pass'));
+          gb.appendChild(tr);
+        }
+
+        /* the layout scale those clamps depend on */
+        const ls = document.getElementById('layoutscale');
+        ls.textContent = '';
+        for (const [token, want] of LAYOUT) {
+          const w = px(token);
+          const r = el('div', 'sp__r');
+          r.appendChild(el('span', 'sp__tok', token.replace('--cds-layout-', '--')));
+          const v = el('span', 'sp__px', w + 'px');
+          if (!w) {
+            v.style.color = 'var(--cds-text-error)';
+            v.style.fontWeight = '600';
+            geoBad++;
+          }
+          r.appendChild(v);
+          const wrap = el('span');
+          const bar = el('span', 'sp__bar');
+          bar.style.inlineSize = w ? w + 'px' : '2px';
+          if (!w) bar.style.background = 'var(--cds-support-error)';
+          wrap.appendChild(bar);
+          const tail = el('span', 'sp__tok');
+          tail.style.marginLeft = '0.75rem';
+          tail.style.color = w ? 'var(--cds-text-secondary)' : 'var(--cds-text-error)';
+          tail.textContent = w ? 'expected ' + want + 'px' : 'ABSENT — every clamp that reads it collapses';
+          wrap.appendChild(tail);
+          wrap.style.display = 'flex';
+          wrap.style.alignItems = 'center';
+          r.appendChild(wrap);
+          ls.appendChild(r);
+        }
+
+        document.getElementById('geonote').textContent =
+          geoBad === 0
+            ? `All ${GEO.length} controls are at or above the size Carbon documents, and the whole layout scale resolves. This board is a regression check, not a catalogue: the day a compile drops that scale, these numbers go red before anyone opens a screenshot.`
+            : `${geoBad} measurement is not what Carbon documents. A control that is short and unpadded means the layout scale did not resolve — the markup will look correct and the box will not be.`;
+
+        /* ── the 2x grid, measured off the drawing ── */
+        const g16 = document.getElementById('g16');
+        if (!g16.childElementCount) {
+          for (let i = 1; i <= 16; i++) {
+            const col = el('div', 'cds--css-grid-column cds--col-span-1');
+            col.appendChild(el('b', null, String(i)));
+            g16.appendChild(col);
+          }
+        }
+        /* Carbon puts the gutter on the column as MARGIN, not padding, so the
+           track is wider than the column box and the difference is the gutter. */
+        const tracks = getComputedStyle(g16).gridTemplateColumns.split(' ');
+        const firstCol = g16.firstElementChild;
+        const colBox = firstCol.getBoundingClientRect().width;
+        document.getElementById('g-cols').textContent = tracks.length;
+        document.getElementById('g-gutter').textContent =
+          Math.round(parseFloat(tracks[0]) - colBox) + 'px';
+        /* The grid's page margin WAS read off the page header's grid. The page
+           header is gone — the drenched field replaced it — so it is read off
+           the token the grid's padding-inline resolves from instead, which is
+           the same number and one indirection closer to the source. */
+        document.getElementById('g-margin').textContent = px('--cds-grid-margin') + 'px';
+        document.getElementById('g-col').textContent = Math.round(colBox * 10) / 10 + 'px';
+        document.getElementById('g-width').textContent = Math.round(g16.getBoundingClientRect().width) + 'px';
+
+        /* ── does the numbered rule fit? ──
+           Nine items and a status in one nowrap row. One more and the document
+           gets a horizontal scrollbar on every screen, which is the one thing
+           the brief rules out flatly. So it is measured, not eyeballed. */
+        const rail = document.querySelector('.railbar');
+        const items = [...rail.children].filter((n) => !n.classList.contains('railbar__sp'));
+        const content = items.reduce((s, n) => s + n.getBoundingClientRect().width, 0);
+        const track = rail.getBoundingClientRect().width;
+        document.getElementById('r-content').textContent = Math.ceil(content) + 'px';
+        document.getElementById('r-track').textContent = Math.round(track) + 'px';
+        const slack = document.getElementById('r-slack');
+        slack.textContent = Math.round(track - content) + 'px';
+        slack.style.color = track - content < 0 ? 'var(--cds-text-error)' : '';
+        const s1280 = document.getElementById('r-1280');
+        s1280.textContent = Math.round(1280 - content) + 'px';
+        s1280.style.color = 1280 - content < 0 ? 'var(--cds-text-error)' : '';
+        s1280.style.fontWeight = 1280 - content < 0 ? '600' : '';
+
+        /* ── ONE SOURCE OF TRUTH, EXPORTED ──
+           design/contrast.mjs walks the rendered screens and reports every
+           painted text pair it can find. It over-reports, because it cannot
+           always tell a decorative ::before from a fill, and it under-reports,
+           because it does not composite element `opacity` — which is how three
+           chrome pairs on this very page pass it and fail here. Rather than
+           keep two half-right checkers, this board publishes what it measured
+           in a shape a script can read:
+
+             await page.evaluate(() => window.__board)
+
+           A script that reads this gets the board's thresholds, the board's
+           opacity handling and the board's grounds, for free, and there stops
+           being a second opinion to reconcile. */
+        window.__board = {
+          theme,
+          width: window.innerWidth,
+          pairs,
+          fails,
+          failed,
+          chrome: chromeRows.map((c) => ({
+            selector: c.sel,
+            what: c.what,
+            ink: hex(c.ink),
+            ground: hex(c.ground),
+            size: c.size,
+            weight: c.weight,
+            opacity: Math.round(c.alpha * 1000) / 1000,
+            large: c.large,
+            need: c.need,
+            got: Math.round(c.r * 100) / 100,
+            pass: c.r >= c.need,
+          })),
+          textVsFill: window.__boardTF ?? [],
+          charts: window.__boardCharts ?? [],
+          geometry: geoBad,
+        };
+      }
+
+      /* ══ SECTION 02 · text vs fill, drawn ═══════════════════════════════
+         Four columns per meaning: what it means, the label at 4.5:1, the bar
+         at 3:1, and the bar drawn with the text ink. The fourth is the defect
+         and it is drawn at full size on the same ground as the third, because
+         the argument is comparative and a ratio alone will not make it. */
+      function renderTF() {
+        const host = document.getElementById('tf');
+        host.textContent = '';
+        const layer = rgba('--cds-layer-01');
+        const layerRGB = over(layer, rgba('--cds-background'));
+
+        const head = (t, sub) => {
+          const d = el('div', 'tf__h');
+          d.appendChild(el('b', null, t));
+          d.appendChild(el('span', null, sub));
+          return d;
+        };
+        host.appendChild(head('Meaning', 'and the ground it is drawn on'));
+        host.appendChild(head('Label — text', 'WCAG 1.4.3 · 4.5:1 · the 70-step ink'));
+        host.appendChild(head('Bar — non-text graphic', 'WCAG 1.4.11 · 3:1 · the --fill-* token'));
+        host.appendChild(head('The defect: the text ink as a bar', 'passes 3:1 and is still wrong'));
+
+        const rows = [];
+        for (const [inkTok, fillTok, tintTok, meaning, figure, frac] of TF) {
+          const tint = over(rgba(tintTok), layerRGB);
+          const ink = over(rgba(inkTok), tint);
+          const fill = over(rgba(fillTok), layerRGB);
+          const inkOnLayer = over(rgba(inkTok), layerRGB);
+          const rInkTint = ratio(ink, tint);
+          const rFill = ratio(fill, layerRGB);
+          const rInkFill = ratio(inkOnLayer, layerRGB);
+          rows.push({ meaning, inkTok, fillTok, rInkTint, rFill, rInkFill });
+
+          const m = el('div');
+          m.appendChild(el('span', 'tf__m', meaning));
+          m.appendChild(el('span', 'tf__tok', 'on ' + hex(layerRGB) + ' layer-01'));
+          host.appendChild(m);
+
+          /* the label, on its own tint, exactly as a gap cell paints it */
+          const lab = el('div');
+          const chip = el('span', 'cell');
+          chip.textContent = figure + ' FTE';
+          chip.style.background = `var(${tintTok})`;
+          chip.style.color = `var(${inkTok})`;
+          chip.style.fontWeight = '600';
+          chip.style.minInlineSize = '6rem';
+          lab.appendChild(chip);
+          lab.appendChild(tfRatio(rInkTint, 4.5, inkTok + ' on ' + tintTok));
+          host.appendChild(lab);
+
+          /* the bar, at the fill token */
+          const barOk = el('div');
+          const b1 = el('span', 'tf__bar');
+          b1.style.background = `var(${fillTok})`;
+          b1.style.inlineSize = Math.round(frac * 100) + '%';
+          barOk.appendChild(b1);
+          barOk.appendChild(tfRatio(rFill, 3, fillTok + ' on layer-01'));
+          host.appendChild(barOk);
+
+          /* the same bar, at the text ink */
+          const barBad = el('div', 'tf--wrong');
+          const b2 = el('span', 'tf__bar');
+          b2.style.background = `var(${inkTok})`;
+          b2.style.inlineSize = Math.round(frac * 100) + '%';
+          barBad.appendChild(b2);
+          barBad.appendChild(tfRatio(rInkFill, 3, inkTok + ' on layer-01'));
+          host.appendChild(barBad);
+        }
+
+        const avgFill = rows.reduce((s, r) => s + r.rFill, 0) / rows.length;
+        const avgInk = rows.reduce((s, r) => s + r.rInkFill, 0) / rows.length;
+        const belowFill = rows.filter((r) => r.rFill < 3);
+        /* how many of the three meanings actually resolve to two colours */
+        const split = rows.filter((r) => hex(over(rgba(r.inkTok), layerRGB)) !== hex(over(rgba(r.fillTok), layerRGB)));
+        const dark = document.documentElement.dataset.theme === 'dark';
+
+        let msg =
+          `Read the third and fourth columns together. Against the same layer the fill tokens average ` +
+          `${fmt(avgFill)}:1 and the text inks average ${fmt(avgInk)}:1.`;
+        if (dark) {
+          /* Be honest about the theme. In Gray 100 the two sets very nearly
+             collapse into one, and pretending otherwise would be selling the
+             rule rather than measuring it. */
+          msg +=
+            ` In the Gray 100 theme the rule barely bites: the ink and the fill resolve to two different ` +
+            `colours for only ${split.length} of the ${rows.length} meanings — app.css gives --warn and --fill-warn the ` +
+            `same hex, and --surplus and --fill-surplus the same hex, so the ink and the fill are one ` +
+            `colour and the ratio between the columns is ${fmt(avgInk / avgFill)}. That is not the rule ` +
+            `failing. On a dark ground a colour bright enough to read as 14px letters is already bright ` +
+            `enough to read as a bar; the split exists for the White theme, where it does not hold. ` +
+            `Switch the theme and the two columns come apart.`;
+        } else {
+          msg +=
+            ` Both clear 3:1, so neither column is a contrast failure and this board will not call one. ` +
+            `What the fourth column is, is ${fmt(avgInk / avgFill)} times the contrast the shape needs — ` +
+            `and on a light ground surplus contrast is not legibility, it is darkness. That is the whole ` +
+            `of "muddy", and it is why the system carries two tokens per meaning rather than one.`;
+        }
+        if (belowFill.length) {
+          msg +=
+            ` One thing here genuinely does fail, and it is in the correct column: ` +
+            belowFill
+              .map((r) => `${r.fillTok} is ${fmt(r.rFill)}:1 against the layer, against a threshold of 3:1`)
+              .join(', ') +
+            `. A yellow bright enough to read as yellow cannot reach 3:1 on a light ground — Carbon has ` +
+            `the same problem with --cds-support-warning and solves it by drawing a dark glyph inside ` +
+            `the disc rather than by changing the yellow. A warning bar needs the same treatment: a ` +
+            `--warn outline around the --fill-warn body. Until it has one, this row is the board ` +
+            `reporting a defect in its own palette.`;
+        }
+        document.getElementById('tfnote').textContent = msg;
+        window.__boardTF = rows;
+      }
+      function tfRatio(got, need, what) {
+        const s = el('span', 'tf__r' + (got < need ? ' is-fail' : ''));
+        s.appendChild(el('b', null, fmt(got) + ':1'));
+        s.appendChild(document.createTextNode(' / ' + need + ' · ' + what));
+        return s;
+      }
+
+      /* ══ SECTION 04 · charts ════════════════════════════════════════════
+         Carbon bakes options.theme in at construction, so a theme flip has to
+         REBUILD every chart. The series colours are then read back out of the
+         rendered SVG rather than out of the scale object that was handed in —
+         which is the same discipline as the rest of this page, and it is the
+         only way to catch a scale entry Carbon silently ignored. */
+      const CH = window.Charts;
+      const ink = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const chartTheme = () =>
+        document.documentElement.dataset.theme === 'dark' ? 'g100' : 'white';
+      let chartTimer = null;
+
+      function drawCharts() {
+        if (!CH) return;
+        for (const id of ['cc-simple', 'cc-grouped', 'cc-stacked']) {
+          document.getElementById(id).innerHTML = '';
+        }
+        const common = { theme: chartTheme(), height: '260px', toolbar: { enabled: false } };
+
+        new CH.SimpleBarChart(document.getElementById('cc-simple'), {
+          data: gapBySkill,
+          options: {
+            ...common,
+            title: 'Quarter gap by skill',
+            axes: {
+              left: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'value', title: 'FTE' },
+            },
+            bars: { maxWidth: 14 },
+            color: {
+              scale: {
+                Short: ink('--fill-deficit'),
+                Within: ink('--cds-border-strong'),
+                Over: ink('--fill-surplus'),
+              },
+            },
+          },
+        });
+
+        new CH.GroupedBarChart(document.getElementById('cc-grouped'), {
+          data: byMonth,
+          options: {
+            ...common,
+            title: 'Supply against demand',
+            axes: {
+              left: { mapsTo: 'value', title: 'FTE per month' },
+              bottom: { mapsTo: 'key', scaleType: 'labels' },
+            },
+            color: { scale: { Supply: ink('--cds-text-helper'), Demand: ink('--fill-deficit') } },
+          },
+        });
+
+        new CH.StackedBarChart(document.getElementById('cc-stacked'), {
+          data: cliff,
+          options: {
+            ...common,
+            title: 'Priced project-quarters',
+            axes: {
+              left: { mapsTo: 'value', title: 'Project-quarters', truncation: { type: 'none' } },
+              bottom: { mapsTo: 'key', scaleType: 'labels', truncation: { type: 'none' } },
+            },
+            bars: { maxWidth: 48 },
+            legend: { truncation: { type: 'none' } },
+            color: {
+              scale: {
+                'On a Work Order': ink('--cds-text-primary'),
+                'Priced, not contracted': ink('--cds-text-helper'),
+              },
+            },
+          },
+        });
+
+        /* Carbon renders on a frame and animates in, so a reading taken in the
+           same tick finds an empty <svg>. Poll until the bars exist. */
+        clearTimeout(chartTimer);
+        let tries = 0;
+        const attempt = () => {
+          const found = measureCharts();
+          if (!found && ++tries < 25) chartTimer = setTimeout(attempt, 120);
+        };
+        chartTimer = setTimeout(attempt, 120);
+      }
+
+      /* returns false while the SVG is still empty, so the poller keeps going */
+      function measureCharts() {
+        const specs = [
+          ['cc-simple', 'cs-simple', 'SimpleBarChart'],
+          ['cc-grouped', 'cs-grouped', 'GroupedBarChart'],
+          ['cc-stacked', 'cs-stacked', 'StackedBarChart'],
+        ];
+        const all = [];
+        const greys = [];
+        let anyFound = false;
+        for (const [src, dst, type] of specs) {
+          const host = document.getElementById(src);
+          const list = document.getElementById(dst);
+
+          /* The bars are `path.bar`. Do NOT sweep [class*="bar"]: that also
+             takes the <g> wrappers, whose computed fill is the SVG default
+             black, and a phantom series is a convincing one. The bars confirm
+             the chart has painted; the LEGEND is what names the colours, and
+             it names them the way a reader sees them. */
+          const bars = host.querySelectorAll('path.bar, rect.bar, path.line, path.area');
+          const legend = [...host.querySelectorAll('.legend-item')];
+          if (!bars.length || !legend.length) return false;
+
+          /* THE PLOT GROUND IS NOT THE CARD. Carbon charts paint their own
+             backdrop rect inside the SVG — white in the White theme — so a
+             series measured against this card's layer-01 would be measured
+             against a ground it never touches. Read the rect. */
+          const backdropEl = host.querySelector('rect.chart-grid-backdrop');
+          const plot = backdropEl
+            ? over(parse(getComputedStyle(backdropEl).fill), paintedBackdrop(host))
+            : paintedBackdrop(host);
+
+          const entries = legend
+            .map((li) => {
+              const box = li.querySelector('.checkbox');
+              const label = (li.querySelector('p') ?? li).textContent.trim();
+              if (!box) return null;
+              const c = parse(getComputedStyle(box).backgroundColor);
+              if (!c || c[3] === 0) return null;
+              return { label, rgb: over(c, plot) };
+            })
+            .filter(Boolean);
+          if (!entries.length) return false;
+          anyFound = true;
+
+          /* ADJACENCY IS NOT UNIVERSAL, and pretending it is produces nonsense.
+             Two series only sit against each other where the marks touch, which
+             here is the stacked bar and nothing else: a simple bar's rows are
+             separated by plot, and a grouped bar's pair is separated by a gap.
+             What DOES apply to all three is this product's own rule — colour is
+             never the only channel — so every chart also gets the desaturated
+             separation between its series, and has to name the channel that
+             survives when that number collapses. */
+          const stacked = type === 'StackedBarChart';
+          list.textContent = '';
+          entries.forEach((e, i) => {
+            const rBg = ratio(e.rgb, plot);
+            const neighbour = stacked ? entries[i + 1] : null;
+            const rAdj = neighbour ? ratio(e.rgb, neighbour.rgb) : null;
+            all.push({
+              type,
+              series: e.label,
+              hex: hex(e.rgb),
+              plot: hex(plot),
+              onPlot: Math.round(rBg * 100) / 100,
+              onNeighbour: rAdj === null ? null : Math.round(rAdj * 100) / 100,
+            });
+
+            const s = el('span', 'series');
+            const sw = el('i');
+            sw.style.background = hex(e.rgb);
+            s.appendChild(sw);
+            s.appendChild(document.createTextNode(e.label));
+            const v = el('span', rBg < 3 ? 'is-fail' : '');
+            v.textContent = `${hex(e.rgb)} · ${fmt(rBg)} on plot`;
+            s.appendChild(v);
+            if (rAdj !== null) {
+              const a = el('span', rAdj < 3 ? 'is-fail' : '');
+              a.textContent = `· ${fmt(rAdj)} against the segment above`;
+              s.appendChild(a);
+            }
+            list.appendChild(s);
+          });
+
+          /* the desaturated separation, worst pair in this chart */
+          let worst = null;
+          for (let i = 0; i < entries.length; i++) {
+            for (let j = i + 1; j < entries.length; j++) {
+              const g = ratio(grey(entries[i].rgb), grey(entries[j].rgb));
+              if (!worst || g < worst.g) worst = { g, a: entries[i].label, b: entries[j].label };
+            }
+          }
+          if (worst) {
+            const s = el('span', 'series');
+            const v = el('span', worst.g < 1.2 ? 'is-fail' : '');
+            v.textContent = `desaturated, ${worst.a} and ${worst.b} differ by ${fmt(worst.g)}:1`;
+            s.appendChild(v);
+            list.appendChild(s);
+            greys.push({ type, ...worst });
+          }
+        }
+        window.__boardCharts = all;
+        /* charts settle after render() has already published, so patch it */
+        if (window.__board) window.__board.charts = all;
+
+        const badPlot = all.filter((a) => a.onPlot < 3);
+        const badAdj = all.filter((a) => a.onNeighbour !== null && a.onNeighbour < 3);
+        const adj = all.filter((a) => a.onNeighbour !== null);
+        const tightest = adj.length ? adj.reduce((m, a) => (a.onNeighbour < m.onNeighbour ? a : m)) : null;
+        const collapse = greys.length ? greys.reduce((m, g) => (g.g < m.g ? g : m)) : null;
+
+        /* the chart fails join the page total. They arrive late; they do not
+           arrive quietly. */
+        publish(
+          badPlot.length + badAdj.length,
+          badPlot
+            .map((a) => `${a.type} "${a.series}" ${fmt(a.onPlot)}:1 on the plot (needs 3:1)`)
+            .concat(
+              badAdj.map(
+                (a) => `${a.type} "${a.series}" ${fmt(a.onNeighbour)}:1 against the segment it touches (needs 3:1)`,
+              ),
+            ),
+        );
+
+        /* what survives desaturation is not the same channel in every chart,
+           and saying "position" for all three would be three-quarters false */
+        const RESCUE = {
+          SimpleBarChart:
+            'the bars are sorted and signed, so a shortfall points left of the zero line and a surplus points right — direction carries short-versus-over without any hue at all',
+          GroupedBarChart:
+            'the pair appears in the same order inside every group, so position carries it — but only for as long as there are exactly two series',
+          StackedBarChart:
+            'nothing but the legend and the order of the stack, which is why the adjacency figure above is the one that has to hold',
+        };
+        document.getElementById('chartnote').textContent =
+          (badPlot.length
+            ? `${badPlot.length} of ${all.length} series fills are below 3:1 against their plot background and are red above. `
+            : `All ${all.length} series fills in use clear 3:1 against their plot background. Note which ground that is: Carbon paints its own backdrop rect inside the SVG, so a bar inside this tile is on ${all[0] ? all[0].plot : 'white'} and not on the tile's layer. Measuring it against the tile would have been measuring it against a colour it never touches. `) +
+          (tightest
+            ? (badAdj.length
+                ? `${badAdj.length} stacked segment pair${badAdj.length > 1 ? 's are' : ' is'} below 3:1 against the segment it touches, at ${fmt(tightest.onNeighbour)}:1. That is a real failure and it is in a screen that ships: the stacked pair carries no hue by design, so the ratio between the two greys IS the channel, and here it does not clear. `
+                : `The tightest true adjacency is ${fmt(tightest.onNeighbour)}:1, between the two stacked segments — they carry no hue at all, so that single figure is the entire difference between contracted and priced-only. It has no margin to give. `)
+            : '') +
+          (collapse
+            ? `Separately, and not a WCAG failure: desaturated, ${collapse.a} and ${collapse.b} in the ${collapse.type} differ by ${fmt(collapse.g)}:1 — they are the same grey. Each was chosen for its ratio against the plot and nobody checked them against each other. What rescues it: ${RESCUE[collapse.type] ?? 'the legend alone'}. That is this product's own rule rather than the standard's, and it is the rule the greyscale column in section 03 exists to enforce.`
+            : '');
+        return anyFound;
+      }
+
+      /* the greyscale column is a CLONE, so the comparison cannot be flattered */
+      function mirrorChannels() {
+        const src = document.getElementById('chan');
+        const dst = document.getElementById('chan-grey');
+        dst.textContent = '';
+        const copy = src.cloneNode(true);
+        copy.removeAttribute('id');
+        copy.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+        dst.appendChild(copy);
+      }
+
+      function all() {
+        render();
+        drawCharts();
+      }
+      mirrorChannels();
+      all();
+      new MutationObserver(all).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+      /* A FULL-PAGE SCREENSHOT RESIZES THE VIEWPORT, and that used to rebuild
+         every chart mid-capture: Chromium photographed them in the state
+         Carbon paints before its enter animation runs, so all three charts
+         came out flat grey in the full-page PNG and correct on screen. The
+         markup was right, the fills were right, getComputedStyle said red, and
+         the image said grey — which is exactly the kind of bug this project
+         keeps finding only by looking at the picture.
+         The charts depend on the container WIDTH. A height-only resize is a
+         capture, not a layout change, and must not touch them. */
+      let t;
+      let lastW = window.innerWidth;
+      addEventListener('resize', () => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          render();
+          if (window.innerWidth !== lastW) {
+            lastW = window.innerWidth;
+            drawCharts();
+          }
+        }, 100);
+      });
+      /* indeterminate is a property, not an attribute */
+      document.querySelectorAll('[data-indeterminate]').forEach((n) => (n.indeterminate = true));
+    </script>
+  </body>
+</html>

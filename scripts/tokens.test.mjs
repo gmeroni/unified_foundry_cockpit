@@ -127,3 +127,139 @@ describe('tokens.css: the two dark blocks', () => {
     expect(orphans, 'dark declares a token :root never defines').toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE CANVAS EXPORTERS' LITERALS
+// ---------------------------------------------------------------------------
+//
+// A PNG export is a deck slide, so both exporters hardcode the LIGHT palette
+// rather than reading the live stylesheet — src/lib/canvasImage.ts carries the
+// argument, and the alternative was measured: a dark-theme user exported pastel
+// funding bars onto a white card.
+//
+// Hardcoding buys correctness and costs drift, and the drift was real in both
+// directions. `fundModColorLiteral` DID read the document, so it tracked a token
+// edit and the theme with it. `projectsSummaryImage.ts` did not, and seven of
+// its eight constants had quietly become Tailwind greys a shade or two off the
+// tokens they claimed to mirror — #6B7280 for a --c-text-muted of #55586b.
+// Close enough that nobody saw it, far enough that a slide did not match the app.
+//
+// So the literals stay, and this is what keeps them honest. Edit a token without
+// editing its copy and the suite says which file and which value.
+
+describe('tokens.css: the literals the canvas exporters hold', () => {
+  const light = customProps(':root');
+
+  /** `--c-x: #AABBCC;` -> '#aabbcc', so a case difference is not a failure. */
+  const token = (name) => {
+    const value = light.get(name);
+    if (!value) throw new Error(`:root does not define ${name}`);
+    return value.trim().toLowerCase();
+  };
+
+  /** `const NAME = '#hex';` out of a source file. */
+  const literals = (path) => {
+    const src = readFileSync(join(ROOT, path), 'utf8');
+    const found = new Map();
+    for (const [, name, hex] of src.matchAll(
+      /^\s*(?:const\s+)?([A-Za-z_][\w]*)\s*:?\s*=?\s*'(#[0-9a-fA-F]{3,8})'/gm,
+    )) {
+      found.set(name, hex.toLowerCase());
+    }
+    return found;
+  };
+
+  it('keeps the funding palette in step with --c-fund-*', () => {
+    // src/domain/funding.ts's FUND_HEX. Its keys are the BEM modifiers, so the
+    // map reads `core: '#3b5bdb'` rather than `const CORE = ...`.
+    const src = readFileSync(join(ROOT, 'src/domain/funding.ts'), 'utf8');
+    const found = new Map();
+    for (const [, mod, hex] of src.matchAll(
+      /^\s*(core|growth|value|da):\s*'(#[0-9a-fA-F]{6})'/gm,
+    )) {
+      found.set(mod, hex.toLowerCase());
+    }
+
+    expect(found.size, 'FUND_HEX in src/domain/funding.ts was not found').toBe(4);
+    const drift = [...found.entries()]
+      .filter(([mod, hex]) => hex !== token(`--c-fund-${mod}`))
+      .map(([mod, hex]) => `--c-fund-${mod}: ${token(`--c-fund-${mod}`)} but FUND_HEX has ${hex}`);
+    expect(drift, 'src/domain/funding.ts has drifted from tokens.css').toEqual([]);
+  });
+
+  it('keeps the projects-summary export in step with the light tokens', () => {
+    const found = literals('src/views/Demand/projectsSummaryImage.ts');
+    const expected = {
+      INK: '--c-text',
+      MUTED: '--c-text-muted',
+      FAINT: '--c-text-faint',
+      CARD: '--c-surface',
+      CANVAS_BG: '--c-bg',
+      BORDER: '--c-border',
+      ROW_LINE: '--c-surface-2',
+      CREDIT: '--c-deficit',
+    };
+    const drift = Object.entries(expected)
+      .filter(([name]) => found.has(name))
+      .filter(([name, tokenName]) => found.get(name) !== token(tokenName))
+      .map(
+        ([name, tokenName]) =>
+          `${name} is ${found.get(name)} but ${tokenName} is ${token(tokenName)}`,
+      );
+
+    // Guards the test: a rename would otherwise make the filter above empty.
+    expect(
+      Object.keys(expected).filter((n) => !found.has(n)),
+      'a constant this test pins is no longer in projectsSummaryImage.ts',
+    ).toEqual([]);
+    expect(drift, 'projectsSummaryImage.ts has drifted from tokens.css').toEqual([]);
+  });
+
+  it('keeps the roadmap export in step with the light tokens', () => {
+    const found = literals('src/views/Roadmap/roadmapImage.ts');
+    const expected = {
+      INK: '--c-text',
+      MUTED: '--c-text-muted',
+      FAINT: '--c-text-faint',
+      CARD: '--c-surface',
+      CANVAS_BG: '--c-bg',
+      BORDER: '--c-border',
+      BORDER_STRONG: '--c-border-strong',
+      ACCENT: '--c-accent',
+      PIPELINE: '--c-pipeline',
+      NEUTRAL: '--c-neutral',
+      NEUTRAL_WEAK: '--c-neutral-weak',
+      DEFICIT: '--c-deficit',
+      // TWO PINS LEFT WITH THE MARKS THEY PINNED, and the reason is recorded
+      // here as well as in the exporter, because a shrinking pin list has
+      // exactly the shape of a weakened guard.
+      //
+      // ACCENT_WEAK filled the quarter header band. Deleting the per-quarter
+      // tint was the biggest single improvement of the Stripi roadmap's last
+      // round — a tinted band immediately right of the red contract rule
+      // reads as "the highlighted region" rather than as the next step in an
+      // alternation, on the one boundary that picture is about — so the slide
+      // now draws a quarter as text and a keyline, the same as the screen.
+      //
+      // ON_FILL was --c-accent-text, under a bar label drawn INSIDE the bar.
+      // The label sits above an 8px rule now, on the card, so there is no
+      // saturated fill for an on-fill ink to sit on.
+      //
+      // A literal nothing draws cannot drift, and both would have failed lint
+      // as unused constants — the same finding, one gate along.
+    };
+    const drift = Object.entries(expected)
+      .filter(([name]) => found.has(name))
+      .filter(([name, tokenName]) => found.get(name) !== token(tokenName))
+      .map(
+        ([name, tokenName]) =>
+          `${name} is ${found.get(name)} but ${tokenName} is ${token(tokenName)}`,
+      );
+
+    expect(
+      Object.keys(expected).filter((n) => !found.has(n)),
+      'a constant this test pins is no longer in roadmapImage.ts',
+    ).toEqual([]);
+    expect(drift, 'roadmapImage.ts has drifted from tokens.css').toEqual([]);
+  });
+});

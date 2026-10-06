@@ -9,8 +9,8 @@
 import { formatMoney, formatSignedMoney } from '@/lib/format';
 import { fundModColorLiteral, type FundMod } from '@/domain/funding';
 import {
-  CANVAS_FONT,
-  CANVAS_MONO,
+  canvasFont,
+  canvasMono,
   clipText,
   downloadCanvas,
   fontsReady,
@@ -63,18 +63,37 @@ export interface ProjectsSummaryParams {
   selectedQuarter: string;
 }
 
-// Light-theme funding palette (mirrors --c-fund-* in styles/tokens.css).
-const INK = '#161629';
-const MUTED = '#6B7280';
-const FAINT = '#9CA3AF';
-const CARD = '#FFFFFF';
-const CANVAS_BG = '#F4F5F8';
-const BORDER = '#E4E6EC';
-const ROW_LINE = '#EEF0F4';
-const CREDIT = '#C0392B';
+// The LIGHT-theme palette, and these are now the actual token values.
+//
+// Seven of them were near-misses of the real thing — #161629 for --c-text
+// (#1b1c28), #6B7280 for --c-text-muted (#55586b), #9CA3AF for --c-text-faint
+// (#8a8da0), #F4F5F8 for --c-bg (#f3f4f8), #E4E6EC for --c-border (#e1e2ea).
+// Tailwind greys, left over from before this project had tokens, close enough
+// that nobody spotted them and far enough that an exported slide did not match
+// the app it came from. src/views/Roadmap/roadmapImage.ts already used the
+// correct values; this file now agrees with it.
+//
+// Hardcoded on purpose — see src/lib/canvasImage.ts for why an exporter must
+// not read the live stylesheet. Held in step with tokens.css by
+// scripts/tokens.test.mjs.
+const INK = '#0d253d'; // --c-text
+const MUTED = '#273951'; // --c-text-muted
+const FAINT = '#616f88'; // --c-text-faint
+const CARD = '#ffffff'; // --c-surface
+const CANVAS_BG = '#f6f9fc'; // --c-bg
+const BORDER = '#e3e8ee'; // --c-border
+const ROW_LINE = '#f6f9fc'; // --c-surface-2, the zebra/rule tone
+const CREDIT = '#a8113f'; // --c-deficit
 
-const FONT = CANVAS_FONT;
-const MONO = CANVAS_MONO;
+// NOT `const`, and not for want of trying. `next/font` hashes the family name,
+// so unlike the colours above these two CANNOT be written down -- the only
+// place the real family exists is the live `--font-sans` / `--font-mono`. See
+// src/lib/canvasImage.ts for why reading those is not the exception its header
+// warns about. The module-scope call yields the literal fallback on the server,
+// where there is no `document`; the exporter re-reads both for real after
+// `fontsReady()`, before the first `ctx.font`.
+let FONT = canvasFont();
+let MONO = canvasMono();
 
 const W = 960;
 const PAD = 40;
@@ -104,6 +123,8 @@ export async function exportProjectsSummaryImage(params: ProjectsSummaryParams):
     params;
 
   await fontsReady();
+  FONT = canvasFont();
+  MONO = canvasMono();
 
   const net = rows.reduce((s, r) => s + r.uncontracted, 0);
   const earlier = rows.reduce((s, r) => s + r.earlier, 0);

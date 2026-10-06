@@ -65,10 +65,19 @@
 // tenant instead -- the seeded specs are unaffected either way, because the
 // secret they mint with follows whichever environment the server got.
 //
-// NO SCREENSHOTS, NO VIDEO, NO TRACE. The UI is built on backdrop-filter glass
-// panels, which hang headless capture on this stack; a screenshot also only
-// proves whatever it happens to frame. Failures report as assertion diffs on
-// accessible names and text, which is what the specs assert on anyway.
+// SCREENSHOTS ON FAILURE, BECAUSE THE REASON NOT TO IS GONE. This read "NO
+// SCREENSHOTS, NO VIDEO, NO TRACE. The UI is built on backdrop-filter glass
+// panels, which hang headless capture on this stack." That premise was removed
+// when the frost was deleted — nothing in this app is translucent now, and
+// design/shoot-alt.mjs has been screenshotting the same engine all week
+// without hanging. A comment that justifies a policy by a fact that stopped
+// being true is worse than no comment, because the policy outlives the reason.
+//
+// Still no video and no trace by default: both are expensive and a failing
+// assertion on an accessible name is usually self-explanatory. A screenshot on
+// failure is the cheap half, and it is the half that answers "the name was
+// right, so what did the page actually look like" — which is precisely the
+// class of failure this redesign has spent its whole week on.
 
 import { defineConfig, devices } from '@playwright/test';
 import {
@@ -211,7 +220,7 @@ export default defineConfig({
 
   use: {
     baseURL: BASE_URL,
-    screenshot: 'off',
+    screenshot: 'only-on-failure',
     video: 'off',
     trace: 'off',
   },
