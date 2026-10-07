@@ -23,9 +23,14 @@
   background: color-mix(in srgb, var(--c-neutral) 5%, var(--c-surface));
 }
 
+/* NO `flex-wrap`. Expanded, this row is the chevron and `.attr-bar`, and the bar
+   already wraps its own blocks. Wrapping here too broke the line on the bar's
+   max-content width rather than its shrunk width, so any project whose
+   attributes overflowed one line (two quarters, a split) dropped the whole bar
+   below the chevron and left the chevron alone on an empty row. The collapsed
+   card is a grid, and its narrow fallback in demand.css sets its own wrap. */
 .project-card__header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
