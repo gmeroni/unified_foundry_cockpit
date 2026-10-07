@@ -139,37 +139,58 @@ this API.` _Fix:_ create a **machine-to-machine** application in the Auth0
   `Username-Password-Authentication` connection, and a sign-in attempt offers
   only a passkey.
 
-- **`amr` has never been observed from this tenant.** `PASSKEY_AMR` lists seven
-  spellings — `passkey`, `webauthn`, `webauthn-roaming` and `webauthn-platform`
-  for Auth0's undocumented enum, plus `phr`, `swk` and `hwk` from RFC 8176 —
-  and every one of them is sourced from a specification or a vendor table, not
-  from a real ID token — because with no Management API grant no passkey user could be
-  created to log in as. The direction of the failure is safe: an unrecognised
-  `amr` locks everyone OUT, never in, and `describePasskeyRefusal` writes the
-  actual value to the server log on the first refused sign-in. _Accept:_ one
-  real passkey login reaches the cockpit; if it does not, the log line names
-  the value to add. **Do not "fix" it by widening to any non-empty `amr`** —
-  `["pwd"]` is a non-empty `amr`.
+- ~~**`amr` has never been observed from this tenant.**~~ **Its accept criterion is met
+  (2026-10-06), and the reason it gave for being blocked was wrong.** It said no passkey user
+  could be created without a Management API grant; passkeys are enabled from the DASHBOARD and
+  need no grant at all. Two accounts have now been admitted, and the evidence was already in
+  the database: `currentAccess` refuses a non-passkey session BEFORE it reaches
+  `ensureAppUser`, so every `app_user.last_seen_at` stamp is a request that passed the check —
+  the column is an admit log. `npm run role list` shows `auth0|6aa2e08…` stamped
+  2026-10-02T15:38:58Z, three weeks after `d7297ed` shipped the gate.
 
-## Vercel settings this branch needs before it is deployed
+  **What is still open is narrower than the old entry:** nobody has read the literal `amr`
+  ARRAY, so `phr`, `swk` and `hwk` remain individually unconfirmed. _Accept:_ one deliberate
+  password sign-in against a deployment, then `vercel logs` — `describePasskeyRefusal` writes
+  the actual value to the server log. **Do not "fix" it by widening to any non-empty `amr`** —
+  `["pwd"]` is a non-empty `amr`, and we now know it is a value these tenants really send.
+
+## Vercel settings — mostly done, two left
 
 Not code, and not something to do without deciding to. Listed so the deploy
 step is a checklist rather than a debugging session.
 
-- **Add `APP_BASE_URL`** to Production, Preview and Development. It is absent
-  from all three today, and the app refuses **every** request without it —
-  deliberately (`server/auth/auth0.ts` says why it is required rather than
-  inferred from a request header).
-- **Add `COCKPIT_BOOTSTRAP_SUB`** naming the Auth0 `sub` that should be the
-  first administrator. Unset, every user is `pending` and nobody can approve
-  anybody. The `sub` is visible to its owner on `/no-access` after their first
-  sign-in, or via `npm run role list`.
+- ~~**Add `APP_BASE_URL`** to Production, Preview and Development.~~ Production has had it
+  since 2026-09-14. Preview got it on 2026-10-02, scoped to one branch:
+  `vercel env add APP_BASE_URL preview <branch>`, set to the STABLE branch alias
+  (`…-git-<branch-slug>-<org>.vercel.app`), which follows the newest deployment so it only has
+  to be added to Auth0 once. **Development may still lack it**, and the app refuses every
+  request without it — deliberately (`server/auth/auth0.ts` says why it is required rather
+  than inferred from a request header).
+
+  **A preview login only completes from the origin `APP_BASE_URL` names.** Start on a
+  per-deployment URL — or the dashboard's Visit button — and the transaction cookie is set on
+  one host while the callback lands on another, which surfaces as "The state parameter is
+  invalid" and looks like a cookie bug.
+
+- **Add `COCKPIT_BOOTSTRAP_SUB`** naming the Auth0 `sub` that should be the first
+  administrator — **for a FRESH environment only.** It is unset on this deployment and does
+  not need setting: two administrators already exist in the store, and `npm run role set` is
+  the break-glass for the case it covers. It is applied at ROW CREATION only, so setting it
+  after somebody has signed in does nothing. The `sub` is visible to its owner on
+  `/no-access` after their first sign-in, or via `npm run role list`.
+
+  **A `sub` is per TENANT.** Preview and Production share one database but use different Auth0
+  tenants, so the same person has two `sub`s and two rows, and an administrator in one is
+  `pending` in the other.
+
 - **Remove `AUTH_PASSWORD_HASH` and `AUTH_SECRET`** from all three
   environments. The code that read them is deleted, so they are a live
   credential with no consumer. _Repo side verified clean (2026-09-25):_ neither
   name is read anywhere in `server/`, `e2e/`, `.env.example`, the Playwright
-  configs or CI — every surviving mention is a past-tense removal note. Only the
-  Vercel dashboard half is left, and it cannot be checked from here.
+  configs or CI — every surviving mention is a past-tense removal note. **The Vercel half CAN
+  be checked from here, and it is still outstanding:** `npx vercel env ls preview` on
+  2026-10-06 lists both, type Secret, created 24 days ago. Two live credentials with no
+  consumer. `vercel env rm` takes them.
 
 ## Surfaced by the per-quarter capacity roster
 
@@ -349,3 +370,45 @@ oracle:live` is byte-identical before and after a project is marked.
 4. For UI, screenshot via the preview MCP and check against the acceptance note.
 5. Verify before claiming done; request a code review; commit; open a PR.
 6. Surface to the user any ambiguous product decision — don't invent scope.
+
+## From the Stripi redesign (PROGRESS.md, retired 2026-10-06)
+
+Carried deliberately. Each is a real thing somebody should do, not a worry.
+
+- **No `--fill-*` tier in the app. HIGHEST-VALUE FOLLOW-UP.** `DESIGN.md` separates 4.5:1 text
+  inks from 3:1 non-text fills; the app draws bars, chart series and KPI rules in the ink
+  tokens. Adding three tokens without rewiring them seeds three dead tokens, and rewiring
+  crosses the heatmap, the roadmap bars and the KPI rules. The heatmap ramp cap is exactly the
+  failure that tier predicts.
+- **Roadmap has no hatch.** Its unpriced segments are drawn by `roadmapImage.ts`'s canvas
+  `hatch()` for the export and by nothing in the DOM. Contract's half landed as `--c-hatch` in
+  `styles/recipes.css` with four wearers; this is the remaining half.
+- **The 1.4.11 boundary fix is not universal.** The shared field, select and data input moved
+  to `--c-border-strong`; ~7 per-view hand-rolled inputs still draw their boundary in the row
+  rule at 1.23:1. Most are under `Demand/`.
+- **26 call sites still say `variant="subtle"` / `"danger"`.** A three-entry alias table maps
+  them; 20 are under `Demand/`. A staged rename, blocked on nothing.
+- **`/admin` is a fourth page width.** Inline `72rem`, outside the `(cockpit)` layout, so it
+  never had the shared container.
+- **`.heat-cell__sd-tag` is improved, not solved** — 3.85 on the demand ramp. Opacity cannot
+  close it; the answer is a lower cap, or a tag told apart by weight.
+- **`.ui-banner`, `Field`/`SearchField` and `.layout` have few consumers.** `.layout` got its
+  first in the Cockpit and was broken on contact, which is what an unexercised branch does.
+
+And two things deliberately NOT done, recorded so they are not rediscovered as bugs:
+
+- **The deck's form components are written twice** — `06-data-stripi`'s style block duplicates
+  `08-system-stripi`'s. Not reconciled: the app is the destination and `src/components/ui/`
+  supersedes both.
+- **`03-estimates-cohere` is excluded from the contrast sweep.** It is the losing bake-off
+  candidate, kept as dated evidence, and its six failures come from Cohere's own published
+  tokens. Check it by name if you need it.
+
+### Seven real client project names stay in the Roadmap comments — DECIDED, keep them
+
+`roadmapModel.ts`, `RoadmapRow.tsx` and `index.tsx` explain the name-stem heuristic by naming
+the live initiatives it exists for, which is what makes the heuristic reviewable. The minifier
+strips comments, so `check:seed` is right that they are not a chunk leak. The eighth
+occurrence was different in kind — a rendered `title` tooltip, which DID ship in a public
+chunk — and it is fixed in `72967b4`. The user decided on 2026-10-02 to keep the comments. Do
+not re-raise this as a finding and do not "tidy" them.
