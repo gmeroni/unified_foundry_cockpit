@@ -542,7 +542,7 @@ export function Demand() {
 
       <QuarterLedger model={model} />
 
-      <div className="layout page-inset">
+      <div className="layout dm-layout page-inset">
         {/* `--pc-cols` LIVES HERE AND NOT ON A PAGE WRAPPER, because a wrapper
             is what the ultrawide selector cannot survive. Every card list
             below is a stretch item of this one box, which is the whole of why
