@@ -48,6 +48,7 @@ describe('demandBySkillMonth', () => {
           clientEstimate: null,
           creditWo: null,
           archived: false,
+          manualRank: null,
         },
         {
           id: 'p2',
@@ -63,6 +64,7 @@ describe('demandBySkillMonth', () => {
           clientEstimate: null,
           creditWo: null,
           archived: false,
+          manualRank: null,
         },
       ],
       estimateRows: [
@@ -110,6 +112,7 @@ describe('demandBySkillMonth', () => {
       clientEstimate: null,
       creditWo: null,
       archived: true,
+      manualRank: null,
     };
     const estimateRows = [
       {
@@ -152,6 +155,7 @@ describe('demandBySkillMonth', () => {
           clientEstimate: null,
           creditWo: null,
           archived: false,
+          manualRank: null,
         },
       ],
       estimateRows: [
@@ -192,6 +196,7 @@ describe('demandBySkillMonth', () => {
           clientEstimate: null,
           creditWo: null,
           archived: false,
+          manualRank: null,
         },
         {
           id: 'p2',
@@ -207,6 +212,7 @@ describe('demandBySkillMonth', () => {
           clientEstimate: null,
           creditWo: null,
           archived: false,
+          manualRank: null,
         },
       ],
       estimateRows: [

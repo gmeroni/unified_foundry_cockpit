@@ -60,8 +60,10 @@ import {
 } from '@/components/ui';
 import { announce } from '@/components/announce';
 import { partitionBySection } from './projectSections';
+import { moveInOrder, type DropEdge } from './manualOrder';
 import {
   comparatorFor,
+  defaultSortKey,
   matchesQuery,
   normalizeQuery,
   SORT_OPTIONS,
@@ -93,6 +95,7 @@ export function Demand() {
   const skills = useOrderedSkills();
   const { selectedQuarter, setSelectedQuarter } = useSelectedQuarter();
   const addProject = useStore((s) => s.addProject);
+  const setManualOrder = useStore((s) => s.setManualOrder);
 
   const months = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
 
@@ -118,7 +121,14 @@ export function Demand() {
   // Free-text search. NOT quarter-scoped — it reaches the projects the quarter
   // scope hides, which is the only reason it earns its place.
   const [query, setQuery] = useState('');
-  const [sortKey, setSortKey] = useState<SortKey>('newest');
+  // Manual once anybody has reordered — a fact about the store, so it is the
+  // same for everyone who opens the page. Read once at mount: a colleague's
+  // reorder arriving mid-session must not change the sort under this user.
+  const [sortKey, setSortKey] = useState<SortKey>(() => defaultSortKey(data.projects));
+  // Set by a move that switches the page to Manual, consumed by the sort
+  // announcement below: the move has already said what happened, and "Sorted
+  // by Manual" on top of it would be the same event read twice.
+  const skipSortAnnouncement = useRef(false);
   // On-the-fly team merge: projects hand-picked (via each collapsed card's "+")
   // to preview a combined team composition. Nothing is persisted.
   const [mergeIds, setMergeIds] = useState<Set<string>>(new Set());
@@ -253,6 +263,27 @@ export function Demand() {
   // drives the cost engine's baseline cutoff, and reordering it reprices
   // projects the user never touched.
   const comparator = useMemo(() => comparatorFor(sortKey), [sortKey]);
+
+  // A MOVE IS STATED AGAINST WHAT IS ON SCREEN AND APPLIED TO EVERY PROJECT.
+  // The base is the whole store (archived, out-of-quarter, unmatched) sorted by
+  // the comparator in force, so moving a card while sorted by Newest means
+  // "this order, with that card moved" and the list does not jump when the
+  // page switches to Manual. manualOrder.ts has the per-section argument;
+  // `setManualOrder` writes `manualRank` and never `order`.
+  const handleMove = useCallback(
+    (movingId: string, targetId: string, edge: DropEdge) => {
+      const globalIds = [...data.projects].sort(comparator).map((p) => p.id);
+      const next = moveInOrder(globalIds, movingId, targetId, edge);
+      if (!next) return false;
+      setManualOrder(next);
+      if (sortKey !== 'manual') {
+        skipSortAnnouncement.current = true;
+        setSortKey('manual');
+      }
+      return true;
+    },
+    [data.projects, comparator, setManualOrder, sortKey],
+  );
 
   // Sections for the selected quarter — ONLY under "All projects". Under a
   // narrower filter the page renders one flat list; EstimatesSections.tsx has
@@ -476,6 +507,10 @@ export function Demand() {
     const sortOnly = prev.filter === filter && prev.query === normalizedQuery;
     announcedControls.current = { filter, query: normalizedQuery, sortKey };
     if (sortOnly) {
+      if (skipSortAnnouncement.current) {
+        skipSortAnnouncement.current = false;
+        return;
+      }
       const order = SORT_OPTIONS.find((o) => o.value === sortKey)?.label ?? 'Newest';
       announce(
         firstDisplayed ? `Sorted by ${order}. ${firstDisplayed} first.` : `Sorted by ${order}.`,
@@ -582,6 +617,7 @@ export function Demand() {
             onToggleCollapsed={toggleCollapsed}
             isMergeSelected={(id) => mergeIds.has(id)}
             onToggleMerge={toggleMerge}
+            onMove={handleMove}
             onJump={setSelectedQuarter}
             onClearSearch={() => setQuery('')}
             onClearFilter={() => setFilter(FILTER_ALL)}

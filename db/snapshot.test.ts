@@ -163,6 +163,7 @@ describe('snapshot round-trip', () => {
     project.clientEstimate = 123456.78;
     project.fundingSplit = { secondarySource: 'D&A', secondaryPct: 33.5 };
     project.archived = true;
+    project.manualRank = 4;
     seed.estimateRows[0]!.rateOverride = 1234.5;
     seed.sows[0]!.overrideValue = 250000;
 

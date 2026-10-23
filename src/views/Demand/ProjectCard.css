@@ -184,6 +184,93 @@
   transform: rotate(-45deg) translate(0, 0);
 }
 
+/* ---- Move controls: grip + up/down, sharing the chevron's cell ------------
+ *
+ * One cell with the chevron, not a track of its own: `--pc-cols` is shared by
+ * every collapsed card on the page, and the archived shelf renders no move
+ * controls, so a dedicated track would sit empty there and shift its columns.
+ * ProjectCard.tsx has the rest of that argument.
+ */
+.project-card__lead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: 0 0 auto;
+}
+
+.pc-move {
+  display: inline-flex;
+  align-items: center;
+  color: var(--c-text-muted);
+}
+
+.pc-move__grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  cursor: grab;
+}
+
+.pc-move__grip:hover {
+  color: var(--c-text);
+  background: var(--c-surface-2);
+}
+
+.pc-move__grip:active {
+  cursor: grabbing;
+}
+
+/* Two half-height buttons stacked into the chevron's 28px, so the row does not
+   grow by a pixel to carry them. */
+.pc-move__steps {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.pc-move__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pc-move__btn:hover:not(:disabled) {
+  color: var(--c-accent);
+  background: var(--c-surface-2);
+}
+
+.pc-move__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The card being carried fades; the card under the pointer shows a bar on the
+   edge it would land against. A box-shadow, not a border, so the indicator
+   costs no layout and the list does not twitch as the pointer crosses the
+   midline. Offset 11 and spread -8 draw a 3px bar 8px out, in the middle of
+   the list's 16px gap, which is where the card will land. */
+.project-card--dragging {
+  opacity: 0.45;
+}
+
+.project-card--drop-before {
+  box-shadow: 0 -11px 0 -8px var(--c-accent);
+}
+
+.project-card--drop-after {
+  box-shadow: 0 11px 0 -8px var(--c-accent);
+}
+
 /* ---- Estimate grid body (rendered only when the card is expanded) --------- */
 .project-card__grid-inner {
   min-width: 0;

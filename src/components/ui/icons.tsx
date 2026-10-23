@@ -216,3 +216,23 @@ export function MoreIcon({ size = 15 }: { size?: number }) {
     </svg>
   );
 }
+
+/**
+ * Drag grip — two columns of three dots, the platform's "this can be picked
+ * up" mark. Filled for the reason MoreIcon gives: stroked rings this small
+ * render as smudges. Two columns, not one, so it does not read as MoreIcon.
+ */
+export function GripIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g fill="currentColor">
+        <circle cx="5.75" cy="3.4" r="1.25" />
+        <circle cx="10.25" cy="3.4" r="1.25" />
+        <circle cx="5.75" cy="8" r="1.25" />
+        <circle cx="10.25" cy="8" r="1.25" />
+        <circle cx="5.75" cy="12.6" r="1.25" />
+        <circle cx="10.25" cy="12.6" r="1.25" />
+      </g>
+    </svg>
+  );
+}

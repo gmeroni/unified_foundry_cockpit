@@ -48,6 +48,12 @@
 // into a `boolean NOT NULL`. MISSING_COLUMNS below supplies `false`, which is
 // what db/migrations/0004_project_archived.sql writes on the other path. The
 // two must agree, and db/sqliteSource.test.ts pins that they do.
+//
+// `project.manual_rank` (schema v12) is the second, defaulted to `null` -- the
+// value db/migrations/0005_project_manual_rank.sql leaves in a column it adds
+// with no DEFAULT. Nullable, so it would not fail a write the way `archived`
+// did; it is supplied anyway so the mapper never reads `undefined` into a
+// `number | null` and check:fidelity compares a real cell.
 
 import { DatabaseSync } from 'node:sqlite';
 import type { Queryable } from './pg.ts';
@@ -90,7 +96,7 @@ const BOOLEAN_COLUMNS = new Set(['premium_flex', 'descoped', 'archived']);
  * value, and BOOLEAN_COLUMNS above converts it.
  */
 const MISSING_COLUMNS: Record<string, Record<string, unknown>> = {
-  project: { archived: false },
+  project: { archived: false, manual_rank: null },
 };
 
 /** The table a `SELECT * FROM <table> ORDER BY seq` reads, or null if unclear. */

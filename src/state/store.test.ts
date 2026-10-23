@@ -816,3 +816,63 @@ describe('setProjectArchived', () => {
     expect(s().data).toBe(snapshot);
   });
 });
+
+describe('setManualOrder', () => {
+  const ranks = () => s().data.projects.map((p) => [p.id, p.manualRank]);
+
+  it('ranks every project by its position in the list it is given', () => {
+    const ids = s().data.projects.map((p) => p.id);
+    const reversed = [...ids].reverse();
+    s().setManualOrder(reversed);
+    for (const p of s().data.projects) {
+      expect(p.manualRank).toBe(reversed.indexOf(p.id));
+    }
+  });
+
+  it('NEVER touches `order`, and the cost is identical to the cent', () => {
+    // `order` is the cost engine's baseline-cutoff walk; a display order
+    // written there reprices projects the user never touched.
+    const before = s().data;
+    const orderBefore = before.projects.map((p) => [p.id, p.order]);
+    const costBefore = computeCost(before);
+
+    s().setManualOrder(before.projects.map((p) => p.id).reverse());
+
+    const after = s().data;
+    expect(after.projects.map((p) => [p.id, p.order])).toEqual(orderBefore);
+    const costAfter = computeCost(after);
+    expect([...costAfter.projectCost]).toEqual([...costBefore.projectCost]);
+    expect([...costAfter.projectTierByQuarter]).toEqual([...costBefore.projectTierByQuarter]);
+    expect(costAfter.contractedValue).toBe(costBefore.contractedValue);
+    expect(costAfter.pipelineValue).toBe(costBefore.pipelineValue);
+  });
+
+  it('ranks projects the list does not name AFTER it, keeping their relative order', () => {
+    const [a, b, c, d] = s().data.projects.map((p) => p.id);
+    s().setManualOrder([a!, b!, c!, d!]);
+    // A partial list: only d and a. The rest follow, b before c as they were.
+    s().setManualOrder([d!, a!]);
+    const byRank = [...s().data.projects]
+      .sort((x, y) => x.manualRank! - y.manualRank!)
+      .map((p) => p.id);
+    expect(byRank.slice(0, 4)).toEqual([d, a, b, c]);
+    expect(new Set(s().data.projects.map((p) => p.manualRank)).size).toBe(s().data.projects.length);
+  });
+
+  it('is a no-op, same snapshot, when no rank changes', () => {
+    const ids = s().data.projects.map((p) => p.id);
+    s().setManualOrder(ids);
+    const snapshot = s().data;
+    s().setManualOrder(ids);
+    expect(s().data).toBe(snapshot);
+  });
+
+  it('leaves new and duplicated projects unranked', () => {
+    s().setManualOrder(s().data.projects.map((p) => p.id));
+    const added = s().addProject('Fresh', 'Q3.26');
+    const copy = s().duplicateProject(s().data.projects[0]!.id, 'Q3.26')!;
+    expect(s().data.projects.find((p) => p.id === added.id)!.manualRank).toBeNull();
+    expect(s().data.projects.find((p) => p.id === copy.id)!.manualRank).toBeNull();
+    expect(ranks().filter(([, r]) => r === null)).toHaveLength(2);
+  });
+});

@@ -110,6 +110,7 @@ const project = (id: string, wo: Record<string, string>, over: Partial<Project> 
   clientEstimate: null,
   creditWo: null,
   archived: false,
+  manualRank: null,
   ...over,
 });
 

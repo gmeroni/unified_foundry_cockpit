@@ -9,7 +9,13 @@
 
 import { describe, expect, it } from 'vitest';
 import { fxProject } from '@/test/fixtures';
-import { comparatorFor, matchesQuery, normalizeQuery, SORT_OPTIONS } from './projectFinder';
+import {
+  comparatorFor,
+  defaultSortKey,
+  matchesQuery,
+  normalizeQuery,
+  SORT_OPTIONS,
+} from './projectFinder';
 
 describe('normalizeQuery', () => {
   it('trims and lowercases', () => {
@@ -109,9 +115,48 @@ describe('comparatorFor', () => {
     ]);
   });
 
+  it('manual sorts by rank ascending, whatever the age or name', () => {
+    const first = fxProject('first', { manualRank: 0, createdAt: '2026-01-01T00:00:00.000Z' });
+    const second = fxProject('second', { manualRank: 1, createdAt: '2026-06-01T00:00:00.000Z' });
+    expect([second, first].sort(comparatorFor('manual')).map((p) => p.id)).toEqual([
+      'first',
+      'second',
+    ]);
+  });
+
+  it('manual puts UNRANKED projects first, newest first among them', () => {
+    // An unranked project is one added since the last reorder, and the top is
+    // where a new card appears under every other sort.
+    const ranked = fxProject('ranked', { manualRank: 0 });
+    const oldNew = fxProject('old-new', { createdAt: '2026-02-01T00:00:00.000Z' });
+    const newNew = fxProject('new-new', { createdAt: '2026-08-01T00:00:00.000Z' });
+    expect([ranked, oldNew, newNew].sort(comparatorFor('manual')).map((p) => p.id)).toEqual([
+      'new-new',
+      'old-new',
+      'ranked',
+    ]);
+  });
+
+  it('manual breaks a rank tie on newest, so the order is still total', () => {
+    const a = fxProject('a', { manualRank: 3, createdAt: '2026-01-01T00:00:00.000Z' });
+    const b = fxProject('b', { manualRank: 3, createdAt: '2026-05-01T00:00:00.000Z' });
+    expect([a, b].sort(comparatorFor('manual')).map((p) => p.id)).toEqual(['b', 'a']);
+  });
+
   it('offers a comparator for every option the Select shows', () => {
     for (const option of SORT_OPTIONS) {
       expect(typeof comparatorFor(option.value)).toBe('function');
     }
+  });
+});
+
+describe('defaultSortKey', () => {
+  it('is Newest until anybody has placed a project by hand', () => {
+    expect(defaultSortKey([fxProject('a'), fxProject('b')])).toBe('newest');
+    expect(defaultSortKey([])).toBe('newest');
+  });
+
+  it('is Manual once any project carries a rank, including rank 0', () => {
+    expect(defaultSortKey([fxProject('a'), fxProject('b', { manualRank: 0 })])).toBe('manual');
   });
 });

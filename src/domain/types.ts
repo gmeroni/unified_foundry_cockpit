@@ -139,6 +139,22 @@ export interface Project {
    * for that reason.
    */
   archived: boolean;
+  /**
+   * Where a person placed this project in the Project Estimates list, by hand.
+   * `null` = never placed. Read ONLY by that page's Manual sort
+   * (src/views/Demand/manualOrder.ts), which lists unranked projects first,
+   * newest first, then ranked ones ascending.
+   *
+   * NOT `order`, and the difference is money: `order` is the walk
+   * `src/engine/cost.ts` takes to decide which projects cross the baseline
+   * budget and bill at flex, so a display order written there reprices projects
+   * nobody touched. Nothing in the engine reads this field.
+   *
+   * One global order rather than one per section: the page's sections are per
+   * QUARTER, so a project moves between them as WOs are assigned, and a single
+   * rank keeps its relative place wherever it is listed.
+   */
+  manualRank: number | null;
 }
 
 /** A T4 role row (Project × Role). Carries a display label + the resolved skill. */

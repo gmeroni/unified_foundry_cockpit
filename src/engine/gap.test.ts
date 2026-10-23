@@ -36,6 +36,7 @@ function baseState(partial: Partial<AppState>): AppState {
         clientEstimate: null,
         creditWo: null,
         archived: false,
+        manualRank: null,
       },
     ],
     estimateRows: [

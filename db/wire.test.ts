@@ -295,6 +295,27 @@ describe('it refuses what the SCHEMA would have refused, one round trip earlier'
     expect(errorsFrom(state)).toContain('schemaVersion must be an integer');
   });
 
+  it('refuses a MISSING manualRank rather than writing it as null', () => {
+    // null is a value ("never placed by hand"); an absent key is a tab on a
+    // pre-v12 bundle, and reading it as null would erase every rank set since.
+    const state = valid() as unknown as Record<string, Record<string, unknown>[]>;
+    delete state.projects![0]!.manualRank;
+    expect(errorsFrom(state)).toContain('projects[0].manualRank must be null or an integer >= 0');
+  });
+
+  it('refuses a negative or fractional manualRank -- project_manual_rank_check', () => {
+    for (const bad of [-1, 1.5, '2']) {
+      const state = valid();
+      (state.projects[0] as unknown as Record<string, unknown>).manualRank = bad;
+      expect(errorsFrom(state), String(bad)).toContain(
+        'projects[0].manualRank must be null or an integer >= 0',
+      );
+    }
+    const ranked = valid();
+    ranked.projects[0]!.manualRank = 0;
+    expect(parse(ranked).ok).toBe(true);
+  });
+
   it('refuses a missing `order`, which is `ord integer NOT NULL` on five tables', () => {
     const collections = ['skillProfiles', 'resources', 'projects', 'estimateRows', 'sows'] as const;
     for (const collection of collections) {

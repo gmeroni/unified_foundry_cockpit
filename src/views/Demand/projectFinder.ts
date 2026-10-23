@@ -15,16 +15,30 @@
 
 import type { Project } from '@/domain/types';
 
-export type SortKey = 'newest' | 'estimate' | 'name';
+export type SortKey = 'newest' | 'estimate' | 'name' | 'manual';
 
 export const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string; title: string }> = [
   { value: 'newest', label: 'Newest', title: 'Most recently created first' },
   { value: 'estimate', label: 'Estimate', title: 'Largest client estimate first; unpriced last' },
   { value: 'name', label: 'Name', title: 'Alphabetical' },
+  {
+    value: 'manual',
+    label: 'Manual',
+    title: 'The order the cards were dragged into, shared with everyone; new projects first',
+  },
 ];
 
+/**
+ * The sort the page opens on: Manual once anybody has placed a project by hand,
+ * Newest until then. "Has anybody reordered?" is a fact about the STORE, not
+ * about this tab, so a colleague's reorder changes what everyone opens on.
+ */
+export function defaultSortKey(projects: ReadonlyArray<Pick<Project, 'manualRank'>>): SortKey {
+  return projects.some((p) => p.manualRank !== null) ? 'manual' : 'newest';
+}
+
 type Searchable = Pick<Project, 'name' | 'description' | 'woByQuarter'>;
-type Sortable = Pick<Project, 'name' | 'createdAt' | 'order' | 'clientEstimate'>;
+type Sortable = Pick<Project, 'name' | 'createdAt' | 'order' | 'clientEstimate' | 'manualRank'>;
 
 /** Normalise once in the caller, so a list scan does not redo it per project. */
 export function normalizeQuery(query: string): string {
@@ -65,7 +79,8 @@ function byNewest(a: Sortable, b: Sortable): number {
  * One project crossing that threshold reprices others by five figures; e2e/
  * estimate-edit.spec.ts demonstrates it. Sorting a view array cannot reach the
  * engine, which re-derives its own order from the store snapshot, and it must
- * stay that way.
+ * stay that way. The Manual sort is the one order that IS persisted, and it is
+ * persisted in `manualRank` for exactly this reason (manualOrder.ts).
  */
 export function comparatorFor(sortKey: SortKey): (a: Sortable, b: Sortable) => number {
   if (sortKey === 'name') {
@@ -82,6 +97,20 @@ export function comparatorFor(sortKey: SortKey): (a: Sortable, b: Sortable) => n
       if (av == null) return 1;
       if (bv == null) return -1;
       return bv - av || byNewest(a, b);
+    };
+  }
+  if (sortKey === 'manual') {
+    // UNRANKED FIRST, newest first among them, then ranked ascending. A project
+    // nobody has placed is one added since the last reorder, and the top is
+    // where a new card appears under every other sort -- handleAddProject
+    // scrolls to it either way, but it should not have to scroll far.
+    return (a, b) => {
+      const ar = a.manualRank;
+      const br = b.manualRank;
+      if (ar === null && br === null) return byNewest(a, b);
+      if (ar === null) return -1;
+      if (br === null) return 1;
+      return ar - br || byNewest(a, b);
     };
   }
   return byNewest;

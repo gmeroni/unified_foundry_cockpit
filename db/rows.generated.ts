@@ -85,6 +85,7 @@ export interface DbProject {
   client_estimate: number | null;
   credit_wo: string | null;
   archived: boolean;
+  manual_rank: number | null;
 }
 
 export interface DbProjectEstimateMonth {
