@@ -263,6 +263,17 @@ describe('validateAppState — per project', () => {
     expect(errs((r) => (project(r).archived = true))).toEqual([]);
   });
 
+  it('manualRank must be null or an integer >= 0, and a missing one is rejected', () => {
+    // Rejected, not defaulted, for the reason `archived` gives above: the v12
+    // migration is what supplies the field, and this gate must not bypass it.
+    const msg = 'projects[0].manualRank must be null or an integer >= 0';
+    expect(errs((r) => delete project(r).manualRank)).toContain(msg);
+    expect(errs((r) => (project(r).manualRank = -1))).toContain(msg);
+    expect(errs((r) => (project(r).manualRank = 0.5))).toContain(msg);
+    expect(errs((r) => (project(r).manualRank = 3))).toEqual([]);
+    expect(errs((r) => (project(r).manualRank = null))).toEqual([]);
+  });
+
   it('woByQuarter must be an object of string -> string', () => {
     const msg = 'projects[0].woByQuarter must be an object of string -> string';
     expect(errs((r) => (project(r).woByQuarter = null))).toContain(msg);

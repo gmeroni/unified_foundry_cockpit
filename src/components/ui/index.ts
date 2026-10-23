@@ -47,6 +47,7 @@ export {
   CalendarIcon,
   CopyIcon,
   DownloadIcon,
+  GripIcon,
   MoreIcon,
   NoteIcon,
   SearchIcon,

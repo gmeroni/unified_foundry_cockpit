@@ -338,6 +338,34 @@ describe('migrate', () => {
     expect(result.data!.projects.every((p) => p.archived === false)).toBe(true);
   });
 
+  it('migrates a v11 object (no manualRank) to v12, backfilling null', () => {
+    // null and not 0..n-1: "never placed by hand" is the truth about every
+    // project in a pre-v12 file, and a numbered backfill would make the page
+    // open on Manual sorted by an accident of array order.
+    // db/migrations/0005_project_manual_rank.sql leaves the same NULL.
+    const raw = rawSeed();
+    raw.schemaVersion = 11;
+    raw.projects = (raw.projects as Array<Record<string, unknown>>).map((p) => {
+      const legacy = { ...p };
+      delete legacy.manualRank;
+      return legacy;
+    });
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(result.data!.projects.every((p) => p.manualRank === null)).toBe(true);
+  });
+
+  it('keeps a rank that is already set', () => {
+    const raw = rawSeed();
+    (raw.projects as Array<Record<string, unknown>>)[2].manualRank = 0;
+    const result = migrate(raw);
+    expect(result.ok).toBe(true);
+    expect(result.data!.projects[2].manualRank).toBe(0);
+  });
+
   it('leaves an archived project archived when the field is already set', () => {
     // Idempotence with a value, not just with a shape: a v11 file re-imported
     // must not be un-shelved by a step that only checks for absence.

@@ -1,0 +1,53 @@
+-- Give a project a place in a list that a person chose by hand.
+--
+-- The Project Estimates page sorts by Newest, Estimate or Name, all derived. A
+-- delivery lead who wants "the three we are pitching on Thursday, at the top,
+-- in that order" had no way to say so, and no way for a colleague opening the
+-- same store to see it. This column is that order, stored with the data so it
+-- survives a reload and is the same for everyone.
+--
+-- WHY NOT `ord`, WHICH IS ALREADY AN ORDER ON THIS TABLE. `ord` is the order the
+-- cost engine WALKS: src/engine/cost.ts bills projects at baseline until the
+-- running man-days cross rateConfig.baselineThresholdMD, and every project
+-- after that point at flex. Reordering it to suit a reading of the page would
+-- move which projects sit past the cutoff, and so reprice projects nobody
+-- touched. src/views/Demand/projectFinder.ts and roadmapModel.ts both say a
+-- display order must never be written there; this column exists so that rule
+-- can stay true while the page still gets a persisted manual order. Nothing in
+-- src/engine reads it.
+--
+-- NULL MEANS "NOT PLACED BY HAND", AND THAT IS A STATE, NOT A GAP. A project
+-- nobody has dragged has no rank, and the Manual sort lists unranked projects
+-- first, newest first -- which is where a just-added project appears under
+-- every other sort too. So no backfill: every existing project is unranked,
+-- which is the truth, and the page's default sort stays Newest until somebody
+-- reorders (the "has anyone reordered?" question is "is any rank non-null?").
+-- That also means no DEFAULT to add and drop, unlike 0004.
+--
+-- ONE GLOBAL ORDER, NOT ONE PER SECTION OR QUARTER. The page files a project
+-- under Contracted / Pipeline / Descoped / Not yet priced PER QUARTER, so a
+-- per-section rank would need a (project, quarter, section) key and would go
+-- stale every time a WO is assigned. One integer per project, filtered by each
+-- section, keeps its relative order wherever the project is listed.
+--
+-- NOT UNIQUE. The app rewrites every rank 0..n-1 on each reorder, so ties do not
+-- arise from it; a tie that arrives some other way is broken by the page's
+-- newest-first comparator rather than refused here, because refusing it would
+-- turn a cosmetic disagreement into a 400 on a whole-snapshot write.
+--
+-- FORWARD-ONLY, LIKE EVERY MIGRATION IN THIS CHAIN, and folded back into
+-- db/schema.sql, where `manual_rank` is the LAST column of `project` for the
+-- ordinal_position reason 0004 gives for `archived`.
+ALTER TABLE project ADD COLUMN manual_rank integer CHECK (manual_rank IS NULL OR manual_rank >= 0);
+
+-- THE STORE STEPS ITS OWN SCHEMA VERSION, which 0003 and 0004 did not, and the
+-- difference is the 2026-09-10 incident (docs/backlog.md, "Nothing re-runs a
+-- migration's backfill"). writeSnapshot clears every table and re-inserts from
+-- the client's AppState, so a tab still running the v11 bundle would PUT
+-- projects with no `manualRank` and erase every rank. db/store.ts refuses a
+-- write whose schemaVersion is below meta.schema_version (StaleSchemaError, a
+-- recoverable 409) -- but only if meta has moved, and before this line it moved
+-- only when a NEW client happened to write. Moving it here closes that window
+-- from the moment the column exists. On a brand-new database there is no meta
+-- row yet and this updates nothing; db/seed.sql already says 12.
+UPDATE meta SET schema_version = 12 WHERE schema_version < 12;

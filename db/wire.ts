@@ -262,6 +262,14 @@ const ELEMENT: Record<
       e.push(`${at}.woByQuarter must be an object whose values are SOW codes`);
     }
     if (typeof p.archived !== 'boolean') e.push(`${at}.archived must be a boolean`);
+    // MISSING IS REFUSED, NOT READ AS NULL, and the difference is a lost order.
+    // `null` is a real value ("never placed by hand"); an absent key is a tab
+    // still running a pre-v12 bundle, and writing its projects as null would
+    // erase every rank anybody set. A 400 leaves that tab's edit in the tab and
+    // the store's order intact -- db/migrations/0005_project_manual_rank.sql.
+    if (!(p.manualRank === null || (isInteger(p.manualRank) && p.manualRank >= 0))) {
+      e.push(`${at}.manualRank must be null or an integer >= 0`);
+    }
     checkFundingSplit(p.fundingSplit, `${at}.fundingSplit`, p.fundingSource, e);
   },
 

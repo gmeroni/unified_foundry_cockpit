@@ -198,6 +198,10 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
       if (typeof p.archived !== 'boolean') {
         errors.push(`projects[${i}].archived must be a boolean`);
       }
+      const rank = p.manualRank;
+      if (!(rank === null || (typeof rank === 'number' && Number.isInteger(rank) && rank >= 0))) {
+        errors.push(`projects[${i}].manualRank must be null or an integer >= 0`);
+      }
     });
   }
 

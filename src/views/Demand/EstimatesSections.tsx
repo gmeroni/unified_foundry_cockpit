@@ -18,13 +18,19 @@
 // THE JUMP IS THE FIRST ACTION, ahead of Clear search, and that ordering is the
 // whole point: a search that matched something has not failed, the page is
 // merely pointed at the wrong quarter, and the useful move is to go there.
+//
+// EVERY LIVE LIST CAN BE REORDERED, THE SHELF CANNOT. A move is within the list
+// the card is shown in (ProjectList.tsx keeps a drag inside it), and applied to
+// the one global order (manualOrder.ts), so a section and the flat list differ
+// only in which neighbours a step lands next to.
 
 import { useState } from 'react';
-import type { Project } from '@/domain/types';
+import type { ID, Project } from '@/domain/types';
 import { Button, EmptyState } from '@/components/ui';
 import { ProjectList } from './ProjectList';
 import type { ProjectSection } from './projectSections';
 import type { DemandModel } from './demandModel';
+import type { DropEdge } from './manualOrder';
 
 export interface EstimatesSectionsProps {
   model: DemandModel;
@@ -38,6 +44,8 @@ export interface EstimatesSectionsProps {
   onToggleCollapsed: (id: string) => void;
   isMergeSelected: (id: string) => boolean;
   onToggleMerge: (id: string) => void;
+  /** Reorder within a live list. Not offered on the archived shelf. */
+  onMove: (movingId: ID, targetId: ID, edge: DropEdge) => boolean;
 
   /** The three mutually exclusive ways out of an empty page. */
   onJump: (quarter: string) => void;
@@ -105,6 +113,7 @@ export function EstimatesSections(p: EstimatesSectionsProps) {
               onToggleCollapsed={p.onToggleCollapsed}
               isMergeSelected={p.isMergeSelected}
               onToggleMerge={p.onToggleMerge}
+              onMove={p.onMove}
             />
           </section>
         ))
@@ -115,6 +124,7 @@ export function EstimatesSections(p: EstimatesSectionsProps) {
           onToggleCollapsed={p.onToggleCollapsed}
           isMergeSelected={p.isMergeSelected}
           onToggleMerge={p.onToggleMerge}
+          onMove={p.onMove}
         />
       )}
 

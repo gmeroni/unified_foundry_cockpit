@@ -12,8 +12,18 @@
 //
 // Remove is still guarded by the same ConfirmDialog; only the thing you click to
 // reach it changed.
+//
+// THE MOVE CONTROLS LEAD THE ROW, IN ONE CELL WITH THE CHEVRON. A grip to drag
+// and an up/down pair for the keyboard, present only when the list passes
+// `reorder` (the archived shelf does not: it is out of the plan, and its order
+// is not worth a control). They share the chevron's grid cell rather than
+// taking a track of their own because `--pc-cols` is one declaration for every
+// collapsed card on the page, shelf included, and a seventh track the shelf
+// leaves empty would shift its every column by one. The grip is aria-hidden:
+// it is a pointer affordance, and the two buttons beside it are the same
+// action for everyone else. ProjectList.tsx owns the drag state.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type DragEvent } from 'react';
 import type { Project } from '@/domain/types';
 import { formatDate, formatMD, formatMoney, formatMoneyK, formatSignedMoney } from '@/lib/format';
 import { useCost, useData } from '@/state/hooks';
@@ -21,8 +31,10 @@ import { useStore } from '@/state/store';
 import {
   ArchiveIcon,
   Button,
+  ChevronIcon,
   ConfirmDialog,
   CopyIcon,
+  GripIcon,
   Menu,
   MoneyInput,
   NoteIcon,
@@ -36,6 +48,7 @@ import { FundingSplitBreakdown } from './FundingSplitBreakdown';
 import { DuplicateProjectDialog } from './DuplicateProjectDialog';
 import { ShiftProjectDialog } from './ShiftProjectDialog';
 import { ProjectDescriptionDialog } from './ProjectDescriptionDialog';
+import type { DropEdge } from './manualOrder';
 import { FUND_MOD } from '@/domain/funding';
 import { fundingShares, projectEstimateSplit, woFor, woLabeller } from '@/derive/project';
 
@@ -47,6 +60,24 @@ export interface ProjectCardProps {
   mergeSelected?: boolean;
   /** Toggle this project in/out of the merge selection (collapsed cards only). */
   onToggleMerge?: () => void;
+  /** The move controls and drop target. Omit for a list that cannot be reordered. */
+  reorder?: CardReorder;
+}
+
+/** Everything a card needs to be moved within its list; ProjectList builds it. */
+export interface CardReorder {
+  /** False on the first / last card of the list it is shown in. */
+  canUp: boolean;
+  canDown: boolean;
+  onStep: (delta: -1 | 1) => void;
+  onDragStart: (e: DragEvent<HTMLElement>) => void;
+  onDragEnd: () => void;
+  onDragOver: (e: DragEvent<HTMLElement>) => void;
+  onDrop: (e: DragEvent<HTMLElement>) => void;
+  /** This card is the one being dragged. */
+  dragging: boolean;
+  /** Where a drop on this card would land, while something is over it. */
+  dropEdge: DropEdge | null;
 }
 
 const HINT_LEN = 180;
@@ -64,6 +95,7 @@ export function ProjectCard({
   onToggleCollapsed,
   mergeSelected = false,
   onToggleMerge,
+  reorder,
 }: ProjectCardProps) {
   const cost = useCost();
   const data = useData();
@@ -108,6 +140,8 @@ export function ProjectCard({
     collapsed && mergeSelected ? 'project-card--merge-selected' : '',
     descoped ? 'project-card--descoped' : '',
     archived ? 'project-card--archived' : '',
+    reorder?.dragging ? 'project-card--dragging' : '',
+    reorder?.dropEdge ? `project-card--drop-${reorder.dropEdge}` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -166,19 +200,64 @@ export function ProjectCard({
   );
 
   return (
-    <section className={className} id={`project-card-${project.id}`}>
+    <section
+      className={className}
+      id={`project-card-${project.id}`}
+      onDragOver={reorder?.onDragOver}
+      onDrop={reorder?.onDrop}
+    >
       <div className="project-card__header">
-        <button
-          type="button"
-          className="project-card__collapse"
-          aria-expanded={!collapsed}
-          aria-controls={bodyId}
-          aria-label={collapsed ? `Expand ${project.name}` : `Collapse ${project.name}`}
-          title={collapsed ? 'Expand' : 'Collapse'}
-          onClick={onToggleCollapsed}
-        >
-          <span className="project-card__chevron" aria-hidden="true" />
-        </button>
+        <span className="project-card__lead">
+          {reorder && (
+            <span className="pc-move">
+              <span
+                className="pc-move__grip"
+                draggable
+                onDragStart={reorder.onDragStart}
+                onDragEnd={reorder.onDragEnd}
+                title="Drag to reorder"
+                aria-hidden="true"
+              >
+                <GripIcon />
+              </span>
+              <span className="pc-move__steps">
+                <button
+                  type="button"
+                  className="pc-move__btn"
+                  data-dir="up"
+                  aria-label={`Move ${project.name} up`}
+                  title="Move up"
+                  disabled={!reorder.canUp}
+                  onClick={() => reorder.onStep(-1)}
+                >
+                  <ChevronIcon dir="up" size={12} />
+                </button>
+                <button
+                  type="button"
+                  className="pc-move__btn"
+                  data-dir="down"
+                  aria-label={`Move ${project.name} down`}
+                  title="Move down"
+                  disabled={!reorder.canDown}
+                  onClick={() => reorder.onStep(1)}
+                >
+                  <ChevronIcon dir="down" size={12} />
+                </button>
+              </span>
+            </span>
+          )}
+          <button
+            type="button"
+            className="project-card__collapse"
+            aria-expanded={!collapsed}
+            aria-controls={bodyId}
+            aria-label={collapsed ? `Expand ${project.name}` : `Collapse ${project.name}`}
+            title={collapsed ? 'Expand' : 'Collapse'}
+            onClick={onToggleCollapsed}
+          >
+            <span className="project-card__chevron" aria-hidden="true" />
+          </button>
+        </span>
 
         {collapsed ? (
           <>

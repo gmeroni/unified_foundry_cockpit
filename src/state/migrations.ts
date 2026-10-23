@@ -356,6 +356,30 @@ function migrateV10toV11(s: RawState): RawState {
 }
 
 /**
+ * v11 -> v12: add a per-project `manualRank`. Backfilled to null — "never placed
+ * by hand", which is true of every project in a pre-v12 snapshot, and which the
+ * Manual sort lists newest first, so an imported file reads exactly as before.
+ *
+ * Idempotent: a project already carrying a rank (or an explicit null) is left
+ * alone.
+ *
+ * The same value db/migrations/0005_project_manual_rank.sql leaves in the column
+ * (it adds it with no DEFAULT, so existing rows read NULL) and that
+ * db/sqliteSource.ts supplies for the pre-Postgres file. Three paths, one value.
+ */
+function migrateV11toV12(s: RawState): RawState {
+  const next: RawState = { ...s };
+  if (Array.isArray(next.projects)) {
+    next.projects = next.projects.map((p: unknown) => {
+      if (!isRecord(p)) return p;
+      if (p.manualRank === null || typeof p.manualRank === 'number') return p;
+      return { ...p, manualRank: null };
+    });
+  }
+  return next;
+}
+
+/**
  * The ordered migration chain, each step tagged with the version it produces.
  *
  * Every step is also individually idempotent, and until now the chain relied on
@@ -381,6 +405,7 @@ const MIGRATIONS: ReadonlyArray<MigrationStep> = [
   { to: 9, apply: migrateV8toV9 },
   { to: 10, apply: migrateV9toV10 },
   { to: 11, apply: migrateV10toV11 },
+  { to: 12, apply: migrateV11toV12 },
 ];
 
 export function migrate(raw: unknown): MigrateResult {

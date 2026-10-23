@@ -97,6 +97,7 @@ export function fxProject(id: string, over: Partial<Project> = {}): Project {
     clientEstimate: null,
     creditWo: null,
     archived: false,
+    manualRank: null,
     ...over,
   };
 }
@@ -130,7 +131,7 @@ export function fxSow(code: string, order = 0, over: Partial<Sow> = {}): Sow {
 /** A complete, valid AppState with no projects — compose the rest per test. */
 export function fxState(over: Partial<AppState> = {}): AppState {
   return {
-    schemaVersion: 11,
+    schemaVersion: 12,
     period: { label: 'Q3.26', months: ['2026-07', '2026-08', '2026-09'] },
     estimateMonths: ['2026-07'],
     skillProfiles: FX_SKILLS.map((s) => ({ ...s })),

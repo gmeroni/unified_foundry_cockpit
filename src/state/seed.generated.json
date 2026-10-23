@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 11,
+  "schemaVersion": 12,
   "period": {
     "label": "Q3.26",
     "months": [
@@ -937,7 +937,8 @@
       "descoped": false,
       "clientEstimate": null,
       "creditWo": null,
-      "archived": false
+      "archived": false,
+      "manualRank": null
     },
     {
       "id": "prj-02",
@@ -958,7 +959,8 @@
       "descoped": false,
       "clientEstimate": null,
       "creditWo": null,
-      "archived": false
+      "archived": false,
+      "manualRank": null
     },
     {
       "id": "prj-03",
@@ -979,7 +981,8 @@
       "descoped": false,
       "clientEstimate": null,
       "creditWo": null,
-      "archived": false
+      "archived": false,
+      "manualRank": null
     },
     {
       "id": "prj-04",
@@ -1000,7 +1003,8 @@
       "descoped": false,
       "clientEstimate": null,
       "creditWo": null,
-      "archived": false
+      "archived": false,
+      "manualRank": null
     },
     {
       "id": "prj-05",
@@ -1021,7 +1025,8 @@
       "descoped": false,
       "clientEstimate": null,
       "creditWo": null,
-      "archived": false
+      "archived": false,
+      "manualRank": null
     },
     {
       "id": "prj-06",
@@ -1040,7 +1045,8 @@
       "descoped": false,
       "clientEstimate": null,
       "creditWo": null,
-      "archived": false
+      "archived": false,
+      "manualRank": null
     },
     {
       "id": "prj-07",
@@ -1059,7 +1065,8 @@
       "descoped": false,
       "clientEstimate": null,
       "creditWo": null,
-      "archived": false
+      "archived": false,
+      "manualRank": null
     },
     {
       "id": "prj-08",
@@ -1080,7 +1087,8 @@
       "descoped": false,
       "clientEstimate": null,
       "creditWo": null,
-      "archived": false
+      "archived": false,
+      "manualRank": null
     }
   ],
   "estimateRows": [

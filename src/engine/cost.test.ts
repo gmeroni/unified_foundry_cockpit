@@ -57,6 +57,7 @@ function proj(id: string, wo: string | null, order = 0): Project {
     clientEstimate: null,
     creditWo: null,
     archived: false,
+    manualRank: null,
   };
 }
 

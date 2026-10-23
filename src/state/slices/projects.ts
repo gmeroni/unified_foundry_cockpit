@@ -23,7 +23,7 @@ import {
   shiftMonth,
 } from '@/engine/time';
 import type { Slice } from './types';
-import { nextOrder, patchById, withProjects } from './shared';
+import { nextOrder, patchById, touch, withProjects } from './shared';
 
 /** Which end of a project's horizon to extend, and by how many months. */
 export interface HorizonExtension {
@@ -121,6 +121,19 @@ export interface ProjectsSlice {
    * it, which is what makes un-archiving exact.
    */
   setProjectArchived: (projectId: ID, archived: boolean) => void;
+
+  /**
+   * Store a hand-chosen list order: `manualRank` becomes each id's index in
+   * `orderedIds`. Projects the list does not name keep their relative order and
+   * are ranked after it, so a caller working from a stale or partial list
+   * cannot leave two projects on one rank. A no-op when no rank changes.
+   *
+   * NEVER `order`. That is the cost engine's baseline-cutoff walk
+   * (src/engine/cost.ts), and writing a display order there reprices projects
+   * the user never touched. This action does not read or write it, and
+   * store.test.ts pins that the cost is identical before and after.
+   */
+  setManualOrder: (orderedIds: ReadonlyArray<ID>) => void;
 }
 
 /**
@@ -161,6 +174,9 @@ export const createProjectsSlice: Slice<ProjectsSlice> = (set) => ({
         clientEstimate: null,
         creditWo: null,
         archived: false,
+        // Unranked: the Manual sort lists unranked projects first, so a new
+        // card appears at the top there as it does under every other sort.
+        manualRank: null,
       };
       return { data: withProjects(state.data, [...state.data.projects, created]) };
     });
@@ -242,6 +258,9 @@ export const createProjectsSlice: Slice<ProjectsSlice> = (set) => ({
         // archived source -- the point of duplicating a shelved project is to
         // revive the shape of it, not the shelving.
         archived: false,
+        // Not the source's rank: two projects on one rank is a tie, and a copy
+        // is a new card, which the Manual sort puts at the top like any other.
+        manualRank: null,
       };
 
       // Copy rows (new ids) + their monthly FTE cells, shifted to the new horizon.
@@ -350,6 +369,30 @@ export const createProjectsSlice: Slice<ProjectsSlice> = (set) => ({
       // `estimateMonths` union, because an archived project's months no longer
       // belong to the horizon the roll-ups and the quarter picker read.
       return projects ? { data: withProjects(state.data, projects) } : state;
+    }),
+
+  setManualOrder: (orderedIds) =>
+    set((state) => {
+      const rank = new Map<ID, number>();
+      for (const id of orderedIds) if (!rank.has(id)) rank.set(id, rank.size);
+      // The ones the caller did not name, after the named ones, in the order
+      // they already had (ranked ascending, then unranked in array order).
+      const rest = state.data.projects
+        .filter((p) => !rank.has(p.id))
+        .map((p, i) => ({ id: p.id, key: p.manualRank ?? Number.MAX_SAFE_INTEGER, i }))
+        .sort((a, b) => a.key - b.key || a.i - b.i);
+      for (const { id } of rest) rank.set(id, rank.size);
+
+      let changed = false;
+      const projects = state.data.projects.map((p) => {
+        const manualRank = rank.get(p.id) ?? null;
+        if (manualRank === p.manualRank) return p;
+        changed = true;
+        return { ...p, manualRank };
+      });
+      // `touch`, not `withProjects`: a rank moves no month, so the global
+      // horizon cannot change and re-deriving it would be wasted work.
+      return changed ? { data: touch(state.data, { projects }) } : state;
     }),
 
   removeProjectEstimateMonth: (projectId, monthKey) =>
