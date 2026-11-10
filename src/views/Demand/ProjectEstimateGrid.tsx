@@ -2,14 +2,37 @@
 // element of the card: a role row per EstimateRow (editable label + a
 // secondary skill-mapping caption + remove), a reference Rate column, 3
 // FTE-by-month cells, a read-only row total, and a per-month totals footer.
+//
+// ROWS ARE REORDERED BY A GRIP AT THE START OF THE ROLE CELL — drag it, or
+// focus it and press Alt+↑/↓. One small control rather than the project card's
+// grip-plus-two-chevrons, because the Role column is the grid's tightest track
+// and every pixel it spends on chrome is taken from the label. The move is
+// stated with manualOrder.ts's helpers and written to `EstimateRow.order`.
+// The row's dragover/drop stop propagation: the project card around this grid
+// is itself a drop target for card moves, and a row must never land there.
 
-import { useCallback, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+} from 'react';
 import type { EstimateRow, Project } from '@/domain/types';
 import { cellMD, monthLabel, orderedQuarters, quarterKeyOf, resolveCellRate } from '@/engine';
 import { formatFte, formatMoney, formatMoneyK } from '@/lib/format';
-import { DataGrid, type DataGridColumn, type DataGridFooterCell } from '@/components/DataGrid';
+import {
+  DataGrid,
+  type DataGridColumn,
+  type DataGridFooterCell,
+  type DataGridRowProps,
+} from '@/components/DataGrid';
 import { FteCell } from '@/components/cells/FteCell';
-import { Button, CloseIcon, Select } from '@/components/ui';
+import { Button, CloseIcon, GripIcon, Select } from '@/components/ui';
+import { announce } from '@/components/announce';
+import { edgeAt, moveInOrder, stepTarget, type DropEdge } from './manualOrder';
 import { useCost, useData, useOrderedSkills } from '@/state/hooks';
 import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
@@ -69,7 +92,14 @@ function RoleLabelInput({ row, onCommit }: { row: EstimateRow; onCommit: (next: 
     onCommit,
   });
 
-  return <input className="estimate-role__label" aria-label="Role label" {...inputProps} />;
+  return (
+    <input
+      className="estimate-role__label"
+      aria-label="Role label"
+      title={row.roleLabel}
+      {...inputProps}
+    />
+  );
 }
 
 export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
@@ -81,6 +111,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
   const setEstimate = useStore((s) => s.setEstimate);
   const addEstimateRow = useStore((s) => s.addEstimateRow);
   const setRowRateOverride = useStore((s) => s.setRowRateOverride);
+  const reorderEstimateRows = useStore((s) => s.reorderEstimateRows);
 
   // The month columns are driven by THIS project's own estimate horizon (each
   // project spans its own months), not the global union or the capacity quarter.
@@ -90,6 +121,96 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
     () =>
       data.estimateRows.filter((r) => r.projectId === project.id).sort((a, b) => a.order - b.order),
     [data.estimateRows, project.id],
+  );
+
+  // ---- Row reordering -------------------------------------------------------
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<{ id: string; edge: DropEdge } | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  // Focus follows a keyboard-moved row: React moves the keyed <tr>, which
+  // blurs the grip inside it.
+  const refocusId = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = refocusId.current;
+    if (!id) return;
+    refocusId.current = null;
+    gridRef.current
+      ?.querySelector<HTMLButtonElement>(`.estimate-role__grip[data-row-id="${id}"]`)
+      ?.focus();
+  });
+
+  const rowIds = useMemo(() => rows.map((r) => r.id), [rows]);
+  const labelOf = useCallback(
+    (id: string) => rows.find((r) => r.id === id)?.roleLabel ?? '',
+    [rows],
+  );
+
+  /** Apply a move; true when the order actually changed. */
+  const moveRow = useCallback(
+    (movingId: string, targetId: string, edge: DropEdge): boolean => {
+      const next = moveInOrder(rowIds, movingId, targetId, edge);
+      if (!next) return false;
+      reorderEstimateRows(project.id, next);
+      announce(
+        `Moved ${labelOf(movingId)} ${edge === 'before' ? 'above' : 'below'} ${labelOf(targetId)}.`,
+      );
+      return true;
+    },
+    [rowIds, reorderEstimateRows, project.id, labelOf],
+  );
+
+  const clearDrag = useCallback(() => {
+    setDragId(null);
+    setOver(null);
+  }, []);
+
+  const onGripDragStart = useCallback((e: DragEvent<HTMLElement>, id: string) => {
+    e.stopPropagation();
+    setDragId(id);
+    // Firefox starts no drag without data; the id is also the honest payload.
+    e.dataTransfer?.setData('text/plain', id);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+    const tr = e.currentTarget.closest('tr');
+    if (tr && e.dataTransfer?.setDragImage) e.dataTransfer.setDragImage(tr, 16, 16);
+  }, []);
+
+  const onGripKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLElement>, id: string) => {
+      if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      // Ours, not DataGrid's arrow-key roving.
+      e.preventDefault();
+      e.stopPropagation();
+      const step = stepTarget(rowIds, id, e.key === 'ArrowUp' ? -1 : 1);
+      if (step && moveRow(id, step.targetId, step.edge)) refocusId.current = id;
+    },
+    [rowIds, moveRow],
+  );
+
+  const rowProps = useCallback(
+    (row: EstimateRow): DataGridRowProps => ({
+      className:
+        (dragId === row.id ? 'estimate-row--dragging' : '') +
+        (over?.id === row.id ? ` estimate-row--drop-${over.edge}` : ''),
+      onDragOver: (e) => {
+        if (dragId === null) return; // not a row drag — let the card see it
+        e.stopPropagation();
+        if (dragId === row.id) return;
+        e.preventDefault(); // this is what makes the row a drop target
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        const edge = edgeAt(e.clientY, e.currentTarget.getBoundingClientRect());
+        if (over?.id !== row.id || over.edge !== edge) setOver({ id: row.id, edge });
+      },
+      onDrop: (e) => {
+        if (dragId === null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const moving = dragId;
+        const edge = over?.id === row.id ? over.edge : 'before';
+        clearDrag();
+        if (moving !== row.id) moveRow(moving, row.id, edge);
+      },
+    }),
+    [dragId, over, clearDrag, moveRow],
   );
 
   const estimateByKey = useMemo(() => {
@@ -280,10 +401,25 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
         key: 'role',
         header: 'Role',
         sticky: true,
-        width: '168px',
+        // 240, not 168: at 168 the label kept ~100px and "Functional Analyst"
+        // clipped. The months (shared remainder) pay for it, ~6px each at 12.
+        width: '240px',
         render: (row) => (
           <div className="estimate-role">
             <div className="estimate-role__main">
+              <button
+                type="button"
+                className="estimate-role__grip"
+                data-row-id={row.id}
+                draggable
+                onDragStart={(e) => onGripDragStart(e, row.id)}
+                onDragEnd={clearDrag}
+                onKeyDown={(e) => onGripKeyDown(e, row.id)}
+                aria-label={`Reorder ${row.roleLabel} (Alt+Up / Alt+Down)`}
+                title="Drag to reorder, or Alt+↑/↓"
+              >
+                <GripIcon size={12} />
+              </button>
               <RoleLabelInput
                 row={row}
                 onCommit={(next) => updateEstimateRow(row.id, { roleLabel: next })}
@@ -377,6 +513,9 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
       updateEstimateRow,
       removeEstimateRow,
       setRowRateOverride,
+      onGripDragStart,
+      onGripKeyDown,
+      clearDrag,
     ],
   );
 
@@ -462,7 +601,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
   };
 
   return (
-    <div className="estimate-grid">
+    <div className="estimate-grid" ref={gridRef}>
       <ProjectHorizonBar project={project} />
 
       <DataGrid
@@ -471,6 +610,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
         footerRows={[totalsRow, runRateRow]}
         rows={rows}
         rowKey={(row) => row.id}
+        rowProps={rowProps}
         fit
       />
 
