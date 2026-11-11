@@ -553,6 +553,45 @@ describe('setProjectQuarterWO', () => {
   });
 });
 
+describe('reorderEstimateRows', () => {
+  const orderOf = (projectId: string) =>
+    s()
+      .data.estimateRows.filter((r) => r.projectId === projectId)
+      .sort((a, b) => a.order - b.order)
+      .map((r) => r.roleLabel);
+
+  it("rewrites one project's row order and leaves every other project's alone", () => {
+    const skill = s().data.skillProfiles[0]!.id;
+    const p = s().addProject('reorder-me');
+    const a = s().addEstimateRow(p.id, 'A', skill);
+    const b = s().addEstimateRow(p.id, 'B', skill);
+    const c = s().addEstimateRow(p.id, 'C', skill);
+    const others = s()
+      .data.estimateRows.filter((r) => r.projectId !== p.id)
+      .map((r) => [r.id, r.order]);
+
+    s().reorderEstimateRows(p.id, [c.id, a.id, b.id]);
+
+    expect(orderOf(p.id)).toEqual(['C', 'A', 'B']);
+    expect(
+      s()
+        .data.estimateRows.filter((r) => r.projectId !== p.id)
+        .map((r) => [r.id, r.order]),
+    ).toEqual(others);
+  });
+
+  it('is a no-op (same data identity) when nothing moves', () => {
+    const skill = s().data.skillProfiles[0]!.id;
+    const p = s().addProject('still');
+    const a = s().addEstimateRow(p.id, 'A', skill);
+    const b = s().addEstimateRow(p.id, 'B', skill);
+    s().reorderEstimateRows(p.id, [a.id, b.id]);
+    const before = s().data;
+    s().reorderEstimateRows(p.id, [a.id, b.id]);
+    expect(s().data).toBe(before);
+  });
+});
+
 describe('setRowRateOverride', () => {
   it('sets a flat rate override on a row, then clears it back to null', () => {
     const p = s().addProject('temp');

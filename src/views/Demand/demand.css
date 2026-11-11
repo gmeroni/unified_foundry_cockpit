@@ -354,7 +354,7 @@
 /* THE RAIL STACKS UNDER THE LIST UNTIL 2560, the same trade capacity.css
    makes and for the same reason: 1400 is not reclaimed width on a screen
    whose first region wants all of it. An estimate grid is `DataGrid fit` —
-   fixed layout, no horizontal scroll — with Role 168 + Rate 96 + Avg 64
+   fixed layout, no horizontal scroll — with Role 240 + Rate 96 + Avg 64
    fixed, and a year-crossing horizon makes twelve months ordinary. Beside a
    400px rail at 1460 that left ~46px a month and the FTE values clipped;
    stacked, the same twelve get ~85px. From 2560 the shared rule holds the

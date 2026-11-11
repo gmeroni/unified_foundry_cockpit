@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type DragEvent,
   type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -76,6 +77,15 @@ export interface DataGridProps<T> {
   /** Optional band label (e.g. an "Area") rendered as a full-width spanning
    * row whenever it changes from the previous row. */
   rowGroupLabel?: (row: T, i: number) => string | null;
+  /** Optional per-body-row extras (a class and drag-and-drop targets), for a
+   * consumer that lets rows be reordered. Opt-in; omitted rows are unchanged. */
+  rowProps?: (row: T, i: number) => DataGridRowProps | undefined;
+}
+
+export interface DataGridRowProps {
+  className?: string;
+  onDragOver?: (e: DragEvent<HTMLTableRowElement>) => void;
+  onDrop?: (e: DragEvent<HTMLTableRowElement>) => void;
 }
 
 type Coord = { r: number; c: number };
@@ -120,6 +130,7 @@ export function DataGrid<T>({
   fit = false,
   className,
   rowGroupLabel,
+  rowProps,
 }: DataGridProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const groupRowRef = useRef<HTMLTableRowElement>(null);
@@ -435,6 +446,7 @@ export function DataGrid<T>({
                 const showBand = label != null && label !== lastBandLabel;
                 lastBandLabel = label;
                 const key = rowKey(row, r);
+                const extra = rowProps?.(row, r);
                 return (
                   <Fragment key={key}>
                     {showBand && (
@@ -449,7 +461,12 @@ export function DataGrid<T>({
                         </th>
                       </tr>
                     )}
-                    <tr role="row" className="dg__row">
+                    <tr
+                      role="row"
+                      className={'dg__row' + (extra?.className ? ` ${extra.className}` : '')}
+                      onDragOver={extra?.onDragOver}
+                      onDrop={extra?.onDrop}
+                    >
                       {columns.map((col, c) => (
                         <td
                           key={col.key}

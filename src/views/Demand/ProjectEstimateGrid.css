@@ -42,14 +42,62 @@
   border-color: var(--c-border);
 }
 
+/* The remove button is hidden until its row is hovered or holds focus, so the
+   label keeps that width the rest of the time. Still in the DOM and in the tab
+   order: tabbing to it is :focus-within, which shows it. */
 .estimate-role__remove {
   flex: 0 0 auto;
-  opacity: 0.6;
+  opacity: 0;
   transition: opacity 120ms ease;
 }
 
-.estimate-role__remove:hover {
+.dg__row:hover .estimate-role__remove,
+.dg__row:focus-within .estimate-role__remove {
+  opacity: 0.6;
+}
+
+.dg__row .estimate-role__remove:hover,
+.dg__row .estimate-role__remove:focus-visible {
   opacity: 1;
+}
+
+/* Row reorder grip: 12px wide, muted, the one move control a row carries. */
+.estimate-role__grip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 22px;
+  margin-left: calc(-1 * var(--sp-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-faint);
+  cursor: grab;
+}
+
+.estimate-role__grip:hover {
+  color: var(--c-text);
+  background: var(--c-surface-2);
+}
+
+.estimate-role__grip:active {
+  cursor: grabbing;
+}
+
+.estimate-row--dragging > .dg__cell {
+  opacity: 0.45;
+}
+
+/* Drop indicator: an accent line on the edge the row will land against. */
+tbody .dg__row.estimate-row--drop-before > .dg__cell {
+  box-shadow: inset 0 2px 0 var(--c-accent);
+}
+
+tbody .dg__row.estimate-row--drop-after > .dg__cell {
+  box-shadow: inset 0 -2px 0 var(--c-accent);
 }
 
 /* Skill mapping — secondary caption by default, becomes a real select once
