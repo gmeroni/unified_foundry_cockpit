@@ -352,18 +352,33 @@ describe('the row readout', () => {
 });
 
 describe('the row map', () => {
-  it('puts the lanes under the header and the cover strip under the lanes', () => {
-    // Spelled once, because `lane + HEADER_ROWS + 2` at six call sites is how
+  it('puts the bars under the header and the cover strip under the bars', () => {
+    // Spelled once, because `order + HEADER_ROWS + 2` at six call sites is how
     // the previous version shipped a `1 / -1` that collapsed to one row.
     const rows = rowMap(5);
     expect(rows.marker).toBe(4);
-    expect(rows.firstLane).toBe(5);
-    expect(rows.laneRow(0)).toBe(5);
-    expect(rows.laneRow(4)).toBe(9);
+    expect(rows.firstBar).toBe(5);
+    expect(rows.barRow(0)).toBe(5);
+    expect(rows.barRow(4)).toBe(9);
     expect(rows.coverCaption).toBe(10);
     expect(rows.coverBar).toBe(11);
     expect(rows.coverCount).toBe(12);
     expect(rows.total).toBe(12);
+  });
+
+  it('grows by one row per bar and by nothing else', () => {
+    // THE POINT OF THE REWRITE: 23 bars are 23 rows. The old map was fed the
+    // packed lane count (~8), which is what let bars share a row.
+    expect(rowMap(23).coverCaption - rowMap(8).coverCaption).toBe(15);
+    expect(rowMap(23).total - rowMap(23).coverCaption).toBe(2);
+  });
+
+  it('puts month 0 in column 2, because column 1 is the name gutter', () => {
+    // A bar placed at `index + 1` lands one month early — under the wrong
+    // header and a column short of the cut — and nothing throws.
+    const rows = rowMap(1);
+    expect(rows.col(0)).toBe(2);
+    expect(rows.col(14)).toBe(16);
   });
 });
 

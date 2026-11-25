@@ -68,27 +68,35 @@ export const FUND_CODE: Record<FundMod, string> = {
  *
  * `HEADER_ROWS` is the model's — fiscal year, quarter, months — and is not
  * this view's to move. Everything after it is: a marker row the two tags own,
- * the lanes, and the three rows of the cover strip. Spelled once here rather
- * than as `lane + HEADER_ROWS + 2` at six call sites, which is the arrangement
- * that produced a `1 / -1` silently collapsing to a single row last time.
+ * ONE ROW PER BAR, and the three rows of the cover strip. Spelled once here
+ * rather than as `order + HEADER_ROWS + 2` at six call sites, which is the
+ * arrangement that produced a `1 / -1` silently collapsing to a single row
+ * last time.
+ *
+ * THE COLUMNS ARE SPELLED HERE TOO. Column 1 is the name gutter, so month `i`
+ * is column `i + 2` — `col(i)`. A bar placed at `i + 1` lands one month early,
+ * under the wrong header and a column short of the cut, and nothing throws.
  *
  * IN THE MODEL FILE AND NOT BESIDE THE GRID because it is arithmetic, and
  * because a component module that also exports a helper loses fast refresh —
  * `react-refresh/only-export-components` is a lint error in this repo.
  */
-export function rowMap(laneCount: number) {
+export function rowMap(rowCount: number) {
   const marker = HEADER_ROWS + 1;
-  const firstLane = marker + 1;
-  const coverCaption = firstLane + laneCount;
+  const firstBar = marker + 1;
+  const coverCaption = firstBar + rowCount;
   return {
     marker,
-    firstLane,
-    laneRow: (lane: number) => firstLane + lane,
+    firstBar,
+    /** The grid row a bar occupies, by its place in {@link pageOrder}. */
+    barRow: (order: number) => firstBar + order,
     coverCaption,
     coverBar: coverCaption + 1,
     coverCount: coverCaption + 2,
     /** Every row, for an overlay that runs the whole height. */
     total: coverCaption + 2,
+    /** The grid column month `index` (0-based) sits in: after the gutter. */
+    col: (index: number) => index + 2,
   };
 }
 
@@ -515,7 +523,7 @@ export function buildRoadmapRead(
       : `${cap(countWord(monthCount))} ${plural(monthCount, 'month')}, and the cut-off is one straight line`;
 
   const fieldNote =
-    'The quarter picker does not scope this view. A lane is not a project — projects whose months never overlap share one.';
+    'The quarter picker does not scope this view. Each row is one initiative, or one project when you switch to Per project.';
 
   const coverCaption = 'Projects with signed cover, by month';
   const coverCut =
@@ -693,9 +701,11 @@ function quarterCountPhrase(n: number): string {
  * members carry their own, and `drawnMembers` is the same source the state
  * table and the cover strip count from, so the three cannot disagree.
  *
- * IT IS THE ONE PART OF THE LABEL THAT DROPS ON A NARROW BAR, and that is
- * argued in roadmap.css rather than here: the panels below repeat it verbatim,
- * so it is the only thing on the field that is a duplicate of a table.
+ * IT SITS IN THE NAME GUTTER AND NEVER DROPS. It used to be the first thing a
+ * narrow bar lost, because the panels below repeat it; the gutter has a fixed
+ * measure that does not depend on a bar's width, and it is also the TEXT that
+ * says what the bar's pattern means — hatched is "unsigned", a broken run is
+ * "not priced" — so a reader never has to decode a pattern alone.
  */
 export function rowReadout(row: Pick<RoadmapRow, 'state' | 'members'>): string {
   if (row.state === 'archived') return 'archived';

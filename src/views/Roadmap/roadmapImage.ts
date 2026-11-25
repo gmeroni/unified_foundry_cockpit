@@ -24,7 +24,16 @@
 //
 // BARS ARE PACKED INTO LANES, so a row is not a project and there is no label
 // gutter to put a name in — the label rides over the bar, exactly as it does
-// on screen and on the slide this is modelled on.
+// on the slide this is modelled on.
+//
+// THE PAGE NO LONGER DOES THIS, AND THE SLIDE STILL DOES, ON PURPOSE. The page
+// gave every bar a row of its own, with its name in a sticky gutter, because a
+// scrolling page can be as tall as its data needs. A 1280x720 slide cannot: 23
+// bars at one row each is ~1,000px of rows before the header and the cover
+// strip, so the slide keeps the packed picture (`row.lane`, `laneCount`,
+// `continuations` — all still computed by the model for exactly this reason).
+// The two now differ in layout, not in data: same segments, same cut, same
+// cover strip, same funding codes.
 //
 // A WINDOW, NOT ALWAYS THE WHOLE AXIS. `months` is passed in, so the page can
 // export its full horizon while a deck export is trimmed to the twelve columns

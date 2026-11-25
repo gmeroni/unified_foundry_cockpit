@@ -81,6 +81,22 @@ function hitFor(projectId: string): HTMLElement {
 
 const monthHeads = () => document.querySelectorAll('[data-rm="head-month"]');
 
+/** The wrapper that holds one row's name and bar — found through the bar. */
+function rowFor(projectId: string): HTMLElement {
+  const row = barFor(projectId).closest<HTMLElement>('[data-rm="row"]');
+  expect(row).not.toBeNull();
+  return row!;
+}
+
+/** Rename two seed projects into one initiative, the later one shifted clear. */
+function makeInitiative(): { first: string; second: string } {
+  const [first, second] = s().data.projects;
+  s().updateProject(first.id, { name: 'Upload Hub' });
+  s().updateProject(second.id, { name: 'Upload HUB - Q4.26' });
+  s().shiftProjectHorizon(second.id, 6);
+  return { first: first.id, second: second.id };
+}
+
 describe('the page', () => {
   it('renders one bar per initiative, which on this seed is one per project', () => {
     renderRoadmap();
@@ -119,6 +135,15 @@ describe('the page', () => {
     }
   });
 
+  it('puts the legend above the field, not under it', () => {
+    renderRoadmap();
+    const legend = document.querySelector<HTMLElement>('.rm-legend')!;
+    const grid = document.querySelector<HTMLElement>('[data-rm="grid"]')!;
+    // The key to what you are about to read, in reading order. Under 23 rows it
+    // was one scroll away from the first mark it explains.
+    expect(legend.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('prints no euro figure anywhere a reader can see one', () => {
     // THE PIN e2e/money.spec.ts HOLDS, ASSERTED WHERE IT IS CHEAP. Every
     // clientEstimate on the committed seed is null, so a money hero would read
@@ -139,7 +164,63 @@ describe('the page', () => {
     expect(name).toContain('Open on Project Estimates');
     // The label a sighted reader sees is clipped by the bar's width; the
     // accessible name never is.
-    expect(barFor(project.id).querySelector('.rm-bar__name')?.textContent).toBe(project.name);
+    expect(rowFor(project.id).querySelector('.rm-name__text')?.textContent).toBe(project.name);
+  });
+});
+
+describe('the name gutter', () => {
+  it('prints every name in full, in a cell of its own, beside its bar', () => {
+    renderRoadmap();
+    // NO TRUNCATION TO ASSERT AGAINST IN JSDOM, so assert what makes it
+    // impossible: the whole name is TEXT in the gutter cell, not a clipped
+    // span inside the bar and not an attribute. roadmap.css gives that cell
+    // `overflow-wrap`, never `text-overflow`, and the e2e suite measures it.
+    for (const project of s().data.projects) {
+      const label = rowFor(project.id).querySelector('[data-rm="label"] .rm-name__text');
+      expect(label?.textContent).toBe(project.name);
+      expect(barFor(project.id).contains(label)).toBe(false);
+    }
+  });
+
+  it('puts the gutter in column 1 and every month one column to its right', () => {
+    renderRoadmap();
+    // EXPLICIT, NOT LEFT TO THE STYLESHEET. A name cell with a row and no column
+    // is auto-placed, and sparse auto-flow puts it AFTER the end-most column its
+    // row has occupied — which is a 17th implicit track the width of whatever
+    // space is left, and every month column collapsing to its 48px minimum. It
+    // looked fine in jsdom, which has no layout, and the screenshot caught it.
+    const labels = document.querySelectorAll<HTMLElement>('[data-rm="label"]');
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) expect(label.style.gridColumn).toBe('1');
+    const heads = Array.from(monthHeads()) as HTMLElement[];
+    expect(heads.map((h) => h.style.gridColumn)).toEqual(['2', '3', '4']);
+  });
+
+  it('says in words what each bar draws in a pattern', () => {
+    // NO STATE IS CARRIED BY PATTERN ALONE. The hatch, the broken run and the
+    // strike each have a word in the same row's gutter, so a reader who cannot
+    // tell a hatch from a fill still gets the state.
+    const [first, second] = s().data.projects;
+    s().updateProject(second.id, { descoped: true });
+    renderRoadmap();
+    const meta = (id: string) => rowFor(id).querySelector('.rm-name__meta')?.textContent ?? '';
+    expect(meta(first.id)).toMatch(/signed|unsigned|not priced/);
+    expect(meta(second.id)).toBe('descoped');
+  });
+
+  it('names how many projects a merged row stands for', () => {
+    const { first } = makeInitiative();
+    renderRoadmap();
+    expect(rowFor(first).querySelector('.rm-name__meta')?.textContent).toMatch(/^2 projects · /);
+  });
+
+  it('is headed by what a row is, and says so in both modes', async () => {
+    const user = userEvent.setup();
+    renderRoadmap();
+    const corner = () => document.querySelector('[data-rm="head-corner"]')?.textContent;
+    expect(corner()).toBe('Initiative or project');
+    await user.click(screen.getByRole('tab', { name: 'Per project' }));
+    expect(corner()).toBe('Project');
   });
 });
 
@@ -147,55 +228,62 @@ describe('the geometry reaches the DOM', () => {
   it('places a bar on both grid axes, never letting one be auto-placed', () => {
     renderRoadmap();
     // The seed is a single quarter, so every bar spans all three of its
-    // columns and starts at column 1 — there is no gutter column, and the
-    // label-above-the-rule direction does not reintroduce one, because the
-    // label sits inside the bar's own span rather than beside it.
+    // columns. They start at column 2, not 1: column 1 is the name gutter, and
+    // `rowMap.col` is the one place that says every month moved right by one.
+    // A bar that landed in column 1 would sit under the names, and one in
+    // column 3 would sit under the wrong month — and nothing would throw.
     for (const bar of bars()) {
-      expect(bar.style.gridColumn).toBe('1 / span 3');
+      expect(bar.style.gridColumn).toBe('2 / span 3');
       expect(bar.style.gridRow).not.toBe('');
     }
   });
 
-  it('gives every seed project its own lane, because they all overlap', () => {
-    renderRoadmap();
-    // Packing shares a lane only when the MONTHS do not collide. Every seed
-    // project is Q3.26, so nothing can pack and the count is unchanged — which
-    // is the case that proves packing is not merely stacking things up.
-    const lanes = bars().map((b) => b.getAttribute('data-lane'));
-    expect(new Set(lanes).size).toBe(lanes.length);
-  });
-
-  it('puts every lane on its own grid row, below the three header rows', () => {
+  it('puts every bar on its own grid row, below the three header rows', () => {
     renderRoadmap();
     // The row map is roadmapRead.rowMap and the header is HEADER_ROWS plus the
-    // marker row, so the first lane is row 5. A bar in a header row is the
+    // marker row, so the first bar is on row 5. A bar in a header row is the
     // symptom `1 / -1` produced last time.
     const rows = bars().map((b) => Number(b.style.gridRow));
     expect(Math.min(...rows)).toBe(5);
     expect(new Set(rows).size).toBe(rows.length);
+    // And the name sits on the SAME grid row as its bar, which is what makes
+    // them a row.
+    for (const bar of bars()) {
+      const label = bar
+        .closest('[data-rm="row"]')!
+        .querySelector<HTMLElement>('[data-rm="label"]')!;
+      expect(label.style.gridRow).toBe(bar.style.gridRow);
+    }
   });
 
-  it('packs two projects onto one lane once their months stop overlapping', () => {
+  it('gives two projects a row each even once their months stop overlapping', () => {
     const [first, second] = s().data.projects;
     // Move `second` clear of the seed quarter, leaving `first` where it is.
+    // THE OLD PAGE PACKED THESE ONTO ONE LANE, which is exactly what is gone:
+    // a row is a bar, whether or not its months were free.
     s().shiftProjectHorizon(second.id, 6);
     renderRoadmap();
 
-    const laneOf = (id: string) =>
-      document.querySelector(`[data-rm="bar"][data-project="${id}"]`)?.getAttribute('data-lane');
-    expect(laneOf(second.id)).toBe(laneOf(first.id));
+    const rowOf = (id: string) => barFor(id).getAttribute('data-row');
+    expect(rowOf(second.id)).not.toBe(rowOf(first.id));
+    expect(barFor(second.id).style.gridRow).not.toBe(barFor(first.id).style.gridRow);
+    expect(document.querySelector('[data-rm="grid"]')?.getAttribute('data-rows')).toBe(
+      String(s().data.projects.length),
+    );
     // And the axis grew to hold it rather than clipping the bar.
     expect(monthHeads().length).toBeGreaterThan(3);
   });
 
-  /** Rename two seed projects into one initiative, the later one shifted clear. */
-  function makeInitiative(): { first: string; second: string } {
+  it('draws rows earliest first', () => {
     const [first, second] = s().data.projects;
-    s().updateProject(first.id, { name: 'Upload Hub' });
-    s().updateProject(second.id, { name: 'Upload HUB - Q4.26' });
-    s().shiftProjectHorizon(second.id, 6);
-    return { first: first.id, second: second.id };
-  }
+    s().shiftProjectHorizon(first.id, 6);
+    renderRoadmap();
+    // `first` now starts six months after everything else, so it is last.
+    expect(Number(barFor(first.id).getAttribute('data-row'))).toBe(s().data.projects.length - 1);
+    expect(Number(barFor(second.id).getAttribute('data-row'))).toBeLessThan(
+      Number(barFor(first.id).getAttribute('data-row')),
+    );
+  });
 
   it('merges the two parts of one initiative into a single bar', () => {
     const { first, second } = makeInitiative();
@@ -220,7 +308,7 @@ describe('the geometry reaches the DOM', () => {
 
   it('goes back to one bar per project, with a dotted run, on demand', async () => {
     const user = userEvent.setup();
-    makeInitiative();
+    const { first, second } = makeInitiative();
     renderRoadmap();
     expect(bars()).toHaveLength(s().data.projects.length - 1);
 
@@ -228,10 +316,14 @@ describe('the geometry reaches the DOM', () => {
 
     expect(bars()).toHaveLength(s().data.projects.length);
     expect(document.querySelector('[data-rm="bar"][data-kind="initiative"]')).toBeNull();
-    // The dotted run between two bars on a lane -- the grouping this mode is
-    // for, and what merging replaces rather than removes.
-    expect(document.querySelectorAll('[data-rm="link"]').length).toBe(1);
-    expect(screen.getByText('Same initiative')).toBeInTheDocument();
+    // THERE IS NO DOTTED RUN ANY MORE: nothing shares a row, so nothing needs
+    // joining. The cue that these two rows are one thing is that they are
+    // ADJACENT — pageOrder keeps an initiative's parts together — and neither
+    // the legend's pause key nor a link element is drawn.
+    expect(document.querySelectorAll('[data-rm="link"]')).toHaveLength(0);
+    expect(screen.queryByText('Same initiative')).toBeNull();
+    const rowOf = (id: string) => Number(barFor(id).getAttribute('data-row'));
+    expect(Math.abs(rowOf(first) - rowOf(second))).toBe(1);
 
     await user.click(screen.getByRole('tab', { name: 'By initiative' }));
     expect(bars()).toHaveLength(s().data.projects.length - 1);
@@ -296,8 +388,9 @@ describe('the cover strip and the cut', () => {
 
     const cut = document.querySelector<HTMLElement>('[data-rm="cut"]');
     expect(cut).not.toBeNull();
-    // Q3.26 is three months; the first month of Q4.26 is axis column 4.
-    expect(cut!.style.gridColumn).toBe('4');
+    // Q3.26 is three months; the first month of Q4.26 is the fourth, which is
+    // grid column 5 now that column 1 is the name gutter.
+    expect(cut!.style.gridColumn).toBe('5');
     expect(cut!.getAttribute('data-cut-month')).toBe('2026-10');
     // And the strip goes to zero there rather than merely getting shorter.
     const strip = Array.from(document.querySelectorAll('[data-rm="cover"]'));

@@ -76,34 +76,93 @@ test('draws one bar per project, inside the month columns it claims', async ({ p
   expect(ys).toEqual([...ys].sort((a, b) => a - b));
 });
 
-test('puts a bar label above its own rule, not inside it', async ({ page }) => {
+test('puts every name in the gutter, left of its bar and on its row', async ({ page }) => {
   await gotoRoute(page, 'roadmap');
 
-  // THE ONE STRUCTURAL BET, ASSERTED AS GEOMETRY. The label is above the track
-  // and bound to it by spacing: the gap under the label is several times
-  // smaller than the gap under the rule, which is what makes "this label owns
-  // the rule beneath it" unambiguous. A label floating midway between two
-  // rules binds to neither, and that is the version this one replaced.
-  const bar = page.locator('[data-rm="bar"]').first();
-  const label = await bar.locator('[data-rm="label"]').boundingBox();
-  const track = await bar.locator('[data-rm="track"]').boundingBox();
-  const whole = await bar.boundingBox();
+  // THE STRUCTURAL BET, ASSERTED AS GEOMETRY. A row is a name and a bar: the name
+  // is in the sticky gutter, wholly to the left of the bar's first column, and
+  // vertically inside the row the bar is centred in. The previous layout set the
+  // name above an 8px rule and clipped it to the bar's width; "the name fits in
+  // its own cell" is what replaced that, and it is a fact about layout.
+  const row = page.locator('[data-rm="row"]').first();
+  const label = await row.locator('[data-rm="label"]').boundingBox();
+  const track = await row.locator('[data-rm="track"]').boundingBox();
   expect(label).not.toBeNull();
   expect(track).not.toBeNull();
-  expect(whole).not.toBeNull();
 
-  // Above, and on the same left edge — the label starts where the rule starts.
-  expect(label!.y + label!.height).toBeLessThanOrEqual(track!.y + 1);
-  expect(Math.round(label!.x)).toBe(Math.round(track!.x));
+  // Left of the rule, and not overlapping it.
+  expect(label!.x + label!.width).toBeLessThanOrEqual(track!.x + 1);
+  // On the same row: the rule's centre is inside the name cell's height.
+  const mid = track!.y + track!.height / 2;
+  expect(mid).toBeGreaterThan(label!.y);
+  expect(mid).toBeLessThan(label!.y + label!.height);
+  // A gutter wide enough to wrap a name rather than truncate it.
+  expect(label!.width).toBeGreaterThanOrEqual(180);
 
-  const under = track!.y + track!.height;
-  const gapBelowLabel = track!.y - (label!.y + label!.height);
-  const gapBelowRule = whole!.y + whole!.height - under;
-  expect(gapBelowRule).toBeGreaterThan(gapBelowLabel * 2);
+  // The rule has the row to itself now, so it is no longer the thin half of a
+  // pair — 14px, up from 8.
+  expect(track!.height).toBeGreaterThanOrEqual(12);
 
-  // And the rule is thin. The whole reason the label could leave the bar is
-  // that the bar stopped needing to be tall enough to hold text.
-  expect(track!.height).toBeLessThanOrEqual(10);
+  // And the gutter is the SAME column on every row: one left edge, one width.
+  const labels = page.locator('[data-rm="label"]');
+  const count = await labels.count();
+  const edges: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const box = await labels.nth(i).boundingBox();
+    expect(box).not.toBeNull();
+    edges.push(`${Math.round(box!.x)}:${Math.round(box!.width)}`);
+  }
+  expect(new Set(edges).size).toBe(1);
+});
+
+test('keeps the month header on screen while the page scrolls', async ({ page }) => {
+  await gotoRoute(page, 'roadmap');
+
+  // A FULL-PAGE SCREENSHOT PAINTS A STICKY ELEMENT ONCE, AT ITS START POSITION,
+  // so an inert header and a working one are the same picture. The only test is
+  // to scroll a real viewport and ask where it went. `.rm-grid` clips with
+  // `overflow: clip` and `.rm-scroll` is not a scroller on a horizon that fits —
+  // either one reverting to `hidden` / `auto` makes the header stick to a box
+  // that never scrolls, and this is what notices.
+  const month = page.locator('[data-rm="head-month"]').first();
+  const before = await month.boundingBox();
+  expect(before).not.toBeNull();
+
+  await page.mouse.move(640, 400);
+  await page.mouse.wheel(0, 900);
+  // `wheel` returns before the page has scrolled; wait for the header to move.
+  await expect
+    .poll(async () => (await month.boundingBox())?.y ?? Number.NaN)
+    .toBeLessThan(before!.y);
+
+  const after = await month.boundingBox();
+  expect(after).not.toBeNull();
+  // Stuck under the nav and still on screen — not scrolled off the top.
+  expect(after!.y).toBeGreaterThanOrEqual(0);
+  expect(after!.y).toBeLessThan(200);
+  // And the gutter's corner is stuck with it.
+  const corner = await page.locator('[data-rm="head-corner"]').boundingBox();
+  expect(corner).not.toBeNull();
+  expect(corner!.y).toBeGreaterThanOrEqual(0);
+  expect(corner!.y).toBeLessThan(200);
+});
+
+test('puts the legend above the field and reaches no wider than the page', async ({ page }) => {
+  await gotoRoute(page, 'roadmap');
+
+  const legend = await page.locator('.rm-legend').boundingBox();
+  const grid = await page.locator('[data-rm="grid"]').boundingBox();
+  expect(legend).not.toBeNull();
+  expect(grid).not.toBeNull();
+  // Above, not beside and not below.
+  expect(legend!.y + legend!.height).toBeLessThanOrEqual(grid!.y + 1);
+
+  // NO HORIZONTAL PAGE OVERFLOW, which a gutter that takes 16vw is exactly the
+  // kind of change to cause. `scrollWidth` is read through the DOM-free
+  // `boundingBox` of the grid's right edge against the viewport instead.
+  const viewport = page.viewportSize();
+  expect(viewport).not.toBeNull();
+  expect(grid!.x + grid!.width).toBeLessThanOrEqual(viewport!.width);
 });
 
 test('a bar changes where the Work Order runs out', async ({ page }) => {

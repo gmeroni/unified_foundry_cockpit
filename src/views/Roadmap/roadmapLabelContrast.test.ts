@@ -1,49 +1,41 @@
-// The roadmap bar's label has to be readable, in both themes, on every ground
-// it can meet.
+// What the roadmap says in words has to be readable, in both themes, on every
+// ground it can meet — and nothing on the sheet may quietly drop below the type
+// floor or into decorative ink.
 //
-// WHAT THIS FILE CAUGHT, AND IT IS STILL THE REASON IT EXISTS. Both halos were
-// frozen light-palette literals — `rgba(15,16,22,.65)` and
+// WHAT THIS FILE CAUGHT, AND IT IS STILL THE REASON IT EXISTS. Both label halos
+// were frozen light-palette literals — `rgba(15,16,22,.65)` and
 // `rgba(253,253,254,.9)` — plus a `#fff` that tokens.css forbids in as many
 // words. `labelTone` picks the `--light` tone for descoped, archived and
 // unpriced bars; in the dark theme those grounds are not pale, so the label
 // drew --c-text — near-white — inside a near-white halo. The halo ate the
-// text, and nothing else in the suite could see it. That guard is unchanged
-// below and it is the one that matters.
+// text, and nothing else in the suite could see it.
 //
 // ---------------------------------------------------------------------------
-// WHAT CHANGED, AND WHY THE OLD FILLS TABLE COULD NOT SURVIVE
+// WHAT CHANGED, AND WHY THE HALO CHECKS WENT WITH THE HALO
 // ---------------------------------------------------------------------------
 //
-// The Stripi rebuild lifts the label OUT of the bar: it sits above an 8px rule
-// instead of inside a 22px one. So the backdrop is no longer the segment the
-// label starts on — it is the field, in every case — and the old pair is
-// arithmetically impossible to keep:
+// The names left the field. They were a line above an 8px rule, in the same
+// grid as the today rule, which ran behind them and which a glyph stem landed on
+// at 1.21:1 — that is what the halo and its "moat" assertion were for. They now
+// sit in a sticky gutter on an opaque ground that nothing is drawn across, so the
+// collision the halo defended against cannot happen, and an assertion of a moat
+// against a rule that never passes would be a model of a value standing in for a
+// reading (DESIGN.md rule 12). What is asserted instead is the thing that can
+// still go wrong in the gutter: ink against the ground, in both registers and
+// both themes, and that the halo has not crept back in as dead weight.
 //
-//     --c-text        on --c-accent   2.51 light / 2.06 dark
-//     --c-accent-text on --c-bg       1.06 light / 1.05 dark
+// THE TWO REGISTERS ARE BOTH FULL-CONTRAST INK. `--dark` is the body ink and
+// `--light` is the muted step, which measures well over 7:1 on the field — a
+// register for quieter news, never a fade. The sheet's rule is that anything a
+// person must read is `--c-text` or `--c-text-muted` and nothing is under 12px;
+// `--c-text-faint` is for decoration only. That is asserted below by reading the
+// sheet, because the thing that regresses is not one colour but a new rule that
+// forgets the convention.
 //
-// No single ink serves both grounds at any page darkness, so an unchanged
-// `--dark` tone would be a declaration nothing renders, pinned by a live test:
-// green, and lying. Measuring a backdrop that is not there is the failure
-// DESIGN.md's rule 11 is about, one layer up from the pixel.
-//
-// SO THE TONES ARE RE-POINTED AND THE MACHINERY IS NOT. `labelTone` still asks
-// the right question — what is at the HEAD of this bar — and the two answers
-// are now two registers of ink on the field ground:
-//
-//     --dark   head is contracted or pipeline: a live, priced claim. Body ink.
-//     --light  head is bare, descoped or archived. Muted ink, quieter news.
-//
-// THE HALO STILL HAS A JOB, and it is a different one. Two full-height rules
-// cross the label row — the red contract cut and the dashed today line — and
-// `--c-text` on `--c-deficit` measures 2.09 light / 1.65 dark. The halo is the
-// field ground, so a glyph keeps a 1px moat wherever a rule passes behind it.
-// That is asserted here as a THIRD check the previous version could not make:
-// the halo must separate the ink from each rule it carries it across.
-//
-// 4.5:1 AND NOT 3:1. `.rm-bar__label` is --fs-sm at weight 500 (12px), well
-// under the 18.66px-bold large-text exemption. Same reasoning as
-// src/components/saveStatusContrast.test.ts, whose machinery this shares.
+// 4.5:1 FLOOR FOR ANYTHING AND 7:1 FOR THE GUTTER. `.rm-name__text` is --fs-md
+// and the readout beneath it --fs-sm (12px), both under the 18.66px-bold
+// large-text exemption. Same reasoning as src/components/saveStatusContrast.test.ts,
+// whose machinery this shares.
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -62,123 +54,82 @@ const CSS = readFileSync(new URL('./roadmap.css', import.meta.url), 'utf8');
 const bare = (): string => CSS.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const AA = 4.5;
+/** What the gutter's own text is held to: a register of full-contrast ink. */
+const FULL = 7;
 /** WCAG 1.4.11 for a non-text graphic that has to be told from its neighbour. */
 const NON_TEXT = 3;
 
-/** The ink and halo a tone declares, resolved against the ground behind them. */
-function labelColors(tone: 'dark' | 'light', theme: Theme, ground: Rgb) {
-  const selector = `.rm-bar__label--${tone}`;
+/** The ink a tone declares, resolved against the ground behind it. */
+function toneInk(tone: 'dark' | 'light', theme: Theme, ground: Rgb): Rgb {
+  const selector = `.rm-name--${tone}`;
   const ink = declaration(CSS, selector, 'color');
-  const halo = declaration(CSS, selector, '--rm-halo');
   expect(ink, `${selector} sets no color`).not.toBeNull();
-  expect(halo, `${selector} sets no --rm-halo`).not.toBeNull();
-  return {
-    ink: resolveColor(ink!, theme, ground),
-    halo: resolveColor(halo!, theme, ground),
-  };
+  return resolveColor(ink!, theme, ground);
 }
 
 const token = (theme: Theme, name: string): Rgb => resolveColor(`var(${name})`, theme, [0, 0, 0]);
 
 /**
- * The grounds the label can sit on.
+ * The grounds the name can sit on.
  *
- * BOTH TONES MEET BOTH GROUNDS, which is the shape of the change: the tone no
- * longer selects a backdrop, it selects a register. `--c-bg` is the field; the
- * card ground is included because `.rm-grid` is a bordered surface and a view
- * that ever puts it inside a `.card` must not discover this there.
+ * BOTH TONES MEET BOTH GROUNDS: the tone selects a register, not a backdrop.
+ * `--c-bg` is the field; the card ground is included because `.rm-grid` is a
+ * bordered surface and a view that ever puts it inside a `.card` must not
+ * discover this there.
  */
 const GROUNDS: { name: string; token: string }[] = [
   { name: 'the field', token: '--c-bg' },
   { name: 'a card', token: '--c-surface' },
 ];
 
-/**
- * The marks that pass BEHIND the label row, which is what the halo is for.
- *
- * ONE ENTRY, AND THE SHORT LIST IS THE POINT. The today rule runs the height
- * of the field under the bars in `--c-text-muted`, and a glyph stem landing on
- * it measures 1.21:1 — so the halo is what separates them, and that is asked
- * for here. It is not a backdrop (the glyph sits on the field and only crosses
- * it), so the INK is not asked to clear it; the halo is.
- *
- * THE CONTRACT CUT IS DELIBERATELY NOT IN THIS LIST. It is painted OVER the
- * label, not behind it, because the continuity of that one red line is the
- * claim the whole screen makes — a line broken by every label it passes is not
- * one straight line. `container-type` on `.rm-bar` makes each bar a stacking
- * context, so nothing inside one can be raised above the cut even if we wanted
- * it. Asserting a halo against `--c-deficit` here would pass (7.06 / 9.66) and
- * would be testing a separation that does not happen, which is the failure
- * DESIGN.md's rule 11 names: a model of a value standing in for a reading.
- */
-const CROSSINGS: { name: string; token: string }[] = [
-  { name: 'the today rule', token: '--c-text-muted' },
-];
-
-describe('the roadmap bar label', () => {
+describe('the roadmap name gutter', () => {
   it.each(['light', 'dark'] as const)('is legible in the %s theme', (theme) => {
     const failures: string[] = [];
 
     for (const tone of ['dark', 'light'] as const) {
       for (const ground of GROUNDS) {
         const bg = token(theme, ground.token);
-        const { ink, halo } = labelColors(tone, theme, bg);
-
-        const direct = contrast(ink, bg);
-        if (direct < AA) failures.push(`${tone} ink on ${ground.name}: ${direct.toFixed(2)}:1`);
-
-        // AND against its own halo, which is what the ink is actually read
-        // against wherever the outline is drawn. A halo the same tone as the
-        // ink is the bug this file was written for, and it is invisible to the
-        // check above.
-        const againstHalo = contrast(ink, halo);
-        if (againstHalo < AA) {
-          failures.push(`${tone} ink on its own halo: ${againstHalo.toFixed(2)}:1`);
-        }
+        const ratio = contrast(toneInk(tone, theme, bg), bg);
+        if (ratio < FULL) failures.push(`${tone} name on ${ground.name}: ${ratio.toFixed(2)}:1`);
       }
     }
+    // The readout under the name, which says in words what the pattern draws.
+    const meta = declaration(CSS, '.rm-name__meta', 'color');
+    expect(meta, '.rm-name__meta sets no color').not.toBeNull();
+    for (const ground of GROUNDS) {
+      const bg = token(theme, ground.token);
+      const ratio = contrast(resolveColor(meta!, theme, bg), bg);
+      if (ratio < FULL) failures.push(`the readout on ${ground.name}: ${ratio.toFixed(2)}:1`);
+    }
 
-    expect(failures, `label contrast below ${AA}:1 in the ${theme} theme`).toEqual([]);
+    expect(failures, `gutter text below ${FULL}:1 in the ${theme} theme`).toEqual([]);
   });
-
-  it.each(['light', 'dark'] as const)(
-    'keeps a moat where a rule crosses it, in the %s theme',
-    (theme) => {
-      const failures: string[] = [];
-      const field = token(theme, '--c-bg');
-
-      for (const tone of ['dark', 'light'] as const) {
-        const { halo } = labelColors(tone, theme, field);
-        for (const crossing of CROSSINGS) {
-          const ratio = contrast(halo, token(theme, crossing.token));
-          if (ratio < NON_TEXT) {
-            failures.push(`${tone} halo against ${crossing.name}: ${ratio.toFixed(2)}:1`);
-          }
-        }
-      }
-
-      expect(failures, `the halo does not separate the glyph from a rule`).toEqual([]);
-    },
-  );
 
   it('takes both tones from tokens, so neither is frozen to one theme', () => {
     // The regression guard. A literal here reads correctly in whichever theme
     // it was written for and wrongly in the other, which is exactly how the
     // two rgba() halos and the `#fff` survived for as long as they did.
     for (const tone of ['dark', 'light'] as const) {
-      const selector = `.rm-bar__label--${tone}`;
-      for (const prop of ['color', '--rm-halo']) {
-        const value = declaration(CSS, selector, prop)!;
-        expect(value, `${selector} { ${prop} } is a literal, not a token`).toMatch(/var\(--/);
-      }
+      const selector = `.rm-name--${tone}`;
+      const value = declaration(CSS, selector, 'color')!;
+      expect(value, `${selector} { color } is a literal, not a token`).toMatch(/var\(--/);
     }
+  });
+
+  it('has not kept a halo that nothing needs', () => {
+    // The today rule no longer passes behind a name, so a 4-direction
+    // text-shadow is dead weight that paints a 1px outline on every glyph and
+    // a custom property nothing resolves. If a rule ever DOES cross the gutter
+    // again, bring the moat back WITH its assertion — not one without the other.
+    expect(bare()).not.toMatch(/--rm-halo/);
+    expect(bare()).not.toMatch(/text-shadow/);
   });
 
   it('flips both tones with the theme rather than staying put', () => {
     // Weaker than a ratio but states the intent: an ink that does not invert
     // is an ink that was chosen for one page colour.
     const inkOf = (tone: 'dark' | 'light', theme: Theme) =>
-      labelColors(tone, theme, token(theme, '--c-bg')).ink.join(',');
+      toneInk(tone, theme, token(theme, '--c-bg')).join(',');
     expect(inkOf('dark', 'light')).not.toBe(inkOf('dark', 'dark'));
     expect(inkOf('light', 'light')).not.toBe(inkOf('light', 'dark'));
 
@@ -215,6 +166,63 @@ describe('the roadmap bar label', () => {
     },
   );
 
+  it('sets nothing a person reads below 12px or in decorative ink', () => {
+    // THE CONVENTION, ENFORCED BY READING THE SHEET. The page used to be mostly
+    // 11px in `--c-text-faint`, and the failure mode is not one colour but the
+    // NEXT rule that reaches for `--fs-xs` out of habit. `--fs-xs` is 11px and
+    // pinned by saveStatusContrast.test.ts, so it cannot be raised — this sheet
+    // simply must not use it. A literal px under 12 is the same bug spelled
+    // differently, and faint ink on a rule that sets `color` is the other half.
+    const failures: string[] = [];
+    for (const [, selectors, body] of bare().matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const where = selectors.trim().replace(/\s+/g, ' ');
+      if (/font-size:\s*var\(--fs-xs\)/.test(body)) failures.push(`${where}: --fs-xs`);
+      for (const [, px] of body.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) {
+        if (Number(px) < 12) failures.push(`${where}: ${px}px`);
+      }
+      if (/(^|[;\s])color:\s*var\(--c-text-faint\)/.test(body)) {
+        failures.push(`${where}: --c-text-faint`);
+      }
+    }
+    expect(failures, 'text below the floor, or in decorative ink').toEqual([]);
+  });
+
+  it('sizes a name at 14px and its readout at 12px', () => {
+    // The two sizes the brief names — names 13–14px, nothing below 12 — read
+    // out of the token scale rather than restated here.
+    const px = (name: string) => Number(/(\d+)px/.exec(tokensFor('light').get(name) ?? '')?.[1]);
+    expect(declaration(CSS, '.rm-name__text', 'font-size')).toBe('var(--fs-md)');
+    expect(px('--fs-md')).toBeGreaterThanOrEqual(13);
+    expect(declaration(CSS, '.rm-name__meta', 'font-size')).toBe('var(--fs-sm)');
+    expect(px('--fs-sm')).toBeGreaterThanOrEqual(12);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'keeps a month hairline fainter than a quarter keyline, in the %s theme',
+    (theme) => {
+      // THE HIERARCHY THAT KEEPS FIFTEEN RULES A RULER AND NOT A HATCH: a
+      // quarter starts here, over a month starts here. If the month rule ever
+      // matched or beat the quarter keyline the field would read as a grid, and
+      // if it vanished the 23-row field would have nothing to carry a bar's end
+      // down to its label. The quarter keyline is `--c-border`, so both are
+      // measured against the field they are drawn on.
+      const field = token(theme, '--c-bg');
+      const month = declaration(CSS, '.rm-grid', '--rm-month-rule');
+      expect(month, '.rm-grid sets no --rm-month-rule').not.toBeNull();
+      const monthRatio = contrast(resolveColor(month!, theme, field), field);
+      const quarterRatio = contrast(token(theme, '--c-border'), field);
+      expect(monthRatio, 'the month rule is invisible').toBeGreaterThan(1);
+      expect(monthRatio).toBeLessThan(quarterRatio);
+    },
+  );
+
+  it('still tells the cut from the field, which is the one tonal event', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const field = token(theme, '--c-bg');
+      expect(contrast(token(theme, '--c-deficit'), field)).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
   it('gives every legend swatch a mark to draw', () => {
     // NOT A CONTRAST CHECK, AND IT IS HERE BECAUSE THIS IS THE FILE THAT
     // PARSES THE SHEET. jsdom applies no stylesheet, so the render test cannot
@@ -229,7 +237,6 @@ describe('the roadmap bar label', () => {
       '.rm-seg--unpriced',
       '.rm-seg--gap',
       '.rm-seg--descoped',
-      '.rm-legend__s--link',
       '.rm-legend__s--today',
       '.rm-legend__s--cut',
     ];

@@ -60,12 +60,12 @@ const MODES: { value: RoadmapMode; label: string; title: string }[] = [
     value: 'initiative',
     label: 'By initiative',
     title:
-      'Projects whose names share a stem draw as one bar — the three parts of one initiative, not three rows',
+      'Projects whose names share a stem draw as one row — the three parts of one initiative, not three rows',
   },
   {
     value: 'project',
     label: 'Per project',
-    title: 'One bar per project, with a dotted run joining the parts of one initiative',
+    title: 'One row per project, with the parts of one initiative kept together',
   },
 ];
 
@@ -75,10 +75,11 @@ export function Roadmap() {
   const [showArchived, setShowArchived] = useState(false);
   // BY INITIATIVE BY DEFAULT. On the live dataset "Upload Hub", "Upload HUB -
   // Aug + Sept Ops" and "Upload HUB - Q4.26" are one thing, and the first two
-  // declare the same Jul-Sep horizon — so they overlap, cannot share a lane,
-  // and stacked one above the other they read as a single wrapped label. Per
-  // project is the escape hatch for a wrong stem, which is a heuristic on names
-  // and therefore will sometimes be wrong. See roadmapModel.nameStem.
+  // declare the same Jul-Sep horizon — so they overlap, and as three rows
+  // with three near-identical names they read as a stutter rather than as one
+  // thing. Per project is the escape hatch for a wrong stem, which is a
+  // heuristic on names and therefore will sometimes be wrong, and it keeps the
+  // parts of one initiative adjacent. See roadmapModel.nameStem and pageOrder.
   const [mode, setMode] = useState<RoadmapMode>('initiative');
 
   // `new Date()` once per mount, not per render. AppTree is dynamic({ ssr:
@@ -136,9 +137,9 @@ export function Roadmap() {
 
   const archivedCount = data.projects.filter((p) => p.archived).length;
   const empty = model.rows.length === 0;
-  const hasDottedRun =
-    model.continuations.length > 0 ||
-    model.rows.some((row) => row.segments.some((s) => s.kind === 'gap'));
+  // The pause between the parts of ONE merged bar. There is no dotted run
+  // BETWEEN bars any more: nothing shares a row, so nothing needs joining.
+  const hasPause = model.rows.some((row) => row.segments.some((s) => s.kind === 'gap'));
 
   const woTitleFor = useCallback(
     (row: RoadmapRow) => row.wos.map((code) => labelWo(code)).join(' · '),
@@ -193,12 +194,12 @@ export function Roadmap() {
 
       {/* THE FIELD TAKES THE WHOLE MEASURE AND IS NOT IN `.band__cols`.
           DESIGN.md: the 1800 cap encodes "a row label should not be a metre
-          from its own total", which is a fact about ROWS. A bar's label sits
-          directly above its own mark, so the cap here costs axis and buys
-          nothing. Measured in the mockup: fifteen months fit uncompressed at
-          1280 with room for thirty, so ultrawide buys this screen no axis at
-          all — what it buys is height, which is why the head and the toolbar
-          share a row above 2000px. */}
+          from its own total", which is a fact about ROWS. Here every row's
+          name is in the field's own sticky gutter, one column from its own
+          bar, so the cap buys nothing and costs axis. Fifteen months fit
+          uncompressed at 1280 beside a 205px gutter, so ultrawide buys this
+          screen little axis — what it buys is height, which is why the head
+          and the toolbar share a row above 1400px. */}
       <section className="band page-inset rm-field" aria-labelledby="rm-field-h">
         <div className="rm-fhead">
           <div>
@@ -237,7 +238,6 @@ export function Roadmap() {
             />
             <Button
               variant="subtle"
-              size="sm"
               onClick={exportImage}
               disabled={exporting}
               title="Download this roadmap as a PNG, sized for a 1280x720 slide"
@@ -246,25 +246,20 @@ export function Roadmap() {
             </Button>
             <span className="rm-count num">
               {model.projectCount} {model.projectCount === 1 ? 'project' : 'projects'} ·{' '}
-              {model.laneCount} {model.laneCount === 1 ? 'lane' : 'lanes'} · {read.monthCount}{' '}
-              {read.monthCount === 1 ? 'month' : 'months'}
+              {read.monthCount} {read.monthCount === 1 ? 'month' : 'months'}
             </span>
           </div>
         </div>
 
-        <RoadmapField
-          model={model}
-          read={read}
-          today={today}
-          woTitleFor={woTitleFor}
-          onNavigate={setSelectedQuarter}
-        />
-
-        {/* THE LEGEND DRAWS THIS SCREEN'S OWN MARKS, reusing the segment
-            classes rather than a second set of swatches: a legend whose swatch
-            is a different object from the thing it explains is one meaning
-            drawn twice, which is the seam the deck hit and resolved on the
-            page. */}
+        {/* THE LEGEND IS ABOVE THE FIELD, because it is the key to what you are
+            about to read and a key under 23 rows is one scroll too far from the
+            first mark it explains. It draws this screen's own marks, reusing the
+            segment classes rather than a second set of swatches: a legend whose
+            swatch is a different object from the thing it explains is one
+            meaning drawn twice, which is the seam the deck hit and resolved on
+            the page. EVERY MARK HERE ALSO HAS A WORD: the swatch is the
+            pattern, the key is the name, and the gutter says it again per row —
+            a state is never carried by a pattern alone. */}
         <div className="rm-legend">
           <span className="rm-legend__i">
             <i className="rm-seg rm-seg--contracted rm-legend__s" aria-hidden="true" />
@@ -286,15 +281,16 @@ export function Roadmap() {
             <b className="rm-legend__k">Descoped</b>
             <span className="rm-legend__x">struck through</span>
           </span>
-          {/* The dotted vocabulary appears in two places — between two bars on
-              a lane (per project) and inside one merged bar where no member
-              covers those months (by initiative) — so the key has to cover
-              both, or it goes missing in the mode that is on by default. */}
-          {hasDottedRun && (
+          {/* The pause BETWEEN the parts of one merged bar, where no member
+              covers those months. It is drawn as the same broken run as "no
+              effort priced" and keyed separately, because it says something
+              else: nothing is wrong with the months, there is simply no part
+              of the initiative in them. Absent when no row has one. */}
+          {hasPause && (
             <span className="rm-legend__i">
-              <i className="rm-legend__s rm-legend__s--link" aria-hidden="true" />
+              <i className="rm-seg rm-seg--gap rm-legend__s" aria-hidden="true" />
               <b className="rm-legend__k">Same initiative</b>
-              <span className="rm-legend__x">one thing, two bars</span>
+              <span className="rm-legend__x">paused between its parts</span>
             </span>
           )}
           <span className="rm-legend__i">
@@ -313,10 +309,16 @@ export function Roadmap() {
               <span className="rm-legend__x">{read.coverEndsMonth}</span>
             </span>
           )}
-          <span className="rm-legend__i rm-legend__note">
-            The strip under the field is the same months: how many projects have signed cover.
-          </span>
         </div>
+
+        <RoadmapField
+          model={model}
+          read={read}
+          mode={mode}
+          today={today}
+          woTitleFor={woTitleFor}
+          onNavigate={setSelectedQuarter}
+        />
       </section>
 
       {/* A DIRECT CHILD OF THE PAGE CONTAINER, AND IT HAS TO BE. AppShell.css
