@@ -139,7 +139,7 @@ export function WorkOrderLedger({ model }: WorkOrderLedgerProps) {
                   <th scope="row" colSpan={3}>
                     <button
                       type="button"
-                      className="ct-wo__toggle"
+                      className="ct-wo__toggle focus-ring"
                       aria-expanded={archiveOpen}
                       aria-controls={ARCHIVE_ID}
                       onClick={() => setArchiveOpen((v) => !v)}

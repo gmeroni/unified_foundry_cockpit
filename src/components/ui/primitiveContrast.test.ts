@@ -30,6 +30,13 @@
 // The drawn disabled skin measures 4.80 light / 5.62 dark, so holding the line
 // at 4.5 costs nothing today and turns "nobody will check this" into "the suite
 // checks this".
+//
+// IT ALSO HOLDS THE FAINT-INK READ TEXT ON CAPACITY AND CONTRACT, at the foot of
+// the file: the footnote, the caption, the Work Order sub-line and credit note
+// and the overridden Value cell. They are sheet rules and not primitives, but
+// this is the file that already owns the rule-by-selector machinery and the
+// `check` helper, and a second copy of either is the drift cssColor.ts exists to
+// prevent.
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -46,6 +53,18 @@ const UI = readFileSync(new URL('./ui.css', import.meta.url), 'utf8');
 const APP = readFileSync(new URL('../../styles/app.css', import.meta.url), 'utf8');
 const RECIPES = readFileSync(new URL('../../styles/recipes.css', import.meta.url), 'utf8');
 const SHELL = readFileSync(new URL('../AppShell.css', import.meta.url), 'utf8');
+const CAPACITY = readFileSync(
+  new URL('../../views/Capacity/capacity.css', import.meta.url),
+  'utf8',
+);
+const FUNDING = readFileSync(
+  new URL('../../views/Contract/fundingLedger.css', import.meta.url),
+  'utf8',
+);
+const WORK_ORDERS = readFileSync(
+  new URL('../../views/Contract/workOrderLedger.css', import.meta.url),
+  'utf8',
+);
 
 const THEMES = ['light', 'dark'] as const;
 
@@ -485,6 +504,75 @@ describe('The top nav', () => {
     // on, which means the machine-readable mark and the visible one cannot
     // drift apart -- there is only one of them.
     expect(() => must(SHELL, '.topnav__link[aria-current]', 'color')).not.toThrow();
+  });
+});
+
+describe('Capacity and Contract: read text set in faint ink', () => {
+  // THE CONVENTION IS NOT "FAINT IS DECORATION" HERE, AND IT IS NOT BROKEN.
+  // --c-text-faint is a TEXT step (tokens.css): it was darkened to clear 4.5 on
+  // both grounds, and it measures 5.08 / 4.80 in light and 5.34 / 5.62 in dark.
+  // Only the Roadmap sheet holds the stricter line (roadmapLabelContrast.test.ts).
+  // So these elements stay in faint and the NUMBER is what is pinned: a token
+  // edit that dropped faint under 4.5 would otherwise be green everywhere and
+  // wrong on five lines a reader has to read at 12px, which is not large text.
+  //
+  // THREE GROUNDS, because two of the five sit somewhere different: the funding
+  // caption is on the page (--c-bg), the rail footnote and the table cells are on
+  // a card (--c-surface), and --c-surface-2 is the harder ground in light and the
+  // easier one in dark (tokens.css). Naming all three means no theme has an
+  // unmeasured binding pair.
+  const READ_TEXT: Array<[string, string, string]> = [
+    // [what it is, the sheet, the selector]
+    ['skill rail footnote', CAPACITY, '.cap-skills__foot'],
+    ['funding caption', FUNDING, '.ct-fund__cap'],
+    ['Work Order term', WORK_ORDERS, '.ct-wo__sub'],
+    ['Work Order credit note', WORK_ORDERS, '.ct-wo__note'],
+    ['overridden Value cell', WORK_ORDERS, '.ct-led td.ct-wo__val.is-muted'],
+  ];
+  const GROUNDS = ['var(--c-bg)', 'var(--c-surface)', 'var(--c-surface-2)'];
+
+  it.each(THEMES)('each reads at 4.5:1 on the page, a card and the soft band in %s', (theme) => {
+    const failures: string[] = [];
+    for (const [what, css, selector] of READ_TEXT) {
+      for (const ground of GROUNDS) {
+        check(failures, `${what} on ${ground}`, must(css, selector, 'color'), ground, theme, 4.5);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('takes every one of them from a token, so none is frozen to one theme', () => {
+    for (const [what, css, selector] of READ_TEXT) {
+      expect(must(css, selector, 'color'), `${what} is a literal`).toMatch(/^var\(--c-text/);
+    }
+  });
+
+  it.each(THEMES)('the overridden Value cell is still quieter than a live one in %s', (theme) => {
+    // THE FAINT INK IS THE WHOLE MARK (workOrderLedger.css). A live Value cell
+    // inherits --c-text, so if this cell were ever moved to a token that
+    // resolves to the same colour the "this row's money is the typed one" cue
+    // would vanish while every ratio above stayed green.
+    const live = resolveColor('var(--c-text)', theme, surface(theme));
+    const quiet = resolveColor(
+      must(WORK_ORDERS, '.ct-led td.ct-wo__val.is-muted', 'color'),
+      theme,
+      surface(theme),
+    );
+    expect(hex(quiet), 'the overridden cell is drawn like a live one').not.toBe(hex(live));
+  });
+
+  it('keeps the archive toggle on the shared focus ring and not a hand-rolled outline', () => {
+    // The ring is `.focus-ring` on the element (recipes.css). A second copy of
+    // `outline: 2px solid var(--c-accent)` in this sheet is the drift the shared
+    // class exists to prevent. No render test covers this table and jsdom could
+    // not see an outline anyway, so the component source is read as text, the
+    // same contract this file already has with the sheets.
+    expect(WORK_ORDERS.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/focus-visible/);
+    const tsx = readFileSync(
+      new URL('../../views/Contract/WorkOrderLedger.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(tsx).toMatch(/className="ct-wo__toggle focus-ring"/);
   });
 });
 

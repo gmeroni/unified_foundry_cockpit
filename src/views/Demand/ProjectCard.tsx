@@ -1,7 +1,8 @@
 // ProjectCard — one project's compact editable header (ProjectAttributeBar),
 // an Estimate/Actual/Variance/Effort stat strip (Estimate split by quarter,
-// each quarter tagged contracted vs pipeline), and its T4 role x month
-// estimate grid (ProjectEstimateGrid), collapsible via a header chevron.
+// each quarter tagged with its Work Order code, or `pipeline`), and its T4
+// role x month estimate grid (ProjectEstimateGrid), collapsible via a header
+// chevron.
 //
 // THE COLLAPSED ROW CARRIES NO PER-QUARTER MONEY. It says which Work Order the
 // project is on (the WO column, right after the name: the distinct codes in
@@ -26,10 +27,11 @@
 // `reorder` (the archived shelf does not: it is out of the plan, and its order
 // is not worth a control). They share the chevron's grid cell rather than
 // taking a track of their own because `--pc-cols` is one declaration for every
-// collapsed card on the page, shelf included, and a seventh track the shelf
-// leaves empty would shift its every column by one. The grip is aria-hidden:
-// it is a pointer affordance, and the two buttons beside it are the same
-// action for everyone else. ProjectList.tsx owns the drag state.
+// collapsed card on the page, shelf included, and an eighth track (the row has
+// seven since the WO column) that the shelf leaves empty would shift its every
+// column by one. The grip is aria-hidden: it is a pointer affordance, and the
+// two buttons beside it are the same action for everyone else. ProjectList.tsx
+// owns the drag state.
 
 import { Fragment, useMemo, useState, type DragEvent } from 'react';
 import type { Project } from '@/domain/types';

@@ -17,6 +17,12 @@
 // roadmapRead.ts's header has the whole argument. The money lives on /contract,
 // which the hero links to.
 //
+// ONE ROW PER BAR, AND THE PNG IS THE EXCEPTION. Every bar on the page has a row
+// and a name of its own in the field's sticky gutter; nothing shares a row. The
+// PNG export still packs bars into shared lanes, because a 1280x720 slide cannot
+// hold a row each — which is why `model.rows` carries `lane` and the export is
+// handed `laneCount` and `continuations`, and why the page itself reads neither.
+//
 // THE QUARTER PICKER DOES NOT DRIVE IT. '/roadmap' is deliberately absent from
 // AppShell's QUARTER_DRIVEN set — this is a full-horizon page, like Contract —
 // but a click DOES set the quarter, so the card it deep-links to exists.

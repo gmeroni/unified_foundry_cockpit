@@ -5,6 +5,12 @@
 // inside that item changes at each quarter boundary. So the only arithmetic the
 // view needs is "which column does this month sit in", and that is this file.
 //
+// ONE ROW PER BAR ON THE PAGE, PACKED LANES ONLY IN THE PNG. The page orders
+// rows with `pageOrder` and never shares a row. `packLanes` still runs and still
+// fills `lane`, `laneCount` and `continuations`, because roadmapImage.ts draws a
+// 1280x720 slide that cannot afford a row per bar. Those three are the PNG's
+// inputs, not dead weight.
+//
 // THE AXIS IS A RANGE, NOT A UNION. `AppState.estimateMonths` is a sorted SET of
 // the months some project is staffed in (`unionEstimateMonths`,
 // src/state/slices/shared.ts) — it has a hole wherever nothing is planned. A
@@ -238,8 +244,9 @@ export interface RoadmapMember {
 }
 
 /**
- * One BAR on one lane: either a single project, or an initiative's members
- * merged into one.
+ * One BAR: either a single project, or an initiative's members merged into one.
+ * The page draws one row per bar; {@link RoadmapRow.lane} is the PNG exporter's
+ * packing and nothing on the page reads it.
  *
  * `members` IS NEVER EMPTY, and a per-project row is the length-1 case rather
  * than a separate thing. That is what lets `RoadmapRow.tsx` have one render path
@@ -257,14 +264,21 @@ export interface RoadmapRow extends RoadmapMember {
   mixedFunding: boolean;
   /** True when members disagree about state — see {@link mergedBarState}. */
   mixedState: boolean;
-  /** 0-based lane. Several projects share one when their months do not. */
+  /**
+   * 0-based lane from {@link packLanes}: bars whose months do not collide share
+   * one. READ ONLY BY roadmapImage.ts. A 1280x720 slide cannot hold one row per
+   * bar, so the PNG keeps the packed picture; the page gives every bar its own
+   * row and never looks at this. Do not delete it as dead — the slide breaks.
+   */
   lane: number;
 }
 
 /**
- * The dotted run between two bars of the same initiative on one lane: "this
+ * The dotted run between two bars of the same initiative on one PNG lane: "this
  * picks up where that left off". Without it a shared lane is ambiguous — you
  * cannot tell a continuation from two unrelated projects that happened to fit.
+ * The page has no shared lanes and so draws none; only the PNG exporter reads
+ * this.
  */
 export interface Continuation {
   lane: number;
@@ -280,8 +294,9 @@ export interface RoadmapModel {
   fyBands: Band[];
   quarterBands: Band[];
   rows: RoadmapRow[];
-  /** How many lanes the packing needed. */
+  /** How many lanes the packing needed — the PNG's height; the page ignores it. */
   laneCount: number;
+  /** The PNG's dotted runs; always empty in `initiative` mode. */
   continuations: Continuation[];
   /**
    * How many PROJECTS are drawn, which in initiative mode is not `rows.length`.
@@ -628,8 +643,9 @@ export function pageOrder(rows: readonly RoadmapRow[]): RoadmapRow[] {
  * What a row IS.
  *
  * `initiative` merges same-stem projects into one bar spanning the union of
- * their months; `project` draws one bar each, keeping the lane preference and
- * the dotted continuation run that used to be the only grouping there was.
+ * their months; `project` draws one bar each. On the page the parts of one
+ * initiative then sit adjacent ({@link pageOrder}); in the PNG they also keep
+ * their lane preference and the dotted continuation run.
  *
  * TWO STATES AND NOT THREE. In `initiative` mode no two rows share a stem, so
  * the packer's stem preference can never fire and `continuations` is always
@@ -901,9 +917,11 @@ export function buildRoadmap(
   if (options.mode === 'initiative') rows = foldInitiatives(rows, months);
 
   // Sort BEFORE packing: first-fit is only tight when it walks left to right.
+  // The packing is for the PNG; the page re-orders with `pageOrder`.
   rows.sort(compareRows);
   // Always `true`: in initiative mode no two rows share a stem, so the
-  // preference cannot fire; in project mode it is what the mode is for.
+  // preference cannot fire; in project mode it keeps an initiative's parts on
+  // one lane in the PNG.
   const { laneCount, continuations } = packLanes(rows, true);
   return {
     months,
