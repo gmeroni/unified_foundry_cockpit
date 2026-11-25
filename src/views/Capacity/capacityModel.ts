@@ -212,11 +212,18 @@ export interface CapacityModel {
   areas: AreaSection[];
   skills: SkillRow[];
   totals: MonthTotal[];
+  /**
+   * The y-domain ceilings for the rail's micro-trends. The floor is zero for
+   * both, so a trend is drawn against the same ground as the figures printed
+   * beside it. `skills` is SHARED by every skill row (nine sparklines on nine
+   * private scales are nine pictures that cannot be compared); `total` is the
+   * footer row's own, because the whole roster is an order of magnitude above
+   * any one profile and would flatten every row if it set the scale.
+   */
+  sparkTop: { skills: number; total: number };
 
   /** Skill profiles nobody on this quarter's roster holds. */
   unstaffedSkills: SkillRow[];
-  /** People under a full FTE somewhere in the quarter, worst first. */
-  partTime: PersonRow[];
   /** Week cells above one whole person. The store saves these; they are counted. */
   overFullCells: { person: PersonRow; cell: WeekCell }[];
 
@@ -231,10 +238,9 @@ export interface CapacityModel {
   eyebrow: string;
   headline: string;
   lede: string;
-  bandClaim: string;
-  bandNote: string;
-  railTitle: string;
-  railDetail: string;
+  /** The rail's heading: one comparison the skill table beneath it can be checked against. */
+  railClaim: string;
+  railNote: string;
   /** The standing statement under the grids, which says whether the file is clean. */
   pageNote: string;
 
@@ -498,7 +504,9 @@ export function buildCapacityModel(input: CapacityModelInput): CapacityModel {
   const unstaffedSkills = skillRows.filter((s) => s.unstaffed);
 
   // -- the people who are not whole -----------------------------------------
-  const partTime = people.filter((p) => p.shortBy > EPS).sort((a, b) => b.shortBy - a.shortBy);
+  // No longer ranked or exported: the rail that listed them is gone. The count
+  // is still what the lede and the rail note say about the roster.
+  const partTime = people.filter((p) => p.shortBy > EPS);
   const overFullCells = people.flatMap((person) =>
     person.weeks.filter((c) => c.overFull).map((cell) => ({ person, cell })),
   );
@@ -520,7 +528,6 @@ export function buildCapacityModel(input: CapacityModelInput): CapacityModel {
     flat,
     unstaffedSkills,
     partTime,
-    overFullCells,
     areas,
     empty,
     hasOrphans: orphans != null,
@@ -538,8 +545,11 @@ export function buildCapacityModel(input: CapacityModelInput): CapacityModel {
     areas,
     skills: skillRows,
     totals,
+    sparkTop: {
+      skills: Math.max(0, ...skillRows.flatMap((r) => r.months.map((m) => m.fte))),
+      total: Math.max(0, ...totals.map((t) => t.fte)),
+    },
     unstaffedSkills,
-    partTime,
     overFullCells,
     thinnest,
     fullest,
@@ -548,10 +558,8 @@ export function buildCapacityModel(input: CapacityModelInput): CapacityModel {
     eyebrow: eyebrowFor(facts),
     headline: headlineFor(facts),
     lede: ledeFor(facts),
-    bandClaim: bandClaimFor(facts),
-    bandNote: bandNoteFor(facts),
-    railTitle: railTitleFor(facts),
-    railDetail: railDetailFor(facts),
+    railClaim: railClaimFor(facts),
+    railNote: railNoteFor(facts),
     pageNote: pageNoteFor(facts),
     orphans,
   };
@@ -583,7 +591,6 @@ interface Facts {
   flat: boolean;
   unstaffedSkills: SkillRow[];
   partTime: PersonRow[];
-  overFullCells: { person: PersonRow; cell: WeekCell }[];
   areas: AreaSection[];
   empty: boolean;
   hasOrphans: boolean;
@@ -693,7 +700,7 @@ function ledeFor(f: Facts): string {
   );
 }
 
-function bandClaimFor(f: Facts): string {
+function railClaimFor(f: Facts): string {
   if (f.empty) return `There is no roster to read yet.`;
   if (f.flat || !f.thinnest || !f.fullest) {
     return `Every month of ${f.quarterKey} holds the same ${formatFte(f.qAvg)} FTE.`;
@@ -739,17 +746,14 @@ function contributorsIn(
 }
 
 function footsClause(f: Facts): string {
-  return (
-    `Every month column foots to total supply, and the ${countWord(f.monthCount)} months ` +
-    `average to ${formatFte(f.qAvg)}.`
-  );
+  return `The ${countWord(f.monthCount)} months average to ${formatFte(f.qAvg)} FTE.`;
 }
 
-function bandNoteFor(f: Facts): string {
+function railNoteFor(f: Facts): string {
   if (f.empty) {
     return (
-      `The skill roll-up below is every profile the engagement has configured, each one at ` +
-      `zero because nobody is staffed — not because nobody is needed. ${footsClause(f)}`
+      `The table lists every profile the engagement has configured, each one at ` +
+      `zero because nobody is staffed — not because nobody is needed.`
     );
   }
   if (f.flat || !f.thinnest || f.thinnest.underFull <= EPS) {
@@ -770,57 +774,6 @@ function bandNoteFor(f: Facts): string {
   );
 }
 
-function railTitleFor(f: Facts): string {
-  if (f.empty) return `Nothing to rank until somebody is on the roster`;
-  const k = f.partTime.length;
-  if (k === 0) return `Every person is full time, every week`;
-  return `${cap(countWord(k))} of ${countWord(f.headcount)} ${k === 1 ? 'is' : 'are'} not full time this quarter`;
-}
-
-function railDetailFor(f: Facts): string {
-  if (f.empty) {
-    return `Add someone below, or copy a quarter that already has a roster, and this ranks who is thin.`;
-  }
-  const k = f.partTime.length;
-  if (k === 0) {
-    return (
-      `All ${f.cellCount} week cells read a full FTE, so the roster is ` +
-      `${countWord(f.headcount)} FTE in every month of the quarter.`
-    );
-  }
-  const shortFteMonths = f.partTime.reduce((s, p) => s + p.shortBy, 0);
-  const overFteMonths = f.overFullCells.length > 0 ? sumOver(f) : 0;
-  const ranked = `Ranked by how much of a full quarter each one is missing.`;
-  // THE IDENTITY IS ONLY WHOLE WHEN NOBODY IS BOOKED ABOVE 1 FTE. headcount x
-  // months - total supply equals (FTE-months short) MINUS (FTE-months over),
-  // and the store clamps at zero but not at one, so the second term is real
-  // and reachable. Claiming the short side is "the whole of the difference"
-  // while somebody sits at 1.4 would be a sentence contradicting the footer
-  // two inches below it.
-  if (overFteMonths > EPS) {
-    return (
-      `${ranked} Together they are ${formatFte(shortFteMonths)} FTE-months short, against ` +
-      `${formatFte(overFteMonths)} FTE-months of somebody booked above a full week — which is ` +
-      `its own problem, and is counted in the totals below.`
-    );
-  }
-  return (
-    `${ranked} Together they are ${formatFte(shortFteMonths)} FTE-months, which is the whole of ` +
-    `the difference between ${countWord(f.headcount)} people and ${formatFte(f.qAvg)} FTE.`
-  );
-}
-
-function sumOver(f: Facts): number {
-  const seen = new Set<string>();
-  let total = 0;
-  for (const { person } of f.overFullCells) {
-    if (seen.has(person.id)) continue;
-    seen.add(person.id);
-    total += person.overBy;
-  }
-  return total;
-}
-
 /**
  * The standing statement under the grids.
  *
@@ -835,7 +788,7 @@ function pageNoteFor(f: Facts): string {
   const head =
     f.cellCount > 0
       ? `${f.cellCount} cells you can type in; every other figure in both the grids and the ` +
-        `roll-up above is worked out from them.`
+        `skill table in the rail is worked out from them.`
       : `There are no cells to type in until somebody is on this quarter's roster.`;
   const orphan = f.hasOrphans
     ? `The banner at the top of this page is the file disagreeing with itself — read it before ` +

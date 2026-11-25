@@ -10,13 +10,16 @@
 // in Q4. Reading the global list here is what made Headcount identical in every
 // quarter and made a person added while viewing Q4 appear in Q3 as well.
 //
-// THE SHAPE IS design/mockups/02-capacity-stripi.html: a compact mesh hero that
-// asserts something true about the roster, the orphan warning directly under
-// it, a soft band carrying the skill roll-up and the argument, then the grids
-// in a two-region layout with a rail. DESIGN.md is the law where the two
+// THE SHAPE IS design/mockups/02-capacity-stripi.html, WITH ONE DEPARTURE: a
+// compact mesh hero that asserts something true about the roster, the orphan
+// warning directly under it, then the grids in a two-region layout whose rail
+// carries the skill roll-up. The mockup puts that roll-up in a soft band
+// between the hero and the grids; here it is the rail, so the first cell you
+// can type in is no longer a screen below the fold and the table is read beside
+// the roster it is worked out from. DESIGN.md is the law where the two
 // disagree, and views/Cockpit/ is the pattern this follows — a model file
-// computes every figure and every sentence in one pass, so the hero, the band,
-// the grids and the rail cannot disagree with each other.
+// computes every figure and every sentence in one pass, so the hero, the
+// grids and the rail cannot disagree with each other.
 //
 // NOTHING IS DERIVED IN THIS FILE except what the Add form needs to offer. The
 // numbers come out of capacityModel.ts.
@@ -43,8 +46,7 @@ import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { CopyRosterControl } from './CopyRosterControl';
 import { CapacityHero } from './CapacityHero';
 import { OrphanBanner } from './OrphanBanner';
-import { SkillRead } from './SkillRead';
-import { RosterRail } from './RosterRail';
+import { SkillRail } from './SkillRail';
 import { areaOptions } from './areaSections';
 import { buildCapacityModel, orphanReport } from './capacityModel';
 
@@ -182,23 +184,21 @@ export function Capacity() {
     <>
       <CapacityHero model={model} rosterAnchor={ROSTER_ANCHOR} />
 
-      {/* THE ORPHAN WARNING RIDES THE BAND'S `lead` SLOT rather than sitting
-          between the hero and the band as its own block. Same position on
-          screen — `band__lead` is full width and above the two columns — and
-          it costs no local CSS: the slot has the measure and the rhythm, both
-          of which a bare `.ui-banner` between two page blocks would have had
-          to restate. page.css's rhythm rule is
-          `:is(.hero, .band) + :is(.band, .layout, ...)`, so a block wedged
-          between the hero and the band stops that selector matching across
-          itself and collapses the three. */}
-      <SkillRead
-        model={model}
-        lead={
-          model.orphans ? (
-            <OrphanBanner report={model.orphans} onGoToQuarter={setSelectedQuarter} />
-          ) : null
-        }
-      />
+      {/* THE ORPHAN WARNING IS A DIRECT CHILD OF <main>, FULL WIDTH, UNDER THE
+          HERO. It rode `Band`'s `lead` slot while the skill roll-up was a band;
+          with the band gone it needs its own box, and that box needs two things
+          the slot used to supply — the page inset, so its left edge is the
+          hero's and the nav's, and the rhythm, which page.css's
+          `:is(.hero, .band) + :is(.band, .layout, ...)` cannot give a block
+          wedged between the hero and the layout (see `.cap-orphan-slot` in
+          capacity.css). A DIV AND NOT A WRAPPER AROUND THE PAGE: AppShell.css's
+          cap is a direct-child selector, and one child of <main> owning only
+          the banner leaves the layout grid a direct child too. */}
+      {model.orphans ? (
+        <div className="cap-orphan-slot page-inset">
+          <OrphanBanner report={model.orphans} onGoToQuarter={setSelectedQuarter} />
+        </div>
+      ) : null}
 
       <div className="layout page-inset capacity-layout">
         <div id={ROSTER_ANCHOR}>
@@ -337,7 +337,7 @@ export function Capacity() {
         </div>
 
         <aside>
-          <RosterRail model={model} />
+          <SkillRail model={model} />
         </aside>
       </div>
     </>
