@@ -69,18 +69,20 @@ earns the top of a briefing surface; it does not earn the top of a surface
 somebody opens forty times a day to change a number.
 
 **Correction: 1077 was measured on the mockup's five lanes, and the app has
-eight.** Rebuilt against real data the field ends at **1247** at 1280 — hero
-332, band head 159, field 597 — so the cover strip sits ~170px _below_ a 1080
-fold. The committed seed cannot pack at all, since every project is Q3.26, and
-the live set packs 23 projects into roughly eight lanes, so eight is the real
-case and five was the drawing.
+eight.** Rebuilt against real data the field ended at **1247** at 1280, so the
+cover strip sat ~170px _below_ a 1080 fold. The rule above is unchanged; only
+the number it was justified with was a drawing's.
 
-The honest claim is **"five lanes fit, eight do not, and ultrawide fixes it"**:
-at 3440 the whole conclusion — hero, head and toolbar on one row, field, cliff,
-legend — clears the 1440 fold with room. That is the height dividend doing
-exactly what this direction says it does, and it is a better argument for
-ultrawide than the one the plan originally made about axis width. The rule
-above is unchanged; only the number it was justified with was a drawing's.
+**Then the lanes went, and the claim moved with them.** The roadmap is now one
+row per bar — a name in a sticky gutter, one column per month — and it is
+taller than the lane-packed field on purpose, accepted as the price of names
+that wrap instead of truncating. It does not fit a 1080 screen and no longer
+claims to. What the rule means on this surface now: the field starts directly
+under the compact hero and its head, the legend sits **above** it (a key one
+scroll below 23 rows is one scroll too far from the first mark it explains),
+and the month header is sticky so the axis travels with the rows however far
+they scroll. The instrument opens first and keeps its ruler; it does not
+promise to end above the fold.
 
 ---
 
@@ -141,14 +143,14 @@ fourth step exists in light and does not exist in dark.
 
 ### Colour is never the only channel
 
-| Meaning                 | Colour                        | The other channel                 |
-| ----------------------- | ----------------------------- | --------------------------------- |
-| Deficit / surplus       | ramp step                     | the sign, and the figure itself   |
-| Pipeline / uncontracted | **none at all**               | 45° hatch                         |
-| Descoped                | none                          | strike-through                    |
-| Rate tier               | none                          | rule weight                       |
-| Funding source          | only where alone and legended | the two-letter code `CO GR VA DA` |
-| Below threshold         | ramp step                     | rank order — worst first          |
+| Meaning                 | Colour                                                    | The other channel                                       |
+| ----------------------- | --------------------------------------------------------- | ------------------------------------------------------- |
+| Deficit / surplus       | ramp step                                                 | the sign, and the figure itself                         |
+| Pipeline / uncontracted | **none at all**                                           | 45° hatch on bars; dashed outline and the word on chips |
+| Descoped                | none                                                      | strike-through                                          |
+| Rate tier               | none                                                      | rule weight                                             |
+| Funding source          | only where alone and legended (the Contract Funding band) | the two-letter code `CO GR VA DA`                       |
+| Below threshold         | ramp step                                                 | rank order — worst first                                |
 
 Pipeline taking no hue is what keeps indigo meaning "interactive". Note that
 `--c-pipeline` must still _exist_ as a token with a value — `roadmapImage.ts`
@@ -353,7 +355,11 @@ Light carries the same editorial air at weight 300 with negative tracking. If
 the direction ships for real, license Söhne.
 
 - **Display is weight 300 with negative tracking.** Bumping to 400 collapses the
-  whole direction; the thin tracking is the typographic signature.
+  whole direction; the thin tracking is the typographic signature. The only
+  place it reaches inside a working surface is a figure at `--fs-2xl` (28px) —
+  the Contract banner's Total portfolio (`.ct-hero__v`) and, a step quieter,
+  each funding tile's amount (`.ct-ft__v`) — where 300 still reads as a figure
+  and the banner stays the one dominant element on its page.
 - **Tabular lining figures on every numeric cell**, declared at `:root` rather
   than per component — that omission is why the gap heatmap, a bespoke div grid
   rather than a `DataGrid`, was the one surface entirely about comparing
@@ -387,6 +393,14 @@ the direction ships for real, license Söhne.
 - **Type steps at breakpoints; space flows between them.** Fluid headings in
   product UI shrink in a sidebar and look worse.
 - `--fs-xs: 11px` is pinned by `saveStatusContrast.test.ts`.
+- **Read text has a floor, and the Roadmap states it.** Anything a person must
+  read there is `--c-text` or `--c-text-muted` at `--fs-sm` (12px) or above —
+  names are `--fs-md` (14px), weight 500 — and the sheet does not use `--fs-xs`
+  at all. The muted step measures ~11:1 on the field, so it is a register and
+  not a fade: a quieter row is said by weight of ink, never by making its name
+  harder to read. `--c-text-faint` is decoration on that screen. Other sheets
+  still set footnotes and sub-lines in faint at `--fs-sm`; that is how they were
+  built, not a licence for new read text.
 
 ---
 
@@ -435,20 +449,34 @@ defeats the point.
 The plan predicted the roadmap would use 3440 to fit a horizon that otherwise
 scrolls. Measured, that was capacity mistaken for payoff: the horizon is fifteen
 months and fits uncompressed at **1280**, with room for thirty. What ultrawide
-actually buys that screen is **692px of height** — the section head and a
-six-control toolbar share one row above 2000px, and the closing band goes from
-one region to three.
+actually buys that screen is **height** — the section head and its toolbar
+share one row from 1400 (the mockup argued 2000; measured on the rendered row
+they already fit at 1280, and 1400 is held for the wider strings live data
+produces and is where `.layout` splits anyway), and the closing band goes from
+one region to three. The 692px that was measured for this was on the
+lane-packed field; with one row per bar the page is taller at every width, so
+treat it as the direction of the dividend and not a number.
 
 **A height dividend is a legitimate answer to "too dense".** Do not assume the
 win is horizontal.
 
 And there is a third case, from Capacity: sometimes it is **neither axis nor
 height, but room inside a single instrument.** That screen gets _taller_ from
-1920 to 3440. What the width buys is the grid going from ~1222px to 1800, the
-name column from ~183px to 270px — the difference between "Solution Archi…"
-and the skill — and the revision log finding somewhere to live. Seventeen week
-columns fit at 1280, so nobody should claim that grid needs an ultrawide to
-fit. It needs one to be comfortable.
+1920 to 3440. What the width buys is the grid going from ~1222px to 1800 and
+the name column from ~183px to 270px — the difference between "Solution Archi…"
+and the skill. Seventeen week columns fit at 1280, so nobody should claim that
+grid needs an ultrawide to fit. It needs one to be comfortable.
+
+**The rail sits beside the roster at every width from 1400.** The page used to
+cancel `.layout`'s split between 1400 and 2559 and stack the rail under the
+roster; that override is deleted. The cost is the name column — measured 129px
+at 1400, 139 at 1920, 270 from 2560 — and it is paid by the one thing that cost
+width for nothing: the remove button leaves the flow between 1400 and 2559
+(positioned over the cell's edge, still shown on hover and focus). The rail is
+the claim plus a staffed-supply skill table, so the question the grid cannot
+answer — which _skill_ is thin, and in which weeks — is read beside the cells it
+is worked out from, and the first cell you can type in is under the hero, not a
+band below it.
 
 Two rosters side by side at 3440 is not available: 1800 ÷ 2 puts a week column
 under the minimum cell box. They stay stacked.
@@ -457,7 +485,7 @@ under the minimum cell box. They stay stacked.
 
 Four views have now had to move their e2e landmark for the same reason: their
 `<h1>` stopped being a constant and became a claim about the data, so
-`getByRole('heading', { name: 'Contract & SOW' })` and its three siblings
+`getByRole('heading', { name: 'Contract & WOs' })` and its three siblings
 match nothing. Nobody warned anybody; each agent discovered it alone.
 
 **It is a general consequence of this direction.** Headlines assert something
@@ -528,6 +556,77 @@ needs both. There is no destructive register in the marketing palette, and
 overloading the shortfall red for "this will delete something" is a decision to
 take on purpose — this app descopes projects.
 
+### Patterns this build repeats
+
+Class names are cited so the next surface reuses the rule rather than a
+lookalike. Each is a view-local sheet today; where a second surface wants one,
+it moves to the shared sheets rather than being copied.
+
+**The skill table in a rail** (`.cap-rail`, `.cap-skills`). A rail that carries a
+table is two stacked surfaces, not a nested one: the navy `.rail` claim, then a
+plain `.card.cap-skills-card` beneath it. A card inside the navy panel would need
+an ink for every cell on a ground the table was never specified against. Rows are
+tight (`--sp-1` + `--sp-0` above and below a `--fs-md` line) because the rail is
+sticky and must fit the viewport or its foot is unreachable. Columns are skill,
+people, quarter average, weeks short, and a trend (`.cap-skills__trend`, a
+56×18 sparkline sized through `--spark-w` / `--spark-h`). Trends are zero-based —
+one ceiling for the skill rows so they compare, their own for the footer — and
+the sparkline is `aria-hidden`, so the three figures also ride as
+`.cap-skills__sr` text. A skill nobody holds is a true 0, tinted
+`--c-tint-deficit-1` (`.cap-skills__nil-row`), its weeks-short and trend an em
+dash; on an empty quarter `.cap-skills--none` takes the tint off, because a ramp
+that marks every row marks nothing. Below 1400 the block is capped at 640px.
+
+**The Work Order column** (`.pc-sum__wo`, `.pc-wo`). A collapsed project row
+says which Work Order it is on straight after its name — `WO06`, `WO04 › WO05`,
+or `Pipeline` — and carries no money. `--pc-cols` is declared once, on `.dm-main`
+(chevron, name, work order, estimate, funding, quarters, +), so a track never
+resizes to its widest chip and cards line up across sections; long codes ellipsis
+and the full text is the chip's name and tooltip. The chip is one step louder than
+the quarter chips beside it (`--fs-sm` at 700 against 600, a 60% accent border) so
+the two indigo families do not tie, and it is an outline, not a filled pill:
+indigo means interactive, and thirty-six solid pills down a list read as thirty-six
+buttons. Pipeline is a dashed outline on both chips (`.chip--pipeline`); the hatch
+is for bars, because a stripe behind a label is a contrast failure waiting for a
+theme. `.pc-quarter` chips carry the quarter label alone. What each quarter is
+worth, against which Work Order, lives in the expanded stat strip.
+
+**The split bar** (`.ct-hb`, in the Contract banner's inverse tile). One pill bar
+(`.ct-hb__bar--lg`, 14px) split into Contracted (solid `--c-on-brand`) and
+Pipeline (`--c-hatch`), and under it a thinner bar (`.ct-hb__bar--sm`, 5px,
+`--c-on-brand-quiet`) for internal cost on the same scale, so the length of the
+second against the first is the claim. Both are `aria-hidden`; the legend line
+beside them (`.ct-hb__leg`) carries the figures, and they are not restated. The
+hatch is re-pointed for the tile (`--c-hatch-gap`, `--c-hatch-ink` on `.ct-hb`),
+not redrawn. Total portfolio is the one lead figure of the banner; contracted,
+pipeline and cost are bars under it, not three figures of one size.
+
+**The funding band** (`.ct-fund`, `.ct-fund__bar`, `.ct-ft`). A full-width soft
+band under the banner: one segmented bar (14px, 2px gaps, `flex-grow` by share,
+`--fund`) over four tiles in the same order, two across and four from 1100px. It
+is the one place a funding source is a colour — alone and legended — and every
+tile also carries the swatch and the two-letter code, so no reading rests on
+telling four hues apart. The bar is `aria-hidden`; the tiles are the same facts
+in words. It splits the internal cost basis and its head says so.
+
+**The archive disclosure** (`.ct-wo__toggle`). Closed items are a row, not a
+second table: a real `<button>` (`aria-expanded`, `aria-controls`) in the row's
+label cell reading "Archive · N closed", whose money cells are the closed items'
+own subtotal, over a `<tbody hidden>`. Open rows plus the archive row come to the
+footer whether it is expanded or not — hiding a row never hides its figure.
+
+**The sticky gutter** (`.rm-grid`, `.rm-name`, `.rm-head--*`). A row is one bar:
+a name column (`--rm-gutter`, `clamp(184px, 16vw, 288px)`) and one column per
+month (`--rm-col-min` 48px). Every gutter cell is `position: sticky; left: 0`,
+opaque, with its own keyline edge, so on a horizon that scrolls sideways the
+bars pass under the names. The header rows have fixed heights (`--rm-h-fy`,
+`--rm-h-q`, `--rm-h-m`) because the sticky offsets have to know them; the month
+row sticks at `--rm-stick` plus the quarter row, where `--rm-stick` is
+`--nav-dock` on the page and 0 inside the bounded scroller
+(`.rm-scroll[data-wide]`). The container clips (`overflow: clip`) rather than
+scrolls, or the header would stick to a scroller that never moves. Names wrap and
+never truncate. Nothing is auto-placed: every item sets its row and column.
+
 ---
 
 ## Motion
@@ -568,9 +667,12 @@ Carried forward deliberately.
    exported a slide with dark-palette pastels on a light card. A deck slide is
    light whatever theme its author is in. `scripts/tokens.test.mjs` pins all 25
    literals, so drift fails the suite instead of reaching a deck.
-5. **Roadmap bar labels take both `color` and `--rm-halo` from tokens** and
-   clear 4.5:1 against the fill _and_ the halo, in both themes. Enforced,
-   including that neither is a literal.
+5. **Roadmap names take their ink from tokens, in a gutter nothing is drawn
+   across.** `.rm-name--dark` is `--c-text` and `.rm-name--light` is
+   `--c-text-muted`, on the opaque gutter ground, both themes. The halo is gone —
+   it defended a label against the today rule running behind it, and a name in
+   the gutter has no such rule — and the contrast test asserts `--rm-halo` is
+   absent. Neither ink is a literal.
 6. **Colour is never the only channel.** See the table.
 7. **Sentence case**, not Title Case, on every heading and button.
 8. **An inverse surface is not the body ink.** `--ink` was doing two jobs —
@@ -605,3 +707,8 @@ Carried forward deliberately.
     file can be read wrong, a `color-mix` can be mixed over the wrong ground, a
     gradient has no `background-color` at all. A painted pixel cannot lie about
     what it is.
+13. **A collapsed row names a state; it does not carry money.** Quarter chips
+    used to print a euro each, which made the row a second, worse table. The row
+    says which Work Order the project is on and which quarters it spans; the
+    figure is in the expanded stat strip beside the same code. The test for any
+    new chip: does it name a state, or is it a number in a chip's clothes?
