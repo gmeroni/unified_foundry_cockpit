@@ -983,3 +983,52 @@ describe('updateSow — owner and term', () => {
     expect(costAfter.pipelineValue).toBe(costBefore.pipelineValue);
   });
 });
+
+describe('removeSow / addSow — never a snapshot the next save would 400', () => {
+  // `project_wo.sow_code` and `project.credit_wo` REFERENCE `sow(code)`, and
+  // `sow.code` is the primary key: each refusal below is a snapshot Postgres
+  // would refuse on the next save, and on every save after it.
+  const referenced = () => {
+    const code = s().data.projects.flatMap((p) => Object.values(p.woByQuarter))[0];
+    if (!code) throw new Error('the seed contracts no project to a Work Order');
+    return code;
+  };
+
+  it('refuses to remove a Work Order a project is contracted to, naming the projects', () => {
+    const code = referenced();
+    const before = s().data;
+    const result = s().removeSow(code);
+    expect(result.ok).toBe(false);
+    expect(result.references?.length).toBeGreaterThan(0);
+    expect(s().data).toBe(before);
+  });
+
+  it('refuses while only an ARCHIVED project or a descoped CREDIT names it', () => {
+    const code = s().addSow('WO-ONLY-HIDDEN')!.code;
+    const [first, second] = s().data.projects;
+    s().setProjectQuarterWO(first!.id, 'Q3.26', code);
+    s().updateProject(first!.id, { archived: true });
+    expect(s().removeSow(code).ok).toBe(false);
+
+    s().setProjectQuarterWO(first!.id, 'Q3.26', null);
+    s().updateProject(second!.id, { creditWo: code });
+    expect(s().removeSow(code)).toMatchObject({
+      ok: false,
+      references: [{ projectId: second!.id, credit: true, quarters: [] }],
+    });
+  });
+
+  it('removes a Work Order nothing names', () => {
+    const code = s().addSow('WO-UNUSED')!.code;
+    expect(s().removeSow(code)).toEqual({ ok: true });
+    expect(s().data.sows.some((w) => w.code === code)).toBe(false);
+  });
+
+  it('refuses a duplicate or blank code on add', () => {
+    const existing = s().data.sows[0]!.code;
+    const before = s().data;
+    expect(s().addSow(existing)).toBeNull();
+    expect(s().addSow('   ')).toBeNull();
+    expect(s().data).toBe(before);
+  });
+});

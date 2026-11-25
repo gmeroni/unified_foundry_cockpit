@@ -4,6 +4,7 @@ import {
   onPersistenceEvent,
   parseAndMigrate,
   saveToServer,
+  MISSING_WO_MESSAGE,
   NOT_PERMITTED_MESSAGE,
   SIGNED_OUT_MESSAGE,
   STALE_CONFLICT_MESSAGE,
@@ -303,5 +304,66 @@ describe('saveToServer', () => {
       stop();
     }
     expect(events).toEqual([{ kind: 'save-failed', message: 'server responded 500' }]);
+  });
+
+  describe('a 400 says what the server refused', () => {
+    // The body used to be discarded, so the banner read "server responded 400"
+    // while every later save carried the same snapshot and failed the same way.
+    const refusedWith = async (body: unknown, raw = false): Promise<PersistenceEvent[]> => {
+      const events: PersistenceEvent[] = [];
+      const stop = onPersistenceEvent((event) => events.push(event));
+      vi.stubGlobal('fetch', () =>
+        Promise.resolve(
+          raw
+            ? new Response(String(body), { status: 400 })
+            : respond(400, body, { 'X-State-Revision': '7' }),
+        ),
+      );
+      try {
+        expect(await saveToServer(useStore.getState().data)).toBe('failed');
+      } finally {
+        stop();
+      }
+      return events;
+    };
+
+    it("quotes the wire gate's first path and counts the rest", async () => {
+      const events = await refusedWith({
+        error: 'The request body is not a valid application snapshot.',
+        details: [
+          'sows[2].endDate must not be before startDate',
+          'projects[0].name must be a string',
+        ],
+      });
+      expect(events).toEqual([
+        {
+          kind: 'save-failed',
+          message:
+            'server refused the save: sows[2].endDate must not be before startDate (and 1 more)',
+        },
+      ]);
+    });
+
+    it('turns a missing Work Order into the remedy, for both foreign keys', async () => {
+      for (const constraint of ['project_wo_sow_code_fkey', 'project_credit_wo_fkey']) {
+        const events = await refusedWith({
+          error: `insert or update on table "x" violates foreign key constraint "${constraint}"`,
+        });
+        expect(events).toEqual([{ kind: 'save-failed', message: MISSING_WO_MESSAGE }]);
+      }
+    });
+
+    it('quotes any other constraint as sent', async () => {
+      const error = 'duplicate key value violates unique constraint "sow_pkey"';
+      expect(await refusedWith({ error })).toEqual([
+        { kind: 'save-failed', message: `server refused the save: ${error}` },
+      ]);
+    });
+
+    it('falls back to the bare status when the body is not JSON', async () => {
+      expect(await refusedWith('<html>', true)).toEqual([
+        { kind: 'save-failed', message: 'server responded 400' },
+      ]);
+    });
   });
 });

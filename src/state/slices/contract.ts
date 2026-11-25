@@ -2,8 +2,15 @@
 
 import type { Sow } from '@/domain/types';
 import { isIsoDate, isTermOrdered, SOW_OWNER_MAX_LENGTH } from '@/domain/sowFields';
+import { sowReferences, type SowReference } from '@/derive/sowReferences';
 import type { Slice } from './types';
 import { isNoopPatch, nextOrder, patchById, touch } from './shared';
+
+/** `removeSow`'s answer. Refused = `references` lists every project still naming the code. */
+export interface RemoveSowResult {
+  ok: boolean;
+  references?: SowReference[];
+}
 
 /**
  * What `updateSow` may change. `null` (or, for `owner`, an empty or all-blank
@@ -20,7 +27,12 @@ export interface SowPatch {
 }
 
 export interface ContractSlice {
-  addSow: (code: string, label?: string) => Sow;
+  /**
+   * Register a Work Order. REFUSED (null, state untouched) for a blank code or
+   * one already in the registry: `sow.code` is the primary key, so a duplicate
+   * would 400 every save until one copy was removed.
+   */
+  addSow: (code: string, label?: string) => Sow | null;
   /**
    * Patch one Work Order. A NO-OP — the same state back — when the patch would
    * store something db/wire.ts refuses: a date that is not a real 'YYYY-MM-DD'
@@ -29,7 +41,13 @@ export interface ContractSlice {
    * rather than trusted to the UI, because one bad row 400s the whole autosave.
    */
   updateSow: (code: string, patch: SowPatch) => void;
-  removeSow: (code: string) => void;
+  /**
+   * Take a Work Order out of the registry. REFUSED while any project names it,
+   * archived ones and out-of-span quarters included (src/derive/sowReferences.ts
+   * says why): the database's foreign keys would refuse the next save, and every
+   * save after it.
+   */
+  removeSow: (code: string) => RemoveSowResult;
   reorderSows: (orderedCodes: string[]) => void;
 }
 
@@ -59,8 +77,9 @@ function applySowPatch(sow: Sow, patch: SowPatch): Sow | null {
 
 export const createContractSlice: Slice<ContractSlice> = (set) => ({
   addSow: (code, label) => {
-    let created!: Sow;
+    let created: Sow | null = null;
     set((state) => {
+      if (code.trim() === '' || state.data.sows.some((s) => s.code === code)) return state;
       created = {
         code,
         order: nextOrder(state.data.sows),
@@ -92,10 +111,20 @@ export const createContractSlice: Slice<ContractSlice> = (set) => ({
       return { data: touch(state.data, { sows }) };
     }),
 
-  removeSow: (code) =>
-    set((state) => ({
-      data: touch(state.data, { sows: state.data.sows.filter((s) => s.code !== code) }),
-    })),
+  removeSow: (code) => {
+    let result: RemoveSowResult = { ok: true };
+    set((state) => {
+      const references = sowReferences(state.data.projects, code);
+      if (references.length > 0) {
+        result = { ok: false, references };
+        return state;
+      }
+      return {
+        data: touch(state.data, { sows: state.data.sows.filter((s) => s.code !== code) }),
+      };
+    });
+    return result;
+  },
 
   reorderSows: (orderedCodes) =>
     set((state) => {
