@@ -130,16 +130,20 @@ test('keeps the month header on screen while the page scrolls', async ({ page })
 
   await page.mouse.move(640, 400);
   await page.mouse.wheel(0, 900);
-  // `wheel` returns before the page has scrolled; wait for the header to move.
+  // `wheel` returns before the page has finished scrolling — it is animated, and
+  // slower on a CI runner — so wait for the header to SETTLE under the nav, not
+  // merely to have started moving. Polling for "moved at all" read it mid-flight
+  // at y=767 on CI and passed locally by speed alone. An inert header would fly
+  // past this band on its way off the top, so the settle below is what fails it.
   await expect
-    .poll(async () => (await month.boundingBox())?.y ?? Number.NaN)
-    .toBeLessThan(before!.y);
+    .poll(async () => (await month.boundingBox())?.y ?? Number.NaN, { timeout: 15_000 })
+    .toBeLessThan(200);
+  await page.waitForTimeout(500);
 
   const after = await month.boundingBox();
   expect(after).not.toBeNull();
   // Stuck under the nav and still on screen — not scrolled off the top.
   expect(after!.y).toBeGreaterThanOrEqual(0);
-  expect(after!.y).toBeLessThan(200);
   // And the gutter's corner is stuck with it.
   const corner = await page.locator('[data-rm="head-corner"]').boundingBox();
   expect(corner).not.toBeNull();
