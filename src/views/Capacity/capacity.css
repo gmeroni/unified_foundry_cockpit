@@ -2,21 +2,20 @@
  * capacity.css — Team Capacity, in the Stripi direction.
  *
  * WHAT IS *NOT* HERE, BECAUSE IT ALREADY EXISTS AND THIS SCREEN IS THE SECOND
- * CONSUMER: `.hero` / `.hero--compact` / `.figs` / `.fig` / `.band` /
- * `.band__cols` / `.sect` / `.page-inset` and the page rhythm
- * (components/ui/page.css, behind the `PageHero`, `Band` and `SectionHead`
- * primitives this view renders through), `.rail` and `.rank`
+ * CONSUMER: `.hero` / `.hero--compact` / `.figs` / `.fig` / `.sect` /
+ * `.page-inset` and the page rhythm (components/ui/page.css, behind the
+ * `PageHero` and `SectionHead` primitives this view renders through), `.spark`
+ * (the same sheet, sized here through --spark-w / --spark-h), `.rail`
  * (views/Cockpit/cockpit.css — page.css's header says a rail is a layout slot
- * and its CONTENT is a screen's own argument, so those two stayed behind),
- * `.layout` and its sticky rail (styles/app.css), `.meter` and `.eyebrow`
- * (styles/recipes.css), `.ui-btn`, `.ui-banner`, `.card`, `.num`. Nothing
- * below re-implements one.
+ * and its CONTENT is a screen's own argument, so it stayed behind), `.layout`
+ * and its sticky rail (styles/app.css), `.eyebrow` (styles/recipes.css),
+ * `.ui-btn`, `.ui-banner`, `.card`, `.num`. Nothing below re-implements one.
  *
  * REPORTED UPSTREAM RATHER THAN FIXED HERE: `.rail` / `.rail__h` / `.rail__p`
- * / `.rail__note` / `.rail__cta` / `.rank*` are furniture by every test the
- * extraction applied to the hero — two screens now draw a ranked list on the
- * inverse surface from two different views' sheets. This file uses them by
- * name and declares none of them, so moving them is one edit.
+ * are furniture by every test the extraction applied to the hero — several
+ * screens now draw the claim on the inverse surface from one view's sheet.
+ * This file uses them by name and declares none of them, so moving them is one
+ * edit.
  *
  * NO NEW CSS FILE, and that is a constraint rather than taste:
  * scripts/css-parity.mjs holds app/globals.css as the only stylesheet any
@@ -28,16 +27,19 @@
 /* The orphan banner                                                       */
 /* ---------------------------------------------------------------------- */
 
-/* NO INSET AND NO RHYTHM RULE HERE, because the banner rides `Band`'s `lead`
-   slot — full width, above the two columns, inside the soft band. `.band` is
-   already `.page-inset` and `.band__lead` already carries the gap, so a
-   margin or a clamp in this file would be a second copy of both. The first
-   draft of this view put the banner between the hero and the band as its own
-   block and had to restate them, AND had to patch page.css's rhythm selector
-   (`:is(.hero, .band) + :is(.band, .layout, ...)`), which a block wedged
-   between those two stops matching across.
+/* THE BANNER IS A DIRECT CHILD OF <main> AND CARRIES ITS OWN RHYTHM. It used to
+   ride `Band`'s `lead` slot, which supplied the gap above and below it; the
+   band is gone, and page.css's `:is(.hero, .band) + :is(.band, .layout, ...)`
+   stops matching across a block wedged between the hero and the layout. So the
+   two gaps are declared here with the same clamp, and `.page-inset` on the box
+   gives it the hero's left edge. `.hero + .capacity-layout` still gets its gap
+   from page.css when there is no banner. */
+.hero + .cap-orphan-slot,
+.cap-orphan-slot + .capacity-layout {
+  margin-top: clamp(var(--sp-5), 2.2vw, var(--sp-7));
+}
 
-   THE CELL LIST IS NOT PROSE AND MUST NOT INHERIT THE PARAGRAPH'S MEASURE.
+/* THE CELL LIST IS NOT PROSE AND MUST NOT INHERIT THE PARAGRAPH'S MEASURE.
    Four sentences of warning followed by a run-on of twelve (person, week,
    FTE) triples is the banner saying everything and showing nothing. */
 .cap-orphan__cells {
@@ -77,8 +79,26 @@
 }
 
 /* ---------------------------------------------------------------------- */
-/* The skill roll-up, in the soft band                                     */
+/* The skill roll-up, in the rail                                          */
 /* ---------------------------------------------------------------------- */
+
+/* STACKED UNDER THE CLAIM, NOT NESTED IN IT. `.layout__rail` is the sticky box
+   and holds two surfaces: the navy `.rail` (the claim) and the card (the
+   table). The gap is the rhythm between them. */
+.cap-rail {
+  display: grid;
+  gap: var(--sp-3);
+  /* BELOW 1400 THIS IS NOT A RAIL, IT IS A BLOCK UNDER THE ROSTER. cockpit.css
+     caps `.rail` at 640 for that case; the card beside it has no such cap and
+     would put a skill name a metre from its own figures. */
+  max-width: 640px;
+}
+
+/* The claim is a sentence of computed length; balanced lines keep a widow off
+   the end of it at any rail width. */
+.cap-rail .rail__h {
+  text-wrap: balance;
+}
 
 .cap-skills-card {
   padding: 0;
@@ -91,15 +111,19 @@
 }
 
 .cap-skills__cap {
-  padding: var(--sp-4) var(--sp-5) 0;
+  padding: var(--sp-4) var(--sp-4) var(--sp-2);
   text-align: left;
   font-size: var(--fs-sm);
   color: var(--c-text-faint);
 }
 
+/* COMPACT: 6px above and below a 14px line is the row height the rail can
+   afford. The rail is sticky, so it has to fit the viewport or its foot is
+   unreachable at every scroll position (DemandRail's header records a rail
+   33px taller than a 1080 screen). */
 .cap-skills th,
 .cap-skills td {
-  padding: var(--sp-2) var(--sp-3);
+  padding: calc(var(--sp-1) + var(--sp-0)) var(--sp-2);
   text-align: right;
   font-size: var(--fs-md);
 }
@@ -107,11 +131,40 @@
 .cap-skills th:first-child,
 .cap-skills td:first-child {
   text-align: left;
-  padding-left: var(--sp-5);
+  padding-left: var(--sp-4);
 }
 .cap-skills th:last-child,
 .cap-skills td:last-child {
-  padding-right: var(--sp-5);
+  padding-right: var(--sp-4);
+}
+
+/* THE TREND COLUMN IS ITS SPARKLINE'S WIDTH AND NO WIDER. `.spark` reads
+   --spark-w / --spark-h (page.css), so the size is set on the cell and not
+   fought with a second selector. `margin-left: auto` right-aligns the box in a
+   cell whose text is right-aligned, so it lines up under its own header. */
+.cap-skills__trend {
+  --spark-w: 56px;
+  --spark-h: 18px;
+  width: 1%;
+  white-space: nowrap;
+}
+.cap-skills__trend .spark {
+  margin-left: auto;
+}
+
+/* The sparkline is aria-hidden, so its three figures are words for a screen
+   reader. The eight declarations are repeated, not shared: AppShell.css's
+   `.sr-live` / `.hm__sr` list is a file this view may not edit. */
+.cap-skills__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* The sans for every label: `.num` is on the <table> so no figure can be
@@ -178,43 +231,10 @@
 }
 
 .cap-skills__foot {
-  padding: var(--sp-3) var(--sp-5) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
   border-top: var(--keyline);
   font-size: var(--fs-sm);
   color: var(--c-text-faint);
-}
-
-/* ---------------------------------------------------------------------- */
-/* The rail's month meters                                                 */
-/* ---------------------------------------------------------------------- */
-
-.cap-rail__more {
-  font-size: var(--fs-sm);
-}
-
-.cap-rail__months {
-  margin-top: var(--sp-5);
-  padding-top: var(--sp-4);
-  border-top: 1px solid color-mix(in srgb, var(--c-on-brand) 14%, transparent);
-}
-
-.cap-rail__months-k {
-  font-size: var(--fs-sm);
-  color: var(--c-on-brand);
-}
-
-.cap-rail__month {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 72px;
-  align-items: center;
-  gap: var(--sp-3);
-  margin-top: var(--sp-3);
-  font-size: var(--fs-sm);
-  color: var(--c-on-brand-quiet);
-}
-
-.cap-rail__month-v {
-  text-align: right;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -551,51 +571,66 @@
 }
 
 /* ---------------------------------------------------------------------- */
-/* The rail waits until the instrument has been fed                        */
+/* The rail sits beside the roster from 1400                               */
 /* ---------------------------------------------------------------------- */
 
 /*
- * THE ROSTER TAKES THE WHOLE COLUMN FROM 1400 TO 2559, AND THIS IS A MEASURED
- * CORRECTION TO DESIGN.md RATHER THAN A PREFERENCE.
+ * THERE IS NO LAYOUT RULE HERE ANY MORE, AND THAT IS THE CHANGE. `.layout`
+ * (styles/app.css) already splits into content + rail at 1400, and this file
+ * used to cancel it between 1400 and 2559 with a one-column override. The
+ * override is deleted, so the rail is beside the roster at every width from
+ * 1400 up, and the shared `.layout` rule the Contract page uses is untouched.
  *
- * DESIGN.md records Capacity's ultrawide answer as "room inside one
- * instrument — the grid goes ~1222 → 1800, the name column ~183 → 270". The
- * first number is the one that does not survive contact. Measured in Chromium
- * against this build, with the rail on:
+ * THE ARGUMENT THE OVERRIDE WAS WRITTEN FROM IS STILL TRUE, AND THIS IS WHAT
+ * ANSWERS IT. `.shell__content` is capped at --page-max until 2560, so the
+ * container barely grows between 1400 and 2559 while the rail takes 400px and
+ * a gap of it. Measured in Chromium against this build with the rail beside:
  *
- *   1280   container 1180   grid 1180   name column 177   nothing clipped
- *   1920   container 1362   grid  930   name column 139   ALL TWELVE clipped
- *   3440   container 2680   grid 1800   name column 270   nothing clipped
+ *   1400   grid 860   name column 129
+ *   1440   grid 899   name column 135
+ *   1920   grid 928   name column 139
+ *   2560   grid 1800  name column 270   (the rail is wider and the grid capped)
  *
- * `.shell__content` is capped at --page-max until 2560, so the container
- * barely grows between 1400 and 2559 — and `.layout` hands 400px plus a gap
- * of it to the rail the moment it reaches 1400. The grid is therefore 250px
- * NARROWER at 1920 than at 1280, and every name on the roster renders as
- * "Ada Whitfi…". A screen is not allowed to get worse when the window gets
- * bigger.
+ * Nothing overflows and no week cell clips (a cell is 37-40px). What did not
+ * survive was the NAME: with the rail beside, all twelve rendered as
+ * "Ada Whitfi…", because the name cell reserves 28px for a remove button that
+ * is invisible until the row is hovered. That is the only thing here that
+ * cost width for nothing, so it is the thing that goes.
  *
- * `clamp(150px, 15%, 280px)` does not save it, and the reason is worth
- * writing down because it looks like it should: under `table-layout: fixed`
- * the floor is honoured and THEN every track is reduced proportionally,
- * because 150px + 85% overflows a 930px table. A min-width cannot win an
- * over-constrained fixed layout.
+ * THE REMOVE BUTTON LEAVES THE FLOW, NOT THE ROW. It is positioned over the
+ * cell's right edge and still appears on hover and on focus, exactly as the
+ * rules above reveal it; it just no longer takes width while it is hidden. It
+ * takes a solid ground so a long name does not show through it. The cell's
+ * padding comes in by 8px on the left and 4px on the right for the same
+ * reason. Together that returns 32px: the longest name on the seed is about
+ * 130px wide, and the name input now measures 131 / 137 / 141 at 1400 / 1440 /
+ * 1920 — all twelve whole, with 1px to spare at 1400. A longer name than the
+ * seed's still ends in an ellipsis and opens whole on focus.
  *
- * So the second region waits. This is the region rule applied honestly rather
- * than reversed: reclaimed width becomes a second region — but 1400 is not
- * reclaimed width on a screen whose first region wants 1180 of 1362. The rail
- * stacks under the roster until 2560, where there is genuinely enough for
- * both, and cockpit.css already caps `.rail` at 640 for exactly the stacked
- * case ("below 1400 this is not a rail").
+ * `clamp(150px, 15%, 280px)` on the name track cannot be what fixes this, and
+ * the reason is worth keeping: under `table-layout: fixed` the floor is
+ * honoured and THEN every track is reduced proportionally, because 150px +
+ * 85% overflows a 930px table. A min-width cannot win an over-constrained
+ * fixed layout, so the room has to come out of the cell, not the track.
  *
- * COMPOUND, AND THE SPECIFICITY IS COUNTED RATHER THAN GUESSED. app.css's
- * `.layout` rule inside `@media (min-width: 1400px)` is (0,1,0); this is
- * (0,2,0) and capacity.css loads after app.css, so it wins on both counts.
- * DESIGN.md's rule about `:not(a):not(b)` summing its arguments is the
- * cautionary tale here — an override that loses renders identically.
+ * SCOPED TO `.capacity-layout` AND TO THE RANGE IT APPLIES IN. Below 1400 the
+ * grid has the whole column and the button keeps its slot; from 2560 the name
+ * column is 270px and has no need of it. The compound selectors are (0,2,0)
+ * and (0,3,0) against the base rules' (0,1,0) and (0,2,0), counted rather than
+ * guessed, because an override that loses renders identically to none.
  */
 @media (min-width: 1400px) and (max-width: 2559px) {
-  .layout.capacity-layout {
-    grid-template-columns: minmax(0, 1fr);
+  .capacity-layout .capacity-grid .dg__cell--sticky {
+    padding-left: var(--sp-2);
+    padding-right: var(--sp-1);
+  }
+
+  .capacity-layout .capacity-grid__remove {
+    position: absolute;
+    top: 50%;
+    right: var(--sp-1);
+    transform: translateY(-50%);
+    background: var(--c-surface);
   }
 }
 
