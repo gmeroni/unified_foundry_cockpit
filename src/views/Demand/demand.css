@@ -49,8 +49,9 @@
   flex-direction: column;
   gap: var(--sp-5);
   min-width: 0;
-  /* chevron | name | estimate | funding | by-quarter | (+) */
-  --pc-cols: auto minmax(0, 1.8fr) 116px minmax(150px, 1fr) minmax(0, 2fr) auto;
+  /* chevron | name | work order | estimate | funding | quarters | (+) */
+  --pc-cols: auto minmax(0, 1.6fr) minmax(124px, 0.9fr) 116px minmax(100px, 0.7fr)
+    minmax(116px, 0.9fr) auto;
 }
 
 /* `.sect` CARRIES ITS OWN `margin-bottom: var(--sp-4)` (page.css) BECAUSE IT
@@ -488,6 +489,7 @@
   .pc-sum__value {
     margin-left: auto;
   }
+  .pc-sum__wo,
   .pc-sum__value,
   .pc-sum__funding,
   .pc-sum__status {
@@ -526,13 +528,18 @@
   min-width: 220px;
 }
 
+/* THIS LINE IS WHERE PER-QUARTER MONEY LIVES NOW. The collapsed card's quarter
+   chips used to carry it (and the WO code) and no longer do, so the one place
+   that still answers "what is each quarter worth, on which Work Order" is
+   12px in the muted ink rather than 11px in the faint one. */
 .stat-strip__breakdown {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--sp-2);
-  font-size: var(--fs-xs);
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-1);
+  font-size: var(--fs-sm);
   font-weight: 500;
-  color: var(--c-text-faint);
+  color: var(--c-text-muted);
 }
 
 .stat-strip__breakdown-item {
