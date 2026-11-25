@@ -49,9 +49,9 @@
   padding: var(--sp-3) var(--sp-4);
 }
 
-/* Header laid out as a symmetric grid so Name | Value | Funding | Status | +
-   line up across every collapsed card (identical tracks on equal-width cards).
-   The trailing `auto` track holds the merge (+) toggle. */
+/* Header laid out as a symmetric grid so Name | Work Order | Value | Funding |
+   Quarters | + line up across every collapsed card (identical tracks on
+   equal-width cards). The trailing `auto` track holds the merge (+) toggle. */
 .project-card--collapsed .project-card__header {
   display: grid;
   grid-template-columns: var(--pc-cols);
@@ -59,15 +59,89 @@
   gap: var(--sp-3);
 }
 
-/* Group separators: thin dividers before Estimate / Funding / By-quarter so the
-   collapsed row reads as distinct fields (mirrors the stat-strip dividers). The
-   value cell fills its track (not justify-end) so its divider sits at the column
-   edge, and its number stays right-aligned via text-align. */
+/* Group separators: thin dividers before Work Order / Estimate / Funding /
+   Quarters so the collapsed row reads as distinct fields (mirrors the stat-strip
+   dividers). The value cell fills its track (not justify-end) so its divider
+   sits at the column edge, and its number stays right-aligned via text-align. */
+.pc-sum__wo,
 .pc-sum__value,
 .pc-sum__funding,
 .pc-sum__status {
   border-left: 1px solid var(--c-border);
   padding-left: var(--sp-3);
+}
+
+/* ---- The Work Order column ------------------------------------------------
+ *
+ * WHICH WO A PROJECT IS ON IS THE FIRST THING THE ROW SAYS AFTER ITS NAME, and
+ * the euro that used to ride on every quarter chip is not on the row at all
+ * any more: per-quarter money is in the expanded stat strip, beside the same
+ * WO code. A collapsed row is for finding a project and seeing its contract
+ * state; a number on every chip made it a second, worse table.
+ *
+ * THE CHIP IS ONE STEP LOUDER THAN THE QUARTER CHIPS BESIDE IT — 12px/700
+ * against 11px/600, and a 60% border against their 32% — because the quarter
+ * chips are the same indigo and would otherwise tie with it. It is not a filled
+ * pill: indigo means interactive here, and thirty-six solid indigo pills down a
+ * list read as thirty-six buttons.
+ *
+ * PIPELINE IS A DASHED OUTLINE, NOT A HATCH, ON BOTH CHIPS. The hatch is the
+ * pipeline channel for bars and has no text on it; a stripe behind a label is a
+ * contrast failure waiting for a theme. `.project-card--descoped` already uses a
+ * dashed edge for its own state, but on the card and never on a chip, so the
+ * two cannot be confused. The word carries it on the WO chip, and an
+ * accessible name carries it on the quarter chips — colour is never the only
+ * channel.
+ *
+ * LONG CODES ELLIPSIS RATHER THAN GROW THE TRACK. `--pc-cols` is one
+ * declaration for every card, so a track that sized to its widest chip would
+ * move every other card's columns. The full labels are in the chip's name and
+ * its tooltip.
+ */
+.pc-sum__wo {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.pc-wo {
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  /* Codes and quarters are compared down a column. */
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-wo.chip--contracted {
+  border-color: color-mix(in srgb, var(--c-accent) 60%, transparent);
+}
+
+.pc-wo__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The arrow between two codes is a separator, not a code. */
+.pc-wo__then {
+  font-weight: 400;
+}
+
+/* A quarter label is five characters; the chip's default 12px side padding made
+   it the widest thing in a narrow row for no reason. */
+.pc-quarter {
+  padding: var(--sp-1) var(--sp-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-wo.chip--pipeline,
+.pc-quarter.chip--pipeline {
+  border-style: dashed;
 }
 
 /* ---- Merge (+) toggle: pick collapsed cards into an on-the-fly team merge --- */

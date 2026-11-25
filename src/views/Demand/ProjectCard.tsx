@@ -3,6 +3,14 @@
 // each quarter tagged contracted vs pipeline), and its T4 role x month
 // estimate grid (ProjectEstimateGrid), collapsible via a header chevron.
 //
+// THE COLLAPSED ROW CARRIES NO PER-QUARTER MONEY. It says which Work Order the
+// project is on (the WO column, right after the name: the distinct codes in
+// quarter order, or Pipeline), the quarters it spans as plain labels in
+// contracted / pipeline styling, the funding source(s) as codes, and the total
+// estimate. What each quarter is worth, against which WO, is the expanded stat
+// strip's Estimate breakdown — one place for the money, and a collapsed row
+// that stays a row you scan rather than a second table.
+//
 // TWO ACTIONS ARE VISIBLE AND THE REST ARE IN A MENU, which is a hierarchy the
 // header row did not have: six equally loud icon buttons meant none of them read
 // as the one you wanted. The description now sits beside the NAME, because that
@@ -23,7 +31,7 @@
 // it is a pointer affordance, and the two buttons beside it are the same
 // action for everyone else. ProjectList.tsx owns the drag state.
 
-import { useMemo, useState, type DragEvent } from 'react';
+import { Fragment, useMemo, useState, type DragEvent } from 'react';
 import type { Project } from '@/domain/types';
 import { formatDate, formatMD, formatMoney, formatMoneyK, formatSignedMoney } from '@/lib/format';
 import { useCost, useData } from '@/state/hooks';
@@ -50,7 +58,8 @@ import { ShiftProjectDialog } from './ShiftProjectDialog';
 import { ProjectDescriptionDialog } from './ProjectDescriptionDialog';
 import type { DropEdge } from './manualOrder';
 import { FUND_MOD } from '@/domain/funding';
-import { fundingShares, projectEstimateSplit, woFor, woLabeller } from '@/derive/project';
+import { isContractedIn, projectEstimateSplit, woFor, woLabeller } from '@/derive/project';
+import { projectWoSummary } from '@/derive/projectWo';
 
 export interface ProjectCardProps {
   project: Project;
@@ -88,7 +97,6 @@ function previewOf(description: string): string {
   return flat.length <= HINT_LEN ? flat : `${flat.slice(0, HINT_LEN).trimEnd()}…`;
 }
 
-/** Funding source -> shared chip-tone modifier. */
 export function ProjectCard({
   project,
   collapsed,
@@ -111,17 +119,21 @@ export function ProjectCard({
   const woTitle = useMemo(() => woLabeller(data.sows), [data.sows]);
 
   const actual = cost.projectCost.get(project.id) ?? 0;
-  // Collapsed card's funding chips: the project's Actual apportioned by the
-  // secondary %. (The expanded FundingSplitBreakdown below splits the
-  // Estimate instead — see estimateSplit.ts.)
-  const [primaryFunding, secondaryFunding] = fundingShares(project);
-  const splitPrimaryAmount = actual * primaryFunding.share;
-  const splitSecondaryAmount = actual * (secondaryFunding?.share ?? 0);
   // The Estimate/Actual breakdowns follow THIS project's own spanned quarters.
   const { quarters: quarterKeys, estimateByQuarter } = useMemo(
     () => projectEstimateSplit(project, cost),
     [project, cost],
   );
+  // The collapsed row's WO column: which Work Order(s) the project is on, and
+  // the one string that says so to a screen reader and a hover.
+  const wo = useMemo(() => projectWoSummary(project, quarterKeys), [project, quarterKeys]);
+  const woChipLabel =
+    wo.codes.length === 0
+      ? 'Pipeline — not yet on a Work Order'
+      : `Work Order ${wo.codes.map(woTitle).join(', then ')}` +
+        (wo.pipelineQuarters.length > 0
+          ? `. Not yet on a Work Order: ${wo.pipelineQuarters.join(', ')}`
+          : '');
   const projectMD = cost.projectMD.get(project.id) ?? 0;
   const hasEstimate = project.clientEstimate != null;
   const variance = hasEstimate ? (project.clientEstimate as number) - actual : 0;
@@ -264,6 +276,29 @@ export function ProjectCard({
             <span className="pc-sum__name" title={project.name}>
               {project.name}
             </span>
+            <span className="pc-sum__wo">
+              <span
+                className={`chip pc-wo chip--${wo.codes.length > 0 ? 'contracted' : 'pipeline'}`}
+                role="img"
+                aria-label={woChipLabel}
+                title={woChipLabel}
+              >
+                <span className="pc-wo__text">
+                  {wo.codes.length > 0
+                    ? wo.codes.map((code, i) => (
+                        <Fragment key={code}>
+                          {i > 0 && (
+                            <span className="pc-wo__then" aria-hidden="true">
+                              {' › '}
+                            </span>
+                          )}
+                          {code}
+                        </Fragment>
+                      ))
+                    : 'Pipeline'}
+                </span>
+              </span>
+            </span>
             <span className="pc-sum__value num" title={estimateTitle}>
               {hasEstimate ? formatMoney(project.clientEstimate as number) : '—'}
             </span>
@@ -271,38 +306,29 @@ export function ProjectCard({
               <span className={`chip chip--${FUND_MOD[project.fundingSource]}`}>
                 <span className="chip__dot" aria-hidden="true" />
                 {project.fundingSource}
-                {project.fundingSplit && (
-                  <span className="chip__amt num">{formatMoneyK(splitPrimaryAmount)}</span>
-                )}
               </span>
               {project.fundingSplit && (
                 <span className={`chip chip--${FUND_MOD[project.fundingSplit.secondarySource]}`}>
                   <span className="chip__dot" aria-hidden="true" />
                   {project.fundingSplit.secondarySource}
-                  <span className="chip__amt num">{formatMoneyK(splitSecondaryAmount)}</span>
                 </span>
               )}
             </span>
             <span className="pc-sum__status">
               {quarterKeys.map((quarterKey) => {
-                const wo = woFor(project, quarterKey);
-                const contracted = wo !== null;
-                const qEstimate = estimateByQuarter.get(quarterKey);
-                const woLabel = contracted ? woTitle(wo) : 'Pipeline — not yet on a Work Order';
+                const contracted = isContractedIn(project, quarterKey);
+                const quarterLabel = contracted
+                  ? `${quarterKey} — ${woTitle(woFor(project, quarterKey) as string)}`
+                  : `${quarterKey} — pipeline, not yet on a Work Order`;
                 return (
                   <span
                     key={quarterKey}
-                    className={`chip chip--${contracted ? 'contracted' : 'pipeline'}`}
-                    title={
-                      qEstimate != null
-                        ? `${woLabel} · Estimate ${formatMoney(qEstimate)} (prorated)`
-                        : woLabel
-                    }
+                    className={`chip pc-quarter chip--${contracted ? 'contracted' : 'pipeline'}`}
+                    role="img"
+                    aria-label={quarterLabel}
+                    title={quarterLabel}
                   >
-                    {quarterKey} · {contracted ? wo : 'Pipeline'}
-                    {qEstimate != null && (
-                      <span className="chip__amt num">{formatMoneyK(qEstimate)}</span>
-                    )}
+                    {quarterKey}
                   </span>
                 );
               })}
