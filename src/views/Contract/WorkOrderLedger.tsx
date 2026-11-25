@@ -1,51 +1,97 @@
-// The Work Order ledger, and the one place on this screen anything can be
+// The Work Order table, and the one place on this screen anything can be
 // changed.
 //
-// IT FOOTS DOWN EVERY COLUMN AND ACROSS EVERY ROW, and the caption says which:
+// FIVE COLUMNS: WO · Owner · Projects · Value · Override. The previous table had
+// seven (estimate, override, effective, cost, a cost sparkline) and an
+// Unassigned row, because it was the page's cross-check against the cost ledger.
+// That ledger is gone, so the cross-check went with it: the cost lives in the
+// banner and the funding band, and the exposure that used to be the Unassigned
+// row is the rail beside this table.
 //
-//   estimate − credit            = what the row would be worth
-//   override ?? (estimate − credit) = effective, per row
-//   Σ effective                  = the hero's Contracted
-//   Σ cost (including Unassigned)= the hero's Internal cost
+// VALUE IS THE ESTIMATE, AND AN OVERRIDE REPLACES IT, WHICH IS WHY IT GOES
+// MUTED. A Work Order's value is `estimate − credit` (derive/contractOfficial.ts);
+// the Override column is the typed figure that counts INSTEAD when it is set.
+// Both would be in the row at once, and the only honest way to show which one the
+// portfolio uses is to quiet the one that does not: the Value cell drops to the
+// faint ink and the input beside it takes the caution ink and border. Two
+// channels, no chip, and no second "Effective" column carrying a figure that is
+// one of the other two.
 //
-// THE UNASSIGNED ROW IS IN THE SAME TBODY AS THE WORK ORDERS, which is what
-// makes the last of those identities worth anything: the row's cost IS the
-// "on nothing" row of the cost ledger one band up, to the euro, so two tables
-// of the same money cross-check instead of restating.
+// IT FOOTS DOWN EVERY COLUMN AND ACROSS TO THE BANNER, and it foots ALL Work
+// Orders, archived or not. Σ value and Σ override are the two columns' totals;
+// the second footer row is what the banner calls Contracted (override where one
+// is set). A closed Work Order is still contracted money, so hiding its row must
+// not hide its figure: the collapsed Archive row carries its own subtotal, and
+// the open rows plus that row come to the footer.
 //
-// AN EM DASH, NOT €0, ON THE UNASSIGNED ROW'S MONEY COLUMNS. A project on no
-// Work Order has no Work Order estimate — that is an ABSENCE, not a zero, and
-// the mockup's own page-local CSS separates the two for exactly this cell.
-// Nothing else on this page swaps a figure the roll-up returned for a dash:
-// every €0 below is a real sum of real (zero) estimates and stays a €0.
+// CLOSED = ITS END DATE HAS PASSED (derive/workOrderTerm.ts). No end date means
+// open, which is the honest default for a Work Order nobody has dated and is why
+// the archive is empty on a store that has never been given a term.
 //
-// NOT A DataGrid. DataGrid is the editable-matrix primitive — sticky columns,
-// FY bands, a footer row API — and this is five columns and four rows. The
-// previous version used one, inside a collapsed accordion, behind a segmented
-// toggle; three layers of chrome over a table you can read in one fixation.
+// AN EM DASH, NOT A BLANK, FOR "NOT STATED". An owner nobody has named is an
+// absence, the same distinction the rest of this page makes between a defended
+// zero and a missing price.
+//
+// NOT A DataGrid. DataGrid is the editable-matrix primitive — sticky columns, FY
+// bands, a footer row API — and this is five columns and a disclosure.
 
-import { MoneyInput, SectionHead, Sparkline } from '@/components/ui';
+import { useState } from 'react';
+import { ChevronIcon, MoneyInput, SectionHead } from '@/components/ui';
 import { formatMoney } from '@/lib/format';
 import { useStore } from '@/state/store';
-import type { ContractModel } from './contractModel';
+import type { ContractModel, SowLine } from './contractModel';
 
 export interface WorkOrderLedgerProps {
   model: ContractModel;
 }
 
-export function WorkOrderLedger({ model }: WorkOrderLedgerProps) {
-  const updateSow = useStore((s) => s.updateSow);
-  const unassignedCost = model.costPipeline;
-  const unassignedCount = model.unassignedNames.length;
+const ARCHIVE_ID = 'ct-wo-archive';
 
-  // A TREND COLUMN IS A SHAPE, AND A ONE-QUARTER HORIZON HAS NO SHAPE. Every
-  // row would be a single dot, three dots in a column that exists to let a
-  // reader compare trajectories — a chart drawn because the component is
-  // available rather than because there is a trajectory. It appears the
-  // moment the horizon does. On the committed seed (`quarterKeys === ['Q3.26']`)
-  // it is not rendered at all.
-  const showTrend = model.quarterKeys.length > 1;
-  const cols = 6 + (showTrend ? 1 : 0);
+/** The figure a Work Order's row is worth before any override. */
+const valueOf = (s: SowLine): number => s.estimate - s.credit;
+
+function WoRow({ s }: { s: SowLine }) {
+  const updateSow = useStore((st) => st.updateSow);
+  const overridden = s.override !== null;
+  const projectsTitle = s.projectNames.length > 0 ? s.projectNames.join(', ') : undefined;
+
+  return (
+    <tr>
+      <th scope="row">
+        <span className="ct-wo__code">
+          {s.code}
+          {s.label && <span className="ct-wo__label">{s.label}</span>}
+        </span>
+        <span className={'ct-wo__sub' + (s.term ? '' : ' ct-nil')}>{s.term ?? 'No term set'}</span>
+      </th>
+      <td className="ct-wo__own">{s.owner ?? <span className="ct-nil">—</span>}</td>
+      <td title={projectsTitle}>{s.projectCount}</td>
+      <td className={overridden ? 'ct-wo__val is-muted' : 'ct-wo__val'}>
+        {formatMoney(valueOf(s))}
+        {s.credit > 0 && <span className="ct-wo__note">net of {formatMoney(s.credit)} credit</span>}
+      </td>
+      <td className="ct-wo__ovr">
+        <MoneyInput
+          value={s.override}
+          onCommit={(next) => updateSow(s.code, { overrideValue: next })}
+          clearable
+          placeholder={formatMoney(valueOf(s))}
+          ariaLabel={`Override contract value for ${s.code}`}
+          className={'ct-wo__input' + (overridden ? ' is-set' : '')}
+        />
+      </td>
+    </tr>
+  );
+}
+
+export function WorkOrderLedger({ model }: WorkOrderLedgerProps) {
+  const [archiveOpen, setArchiveOpen] = useState(false);
+
+  const open = model.sows.filter((s) => !s.closed);
+  const closed = model.sows.filter((s) => s.closed);
+  const closedValue = closed.reduce((sum, s) => sum + valueOf(s), 0);
+  const closedOverrides = closed.filter((s) => s.override !== null);
+  const closedOverrideTotal = closedOverrides.reduce((sum, s) => sum + (s.override ?? 0), 0);
 
   return (
     <section className="ct-sect" aria-labelledby="ct-wo-h">
@@ -56,112 +102,84 @@ export function WorkOrderLedger({ model }: WorkOrderLedgerProps) {
           <>
             <span className="ct-sect__c num">
               {model.woCount} {model.woCount === 1 ? 'order' : 'orders'} ·{' '}
-              {formatMoney(model.sowEffectiveTotal)} effective
+              {formatMoney(model.sowEffectiveTotal)} contracted
             </span>
             {model.woClaim}
           </>
         }
       />
 
-      <div className="card ct-card" data-cols={cols}>
+      <div className="card ct-card">
         <table className="num ct-led ct-wo">
           <caption className="ct-led__cap">
             <span className="ct-led__capin">
-              Effective is what we invoice against: the override where one is set, the estimate
-              where none is.
+              Value is the client estimate behind the order. Where an override is set it counts
+              instead, and Value goes quiet.
             </span>
           </caption>
           <thead>
             <tr>
               <th scope="col">Work order</th>
+              <th scope="col">Owner</th>
               <th scope="col">Projects</th>
-              <th scope="col">Estimate</th>
+              <th scope="col">Value</th>
               <th scope="col">Override</th>
-              <th scope="col">Effective</th>
-              <th scope="col">Cost</th>
-              {showTrend && <th scope="col">Cost by quarter</th>}
             </tr>
           </thead>
           <tbody>
-            {model.sows.map((s) => (
-              <tr key={s.code}>
-                <th scope="row">
-                  <span className="ct-wo__code">
-                    {s.code}
-                    {s.overridden && <span className="chip chip--quiet">override set</span>}
-                  </span>
-                  {s.projectNames.length > 0 && (
-                    <span className="ct-wo__sub">{s.projectNames.join(' · ')}</span>
-                  )}
-                </th>
-                <td>{s.projectCount}</td>
-                <td>
-                  {formatMoney(s.estimate)}
-                  {s.credit > 0 && (
-                    <span className="ct-wo__note">incl. −{formatMoney(s.credit)} credit</span>
-                  )}
-                </td>
-                <td className="ct-wo__ovr">
-                  <MoneyInput
-                    value={s.override}
-                    onCommit={(next) => updateSow(s.code, { overrideValue: next })}
-                    clearable
-                    placeholder={formatMoney(s.estimate - s.credit)}
-                    ariaLabel={`Override contract value for ${s.code}`}
-                    className={'ct-wo__input' + (s.overridden ? ' is-set' : '')}
-                  />
-                </td>
-                <td className={s.overridden ? 'ct-warn' : undefined}>{formatMoney(s.effective)}</td>
-                <td>{formatMoney(s.cost)}</td>
-                {showTrend && (
-                  <td className="ct-wo__trend">
-                    {/* `tolerance={null}`: a money series has no band to be
-                        inside or outside of, and the component's ±0.5 default
-                        would draw a half-euro strip around zero. The y-domain
-                        is the model's, shared across the rows, because only
-                        the model can see the whole column. */}
-                    <Sparkline
-                      points={s.costSeries}
-                      top={model.sparkTop}
-                      bottom={model.sparkBottom}
-                      tone="neutral"
-                      tolerance={null}
-                    />
-                  </td>
-                )}
-              </tr>
+            {open.map((s) => (
+              <WoRow key={s.code} s={s} />
             ))}
-
-            {unassignedCount > 0 && (
-              <tr className="ct-wo__unassigned">
-                <th scope="row">
-                  <span className="ct-wo__code">Unassigned</span>
-                  <span className="ct-wo__sub">{model.unassignedNames.join(' · ')}</span>
-                </th>
-                <td>{unassignedCount}</td>
-                {/* NOT €0 THREE TIMES. There is no Work Order here, so there is
-                    no Work Order estimate, override or effective value to
-                    print — an absence, which is a different fact from a
-                    defended zero and takes a different mark. */}
-                <td className="ct-nil">—</td>
-                <td className="ct-nil">—</td>
-                <td className="ct-nil">—</td>
-                <td className="ct-neg">{formatMoney(unassignedCost)}</td>
-                {showTrend && <td />}
-              </tr>
-            )}
           </tbody>
+
+          {closed.length > 0 && (
+            <>
+              <tbody className="ct-wo__arch">
+                <tr>
+                  <th scope="row" colSpan={3}>
+                    <button
+                      type="button"
+                      className="ct-wo__toggle"
+                      aria-expanded={archiveOpen}
+                      aria-controls={ARCHIVE_ID}
+                      onClick={() => setArchiveOpen((v) => !v)}
+                    >
+                      <ChevronIcon dir={archiveOpen ? 'down' : 'right'} />
+                      Archive · {closed.length} closed
+                    </button>
+                  </th>
+                  <td className="ct-wo__val">{formatMoney(closedValue)}</td>
+                  <td className={closedOverrides.length === 0 ? 'ct-nil' : 'ct-warn'}>
+                    {closedOverrides.length === 0 ? '—' : formatMoney(closedOverrideTotal)}
+                  </td>
+                </tr>
+              </tbody>
+              <tbody id={ARCHIVE_ID} hidden={!archiveOpen}>
+                {closed.map((s) => (
+                  <WoRow key={s.code} s={s} />
+                ))}
+              </tbody>
+            </>
+          )}
+
           <tfoot>
             <tr>
-              <th scope="row">All projects</th>
-              <td>{model.projectCount}</td>
-              <td>{formatMoney(model.sowEstimateTotal)}</td>
+              <th scope="row">All work orders</th>
+              <td />
+              <td>{model.woProjectCount}</td>
+              <td>{formatMoney(model.sowEstimateTotal - model.sowCreditTotal)}</td>
               <td className={model.overrideCount === 0 ? 'ct-nil' : 'ct-warn'}>
                 {model.overrideCount === 0 ? '—' : formatMoney(model.sowOverrideTotal)}
               </td>
-              <td>{formatMoney(model.sowEffectiveTotal)}</td>
-              <td>{formatMoney(model.costTotal)}</td>
-              {showTrend && <td />}
+            </tr>
+            <tr className="ct-wo__eff">
+              <th scope="row" colSpan={3}>
+                Contracted, override where one is set
+              </th>
+              <td className={model.overrideCount === 0 ? undefined : 'ct-warn'}>
+                {formatMoney(model.sowEffectiveTotal)}
+              </td>
+              <td />
             </tr>
           </tfoot>
         </table>

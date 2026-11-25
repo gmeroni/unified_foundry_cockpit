@@ -1,81 +1,139 @@
 /*
- * fundingLedger.css — the funding ledger, and the only table in the product
- * where a funding source is a COLOUR. (Renamed from FundingBreakdown.css;
- * `FundingLedger.tsx` is what renders it.)
+ * fundingLedger.css — the funding band: one segmented bar and four source
+ * tiles, and the only place in the product where a funding source is a COLOUR.
+ * (`FundingLedger.tsx` renders it; the name is from when it was a table.)
  *
  * IT EARNS THE FOUR HUES BECAUSE IT IS ALONE AND LEGENDED. There is no state
- * colour anywhere on this table — no deficit ink, no surplus, no accent — so
- * a reader never has to decide whether a hue means "EOS Growth" or "short".
- * The moment a second meaning joins this table the swatches have to go and
- * the two-letter code carries it, which is what every other surface does.
+ * colour anywhere in this band — no deficit ink, no surplus, no accent — so a
+ * reader never has to decide whether a hue means "EOS Growth" or "short". The
+ * moment a second meaning joins it the swatches have to go and the two-letter
+ * code carries it, which is what every other surface does.
  *
- * THE SWATCH AND THE BAR ARE BOTH NON-TEXT GRAPHICS owing 3:1, which is the
+ * THE SEGMENTS AND THE SWATCHES ARE NON-TEXT GRAPHICS owing 3:1, which is the
  * threshold tokens.css tunes the four --c-fund-* values against on both
- * grounds. Nothing on this table takes a fund colour as an INK: the source
+ * grounds. Nothing in this band takes a fund colour as an INK: the source
  * name, the amount and the share are all --c-text, because a label owes 4.5
  * and these four hues were not chosen for it.
+ *
+ * `--fund` COMES FROM `.fund--*` (styles/recipes.css), the one place the four
+ * tokens are enumerated, so a fifth funding source is one edit there and none
+ * here.
  */
 
-/* The key column. 30px and no right padding, so the swatch sits tight to the
-   name it keys — a 14px square with 16px of air beside it reads as a bullet
-   belonging to nothing.
-   COMPOUND, BECAUSE `.ct-led th, .ct-led td` IS (0,1,1) and sets the padding
-   shorthand. A bare `.ct-fund__sw` at (0,1,0) loses to it silently, which is
-   the specificity failure this repo has recorded five times. */
-.ct-led th.ct-fund__sw,
-.ct-led td.ct-fund__sw {
-  width: 30px;
-  padding-right: 0;
+/* TWO SOFT BANDS IN A ROW SHARE ONE HAIRLINE. `.band--soft` draws a rule above
+   and below, and `:is(.hero, .band) + .band` (page.css) adds a margin between
+   siblings, so the funding band and the portfolio band under it showed two
+   rules thirty pixels apart with nothing between them. The seam closes up: the
+   lower band gives up its top rule and its top margin, and the funding band's
+   own bottom rule is the one line between them.
+   COUNTED, `section.ct-fund + .band` is (0,2,1) and page.css's rule is (0,2,0),
+   so this wins without leaning on import order. */
+section.ct-fund + .band {
+  margin-top: 0;
+  border-top: 0;
 }
 
-.ct-fund__sw > i {
+/* ---- the segmented bar ---------------------------------------------------
+ *
+ * FLEX-GROW BY SHARE, NOT WIDTH BY PERCENT, because the 2px gap between
+ * segments is real space and a percentage width would overflow by the sum of
+ * the gaps. The shares come from `footingShares` (largest remainder), so the
+ * grow factors already sum to exactly 1000 tenths and the segments are
+ * proportional to within the gap. The track is invisible: this is a split, and
+ * a track showing behind it would read as a fifth, empty segment.
+ */
+.ct-fund__bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  margin-bottom: var(--sp-4);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+.ct-fund__bar > i {
   display: block;
+  flex-basis: 0;
+  min-width: 3px;
+  background: var(--fund);
+}
+
+/* ---- the four tiles ------------------------------------------------------ */
+.ct-fund__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 1100px) {
+  .ct-fund__tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--sp-4);
+  }
+}
+
+.ct-ft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-4);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+}
+
+.ct-ft__top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--c-text);
+}
+.ct-ft__name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ct-ft__sw {
+  flex: 0 0 auto;
   width: 14px;
   height: 14px;
   border-radius: 3px;
   background: var(--fund);
 }
 
-/* stripi.css aligns the first column left and everything after it right,
-   which is correct for a table whose first column is a row label. Here the
-   first column is a 14px swatch and the SECOND is the label, so the next
-   three have to be told. */
-.ct-fund td:nth-child(2),
-.ct-fund th:nth-child(2),
-.ct-fund td:nth-child(3),
-.ct-fund th:nth-child(3) {
-  text-align: left;
-}
-
-.ct-fund__sharecol {
-  width: 30%;
-  min-width: 150px;
-}
-
-/* The amount bar under a share. Same object as every other bar on the page;
-   only the fill is per-row, because that is the row's identity — and it comes
-   from `--fund`, which `.fund--*` in styles/recipes.css sets, so adding a
-   fifth funding source is still one edit there and none here. */
-.ct-bar--fund {
-  height: 6px;
-  margin-top: 7px;
-}
-.ct-bar--fund > i {
-  background: var(--fund);
-}
-
-/* The chip carrying the two-letter code. `.chip--core` and friends already
-   give it the tinted ground and the fund ink; this only tightens it, because
-   a two-character chip at the default padding is wider than it is tall by
-   three times. */
-.ct-fund .chip {
+/* The chip carrying the two-letter code. `.chip--core` and friends already give
+   it the tinted ground and the fund ink; this only tightens it, because a
+   two-character chip at the default padding is wider than it is tall by three
+   times. */
+.ct-ft .chip {
   padding-inline: var(--sp-2);
   font-family: var(--font-mono);
   letter-spacing: 0.04em;
 }
 
-@media (max-width: 1099px) {
-  .ct-fund {
-    min-width: 560px;
-  }
+/* THE AMOUNT IS THE TILE'S FIGURE and the only large type in the band: the
+   marketing language's 300, at a step below the banner's number so the banner
+   stays the one dominant element on the page. */
+.ct-ft__v {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-2xl);
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--c-text);
+}
+.ct-ft__m {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+/* The caption, under the instrument it is about. Same measure as every other
+   footing sentence on the page. */
+.ct-fund__cap {
+  max-width: 92ch;
+  margin-top: var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
 }

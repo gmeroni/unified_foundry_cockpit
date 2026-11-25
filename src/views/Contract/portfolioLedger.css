@@ -5,21 +5,13 @@
  * RENAMED from PipelineBreakdown.css. The two-grid DataGrid drilldown that
  * name belonged to is gone; the sheet is named for what it styles now.
  *
- * WHY TWO TABLES AND NOT ONE WITH SIX ROWS. They are different MEASUREMENTS —
- * one in client estimate, one in internal cost — and a single tbody would
- * invite the reader to add a row of the first to a row of the second. Two
- * tables, two captions, two footings, one card: the card says "the same
- * portfolio", the captions say "measured two ways".
+ * IT USED TO BE TWO TABLES IN ONE CARD, the second at internal cost, kept apart
+ * from the first because they are different MEASUREMENTS and a single tbody
+ * would invite adding a row of one to a row of the other. The cost table is
+ * gone — the banner draws the comparison and the funding band splits the cost —
+ * so this is the one basis the contract is written in, and the name is a
+ * relic of the pair.
  */
-
-/* The second table takes the full keyline above it, so the card reads as two
-   footed blocks rather than one table that lost its nerve halfway down. */
-.ct-led--second {
-  border-top: var(--keyline);
-}
-.ct-led--second .ct-led__cap {
-  padding-top: var(--sp-5);
-}
 
 /* ---- the share column --------------------------------------------------
  *

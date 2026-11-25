@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { isRecord, validateAppState, validateFte, validateMoney } from './validation';
 import { seedState } from './seed';
 import { APP_STATE_COLLECTIONS } from '@/domain/generated';
+import { SOW_OWNER_MAX_LENGTH } from '@/domain/sowFields';
 
 /** A plain-object clone of a valid seed, as if freshly JSON-parsed. */
 const rawSeed = (): Record<string, unknown> =>
@@ -233,6 +234,53 @@ describe('validateAppState — rateConfig', () => {
     expect(errs((r) => ((r.rateConfig as Record<string, unknown>).baselineRate = -833))).toEqual(
       [],
     );
+  });
+});
+
+describe('validateAppState — per Work Order owner and term', () => {
+  const sow = (raw: Record<string, unknown>) => (raw.sows as Array<Record<string, unknown>>)[0];
+
+  it('accepts them absent, null, or valid', () => {
+    expect(
+      errs((r) => {
+        delete sow(r).owner;
+        delete sow(r).startDate;
+        delete sow(r).endDate;
+      }),
+    ).toEqual([]);
+    expect(
+      errs((r) => Object.assign(sow(r), { owner: null, startDate: null, endDate: null })),
+    ).toEqual([]);
+    expect(
+      errs((r) =>
+        Object.assign(sow(r), {
+          owner: 'Marco Bellini',
+          startDate: '2026-01-01',
+          endDate: '2026-01-01',
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses a date the calendar does not have, with a message', () => {
+    expect(errs((r) => (sow(r).startDate = '2026-02-30'))).toContain(
+      'sows[0].startDate must be null or a calendar date YYYY-MM-DD',
+    );
+    expect(errs((r) => (sow(r).endDate = 20270101))).toContain(
+      'sows[0].endDate must be null or a calendar date YYYY-MM-DD',
+    );
+  });
+
+  it('refuses an end before the start', () => {
+    expect(
+      errs((r) => Object.assign(sow(r), { startDate: '2026-06-01', endDate: '2026-05-31' })),
+    ).toContain('sows[0].endDate must not be before startDate');
+  });
+
+  it('refuses an owner of the wrong type or over the limit', () => {
+    const msg = `sows[0].owner must be null or a string of at most ${SOW_OWNER_MAX_LENGTH} characters`;
+    expect(errs((r) => (sow(r).owner = 7))).toContain(msg);
+    expect(errs((r) => (sow(r).owner = 'x'.repeat(SOW_OWNER_MAX_LENGTH + 1)))).toContain(msg);
   });
 });
 

@@ -46,7 +46,7 @@ const IN_SHELL = [
   ['(cockpit)/capacity/error.tsx', CapacityError, 'Team Capacity'],
   ['(cockpit)/demand/error.tsx', DemandError, 'Project Estimates'],
   ['(cockpit)/roadmap/error.tsx', RoadmapError, 'Roadmap'],
-  ['(cockpit)/contract/error.tsx', ContractError, 'Contract & SOW'],
+  ['(cockpit)/contract/error.tsx', ContractError, 'Contract & WOs'],
   ['(cockpit)/data/error.tsx', DataError, 'Data & Settings'],
 ] as const;
 

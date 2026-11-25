@@ -39,7 +39,7 @@ export default function NotFound() {
         <h1 className="state-panel__h">No such view</h1>
         <p className="state-panel__p">
           The cockpit has six: the overview, Team Capacity, Project Estimates, Roadmap, Contract
-          &amp; SOW, and Data &amp; Settings.
+          &amp; WOs, and Data &amp; Settings.
         </p>
         <div className="state-panel__cta">
           <Link className="ui-btn ui-btn--sm ui-btn--primary" href="/">

@@ -54,6 +54,10 @@
 // with no DEFAULT. Nullable, so it would not fail a write the way `archived`
 // did; it is supplied anyway so the mapper never reads `undefined` into a
 // `number | null` and check:fidelity compares a real cell.
+//
+// `sow.owner`, `sow.start_date` and `sow.end_date` (schema v13) are the third,
+// fourth and fifth, all `null` -- what db/migrations/0006_sow_owner_term.sql
+// leaves -- for the same reason.
 
 import { DatabaseSync } from 'node:sqlite';
 import type { Queryable } from './pg.ts';
@@ -97,6 +101,10 @@ const BOOLEAN_COLUMNS = new Set(['premium_flex', 'descoped', 'archived']);
  */
 const MISSING_COLUMNS: Record<string, Record<string, unknown>> = {
   project: { archived: false, manual_rank: null },
+  // Schema v13, db/migrations/0006_sow_owner_term.sql: added with no DEFAULT, so
+  // NULL -- "not stated", and no end date reads as open. The file predates all
+  // three, and supplying them keeps check:fidelity comparing real cells.
+  sow: { owner: null, start_date: null, end_date: null },
 };
 
 /** The table a `SELECT * FROM <table> ORDER BY seq` reads, or null if unclear. */

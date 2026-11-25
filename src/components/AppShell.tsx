@@ -57,7 +57,7 @@ const QUARTER_NAV: NavItem[] = [
 
 const PORTFOLIO_NAV: NavItem[] = [
   { to: '/roadmap', label: 'Roadmap' },
-  { to: '/contract', label: 'Contract & SOW' },
+  { to: '/contract', label: 'Contract & WOs' },
   { to: '/data', label: 'Data & Settings' },
 ];
 

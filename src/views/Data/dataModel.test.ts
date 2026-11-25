@@ -178,6 +178,26 @@ describe('the counts, against db/seed.sql', () => {
     expect(m.projectCount).toBe(8);
   });
 
+  it('carries each Work Order owner and term through to its registry row', () => {
+    const m = build({
+      sows: [
+        {
+          code: 'SOW-A1',
+          order: 0,
+          owner: 'Ava Lindqvist',
+          startDate: '2026-01-01',
+          endDate: '2026-09-30',
+        },
+        { code: 'SOW-B2', order: 1, owner: null, endDate: null },
+      ],
+    });
+    // null and absent are the same "not stated" on the row.
+    expect(m.sows.map((s) => [s.code, s.owner, s.startDate, s.endDate])).toEqual([
+      ['SOW-A1', 'Ava Lindqvist', '2026-01-01', '2026-09-30'],
+      ['SOW-B2', undefined, undefined, undefined],
+    ]);
+  });
+
   it('leaves an archived project out of every project figure', () => {
     const m = build({
       projects: [...SEED_PROJECTS, project('prj-09', { 'Q3.26': 'SOW-A1' }, { archived: true })],

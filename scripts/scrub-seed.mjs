@@ -41,7 +41,9 @@ const TEXT_COLUMNS = {
   resource: { name: 2, area: 3 },
   project: { name: 2, description: 3, credit_wo: 11 },
   skill_profile: { name: 2 },
-  sow: { code: 0, label: 2 },
+  // `owner` (schema v13) is a PERSON'S NAME, so a seed rebuilt from a live
+  // store must have it scrubbed like resource.name. The dates are left as-is.
+  sow: { code: 0, label: 2, owner: 5 },
   estimate_row: { role_label: 3 },
   project_wo: { sow_code: 3 },
   // meta is deliberately absent. `app_name` is the product's own name and
@@ -91,6 +93,7 @@ const POOL = {
   // 'estimate_row.role_label', which is the same label space.
   'sow.code': ['SOW-A1', 'SOW-B2', 'SOW-C3', 'SOW-D4'],
   'sow.label': ['Framework Agreement A', 'Framework Agreement B', 'Framework Agreement C'],
+  'sow.owner': ['Ava Lindqvist', 'Marco Bellini', 'Noor Halvorsen', 'Tobias Quennell'],
   // Shared by skill_profile.name and estimate_row.role_label (see ALIAS), so it
   // needs an entry for every DISTINCT label across both columns.
   'estimate_row.role_label': [

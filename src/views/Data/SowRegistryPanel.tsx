@@ -18,12 +18,21 @@
 // and nothing is lost that cannot be re-added. A skill profile removal would
 // orphan a resource, so the store refuses it outright. Different guarantee,
 // different control.
+//
+// OWNER AND TERM SIT ON A SECOND LINE OF THE SAME RECORD, not in three more
+// columns. Three more inputs in one row would squeeze the label column to a
+// stub at the panel's width; a second line under the code keeps every field
+// at a readable size and still reads as one Work Order (the keyline is drawn
+// under the pair, not between them). Each field has a VISIBLE label. An end
+// before the start is refused here with a message and never committed -- the
+// store, db/wire.ts and the schema refuse it too (src/domain/sowFields.ts).
 
-import { useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useId, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
 import { Button, ChevronIcon, ConfirmDialog, Field, TrashIcon } from '@/components/ui';
 import { Panel } from './Panel';
+import { isIsoDate, isTermOrdered, SOW_OWNER_MAX_LENGTH } from '@/domain/sowFields';
 import type { DataModel, SowRowModel } from './dataModel';
 
 interface SowRowProps {
@@ -36,6 +45,9 @@ interface SowRowProps {
 
 function SowRow({ sow, isFirst, isLast, onMove, onRequestRemove }: SowRowProps) {
   const updateSow = useStore((s) => s.updateSow);
+  const id = useId();
+  const [termError, setTermError] = useState<string | null>(null);
+
   const { inputProps } = useCommittedDraft<string>({
     value: sow.label ?? '',
     toDraft: (v) => v,
@@ -43,54 +55,149 @@ function SowRow({ sow, isFirst, isLast, onMove, onRequestRemove }: SowRowProps) 
     onCommit: (next) => updateSow(sow.code, { label: next.length > 0 ? next : undefined }),
   });
 
+  const owner = useCommittedDraft<string>({
+    value: sow.owner ?? '',
+    toDraft: (v) => v,
+    parse: (d) => d.trim().slice(0, SOW_OWNER_MAX_LENGTH),
+    onCommit: (next) => updateSow(sow.code, { owner: next.length > 0 ? next : null }),
+  });
+
+  // '' clears the date. Anything else must be a real date and must leave the
+  // term running forwards against the OTHER end as it is stored; otherwise the
+  // draft is refused (useCommittedDraft puts the stored value back) and the
+  // reason is said beside the field.
+  const dateField = (which: 'startDate' | 'endDate') =>
+    ({
+      value: sow[which] ?? '',
+      toDraft: (v: string) => v,
+      parse: (d: string): string | null => {
+        const next = d.trim();
+        if (next === '') {
+          setTermError(null);
+          return '';
+        }
+        if (!isIsoDate(next)) {
+          setTermError('That is not a calendar date. Nothing was saved.');
+          return null;
+        }
+        const start = which === 'startDate' ? next : sow.startDate;
+        const end = which === 'endDate' ? next : sow.endDate;
+        if (!isTermOrdered(start, end)) {
+          setTermError(
+            which === 'endDate'
+              ? 'The end date is before the start date. Nothing was saved.'
+              : 'The start date is after the end date. Nothing was saved.',
+          );
+          return null;
+        }
+        setTermError(null);
+        return next;
+      },
+      onCommit: (next: string) => updateSow(sow.code, { [which]: next === '' ? null : next }),
+    }) as const;
+  const start = useCommittedDraft<string>(dateField('startDate'));
+  const end = useCommittedDraft<string>(dateField('endDate'));
+  const errorId = `${id}-term-error`;
+
   return (
-    <tr>
-      <th scope="row" className="dtab__code num">
-        {sow.code}
-      </th>
-      <td className="dtab__wide">
-        <input
-          className="ui-field ui-field--sm ui-field--block dtab__name"
-          placeholder="Not labelled"
-          {...inputProps}
-          aria-label={`Label shown in the cockpit for ${sow.code}`}
-        />
-      </td>
-      <td className="num">{sow.projects}</td>
-      <td className="num">{sow.assignments}</td>
-      <td className="dtab__act">
-        <span className="dtab__btns">
+    <>
+      <tr className="dtab__lead">
+        <th scope="row" className="dtab__code num">
+          {sow.code}
+        </th>
+        <td className="dtab__wide">
+          <input
+            className="ui-field ui-field--sm ui-field--block dtab__name"
+            placeholder="Not labelled"
+            autoComplete="off"
+            {...inputProps}
+            aria-label={`Label shown in the cockpit for ${sow.code}`}
+          />
+        </td>
+        <td className="num">{sow.projects}</td>
+        <td className="num">{sow.assignments}</td>
+        <td className="dtab__act">
+          <span className="dtab__btns">
+            <Button
+              variant="icon"
+              onClick={() => onMove(sow.code, -1)}
+              disabled={isFirst}
+              aria-label={`Move ${sow.code} up`}
+            >
+              <ChevronIcon dir="up" />
+            </Button>
+            <Button
+              variant="icon"
+              onClick={() => onMove(sow.code, 1)}
+              disabled={isLast}
+              aria-label={`Move ${sow.code} down`}
+            >
+              <ChevronIcon dir="down" />
+            </Button>
+          </span>
+        </td>
+        <td className="dtab__act">
+          {/* The same glyph as panel 01's, for the same reason: a worded
+              control in a column headed "Remove" is a caption with a cursor. */}
           <Button
             variant="icon"
-            onClick={() => onMove(sow.code, -1)}
-            disabled={isFirst}
-            aria-label={`Move ${sow.code} up`}
+            className="dtab__x"
+            onClick={() => onRequestRemove(sow.code)}
+            aria-label={`Remove ${sow.code} from the registry`}
           >
-            <ChevronIcon dir="up" />
+            <TrashIcon />
           </Button>
-          <Button
-            variant="icon"
-            onClick={() => onMove(sow.code, 1)}
-            disabled={isLast}
-            aria-label={`Move ${sow.code} down`}
-          >
-            <ChevronIcon dir="down" />
-          </Button>
-        </span>
-      </td>
-      <td className="dtab__act">
-        {/* The same glyph as panel 01's, for the same reason: a worded
-            control in a column headed "Remove" is a caption with a cursor. */}
-        <Button
-          variant="icon"
-          className="dtab__x"
-          onClick={() => onRequestRemove(sow.code)}
-          aria-label={`Remove ${sow.code} from the registry`}
-        >
-          <TrashIcon />
-        </Button>
-      </td>
-    </tr>
+        </td>
+      </tr>
+      <tr className="dtab__more">
+        <td />
+        <td colSpan={5} className="dtab__wide">
+          <div className="dwo">
+            <label className="dwo__f dwo__f--owner">
+              <span className="dwo__l">Owner</span>
+              <input
+                className="ui-field ui-field--sm ui-field--block dtab__name"
+                placeholder="Not stated"
+                autoComplete="off"
+                maxLength={SOW_OWNER_MAX_LENGTH}
+                {...owner.inputProps}
+                aria-label={`Owner of ${sow.code}`}
+              />
+            </label>
+            <label className="dwo__f">
+              <span className="dwo__l">Start</span>
+              <input
+                type="date"
+                className="ui-field ui-field--sm ui-field--block dtab__name num"
+                autoComplete="off"
+                {...start.inputProps}
+                aria-label={`Start of the ${sow.code} term`}
+                aria-invalid={termError !== null || undefined}
+                aria-describedby={termError ? errorId : undefined}
+              />
+            </label>
+            <label className="dwo__f">
+              <span className="dwo__l">End</span>
+              <input
+                type="date"
+                className="ui-field ui-field--sm ui-field--block dtab__name num"
+                autoComplete="off"
+                min={sow.startDate}
+                {...end.inputProps}
+                aria-label={`End of the ${sow.code} term`}
+                aria-invalid={termError !== null || undefined}
+                aria-describedby={termError ? errorId : undefined}
+              />
+            </label>
+          </div>
+          {termError && (
+            <p id={errorId} className="dwo__err" role="alert">
+              {termError}
+            </p>
+          )}
+        </td>
+      </tr>
+    </>
   );
 }
 
@@ -190,7 +297,7 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
           <Field
             label="New code"
             help="From the paperwork. It cannot be changed later."
-            placeholder="SOW-C3"
+            placeholder="WO03"
             block
             value={newCode}
             onChange={(e: ChangeEvent<HTMLInputElement>) => setNewCode(e.target.value)}

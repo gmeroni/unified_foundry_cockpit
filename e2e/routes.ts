@@ -94,6 +94,6 @@ export const NAV_LABEL: Record<RouteName, string> = {
   capacity: 'Team Capacity',
   demand: 'Project Estimates',
   roadmap: 'Roadmap',
-  contract: 'Contract & SOW',
+  contract: 'Contract & WOs',
   data: 'Data & Settings',
 };

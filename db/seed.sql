@@ -14,7 +14,7 @@
 
 -- meta (1)
 INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_label, revision) VALUES
-  (1, 12, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
+  (1, 13, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
 
 -- rate_config (1)
 --
@@ -243,9 +243,15 @@ INSERT INTO resource_quarter (resource_id, quarter_key, seq) VALUES
   ('res-12', 'Q3.26', 11);
 
 -- sow (2)
-INSERT INTO sow (code, seq, label, override_value, ord) VALUES
-  ('SOW-A1', 0, NULL, NULL, 0),
-  ('SOW-B2', 1, NULL, NULL, 1);
+--
+-- Owners are INVENTED, like every name in this file. The terms exercise the two
+-- dated states src/derive/workOrderTerm.ts distinguishes: SOW-A1 ended in the
+-- past (CLOSED), SOW-B2 runs into 2027 (OPEN). "No end date = open" is covered
+-- by src/derive/workOrderTerm.test.ts rather than by a third WO here, which
+-- would move every count the suite pins on this seed.
+INSERT INTO sow (code, seq, label, override_value, ord, owner, start_date, end_date) VALUES
+  ('SOW-A1', 0, NULL, NULL, 0, 'Ava Lindqvist', '2026-01-01', '2026-09-30'),
+  ('SOW-B2', 1, NULL, NULL, 1, 'Marco Bellini', '2026-07-01', '2027-06-30');
 
 -- project (8)
 INSERT INTO project (id, seq, name, description, ord, created_at, funding_source, secondary_source, secondary_pct, descoped, client_estimate, credit_wo, archived, manual_rank) VALUES

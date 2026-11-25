@@ -80,6 +80,12 @@ const CASES = [
   ['project names', (s) => s.projects.map((p) => p.name)],
   ['skill labels', (s) => s.skillProfiles.map((p) => p.name)],
   ['SOW codes', (s) => s.sows.map((w) => w.code)],
+  // A WO owner (schema v13) is a person: checked against the live owners AND
+  // the live roster, because the owner of a real WO is often on it.
+  [
+    'WO owners',
+    (s) => [...s.sows.map((w) => w.owner), ...(s === live ? s.resources.map((r) => r.name) : [])],
+  ],
 ];
 
 let bad = 0;
@@ -147,6 +153,7 @@ const FULL_VALUES = [
   ...(live.resources ?? []).map((r) => r.name),
   ...(live.projects ?? []).map((p) => p.name),
   ...(live.sows ?? []).map((w) => w.code),
+  ...(live.sows ?? []).map((w) => w.owner),
 ]
   .map(norm)
   .filter((v) => v.length > 4);

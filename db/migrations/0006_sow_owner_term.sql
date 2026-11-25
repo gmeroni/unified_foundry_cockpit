@@ -1,0 +1,77 @@
+-- Give a Work Order a person who answers for it and the dates it runs between.
+--
+-- The registry knew a WO's code, its label and an optional value override, and
+-- nothing else. "Who do I ask about SOW-B2?" and "is it still running?" were
+-- answered from memory or from the paperwork. These three columns are those two
+-- answers, stored with the data so a colleague opening the same store sees them.
+--
+--   owner       free text, the name of whoever answers for the WO.
+--   start_date  the first day of the WO's term.
+--   end_date    the last day of the WO's term. A WO is CLOSED once this date is
+--               in the past (src/derive/workOrderTerm.ts, `isClosed`); the day
+--               itself still counts as open.
+--
+-- NOTHING IN src/engine READS THEM. A term is an annotation: the contract value
+-- is the client estimate of whatever points at the WO (src/derive/
+-- contractOfficial.ts), and a closed WO's projects are still its projects. A
+-- term that silently stopped counting money would reprice the past.
+--
+-- NULL MEANS "NOT STATED", AND THAT IS A STATE, NOT A GAP. Every WO in a store
+-- that predates this migration has no recorded owner and no recorded term, which
+-- is the truth, and a WO with no end date reads as open -- which is what every
+-- one of them was on the screen before this column existed. So no backfill and
+-- no DEFAULT, exactly as 0005 argues for `manual_rank`. `migrateV12toV13`
+-- (src/state/migrations.ts) and db/sqliteSource.ts present the same absence.
+--
+-- `date`, NOT `text`, for the start and the end. The column then refuses
+-- 2026-02-30 by itself, and the store carries a calendar date rather than a
+-- string that looks like one. The cost of that is the driver: both PGlite and
+-- @neondatabase/serverless parse a `date` into a JavaScript Date by default --
+-- PGlite at UTC midnight, Neon at LOCAL midnight -- so the same row would read
+-- back a day apart on a machine east of Greenwich. db/pg.ts turns that parsing
+-- off for OID 1082 in both drivers, so a `date` arrives as the 'YYYY-MM-DD' text
+-- Postgres sent, and asserts at open that DateStyle is ISO, which is what makes
+-- that text 'YYYY-MM-DD' in the first place.
+--
+-- THE TERM HAS TO RUN FORWARDS, and this is the one CHECK this migration adds.
+-- 0005 declined a UNIQUE on `manual_rank` because refusing a tie "would turn a
+-- cosmetic disagreement into a 400 on a whole-snapshot write"; an end before a
+-- start is not cosmetic -- it makes `isClosed` say a WO closed before it opened
+-- -- and it cannot reach this CHECK from the app: the registry input refuses it
+-- with a message, `updateSow` refuses it as a no-op, db/wire.ts refuses it as a
+-- 400 that names the path, and src/state/validation.ts refuses it on import. The
+-- CHECK is the backstop for a writer that skipped all four, which is the job
+-- every other CHECK in this schema does. Equal dates are a one-day term and
+-- pass; a NULL on either side passes, because half a term is a statement about
+-- that half only. Existing rows are all NULL, so adding it cannot fail.
+--
+-- FORWARD-ONLY, LIKE EVERY MIGRATION IN THIS CHAIN, and folded back into
+-- db/schema.sql, where the three are the LAST columns of `sow` for the
+-- ordinal_position reason 0004 gives for `archived`.
+ALTER TABLE sow ADD COLUMN owner text;
+ALTER TABLE sow ADD COLUMN start_date date;
+ALTER TABLE sow ADD COLUMN end_date date;
+ALTER TABLE sow ADD CONSTRAINT sow_term_runs_forward
+  CHECK (start_date IS NULL OR end_date IS NULL OR end_date >= start_date);
+
+-- THE STORE STEPS ITS OWN SCHEMA VERSION, as 0005 did and for the same reason:
+-- the 2026-09-10 incident (docs/backlog.md, "Nothing re-runs a migration's
+-- backfill"). writeSnapshot clears every table and re-inserts from the client's
+-- AppState, so a tab still running the v12 bundle would PUT Work Orders with no
+-- owner and no term and erase every one anybody had entered. db/store.ts refuses
+-- a write whose schemaVersion is below meta.schema_version (StaleSchemaError, a
+-- recoverable 409) -- but only if meta has moved, and without this line it would
+-- move only when a v13 client happened to write first. Moving it here closes
+-- that window from the moment the columns exist.
+--
+-- THAT 409 IS THE ONLY THING STANDING BETWEEN A v12 TAB AND THE DATA, which is
+-- the difference from 0005. db/wire.ts refuses a MISSING `manualRank`, because
+-- an absent rank and a null one mean different things; it cannot do the same
+-- here, because an absent owner IS the v13 encoding of "not stated" --
+-- assembleSnapshot omits a NULL owner, as it omits a NULL `label`, so refusing
+-- absence would refuse the store's own output. The schema version is what tells
+-- the two tabs apart.
+--
+-- On a brand-new database there is no meta row yet and this updates nothing;
+-- db/seed.sql already says 13.
+UPDATE meta SET schema_version = 13 WHERE schema_version < 13;

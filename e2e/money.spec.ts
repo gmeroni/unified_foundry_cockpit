@@ -163,83 +163,73 @@ const MONEY: Record<RouteName, string[]> = {
   // seed project an estimate and this pin has to grow, row order first.
   roadmap: [],
   contract: [
-    // The screen now names its BASIS everywhere a figure appears, because the
-    // app holds two euro figures for the same work and the old page printed
-    // both with nothing between them saying they were different measurements.
-    // OFFICIAL is the client estimate; COST is FTE x rate. On the committed
-    // seed every clientEstimate is null, so the official ledger is zero end to
-    // end and the cost ledger is EUR 618,480 -- which is not an edge case of
-    // this screen, it is the whole of it.
+    // The screen names its BASIS everywhere a figure appears, because the app
+    // holds two euro figures for the same work and the old page printed both
+    // with nothing between them saying they were different measurements.
+    // OFFICIAL is the client estimate; COST is FTE x rate. On the committed seed
+    // every clientEstimate is null, so the official ledger is zero end to end
+    // and the cost is EUR 618,480 -- which is not an edge case of this screen,
+    // it is the whole of it.
     //
-    // Every value in the previous pin still appears here, unchanged. The four
-    // additions are already pinned in src/engine/oracle.test.ts: sowEffective
-    // SOW-A1 157,350 + SOW-B2 366,130 = 523,480 = contractedValue, and
-    // Fathom 54,450 + Girder 40,550 = 95,000 = pipelineValue. Nothing on this
+    // EVERY NON-ZERO VALUE HERE IS ALREADY PINNED in src/engine/oracle.test.ts:
+    // sowEffective SOW-A1 157,350 + SOW-B2 366,130 = 523,480 = contractedValue,
+    // and Fathom 54,450 + Girder 40,550 = 95,000 = pipelineValue. Nothing on this
     // screen computes a figure of its own.
     //
-    // The count rises from 10 to ~50 because four footing captions now quote
-    // their own arithmetic and moneyOn scans all of <main>. That is deliberate:
-    // this array holds TOKENS, not words, so rewording a caption is free and
-    // only adding, removing or reordering a FIGURE moves it -- which is exactly
-    // the decision this spec exists to force somebody to re-state.
+    // THE PAGE IS REORDERED, NOT RE-PRICED: banner, funding, portfolio, Work
+    // Orders, rail. The cost ledger and the Work Order table's cost column and
+    // Unassigned row are gone, which is what shortens the middle of this array;
+    // the funding amounts moved UP, from after the Work Order table to directly
+    // under the banner. This array holds TOKENS, not words, so rewording a
+    // caption is free and only adding, removing or reordering a FIGURE moves it
+    // -- which is exactly the decision this spec exists to force somebody to
+    // re-state.
 
-    // Hero: the lede quotes the cost, then the four figures.
+    // Banner: the lede quotes the official zero and then the cost; then the
+    // portfolio, the two halves of its bar (contracted, pipeline), and the
+    // internal cost under it.
     '€0',
     '€618,480',
     '€0',
     '€0',
     '€0',
     '€618,480',
-    // The caution: the official total, then the cost and its two halves.
-    '€0',
-    '€618,480',
-    '€523,480',
-    '€95,000',
-    // The portfolio ledger. Quarter cells are bare thousands under a
-    // "Thousands of euro" caption, so only the footer carries a symbol, then
-    // the caption's three-term identity.
-    '€0',
-    '€0',
-    '€0',
-    '€0',
-    '€0',
-    // The cost ledger: footer, then its identity.
-    '€618,480',
-    '€523,480',
-    '€95,000',
-    '€618,480',
-    // The Work Order ledger. Per row: estimate, effective, cost. The Unassigned
-    // row's three contract columns are em dashes, not zeroes -- there is no
-    // value to print there, which is a different fact from a value of zero.
-    '€0',
-    '€0',
-    '€0',
-    '€157,350',
-    '€0',
-    '€0',
-    '€366,130',
-    '€95,000',
-    '€0',
-    '€0',
-    '€618,480',
-    // its caption
-    '€0',
-    '€0',
-    '€618,480',
-    '€523,480',
-    '€95,000',
-    '€618,480',
-    // Funding: the four sources and the total, then the caption's sum.
-    '€300,080',
-    '€95,000',
-    '€66,050',
-    '€157,350',
+    // Funding: the head's total, the four sources, then the caption's sum.
     '€618,480',
     '€300,080',
     '€95,000',
     '€66,050',
     '€157,350',
+    '€300,080',
+    '€95,000',
+    '€66,050',
+    '€157,350',
     '€618,480',
+    // The portfolio band's caution: the official total, then the cost and its
+    // two halves.
+    '€0',
+    '€618,480',
+    '€523,480',
+    '€95,000',
+    // The portfolio ledger. Quarter cells are bare thousands under a "Thousands
+    // of euro" caption, so only the footer carries a symbol, then the caption's
+    // three-term identity and its closing sentence.
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    // The Work Order table. The head's contracted total; the one OPEN row's
+    // value (SOW-A1 is closed on the seed and its row is in the collapsed
+    // archive, so its own figure is not on screen -- the archive row's subtotal
+    // is); then both footer rows; then the caption's two.
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
     // The rail: the claim, the two asks, the footing line, two cross-refs.
     '€95,000',
     '€54,450',
@@ -292,46 +282,50 @@ for (const route of ROUTE_NAMES) {
   });
 }
 
-test('the funding breakdown pins each source to its share', async ({ page }) => {
+test('the funding band pins each source to its share', async ({ page }) => {
   await gotoRoute(page, 'contract');
-  // The accordion is gone — both ledgers are on the page unconditionally now,
-  // so there is nothing to expand and no button to select on. These are table
-  // rows. EVERY AMOUNT AND EVERY PERCENTAGE BELOW IS UNCHANGED from the pin
-  // this replaces; only the shape of the row did. The leading tab is the empty
-  // colour-swatch cell, which is the one place in this product a funding
-  // source is allowed to be a colour — alone and legended.
-  for (const row of [
-    '\tEOS Core\tCO\t4\t€300,080\t48.5%',
-    '\tEOS Growth\tGR\t2\t€95,000\t15.4%',
-    '\tEOS Value\tVA\t1\t€66,050\t10.7%',
-    '\tD&A\tDA\t1\t€157,350\t25.4%',
-  ]) {
-    const source = row.split('\t')[1];
-    expect(await page.getByRole('row', { name: new RegExp(`^${source} `) }).innerText()).toBe(row);
-  }
+  // THE TABLE IS A BAND NOW: four tiles under one segmented bar, in the list
+  // named "Funding by source". EVERY AMOUNT, SHARE AND PROJECT COUNT BELOW IS
+  // UNCHANGED from the pin this replaces; only the shape of the row did. Each
+  // tile reads source, code, amount, then share and count -- the code is the
+  // other channel beside the swatch, which is the one place in this product a
+  // funding source is allowed to be a colour, alone and legended.
+  const tiles = page.getByRole('list', { name: 'Funding by source' }).getByRole('listitem');
+  await expect(tiles).toHaveCount(4);
+  expect(await tiles.allInnerTexts()).toEqual([
+    'EOS Core\nCO\n€300,080\n48.5% · 4 projects',
+    'EOS Growth\nGR\n€95,000\n15.4% · 2 projects',
+    'EOS Value\nVA\n€66,050\n10.7% · 1 project',
+    'D&A\nDA\n€157,350\n25.4% · 1 project',
+  ]);
 });
 
-test('the contract hero states both bases, in reading order', async ({ page }) => {
+test('the contract banner is one number, a split bar, and a cost bar on the same scale', async ({
+  page,
+}) => {
   await gotoRoute(page, 'contract');
-  // THIS USED TO ASSERT FOUR ACCESSIBLE NAMES AND NOW ASSERTS READING ORDER,
-  // and the change is deliberate rather than a capitulation. The old hero wrapped
-  // each figure in a `role="region"` named "Total portfolio €0" and two of them
-  // in buttons that expanded breakdowns. The breakdowns are unconditional now, so
-  // the buttons are gone with the thing they opened — and four regions inside one
-  // hero was landmark pollution: `region` is for major sections of a page, not
-  // for four tiles in a strip.
+  // READING ORDER, NOT A NAMED REGION, for the reason this test has always been
+  // one: the guarantee worth protecting is that a screen-reader user hears the
+  // same figures in the same order a sighted one reads, and adjacent text in
+  // source order is a plainer way to hold it than a synthetic name somebody has
+  // to keep in step with the visible one. Do not "restore" regions to make this
+  // look stronger.
   //
-  // The guarantee the old test protected was that a screen-reader user hears the
-  // same number a sighted one reads. That still holds, and by a plainer route:
-  // the label, the figure and the note are adjacent text in source order, so they
-  // are announced in that order with no synthetic name to keep in step with the
-  // visible one. Do not "restore" the regions to make this look stronger.
-  expect(await page.getByRole('main').innerText()).toContain(
-    'Total portfolio\n€0\nClient estimate · 8 projects\n' +
-      'Contracted\n€0\n2 Work Orders\n' +
-      'Pipeline — net\n€0\nPriced, on no Work Order\n' +
-      'Internal cost\n€618,480\nFTE × rate · 85% on a Work Order',
+  // THE BANNER USED TO BE FOUR FIGURES AND IS ONE: the portfolio, then the
+  // legend of its bar (contracted, pipeline), then the cost under the thinner
+  // bar. The seed prices nothing, so the portfolio and both halves are a real
+  // zero and the cost bar is the only one with length -- stated in words
+  // because there is no portfolio to be a percentage of.
+  const main = await page.getByRole('main').innerText();
+  expect(main).toContain(
+    'Total portfolio\n€0\nClient estimate · 8 projects\nContracted\n€0\nPipeline\n€0',
   );
+  // The cost label is one line, after the bars, whatever blank lines the layout
+  // puts between the two blocks.
+  expect(main.indexOf('Pipeline\n€0')).toBeLessThan(
+    main.indexOf('Internal cost €618,480 · no client estimate to set it against'),
+  );
+  expect(main).toContain('Internal cost €618,480 · no client estimate to set it against');
 });
 
 test('the demand band states both bases, in reading order, and foots', async ({ page }) => {
