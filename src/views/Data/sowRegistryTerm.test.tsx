@@ -3,6 +3,7 @@
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ToastProvider } from '@/components/ui';
 import { useStore } from '@/state/store';
 import { SowRegistryPanel } from './SowRegistryPanel';
 import type { DataModel, SowRowModel } from './dataModel';
@@ -20,6 +21,7 @@ function row(code: string): SowRowModel {
     position: 1,
     projects: 0,
     assignments: 0,
+    removalBlockedBy: undefined,
   };
 }
 
@@ -30,7 +32,11 @@ function renderPanel(code: string) {
     contractedProjects: 0,
     sowFootnote: null,
   } as unknown as DataModel;
-  return render(<SowRegistryPanel model={model} />);
+  return render(
+    <ToastProvider>
+      <SowRegistryPanel model={model} />
+    </ToastProvider>,
+  );
 }
 
 function commit(input: HTMLElement, value: string) {

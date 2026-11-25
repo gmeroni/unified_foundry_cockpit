@@ -50,6 +50,7 @@ import type {
 import type { CostBreakdown } from '@/engine';
 import { businessDaysInMonth, monthLabel, quarterKeyOf } from '@/engine';
 import { RATE_CUTOFF_ISO, rateCard } from '@/domain/rates';
+import { describeSowReferences, sowReferences } from '@/derive/sowReferences';
 import { formatMoney } from '@/lib/format';
 import { countWord, plural } from '@/lib/words';
 
@@ -139,6 +140,13 @@ export interface SowRowModel {
   projects: number;
   /** (project, quarter) pairs pointing at it — what an export actually holds. */
   assignments: number;
+  /**
+   * Who still names it, as one line, or undefined when it can be removed.
+   * Counts what `projects` and `assignments` leave out — archived projects,
+   * quarters outside a project's span, descoped credits — because the
+   * database's foreign keys count them too (src/derive/sowReferences.ts).
+   */
+  removalBlockedBy: string | undefined;
 }
 
 export type RateIssueKind = 'premium-below-simple' | 'zero';
@@ -452,6 +460,7 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
       position: i + 1,
       projects: projectsBySow.get(s.code)?.size ?? 0,
       assignments: assignmentsBySow.get(s.code) ?? 0,
+      removalBlockedBy: describeSowReferences(sowReferences(projects, s.code)),
     }));
 
   const contractedProjects = live.filter((p) => Object.keys(p.woByQuarter).length > 0).length;

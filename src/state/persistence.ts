@@ -147,6 +147,51 @@ export const NOT_PERMITTED_MESSAGE =
  * keeps the work. NOT "retry" — every retry from here 409s again, because
  * `revision` is still the stale one this tab arrived with.
  */
+/**
+ * What the user is told when the server refused the snapshot itself (400).
+ *
+ * THE BODY WAS THROWN AWAY, and the banner read "server responded 400" with
+ * nothing anyone could act on. db/api.ts answers a 400 one of two ways, and
+ * both are the client's own payload described back to it: `{ error, details }`
+ * from the wire gate, where `details` are paths, or `{ error }` naming the
+ * database constraint the snapshot broke. Either is worth showing. Every save
+ * after this one carries the same snapshot and fails the same way, so the reason
+ * is the only route out.
+ *
+ * ONE CONSTRAINT IS TRANSLATED, because it is the one a person can cause from
+ * the UI and fix from it: a project naming a Work Order the registry no longer
+ * holds (src/derive/sowReferences.ts). Matched on the constraint name's
+ * column, not the whole name, so a renamed constraint still matches.
+ */
+export const MISSING_WO_MESSAGE =
+  'A project names a Work Order that is not in the registry. Add its code back under ' +
+  'Data → Work Orders and the next save will go through';
+
+/** The longest server reason the banner quotes. */
+const REASON_MAX = 240;
+
+async function refusedMessage(res: Response): Promise<string> {
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    return 'server responded 400';
+  }
+  if (typeof body !== 'object' || body === null) return 'server responded 400';
+  const { error, details } = body as { error?: unknown; details?: unknown };
+  const reasons = Array.isArray(details)
+    ? details.filter((d): d is string => typeof d === 'string')
+    : [];
+  const first = reasons[0] ?? (typeof error === 'string' ? error : undefined);
+  if (first === undefined) return 'server responded 400';
+  if (/foreign key constraint "[^"]*(sow_code|credit_wo)[^"]*"/.test(first)) {
+    return MISSING_WO_MESSAGE;
+  }
+  const clipped = first.length > REASON_MAX ? `${first.slice(0, REASON_MAX - 1)}…` : first;
+  const more = reasons.length > 1 ? ` (and ${reasons.length - 1} more)` : '';
+  return `server refused the save: ${clipped}${more}`;
+}
+
 export const STALE_CONFLICT_MESSAGE =
   'Another window saved first, and this view could not load their version. What you see here ' +
   'is not saved — copy this change down before the view catches up.';
@@ -408,7 +453,9 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
             ? SIGNED_OUT_MESSAGE
             : res.status === 403
               ? NOT_PERMITTED_MESSAGE
-              : `server responded ${res.status}`,
+              : res.status === 400
+                ? await refusedMessage(res)
+                : `server responded ${res.status}`,
       });
       return 'failed';
     }

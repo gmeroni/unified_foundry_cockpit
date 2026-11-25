@@ -12,12 +12,20 @@
 // skill table's ordinal squeezed this table's CODE column to 42px and broke
 // "SOW-A1" across two lines. Two tables, two modifiers.
 //
-// REMOVAL STAYS CONFIRMED RATHER THAN BLOCKED, which is the opposite of panel
-// 01 and is the store's decision, not a style choice: `removeSow` deletes the
-// registry entry and projects keep their code as plain text, so nothing breaks
-// and nothing is lost that cannot be re-added. A skill profile removal would
-// orphan a resource, so the store refuses it outright. Different guarantee,
-// different control.
+// REMOVAL IS BLOCKED WHILE ANY PROJECT NAMES THE CODE, like panel 01's skill
+// profiles, and for the same kind of reason. It used to be confirmed rather than
+// blocked, on the promise that projects "keep their code as plain text, so
+// nothing breaks". That promise ended with the move to Postgres:
+// `project_wo.sow_code` and `project.credit_wo` are foreign keys, so removing a
+// code a project still names made the next save 400, and every save after it,
+// with the edit stuck in the browser. The disabled control's tooltip names the
+// projects, archived ones and descoped credits included, because those are the
+// references the Projects column does not count (src/derive/sowReferences.ts).
+// A code nobody names is still confirmed, because its label, owner, term and
+// manual value go with it.
+//
+// A CODE ALREADY IN THE REGISTRY CANNOT BE ADDED AGAIN. `sow.code` is the
+// primary key, so a second copy was the same stuck 400 by another route.
 //
 // OWNER AND TERM SIT ON A SECOND LINE OF THE SAME RECORD, not in three more
 // columns. Three more inputs in one row would squeeze the label column to a
@@ -30,7 +38,8 @@
 import { useId, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
-import { Button, ChevronIcon, ConfirmDialog, Field, TrashIcon } from '@/components/ui';
+import { Button, ChevronIcon, ConfirmDialog, Field, TrashIcon, useToast } from '@/components/ui';
+import { describeSowReferences } from '@/derive/sowReferences';
 import { Panel } from './Panel';
 import { isIsoDate, isTermOrdered, SOW_OWNER_MAX_LENGTH } from '@/domain/sowFields';
 import type { DataModel, SowRowModel } from './dataModel';
@@ -47,6 +56,7 @@ function SowRow({ sow, isFirst, isLast, onMove, onRequestRemove }: SowRowProps) 
   const updateSow = useStore((s) => s.updateSow);
   const id = useId();
   const [termError, setTermError] = useState<string | null>(null);
+  const blockedReason = sow.removalBlockedBy && `still used by ${sow.removalBlockedBy}`;
 
   const { inputProps } = useCommittedDraft<string>({
     value: sow.label ?? '',
@@ -143,7 +153,13 @@ function SowRow({ sow, isFirst, isLast, onMove, onRequestRemove }: SowRowProps) 
             variant="icon"
             className="dtab__x"
             onClick={() => onRequestRemove(sow.code)}
-            aria-label={`Remove ${sow.code} from the registry`}
+            disabled={blockedReason !== undefined}
+            title={blockedReason}
+            aria-label={
+              blockedReason
+                ? `Remove ${sow.code} — unavailable, ${blockedReason}`
+                : `Remove ${sow.code} from the registry`
+            }
           >
             <TrashIcon />
           </Button>
@@ -205,12 +221,15 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
   const reorderSows = useStore((s) => s.reorderSows);
   const addSow = useStore((s) => s.addSow);
   const removeSow = useStore((s) => s.removeSow);
+  const toast = useToast();
 
   const [newCode, setNewCode] = useState('');
   const [newLabel, setNewLabel] = useState('');
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
 
   const pending = model.sows.find((s) => s.code === pendingRemove);
+  const trimmedCode = newCode.trim();
+  const duplicate = model.sows.some((s) => s.code === trimmedCode);
 
   const handleMove = (code: string, dir: -1 | 1) => {
     const codes = model.sows.map((s) => s.code);
@@ -222,16 +241,26 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
   };
 
   const handleAdd = () => {
-    const code = newCode.trim();
-    if (code.length === 0) return;
+    if (trimmedCode.length === 0 || duplicate) return;
     const label = newLabel.trim();
-    addSow(code, label.length > 0 ? label : undefined);
+    if (addSow(trimmedCode, label.length > 0 ? label : undefined) === null) return;
     setNewCode('');
     setNewLabel('');
   };
 
+  // THE STORE'S REFUSAL IS STILL HANDLED, though the control that reaches it is
+  // disabled whenever the refusal would fire: another window can contract a
+  // project to this code between the render and the press.
   const confirmRemove = () => {
-    if (pendingRemove) removeSow(pendingRemove);
+    if (pendingRemove) {
+      const result = removeSow(pendingRemove);
+      if (!result.ok && result.references) {
+        toast.show(
+          `${pendingRemove} is still used by ${describeSowReferences(result.references)}, so it was not removed.`,
+          'error',
+        );
+      }
+    }
     setPendingRemove(null);
   };
 
@@ -297,6 +326,7 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
           <Field
             label="New code"
             help="From the paperwork. It cannot be changed later."
+            error={duplicate ? `${trimmedCode} is already in the registry.` : undefined}
             placeholder="WO03"
             block
             value={newCode}
@@ -316,7 +346,12 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
             }}
           />
         </div>
-        <Button variant="secondary" size="sm" onClick={handleAdd} disabled={newCode.trim() === ''}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleAdd}
+          disabled={trimmedCode === '' || duplicate}
+        >
           Add Work Order
         </Button>
       </div>
@@ -324,17 +359,16 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
       <ConfirmDialog
         open={pendingRemove !== null}
         title="Remove this Work Order from the registry"
-        // THE MONEY SENTENCE IS THE ONE THAT MATTERS AND IT WAS MISSING. The
-        // old copy said only "projects keep their SOW code as plain text",
-        // which is true and is the harmless half. `contractedValue` is Σ over
-        // `state.sows` (engine/cost.ts, rollUpSows), so a code with no
-        // registry entry contributes NOTHING to the contract total — the
-        // projects keep pointing at it and the figure on the Contract screen
-        // drops. A confirmation that understates the consequence is worse
-        // than no confirmation.
+        // ONLY A CODE NO PROJECT NAMES GETS HERE (the control is disabled
+        // otherwise), so the old money sentence -- "projects keep the code as
+        // plain text, but its value leaves the contract total" -- described a
+        // removal that can no longer happen. What is left to lose is the
+        // record itself, and a manual contract value is the part with money in
+        // it: rollUpSows sums `overrideValue` whether or not anything points at
+        // the code.
         message={
           pending
-            ? `${pending.code} is contracted to ${pending.projects} ${pending.projects === 1 ? 'project' : 'projects'} across ${pending.assignments} ${pending.assignments === 1 ? 'quarter' : 'quarters'}. Those projects keep the code as plain text, but the contract roll-up only sums Work Orders that are in this registry — so this one's value leaves the contract total until the code is added back.`
+            ? `No project names ${pending.code}, so removing it orphans nothing. Its label, owner, term and any manual contract value go with it; add the code again to start over.`
             : ''
         }
         confirmLabel="Remove"
