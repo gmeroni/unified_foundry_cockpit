@@ -8,11 +8,34 @@
   // because app/ holds server and client modules side by side. So src/ is
   // checked TWICE: once permissively there, once strictly here. This project is
   // the guard rail, and `npm run typecheck` is where it fires.
+  //
+  // IT DID NOT FIRE UNTIL VITEST 5. Vitest 3's `vitest` type entry imported
+  // chunks that import `node:*`, so listing `vitest/globals` pulled all of
+  // @types/node into this program: `Buffer`, `require` and `node:fs` compiled
+  // here all along, and the paragraph above described a check that was not
+  // running. Vitest 5's entry reaches no `node:*` import. The four files
+  // excluded below were the only code in src/ the rail then caught -- all of
+  // them tests that read a stylesheet off disk. They run in Vitest's `node`
+  // project, so tsconfig.node.json checks them, which is where a Node program
+  // belongs. (`process.env.NODE_ENV` still compiles here, on purpose: see
+  // src/browser-env.d.ts.)
+  //
+  // `@testing-library/jest-dom/vitest`, not the bare package, for the same
+  // upgrade: the bare entry augments Jest's global `jest.Matchers`, which Vitest
+  // 3 bridged onto its `Assertion` and Vitest 5 does not. The `/vitest` entry
+  // augments Vitest's own types -- and it is what vitest.setup.ts imports at
+  // runtime, so the types now describe the matchers that are actually installed.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "types": ["vitest/globals", "@testing-library/jest-dom"]
+    "types": ["vitest/globals", "@testing-library/jest-dom/vitest"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": [
+    "src/test/cssColor.ts",
+    "src/components/saveStatusContrast.test.ts",
+    "src/components/ui/primitiveContrast.test.ts",
+    "src/views/Roadmap/roadmapLabelContrast.test.ts"
+  ]
 }
