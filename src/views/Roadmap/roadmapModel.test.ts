@@ -24,6 +24,7 @@ import {
   nameHead,
   nameStem,
   packLanes,
+  pageOrder,
   quarterBands,
   segmentsFor,
   strongestKind,
@@ -472,6 +473,51 @@ describe('packLanes', () => {
     // First-fit puts the continuation on lane 0 anyway here; what must be gone
     // is the CLAIM that it is a continuation.
     expect(packLanes(rows, false).continuations).toEqual([]);
+  });
+
+  describe('pageOrder', () => {
+    // THE PAGE DOES NOT PACK. These live beside the packer because they share
+    // its fixtures and because the PNG exporter still packs: `rows` stays in
+    // packing order for it, and this is the order the page draws instead.
+    const names = (rows: RoadmapRow[]) => rows.map((r) => r.name);
+
+    it('draws earliest first, longest first on a tie', () => {
+      const rows = rowsFor(['Late', 6, 2], ['Short', 0, 2], ['Long', 0, 5]);
+      expect(names(pageOrder(rows))).toEqual(['Long', 'Short', 'Late']);
+    });
+
+    it('does not put two projects on one row because their months are free', () => {
+      // Alpha and Bravo share a lane in the packer; the page never sees a lane.
+      const rows = rowsFor(['Alpha', 0, 3], ['Bravo', 3, 3]);
+      packLanes(rows, false);
+      expect(rows.map((r) => r.lane)).toEqual([0, 0]);
+      expect(pageOrder(rows)).toHaveLength(2);
+    });
+
+    it('keeps the parts of one initiative adjacent', () => {
+      // With no shared lane to join them, adjacency is the only cue left that
+      // "Upload Hub" and "Upload HUB - Q4.26" are one thing. A plain start sort
+      // would put Filler between them.
+      const rows = rowsFor(['Upload Hub', 0, 2], ['Filler', 2, 2], ['Upload HUB - Q4.26', 5, 2]);
+      expect(names(pageOrder(rows))).toEqual(['Upload Hub', 'Upload HUB - Q4.26', 'Filler']);
+    });
+
+    it('sorts a group by its earliest member, not its latest', () => {
+      const rows = rowsFor(['Upload Hub', 4, 2], ['Upload HUB - Q4.26', 9, 2], ['Other', 6, 1]);
+      expect(names(pageOrder(rows))).toEqual(['Upload Hub', 'Upload HUB - Q4.26', 'Other']);
+    });
+
+    it('is the same as start order when every stem is distinct', () => {
+      const rows = rowsFor(['Delta', 3, 2], ['Alpha', 0, 4], ['Charlie', 2, 3], ['Bravo', 0, 2]);
+      expect(names(pageOrder(rows))).toEqual(names([...rows].sort(compareRows)));
+    });
+
+    it('returns a copy, leaving the packing order undisturbed', () => {
+      const rows = rowsFor(['Upload Hub', 0, 2], ['Filler', 2, 2], ['Upload HUB - Q4.26', 5, 2]);
+      const before = names(rows);
+      pageOrder(rows);
+      expect(names(rows)).toEqual(before);
+    });
   });
 });
 
