@@ -42,6 +42,13 @@
     "playwright.preview.config.ts",
     "vitest.config.ts",
     "vitest.setup.ts",
-    "eslint.config.js"
+    "eslint.config.js",
+    // The src/ files that read a stylesheet off disk with node:fs. They are
+    // Node programs that happen to live beside the components they measure,
+    // and tsconfig.browser.json excludes them -- see the note there.
+    "src/test/cssColor.ts",
+    "src/components/saveStatusContrast.test.ts",
+    "src/components/ui/primitiveContrast.test.ts",
+    "src/views/Roadmap/roadmapLabelContrast.test.ts"
   ]
 }
