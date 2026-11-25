@@ -1,50 +1,54 @@
 'use client';
 
-// Contract & SOW — the ledger screen.
+// Contract & WOs — the ledger screen.
 //
 // THE DISCIPLINE IS THAT EVERY FIGURE FOOTS VISIBLY. Not "the totals are
 // right": right and unshown is what the previous version had, and a reader who
-// has to do the arithmetic to find the claim will not do the arithmetic. So
-// each of the four tables carries its identity in the caption directly beneath
-// it, in words, naming the two numbers and the third they make — and every one
-// of those captions is DERIVED in contractModel.ts, beside the figures it
-// claims about, and pinned in contractModel.test.ts.
+// has to do the arithmetic to find the claim will not do the arithmetic. So each
+// block that carries a total carries its identity in words directly beneath it,
+// and every one of those sentences is DERIVED in contractModel.ts, beside the
+// figures it claims about, and pinned in contractModel.test.ts.
 //
-// THE FOUR, AND WHAT EACH FOOTS TO:
+// THE ORDER IS THE ARGUMENT, TOP TO BOTTOM:
 //
-//   1. the portfolio by quarter   contracted + net pipeline = portfolio,
-//                                 every quarter column the same way
-//   2. the same work at cost      on a Work Order + on nothing = internal cost
-//   3. the Work Order ledger      Σ effective = contracted; Σ cost = internal
-//                                 cost, with the Unassigned row equal to (2)'s
-//                                 "on nothing" row
-//   4. the rail's ask             Σ unsigned project-quarters = the exposure,
-//                                 which is (3)'s Unassigned row again
+//   1. the banner      one number, the portfolio, and one bar that splits it into
+//                      contracted and pipeline; under it a thinner bar for the
+//                      internal cost of the same work, on the SAME scale
+//   2. the funding     what that cost is paid out of: four sources, one bar,
+//                      four tiles, on the cost basis
+//   3. the portfolio   the contract by quarter, at the basis it is written in
+//   4. the WO table    which orders make up Contracted, who owns them, what
+//      beside the rail they run to, and the one editable cell; beside it the work
+//                      running outside any of them
 //
 // TWO BASES, AND NAMING THEM IS THE REBUILD. The app holds a client ESTIMATE
 // (what the contract is written in) and an internal FTE × rate COST (what the
-// work costs). The old screen printed a 56px "€0" portfolio from the first and
-// a €618,480 funding table from the second, on the same scroll, with nothing
-// in between saying they measured different things. Both figures were correct.
-// The page was not.
+// work costs). The old screen printed a 56px "€0" portfolio from the first and a
+// €618,480 funding table from the second, on the same scroll, with nothing in
+// between saying they measured different things. Both figures were correct. The
+// page was not. The banner now puts them on one scale, and every block says
+// which basis it is in.
 //
-// NOTHING IS DERIVED IN THIS FILE, for the reason views/Cockpit/index.tsx
-// gives: one model pass means the hero's claim, the band's tables, the
-// ledgers and the rail cannot disagree with each other.
+// NOTHING IS DERIVED IN THIS FILE, for the reason views/Cockpit/index.tsx gives:
+// one model pass means the banner's claim, the bands' figures, the table and the
+// rail cannot disagree with each other. The one thing read from the environment
+// is TODAY, once, and handed to the model — which Work Orders are archived is a
+// fact about the date, and the model stays pure by being told it.
 //
 // A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css widens the
 // container past 1800 only for a page that declares a second region, with
 // `.shell:has(.layout) .shell__content > :not(.layout)` — a DIRECT-CHILD
 // selector at (0,5,0), so a wrapping <div> would absorb it and cancel the
-// ultrawide behaviour. The rhythm between the blocks is margin, in
-// contract.css.
+// ultrawide behaviour. The rhythm between the blocks is margin, in page.css.
 
 import { useMemo } from 'react';
-import { EmptyState, PageHero } from '@/components/ui';
+import { EmptyState, PageHero, type HeroFigure } from '@/components/ui';
+import { formatMoney } from '@/lib/format';
 import { useCost, useData, useKnownWoCodes } from '@/state/hooks';
 import { useOfficialContract } from '@/derive/contractOfficial';
+import { todayIso } from '@/derive/workOrderTerm';
 import { buildContractModel } from './contractModel';
-import { heroFigures } from './contractHero';
+import { HeroBars } from './HeroBars';
 import { PortfolioRead } from './PortfolioRead';
 import { WorkOrderLedger } from './WorkOrderLedger';
 import { FundingLedger } from './FundingLedger';
@@ -55,10 +59,21 @@ export function Contract() {
   const cost = useCost();
   const official = useOfficialContract();
   const knownWoCodes = useKnownWoCodes();
+  // Once per mount. A tab left open across midnight archives a day late, which
+  // costs nothing: nothing is written from this value.
+  const today = useMemo(() => todayIso(), []);
 
   const model = useMemo(
-    () => buildContractModel({ projects: data.projects, official, cost, knownWoCodes }),
-    [data.projects, official, cost, knownWoCodes],
+    () =>
+      buildContractModel({
+        projects: data.projects,
+        official,
+        cost,
+        knownWoCodes,
+        sows: data.sows,
+        today,
+      }),
+    [data.projects, data.sows, official, cost, knownWoCodes, today],
   );
 
   if (model.quarterKeys.length === 0) {
@@ -71,6 +86,24 @@ export function Contract() {
       </div>
     );
   }
+
+  // ONE FIGURE, AND IT IS THE LEAD TILE. The portfolio is the number the page is
+  // about; contracted, pipeline and cost are the bars under it (HeroBars), not
+  // three more figures of the same size competing for the reading.
+  const figures: HeroFigure[] = [
+    {
+      id: 'portfolio',
+      lead: true,
+      label: 'Total portfolio',
+      value: <span className="ct-hero__v">{formatMoney(model.portfolio)}</span>,
+      notes: [
+        {
+          text: `Client estimate · ${model.projectCount} ${model.projectCount === 1 ? 'project' : 'projects'}`,
+        },
+        { text: <HeroBars model={model} /> },
+      ],
+    },
+  ];
 
   return (
     <>
@@ -85,15 +118,16 @@ export function Contract() {
         lede={model.lede}
         primary={{ label: model.ctaLabel, href: '/demand' }}
         secondary={{ label: 'See when it lands →', href: '/roadmap' }}
-        figures={heroFigures(model)}
+        figures={figures}
       />
+
+      <FundingLedger model={model} />
 
       <PortfolioRead model={model} />
 
       <div className="layout page-inset">
-        <div className="ct2">
+        <div>
           <WorkOrderLedger model={model} />
-          <FundingLedger model={model} />
         </div>
         <aside>
           <ExposureRail model={model} />

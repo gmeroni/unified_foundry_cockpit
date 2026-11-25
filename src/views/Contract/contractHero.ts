@@ -1,98 +1,64 @@
-// The hero's four figures, as data.
+// The banner's two bars, as data.
 //
-// A FUNCTION AND NOT A COMPONENT, because `PageHero` already is the component.
-// What was view-local markup is now a `HeroFigure[]`, which is the shared
-// API's own shape — so this file holds only the decisions that are this
-// screen's: which four figures, in which order, which one is the lead, and
-// what each note says.
+// A FUNCTION AND NOT A COMPONENT, because `PageHero` already is the component
+// and `HeroBars.tsx` is the markup. What lives here is the decision this screen
+// owns: what the two bars are measured against.
 //
-// THE FOURTH FIGURE IS THE WHOLE POINT. Three of them are the official ledger
-// — portfolio = contracted + pipeline, all three at client estimate. The
-// fourth is the internal FTE × rate cost of the same work. The old hero had
-// the first three and the funding table 500px below it had the fourth, with
-// nothing in between saying they were different measurements, which on the
-// committed seed meant a 56px "€0" above a €618,480 table. Both figures were
-// right; the page was not.
+// THE BANNER MAKES ONE CLAIM WITH ONE NUMBER. The portfolio is the dominant
+// figure; the bar under it says how much of it is signed (solid) and how much is
+// priced and unsigned (the hatch), and the sum of the two is the number above.
+// The old banner carried four equal figures with a meter each, which asked a
+// reader to hold a 2x2 and find the one that mattered. It never did.
 //
-// NO HATCH IN THE HERO, AND THAT IS A CONCESSION TO THE SHARED API RATHER THAN
-// A CHANGE OF MIND. `HeroFigure.meter` is a single-segment `.meter` with a
-// semantic tone, which is the right primitive for "how much of this is
-// covered" and cannot draw the two-segment hatched split the mockup puts here.
-// Inventing a second bar shape in the shared component for one screen is worse
-// than losing the mark in one of the four places it appears: the hatch is
-// still on the quarter strip, on both ledger share bars and in the legend that
-// teaches it, which is where a reader meets it beside the figures it qualifies.
+// THE COST BAR IS ON THE SAME SCALE, AND THE SCALE IS THE LARGER OF THE TWO. Two
+// bars that each fill their own track are two proportions, and the page is
+// about the gap between two bases: "internal cost is 85% of the portfolio" is a
+// claim about LENGTH, so the lengths have to be comparable. When cost exceeds
+// the portfolio the cost bar takes the whole track and the portfolio bar is the
+// shorter one -- the page says the work costs more than it sells for by
+// showing it, instead of clamping the cost bar at 100% and hiding it.
+//
+// NO MARGIN FIGURE. Portfolio is the client estimate and cost is FTE x rate; a
+// "margin" between them is a subtraction across two bases that this product
+// refuses everywhere else (DESIGN.md, "two bases"). The percentage is cost
+// OF portfolio, which is a ratio between two measurements and says so.
+//
+// NO HATCH FIGURE COLOUR HERE. The hatch is the category and the red ink on the
+// pipeline AMOUNT is the judgement, exactly as everywhere else on this page.
 
-import { formatMoney } from '@/lib/format';
-import type { HeroFigure } from '@/components/ui';
 import type { ContractModel } from './contractModel';
 
 /** A part of a whole, 0..100, clamped, and 0 when the whole is zero. */
 export const sharePct = (part: number, whole: number): number =>
   whole > 0 ? Math.max(0, Math.min(100, (part / whole) * 100)) : 0;
 
-export function heroFigures(model: ContractModel): HeroFigure[] {
-  const hasOfficial = model.portfolio > 0;
-  const hasCost = model.costTotal > 0;
-  const covered = Math.round(sharePct(model.costContracted, model.costTotal));
+export interface HeroBars {
+  /** The shared scale in euro: the larger of portfolio and cost. 0 = nothing to draw. */
+  scale: number;
+  /** Widths as 0..100 of the SCALE, not of each bar's own total. */
+  contractedPct: number;
+  pipelinePct: number;
+  costPct: number;
+  /** Cost as a whole percent of portfolio. Null when there is no portfolio to compare. */
+  costOfPortfolio: number | null;
+  /** Contracted and pipeline as whole percents of the portfolio. Null when it is zero. */
+  contractedShare: number | null;
+  pipelineShare: number | null;
+}
 
-  return [
-    {
-      id: 'portfolio',
-      lead: true,
-      label: 'Total portfolio',
-      value: formatMoney(model.portfolio),
-      notes: [
-        {
-          text: `Client estimate · ${model.projectCount} ${model.projectCount === 1 ? 'project' : 'projects'}`,
-        },
-      ],
-    },
-    {
-      id: 'contracted',
-      label: 'Contracted',
-      value: formatMoney(model.contracted),
-      notes: [
-        {
-          text: `${model.woCount} ${model.woCount === 1 ? 'Work Order' : 'Work Orders'}${
-            hasOfficial ? ` · ${Math.round(sharePct(model.contracted, model.portfolio))}%` : ''
-          }`,
-        },
-      ],
-      ...(hasOfficial ? { meter: { pct: sharePct(model.contracted, model.portfolio) } } : {}),
-    },
-    {
-      id: 'pipeline',
-      label: 'Pipeline — net',
-      value: formatMoney(model.netPipeline),
-      // THE SIGN IS THE OTHER CHANNEL, and it is only a deficit when there is
-      // one: an unsigned €0 is not a shortfall, it is an empty column, and
-      // colouring it red would be the screen asserting a problem it has not
-      // measured.
-      negative: model.netPipeline > 0,
-      notes: [
-        {
-          text: `Priced, on no Work Order${
-            hasOfficial ? ` · ${Math.round(sharePct(model.netPipeline, model.portfolio))}%` : ''
-          }`,
-        },
-      ],
-      ...(hasOfficial
-        ? { meter: { pct: sharePct(model.netPipeline, model.portfolio), tone: 'deficit' as const } }
-        : {}),
-    },
-    {
-      id: 'cost',
-      label: 'Internal cost',
-      value: formatMoney(model.costTotal),
-      notes: [
-        {
-          text: hasCost
-            ? `FTE × rate · ${covered}% on a Work Order`
-            : 'FTE × rate · nothing costed yet',
-        },
-      ],
-      ...(hasCost ? { meter: { pct: covered } } : {}),
-    },
-  ];
+export function heroBars(model: ContractModel): HeroBars {
+  const scale = Math.max(model.portfolio, model.costTotal, 0);
+  const hasPortfolio = model.portfolio > 0;
+  return {
+    scale,
+    // A negative segment has no length. Net pipeline goes negative when more
+    // scope was descoped than is in the pipeline, and a bar cannot be drawn
+    // backwards; the legend still prints the signed figure.
+    contractedPct: sharePct(model.contracted, scale),
+    pipelinePct: sharePct(model.netPipeline, scale),
+    costPct: sharePct(model.costTotal, scale),
+    costOfPortfolio: hasPortfolio ? Math.round((model.costTotal / model.portfolio) * 100) : null,
+    contractedShare: hasPortfolio ? Math.round(sharePct(model.contracted, model.portfolio)) : null,
+    pipelineShare: hasPortfolio ? Math.round(sharePct(model.netPipeline, model.portfolio)) : null,
+  };
 }

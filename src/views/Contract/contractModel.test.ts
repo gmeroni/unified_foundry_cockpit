@@ -33,6 +33,11 @@ import {
   type ContractModelInput,
 } from './contractModel';
 
+// A FIXED DAY, NOT THE CLOCK: which Work Orders are archived is a fact about the
+// date, and a test that read it would change its answer when the seed's dates
+// stop being in the past.
+const TODAY = '2026-11-25';
+
 const seed: AppState = seedState();
 const seedCost = computeCost(seed);
 const seedOfficial = deriveOfficialContract(seed, seedCost);
@@ -42,6 +47,8 @@ const seedModel = buildContractModel({
   official: seedOfficial,
   cost: seedCost,
   knownWoCodes: new Set(seed.sows.map((s) => s.code)),
+  sows: seed.sows,
+  today: TODAY,
 });
 
 /** Two decimal places, so a float tail cannot fail an equality. */
@@ -97,7 +104,6 @@ describe('contractModel — the seed, figure by figure', () => {
   it('the quarter ledger foots across and down', () => {
     for (const q of seedModel.quarters) {
       expect(money(q.contracted + q.pipeline)).toBe(money(q.total));
-      expect(money(q.costContracted + q.costPipeline)).toBe(money(q.costTotal));
       expect(q.covered + q.unsigned).toBe(q.parts);
     }
     const sum = (f: (q: (typeof seedModel.quarters)[number]) => number): number =>
@@ -105,20 +111,17 @@ describe('contractModel — the seed, figure by figure', () => {
     expect(sum((q) => q.contracted)).toBe(money(seedModel.contracted));
     expect(sum((q) => q.pipeline)).toBe(money(seedModel.netPipeline));
     expect(sum((q) => q.total)).toBe(money(seedModel.portfolio));
-    expect(sum((q) => q.costContracted)).toBe(money(seedModel.costContracted));
-    expect(sum((q) => q.costPipeline)).toBe(money(seedModel.costPipeline));
-    expect(sum((q) => q.costTotal)).toBe(money(seedModel.costTotal));
   });
 
-  it('the Work Order ledger foots, including its Unassigned row', () => {
+  it('the Work Order table foots, archived rows included', () => {
     expect(
       seedModel.sows.map((s) => ({
         code: s.code,
         projectCount: s.projectCount,
         estimate: money(s.estimate),
         effective: money(s.effective),
-        cost: money(s.cost),
         overridden: s.overridden,
+        closed: s.closed,
       })),
     ).toEqual([
       {
@@ -126,31 +129,43 @@ describe('contractModel — the seed, figure by figure', () => {
         projectCount: 1,
         estimate: 0,
         effective: 0,
-        cost: 157350,
         overridden: false,
+        closed: true,
       },
       {
         code: 'SOW-B2',
         projectCount: 5,
         estimate: 0,
         effective: 0,
-        cost: 366130,
         overridden: false,
+        closed: false,
       },
     ]);
     // Row by row: effective is the override, or estimate less credit.
     for (const s of seedModel.sows) {
       expect(money(s.effective)).toBe(money(s.override ?? s.estimate - s.credit));
     }
-    // The column: Σ effective IS the contracted figure in the hero.
+    // The column: Σ effective IS the Contracted figure in the banner, and a
+    // closed Work Order is in it — the archive hides a row, not a euro.
     expect(money(seedModel.sowEffectiveTotal)).toBe(money(seedModel.contracted));
-    // And the cost column, INCLUDING the Unassigned row, is the whole portfolio
-    // at cost — which is the identity the caption claims and the only reason
-    // this table and the one above it are both worth printing.
-    const woCost = seedModel.sows.reduce((s, x) => s + x.cost, 0);
-    expect(money(woCost)).toBe(money(seedModel.costContracted));
+    expect(seedModel.closedCount).toBe(1);
+    // The cost basis still splits in two, and the two halves are the whole.
+    const woCost = seedModel.costContracted;
     expect(money(woCost + seedModel.costPipeline)).toBe(money(seedModel.costTotal));
-    expect(seedModel.unassignedNames).toEqual(['Fathom Analytics', 'Girder Refresh']);
+    // Distinct projects on a Work Order: six of the eight, the other two are
+    // the rail's whole exposure.
+    expect(seedModel.woProjectCount).toBe(6);
+    expect(seedModel.woProjectCount + 2).toBe(seedModel.projectCount);
+  });
+
+  it('carries the owner and the term, and archives on the end date only', () => {
+    const [a1, b2] = seedModel.sows;
+    // INVENTED NAMES, so a pin on them is safe in a public seed. What is pinned
+    // is the SHAPE: an owner string, a term in words, a closed flag.
+    expect(typeof a1.owner).toBe('string');
+    expect(a1.term).toMatch(/\d{4}/);
+    expect(a1.closed).toBe(true);
+    expect(b2.closed).toBe(false);
   });
 
   it('the funding ledger foots, and its shares foot to 100.0', () => {
@@ -173,7 +188,7 @@ describe('contractModel — the seed, figure by figure', () => {
       money(seedModel.fundingTotal),
     );
     expect(seedModel.funding.reduce((s, f) => s + f.share, 0)).toBeCloseTo(100, 10);
-    // The funding table and the quarter ledger are the SAME cost, cut two ways.
+    // The funding band and the banner's cost bar are the SAME cost, cut two ways.
     expect(money(seedModel.fundingTotal)).toBe(money(seedModel.costTotal));
     // No project is split-funded in the seed, so the project column foots to
     // the project count. The caption only mentions the difference when there
@@ -211,8 +226,8 @@ describe('contractModel — the seed, figure by figure', () => {
     expect(seedModel.asksRestCount).toBe(0);
     expect(money(seedModel.asksRest)).toBe(0);
     expect(seedModel.emptyParts).toBe(0);
-    // The rail's total IS the Unassigned row of the Work Order ledger, which
-    // is what `railFoot` says in words.
+    // The rail's total IS the internal cost outside a Work Order, which is
+    // what `railFoot` says in words.
     expect(money(seedModel.exposure)).toBe(money(seedModel.costPipeline));
   });
 });
@@ -244,11 +259,11 @@ describe('contractModel — the seed, sentence by sentence', () => {
       'Contracted and pipeline are read from each project’s client estimate. Eight of eight ' +
         'projects have none, so the ledger foots to €0. The same work costs €618,480 to ' +
         'deliver — €523,480 of it inside a Work Order and €95,000 outside one — and that is ' +
-        'the figure the funding table splits.',
+        'the figure the funding band splits.',
     );
   });
 
-  it('pins the band and the two footing captions', () => {
+  it('pins the band and its footing caption', () => {
     expect(seedModel.splitClaim).toBe(
       'Six of eight project-quarters sit on a Work Order; two sit on nothing.',
     );
@@ -262,31 +277,22 @@ describe('contractModel — the seed, sentence by sentence', () => {
         'same way. All three are €0 because every figure in this table is the client estimate ' +
         'and no project carries one — a missing price, not a defended zero.',
     );
-    expect(seedModel.costCap).toBe(
-      '€523,480 of cost sits inside a Work Order and €95,000 outside one; together they are ' +
-        'the €618,480 the funding table splits four ways. This is the internal basis — FTE ' +
-        'times rate — and it is a different measurement from the table above it, not a ' +
-        'different answer to the same one.',
-    );
   });
 
-  it('pins the two ledger heads and captions', () => {
-    expect(seedModel.woClaim).toBe(
-      'Neither Work Order has an estimate behind it, and both are covering work.',
-    );
+  it('pins the Work Order and funding heads and captions', () => {
+    expect(seedModel.woClaim).toBe('No Work Order has an estimate behind it.');
     expect(seedModel.woCap).toBe(
-      'Every estimate is €0, so the effective total is €0: the Work Orders exist and nothing ' +
-        'has been priced into them. That is the whole of why the hero reads zero. The cost ' +
-        'column is the other basis: it foots to €618,480, which is €523,480 inside a Work ' +
-        'Order and €95,000 on the Unassigned row — the same split the ledger above makes.',
+      'Every estimate is €0, so every value is €0: the Work Orders exist and nothing has been ' +
+        'priced into them. That is the whole of why the banner reads zero. One closed order ' +
+        'is in the archive and the footer includes it.',
     );
     expect(seedModel.fundClaim).toBe(
       'EOS Core is the largest source at 48.5%, and no single source funds half.',
     );
     expect(seedModel.fundCap).toBe(
-      '€300,080 + €95,000 + €66,050 + €157,350 = €618,480, the same internal cost the ledger ' +
-        'above foots to, cut a fourth way. The shares are apportioned by largest remainder, so ' +
-        'the column foots to exactly 100%.',
+      '€300,080 + €95,000 + €66,050 + €157,350 = €618,480, the internal cost in the banner, ' +
+        'cut four ways. The shares are apportioned by largest remainder, so they foot to ' +
+        'exactly 100%.',
     );
   });
 
@@ -301,8 +307,7 @@ describe('contractModel — the seed, sentence by sentence', () => {
       'Two lines above foot to €95,000, which is the unsigned column of the ledger.',
     );
     expect(seedModel.railFoot).toBe(
-      'The same €95,000 is the Unassigned row of the Work Order ledger and the "on nothing" ' +
-        'row of the cost ledger.',
+      'The same €95,000 is the part of the internal cost that sits outside a Work Order.',
     );
   });
 
@@ -329,7 +334,6 @@ describe('contractModel — the seed, sentence by sentence', () => {
       seedModel.lede,
       seedModel.bannerDetail,
       seedModel.quarterCap,
-      seedModel.costCap,
       seedModel.woCap,
       seedModel.fundCap,
       seedModel.railP,
@@ -412,6 +416,8 @@ describe('contractModel — the branches the seed cannot reach', () => {
       official: official({ quarterKeys: [] }),
       cost: cost(),
       knownWoCodes: new Set(),
+      sows: [],
+      today: TODAY,
     });
     expect(m.headline).toBe('Nothing has been planned into the horizon yet.');
     expect(m.bannerTitle).toBeNull();
@@ -452,6 +458,8 @@ describe('contractModel — the branches the seed cannot reach', () => {
         sowComputed: new Map([['SOW-A1', 80000]]),
       }),
       knownWoCodes: new Set(['SOW-A1']),
+      sows: [],
+      today: TODAY,
     });
     expect(m.priced).toBe(true);
     expect(m.headline).toBe('Every euro in the portfolio is on a Work Order.');
@@ -498,6 +506,8 @@ describe('contractModel — the branches the seed cannot reach', () => {
         projectCostByQuarter: new Map([['p1', new Map([['Q3.26', 80000]])]]),
       }),
       knownWoCodes: new Set(['SOW-A1']),
+      sows: [],
+      today: TODAY,
     });
     expect(m.sows[0].overridden).toBe(true);
     expect(m.overrideCount).toBe(1);
@@ -505,8 +515,161 @@ describe('contractModel — the branches the seed cannot reach', () => {
     expect(m.overrideDelta).toBe(22300);
     expect(m.woClaim).toBe('SOW-A1 is signed €22,300 above its own estimate.');
     expect(m.woCap).toContain(
-      'One override replaces its row, and the effective total is €122,300 — the €22,300 ' +
+      'One override replaces its row, and the contracted total is €122,300 — the €22,300 ' +
         'difference is the whole of it',
+    );
+  });
+
+  // THE SENTENCE THAT USED TO NAME THE FIRST OVERRIDDEN ROW BESIDE THE SUM OF ALL
+  // OF THEM. With one override that is the same number; with nine it attributed
+  // eight Work Orders' money to one code.
+  it('several overrides are not credited to the first one', () => {
+    const row = (code: string, override: number | null, order: number) => ({
+      code,
+      estimateComputed: 100000,
+      credit: 0,
+      override,
+      effective: override ?? 100000,
+      estByQuarter: new Map([['Q3.26', 100000]]),
+      projectCount: 1,
+      order,
+    });
+    const m = buildContractModel({
+      projects: [],
+      official: official({
+        sows: [row('SOW-A1', 120000, 0), row('SOW-B2', 90000, 1), row('SOW-C3', null, 2)],
+        contractedTotal: 310000,
+        netPipelineByQuarter: new Map([['Q3.26', 0]]),
+      }),
+      cost: cost(),
+      knownWoCodes: new Set(['SOW-A1', 'SOW-B2', 'SOW-C3']),
+      sows: [],
+      today: TODAY,
+    });
+    expect(m.overrideCount).toBe(2);
+    // +20,000 and −10,000: the sum is €10,000 above, and no single code owns it.
+    expect(m.overrideDelta).toBe(10000);
+    expect(m.woClaim).toBe('Two overrides put the contract €10,000 above the estimates.');
+    expect(m.woClaim).not.toContain('SOW-A1');
+  });
+
+  // THE TERM COMES FROM THE REGISTRY, THE MONEY FROM THE ROLL-UP, AND ARCHIVING
+  // IS THE END DATE AND NOTHING ELSE.
+  it('closes a Work Order on its end date, and only on its end date', () => {
+    const line = (code: string, order: number) => ({
+      code,
+      estimateComputed: 50000,
+      credit: 0,
+      override: null,
+      effective: 50000,
+      estByQuarter: new Map([['Q3.26', 50000]]),
+      projectCount: 0,
+      order,
+    });
+    const m = buildContractModel({
+      projects: [],
+      official: official({
+        sows: [line('PAST', 0), line('TODAY', 1), line('FUTURE', 2), line('UNDATED', 3)],
+        contractedTotal: 200000,
+        netPipelineByQuarter: new Map([['Q3.26', 0]]),
+      }),
+      cost: cost(),
+      knownWoCodes: new Set(['PAST', 'TODAY', 'FUTURE', 'UNDATED']),
+      sows: [
+        { code: 'PAST', owner: 'Ava Test', startDate: '2026-01-01', endDate: '2026-11-24' },
+        { code: 'TODAY', owner: null, startDate: null, endDate: TODAY },
+        { code: 'FUTURE', owner: 'Ava Test', startDate: null, endDate: '2027-03-31' },
+        { code: 'UNDATED', owner: '', startDate: null, endDate: null },
+      ],
+      today: TODAY,
+    });
+    expect(m.sows.map((s) => [s.code, s.closed])).toEqual([
+      ['PAST', true],
+      // The end date itself is still the last day of the term.
+      ['TODAY', false],
+      ['FUTURE', false],
+      // No end date is open: the honest default for an order nobody has dated.
+      ['UNDATED', false],
+    ]);
+    expect(m.closedCount).toBe(1);
+    // An empty owner is an absent one.
+    expect(m.sows.map((s) => s.owner)).toEqual(['Ava Test', null, 'Ava Test', null]);
+    // The archive hides a row and not a euro: closed money is in every total.
+    expect(m.sowEffectiveTotal).toBe(200000);
+    expect(m.woCap).toContain('One closed order is in the archive and the footer includes it.');
+  });
+
+  it('says why the Projects footer is smaller than the rows when a project is on two orders', () => {
+    const a = project({
+      id: 'p1',
+      name: 'Atlas',
+      estimateMonths: ['2026-07', '2026-10'],
+      woByQuarter: { 'Q3.26': 'SOW-A1', 'Q4.26': 'SOW-B2' },
+    });
+    const row = (code: string, order: number) => ({
+      code,
+      estimateComputed: 10000,
+      credit: 0,
+      override: null,
+      effective: 10000,
+      estByQuarter: new Map([['Q3.26', 10000]]),
+      projectCount: 1,
+      order,
+    });
+    const m = buildContractModel({
+      projects: [a],
+      official: official({
+        quarterKeys: ['Q3.26', 'Q4.26'],
+        sows: [row('SOW-A1', 0), row('SOW-B2', 1)],
+        contractedTotal: 20000,
+        netPipelineByQuarter: new Map([
+          ['Q3.26', 0],
+          ['Q4.26', 0],
+        ]),
+      }),
+      cost: cost({
+        projectCost: new Map([['p1', 8000]]),
+        projectCostByQuarter: new Map([
+          [
+            'p1',
+            new Map([
+              ['Q3.26', 4000],
+              ['Q4.26', 4000],
+            ]),
+          ],
+        ]),
+      }),
+      knownWoCodes: new Set(['SOW-A1', 'SOW-B2']),
+      sows: [],
+      today: TODAY,
+    });
+    expect(m.woProjectCount).toBe(1);
+    expect(m.sows.map((s) => s.projectCount)).toEqual([1, 1]);
+    expect(m.woCap).toContain(
+      'One project sits on more than one Work Order, which is why the rows add to 2 and the ' +
+        'footer prints 1.',
+    );
+  });
+
+  it('claims the funding total equals the banner cost only when it does', () => {
+    const p = project({ id: 'p1', name: 'Atlas', woByQuarter: { 'Q3.26': 'SOW-A1' } });
+    const m = buildContractModel({
+      projects: [p],
+      official: official({ netPipelineByQuarter: new Map([['Q3.26', 0]]) }),
+      // The project's whole cost is 100k but only 60k of it falls in the horizon.
+      cost: cost({
+        projectCost: new Map([['p1', 100000]]),
+        projectCostByQuarter: new Map([['p1', new Map([['Q3.26', 60000]])]]),
+      }),
+      knownWoCodes: new Set(['SOW-A1']),
+      sows: [],
+      today: TODAY,
+    });
+    expect(m.fundingTotal).toBe(100000);
+    expect(m.costTotal).toBe(60000);
+    expect(m.fundCap).not.toContain('the internal cost in the banner');
+    expect(m.fundCap).toContain(
+      'The banner measures €60,000 in the horizon, so the two differ by €40,000',
     );
   });
 
@@ -528,15 +691,17 @@ describe('contractModel — the branches the seed cannot reach', () => {
         projectCostByQuarter: new Map([['p1', new Map([['Q3.26', 60000]])]]),
       }),
       knownWoCodes: new Set(),
+      sows: [],
+      today: TODAY,
     });
     expect(m.quarterCap).toContain('Pipeline is net: €100,000 priced less €30,000 descoped.');
-    // THE EXPOSURE IS GROSS AND THE HERO IS NET, so the cross-reference has to
-    // say which. Claiming "the same figure is the net pipeline in the hero"
+    // THE EXPOSURE IS GROSS AND THE BANNER IS NET, so the cross-reference has to
+    // say which. Claiming "the same figure is the net pipeline in the banner"
     // here would be a sentence that is right on the seed and wrong the moment
     // anything is descoped.
     expect(m.exposure).toBe(100000);
     expect(m.railFoot).toBe(
-      'The same €100,000 is the gross pipeline; the hero shows €70,000 net, after €30,000 of ' +
+      'The same €100,000 is the gross pipeline; the banner shows €70,000 net, after €30,000 of ' +
         'descoped scope.',
     );
   });
@@ -559,6 +724,8 @@ describe('contractModel — the branches the seed cannot reach', () => {
         projectCostByQuarter: costByQ,
       }),
       knownWoCodes: new Set(),
+      sows: [],
+      today: TODAY,
     });
     // 7+6+5+4+3+2+1 = 28k, of which the top five are 7+6+5+4+3 = 25k.
     expect(m.exposure).toBe(28000);
@@ -590,6 +757,8 @@ describe('contractModel — the branches the seed cannot reach', () => {
         projectCostByQuarter: new Map([['p1', new Map([['Q3.26', 10000]])]]),
       }),
       knownWoCodes: new Set(),
+      sows: [],
+      today: TODAY,
     });
     // Beacon has neither cost nor estimate and no WO, so it is not a line of
     // the ledger at all — counting it would make "N project-quarters" a count
@@ -630,6 +799,8 @@ describe('contractModel — the branches the seed cannot reach', () => {
         ]),
       }),
       knownWoCodes: new Set(['SOW-A1']),
+      sows: [],
+      today: TODAY,
     });
     expect(m.orphanWos).toEqual([{ code: 'SOW-GHOST', amount: 4000 }]);
   });
@@ -650,6 +821,8 @@ describe('contractModel — the branches the seed cannot reach', () => {
         projectCostByQuarter: new Map([['p1', new Map([['Q3.26', 100000]])]]),
       }),
       knownWoCodes: new Set(['SOW-A1']),
+      sows: [],
+      today: TODAY,
     });
     expect(m.funding.map((f) => money(f.amount))).toEqual([75000, 0, 0, 25000]);
     expect(m.projectCount).toBe(1);

@@ -1,22 +1,30 @@
 /*
- * workOrderLedger.css — the Work Order ledger, and the one editable cell on
+ * workOrderLedger.css — the Work Order table, and the one editable cell on
  * this screen.
  *
  * RENAMED from SowTable.css. "SOW" is the word this product stopped using;
  * the screen, the model and the component all say Work Order.
  */
 
+/* The code and, beside it, the label if the Work Order has one. The code is the
+   identifier and stays in the mono; the label is a name and goes in the sans,
+   for the reason the sub-line does: a name in Plex Mono reads as a code listing. */
 .ct-wo__code {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--sp-2);
   font-family: var(--font-mono);
   font-weight: 500;
 }
 
-/* The projects behind a Work Order, under its code. In the SANS and at --fs-sm:
-   a list of project names in Plex Mono reads as a code listing, which is the
-   same correction the Cockpit's rail made to its own sub-line. */
+.ct-wo__label {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  color: var(--c-text-muted);
+}
+
+/* The term, under the code. In the SANS and at --fs-sm, same correction the
+   Cockpit's rail made to its own sub-line. */
 .ct-wo__sub {
   display: block;
   margin-top: 2px;
@@ -26,10 +34,33 @@
   color: var(--c-text-faint);
 }
 
+/* Owner is a name, not a figure: sans, left-aligned like the code beside it.
+   COMPOUND, because `.ct-led td` is (0,1,1) and sets text-align and font-size. */
+.ct-led td.ct-wo__own {
+  font-family: var(--font-sans);
+  text-align: left;
+}
+/* SCOPED TO THIS TABLE: a bare `.ct-led th:nth-child(2)` would also left-align
+   the portfolio ledger's first quarter column, which shares the class. */
+.ct-wo thead th:nth-child(2) {
+  text-align: left;
+}
+
 .ct-wo__note {
   display: block;
   font-size: var(--fs-sm);
   font-weight: 400;
+  color: var(--c-text-faint);
+}
+
+/* ---- the value cell ----------------------------------------------------
+ *
+ * MUTED WHEN AN OVERRIDE COUNTS INSTEAD. The faint ink is the whole mark here;
+ * the input beside it takes the caution ink and border, so the two cells read as
+ * one fact — "this row's money is the typed one" — in two channels. No
+ * strike-through: that is DESIGN.md's mark for DESCOPED, and a replaced figure
+ * is not a cut one. COMPOUND, because `.ct-led td` would otherwise decide. */
+.ct-led td.ct-wo__val.is-muted {
   color: var(--c-text-faint);
 }
 
@@ -61,20 +92,50 @@
 }
 
 /* A SET OVERRIDE IS A CAUTION AND NOT AN ERROR. Somebody has replaced a
-   computed figure with a typed one; the ink matches the Effective cell it
-   changes, so the two read as one fact. No fill — a tinted input is an input
-   in an error state everywhere else in this app. */
+   computed figure with a typed one; no fill — a tinted input is an input in an
+   error state everywhere else in this app. */
 .ct-wo__input.is-set {
   color: var(--c-warn);
   border-color: var(--c-warn);
   font-weight: 500;
 }
 
-/* A row with no Work Order behind it. NO TINT: the engine still attributes
-   its cost, so it is a live line of the ledger and not a disabled one. It is
-   told apart by three em dashes and by sitting last. */
-.ct-wo__unassigned th {
-  font-weight: 400;
+/* ---- the archive --------------------------------------------------------
+ *
+ * A DISCLOSURE ROW, NOT A SECOND TABLE. The button is the row's label; its two
+ * money cells are the closed orders' own subtotal, so the open rows plus this
+ * row come to the footer whether or not it is expanded. The button is a button
+ * (aria-expanded + aria-controls), not a link and not a row click: a keyboard
+ * user reaches it in the tab order like any other control on the page. */
+.ct-wo__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  margin-left: calc(var(--sp-2) * -1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font: inherit;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  color: var(--c-text);
+  cursor: pointer;
+}
+.ct-wo__toggle:hover {
+  background: color-mix(in srgb, var(--c-text) 6%, transparent);
+}
+.ct-wo__toggle:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+/* THE SECOND FOOTER ROW IS A SUM, NOT A SECOND TOTAL: the first rule is the
+   accounting one under the columns, this one is a keyline. COUNTED — `.ct-led
+   tfoot th` is (0,1,2), so a bare `.ct-wo__eff th` at (0,1,1) would lose. */
+.ct-led tfoot .ct-wo__eff th,
+.ct-led tfoot .ct-wo__eff td {
+  border-top: var(--keyline);
 }
 
 .ct-orphan {

@@ -28,38 +28,111 @@
  * — is a collision waiting for whichever view declares one second.
  */
 
-/* ---- the two ledgers side by side -------------------------------------
+/* ---- the banner's bars -------------------------------------------------
  *
- * WHAT ULTRAWIDE BUYS THIS SCREEN IS NOT A WIDER TABLE. Six columns and a
- * total do not want 1800px of measure — at that width the Work Order code and
- * its own Effective figure are too far apart to hold in one fixation, which
- * is the failure `.layout`'s region rule exists to prevent. What the width
- * buys is HEIGHT: the Work Order ledger and the funding breakdown stop
- * stacking, and the ask is already beside both of them on the rail.
+ * THESE LIVE ON THE LEAD FIGURE'S INVERSE TILE, so every colour is an
+ * `--c-on-brand*` token and not `--c-text`: DESIGN.md rule 8, the identical
+ * declaration is the quietest mark on a white page and the loudest on navy. The
+ * track is the same 18% wash `.fig--lead .meter` uses, for the same reason.
  *
- * 2200 AND NOT THE MOCKUP'S 2560, MEASURED. `.layout` gives the content column
- * `1fr` beside a 400px rail from 1400, so at 2200 the column is ~1700px and
- * two ledgers get ~830 each — comfortably over the ~700 the six-column Work
- * Order table needs before its project sub-line starts wrapping. Holding the
- * split back to 2560 left 1700px of content column drawing one 830px table
- * with white space beside it, on every 24:9 monitor between the two.
+ * THE HATCH IS RE-POINTED, NOT RE-DRAWN. `--c-hatch` resolves its gap and ink
+ * from two variables, custom-property substitution is lazy, and `.rail` already
+ * ships the navy values (styles/recipes.css). Two declarations here make the
+ * banner's pipeline segment the SAME gradient over the navy ground; a second
+ * copy of the gradient is the failure that file's header records the deck
+ * having twice.
+ *
+ * THE FIGURE IS A SPAN AND NOT A REWRITE OF `.fig__v`. `PageHero` owns that
+ * class and this view must not re-declare it; the value is a ReactNode, so the
+ * display step is a `ct-` class on a child. 56px at the top of the clamp and
+ * weight 300, which is the marketing language's figure and the only number in
+ * the banner allowed to be this large.
  */
-@media (min-width: 2200px) {
-  .ct2 {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--sp-7);
-    align-items: start;
-  }
+.ct-hero__v {
+  font-size: clamp(40px, 3.6vw, 56px);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
 }
 
-.ct-sect + .ct-sect {
-  margin-top: var(--sp-7);
+.ct-hb {
+  --c-hatch-gap: var(--c-brand-dark);
+  --c-hatch-ink: color-mix(in srgb, var(--c-on-brand) 45%, var(--c-brand-dark));
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
 }
-@media (min-width: 2200px) {
-  .ct-sect + .ct-sect {
-    margin-top: 0;
-  }
+
+.ct-hb__bar {
+  display: flex;
+  width: 100%;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--c-on-brand) 18%, transparent);
+}
+.ct-hb__bar--lg {
+  height: 14px;
+}
+/* THINNER, AND ONLY THINNER. The second bar is the same object on the same
+   scale at a third of the weight, so it reads as the lesser claim without
+   needing a different colour family — which would be a fifth category. */
+.ct-hb__bar--sm {
+  height: 5px;
+}
+.ct-hb__bar > i {
+  display: block;
+  height: 100%;
+}
+.ct-hb__bar > i.ct-hb__c {
+  background: var(--c-on-brand);
+}
+.ct-hb__bar > i.ct-hb__p {
+  background: var(--c-hatch);
+}
+.ct-hb__bar > i.ct-hb__cost {
+  background: var(--c-on-brand-quiet);
+}
+
+.ct-hb__leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-5);
+  font-size: var(--fs-sm);
+  color: var(--c-on-brand-quiet);
+}
+.ct-hb__k {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+.ct-hb__n {
+  color: var(--c-on-brand);
+  font-size: var(--fs-md);
+}
+/* THE JUDGEMENT INK ON NAVY, ON THE AMOUNT AND NEVER ON THE BAR — the same
+   split as `.ct-neg` below: the hatch is the category, the red is the verdict. */
+.ct-hb__n--neg {
+  color: var(--c-deficit-on-brand);
+}
+.ct-hb__sw {
+  align-self: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--c-on-brand) 55%, transparent);
+}
+.ct-hb__sw--c {
+  background: var(--c-on-brand);
+}
+.ct-hb__sw--p {
+  background: var(--c-hatch);
+}
+
+.ct-hb__cost-l {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--c-on-brand-quiet);
 }
 
 /* The scope figure in a section head's note. `SectionHead` renders one <p>, so

@@ -1,18 +1,18 @@
-// The soft band: the split, the quarter strip, and the portfolio ledger in
-// both of its bases.
+// The soft band: the split, the quarter strip, and the portfolio ledger at
+// client estimate.
 //
-// TWO TABLES IN ONE CARD, AND THAT IS THE ARGUMENT OF THE SCREEN RATHER THAN A
-// LAYOUT CHOICE. The app holds two euro figures for the same work — the client
-// ESTIMATE the contract is written in, and the internal FTE × rate COST the
-// funding table splits — and the old view printed one at the top of the page
-// and the other at the bottom with nothing between them. Side by side, each
-// footing to its own total, each with the identity written underneath it in
-// words, the divergence becomes a reading instead of an ambush.
+// ONE TABLE, AND THE COST TABLE IS GONE. This band used to stack a second
+// ledger under the first, the same work at internal cost, so the two bases sat
+// in one card. The banner now draws that comparison (the thinner bar, on the
+// portfolio bar's own scale) and the funding band splits the cost four ways, so
+// a third table of the same cost, by quarter, was a restatement. What remains is
+// the one thing nothing else on the page shows: the CONTRACT, by quarter, at the
+// basis it is written in.
 //
 // THE CAPTION GOES INSIDE THE CARD, UNDER ITS OWN TABLE. `Band` deliberately
 // does not style the figures slot; this is where the footing sentence has to
 // live, because a reader who can check one arithmetic claim on a screen stops
-// auditing the rest of it — and two tables need two claims, not one summary.
+// auditing the rest of it.
 //
 // EVERY CAPTION IS COMPUTED. "€A + €B = €C" written by hand over a live table
 // is the most dangerous thing on this page: it looks right in every
@@ -64,13 +64,12 @@ interface LedgerProps {
   /** The two segments of the share bar, as a fraction of their own sum. */
   split: { solid: number; hatched: number };
   splitLabels: [string, string] | null;
-  className?: string;
 }
 
 function Ledger(p: LedgerProps) {
   const whole = p.split.solid + p.split.hatched;
   return (
-    <table className={`num ct-led${p.className ? ` ${p.className}` : ''}`}>
+    <table className="num ct-led">
       <caption className="ct-led__cap">
         <span className="ct-led__capin">
           {p.caption}
@@ -203,33 +202,6 @@ export function PortfolioRead({ model }: PortfolioReadProps) {
             splitLabels={['contracted', 'unsigned']}
           />
           <p className="ct-cap">{model.quarterCap}</p>
-
-          <Ledger
-            className="ct-led--second"
-            caption="The same work, at internal cost"
-            shareHeader="Share on a Work Order"
-            quarters={quarters}
-            showTotal={showTotal}
-            rows={[
-              {
-                label: 'On a Work Order',
-                cells: quarters.map((q) => q.costContracted),
-                total: model.costContracted,
-              },
-              {
-                label: 'On nothing',
-                cells: quarters.map((q) => q.costPipeline),
-                total: model.costPipeline,
-                negative: true,
-              },
-            ]}
-            footLabel="Internal cost"
-            footCells={quarters.map((q) => q.costTotal)}
-            footTotal={model.costTotal}
-            split={{ solid: model.costContracted, hatched: model.costPipeline }}
-            splitLabels={['covered', 'uncovered']}
-          />
-          <p className="ct-cap">{model.costCap}</p>
         </div>
       }
     >

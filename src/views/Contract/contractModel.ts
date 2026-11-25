@@ -2,9 +2,11 @@
 //
 // WHY A MODEL FILE EXISTS. Same reason cockpitModel.ts has one, and a sharper
 // one here: this is the LEDGER screen, so every figure it prints is an
-// assertion that some other figure on the same page adds up to it. Four tables
-// foot, and each one carries its identity in a SENTENCE directly beneath it —
-// naming the two numbers and the third they make. A sentence is the one kind of
+// assertion that some other figure on the same page adds up to it. The portfolio
+// table, the Work Order table, the funding band and the rail each foot, and each
+// carries its identity in a SENTENCE directly beneath it — naming the figures
+// and the one they make. (There were four tables; the cost table went when the
+// banner took over drawing the two bases against each other.) A sentence is the one kind of
 // output that is worthless if it is wrong, and "€A + €B = €C" written by hand
 // over a live table is the most dangerous thing this direction could ship,
 // because it looks correct in every screenshot. So the identities are computed
@@ -55,7 +57,7 @@
 // there is genuinely no value at all to print — a Work Order with no override.
 
 import { FUNDING_SOURCES } from '@/domain/period';
-import type { FundingSource, Project } from '@/domain/types';
+import type { FundingSource, Project, Sow } from '@/domain/types';
 import { FUND_MOD, type FundMod } from '@/domain/funding';
 import type { CostBreakdown } from '@/engine';
 import { fiscalYearOf, orderedFiscalYears } from '@/engine';
@@ -63,6 +65,7 @@ import { formatMoney } from '@/lib/format';
 import { countWord, countWordCap, plural } from '@/lib/words';
 import type { OfficialContract } from '@/derive/contractOfficial';
 import { fundingShares, projectQuarters, woFor } from '@/derive/project';
+import { formatTerm, isClosed } from '@/derive/workOrderTerm';
 
 // ---------------------------------------------------------------------------
 // Words — THE EXTRACTION THIS FILE ASKED FOR, LANDED
@@ -99,10 +102,6 @@ export interface QuarterLine {
   pipeline: number;
   /** contracted + pipeline. */
   total: number;
-  /** Cost: Σ FTE × rate of this quarter's WO-covered project-quarters. */
-  costContracted: number;
-  costPipeline: number;
-  costTotal: number;
   /** Live project-quarters with work in this quarter. */
   parts: number;
   /** Of those, the ones carrying a Work Order code. */
@@ -124,12 +123,14 @@ export interface SowLine {
   override: number | null;
   /** override ?? (estimate − credit). */
   effective: number;
-  /** Cost: what the WO's project-quarters actually cost to deliver. */
-  cost: number;
-  /** That cost per quarter, aligned to `quarterKeys`. The row's trend series. */
-  costSeries: number[];
   /** The override is set AND differs from what it replaced. */
   overridden: boolean;
+  /** Who answers for the WO. Null when nobody has said. */
+  owner: string | null;
+  /** The term as words ("Jan 2026 – Mar 2027"). Null when neither date is set. */
+  term: string | null;
+  /** The end date has passed. No end date is open. See derive/workOrderTerm.ts. */
+  closed: boolean;
 }
 
 /** One funding source row. */
@@ -193,7 +194,12 @@ export interface ContractModel {
   /** Contracted value no quarter could be given — lump-sum or off-horizon WOs. */
   contractedUnphased: number;
 
-  // ---- the cost ledger ---------------------------------------------------
+  // ---- the cost basis ----------------------------------------------------
+  //
+  // THE TWO HALVES SURVIVE THE TABLE THAT PRINTED THEM. The banner draws one
+  // cost figure and the funding band splits it, but the sentences still say how
+  // much of the cost sits inside a Work Order and how much outside one, and the
+  // rail measures at cost when nothing is priced.
   costContracted: number;
   costPipeline: number;
   costTotal: number;
@@ -202,6 +208,7 @@ export interface ContractModel {
 
   // ---- the tables --------------------------------------------------------
   quarters: QuarterLine[];
+  /** EVERY Work Order, open and closed, in registry order. The footer foots all of them. */
   sows: SowLine[];
   sowEstimateTotal: number;
   sowCreditTotal: number;
@@ -211,19 +218,10 @@ export interface ContractModel {
   overrideCount: number;
   /** Σ effective − Σ (estimate − credit). What the overrides are worth. */
   overrideDelta: number;
-  /**
-   * Shared y-domain for every Work Order's trend line, so the rows compare.
-   *
-   * THE CALLER OWNS THE DOMAIN because only the caller can see the whole
-   * column — `Sparkline`'s own header makes that the condition of using it.
-   * Floored at zero: a cost series has no negative half, and letting the
-   * bottom float to the smallest row would make a flat €157k line look like a
-   * collapse next to a flat €366k one.
-   */
-  sparkTop: number;
-  sparkBottom: number;
-  /** Live projects on no Work Order in any quarter. */
-  unassignedNames: string[];
+  /** Work Orders whose end date has passed. The Archive row's count. */
+  closedCount: number;
+  /** DISTINCT live projects on at least one Work Order. The Projects footer. */
+  woProjectCount: number;
   funding: FundingLine[];
   fundingTotal: number;
   /** Σ of the per-source project counts. A split-funded project is in two. */
@@ -257,7 +255,6 @@ export interface ContractModel {
   splitClaim: string;
   splitNote: string;
   quarterCap: string;
-  costCap: string;
   woClaim: string;
   woCap: string;
   fundClaim: string;
@@ -300,7 +297,7 @@ export function thousands(n: number): string {
 /**
  * Shares to one decimal that sum to exactly 100.0.
  *
- * LARGEST REMAINDER, because the caption under the funding table CLAIMS the
+ * LARGEST REMAINDER, because the caption under the funding band CLAIMS the
  * four shares foot to 100% and naive per-row rounding cannot keep that promise:
  * four values ending .x5 round up together and the column reads 100.2. The
  * identity is the point of the table, so it is produced rather than hoped for.
@@ -331,10 +328,22 @@ export interface ContractModelInput {
   >;
   /** The WO codes in the registry, for the orphan check. */
   knownWoCodes: ReadonlySet<string>;
+  /**
+   * The registry rows, for the owner and the term. The roll-up (`official`)
+   * carries the money and deliberately nothing else: a term is an annotation and
+   * derive/contractOfficial.ts is display-only money.
+   */
+  sows: ReadonlyArray<Pick<Sow, 'code' | 'owner' | 'startDate' | 'endDate'>>;
+  /**
+   * TODAY, INJECTED, as 'YYYY-MM-DD'. The model stays a pure function of its
+   * inputs: reading the clock in here would make which Work Orders are archived
+   * depend on when a test happened to run. The page passes `todayIso()`.
+   */
+  today: string;
 }
 
 export function buildContractModel(input: ContractModelInput): ContractModel {
-  const { projects, official, cost, knownWoCodes } = input;
+  const { projects, official, cost, knownWoCodes, sows: registry, today } = input;
   const quarterKeys = official.quarterKeys;
   const inHorizon = new Set(quarterKeys);
 
@@ -354,13 +363,12 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
   }
   const parts: Part[] = [];
   const liveWithWork = new Set<string>();
-  const unassigned: Project[] = [];
+  const onAnyWoIds = new Set<string>();
   const projectCountByWo = new Map<string, Set<string>>();
 
   for (const p of live) {
     const byQuarter = cost.projectCostByQuarter.get(p.id);
     const pipeEst = official.pipelineEstByProject.get(p.id);
-    let onAnyWo = false;
     let hasWork = false;
     for (const q of projectQuarters(p)) {
       if (!inHorizon.has(q)) continue;
@@ -374,7 +382,7 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
       if (qCost === 0 && estimate === 0 && wo === null) continue;
       hasWork = true;
       if (wo !== null) {
-        onAnyWo = true;
+        onAnyWoIds.add(p.id);
         const set = projectCountByWo.get(wo) ?? new Set<string>();
         projectCountByWo.set(wo, set);
         set.add(p.id);
@@ -382,7 +390,6 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
       parts.push({ project: p, quarterKey: q, wo, cost: qCost, estimate });
     }
     if (hasWork) liveWithWork.add(p.id);
-    if (hasWork && !onAnyWo) unassigned.push(p);
   }
 
   const projectCount = liveWithWork.size;
@@ -398,17 +405,7 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
   // ---- the quarter ledger --------------------------------------------------
   const quarters: QuarterLine[] = quarterKeys.map((q) => {
     const mine = parts.filter((p) => p.quarterKey === q);
-    let costContracted = 0;
-    let costPipeline = 0;
-    let covered = 0;
-    for (const part of mine) {
-      if (part.wo !== null) {
-        costContracted += part.cost;
-        covered += 1;
-      } else {
-        costPipeline += part.cost;
-      }
-    }
+    const covered = mine.filter((p) => p.wo !== null).length;
     const contracted = official.contractedByQuarter.get(q) ?? 0;
     const pipeline = official.netPipelineByQuarter.get(q) ?? 0;
     return {
@@ -417,9 +414,6 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
       contracted,
       pipeline,
       total: contracted + pipeline,
-      costContracted,
-      costPipeline,
-      costTotal: costContracted + costPipeline,
       parts: mine.length,
       covered,
       unsigned: mine.length - covered,
@@ -440,26 +434,19 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
   // `orphanWos` is where the difference is declared instead of being lost.
   let costContracted = 0;
   let costPipeline = 0;
-  for (const q of quarters) {
-    costContracted += q.costContracted;
-    costPipeline += q.costPipeline;
+  for (const part of parts) {
+    if (part.wo !== null) costContracted += part.cost;
+    else costPipeline += part.cost;
   }
   const costTotal = costContracted + costPipeline;
 
   // ---- the Work Order ledger ----------------------------------------------
-  const costByWo = new Map<string, number>();
-  const costByWoQuarter = new Map<string, Map<string, number>>();
-  for (const part of parts) {
-    if (part.wo === null) continue;
-    costByWo.set(part.wo, (costByWo.get(part.wo) ?? 0) + part.cost);
-    const m = costByWoQuarter.get(part.wo) ?? new Map<string, number>();
-    costByWoQuarter.set(part.wo, m);
-    m.set(part.quarterKey, (m.get(part.quarterKey) ?? 0) + part.cost);
-  }
   const nameOf = new Map(live.map((p) => [p.id, p.name] as const));
+  const termOf = new Map(registry.map((r) => [r.code, r] as const));
   const sows: SowLine[] = official.sows.map((s) => {
     const ids = projectCountByWo.get(s.code) ?? new Set<string>();
     const names = [...ids].map((id) => nameOf.get(id) ?? id).sort((a, b) => a.localeCompare(b));
+    const row = termOf.get(s.code);
     return {
       code: s.code,
       label: s.label,
@@ -469,11 +456,13 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
       credit: s.credit,
       override: s.override,
       effective: s.effective,
-      cost: costByWo.get(s.code) ?? 0,
-      costSeries: quarterKeys.map((q) => costByWoQuarter.get(s.code)?.get(q) ?? 0),
       overridden: s.override !== null && s.override !== s.estimateComputed - s.credit,
+      owner: row?.owner ? row.owner : null,
+      term: row ? formatTerm(row) : null,
+      closed: row ? isClosed(row, today) : false,
     };
   });
+  const woProjectCount = onAnyWoIds.size;
   const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
   const sowEstimateTotal = sum(sows.map((s) => s.estimate));
   const sowCreditTotal = sum(sows.map((s) => s.credit));
@@ -581,9 +570,8 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
     sowEffectiveTotal,
     overrideCount,
     overrideDelta,
-    sparkTop: Math.max(0, ...sows.flatMap((s) => s.costSeries)),
-    sparkBottom: 0,
-    unassignedNames: unassigned.map((p) => p.name),
+    closedCount: sows.filter((s) => s.closed).length,
+    woProjectCount,
     funding,
     fundingTotal,
     fundingRowCount: sum(funding.map((x) => x.projectCount)),
@@ -611,7 +599,6 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
     splitClaim: splitClaimFor(facts),
     splitNote: splitNoteFor(facts),
     quarterCap: quarterCapFor(facts),
-    costCap: costCapFor(facts),
     woClaim: woClaimFor(facts),
     woCap: woCapFor(facts),
     fundClaim: fundClaimFor(facts),
@@ -637,7 +624,6 @@ type Facts = Omit<
   | 'splitClaim'
   | 'splitNote'
   | 'quarterCap'
-  | 'costCap'
   | 'woClaim'
   | 'woCap'
   | 'fundClaim'
@@ -753,7 +739,7 @@ function bannerDetailFor(f: Facts): string {
       `${countWordCap(f.unpricedCount)} of ${countWord(f.projectCount)} ${plural(f.projectCount, 'project')} ${plural(f.unpricedCount, 'has', 'have')} none, ` +
       `so the ledger foots to €0. The same work costs ${money(f.costTotal)} to deliver — ` +
       `${money(f.costContracted)} of it inside a Work Order and ${money(f.costPipeline)} outside one — ` +
-      `and that is the figure the funding table splits.`
+      `and that is the figure the funding band splits.`
     );
   }
   if (f.unsignedParts > 0 && f.exposure > 0) {
@@ -823,64 +809,60 @@ function quarterCapFor(f: Facts): string {
   return identity;
 }
 
-function costCapFor(f: Facts): string {
-  if (f.costTotal <= 0) return 'No live project carries any costed effort in this horizon.';
-  return (
-    `${money(f.costContracted)} of cost sits inside a Work Order and ${money(f.costPipeline)} ` +
-    `outside one; together they are the ${money(f.costTotal)} the funding table splits four ways. ` +
-    `This is the internal basis — FTE times rate — and it is a different measurement from the ` +
-    `table above it, not a different answer to the same one.`
-  );
-}
-
 // ---- the Work Order ledger ------------------------------------------------
 
 function woClaimFor(f: Facts): string {
   if (f.woCount === 0) return 'No Work Order exists yet.';
-  if (f.overrideCount > 0) {
-    const s = f.sows.find((x) => x.overridden);
-    if (s) {
-      const delta = f.overrideDelta;
-      const dir = delta >= 0 ? 'above' : 'below';
-      return `${s.code} is signed ${money(Math.abs(delta))} ${dir} its own estimate.`;
+  if (f.overrideCount > 0 && f.overrideDelta !== 0) {
+    const dir = f.overrideDelta > 0 ? 'above' : 'below';
+    const delta = money(Math.abs(f.overrideDelta));
+    // ONE OVERRIDE NAMES ITS ROW; SEVERAL CANNOT, because `overrideDelta` is the
+    // SUM of every override's difference and a sentence that put that sum next to
+    // one Work Order's code would attribute the other eight's money to it.
+    if (f.overrideCount === 1) {
+      const s = f.sows.find((x) => x.override !== null);
+      if (s) return `${s.code} is signed ${delta} ${dir} its own estimate.`;
     }
+    return `${countWordCap(f.overrideCount)} overrides put the contract ${delta} ${dir} the estimates.`;
   }
-  if (!f.priced) {
-    return `Neither Work Order has an estimate behind it, and both are covering work.`;
-  }
-  return `Effective is what we invoice against, and nothing overrides it.`;
+  if (!f.priced) return 'No Work Order has an estimate behind it.';
+  return 'Every Work Order is worth its estimate, and no override replaces one.';
 }
 
 function woCapFor(f: Facts): string {
-  // THE COST COLUMN'S FOOTER IS THE WHOLE PORTFOLIO AND NOT THE CONTRACTED
-  // HALF, because the Unassigned row is in the same tbody — so this table and
-  // the cost ledger above it cross-check each other: the Unassigned row's cost
-  // IS that table's "on nothing" row, to the euro. Stating that is the only
-  // thing that makes two tables of the same money worth printing twice.
-  const costIdentity =
-    f.costTotal > 0
-      ? ` The cost column is the other basis: it foots to ${money(f.costTotal)}, which is ` +
-        `${money(f.costContracted)} inside a Work Order and ${money(f.costPipeline)} on the ` +
-        `Unassigned row — the same split the ledger above makes.`
-      : '';
+  if (f.woCount === 0) return 'There is no Work Order to foot.';
 
-  if (f.woCount === 0) {
-    return `There is no Work Order to foot.${costIdentity}`;
-  }
+  // THE PROJECTS FOOTER IS DISTINCT PROJECTS AND THE ROWS ARE NOT. A project
+  // whose quarters sit on two Work Orders is a row under each, so the column
+  // adds to more than the footer prints — the same situation the funding band
+  // reconciles for split-funded projects, and a footer that does not foot has to
+  // say why.
+  const rowSum = f.sows.reduce((s, x) => s + x.projectCount, 0);
+  const shared =
+    rowSum === f.woProjectCount
+      ? ''
+      : ` ${countWordCap(rowSum - f.woProjectCount)} ${plural(rowSum - f.woProjectCount, 'project sits', 'projects sit')} on more than one Work Order, which is why the rows add to ${rowSum} and the footer prints ${f.woProjectCount}.`;
+  // A CLOSED ORDER IS STILL CONTRACTED MONEY. The archive hides its row and
+  // nothing else, so the sentence says the footer did not follow it.
+  const archived =
+    f.closedCount === 0
+      ? ''
+      : ` ${countWordCap(f.closedCount)} closed ${plural(f.closedCount, 'order is', 'orders are')} in the archive and the footer ${plural(f.closedCount, 'includes it', 'includes them')}.`;
+
   if (!f.priced) {
     return (
-      `Every estimate is €0, so the effective total is €0: the Work Orders exist and nothing has ` +
-      `been priced into them. That is the whole of why the hero reads zero.${costIdentity}`
+      `Every estimate is €0, so every value is €0: the Work Orders exist and nothing has ` +
+      `been priced into them. That is the whole of why the banner reads zero.${shared}${archived}`
     );
   }
   const base = `${money(f.sowEstimateTotal)} of estimate${f.sowCreditTotal > 0 ? ` less ${money(f.sowCreditTotal)} of descoped credit` : ''} is ${money(f.sowEstimateTotal - f.sowCreditTotal)}.`;
   if (f.overrideCount === 0) {
-    return `${base} No override is set, so the effective total is the same ${money(f.sowEffectiveTotal)}, and it is the contracted figure in the hero.${costIdentity}`;
+    return `${base} No override is set, so the contracted total is the same ${money(f.sowEffectiveTotal)}, and it is the Contracted figure in the banner.${shared}${archived}`;
   }
   return (
     `${base} ${countWordCap(f.overrideCount)} ${plural(f.overrideCount, 'override')} ${plural(f.overrideCount, 'replaces', 'replace')} ` +
-    `its row, and the effective total is ${money(f.sowEffectiveTotal)} — the ${money(Math.abs(f.overrideDelta))} ` +
-    `difference is the whole of it, and it is the contracted figure in the hero.${costIdentity}`
+    `${plural(f.overrideCount, 'its row', 'their rows')}, and the contracted total is ${money(f.sowEffectiveTotal)} — the ${money(Math.abs(f.overrideDelta))} ` +
+    `difference is the whole of it, and it is the Contracted figure in the banner.${shared}${archived}`
   );
 }
 
@@ -940,10 +922,19 @@ function fundCapFor(f: Facts): string {
     f.fundingRowCount === f.projectCount
       ? ''
       : ` ${countWordCap(f.fundingRowCount - f.projectCount)} ${plural(f.fundingRowCount - f.projectCount, 'project is', 'projects are')} split across two sources, which is why the project column comes to ${f.fundingRowCount} and not ${f.projectCount}.`;
+  // THE EQUALITY IS CLAIMED ONLY WHEN IT HOLDS. The banner's cost is summed over
+  // the horizon's project-quarters and this band over each project's whole
+  // cost; they are the same money on every store this has met, and a caption
+  // that said so unconditionally would be the one sentence on the page that is
+  // right on the seed and wrong on a deployment that proves otherwise.
+  const same = Math.abs(f.fundingTotal - f.costTotal) < 0.5;
+  const tie = same
+    ? `, the internal cost in the banner`
+    : `. The banner measures ${money(f.costTotal)} in the horizon, so the two differ by ${money(Math.abs(f.fundingTotal - f.costTotal))}`;
   return (
-    `${terms} = ${money(f.fundingTotal)}, the same internal cost the ledger above foots to, ` +
-    `cut a ${carriers.length === 4 ? 'fourth' : `${carriers.length}-way`} way. The shares are ` +
-    `apportioned by largest remainder, so the column foots to exactly 100%.${split}`
+    `${terms} = ${money(f.fundingTotal)}${tie}, cut ` +
+    `${carriers.length === 4 ? 'four' : countWord(carriers.length)} ways. The shares are ` +
+    `apportioned by largest remainder, so they foot to exactly 100%.${split}`
   );
 }
 
@@ -998,24 +989,26 @@ function railNoteFor(f: Facts): string {
  * when one actually holds.
  *
  * THE EASY VERSION OF THIS SENTENCE IS WRONG HALF THE TIME. "The same figure
- * is the Unassigned row of the Work Order ledger" is true when the exposure is
- * measured at COST, because that row is `costPipeline` by construction; it is
+ * is the internal cost outside a Work Order" is true when the exposure is
+ * measured at COST, because that sum is `costPipeline` by construction; it is
  * false the moment anything is priced, because the exposure then switches to
- * the client estimate and the Unassigned row does not. Two figures that happen
- * to be equal on one dataset is exactly the claim this screen must not make.
+ * the client estimate and `costPipeline` does not. Two figures that happen to
+ * be equal on one dataset is exactly the claim this screen must not make. (It
+ * used to name the Unassigned row of the Work Order table; that row went with
+ * the cost ledger and the sentence moved to the figure that remains.)
  */
 function railFootFor(f: Facts): string {
   if (f.exposure <= 0) return 'There is nothing outside a Work Order to measure.';
   if (f.exposureBasis === 'cost') {
-    return `The same ${money(f.exposure)} is the Unassigned row of the Work Order ledger and the "on nothing" row of the cost ledger.`;
+    return `The same ${money(f.exposure)} is the part of the internal cost that sits outside a Work Order.`;
   }
   // GROSS, NOT NET. The exposure is the sum of the unsigned project-quarters'
-  // own estimates; the hero's pipeline figure is that same sum LESS descoped
+  // own estimates; the banner's pipeline figure is that same sum LESS descoped
   // scope. They are equal only while nothing has been descoped, and claiming
-  // the hero figure unconditionally would be a sentence that is right on the
+  // the banner figure unconditionally would be a sentence that is right on the
   // seed and wrong on the deployment.
   if (f.descoped > 0) {
-    return `The same ${money(f.exposure)} is the gross pipeline; the hero shows ${money(f.netPipeline)} net, after ${money(f.descoped)} of descoped scope.`;
+    return `The same ${money(f.exposure)} is the gross pipeline; the banner shows ${money(f.netPipeline)} net, after ${money(f.descoped)} of descoped scope.`;
   }
-  return `The same ${money(f.exposure)} is the net pipeline in the hero.`;
+  return `The same ${money(f.exposure)} is the net pipeline in the banner.`;
 }
