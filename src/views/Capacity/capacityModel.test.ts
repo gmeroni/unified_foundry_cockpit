@@ -138,11 +138,13 @@ describe('the committed seed, Q3.26', () => {
     }
   });
 
-  // THE RAIL'S CENTRAL CLAIM, AS ARITHMETIC. "Together they are 2 FTE-months,
-  // which is the whole of the difference between twelve people and 11.33 FTE."
-  it('the part-time FTE-months ARE the headcount-to-supply difference', () => {
-    const short = model.partTime.reduce((s, p) => s + p.shortBy, 0);
-    const over = model.areas.flatMap((a) => a.people).reduce((s, p) => s + p.overBy, 0);
+  // THE LEDE'S ARITHMETIC. "...which costs 0.67 FTE a month" is the FTE-months
+  // people are short, over the months, and it is the whole of the difference
+  // between twelve people and 11.33 FTE only while nobody is booked above one.
+  it('the FTE-months people are short ARE the headcount-to-supply difference', () => {
+    const people = model.areas.flatMap((a) => a.people);
+    const short = people.reduce((s, p) => s + p.shortBy, 0);
+    const over = people.reduce((s, p) => s + p.overBy, 0);
     expect(over).toBe(0);
     expect(short).toBeCloseTo(model.underFull * model.months.length, 10);
     expect(short).toBeCloseTo(2, 10);
@@ -164,15 +166,6 @@ describe('the committed seed, Q3.26', () => {
     expect(nil.people).toBe(0);
     // No week for it to be short of — the em dash, and the reason it is one.
     expect(nil.weeksShort).toBeNull();
-  });
-
-  it('ranks the people who are not whole, worst first', () => {
-    expect(model.partTime.map((p) => p.name)).toEqual([
-      'Karin Oyelaran',
-      'Ada Whitfield',
-      'Farid Lindqvist',
-    ]);
-    expect(model.partTime[0].shortBy).toBeCloseTo(1.5, 10);
   });
 
   it('nobody is booked above a full week, so no caution is owed', () => {
@@ -201,25 +194,32 @@ describe('the seed’s sentences', () => {
     expect(model.lede).not.toMatch(/\bdemand(s|ed|ing)?\b/);
   });
 
-  it('the band claim is a comparison the table below can be checked against', () => {
-    expect(model.bandClaim).toBe('July is 0.5 FTE thinner than the rest of the quarter.');
+  it('the rail heading is a comparison the table beside it can be checked against', () => {
+    expect(model.railClaim).toBe('July is 0.5 FTE thinner than the rest of the quarter.');
   });
 
-  it('the band note names the people the thin month is made of', () => {
-    expect(model.bandNote).toContain('July is twelve minus 11');
-    expect(model.bandNote).toContain('that whole 1 FTE is three people');
-    expect(model.bandNote).toContain('Karin Oyelaran at 0.5');
-    expect(model.bandNote).toContain('Ada Whitfield at 0.75');
-    expect(model.bandNote).toContain('Farid Lindqvist at 0.75');
-    expect(model.bandNote).toContain('the three months average to 11.33');
+  it('the rail note names the people the thin month is made of', () => {
+    expect(model.railNote).toContain('July is twelve minus 11');
+    expect(model.railNote).toContain('that whole 1 FTE is three people');
+    expect(model.railNote).toContain('Karin Oyelaran at 0.5');
+    expect(model.railNote).toContain('Ada Whitfield at 0.75');
+    expect(model.railNote).toContain('Farid Lindqvist at 0.75');
+    expect(model.railNote).toContain('The three months average to 11.33 FTE');
   });
 
-  it('the rail asserts the identity the arithmetic test above proves', () => {
-    expect(model.railTitle).toBe('Three of twelve are not full time this quarter');
-    expect(model.railDetail).toContain('Together they are 2 FTE-months');
-    expect(model.railDetail).toContain(
-      'the whole of the difference between twelve people and 11.33 FTE',
-    );
+  // THE NOTE USED TO SAY "EVERY MONTH COLUMN FOOTS TO TOTAL SUPPLY", which was
+  // about a table with a column per month. The rail's table has one trend, so
+  // the sentence is gone and must not come back describing columns that are not
+  // on the page.
+  it('the rail note does not describe month columns the rail does not have', () => {
+    expect(model.railNote).not.toMatch(/column/);
+  });
+
+  it('the trend scales are zero-based and cover every point they draw', () => {
+    const perSkill = Math.max(...model.skills.flatMap((r) => r.months.map((m) => m.fte)));
+    expect(model.sparkTop.skills).toBeCloseTo(perSkill, 10);
+    expect(model.sparkTop.total).toBeCloseTo(Math.max(...model.totals.map((t) => t.fte)), 10);
+    expect(model.sparkTop.total).toBeGreaterThan(model.sparkTop.skills);
   });
 
   it('the eyebrow counts months, not ISO weeks, because the data has no W27', () => {
@@ -248,15 +248,14 @@ describe('a quarter with no roster', () => {
     expect(model.headcount).toBe(0);
     expect(model.headline).toBe('Nobody is staffed in Q4.26.');
     expect(model.lede).toContain('an absence rather than a zero');
-    expect(model.railTitle).toBe('Nothing to rank until somebody is on the roster');
   });
 
   // A SUPERLATIVE OVER A SET OF ZEROES IS NOT A FINDING. The Cockpit printed
   // "October alone / 0 FTE / The quarter's worst month" on an empty quarter
   // before this branch existed there.
   it('does not name a thinnest month over three zeroes', () => {
-    expect(model.bandClaim).toBe('There is no roster to read yet.');
-    expect(model.bandClaim).not.toMatch(/thin/i);
+    expect(model.railClaim).toBe('There is no roster to read yet.');
+    expect(model.railClaim).not.toMatch(/thin/i);
   });
 
   it('still lists every skill profile, at zero', () => {
@@ -282,23 +281,22 @@ describe('a whole roster', () => {
     expect(model.underFull).toBeCloseTo(0, 10);
   });
 
-  it('the rail says so instead of ranking an empty list', () => {
-    expect(model.partTime).toEqual([]);
-    expect(model.railTitle).toBe('Every person is full time, every week');
-    expect(model.railDetail).toContain('All 24 week cells read a full FTE');
+  it('the rail note says nobody runs under full time', () => {
+    expect(model.railNote).toContain('No month differs from another');
+    expect(model.railNote).toContain('no week cell is under a full FTE');
   });
 
-  it('the band claim does not invent a thin month out of three equal ones', () => {
-    expect(model.bandClaim).toBe('Every month of Q3.26 holds the same 2 FTE.');
+  it('the rail claim does not invent a thin month out of three equal ones', () => {
+    expect(model.railClaim).toBe('Every month of Q3.26 holds the same 2 FTE.');
   });
 });
 
 describe('a person booked above a full week', () => {
   // Ann is 1.4 in Aug W2 and Bo is 0.5 for the whole of August, so AUGUST is
   // both the thinnest month and the month holding the over-full cell — which
-  // is the arrangement that makes the band note's identity false. (The first
+  // is the arrangement that makes the rail note's identity false. (The first
   // draft of this fixture put the two in different months and the model was
-  // RIGHT to keep "that whole" in the thin one: the band's identity is
+  // RIGHT to keep "that whole" in the thin one: the note's identity is
   // per-month and only breaks in a month that holds an over-full cell.)
   // `setAllocation` clamps at zero and NOT at one, so the store saves 1.4 and
   // every average counts it — which is what the copy has to say.
@@ -324,17 +322,16 @@ describe('a person booked above a full week', () => {
   // THE IDENTITY HAS A SECOND TERM AND THE SENTENCE HAS TO KNOW IT. Σ(short)
   // is no longer the headcount-to-supply difference once somebody is over a
   // full week, so the word "whole" is withheld in both places that use it.
-  it('withholds the "whole of the difference" claim, which is now false', () => {
-    const short = model.partTime.reduce((s, p) => s + p.shortBy, 0);
-    const over = model.areas.flatMap((a) => a.people).reduce((s, p) => s + p.overBy, 0);
+  it('withholds the "whole" claim, which is now false', () => {
+    const people = model.areas.flatMap((a) => a.people);
+    const short = people.reduce((s, p) => s + p.shortBy, 0);
+    const over = people.reduce((s, p) => s + p.overBy, 0);
     expect(over).toBeGreaterThan(0);
     expect(short - over).toBeCloseTo(model.underFull * model.months.length, 10);
     expect(short).not.toBeCloseTo(model.underFull * model.months.length, 4);
 
-    expect(model.railDetail).not.toContain('the whole of the difference');
-    expect(model.railDetail).toContain('booked above a full week');
-    expect(model.bandNote).not.toContain('that whole');
-    expect(model.bandNote).toContain('somebody over one');
+    expect(model.railNote).not.toContain('that whole');
+    expect(model.railNote).toContain('somebody over one');
   });
 });
 

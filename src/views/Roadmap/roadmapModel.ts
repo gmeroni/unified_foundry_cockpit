@@ -41,6 +41,9 @@ import { isContractedIn, projectMonths, projectQuarters, woFor } from '@/derive/
  * Grid rows above the first project: the fiscal-year band, the quarter band and
  * the month labels. Exported so the row index is never spelled twice — the view
  * places EVERY item on both axes explicitly, and this is half of that.
+ *
+ * The grid's first COLUMN is the name gutter and month `i` sits in column
+ * `i + 2`; that half of the map is `rowMap(...).col` in roadmapRead.ts.
  */
 export const HEADER_ROWS = 3;
 
@@ -566,6 +569,7 @@ export function compareQuarterKeys(a: string, b: string): number {
  * This is the PACKING order, not a display preference, which is why there is no
  * sort control any more: first-fit lane packing is only tight if it places bars
  * left to right, and longest-first on a tie fills a lane before opening one.
+ * Only the PNG exporter packs now; the page draws {@link pageOrder}.
  *
  * Month keys are 'YYYY-MM' and so lexically safe; only quarter keys are not.
  */
@@ -573,6 +577,51 @@ export function compareRows(a: RoadmapRow, b: RoadmapRow): number {
   if (a.startIndex !== b.startIndex) return a.startIndex - b.startIndex;
   if (a.span !== b.span) return b.span - a.span;
   return a.name.localeCompare(b.name);
+}
+
+/**
+ * The order the PAGE draws rows in: one row per bar, top to bottom.
+ *
+ * `model.rows` stays in packing order because the PNG exporter still packs — a
+ * 1280x720 slide cannot hold one row per bar — and `lane` is what it reads. The
+ * page does not pack at all, so this is the only ordering decision the screen
+ * has, and it is made here for the same reason everything else is: nothing
+ * derived in a component.
+ *
+ * EARLIEST START FIRST, which is the reading a roadmap is for, with one rule
+ * on top: PROJECTS OF ONE INITIATIVE STAY TOGETHER. In `initiative` mode every
+ * row has its own stem and this is plain start order. In `project` mode the
+ * parts of one initiative used to be joined by a dotted run across a shared
+ * lane; with a row each there is no run to draw, so adjacency is the only cue
+ * left that "Upload Hub" and "Upload Hub - Q4.26" are one thing. A group sorts
+ * by its earliest member, then its longest extent (a longer group above a
+ * shorter one starting on the same month, as `compareRows` does for bars), and
+ * within a group chronologically.
+ */
+export function pageOrder(rows: readonly RoadmapRow[]): RoadmapRow[] {
+  const group = new Map<string, { start: number; end: number }>();
+  for (const row of rows) {
+    const end = row.startIndex + row.span;
+    const seen = group.get(row.stem);
+    if (!seen) group.set(row.stem, { start: row.startIndex, end });
+    else
+      group.set(row.stem, {
+        start: Math.min(seen.start, row.startIndex),
+        end: Math.max(seen.end, end),
+      });
+  }
+  const extent = (stem: string) => {
+    const g = group.get(stem)!;
+    return g.end - g.start;
+  };
+  return [...rows].sort((a, b) => {
+    const ga = group.get(a.stem)!;
+    const gb = group.get(b.stem)!;
+    if (ga.start !== gb.start) return ga.start - gb.start;
+    if (extent(a.stem) !== extent(b.stem)) return extent(b.stem) - extent(a.stem);
+    if (a.stem !== b.stem) return a.stem.localeCompare(b.stem);
+    return compareRows(a, b);
+  });
 }
 
 /**
