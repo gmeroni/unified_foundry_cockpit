@@ -723,6 +723,21 @@ async function assertIsoDateOutput(db: PgDatabase): Promise<void> {
         `and must be 'YYYY-MM-DD'. Fix the role or database default.`,
     );
   }
+  // THE DRIVER HALF OF THE SAME CLAIM, MEASURED AT OPEN. The override that keeps
+  // OID 1082 as text is configured per driver (PGlite `parsers`, Neon `types`),
+  // and the Neon half has only ever been exercised by a library's type
+  // signature. If a driver ignored it, a Work Order's dates would arrive as Date
+  // objects, serialize as timestamps, and fail db/wire.ts's isIsoDate on the
+  // next save -- a 400 on every write, after migration 0006 has already run. A
+  // store that cannot read a date back as text refuses to start instead.
+  const [probe] = await db.query<{ d: unknown }>("SELECT DATE '2026-01-31' AS d");
+  if (probe?.d !== '2026-01-31') {
+    throw new Error(
+      `this driver returned a date as ${typeof probe?.d === 'object' ? 'a Date object' : String(probe?.d)}, ` +
+        `not the text '2026-01-31'; the OID 1082 parser override in db/pg.ts did not apply, ` +
+        `and a Work Order's term would not survive a round trip.`,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
