@@ -159,10 +159,24 @@ CREATE TABLE sow (
   code           text    PRIMARY KEY,
   seq            integer NOT NULL UNIQUE,
   label          text,
-  -- NULL => value is derived (sum of priced project cost).
+  -- NULL => the Contract page derives the value: the client estimate of the
+  -- project-quarters contracted to this WO, less any descoped credit against it
+  -- (src/derive/contractOfficial.ts). Not priced FTE x rate cost -- that is the
+  -- engine's internal Actual, and the Contract page shows it separately.
   override_value double precision CHECK (override_value IS NULL OR override_value >= 0),
   ord            integer NOT NULL,
-  CONSTRAINT sow_override_value_finite CHECK (override_value < 'Infinity'::double precision)
+  -- Who answers for the WO, and the term it runs between. NULL = not stated,
+  -- and no end date reads as OPEN (src/derive/workOrderTerm.ts). Annotation
+  -- only: nothing in src/engine reads any of the three. `date`, which db/pg.ts
+  -- hands back as 'YYYY-MM-DD' text in both drivers rather than as a Date.
+  -- Last columns for the parity reason `project.archived` gives; 0006 adds them.
+  owner          text,
+  start_date     date,
+  end_date       date,
+  CONSTRAINT sow_override_value_finite CHECK (override_value < 'Infinity'::double precision),
+  -- Half a term passes; a whole one must run forwards. 0006 has the argument.
+  CONSTRAINT sow_term_runs_forward
+    CHECK (start_date IS NULL OR end_date IS NULL OR end_date >= start_date)
 );
 
 -- ---------------------------------------------------------------------------

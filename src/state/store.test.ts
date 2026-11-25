@@ -915,3 +915,71 @@ describe('setManualOrder', () => {
     expect(ranks().filter(([, r]) => r === null)).toHaveLength(2);
   });
 });
+
+describe('updateSow — owner and term', () => {
+  const sowOf = (code: string) => s().data.sows.find((w) => w.code === code)!;
+  const code = () => s().data.sows[0]!.code;
+
+  it('sets each field, and clears it with null (or a blank owner) by REMOVING the key', () => {
+    const c = code();
+    s().updateSow(c, {
+      owner: '  Noor Halvorsen  ',
+      startDate: '2026-02-01',
+      endDate: '2026-08-31',
+    });
+    expect(sowOf(c)).toMatchObject({
+      owner: 'Noor Halvorsen',
+      startDate: '2026-02-01',
+      endDate: '2026-08-31',
+    });
+
+    s().updateSow(c, { owner: '   ' });
+    expect('owner' in sowOf(c)).toBe(false);
+    s().updateSow(c, { startDate: null });
+    expect('startDate' in sowOf(c)).toBe(false);
+    s().updateSow(c, { endDate: null });
+    expect('endDate' in sowOf(c)).toBe(false);
+  });
+
+  it('refuses an end before the start, a bad date and an over-long owner, as no-ops', () => {
+    const c = code();
+    s().updateSow(c, { startDate: '2026-05-01', endDate: '2026-05-01' });
+    const before = s().data;
+    s().updateSow(c, { endDate: '2026-04-30' });
+    expect(s().data).toBe(before);
+    s().updateSow(c, { startDate: '2026-05-02' });
+    expect(s().data).toBe(before);
+    s().updateSow(c, { startDate: '2026-02-30' });
+    expect(s().data).toBe(before);
+    s().updateSow(c, { owner: 'x'.repeat(500) });
+    expect(s().data).toBe(before);
+    // Moving both ends in one patch is judged against the patched start.
+    s().updateSow(c, { startDate: '2026-03-01', endDate: '2026-03-31' });
+    expect(sowOf(c)).toMatchObject({ startDate: '2026-03-01', endDate: '2026-03-31' });
+  });
+
+  it('returns the same state for a patch that changes nothing', () => {
+    const c = code();
+    s().updateSow(c, { owner: 'Noor Halvorsen' });
+    const before = s().data;
+    s().updateSow(c, { owner: 'Noor Halvorsen' });
+    expect(s().data).toBe(before);
+  });
+
+  it('moves no euro: cost, tiers and the contract figures are identical', () => {
+    const costBefore = computeCost(s().data);
+    for (const w of s().data.sows) {
+      s().updateSow(w.code, {
+        owner: 'Noor Halvorsen',
+        startDate: '2020-01-01',
+        endDate: '2020-12-31',
+      });
+    }
+    const costAfter = computeCost(s().data);
+    expect([...costAfter.projectCost]).toEqual([...costBefore.projectCost]);
+    expect([...costAfter.projectTierByQuarter]).toEqual([...costBefore.projectTierByQuarter]);
+    expect(costAfter.sowEffective).toEqual(costBefore.sowEffective);
+    expect(costAfter.contractedValue).toBe(costBefore.contractedValue);
+    expect(costAfter.pipelineValue).toBe(costBefore.pipelineValue);
+  });
+});

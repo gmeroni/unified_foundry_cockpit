@@ -380,6 +380,24 @@ function migrateV11toV12(s: RawState): RawState {
 }
 
 /**
+ * v12 -> v13: Work Orders gain an optional `owner`, `startDate` and `endDate`.
+ *
+ * NOTHING TO BACKFILL, and the step exists anyway so the chain says what v13
+ * is. All three are optional on `Sow` and absent means "not stated" -- which is
+ * the truth about every WO in a pre-v13 file, and which reads as OPEN (no end
+ * date). Supplying `null` would be the same value spelled differently and would
+ * make an imported file differ from the store's own export, which omits them.
+ *
+ * The same absence db/migrations/0006_sow_owner_term.sql leaves (no DEFAULT, so
+ * existing rows read NULL) and db/sqliteSource.ts presents for the pre-Postgres
+ * file. Three paths, one value. A file that already carries them -- a v13 file
+ * mislabelled v12 -- keeps them, and validateAppState judges them.
+ */
+function migrateV12toV13(s: RawState): RawState {
+  return s;
+}
+
+/**
  * The ordered migration chain, each step tagged with the version it produces.
  *
  * Every step is also individually idempotent, and until now the chain relied on
@@ -406,6 +424,7 @@ const MIGRATIONS: ReadonlyArray<MigrationStep> = [
   { to: 10, apply: migrateV9toV10 },
   { to: 11, apply: migrateV10toV11 },
   { to: 12, apply: migrateV11toV12 },
+  { to: 13, apply: migrateV12toV13 },
 ];
 
 export function migrate(raw: unknown): MigrateResult {

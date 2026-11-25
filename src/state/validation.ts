@@ -5,6 +5,7 @@
 import type { FundingSource } from '@/domain/types';
 import { FUNDING_SOURCES } from '@/domain/period';
 import { APP_STATE_COLLECTIONS, RATE_NUMERIC_KEYS } from '@/domain/generated';
+import { isIsoDate, isTermOrdered, isValidOwner, SOW_OWNER_MAX_LENGTH } from '@/domain/sowFields';
 
 export function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -75,6 +76,27 @@ const ELEMENT_CHECKS: Partial<
       !validateMoney(s.overrideValue)
     ) {
       push(`sows[${i}].overrideValue must be null or a finite number >= 0`);
+    }
+    // Owner and term: optional, and refused on the same terms as db/wire.ts so
+    // an imported file cannot carry into the store what the next save would 400.
+    if (s.owner !== undefined && s.owner !== null && !isValidOwner(s.owner)) {
+      push(
+        `sows[${i}].owner must be null or a string of at most ${SOW_OWNER_MAX_LENGTH} characters`,
+      );
+    }
+    const startOk = s.startDate === undefined || s.startDate === null || isIsoDate(s.startDate);
+    const endOk = s.endDate === undefined || s.endDate === null || isIsoDate(s.endDate);
+    if (!startOk) push(`sows[${i}].startDate must be null or a calendar date YYYY-MM-DD`);
+    if (!endOk) push(`sows[${i}].endDate must be null or a calendar date YYYY-MM-DD`);
+    if (
+      startOk &&
+      endOk &&
+      !isTermOrdered(
+        s.startDate as string | null | undefined,
+        s.endDate as string | null | undefined,
+      )
+    ) {
+      push(`sows[${i}].endDate must not be before startDate`);
     }
   },
   businessDayOverrides: (b, i, push) => {

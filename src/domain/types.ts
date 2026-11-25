@@ -180,12 +180,34 @@ export interface Estimate {
   fte: number; // >= 0, fractional
 }
 
-/** A Statement of Work. Value is derived (Σ priced project cost); overrideValue wins when set. */
+/**
+ * A Work Order (still `Sow` in code and `sow` in the schema). Its contract value
+ * is derived on the Contract page as the client ESTIMATE of the project-quarters
+ * contracted to it, less any descoped credit against it
+ * (src/derive/contractOfficial.ts: `override ?? (estimateComputed − credit)`);
+ * `overrideValue` wins when set. Not the priced FTE × rate cost — that is the
+ * engine's internal Actual.
+ *
+ * `label`, `overrideValue`, `owner`, `startDate` and `endDate` are OPTIONAL, and
+ * absent and null read the same: db/snapshot.ts omits a NULL column rather than
+ * emitting null, so a round trip presents them absent.
+ */
 export interface Sow {
   code: string; // 'SOW-B2'
   label?: string;
   overrideValue?: number | null; // manual contract value; when set, overrides the computed sum
   order: number;
+  /** Who answers for the WO. Free text, trimmed, at most SOW_OWNER_MAX_LENGTH. */
+  owner?: string | null;
+  /** First day of the WO's term, ISO 'YYYY-MM-DD'. */
+  startDate?: string | null;
+  /**
+   * Last day of the WO's term, ISO 'YYYY-MM-DD'. The WO is CLOSED once this is
+   * in the past (src/derive/workOrderTerm.ts); none = open. Never before
+   * `startDate` when both are set. Annotation only — the engine reads none of
+   * these three.
+   */
+  endDate?: string | null;
 }
 
 /**

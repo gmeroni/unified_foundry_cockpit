@@ -146,6 +146,9 @@ export interface DbSow {
   label: string | null;
   override_value: number | null;
   ord: number;
+  owner: string | null;
+  start_date: string | null;
+  end_date: string | null;
 }
 
 /** Every table in the schema, keyed by its SQL name. */

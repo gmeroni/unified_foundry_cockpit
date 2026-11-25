@@ -23,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { StateStore } from './store.ts';
 import { MAX_ERRORS, parseSnapshot } from './wire.ts';
 import { RATE_NUMERIC_KEYS } from '../src/domain/generated';
+import { SOW_OWNER_MAX_LENGTH } from '../src/domain/sowFields';
 import { seedState } from '../src/state/seed';
 import type { AppState } from '../src/domain/types';
 
@@ -101,6 +102,28 @@ describe('it accepts everything the app can legitimately send', () => {
     expect(parse(state).ok).toBe(true);
 
     sow.overrideValue = 123456.78;
+    expect(parse(state).ok).toBe(true);
+  });
+
+  it('accepts a sow owner and term ABSENT, null, or valid -- absent is not refused', () => {
+    // Unlike `manualRank`: assembleSnapshot omits a NULL owner/term, so absent
+    // is the store's own encoding of "not stated". A v12 tab is stopped by the
+    // schema version instead (db/migrations/0006_sow_owner_term.sql).
+    const state = valid();
+    const sow = state.sows[0]!;
+    delete sow.owner;
+    delete sow.startDate;
+    delete sow.endDate;
+    expect(parse(state).ok).toBe(true);
+
+    sow.owner = null;
+    sow.startDate = null;
+    sow.endDate = null;
+    expect(parse(state).ok).toBe(true);
+
+    sow.owner = 'Ava Lindqvist';
+    sow.startDate = '2028-02-29';
+    sow.endDate = '2028-02-29';
     expect(parse(state).ok).toBe(true);
   });
 
@@ -293,6 +316,41 @@ describe('it refuses what the SCHEMA would have refused, one round trip earlier'
   it('refuses a non-integer schemaVersion -- meta.schema_version is `integer`', () => {
     const state = { ...valid(), schemaVersion: 'eleven' };
     expect(errorsFrom(state)).toContain('schemaVersion must be an integer');
+  });
+
+  it('refuses a WO date the calendar does not have, or of the wrong type', () => {
+    for (const bad of ['2026-02-30', '2026-13-01', '2026-1-01', '01/03/2026', 20260101, '']) {
+      const state = valid();
+      (state.sows[0] as unknown as Record<string, unknown>).startDate = bad;
+      (state.sows[0] as unknown as Record<string, unknown>).endDate = bad;
+      const errors = errorsFrom(state);
+      expect(errors, String(bad)).toContain(
+        'sows[0].startDate must be null or a calendar date YYYY-MM-DD when present',
+      );
+      expect(errors, String(bad)).toContain(
+        'sows[0].endDate must be null or a calendar date YYYY-MM-DD when present',
+      );
+    }
+  });
+
+  it('refuses a term that runs backwards -- sow_term_runs_forward', () => {
+    const state = valid();
+    state.sows[0]!.startDate = '2026-03-02';
+    state.sows[0]!.endDate = '2026-03-01';
+    expect(errorsFrom(state)).toContain('sows[0].endDate must not be before startDate');
+  });
+
+  it('refuses an owner that is not a string or is over-long', () => {
+    for (const bad of [42, true, { name: 'x' }, 'x'.repeat(SOW_OWNER_MAX_LENGTH + 1)]) {
+      const state = valid();
+      (state.sows[0] as unknown as Record<string, unknown>).owner = bad;
+      expect(errorsFrom(state), typeof bad).toContain(
+        `sows[0].owner must be null or a string of at most ${SOW_OWNER_MAX_LENGTH} characters when present`,
+      );
+    }
+    const atLimit = valid();
+    atLimit.sows[0]!.owner = 'x'.repeat(SOW_OWNER_MAX_LENGTH);
+    expect(parse(atLimit).ok).toBe(true);
   });
 
   it('refuses a MISSING manualRank rather than writing it as null', () => {

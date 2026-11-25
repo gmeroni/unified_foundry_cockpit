@@ -37,6 +37,11 @@ const SQL_TO_TS = {
   integer: 'number',
   'double precision': 'number',
   boolean: 'boolean',
+  // A STRING, not a Date, and that is db/pg.ts's doing rather than the
+  // drivers' default: both would parse a `date` into a Date (PGlite at UTC
+  // midnight, Neon at local midnight). db/pg.ts installs an identity parser for
+  // OID 1082 in both, so the row really does carry 'YYYY-MM-DD'.
+  date: 'string',
 };
 
 /** snake_case -> PascalCase, singular table name -> interface name. */

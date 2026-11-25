@@ -702,6 +702,49 @@ function acquireDataDirLock(dataDir: string): () => void {
   };
 }
 
+/**
+ * Refuse a server that would not render a `date` as 'YYYY-MM-DD'.
+ *
+ * `sow.start_date` and `sow.end_date` (db/migrations/0006_sow_owner_term.sql)
+ * reach the app as the TEXT Postgres sends, untouched -- see `keepDateText` --
+ * and that text is ISO only while DateStyle's output half is ISO. It is the
+ * default, and it is per role and per database like the two settings above, so
+ * one `ALTER ROLE app SET DateStyle = 'SQL, DMY'` would hand every WO term to
+ * the wire gate as '15/01/2026', which it refuses, and every save would 400.
+ * Asserted at open for the same reason and in the same shape as those two.
+ */
+async function assertIsoDateOutput(db: PgDatabase): Promise<void> {
+  const [row] = await db.query<{ DateStyle?: string; datestyle?: string }>('SHOW DateStyle');
+  const style = row?.DateStyle ?? row?.datestyle;
+  if (!(typeof style === 'string' && style.toUpperCase().startsWith('ISO'))) {
+    throw new Error(
+      `this Postgres renders dates as '${style ?? 'unknown'}'; this store needs DateStyle ` +
+        `'ISO, ...', because a Work Order's term is read back as the text Postgres sends ` +
+        `and must be 'YYYY-MM-DD'. Fix the role or database default.`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// `date` columns arrive as text, in both drivers
+// ---------------------------------------------------------------------------
+
+/** Postgres's OID for `date`. Fixed by the catalogue (pg_type), not configurable. */
+const DATE_OID = 1082;
+
+/**
+ * The parser installed for `date` in both drivers: none at all.
+ *
+ * BOTH DEFAULTS ARE WRONG, AND WRONG DIFFERENTLY. Measured on this repo's
+ * versions: PGlite parses '2026-01-15' into a Date at UTC midnight, and
+ * @neondatabase/serverless (node-postgres's pg-types) into a Date at LOCAL
+ * midnight -- so under CET the deployed driver's value is 2026-01-14T23:00Z and
+ * the test driver's is not. A calendar date has no time zone, and the only
+ * representation that cannot acquire one is the text Postgres already sent.
+ * db/rows.generated.ts types `date` as `string` on the strength of this.
+ */
+const keepDateText = (value: string): string => value;
+
 // ---------------------------------------------------------------------------
 // Driver: PGlite (tests, CI, offline dev)
 // ---------------------------------------------------------------------------
@@ -747,7 +790,12 @@ function pgliteConnection(pg: PgliteConnection): PgConnection {
 
 async function openPglite(dataDir?: string): Promise<PgDatabase> {
   const { PGlite } = (await import('@electric-sql/pglite')) as unknown as {
-    PGlite: { create(dataDir?: string): Promise<PgliteInstance> };
+    PGlite: {
+      create(
+        dataDir?: string,
+        options?: { parsers: Record<number, (value: string) => unknown> },
+      ): Promise<PgliteInstance>;
+    };
   };
   // NO DIRECTORY, NO LOCK, and that is the path almost everything takes. An
   // in-memory PGlite database IS its instance: it cannot be shared, so there is
@@ -763,7 +811,7 @@ async function openPglite(dataDir?: string): Promise<PgDatabase> {
   const releaseLock = dataDir ? acquireDataDirLock(dataDir) : (): void => {};
   let pg: PgliteInstance;
   try {
-    pg = await PGlite.create(dataDir);
+    pg = await PGlite.create(dataDir, { parsers: { [DATE_OID]: keepDateText } });
   } catch (e) {
     // The one place the lock has to be handed back by hand: there is no
     // instance, so there is no `close()` for the caller to reach. `openDb`
@@ -813,6 +861,11 @@ interface PgPool {
   query(sql: string, params?: readonly unknown[]): Promise<PgResult | PgResult[]>;
   on(event: 'error', listener: (error: Error) => void): void;
   end(): Promise<void>;
+}
+
+/** node-postgres's `types` config: the one method a Client consults. */
+interface PgTypeOverrides {
+  getTypeParser(oid: number, format?: string): (value: string) => unknown;
 }
 
 /** node-postgres returns one result per statement, and a bare result for one statement. */
@@ -880,10 +933,18 @@ function neonConnection(client: Pick<PgClient, 'query'>): PgConnection {
  * with `max: 1` reused across warm invocations, or a pool ended per request.
  */
 async function openNeon(databaseUrl: string): Promise<PgDatabase> {
-  const { Pool } = (await import('@neondatabase/serverless')) as unknown as {
-    Pool: new (config: { connectionString: string }) => PgPool;
+  const { Pool, types } = (await import('@neondatabase/serverless')) as unknown as {
+    Pool: new (config: { connectionString: string; types: PgTypeOverrides }) => PgPool;
+    types: PgTypeOverrides;
   };
-  const pool = new Pool({ connectionString: databaseUrl });
+  // node-postgres's per-pool `types` override, passed to every client the pool
+  // makes. Per pool rather than `types.setTypeParser`, which is process-global
+  // and would change the answer for any other pg user in the same process.
+  const dateAsText: PgTypeOverrides = {
+    getTypeParser: (oid, format) =>
+      oid === DATE_OID && format !== 'binary' ? keepDateText : types.getTypeParser(oid, format),
+  };
+  const pool = new Pool({ connectionString: databaseUrl, types: dateAsText });
   // An idle client that errors emits 'error' on the POOL, and an unhandled
   // 'error' event takes the whole process down. Over a serverless WebSocket
   // transport a dropped idle connection is routine rather than exceptional, so
@@ -956,6 +1017,7 @@ export async function openDb(options: OpenOptions = {}): Promise<PgDatabase> {
   try {
     await assertExactFloatOutput(db);
     await assertReadCommitted(db);
+    await assertIsoDateOutput(db);
     await applyMigrations(db);
   } catch (e) {
     await db.close();

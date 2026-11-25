@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 12,
+  "schemaVersion": 13,
   "period": {
     "label": "Q3.26",
     "months": [
@@ -1645,11 +1645,17 @@
   "sows": [
     {
       "code": "SOW-A1",
-      "order": 0
+      "order": 0,
+      "owner": "Ava Lindqvist",
+      "startDate": "2026-01-01",
+      "endDate": "2026-09-30"
     },
     {
       "code": "SOW-B2",
-      "order": 1
+      "order": 1,
+      "owner": "Marco Bellini",
+      "startDate": "2026-07-01",
+      "endDate": "2027-06-30"
     }
   ],
   "rateConfig": {

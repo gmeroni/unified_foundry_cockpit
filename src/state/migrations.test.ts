@@ -358,6 +358,42 @@ describe('migrate', () => {
     expect(result.data!.projects.every((p) => p.manualRank === null)).toBe(true);
   });
 
+  it('migrates a v12 object (no WO owner or term) to v13, leaving them absent', () => {
+    // Absent, not null: "not stated" is the truth about every WO in a pre-v13
+    // file, it reads as OPEN, and it is the shape the store itself exports.
+    // db/migrations/0006_sow_owner_term.sql leaves the same NULL.
+    const raw = rawSeed();
+    raw.schemaVersion = 12;
+    raw.sows = (raw.sows as Array<Record<string, unknown>>).map((w) => {
+      const legacy = { ...w };
+      delete legacy.owner;
+      delete legacy.startDate;
+      delete legacy.endDate;
+      return legacy;
+    });
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    for (const w of result.data!.sows) {
+      expect(w.owner ?? null).toBeNull();
+      expect(w.startDate ?? null).toBeNull();
+      expect(w.endDate ?? null).toBeNull();
+    }
+  });
+
+  it('refuses an imported file whose WO term runs backwards', () => {
+    const raw = rawSeed();
+    Object.assign((raw.sows as Array<Record<string, unknown>>)[0], {
+      startDate: '2026-06-01',
+      endDate: '2026-01-01',
+    });
+    const result = migrate(raw);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain('sows[0].endDate must not be before startDate');
+  });
+
   it('keeps a rank that is already set', () => {
     const raw = rawSeed();
     (raw.projects as Array<Record<string, unknown>>)[2].manualRank = 0;

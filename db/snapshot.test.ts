@@ -182,6 +182,39 @@ describe('snapshot round-trip', () => {
     const [sow] = (await roundTrip(seed)).sows;
     expect('label' in sow!).toBe(false);
     expect('overrideValue' in sow!).toBe(false);
+    expect('owner' in sow!).toBe(false);
+    expect('startDate' in sow!).toBe(false);
+    expect('endDate' in sow!).toBe(false);
+  });
+
+  it('round-trips a WO owner and term as the same text, and a null one as absent', async () => {
+    // The dates must come back as 'YYYY-MM-DD' STRINGS: both drivers would hand
+    // a `date` back as a Date by default, at a midnight that depends on the
+    // driver and the time zone (db/pg.ts, `keepDateText`). First and last days
+    // of the year are the ones a one-day shift would visibly move.
+    const seed = seedState();
+    seed.sows[0] = {
+      code: seed.sows[0]!.code,
+      order: seed.sows[0]!.order,
+      owner: 'Ava Lindqvist',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+    };
+    seed.sows[1] = {
+      code: seed.sows[1]!.code,
+      order: seed.sows[1]!.order,
+      owner: null,
+      startDate: null,
+      endDate: '2027-01-01',
+    };
+    const after = await roundTrip(seed);
+    expect(after.sows[0]).toEqual(seed.sows[0]);
+    // null is written as NULL and read back absent -- the same value.
+    expect(after.sows[1]).toEqual({
+      code: seed.sows[1]!.code,
+      order: seed.sows[1]!.order,
+      endDate: '2027-01-01',
+    });
   });
 
   it('survives text a bound parameter has to escape', async () => {

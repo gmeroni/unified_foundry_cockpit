@@ -130,6 +130,10 @@ export interface RateRungModel {
 export interface SowRowModel {
   code: string;
   label: string | undefined;
+  /** Who answers for it, and its term ('YYYY-MM-DD'). Absent = not stated. */
+  owner: string | undefined;
+  startDate: string | undefined;
+  endDate: string | undefined;
   position: number;
   /** Projects contracted to this Work Order in at least one quarter. */
   projects: number;
@@ -442,6 +446,9 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
     .map((s, i) => ({
       code: s.code,
       label: s.label,
+      owner: s.owner ?? undefined,
+      startDate: s.startDate ?? undefined,
+      endDate: s.endDate ?? undefined,
       position: i + 1,
       projects: projectsBySow.get(s.code)?.size ?? 0,
       assignments: assignmentsBySow.get(s.code) ?? 0,

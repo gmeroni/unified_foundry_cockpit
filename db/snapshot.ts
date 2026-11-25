@@ -305,11 +305,16 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
 
   // `label` and `overrideValue` are optional on Sow. Absent and null read the
   // same to every consumer (`?? null`), but omitting reproduces the snapshot the
-  // JSON store held, so an export diff stays clean.
+  // JSON store held, so an export diff stays clean. `owner`, `startDate` and
+  // `endDate` (schema v13) follow the same rule. The two dates arrive as the
+  // 'YYYY-MM-DD' text Postgres sent, never a Date -- db/pg.ts's `keepDateText`.
   const sows: Sow[] = at<DbSow>(12).map((r) => {
     const sow: Sow = { code: r.code, order: r.ord };
     if (r.label !== null) sow.label = r.label;
     if (r.override_value !== null) sow.overrideValue = r.override_value;
+    if (r.owner != null) sow.owner = r.owner;
+    if (r.start_date != null) sow.startDate = r.start_date;
+    if (r.end_date != null) sow.endDate = r.end_date;
     return sow;
   });
 
@@ -401,6 +406,12 @@ const INT = 'integer';
 /** NEVER `real`. That is a 4-byte single and would re-round every euro in the store. */
 const FLOAT = 'double precision';
 const BOOL = 'boolean';
+/**
+ * Bound as 'YYYY-MM-DD' text and cast here, so the value never passes through a
+ * JavaScript Date on the way in either. db/wire.ts has already refused anything
+ * that is not a real calendar date, so the cast cannot fail on a valid PUT.
+ */
+const DATE = 'date';
 
 /**
  * Insert every row of one table in ONE statement.
@@ -511,8 +522,20 @@ export async function writeSnapshot(
       ['label', TEXT],
       ['override_value', FLOAT],
       ['ord', INT],
+      ['owner', TEXT],
+      ['start_date', DATE],
+      ['end_date', DATE],
     ],
-    data.sows.map((s, seq) => [s.code, seq, s.label ?? null, s.overrideValue ?? null, s.order]),
+    data.sows.map((s, seq) => [
+      s.code,
+      seq,
+      s.label ?? null,
+      s.overrideValue ?? null,
+      s.order,
+      s.owner ?? null,
+      s.startDate ?? null,
+      s.endDate ?? null,
+    ]),
   );
 
   await insertAll(

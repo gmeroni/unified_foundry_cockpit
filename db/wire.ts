@@ -85,6 +85,12 @@
 // value would be a reflection primitive. Paths only.
 
 import { APP_STATE_COLLECTIONS, FUNDING_SOURCES } from '../src/domain/generated.ts';
+import {
+  isIsoDate,
+  isTermOrdered,
+  isValidOwner,
+  SOW_OWNER_MAX_LENGTH,
+} from '../src/domain/sowFields.ts';
 import type { AppState } from '../src/domain/types.ts';
 
 /** How many messages a 400 carries. Enough to fix the payload, not enough to be a denial of service by response size. */
@@ -303,6 +309,30 @@ const ELEMENT: Record<
     }
     if (!(s.overrideValue === undefined || isNullableNonNegative(s.overrideValue))) {
       e.push(`${at}.overrideValue must be null or a finite number >= 0 when present`);
+    }
+    // Owner and term (schema v13): optional like `label`, for the same reason --
+    // assembleSnapshot omits a NULL one -- so ABSENT IS ACCEPTED, unlike
+    // `manualRank`. A v12 tab that would erase them is stopped by the schema
+    // version (StaleSchemaError), not here: db/migrations/0006_sow_owner_term.sql.
+    if (!(s.owner === undefined || s.owner === null || isValidOwner(s.owner))) {
+      e.push(
+        `${at}.owner must be null or a string of at most ${SOW_OWNER_MAX_LENGTH} characters when present`,
+      );
+    }
+    const startOk = s.startDate === undefined || s.startDate === null || isIsoDate(s.startDate);
+    const endOk = s.endDate === undefined || s.endDate === null || isIsoDate(s.endDate);
+    if (!startOk) e.push(`${at}.startDate must be null or a calendar date YYYY-MM-DD when present`);
+    if (!endOk) e.push(`${at}.endDate must be null or a calendar date YYYY-MM-DD when present`);
+    // sow_term_runs_forward, one round trip earlier and with a path.
+    if (
+      startOk &&
+      endOk &&
+      !isTermOrdered(
+        s.startDate as string | null | undefined,
+        s.endDate as string | null | undefined,
+      )
+    ) {
+      e.push(`${at}.endDate must not be before startDate`);
     }
   },
 
