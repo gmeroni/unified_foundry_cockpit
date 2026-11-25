@@ -110,7 +110,8 @@ import { neonConfig } from '@neondatabase/serverless';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LockUnavailableError, WRITE_LOCK, WRITE_LOCK_TIMEOUT_MS } from './locks.ts';
 import { connect, openDb, type PgDatabase } from './pg.ts';
-import { hasSnapshot } from './snapshot.ts';
+import { assembleSnapshot, hasSnapshot, writeSnapshot } from './snapshot.ts';
+import { parseSnapshot } from './wire.ts';
 import {
   countAdmins,
   deleteAppUser,
@@ -156,7 +157,8 @@ const SKIP_NOTE =
   'unseeded database both survive, that a writer behind a held lock gives ' +
   'up rather than hanging, that an empty CONFIGURED database refuses the ' +
   'demo seed by default, or that two administrators demoting each other at ' +
-  'once cannot both pass the last-admin guard. PGlite has one connection and ' +
+  'once cannot both pass the last-admin guard, or that the Neon driver reads ' +
+  'a date as text in every statement of a batch. PGlite has one connection and ' +
   'cannot overlap two transactions, so no other test in this repo covers any ' +
   'of it.';
 
@@ -199,6 +201,16 @@ let seedRefusalsProven = 0;
  * what stops it going quiet.
  */
 let lastAdminRacesProven = 0;
+/**
+ * Sixth counter, sixth defect: the Neon driver reading a `date` as a Date.
+ *
+ * NOT A RACE, AND IN THIS FILE ANYWAY, because this is the only place the
+ * deployed driver meets a real Postgres. PGlite applies its `parsers` to every
+ * statement, so the whole PGlite suite passed while production read every Work
+ * Order date as a Date and refused every save (2026-11-25): the pool-level
+ * override reached only the first statement of a batch.
+ */
+let driverDatesProven = 0;
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -1104,6 +1116,76 @@ describe.skipIf(!DATABASE_URL)(LAST_ADMIN_SUITE, () => {
   }, 60_000);
 });
 
+// ---------------------------------------------------------------------------
+// The Neon driver reads a `date` as text, in every statement of a batch
+// ---------------------------------------------------------------------------
+
+const DRIVER_DATES_SUITE = DATABASE_URL
+  ? 'Work Order dates through the Neon driver'
+  : `Work Order dates through the Neon driver -- SKIPPED: ${SKIP_NOTE}`;
+
+describe.skipIf(!DATABASE_URL)(DRIVER_DATES_SUITE, () => {
+  // A DATABASE OF ITS OWN, like the bootstrap suite: the round trip below
+  // rewrites every table, and the shared throwaway is being raced on by the
+  // suites above in the same run.
+  let admin: StateStore;
+  let db: PgDatabase | undefined;
+  let dbName = '';
+  let dbUrl = '';
+
+  beforeAll(async () => {
+    admin = await openSeedable(DATABASE_URL);
+    await assertThrowawayTarget(admin);
+    dbName = `ufrm_driver_dates_${Date.now().toString(36)}_${Math.floor(
+      Math.random() * 1e9,
+    ).toString(36)}`;
+    expect(dbName).toMatch(/^[a-z0-9_]{1,63}$/);
+    const url = new URL(DATABASE_URL);
+    url.pathname = `/${dbName}`;
+    dbUrl = url.href;
+    await admin.db.script(`CREATE DATABASE ${dbName}`);
+    // openDb runs assertIsoDateOutput, which now probes a batch too: a driver
+    // that regressed fails here, before either test.
+    db = await openDb({ databaseUrl: dbUrl });
+  }, 60_000);
+
+  afterAll(async () => {
+    await db?.close();
+    if (dbName) await admin?.db.script(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+    await admin?.close();
+  }, 60_000);
+
+  it('reads a date as text in a LATER statement of a batch, not just the first', async () => {
+    const [first, , third] = (await db!.batch([
+      "SELECT DATE '2026-01-31' AS d",
+      'SELECT 1 AS one',
+      "SELECT DATE '2026-02-28' AS d",
+    ])) as Array<Array<{ d?: unknown }>>;
+    expect(first![0]!.d).toBe('2026-01-31');
+    expect(third![0]!.d).toBe('2026-02-28');
+    driverDatesProven++;
+  });
+
+  it('serves a snapshot its own write gate accepts, Work Order terms included', async () => {
+    // THE INVARIANT THAT WOULD HAVE CAUGHT IT: what the server reads back, a
+    // client sends back. db/wire.test.ts proves it on PGlite; only here is it
+    // proved on the driver production uses.
+    const seed = seedState();
+    expect(
+      seed.sows.some((w) => w.startDate),
+      'the seed must carry a Work Order term',
+    ).toBe(true);
+    await db!.transact((tx) => writeSnapshot(tx, seed, 1));
+
+    const { data } = await assembleSnapshot(db!);
+    const dated = data.sows.find((w) => w.startDate != null)!;
+    expect(typeof dated.startDate).toBe('string');
+    const parsed = parseSnapshot(JSON.stringify(data));
+    expect(parsed.ok ? [] : parsed.errors).toEqual([]);
+    driverDatesProven++;
+  });
+});
+
 // THE TRIPWIRE, and it is declared last on purpose: Vitest runs top-level tests
 // in declaration order, so by the time this executes the suites above have
 // either run or been skipped. CI is the one environment where a skip is a
@@ -1130,4 +1212,8 @@ it.skipIf(!process.env.CI)('CI must actually run the locking proofs, not skip th
     lastAdminRacesProven,
     'nothing proved two concurrent demotions cannot both pass the last-admin guard',
   ).toBeGreaterThan(0);
+  expect(
+    driverDatesProven,
+    'nothing proved the Neon driver reads every Work Order date as text',
+  ).toBe(2);
 });

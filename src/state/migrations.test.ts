@@ -561,3 +561,39 @@ describe('migrate — idempotency on a CURRENT-version (v9) payload', () => {
     }
   });
 });
+
+describe('migrate — Work Order terms exported as UTC-midnight timestamps (2026-11-25)', () => {
+  // A tab that loaded the store while the server read dates as Date objects
+  // exports them as timestamps; its file holds edits nobody could save.
+  const withTerm = (startDate: unknown, endDate: unknown) => {
+    const raw = rawCurrent();
+    const sows = raw.sows as Array<Record<string, unknown>>;
+    sows[0] = { ...sows[0], startDate, endDate };
+    return raw;
+  };
+
+  it('repairs exactly the UTC-midnight form to its calendar date', () => {
+    const result = migrate(withTerm('2026-01-05T00:00:00.000Z', '2026-03-31T00:00:00.000Z'));
+    expect(result.ok, result.errors?.join()).toBe(true);
+    expect(result.data!.sows[0]).toMatchObject({ startDate: '2026-01-05', endDate: '2026-03-31' });
+  });
+
+  it('leaves a plain calendar date as it is', () => {
+    const result = migrate(withTerm('2026-01-05', '2026-03-31'));
+    expect(result.data!.sows[0]).toMatchObject({ startDate: '2026-01-05', endDate: '2026-03-31' });
+  });
+
+  it('refuses every other timestamp rather than guess the day', () => {
+    for (const ambiguous of [
+      '2026-01-04T23:00:00.000Z', // a server in CET: which day was meant?
+      '2026-01-05T00:00:00+01:00',
+      '2026-01-05T00:00:00Z',
+      '2026-01-05T12:00:00.000Z',
+      'yesterday',
+    ]) {
+      const result = migrate(withTerm(ambiguous, null));
+      expect(result.ok, ambiguous).toBe(false);
+      expect(result.errors?.join(), ambiguous).toMatch(/sows\[0\]\.startDate/);
+    }
+  });
+});

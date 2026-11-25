@@ -427,6 +427,46 @@ const MIGRATIONS: ReadonlyArray<MigrationStep> = [
   { to: 13, apply: migrateV12toV13 },
 ];
 
+/** A Work Order date that went through a JavaScript Date at UTC midnight and back out as JSON. */
+const UTC_MIDNIGHT_TIMESTAMP = /^(\d{4}-\d{2}-\d{2})T00:00:00\.000Z$/;
+
+/**
+ * Turn a Work Order term written as '2026-01-05T00:00:00.000Z' back into
+ * '2026-01-05'. EVERY OTHER VALUE IS LEFT ALONE for validateAppState to judge.
+ *
+ * WHY THIS EXISTS. On 2026-11-25 the server read every `sow.start_date` and
+ * `end_date` as a Date (db/pg.ts, `neonConnection`: the driver's date override
+ * reached only the first statement of a batch). Production runs in UTC, so each
+ * one was that calendar date at UTC midnight, and a tab that loaded it and was
+ * exported holds exactly this shape. The fix stops new ones, but those exports
+ * hold the only copy of edits made while every save was refused, so importing
+ * one has to work.
+ *
+ * ONLY THE EXACT UTC-MIDNIGHT FORM. Anything else -- '…T23:00:00.000Z' from a
+ * server in another zone, an offset, a time of day -- is ambiguous about which
+ * calendar day was meant, so it is refused rather than guessed. Import only:
+ * db/wire.ts stays strict, because a PUT carrying this shape is a bug to see.
+ */
+function repairSowTermTimestamps(s: RawState): RawState {
+  if (!Array.isArray(s.sows)) return s;
+  let changed = false;
+  const sows = s.sows.map((w: unknown) => {
+    if (!isRecord(w)) return w;
+    let next = w;
+    for (const key of ['startDate', 'endDate'] as const) {
+      const value = w[key];
+      const m = typeof value === 'string' ? UTC_MIDNIGHT_TIMESTAMP.exec(value) : null;
+      if (m) {
+        if (next === w) next = { ...w };
+        next[key] = m[1];
+        changed = true;
+      }
+    }
+    return next;
+  });
+  return changed ? { ...s, sows } : s;
+}
+
 export function migrate(raw: unknown): MigrateResult {
   if (!isRecord(raw)) {
     return { ok: false, errors: ['root is not an object'] };
@@ -458,6 +498,7 @@ export function migrate(raw: unknown): MigrateResult {
     working = step.apply(working);
   }
   working.schemaVersion = CURRENT_SCHEMA_VERSION;
+  working = repairSowTermTimestamps(working);
 
   const { ok, errors } = validateAppState(working);
   if (!ok) {
