@@ -731,13 +731,29 @@ async function assertIsoDateOutput(db: PgDatabase): Promise<void> {
   // next save -- a 400 on every write, after migration 0006 has already run. A
   // store that cannot read a date back as text refuses to start instead.
   const [probe] = await db.query<{ d: unknown }>("SELECT DATE '2026-01-31' AS d");
-  if (probe?.d !== '2026-01-31') {
-    throw new Error(
-      `this driver returned a date as ${typeof probe?.d === 'object' ? 'a Date object' : String(probe?.d)}, ` +
-        `not the text '2026-01-31'; the OID 1082 parser override in db/pg.ts did not apply, ` +
-        `and a Work Order's term would not survive a round trip.`,
-    );
-  }
+  assertDateText(probe?.d, 'a single query');
+  // AND THROUGH `batch`, WITH THE DATE IN A LATER STATEMENT, because that is the
+  // path that broke while the probe above passed. node-postgres builds a fresh
+  // result for each statement of a multi-statement query, and a POOL-level
+  // `types` reached only the first one, so `assembleSnapshot` -- one batch, `sow`
+  // thirteenth -- read every Work Order date as a Date. The server then handed
+  // every client a snapshot its own write gate refused (2026-11-25: every save
+  // answered 400 once a Work Order had a term). `neonConnection` now passes the
+  // override on each query; this keeps it from regressing silently.
+  const [, [batched]] = (await db.batch(['SELECT 1 AS one', "SELECT DATE '2026-01-31' AS d"])) as [
+    unknown[],
+    Array<{ d: unknown }>,
+  ];
+  assertDateText(batched?.d, 'the second statement of a batch');
+}
+
+function assertDateText(value: unknown, where: string): void {
+  if (value === '2026-01-31') return;
+  throw new Error(
+    `this driver returned a date as ${value instanceof Date ? 'a Date object' : String(value)} ` +
+      `in ${where}, not the text '2026-01-31'; the OID 1082 parser override in db/pg.ts did ` +
+      `not apply, and a Work Order's term would not survive a round trip.`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -866,14 +882,20 @@ async function openPglite(dataDir?: string): Promise<PgDatabase> {
 interface PgResult {
   rows: unknown[];
 }
+/** node-postgres's query config: the text, its parameters, and the parsers for EVERY result. */
+interface PgQueryConfig {
+  text: string;
+  values?: unknown[];
+  types: PgTypeOverrides;
+}
 interface PgClient {
-  query(sql: string, params?: readonly unknown[]): Promise<PgResult | PgResult[]>;
+  query(config: PgQueryConfig): Promise<PgResult | PgResult[]>;
   /** Pass an error to DESTROY the client instead of returning it to the pool. */
   release(destroyBecause?: Error): void;
 }
 interface PgPool {
   connect(): Promise<PgClient>;
-  query(sql: string, params?: readonly unknown[]): Promise<PgResult | PgResult[]>;
+  query(config: PgQueryConfig): Promise<PgResult | PgResult[]>;
   on(event: 'error', listener: (error: Error) => void): void;
   end(): Promise<void>;
 }
@@ -887,17 +909,31 @@ interface PgTypeOverrides {
 const resultList = (result: PgResult | PgResult[]): PgResult[] =>
   Array.isArray(result) ? result : [result];
 
-function neonConnection(client: Pick<PgClient, 'query'>): PgConnection {
+/**
+ * One Neon connection (the pool, or one client inside a transaction), with the
+ * date override passed ON EVERY QUERY.
+ *
+ * PER QUERY, NOT ONLY PER POOL, and the difference was a production outage.
+ * node-postgres gives the first result of a query the client's `types`, but
+ * builds each further result of a multi-statement simple query from the QUERY's
+ * `types` -- falling back to the global defaults when the query has none.
+ * Measured against Neon on 2026-11-25 with only the pool-level override: a
+ * single statement returned '2026-01-31'; a three-statement batch returned
+ * '2026-01-31', then a Date. `batch` is how `assembleSnapshot` reads, so every
+ * Work Order date reached the client as a Date and every save was refused.
+ */
+function neonConnection(client: Pick<PgClient, 'query'>, types: PgTypeOverrides): PgConnection {
   return {
     async query<T>(sql: string, params: readonly unknown[] = []): Promise<T[]> {
-      const result = await client.query(sql, params);
+      const result = await client.query({ text: sql, values: [...params], types });
       return resultList(result)[0]!.rows as T[];
     },
     async batch(statements: readonly string[]): Promise<unknown[][]> {
       if (statements.length === 0) return [];
       // No parameters, so this goes out as ONE simple query and comes back as
-      // one result per statement.
-      const results = resultList(await client.query(statements.join(';\n')));
+      // one result per statement -- which is exactly the shape that needs
+      // `types` on the query rather than only on the pool.
+      const results = resultList(await client.query({ text: statements.join(';\n'), types }));
       if (results.length !== statements.length) {
         throw new Error(
           `batch: sent ${statements.length} statements, got ${results.length} results`,
@@ -906,7 +942,7 @@ function neonConnection(client: Pick<PgClient, 'query'>): PgConnection {
       return results.map((r) => r.rows);
     },
     async script(sql: string): Promise<void> {
-      await client.query(sql);
+      await client.query({ text: sql, types });
     },
   };
 }
@@ -952,9 +988,11 @@ async function openNeon(databaseUrl: string): Promise<PgDatabase> {
     Pool: new (config: { connectionString: string; types: PgTypeOverrides }) => PgPool;
     types: PgTypeOverrides;
   };
-  // node-postgres's per-pool `types` override, passed to every client the pool
-  // makes. Per pool rather than `types.setTypeParser`, which is process-global
-  // and would change the answer for any other pg user in the same process.
+  // node-postgres's `types` override, given to the pool AND to every query
+  // (`neonConnection`): the pool's copy reaches only the first result of a
+  // multi-statement query, which is how the 2026-11-25 outage happened. Never
+  // `types.setTypeParser`, which is process-global and would change the answer
+  // for any other pg user in the same process.
   const dateAsText: PgTypeOverrides = {
     getTypeParser: (oid, format) =>
       oid === DATE_OID && format !== 'binary' ? keepDateText : types.getTypeParser(oid, format),
@@ -967,7 +1005,7 @@ async function openNeon(databaseUrl: string): Promise<PgDatabase> {
   pool.on('error', (error) => {
     console.error(`[state] idle Postgres client error: ${error.message}`);
   });
-  const direct = neonConnection(pool);
+  const direct = neonConnection(pool, dateAsText);
   return {
     ...direct,
     async transact<T>(fn: (tx: PgConnection) => Promise<T>): Promise<T> {
@@ -975,12 +1013,12 @@ async function openNeon(databaseUrl: string): Promise<PgDatabase> {
       // each statement on whichever connection is free, which would put the
       // COMMIT on a different session from the BEGIN.
       const client = await pool.connect();
-      const tx = neonConnection(client);
+      const tx = neonConnection(client, dateAsText);
       let broken: Error | undefined;
       try {
-        await client.query('BEGIN');
+        await tx.script('BEGIN');
         const out = await fn(tx);
-        await client.query('COMMIT');
+        await tx.script('COMMIT');
         return out;
       } catch (e) {
         // If the ROLLBACK itself fails, the session is not in a known state and
@@ -988,7 +1026,7 @@ async function openNeon(databaseUrl: string): Promise<PgDatabase> {
         // hand the next borrower a connection still inside an aborted
         // transaction. Passing the error destroys it instead. The original
         // failure is still the one that propagates.
-        await client.query('ROLLBACK').catch((rollbackError: unknown) => {
+        await tx.script('ROLLBACK').catch((rollbackError: unknown) => {
           broken =
             rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));
         });
