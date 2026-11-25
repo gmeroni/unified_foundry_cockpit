@@ -3,7 +3,7 @@
 //
 // WHY THIS FILE EXISTS AND WHY IT IS NOT roadmapModel.ts. That file is the
 // GEOMETRY: which column a month is, where a bar starts, where a bar is cut at
-// a quarter boundary, how lanes pack. It is ~1030 lines of arithmetic with its
+// a quarter boundary, how the PNG's lanes pack. It is ~1030 lines of arithmetic with its
 // own test file and nothing about this redesign is a reason to reopen it. What
 // the redesign needs is a second, thinner layer: the four hero figures, the
 // cover strip, the project-quarter state table, the rail's ask, and every
