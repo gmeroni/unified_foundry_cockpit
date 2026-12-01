@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppState, EstimateRow, Project } from '@/domain/types';
 import { cellMD, computeCost, resolveCellRate } from './cost';
 import { quarterKeyOf } from './time';
+import { seedState } from '@/state/seed';
 
 // Fixture rates: baselineThresholdMD 10, baselineRate 100, LEGACY flexSimple 50,
 // flexPremium 200; NEW (post-cutoff) flexSimple 30, flexPremium 120; July forced
@@ -598,5 +599,60 @@ describe('resolveCellRate — the one rate model', () => {
         });
     }
     expect(total).toBe(cost.projectCost.get(project.id));
+  });
+});
+
+describe('computeCost — projectMDByQuarter', () => {
+  it('splits every seeded project’s man-days by quarter, summing to projectMD', () => {
+    const r = computeCost(seedState());
+    for (const [id, md] of r.projectMD) {
+      let sum = 0;
+      for (const v of r.projectMDByQuarter.get(id)!.values()) sum += v;
+      expect(sum).toBeCloseTo(md, 9);
+    }
+  });
+
+  it('puts each cell’s man-days in its own calendar quarter', () => {
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        estimateMonths: ['2026-07', '2026-10'],
+        projects: [{ ...proj('p1', 'SOW-B2'), estimateMonths: ['2026-07', '2026-10'] }],
+        estimateRows: [rowAuto('r1', 'p1', 'A')],
+        estimates: [
+          { rowId: 'r1', monthKey: '2026-07', fte: 1 }, // 20 MD
+          { rowId: 'r1', monthKey: '2026-10', fte: 0.5 }, // 0.5 × 20 MD
+        ],
+        businessDayOverrides: [
+          { monthKey: '2026-07', businessDays: 20 },
+          { monthKey: '2026-10', businessDays: 20 },
+        ],
+      }),
+    );
+    const byQ = r.projectMDByQuarter.get('p1')!;
+    expect(byQ.get('Q3.26')).toBe(20);
+    expect(byQ.get('Q4.26')).toBe(10);
+    expect(r.projectMD.get('p1')).toBe(30);
+  });
+
+  it('still counts descoped and archived effort, as projectMD does — and no € moves', () => {
+    const r = computeCost(
+      costState({
+        skillProfiles: [{ id: 'A', name: 'Simple', premiumFlex: false, order: 0 }],
+        projects: [
+          { ...proj('p1', 'SOW-B2', 0), descoped: true },
+          { ...proj('p2', 'SOW-B2', 1), archived: true },
+        ],
+        estimateRows: [rowAuto('r1', 'p1', 'A'), rowAuto('r2', 'p2', 'A')],
+        estimates: [
+          { rowId: 'r1', monthKey: '2026-07', fte: 1 },
+          { rowId: 'r2', monthKey: '2026-07', fte: 0.5 },
+        ],
+      }),
+    );
+    expect(r.projectMDByQuarter.get('p1')!.get('Q3.26')).toBe(20);
+    expect(r.projectMDByQuarter.get('p2')!.get('Q3.26')).toBe(10);
+    expect(r.projectCost.get('p1')).toBe(0);
+    expect(r.projectCost.get('p2')).toBe(0);
   });
 });

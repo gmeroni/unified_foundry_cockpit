@@ -92,6 +92,144 @@ export function projectEstimateSplit(
   };
 }
 
+/** Where a project's ADR came from. */
+export type EffortRateBasis = 'project' | 'baseline';
+
+export interface ProjectEffortSplit {
+  /** The quarters the project spans. */
+  quarters: string[];
+  /** Planned man-days (Σ FTE × business days) — the engine's `projectMD`. */
+  actualMD: number;
+  /** Planned man-days per quarter, over `quarters`. */
+  actualMDByQuarter: Map<string, number>;
+  /**
+   * The man-days the client Estimate pays for. Null when there is no Estimate,
+   * or no ADR to convert it at (descoped, archived, or no baseline rate).
+   */
+  estimateMD: number | null;
+  /** `estimateMD` per quarter, over `quarters`; empty when `estimateMD` is null. */
+  estimateMDByQuarter: Map<string, number>;
+  /** estimateMD − actualMD; null with `estimateMD`. */
+  varianceMD: number | null;
+  /**
+   * The ADR — average daily rate, € per planned man-day — and the rate the
+   * Estimate is converted at. Null for a descoped or archived project: it bills
+   * nothing, so it has no rate, and none is invented for it.
+   */
+  rate: number | null;
+  /** 'project' = Actual € ÷ planned MD; 'baseline' = no priced effort yet. */
+  rateBasis: EffortRateBasis | null;
+}
+
+/**
+ * A project's ADR, and its Estimate expressed in man-days beside the planned ones.
+ *
+ * THE ADR IS THE PROJECT'S OWN: Actual € ÷ planned man-days, over the quarters
+ * that carry priced effort. It is a blend — rows pinned at different flat rates
+ * and auto rows all average into it — which is what makes it the honest rate to
+ * read a € figure back into days at.
+ *
+ * THE ESTIMATE IS CONVERTED QUARTER BY QUARTER: each quarter's prorated Estimate
+ * € divided by that quarter's own average €/day. Because `projectEstimateSplit`
+ * prorates the Estimate by Actual-cost share, this reduces to
+ * `actualMD_q × Estimate / Actual`, and the total equals Estimate ÷ ADR exactly.
+ * So the MD variance always has the € variance's sign — a project is never
+ * "over" in euros and "under" in days. A single list rate would break that for
+ * every row pinned below it, which is most of the live data.
+ *
+ * A PROJECT WITH NO PRICED EFFORT YET (Actual € is 0) has no rate of its own, so
+ * its ADR is the baseline €/day and its Estimate converts at that over the even
+ * split `proratedEstimateByQuarter` falls back to — and `rateBasis` says so,
+ * because the screen must. Descoped and archived projects bill nothing by
+ * design; they get no ADR and no Estimate MD rather than figures at an invented
+ * rate.
+ *
+ * Display-only, like the € proration it builds on: nothing here feeds the engine.
+ */
+export function projectEffortSplit(
+  project: Pick<Project, 'id' | 'estimateMonths' | 'clientEstimate' | 'descoped' | 'archived'>,
+  cost: Pick<
+    CostBreakdown,
+    'projectCost' | 'projectCostByQuarter' | 'projectMD' | 'projectMDByQuarter'
+  >,
+  baselineRate: number,
+): ProjectEffortSplit {
+  const { quarters, actual, actualByQuarter, estimateByQuarter } = projectEstimateSplit(
+    project,
+    cost,
+  );
+  const mdByQuarter = cost.projectMDByQuarter.get(project.id);
+  const actualMDByQuarter = new Map(quarters.map((q) => [q, mdByQuarter?.get(q) ?? 0]));
+  const actualMD = cost.projectMD.get(project.id) ?? 0;
+
+  const none: ProjectEffortSplit = {
+    quarters,
+    actualMD,
+    actualMDByQuarter,
+    estimateMD: null,
+    estimateMDByQuarter: new Map(),
+    varianceMD: null,
+    rate: null,
+    rateBasis: null,
+  };
+  if (project.descoped || project.archived) return none;
+
+  // ---- The ADR --------------------------------------------------------------
+  let rate: number | null = null;
+  let rateBasis: EffortRateBasis | null = null;
+  if (actual > 0) {
+    let pricedCost = 0;
+    let pricedMD = 0;
+    for (const q of quarters) {
+      const quarterCost = actualByQuarter?.get(q) ?? 0;
+      const quarterMD = actualMDByQuarter.get(q) ?? 0;
+      if (quarterCost > 0 && quarterMD > 0) {
+        pricedCost += quarterCost;
+        pricedMD += quarterMD;
+      }
+    }
+    // Σ over priced quarters, so Estimate € ÷ this rate is exactly estimateMD.
+    if (pricedMD > 0) rate = pricedCost / pricedMD;
+    else if (actualMD > 0) rate = actual / actualMD;
+    rateBasis = rate == null ? null : 'project';
+  } else if (baselineRate > 0) {
+    rate = baselineRate;
+    rateBasis = 'baseline';
+  }
+  if (rate == null) return none;
+  if (project.clientEstimate == null) return { ...none, rate, rateBasis };
+
+  // ---- The Estimate, in man-days ---------------------------------------------
+  const estimateMDByQuarter = new Map<string, number>();
+  for (const q of quarters) {
+    const quarterEstimate = estimateByQuarter.get(q) ?? 0;
+    if (rateBasis === 'baseline') {
+      estimateMDByQuarter.set(q, quarterEstimate / rate);
+      continue;
+    }
+    const quarterCost = actualByQuarter?.get(q) ?? 0;
+    const quarterMD = actualMDByQuarter.get(q) ?? 0;
+    estimateMDByQuarter.set(
+      q,
+      quarterCost > 0 && quarterMD > 0 ? (quarterEstimate * quarterMD) / quarterCost : 0,
+    );
+  }
+
+  let estimateMD = 0;
+  for (const md of estimateMDByQuarter.values()) estimateMD += md;
+
+  return {
+    quarters,
+    actualMD,
+    actualMDByQuarter,
+    estimateMD,
+    estimateMDByQuarter,
+    varianceMD: estimateMD - actualMD,
+    rate,
+    rateBasis,
+  };
+}
+
 /** One funding source's share of a project's cost. */
 export interface FundingShare {
   source: FundingSource;

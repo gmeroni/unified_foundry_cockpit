@@ -62,6 +62,18 @@ export function formatMD(n: number): string {
 }
 
 /**
+ * Signed man-days, e.g. 15 -> '+15 MD', -3.26 -> '-3.3 MD'. Rounds BEFORE taking
+ * the sign, so a variance of -0.04 reads '+0 MD' rather than '-0 MD'. Zero sits on
+ * the positive side, as formatSignedMoney does.
+ */
+export function formatSignedMD(n: number): string {
+  // toFixed, not Math.round: the same rounding formatMD prints, so the sign and
+  // the digits can never disagree (Math.round sends -5.25 to -5.2, toFixed to -5.3).
+  const rounded = Number(n.toFixed(1));
+  return rounded >= 0 ? `+${formatMD(Math.abs(rounded))}` : formatMD(rounded);
+}
+
+/**
  * Formats an ISO date string as a short, locale-stable date, e.g.
  * '2026-04-08T…' -> '8 Apr 2026'. Invalid input returns '—'.
  */
