@@ -29,7 +29,11 @@ import { deriveOfficialContract, type OfficialContract } from '@/derive/contract
 import {
   buildContractModel,
   footingShares,
+  hasNoQuarter,
+  placeByTerm,
+  signedPct,
   thousands,
+  type ContractModel,
   type ContractModelInput,
 } from './contractModel';
 
@@ -873,5 +877,385 @@ describe('footingShares', () => {
 
   it('agrees with naive rounding on the seed, which is why nothing moved', () => {
     expect(footingShares([300080, 95000, 66050, 157350], 618480)).toEqual([48.5, 15.4, 10.7, 25.4]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The year ledger
+// ---------------------------------------------------------------------------
+//
+// THE ROWS MUST FOOT TO THE BANNER ON EVERY SHAPE, so every fixture below ends
+// by asserting it. A year is its quarters plus the lump sums its Work Orders'
+// terms place in it, and No year is a residual; the identity is the contract,
+// and the figures are only how a given store meets it.
+
+/** Σ years + No year, contracted and pipeline, against the banner's own figures. */
+function expectYearsFoot(m: ContractModel): void {
+  const sumOf = (pick: (x: { contracted: number; pipeline: number }) => number): number =>
+    m.years.reduce((s, y) => s + pick(y), 0) + (m.noYear ? pick(m.noYear) : 0);
+  expect(money(sumOf((x) => x.contracted))).toBe(money(m.contracted));
+  expect(money(sumOf((x) => x.pipeline))).toBe(money(m.netPipeline));
+  expect(money(sumOf((x) => x.contracted + x.pipeline))).toBe(money(m.portfolio));
+}
+
+describe('placeByTerm — a lump sum spread over its term', () => {
+  it('a term inside one year puts the whole of it in that year', () => {
+    expect(placeByTerm(350_000, { startDate: '2026-01-01', endDate: '2026-12-31' })).toEqual(
+      new Map([[2026, 350_000]]),
+    );
+  });
+
+  it('a term across two years splits by months covered, inclusive', () => {
+    // Nov, Dec | Jan, Feb: four months, two each side.
+    expect(placeByTerm(40_000, { startDate: '2026-11-15', endDate: '2027-02-10' })).toEqual(
+      new Map([
+        [2026, 20_000],
+        [2027, 20_000],
+      ]),
+    );
+  });
+
+  it('a term across three years gives the middle year all twelve months', () => {
+    // Dec 2025 + 12 months of 2026 + Jan 2027 = 14 months.
+    const out = placeByTerm(140_000, { startDate: '2025-12-01', endDate: '2027-01-31' });
+    expect(out).toEqual(
+      new Map([
+        [2025, 10_000],
+        [2026, 120_000],
+        [2027, 10_000],
+      ]),
+    );
+  });
+
+  it('one date places the whole of it in that date’s year', () => {
+    expect(placeByTerm(60_000, { startDate: '2026-03-01' })).toEqual(new Map([[2026, 60_000]]));
+    expect(placeByTerm(60_000, { endDate: '2027-01-31', startDate: null })).toEqual(
+      new Map([[2027, 60_000]]),
+    );
+  });
+
+  it('no date, or no readable date, places nothing', () => {
+    expect(placeByTerm(60_000, {})).toBeNull();
+    expect(placeByTerm(60_000, { startDate: null, endDate: null })).toBeNull();
+    expect(placeByTerm(60_000, { startDate: 'soon', endDate: '2026-13-01' })).toBeNull();
+  });
+
+  it('an end before the start (a store older than the rule) falls back to the start', () => {
+    expect(placeByTerm(10_000, { startDate: '2027-03-01', endDate: '2026-01-31' })).toEqual(
+      new Map([[2027, 10_000]]),
+    );
+  });
+});
+
+describe('signedPct — 100 and 0 are only ever exact', () => {
+  it('holds a near-total and a near-nothing inside 1..99', () => {
+    expect(signedPct(99_999, 1)).toBe(99);
+    expect(signedPct(1, 99_999)).toBe(1);
+  });
+
+  it('says 100 and 0 only when the other side is under half a euro', () => {
+    expect(signedPct(100, 0)).toBe(100);
+    expect(signedPct(100, 0.4)).toBe(100);
+    expect(signedPct(0, 100)).toBe(0);
+    expect(signedPct(20_000, 50_000)).toBe(29);
+  });
+
+  it('has nothing to say about nothing, or about a negative pipeline', () => {
+    expect(signedPct(0, 0)).toBeNull();
+    expect(signedPct(100, -40)).toBe(100);
+  });
+});
+
+describe('contractModel — the year ledger on the seed', () => {
+  it('one year, all zero, and it foots', () => {
+    expect(seedModel.years).toEqual([
+      {
+        fiscalYear: 2026,
+        label: 'FY26',
+        contracted: 0,
+        pipeline: 0,
+        total: 0,
+        quarterKeys: ['Q3.26'],
+        lumpSumCodes: [],
+      },
+    ]);
+    expect(seedModel.noYear).toBeNull();
+    expect(seedModel.lumpSums).toEqual([]);
+    expect(seedModel.contractedNoQuarter).toBe(0);
+    expect(hasNoQuarter(seedModel)).toBe(false);
+    expectYearsFoot(seedModel);
+  });
+
+  it('says why the year is zero rather than reading a share off it', () => {
+    expect(seedModel.yearClaim).toBe('No year carries a price the client has agreed.');
+    expect(seedModel.yearNote).toBe(
+      'A year is the calendar year: the sum of its quarters in the table below, at client estimate.',
+    );
+    expect(seedModel.yearCap).toBe(
+      'FY26 €0 = the €0 portfolio: €0 contracted and €0 pipeline, and every row foots the same ' +
+        'way. All of it is €0 because no project carries a client estimate.',
+    );
+  });
+});
+
+describe('contractModel — the year ledger, lump sums and No year', () => {
+  // THE LIVE STORE'S SHAPE IN MINIATURE: Work Orders written as lump sums with
+  // no project behind them (WO01–03), next to one phased by its project's
+  // estimate (WO08), and pipeline in the next year. WO01 has a 2026 term, WO03
+  // runs Nov 2026 – Feb 2027, WO02 has no term at all.
+  const lump = (code: string, effective: number, order: number) => ({
+    code,
+    estimateComputed: 0,
+    credit: 0,
+    override: effective,
+    effective,
+    estByQuarter: new Map<string, number>(),
+    projectCount: 0,
+    order,
+  });
+  const atlas = project({
+    id: 'p1',
+    name: 'Atlas',
+    clientEstimate: 100_000,
+    estimateMonths: ['2026-10'],
+    woByQuarter: { 'Q4.26': 'WO08' },
+  });
+  const borealis = project({
+    id: 'p2',
+    name: 'Borealis',
+    clientEstimate: 50_000,
+    estimateMonths: ['2027-01'],
+  });
+  const m = buildContractModel({
+    projects: [atlas, borealis],
+    official: official({
+      quarterKeys: ['Q4.26', 'Q1.27'],
+      sows: [
+        lump('WO01', 350_000, 0),
+        lump('WO02', 60_000, 1),
+        lump('WO03', 40_000, 2),
+        {
+          code: 'WO08',
+          estimateComputed: 100_000,
+          credit: 0,
+          override: null,
+          effective: 100_000,
+          estByQuarter: new Map([['Q4.26', 100_000]]),
+          projectCount: 1,
+          order: 3,
+        },
+      ],
+      contractedByQuarter: new Map([['Q4.26', 100_000]]),
+      contractedTotal: 550_000,
+      contractedUnphased: 450_000,
+      grossPipelineByQuarter: new Map([['Q1.27', 50_000]]),
+      grossPipelineTotal: 50_000,
+      netPipelineByQuarter: new Map([
+        ['Q4.26', 0],
+        ['Q1.27', 50_000],
+      ]),
+      netPipelineTotal: 50_000,
+      pipelineEstByProject: new Map([['p2', new Map([['Q1.27', 50_000]])]]),
+    }),
+    cost: cost({
+      projectCost: new Map([
+        ['p1', 80_000],
+        ['p2', 40_000],
+      ]),
+      projectCostByQuarter: new Map([
+        ['p1', new Map([['Q4.26', 80_000]])],
+        ['p2', new Map([['Q1.27', 40_000]])],
+      ]),
+    }),
+    knownWoCodes: new Set(['WO01', 'WO02', 'WO03', 'WO08']),
+    sows: [
+      { code: 'WO01', startDate: '2026-01-01', endDate: '2026-12-31' },
+      { code: 'WO02' },
+      { code: 'WO03', startDate: '2026-11-01', endDate: '2027-02-28' },
+      { code: 'WO08' },
+    ],
+    today: TODAY,
+  });
+
+  it('the quarter ledger draws a No quarter column worth exactly the lump sums', () => {
+    expect(m.contractedNoQuarter).toBe(450_000);
+    expect(m.pipelineNoQuarter).toBe(0);
+    expect(hasNoQuarter(m)).toBe(true);
+    expect(m.lumpSums).toEqual([
+      { code: 'WO01', amount: 350_000, placed: true },
+      { code: 'WO02', amount: 60_000, placed: false },
+      { code: 'WO03', amount: 40_000, placed: true },
+    ]);
+  });
+
+  it('each year is its quarters plus the lump sums its terms place in it', () => {
+    expect(m.years).toEqual([
+      {
+        fiscalYear: 2026,
+        label: 'FY26',
+        // WO08's Q4.26 + WO01 whole + WO03's Nov and Dec.
+        contracted: 470_000,
+        pipeline: 0,
+        total: 470_000,
+        quarterKeys: ['Q4.26'],
+        lumpSumCodes: ['WO01', 'WO03'],
+      },
+      {
+        fiscalYear: 2027,
+        label: 'FY27',
+        // WO03's Jan and Feb; Borealis is the pipeline.
+        contracted: 20_000,
+        pipeline: 50_000,
+        total: 70_000,
+        quarterKeys: ['Q1.27'],
+        lumpSumCodes: ['WO03'],
+      },
+    ]);
+  });
+
+  it('No year holds the Work Order with no term, and names it', () => {
+    expect(m.noYear).toEqual({ contracted: 60_000, pipeline: 0, total: 60_000, codes: ['WO02'] });
+    expectYearsFoot(m);
+  });
+
+  it('the claim reads each year’s own share', () => {
+    expect(m.yearClaim).toBe('FY26 is fully signed; FY27 is 29% signed.');
+  });
+
+  it('the note says how the lump sums were placed, and what moves WO02', () => {
+    expect(m.yearNote).toBe(
+      'A year is the calendar year: the sum of its quarters in the table below, at client ' +
+        'estimate. WO01 and WO03 have no project and so no quarter; they are placed by their ' +
+        'term. WO02 has neither a quarter nor a term, so €60,000 sits in No year. Give it a ' +
+        'term under Data & Settings → Work Orders and it moves into its year.',
+    );
+  });
+
+  it('the caption is the identity, No year included', () => {
+    expect(m.yearCap).toBe(
+      'FY26 €470,000 + FY27 €70,000 + no year €60,000 = the €600,000 portfolio: €550,000 ' +
+        'contracted and €50,000 pipeline, and every row foots the same way.',
+    );
+  });
+
+  it('the quarter caption says what No quarter is and where each code went', () => {
+    expect(m.quarterCap).toBe(
+      'Contracted €550,000 plus pipeline €50,000 is the €600,000 portfolio, and every quarter ' +
+        'column foots the same way. No quarter is €450,000 on WO01, WO02 and WO03, Work Orders ' +
+        'with no project behind them to phase by; the year table above places WO01 and WO03 by ' +
+        'term and holds WO02 in No year.',
+    );
+  });
+});
+
+describe('contractModel — the year ledger, the shapes between', () => {
+  it('a lump sum on an unpriced portfolio is contract, and no caption calls it €0', () => {
+    const m = buildContractModel({
+      projects: [],
+      official: official({
+        sows: [
+          {
+            code: 'WO01',
+            estimateComputed: 0,
+            credit: 0,
+            override: 350_000,
+            effective: 350_000,
+            estByQuarter: new Map(),
+            projectCount: 0,
+            order: 0,
+          },
+        ],
+        contractedTotal: 350_000,
+        contractedUnphased: 350_000,
+      }),
+      cost: cost(),
+      knownWoCodes: new Set(['WO01']),
+      sows: [{ code: 'WO01', startDate: '2026-02-01' }],
+      today: TODAY,
+    });
+    expect(m.priced).toBe(false);
+    expect(m.years.map((y) => [y.label, y.contracted])).toEqual([['FY26', 350_000]]);
+    expect(m.noYear).toBeNull();
+    expect(m.yearClaim).toBe('FY26 is fully signed: €350,000 on Work Orders.');
+    expect(m.quarterCap).not.toContain('All three are €0');
+    expect(m.quarterCap).toContain('the year table above places it by term.');
+    expect(m.yearCap).not.toContain('All of it is €0');
+    expectYearsFoot(m);
+  });
+
+  it('one year with pipeline left says how much is still open', () => {
+    const m = buildContractModel({
+      projects: [],
+      official: official({
+        contractedByQuarter: new Map([['Q3.26', 100_000]]),
+        contractedTotal: 100_000,
+        grossPipelineTotal: 50_000,
+        netPipelineByQuarter: new Map([['Q3.26', 50_000]]),
+        netPipelineTotal: 50_000,
+      }),
+      cost: cost(),
+      knownWoCodes: new Set(),
+      sows: [],
+      today: TODAY,
+    });
+    expect(m.yearClaim).toBe('FY26 is 67% signed: €50,000 of it is still pipeline.');
+    expect(m.noYear).toBeNull();
+    expect(hasNoQuarter(m)).toBe(false);
+    expectYearsFoot(m);
+  });
+
+  it('a lump sum with no term at all sits in No year, and the column waits for it', () => {
+    const m = buildContractModel({
+      projects: [],
+      official: official({
+        sows: [
+          {
+            code: 'WO02',
+            estimateComputed: 0,
+            credit: 0,
+            override: 60_000,
+            effective: 60_000,
+            estByQuarter: new Map(),
+            projectCount: 0,
+            order: 0,
+          },
+        ],
+        contractedTotal: 60_000,
+        contractedUnphased: 60_000,
+      }),
+      cost: cost(),
+      knownWoCodes: new Set(['WO02']),
+      sows: [{ code: 'WO02' }],
+      today: TODAY,
+    });
+    expect(m.years.map((y) => y.total)).toEqual([0]);
+    expect(m.noYear?.codes).toEqual(['WO02']);
+    expect(m.yearClaim).toBe('None of the portfolio has a year yet.');
+    expect(m.quarterCap).toContain('the year table above holds it in No year until it has a term.');
+    expectYearsFoot(m);
+  });
+
+  it('a residual nobody can name is still drawn, and the sentence does not guess', () => {
+    // Contract phased to a quarter outside the horizon: in the total, in no
+    // column, and caused by no lump sum.
+    const m = buildContractModel({
+      projects: [],
+      official: official({
+        contractedByQuarter: new Map([['Q1.28', 25_000]]),
+        contractedTotal: 25_000,
+      }),
+      cost: cost(),
+      knownWoCodes: new Set(),
+      sows: [],
+      today: TODAY,
+    });
+    expect(m.noYear).toEqual({ contracted: 25_000, pipeline: 0, total: 25_000, codes: [] });
+    expect(m.quarterCap).toContain(
+      'No quarter is €25,000 of the portfolio the horizon’s quarters do not hold.',
+    );
+    expect(m.yearNote).toContain(
+      '€25,000 of the portfolio falls in no quarter of the horizon, so it sits in No year.',
+    );
+    expectYearsFoot(m);
   });
 });

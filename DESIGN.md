@@ -622,6 +622,19 @@ tile also carries the swatch and the two-letter code, so no reading rests on
 telling four hues apart. The bar is `aria-hidden`; the tiles are the same facts
 in words. It splits the internal cost basis and its head says so.
 
+**The year ledger** (`.ct-yr`, `.ct-yr__split`, `.ct-yr__sub`). A `Band`
+between funding and the quarter ledger, at client estimate: years are ROWS
+(calendar years, `FY26`), each with its own `ct-bar` split and the share signed
+in words beside it, and the full euro figure in every cell, because a year total
+is a figure people quote. A year is its quarters plus any lump-sum Work Order
+(value, no project behind it) its term places there, split by months covered.
+What no term places is a **No year** row that names the codes, computed as a
+residual so the rows always foot to the banner. "Fully signed" and "nothing
+signed" are said only when exact; everything between them is held to 1–99%. The
+quarter ledger gains a **No quarter** column for the same lump sums, so its
+Contracted row foots to its Total. Term dates place lump-sum value on this page
+only; the cost engine reads no term.
+
 **The archive disclosure** (`.ct-wo__toggle`). Closed items are a row, not a
 second table: a real `<button>` (`aria-expanded`, `aria-controls`) in the row's
 label cell reading "Archive · N closed", whose money cells are the closed items'

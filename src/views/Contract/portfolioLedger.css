@@ -47,6 +47,55 @@
   border-left: var(--keyline);
 }
 
+/* ---- the year ledger ---------------------------------------------------
+ *
+ * YEARS ARE ROWS, SO THE BAR IS PER ROW. Each year is a whole with two parts,
+ * which is the opposite of the quarter ledger's one bar spanning a pair of
+ * rows; the column carries the bar and the share in words beside it, so the
+ * bar is never the only reading (it is `aria-hidden`).
+ */
+.ct-yr__sharecol {
+  width: 30%;
+  min-width: 170px;
+}
+
+.ct-yr__share {
+  vertical-align: middle;
+  border-left: var(--keyline);
+}
+
+.ct-yr__split {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.ct-yr__split .ct-bar {
+  flex: 1 1 auto;
+}
+
+.ct-yr__pct {
+  flex: none;
+  min-width: 8.5ch;
+  text-align: right;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
+/* The lump sums a year holds by term, and the codes No year holds for want of
+   one: a second line under the row label, in the faint register, because it is
+   the provenance of the figure and not a figure. */
+.ct-yr__sub {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--c-text-faint);
+  white-space: nowrap;
+}
+
 /* AT 1100 THE BAND IS TWO COLUMNS AND THE CARD IS THE WIDER ONE, so the
    quarter columns have room. Below it the card is full width and a horizon
    past about six quarters needs to scroll rather than crush the row labels —

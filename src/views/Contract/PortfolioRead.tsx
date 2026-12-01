@@ -21,7 +21,7 @@
 
 import { Band, Banner } from '@/components/ui';
 import { formatMoney } from '@/lib/format';
-import { thousands, type ContractModel, type QuarterLine } from './contractModel';
+import { hasNoQuarter, thousands, type ContractModel, type QuarterLine } from './contractModel';
 
 export interface PortfolioReadProps {
   model: ContractModel;
@@ -59,7 +59,8 @@ interface LedgerProps {
   footLabel: string;
   footCells: number[];
   footTotal: number;
-  quarters: QuarterLine[];
+  /** The figure columns, in order: each quarter, then No quarter when drawn. */
+  columns: { key: string; label: string }[];
   showTotal: boolean;
   /** The two segments of the share bar, as a fraction of their own sum. */
   split: { solid: number; hatched: number };
@@ -84,9 +85,9 @@ function Ledger(p: LedgerProps) {
       <thead>
         <tr>
           <th scope="col">Basis</th>
-          {p.quarters.map((q) => (
-            <th key={q.quarterKey} scope="col">
-              {q.quarterKey}
+          {p.columns.map((c) => (
+            <th key={c.key} scope="col">
+              {c.label}
             </th>
           ))}
           {p.showTotal && <th scope="col">Total</th>}
@@ -100,10 +101,7 @@ function Ledger(p: LedgerProps) {
           <tr key={row.label}>
             <th scope="row">{row.label}</th>
             {row.cells.map((v, j) => (
-              <td
-                key={p.quarters[j].quarterKey}
-                className={row.negative && v > 0 ? 'ct-neg' : undefined}
-              >
+              <td key={p.columns[j].key} className={row.negative && v > 0 ? 'ct-neg' : undefined}>
                 {thousands(v)}
               </td>
             ))}
@@ -148,7 +146,7 @@ function Ledger(p: LedgerProps) {
         <tr>
           <th scope="row">{p.footLabel}</th>
           {p.footCells.map((v, j) => (
-            <td key={p.quarters[j].quarterKey}>{thousands(v)}</td>
+            <td key={p.columns[j].key}>{thousands(v)}</td>
           ))}
           {p.showTotal && <td>{thousands(p.footTotal)}</td>}
           <td className="ct-led__total num">{formatMoney(p.footTotal)}</td>
@@ -160,10 +158,20 @@ function Ledger(p: LedgerProps) {
 
 export function PortfolioRead({ model }: PortfolioReadProps) {
   const { quarters } = model;
-  // ONE QUARTER NEEDS NO TOTAL COLUMN. The quarter IS the total, and a ledger
+  // THE NO QUARTER COLUMN IS WHAT MAKES THE CONTRACTED ROW FOOT. A lump-sum
+  // Work Order is contract with no project-quarter to phase it into; it was in
+  // the Total column and in no cell, so the row was short by exactly its value
+  // with nothing on the page saying why. Drawn only when it holds something.
+  const noQuarter = hasNoQuarter(model);
+  const columns = [
+    ...quarters.map((q) => ({ key: q.quarterKey, label: q.quarterKey })),
+    ...(noQuarter ? [{ key: 'no-quarter', label: 'No quarter' }] : []),
+  ];
+  const extra = (v: number): number[] => (noQuarter ? [v] : []);
+  // ONE COLUMN NEEDS NO TOTAL COLUMN. The column IS the total, and a ledger
   // that prints the same figure twice in adjacent columns teaches the reader
   // that its columns are decoration.
-  const showTotal = quarters.length > 1;
+  const showTotal = columns.length > 1;
 
   return (
     <Band
@@ -180,23 +188,26 @@ export function PortfolioRead({ model }: PortfolioReadProps) {
           <Ledger
             caption="The contract, at client estimate"
             shareHeader="Share of the portfolio"
-            quarters={quarters}
+            columns={columns}
             showTotal={showTotal}
             rows={[
               {
                 label: 'Contracted',
-                cells: quarters.map((q) => q.contracted),
+                cells: [...quarters.map((q) => q.contracted), ...extra(model.contractedNoQuarter)],
                 total: model.contracted,
               },
               {
                 label: 'Pipeline — net',
-                cells: quarters.map((q) => q.pipeline),
+                cells: [...quarters.map((q) => q.pipeline), ...extra(model.pipelineNoQuarter)],
                 total: model.netPipeline,
                 negative: true,
               },
             ]}
             footLabel="Total portfolio"
-            footCells={quarters.map((q) => q.total)}
+            footCells={[
+              ...quarters.map((q) => q.total),
+              ...extra(model.contractedNoQuarter + model.pipelineNoQuarter),
+            ]}
             footTotal={model.portfolio}
             split={{ solid: model.contracted, hatched: model.netPipeline }}
             splitLabels={['contracted', 'unsigned']}
