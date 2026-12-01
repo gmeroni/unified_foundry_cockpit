@@ -498,7 +498,7 @@
   }
 }
 
-/* ---- Stat strip: Estimate / Actual / Variance / Effort --------------------- */
+/* ---- Stat strip: Estimate / Actual / Variance / ADR, each € with its (MD) ---- */
 
 .stat-strip {
   display: flex;
@@ -571,6 +571,37 @@
   letter-spacing: -0.01em;
 }
 
+/* THE (MD) BESIDE EVERY €. Same line, same baseline, one register quieter: the
+   strip reads money first and days second without a second row. --fs-sm, the
+   read-text floor, and not --fs-md: at 14px the wider tiles pushed a funding
+   split off the row at 1280. It inherits the
+   value's ink, so a Variance's days carry the same surplus/deficit colour as its
+   euros — the two always share a sign (projectEffortSplit). */
+.stat-strip__md {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* Outside a coloured Variance the brackets step back to the muted ink. */
+.stat-strip__value:not(.stat-strip__value--surplus, .stat-strip__value--deficit) .stat-strip__md {
+  color: var(--c-text-muted);
+}
+
+/* The quarter's man-days in the breakdown line: the line's own register, a
+   weight lighter than the € beside it. */
+.stat-strip__breakdown-md {
+  font-weight: 400;
+}
+
+/* "ADR" is an abbreviation with its expansion in the title; the eyebrow recipe
+   already sets it, so no dotted underline fights the uppercase. */
+.stat-strip__label abbr {
+  text-decoration: none;
+  cursor: help;
+}
+
 .stat-strip__value--surplus {
   color: var(--c-surplus);
 }
@@ -600,6 +631,16 @@
     box-shadow 120ms ease;
 }
 
+/* Sized to its figure where the engine can, so the (MD) after it sits a space
+   away rather than after 10ch of empty field. Elsewhere the fixed 10ch stands. */
+@supports (field-sizing: content) {
+  .stat-strip__estimate-input {
+    field-sizing: content;
+    width: auto;
+    min-width: 4ch;
+  }
+}
+
 .stat-strip__estimate-input:hover {
   border-color: var(--c-border);
 }
@@ -611,10 +652,12 @@
 }
 
 /* ---- Funding split (only when a project has a dual-funding split) -----------
- * Lives INSIDE the stat strip, beside Effort. Grows to take the remaining
- * width so both source tags stay on one line. */
+ * Lives INSIDE the stat strip, beside ADR. Grows to take the remaining
+ * width so both source tags stay on one line. Its basis is its floor (300px):
+ * the line break is decided on the basis, and at 360 the (MD) brackets pushed it
+ * onto a row of its own at 1280 though 300 was always enough to draw it. */
 .stat-strip__item--split {
-  flex: 1 1 360px;
+  flex: 1 1 300px;
   min-width: 300px;
 }
 

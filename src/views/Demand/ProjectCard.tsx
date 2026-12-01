@@ -1,8 +1,15 @@
 // ProjectCard — one project's compact editable header (ProjectAttributeBar),
-// an Estimate/Actual/Variance/Effort stat strip (Estimate split by quarter,
-// each quarter tagged with its Work Order code, or `pipeline`), and its T4
-// role x month estimate grid (ProjectEstimateGrid), collapsible via a header
-// chevron.
+// a stat strip, and its T4 role x month estimate grid (ProjectEstimateGrid),
+// collapsible via a header chevron.
+//
+// THE STAT STRIP IS ONE ROW, AND EVERY € CARRIES ITS MAN-DAYS IN BRACKETS:
+// Estimate €90,000 (113.7 MD) · Actual €125,374 (158.4 MD) · Variance -€35,374
+// (-44.7 MD) · ADR €791. The Estimate is the hero, split by quarter (each with
+// its own MD) and tagged with each quarter's Work Order code (or `pipeline`).
+// The ADR — average daily rate, Actual € ÷ planned MD — replaced the Effort tile,
+// whose figure now sits beside Actual, and it is the rate the Estimate is read
+// back into days at (`projectEffortSplit`). A two-row € / MD ledger was built
+// first and rejected: it doubled the strip's height for one extra unit.
 //
 // THE COLLAPSED ROW CARRIES NO PER-QUARTER MONEY. It says which Work Order the
 // project is on (the WO column, right after the name: the distinct codes in
@@ -35,7 +42,14 @@
 
 import { Fragment, useMemo, useState, type DragEvent } from 'react';
 import type { Project } from '@/domain/types';
-import { formatDate, formatMD, formatMoney, formatMoneyK, formatSignedMoney } from '@/lib/format';
+import {
+  formatDate,
+  formatMD,
+  formatMoney,
+  formatMoneyK,
+  formatSignedMD,
+  formatSignedMoney,
+} from '@/lib/format';
 import { useCost, useData } from '@/state/hooks';
 import { useStore } from '@/state/store';
 import {
@@ -60,7 +74,13 @@ import { ShiftProjectDialog } from './ShiftProjectDialog';
 import { ProjectDescriptionDialog } from './ProjectDescriptionDialog';
 import type { DropEdge } from './manualOrder';
 import { FUND_MOD } from '@/domain/funding';
-import { isContractedIn, projectEstimateSplit, woFor, woLabeller } from '@/derive/project';
+import {
+  isContractedIn,
+  projectEffortSplit,
+  projectEstimateSplit,
+  woFor,
+  woLabeller,
+} from '@/derive/project';
 import { projectWoSummary } from '@/derive/projectWo';
 
 export interface ProjectCardProps {
@@ -136,9 +156,17 @@ export function ProjectCard({
         (wo.pipelineQuarters.length > 0
           ? `. Not yet on a Work Order: ${wo.pipelineQuarters.join(', ')}`
           : '');
-  const projectMD = cost.projectMD.get(project.id) ?? 0;
   const hasEstimate = project.clientEstimate != null;
   const variance = hasEstimate ? (project.clientEstimate as number) - actual : 0;
+  // The same Estimate, in man-days, beside the planned man-days.
+  const baselineRate = data.rateConfig.baselineRate;
+  const effort = useMemo(
+    () => projectEffortSplit(project, cost, baselineRate),
+    [project, cost, baselineRate],
+  );
+  // The sign colour comes off the figure as shown, so a float residue of -1e-13
+  // on an exact match cannot paint "+0 MD" red.
+  const varianceMDRounded = effort.varianceMD == null ? null : Number(effort.varianceMD.toFixed(1));
 
   const hasDescription = project.description.trim().length > 0;
   // A description can now run to a few paragraphs, and a native tooltip renders
@@ -169,6 +197,19 @@ export function ProjectCard({
   const estimateTitle = descoped
     ? 'Descoped — excluded from demand and cost.'
     : 'Client Estimate (€), shared with client. Per-quarter split below is prorated by each quarter’s share of computed Actual cost, since the Estimate itself is one manual total.';
+
+  const estimateMDTitle =
+    effort.rateBasis === 'baseline'
+      ? 'The client Estimate in man-days, at the baseline rate: the grid has no priced effort yet.'
+      : 'The client Estimate in man-days, at the ADR — each quarter at its own average €/day.';
+
+  const adrTitle = descoped
+    ? 'Descoped — bills nothing, so it has no daily rate.'
+    : archived
+      ? 'Archived — out of every figure, so it has no daily rate.'
+      : effort.rateBasis === 'baseline'
+        ? 'Average daily rate. No priced effort yet, so this is the baseline rate; the Estimate’s man-days are converted at it.'
+        : 'Average daily rate: Actual € ÷ planned man-days. The Estimate’s man-days are converted at it, quarter by quarter.';
 
   const bodyId = `project-card__body-${project.id}`;
 
@@ -434,6 +475,11 @@ export function ProjectCard({
                   ariaLabel="Client estimate (€)"
                   className="stat-strip__estimate-input num"
                 />
+                {effort.estimateMD != null && (
+                  <span className="stat-strip__md num" title={estimateMDTitle}>
+                    ({formatMD(effort.estimateMD)})
+                  </span>
+                )}
               </span>
               <span className="stat-strip__breakdown num">
                 {quarterKeys.map((quarterKey, i) => {
@@ -444,6 +490,13 @@ export function ProjectCard({
                       {i > 0 && <span aria-hidden="true"> · </span>}
                       <span className="stat-strip__breakdown-quarter">{quarterKey}</span>{' '}
                       {hasEstimate ? formatMoneyK(estimateByQuarter.get(quarterKey) ?? 0) : '—'}{' '}
+                      {effort.estimateMD != null && (
+                        <>
+                          <span className="stat-strip__breakdown-md">
+                            ({formatMD(effort.estimateMDByQuarter.get(quarterKey) ?? 0)})
+                          </span>{' '}
+                        </>
+                      )}
                       <span
                         className={`chip stat-strip__wo-chip chip--${contracted ? 'contracted' : 'pipeline'}`}
                       >
@@ -458,7 +511,13 @@ export function ProjectCard({
             <div className="stat-strip__item">
               <span className="stat-strip__label">Actual</span>
               <span className="stat-strip__value num" title={actualTitle}>
-                {formatMoney(actual)}
+                {formatMoney(actual)}{' '}
+                <span
+                  className="stat-strip__md"
+                  title="Planned man-days: Σ FTE × business days across the estimate grid."
+                >
+                  ({formatMD(effort.actualMD)})
+                </span>
               </span>
             </div>
 
@@ -473,12 +532,30 @@ export function ProjectCard({
                 }
               >
                 {hasEstimate ? formatSignedMoney(variance) : '—'}
+                {varianceMDRounded != null && (
+                  <>
+                    {' '}
+                    <span className="stat-strip__md">({formatSignedMD(varianceMDRounded)})</span>
+                  </>
+                )}
               </span>
             </div>
 
             <div className="stat-strip__item">
-              <span className="stat-strip__label">Effort</span>
-              <span className="stat-strip__value num">{formatMD(projectMD)}</span>
+              <span className="stat-strip__label">
+                <abbr title="Average daily rate">ADR</abbr>
+              </span>
+              <span
+                className={
+                  'stat-strip__value num' + (effort.rate == null ? ' stat-strip__value--muted' : '')
+                }
+                title={adrTitle}
+              >
+                {effort.rate == null ? '—' : formatMoney(effort.rate)}
+              </span>
+              {effort.rateBasis === 'baseline' && (
+                <span className="stat-strip__breakdown">baseline · no staffing yet</span>
+              )}
             </div>
 
             {project.fundingSplit && (

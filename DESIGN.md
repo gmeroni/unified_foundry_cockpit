@@ -591,6 +591,19 @@ is for bars, because a stripe behind a label is a contrast failure waiting for a
 theme. `.pc-quarter` chips carry the quarter label alone. What each quarter is
 worth, against which Work Order, lives in the expanded stat strip.
 
+**The stat strip** (`.stat-strip`, in the expanded project card). One row —
+Estimate, Actual, Variance, **ADR** — and every € carries its man-days in brackets
+on the same baseline: `€90,000 (113.7 MD)`. The brackets (`.stat-strip__md`) are
+`--fs-sm` at 500 against the figure's `--fs-xl`/`--fs-2xl` at 700, so the strip
+reads money first and days second; they inherit the Variance's surplus/deficit
+ink, and the two always share a sign. The quarter line carries each quarter's
+days the same way. ADR (average daily rate) is Actual € ÷ planned MD and is the
+rate the Estimate is read back into days at, quarter by quarter
+(`projectEffortSplit`); with no priced effort yet it is the baseline rate and
+says so under the figure. Descoped and archived projects show `—` for ADR and no
+Estimate days: they bill nothing, so there is no rate. A two-row € / MD ledger
+was tried and rejected — it doubled the strip's height for one extra unit.
+
 **The split bar** (`.ct-hb`, in the Contract banner's inverse tile). One pill bar
 (`.ct-hb__bar--lg`, 14px) split into Contracted (solid `--c-on-brand`) and
 Pipeline (`--c-hatch`), and under it a thinner bar (`.ct-hb__bar--sm`, 5px,

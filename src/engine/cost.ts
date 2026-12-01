@@ -45,7 +45,8 @@
 // baseline/flex.
 //
 // `descoped` projects are excluded from cost entirely (cost 0), but their MD still
-// counts in projectMD for display. Each cell's cost is attributed to its WO
+// counts in projectMD (and its per-quarter split, projectMDByQuarter) for
+// display — neither MD map feeds any € figure. Each cell's cost is attributed to its WO
 // (woByQuarter[q]) when contracted, else to pipelineByQuarter — the WO only
 // decides ATTRIBUTION, never the rate.
 //
@@ -160,6 +161,8 @@ export interface CostBreakdown {
   totalContractValue: number; // === contractedValue (kept name for existing consumers: KPIs/Contract)
   projectCost: Map<ID, number>; // EVERY project: contracted + pipeline total
   projectMD: Map<ID, number>; // EVERY project: Σ cellMD (incl. descoped)
+  /** EVERY project × quarter: Σ cellMD. Display-only; Σ over quarters === projectMD. */
+  projectMDByQuarter: Map<ID, Map<string, number>>;
   projectCostByQuarter: Map<ID, Map<string, number>>; // EVERY project × quarter
   /** Per project × quarter, the tier its AUTO cells billed at ('baseline' | 'flex'). */
   projectTierByQuarter: Map<ID, Map<string, ProjectTier>>;
@@ -242,6 +245,7 @@ interface AutoCell {
 interface Accumulators {
   projectCost: Map<ID, number>;
   projectMD: Map<ID, number>;
+  projectMDByQuarter: Map<ID, Map<string, number>>;
   projectCostByQuarter: Map<ID, Map<string, number>>;
   sowComputed: Map<string, number>;
   sowByQuarter: Map<string, Map<string, number>>;
@@ -290,16 +294,19 @@ function emptyAccumulators({ state, quarterKeys }: Pass): Accumulators {
   // Every project gets 0-filled totals + per-quarter map, even with no cells.
   const projectCost = new Map<ID, number>();
   const projectMD = new Map<ID, number>();
+  const projectMDByQuarter = new Map<ID, Map<string, number>>();
   const projectCostByQuarter = new Map<ID, Map<string, number>>();
   for (const p of state.projects) {
     projectCost.set(p.id, 0);
     projectMD.set(p.id, 0);
+    projectMDByQuarter.set(p.id, new Map(quarterKeys.map((q) => [q, 0])));
     projectCostByQuarter.set(p.id, new Map(quarterKeys.map((q) => [q, 0])));
   }
 
   return {
     projectCost,
     projectMD,
+    projectMDByQuarter,
     projectCostByQuarter,
     sowComputed: new Map<string, number>(),
     sowByQuarter: new Map(state.sows.map((s) => [s.code, new Map(quarterKeys.map((q) => [q, 0]))])),
@@ -357,6 +364,8 @@ function classifyCells(pass: Pass, acc: Accumulators): void {
     const rateOverride = row.rateOverride;
 
     acc.projectMD.set(project.id, (acc.projectMD.get(project.id) ?? 0) + md);
+    const mdq = bucket(acc.projectMDByQuarter, project.id, 'project MD');
+    mdq.set(quarter, bucket(mdq, quarter, 'project-quarter MD') + md);
 
     // ARCHIVED FIRST, and before the descoped branch on purpose: an archived
     // project reaches no figure at all, so it must not even record the
@@ -626,6 +635,7 @@ function computeCostUncached(state: AppState): CostBreakdown {
     totalContractValue: contractedValue,
     projectCost: acc.projectCost,
     projectMD: acc.projectMD,
+    projectMDByQuarter: acc.projectMDByQuarter,
     projectCostByQuarter: acc.projectCostByQuarter,
     projectTierByQuarter,
     sowComputed: acc.sowComputed,

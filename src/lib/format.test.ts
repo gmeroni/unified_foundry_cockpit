@@ -15,6 +15,7 @@ import {
   formatMoneyK,
   formatPercent,
   formatPercentOf100,
+  formatSignedMD,
 } from './format';
 
 describe('formatFte', () => {
@@ -114,6 +115,24 @@ describe('formatMD', () => {
   it('rounds sub-0.05 to a bare 0 and keeps negatives', () => {
     expect(formatMD(0.04)).toBe('0 MD');
     expect(formatMD(-5.25)).toBe('-5.3 MD');
+  });
+});
+
+describe('formatSignedMD', () => {
+  it('signs a surplus and keeps a deficit', () => {
+    expect(formatSignedMD(15)).toBe('+15 MD');
+    expect(formatSignedMD(14.62)).toBe('+14.6 MD');
+    expect(formatSignedMD(-3.26)).toBe('-3.3 MD');
+  });
+
+  it('puts zero, and a float residue either side of it, on the positive side', () => {
+    expect(formatSignedMD(0)).toBe('+0 MD');
+    expect(formatSignedMD(-0.04)).toBe('+0 MD');
+    expect(formatSignedMD(-1e-13)).toBe('+0 MD');
+  });
+
+  it('rounds exactly as formatMD does, so sign and digits agree', () => {
+    expect(formatSignedMD(-5.25)).toBe(formatMD(-5.25));
   });
 });
 
