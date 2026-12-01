@@ -60,7 +60,8 @@ import { FUNDING_SOURCES } from '@/domain/period';
 import type { FundingSource, Project, Sow } from '@/domain/types';
 import { FUND_MOD, type FundMod } from '@/domain/funding';
 import type { CostBreakdown } from '@/engine';
-import { fiscalYearOf, orderedFiscalYears } from '@/engine';
+import { fiscalYearLabel, fiscalYearOf, orderedFiscalYears } from '@/engine';
+import { isIsoDate } from '@/domain/sowFields';
 import { formatMoney } from '@/lib/format';
 import { countWord, countWordCap, plural } from '@/lib/words';
 import type { OfficialContract } from '@/derive/contractOfficial';
@@ -108,6 +109,48 @@ export interface QuarterLine {
   covered: number;
   /** parts − covered. Drives the hatch on the quarter chip. */
   unsigned: number;
+}
+
+/**
+ * A Work Order whose value no quarter can hold: it has no project-quarter
+ * carrying an estimate, so `deriveOfficialContract` has no share to phase it by
+ * (the lump-sum WOs written before the horizon opened). Its value is in
+ * `contracted` and in no quarter column.
+ */
+export interface LumpSum {
+  code: string;
+  amount: number;
+  /** The term placed it in at least one year. False = it sits in No year. */
+  placed: boolean;
+}
+
+/**
+ * One row of the year ledger. A year is the CALENDAR year (engine/time.ts:
+ * the app has no separate fiscal calendar), so it is the sum of its quarters
+ * plus whatever lump sums its Work Orders' terms place in it.
+ */
+export interface YearLine {
+  fiscalYear: number;
+  /** 'FY26'. */
+  label: string;
+  contracted: number;
+  /** Net, as the quarter ledger's pipeline row is. */
+  pipeline: number;
+  /** contracted + pipeline. */
+  total: number;
+  /** The horizon's quarters that fall in this year. */
+  quarterKeys: string[];
+  /** Lump-sum Work Orders whose term put some of their value in this year. */
+  lumpSumCodes: string[];
+}
+
+/** What no year could hold. A residual, so the years always foot to the portfolio. */
+export interface NoYearLine {
+  contracted: number;
+  pipeline: number;
+  total: number;
+  /** Lump-sum Work Orders with no usable term: the reason, when there is one. */
+  codes: string[];
 }
 
 /** One Work Order row of the contract ledger. */
@@ -208,6 +251,19 @@ export interface ContractModel {
 
   // ---- the tables --------------------------------------------------------
   quarters: QuarterLine[];
+  /**
+   * contracted − Σ quarter cells: the contract no quarter column holds. The
+   * quarter ledger prints it as its own column, so its Contracted row foots.
+   */
+  contractedNoQuarter: number;
+  /** netPipeline − Σ quarter cells. Zero on every store met so far; drawn if not. */
+  pipelineNoQuarter: number;
+  /** Work Orders with value and no quarter to phase it into, in registry order. */
+  lumpSums: LumpSum[];
+  /** Ascending. Every year the horizon touches, and any a lump sum's term adds. */
+  years: YearLine[];
+  /** Null when every euro has a year (to within half a euro). */
+  noYear: NoYearLine | null;
   /** EVERY Work Order, open and closed, in registry order. The footer foots all of them. */
   sows: SowLine[];
   sowEstimateTotal: number;
@@ -255,6 +311,9 @@ export interface ContractModel {
   splitClaim: string;
   splitNote: string;
   quarterCap: string;
+  yearClaim: string;
+  yearNote: string;
+  yearCap: string;
   woClaim: string;
   woCap: string;
   fundClaim: string;
@@ -317,6 +376,51 @@ export function footingShares(amounts: number[], total: number): number[] {
     short -= 1;
   }
   return out.map((tenths) => tenths / 10);
+}
+
+/**
+ * A lump sum spread over the calendar years of its Work Order's term.
+ *
+ * THE TERM IS THE ONLY DATE A LUMP SUM HAS. Every other euro on this page is
+ * phased by the estimate of the project-quarters it was signed for; a Work
+ * Order with no project behind it has none, so before this it sat in no
+ * quarter and no year, and the quarter ledger's Contracted row was short by
+ * exactly its value. The term is the delivery period the order was signed for,
+ * which is the same thing the estimate phasing measures, at month precision.
+ *
+ *   both dates   split by months covered, inclusive ('2026-11' to '2027-02'
+ *                is four months: two in each year)
+ *   one date     the whole of it in that date's year
+ *   neither      null: the caller puts it in No year and names it
+ *
+ * An unreadable date counts as absent, as it does in `formatTerm`. Display
+ * only: the cost engine reads no term, and this function is not in it.
+ */
+export function placeByTerm(
+  amount: number,
+  term: { startDate?: string | null; endDate?: string | null },
+): Map<number, number> | null {
+  const start = isIsoDate(term.startDate) ? term.startDate : null;
+  const end = isIsoDate(term.endDate) ? term.endDate : null;
+  const one = start ?? end;
+  if (one === null) return null;
+  const yearOf = (iso: string): number => Number(iso.slice(0, 4));
+  const monthOf = (iso: string): number => Number(iso.slice(5, 7));
+  if (start === null || end === null) return new Map([[yearOf(one), amount]]);
+
+  const sy = yearOf(start);
+  const ey = yearOf(end);
+  const months = (ey - sy) * 12 + (monthOf(end) - monthOf(start)) + 1;
+  // src/domain/sowFields.ts refuses an end before the start, so this is a
+  // store that predates the rule. Its start is the one date it is sure of.
+  if (months <= 0) return new Map([[sy, amount]]);
+  const out = new Map<number, number>();
+  for (let y = sy; y <= ey; y++) {
+    const from = y === sy ? monthOf(start) : 1;
+    const to = y === ey ? monthOf(end) : 12;
+    out.set(y, (amount * (to - from + 1)) / months);
+  }
+  return out;
 }
 
 export interface ContractModelInput {
@@ -425,6 +529,67 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
   const descoped = official.descopedTotal;
   const netPipeline = official.netPipelineTotal;
   const portfolio = contracted + netPipeline;
+  const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
+  const termOf = new Map(registry.map((r) => [r.code, r] as const));
+
+  // ---- the year ledger -----------------------------------------------------
+  //
+  // A YEAR IS ITS QUARTERS PLUS ITS LUMP SUMS, AND NO YEAR IS A RESIDUAL. The
+  // quarters are the table below it, so a year cannot disagree with the
+  // quarters it claims to sum. A lump sum is a Work Order the roll-up could not
+  // phase (no estimate in any quarter: the same test `deriveOfficialContract`
+  // applies), placed by its term. Whatever is left is computed as
+  // `total − Σ years`, not collected from known causes, so the rows foot to the
+  // banner's portfolio on any store, including one whose shape nobody here has
+  // met yet.
+  const EURO = 0.5;
+  const contractedNoQuarter = contracted - sum(quarters.map((q) => q.contracted));
+  const pipelineNoQuarter = netPipeline - sum(quarters.map((q) => q.pipeline));
+  const lumpSums: LumpSum[] = [];
+  const lumpByYear = new Map<number, number>();
+  const lumpCodesByYear = new Map<number, string[]>();
+  for (const s of official.sows) {
+    let estTotal = 0;
+    s.estByQuarter.forEach((v) => (estTotal += v));
+    if (estTotal > 0 || Math.abs(s.effective) < EURO) continue;
+    const row = termOf.get(s.code);
+    const placed = row ? placeByTerm(s.effective, row) : null;
+    lumpSums.push({ code: s.code, amount: s.effective, placed: placed !== null });
+    placed?.forEach((amount, year) => {
+      lumpByYear.set(year, (lumpByYear.get(year) ?? 0) + amount);
+      const codes = lumpCodesByYear.get(year) ?? [];
+      lumpCodesByYear.set(year, codes);
+      codes.push(s.code);
+    });
+  }
+  const yearKeys = [...new Set([...orderedFiscalYears(quarterKeys), ...lumpByYear.keys()])].sort(
+    (a, b) => a - b,
+  );
+  const years: YearLine[] = yearKeys.map((fy) => {
+    const mine = quarters.filter((q) => q.fiscalYear === fy);
+    const yContracted = sum(mine.map((q) => q.contracted)) + (lumpByYear.get(fy) ?? 0);
+    const yPipeline = sum(mine.map((q) => q.pipeline));
+    return {
+      fiscalYear: fy,
+      label: fiscalYearLabel(fy),
+      contracted: yContracted,
+      pipeline: yPipeline,
+      total: yContracted + yPipeline,
+      quarterKeys: mine.map((q) => q.quarterKey),
+      lumpSumCodes: lumpCodesByYear.get(fy) ?? [],
+    };
+  });
+  const noYearContracted = contracted - sum(years.map((y) => y.contracted));
+  const noYearPipeline = netPipeline - sum(years.map((y) => y.pipeline));
+  const noYear: NoYearLine | null =
+    Math.abs(noYearContracted) < EURO && Math.abs(noYearPipeline) < EURO
+      ? null
+      : {
+          contracted: noYearContracted,
+          pipeline: noYearPipeline,
+          total: noYearContracted + noYearPipeline,
+          codes: lumpSums.filter((l) => !l.placed).map((l) => l.code),
+        };
 
   // COST CONTRACTED IS SUMMED FROM THE PARTS, NOT READ OFF `cost.contractedValue`,
   // and the two can differ legitimately: the engine attributes a cell to a WO
@@ -442,7 +607,6 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
 
   // ---- the Work Order ledger ----------------------------------------------
   const nameOf = new Map(live.map((p) => [p.id, p.name] as const));
-  const termOf = new Map(registry.map((r) => [r.code, r] as const));
   const sows: SowLine[] = official.sows.map((s) => {
     const ids = projectCountByWo.get(s.code) ?? new Set<string>();
     const names = [...ids].map((id) => nameOf.get(id) ?? id).sort((a, b) => a.localeCompare(b));
@@ -463,7 +627,6 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
     };
   });
   const woProjectCount = onAnyWoIds.size;
-  const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
   const sowEstimateTotal = sum(sows.map((s) => s.estimate));
   const sowCreditTotal = sum(sows.map((s) => s.credit));
   const sowOverrideTotal = sum(sows.map((s) => s.override ?? 0));
@@ -563,6 +726,11 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
     costTotal,
     divergence,
     quarters,
+    contractedNoQuarter,
+    pipelineNoQuarter,
+    lumpSums,
+    years,
+    noYear,
     sows,
     sowEstimateTotal,
     sowCreditTotal,
@@ -599,6 +767,9 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
     splitClaim: splitClaimFor(facts),
     splitNote: splitNoteFor(facts),
     quarterCap: quarterCapFor(facts),
+    yearClaim: yearClaimFor(facts),
+    yearNote: yearNoteFor(facts),
+    yearCap: yearCapFor(facts),
     woClaim: woClaimFor(facts),
     woCap: woCapFor(facts),
     fundClaim: fundClaimFor(facts),
@@ -624,6 +795,9 @@ type Facts = Omit<
   | 'splitClaim'
   | 'splitNote'
   | 'quarterCap'
+  | 'yearClaim'
+  | 'yearNote'
+  | 'yearCap'
   | 'woClaim'
   | 'woCap'
   | 'fundClaim'
@@ -797,14 +971,149 @@ function splitNoteFor(f: Facts): string {
 
 function quarterCapFor(f: Facts): string {
   const identity = `Contracted ${money(f.contracted)} plus pipeline ${money(f.netPipeline)} is the ${money(f.portfolio)} portfolio, and every quarter column foots the same way.`;
-  if (!f.priced) {
+  // ONLY WHEN IT IS TRUE. A lump-sum override is contract with no project
+  // estimate behind it, so an unpriced portfolio can still carry one.
+  if (!f.priced && Math.abs(f.portfolio) < 0.5) {
     return (
       `${identity} All three are €0 because every figure in this table is the client estimate ` +
       `and no project carries one — a missing price, not a defended zero.`
     );
   }
-  if (f.descoped > 0) {
-    return `${identity} Pipeline is net: ${money(f.grossPipeline)} priced less ${money(f.descoped)} descoped.`;
+  const netNote =
+    f.descoped > 0
+      ? ` Pipeline is net: ${money(f.grossPipeline)} priced less ${money(f.descoped)} descoped.`
+      : '';
+  return `${identity}${netNote}${noQuarterNote(f)}`;
+}
+
+/**
+ * The No quarter column, explained. Empty when the column is not drawn.
+ *
+ * IT NAMES THE WORK ORDERS ONLY WHEN THEY ARE THE WHOLE OF IT. The column is a
+ * residual (contracted − Σ quarter cells) and the lump sums are one known cause
+ * of it; a sentence that pinned the whole residual on them while some of it
+ * came from elsewhere would be the true-and-wrong sentence this file exists to
+ * prevent.
+ */
+function noQuarterNote(f: Facts): string {
+  if (!hasNoQuarter(f)) return '';
+  const lumpTotal = f.lumpSums.reduce((s, l) => s + l.amount, 0);
+  const n = f.lumpSums.length;
+  if (
+    n > 0 &&
+    Math.abs(lumpTotal - f.contractedNoQuarter) < 0.5 &&
+    Math.abs(f.pipelineNoQuarter) < 0.5
+  ) {
+    // WHERE THE YEAR TABLE PUTS THEM, SAID PER CODE. "Places them by term" over
+    // a set where one has no term is the sentence that is true of most rows.
+    const placed = f.lumpSums.filter((l) => l.placed).map((l) => l.code);
+    const held = f.lumpSums.filter((l) => !l.placed).map((l) => l.code);
+    const where =
+      held.length === 0
+        ? `places ${plural(n, 'it', 'them')} by term`
+        : placed.length === 0
+          ? `holds ${plural(n, 'it', 'them')} in No year until ${plural(n, 'it has', 'they have')} a term`
+          : `places ${listOf(placed)} by term and holds ${listOf(held)} in No year`;
+    return (
+      ` No quarter is ${money(f.contractedNoQuarter)} on ${listOf(f.lumpSums.map((l) => l.code))}, ` +
+      `${plural(n, 'a Work Order', 'Work Orders')} with no project behind ${plural(n, 'it', 'them')} to phase by; ` +
+      `the year table above ${where}.`
+    );
+  }
+  return ` No quarter is ${money(f.contractedNoQuarter + f.pipelineNoQuarter)} of the portfolio the horizon’s quarters do not hold.`;
+}
+
+/** The quarter ledger draws a No quarter column. One test, shared by the view. */
+export function hasNoQuarter(
+  m: Pick<ContractModel, 'contractedNoQuarter' | 'pipelineNoQuarter'>,
+): boolean {
+  return Math.abs(m.contractedNoQuarter) >= 0.5 || Math.abs(m.pipelineNoQuarter) >= 0.5;
+}
+
+/** 'A', 'A and B', 'A, B and C'. */
+function listOf(xs: string[]): string {
+  if (xs.length <= 1) return xs.join('');
+  return `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+}
+
+// ---- the year band --------------------------------------------------------
+
+/**
+ * A year's contracted share as words, and never a rounding that lies.
+ *
+ * "100% signed" while a euro of pipeline is open, or "0% signed" over a year
+ * that carries contract, is the superlative-over-a-rounding failure the
+ * Cockpit shipped: the figure rounds, the claim does not. So the ends are
+ * words that are only said when they are exact, and everything between them
+ * is held to 1..99.
+ */
+function signedShare(y: YearLine): string {
+  const p = signedPct(y.contracted, y.pipeline);
+  if (p === 100) return `${y.label} is fully signed`;
+  if (p === 0) return `${y.label} has nothing signed`;
+  return `${y.label} is ${p}% signed`;
+}
+
+/**
+ * Contracted as a whole percent of contracted + pipeline, where 100 and 0 are
+ * only ever EXACT: anything with half a euro on both sides is held to 1..99.
+ * Null when there is nothing to split. Exported because the year table prints
+ * it beside each bar, and the claim above it must print the same number.
+ */
+export function signedPct(contracted: number, pipeline: number): number | null {
+  const c = Math.max(0, contracted);
+  const p = Math.max(0, pipeline);
+  if (c < 0.5 && p < 0.5) return null;
+  if (p < 0.5) return 100;
+  if (c < 0.5) return 0;
+  return Math.min(99, Math.max(1, Math.round((c / (c + p)) * 100)));
+}
+
+function yearClaimFor(f: Facts): string {
+  const carrying = f.years.filter((y) => y.total >= 0.5);
+  if (carrying.length === 0) {
+    if (f.portfolio >= 0.5) return 'None of the portfolio has a year yet.';
+    return f.priced
+      ? 'No year carries any contract value yet.'
+      : 'No year carries a price the client has agreed.';
+  }
+  if (carrying.length === 1) {
+    const y = carrying[0];
+    if (y.pipeline < 0.5) return `${signedShare(y)}: ${money(y.contracted)} on Work Orders.`;
+    return `${signedShare(y)}: ${money(y.pipeline)} of it is still pipeline.`;
+  }
+  return `${carrying.map(signedShare).join('; ')}.`;
+}
+
+function yearNoteFor(f: Facts): string {
+  const head =
+    'A year is the calendar year: the sum of its quarters in the table below, at client estimate.';
+  const placed = f.lumpSums.filter((l) => l.placed).map((l) => l.code);
+  const lumps =
+    placed.length === 0
+      ? ''
+      : ` ${listOf(placed)} ${plural(placed.length, 'has', 'have')} no project and so no quarter; ` +
+        `${plural(placed.length, 'it is', 'they are')} placed by ${plural(placed.length, 'its', 'their')} term.`;
+  if (!f.noYear) return `${head}${lumps}`;
+  const codes = f.noYear.codes;
+  const n = codes.length;
+  const rest =
+    n > 0
+      ? ` ${listOf(codes)} ${plural(n, 'has', 'have')} neither a quarter nor a term, so ` +
+        `${money(f.noYear.total)} sits in No year. Give ${plural(n, 'it', 'them')} a term under ` +
+        `Data & Settings → Work Orders and ${plural(n, 'it moves', 'they move')} into ${plural(n, 'its', 'their')} year.`
+      : ` ${money(f.noYear.total)} of the portfolio falls in no quarter of the horizon, so it sits in No year.`;
+  return `${head}${lumps}${rest}`;
+}
+
+function yearCapFor(f: Facts): string {
+  const terms = f.years.map((y) => `${y.label} ${money(y.total)}`);
+  if (f.noYear) terms.push(`no year ${money(f.noYear.total)}`);
+  const identity =
+    `${terms.join(' + ')} = the ${money(f.portfolio)} portfolio: ` +
+    `${money(f.contracted)} contracted and ${money(f.netPipeline)} pipeline, and every row foots the same way.`;
+  if (!f.priced && f.portfolio < 0.5) {
+    return `${identity} All of it is €0 because no project carries a client estimate.`;
   }
   return identity;
 }

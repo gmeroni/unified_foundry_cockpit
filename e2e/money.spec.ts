@@ -205,6 +205,24 @@ const MONEY: Record<RouteName, string[]> = {
     '€66,050',
     '€157,350',
     '€618,480',
+    // The year band, NEW and deliberately re-pinned: it sits between funding and
+    // the quarter ledger it sums. Its claim and note quote no figure on the seed
+    // (nothing is priced, so it says so in words). Then the one year row
+    // (contracted, pipeline, total), the footer's same three, and the caption's
+    // identity: FY26, the portfolio, contracted, pipeline, and the closing "all
+    // of it is €0". Full euro rather than thousands, so every cell carries a
+    // symbol. No No year row and no No quarter column: the seed has no lump sum.
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
+    '€0',
     // The portfolio band's caution: the official total, then the cost and its
     // two halves.
     '€0',

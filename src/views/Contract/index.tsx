@@ -16,8 +16,11 @@
 //                      internal cost of the same work, on the SAME scale
 //   2. the funding     what that cost is paid out of: four sources, one bar,
 //                      four tiles, on the cost basis
-//   3. the portfolio   the contract by quarter, at the basis it is written in
-//   4. the WO table    which orders make up Contracted, who owns them, what
+//   3. the year        the contract by calendar year, each year its own split;
+//                      the question people ask ("what did we sign for 26?"),
+//                      so it sits directly above the quarters it sums
+//   4. the portfolio   the contract by quarter, at the basis it is written in
+//   5. the WO table    which orders make up Contracted, who owns them, what
 //      beside the rail they run to, and the one editable cell; beside it the work
 //                      running outside any of them
 //
@@ -50,6 +53,7 @@ import { todayIso } from '@/derive/workOrderTerm';
 import { buildContractModel } from './contractModel';
 import { HeroBars } from './HeroBars';
 import { PortfolioRead } from './PortfolioRead';
+import { YearRead } from './YearRead';
 import { WorkOrderLedger } from './WorkOrderLedger';
 import { FundingLedger } from './FundingLedger';
 import { ExposureRail } from './ExposureRail';
@@ -122,6 +126,8 @@ export function Contract() {
       />
 
       <FundingLedger model={model} />
+
+      <YearRead model={model} />
 
       <PortfolioRead model={model} />
 
