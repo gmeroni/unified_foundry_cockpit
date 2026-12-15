@@ -246,6 +246,21 @@ export interface BusinessDayOverride {
   businessDays: number; // overrides the computed Mon–Fri count
 }
 
+/**
+ * One entry on the project-name masterdata: a name a project is SUPPOSED to be
+ * called by ('Upload Hub' — never 'Upload Hub - Q4.26'; the quarters, the WO and
+ * the funding tell two tranches apart, not the name).
+ *
+ * NAMES ONLY, and nothing points at one: `Project.name` stays free text and is
+ * compared to this list by value (src/derive/projectNames.ts). A project whose
+ * name is not on it is allowed, and marked. Trimmed, non-empty and unique
+ * ignoring case — src/state/validation.ts, the slice and the schema all say so.
+ */
+export interface ProjectName {
+  id: ID;
+  name: string;
+}
+
 export interface AppState {
   schemaVersion: number; // current = CURRENT_SCHEMA_VERSION (domain/schemaVersion.ts)
   /**
@@ -276,5 +291,7 @@ export interface AppState {
   sows: Sow[];
   rateConfig: RateConfig;
   businessDayOverrides: BusinessDayOverride[];
+  /** The standard project names, in the order they were added (schema v14). */
+  projectNames: ProjectName[];
   meta: { appName: string; createdAt: string; updatedAt: string };
 }

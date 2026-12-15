@@ -37,6 +37,7 @@ function costState(partial: Partial<AppState> = {}): AppState {
       newFlexPremiumRate: 120,
     },
     businessDayOverrides: [{ monthKey: '2026-07', businessDays: 20 }],
+    projectNames: [],
     meta: { appName: 'test', createdAt: '', updatedAt: '' },
     ...partial,
   };

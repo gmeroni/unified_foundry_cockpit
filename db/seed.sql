@@ -14,7 +14,7 @@
 
 -- meta (1)
 INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_label, revision) VALUES
-  (1, 13, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
+  (1, 14, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
 
 -- rate_config (1)
 --
@@ -403,3 +403,18 @@ INSERT INTO business_day_override (month_key, business_days, seq) VALUES
   ('2026-07', 23, 0),
   ('2026-08', 21, 1),
   ('2026-09', 22, 2);
+
+-- project_name (7)
+--
+-- The project-name masterdata (schema v14). Seven of the eight projects above
+-- are on it; 'Harbour Onboarding' is left OFF on purpose, so a fresh database
+-- and the browser fixture show the off-list marker and the Data page's "Off
+-- the list" block with something in them. Invented, like every name here.
+INSERT INTO project_name (id, seq, name) VALUES
+  ('pn-01', 0, 'Atlas Consolidation'),
+  ('pn-02', 1, 'Beacon Rollout'),
+  ('pn-03', 2, 'Cinder Migration'),
+  ('pn-04', 3, 'Delta Reporting'),
+  ('pn-05', 4, 'Ember Gateway'),
+  ('pn-06', 5, 'Fathom Analytics'),
+  ('pn-07', 6, 'Girder Refresh');

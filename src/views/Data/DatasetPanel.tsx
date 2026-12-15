@@ -1,4 +1,4 @@
-// 05 · Dataset — export, import, reset, and the two facts about where this
+// 06 · Dataset — export, import, reset, and the two facts about where this
 // lives that nobody can discover from a button.
 //
 // WAS `DataToolbar.tsx`. A toolbar is a row of buttons; this is a panel with

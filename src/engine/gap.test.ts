@@ -61,6 +61,7 @@ function baseState(partial: Partial<AppState>): AppState {
       newFlexPremiumRate: 840,
     },
     businessDayOverrides: [],
+    projectNames: [],
     meta: { appName: 'test', createdAt: '', updatedAt: '' },
     ...partial,
   };

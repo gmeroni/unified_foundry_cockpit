@@ -192,15 +192,52 @@
   line-height: 1;
 }
 
+/* A FLEX ROW SO THE NAME, NOT THE MARK, IS WHAT ELLIPSES. The ellipsis used to
+   be on the heading itself; with an off-list mark after the text it would cut
+   the mark first, which is the one part of a long name worth keeping. */
 .pc-sum__name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
   margin: 0;
   font-family: inherit;
   font-size: var(--fs-lg);
   font-weight: 600;
   color: var(--c-text);
+}
+
+.pc-sum__text {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ---- Off the standard name list (OffListMark.tsx) ----------------------- *
+ *
+ * A CAUTION, NOT AN ERROR: --c-warn, which DESIGN.md gives labels at 4.5:1 in
+ * both themes, and never --c-deficit. An off-list name saves like any other.
+ * The WORD is the second channel, because colour is never the only one, and
+ * the outline is the chip grammar the WO chips beside it already speak. The
+ * wash is 8%, the figure the funding chips settled on to hold AA in dark.
+ * `flex: none` so a long name squeezes itself and never the mark. */
+.offlist-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 1px var(--sp-2);
+  border: 1px solid color-mix(in srgb, var(--c-warn) 55%, transparent);
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--c-warn) 8%, var(--c-surface));
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: normal;
+  color: var(--c-warn);
+  white-space: nowrap;
+  cursor: help;
 }
 
 .pc-sum__value {

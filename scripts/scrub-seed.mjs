@@ -46,6 +46,10 @@ const TEXT_COLUMNS = {
   sow: { code: 0, label: 2, owner: 5 },
   estimate_row: { role_label: 3 },
   project_wo: { sow_code: 3 },
+  // The standard-name list (schema v14) holds project names, and must map
+  // through the SAME vocabulary as project.name (ALIAS below), or a standard
+  // name would stop matching the project it standardises.
+  project_name: { name: 2 },
   // meta is deliberately absent. `app_name` is the product's own name and
   // `period_label` is a domain constant -- neither appears in the live dataset,
   // and `period_label` is a quoted literal in time.ts, cost.ts, period.ts and
@@ -159,6 +163,9 @@ const maps = new Map(); // "table.column" -> Map(original -> replacement)
  * Columns that share ONE vocabulary, and so must share one mapping.
  *
  * - project_wo.sow_code is a foreign key onto sow.code.
+ * - project_name.name is matched against project.name BY VALUE
+ *   (src/derive/projectNames.ts), so the two need one mapping or every
+ *   standard name would scrub into an off-list one.
  * - estimate_row.role_label and skill_profile.name are the same label space:
  *   src/domain/roles.ts maps role labels onto skills and several labels
  *   collapse onto one skill, so a value appearing in both columns MUST get the
@@ -167,6 +174,7 @@ const maps = new Map(); // "table.column" -> Map(original -> replacement)
  */
 const ALIAS = {
   'project_wo.sow_code': 'sow.code',
+  'project_name.name': 'project.name',
   'skill_profile.name': 'estimate_row.role_label',
 };
 

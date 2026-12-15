@@ -398,6 +398,27 @@ function migrateV12toV13(s: RawState): RawState {
 }
 
 /**
+ * v13 -> v14: the project-name masterdata, `projectNames`, starts EMPTY.
+ *
+ * Nothing is backfilled from the projects, deliberately: which names are
+ * standard is a decision, and reading one off the current names would bless
+ * every tranche suffix and near-duplicate the list exists to retire. An empty
+ * list flags nothing (src/derive/projectNames.ts), so a pre-v14 file looks
+ * exactly as it did until somebody adds a name.
+ *
+ * The same empty list db/migrations/0007_project_name.sql creates and
+ * db/sqliteSource.ts presents. Unlike v13's optional Sow fields this one is
+ * SUPPLIED, not left absent: `projectNames` is a collection, every collection
+ * must be an array (validateAppState, db/wire.ts), and the store's own export
+ * always carries it. A file that already carries one -- a v14 file mislabelled
+ * v13 -- keeps it, and validateAppState judges it.
+ */
+function migrateV13toV14(s: RawState): RawState {
+  if (s.projectNames !== undefined) return s;
+  return { ...s, projectNames: [] };
+}
+
+/**
  * The ordered migration chain, each step tagged with the version it produces.
  *
  * Every step is also individually idempotent, and until now the chain relied on
@@ -425,6 +446,7 @@ const MIGRATIONS: ReadonlyArray<MigrationStep> = [
   { to: 11, apply: migrateV10toV11 },
   { to: 12, apply: migrateV11toV12 },
   { to: 13, apply: migrateV12toV13 },
+  { to: 14, apply: migrateV13toV14 },
 ];
 
 /** A Work Order date that went through a JavaScript Date at UTC midnight and back out as JSON. */

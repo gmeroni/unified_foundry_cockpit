@@ -120,6 +120,7 @@ const COLLECTION_TABLES = {
   estimate: 'estimates',
   sow: 'sows',
   business_day_override: 'businessDayOverrides',
+  project_name: 'projectNames',
 };
 
 /** snake_case column -> the domain's camelCase field. `md` is an acronym in this domain. */

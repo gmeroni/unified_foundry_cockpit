@@ -42,6 +42,7 @@ import type {
   EstimateRow,
   MonthKey,
   Project,
+  ProjectName,
   RateConfig,
   Resource,
   SkillProfile,
@@ -51,17 +52,19 @@ import type { CostBreakdown } from '@/engine';
 import { businessDaysInMonth, monthLabel, quarterKeyOf } from '@/engine';
 import { RATE_CUTOFF_ISO, rateCard } from '@/domain/rates';
 import { describeSowReferences, sowReferences } from '@/derive/sowReferences';
+import { projectNameKey, projectNameReport } from '@/derive/projectNames';
 import { formatMoney } from '@/lib/format';
 import { countWord, plural } from '@/lib/words';
 
-/** The five panels, in page order. The ToC, the eyebrow's count and the
- *  anchors all read this, so a sixth panel cannot arrive half-registered. */
+/** The six panels, in page order. The ToC, the eyebrow's count and the
+ *  anchors all read this, so a seventh panel cannot arrive half-registered. */
 export const PANELS = [
   { id: 'skills', n: '01', title: 'Skill profiles' },
   { id: 'rates', n: '02', title: 'Rate card' },
   { id: 'days', n: '03', title: 'Business days' },
   { id: 'wo', n: '04', title: 'Work Order registry' },
-  { id: 'dataset', n: '05', title: 'Dataset' },
+  { id: 'names', n: '05', title: 'Project names' },
+  { id: 'dataset', n: '06', title: 'Dataset' },
 ] as const;
 
 export type PanelId = (typeof PANELS)[number]['id'];
@@ -149,6 +152,36 @@ export interface SowRowModel {
   removalBlockedBy: string | undefined;
 }
 
+/** One standard project name, as the register shows it. */
+export interface ProjectNameRowModel {
+  id: string;
+  name: string;
+  /** 1-based position in the list, which is the order names were added in. */
+  position: number;
+  /** Projects carrying it, archived included -- what removing it turns off-list. */
+  projects: number;
+  archived: number;
+  /** 'one archived', or null when none is. Beside the count, never instead of it. */
+  archivedNote: string | null;
+  /** The ConfirmDialog's sentence: what removing it does, with the count. */
+  removeMessage: string;
+}
+
+/** One name projects carry that is not on the list. */
+export interface OffListRowModel {
+  name: string;
+  projects: number;
+  archived: number;
+  /** 'all archived' / 'one archived', or null. */
+  archivedNote: string | null;
+  /** False when the list already holds it ignoring case (or "Add all" took an earlier spelling). */
+  addable: boolean;
+  /** Why "Add as standard" is off, when it is. */
+  blockedReason: string | null;
+  /** The standard name to rename these projects to, where one fits. */
+  suggestion: string | null;
+}
+
 export type RateIssueKind = 'premium-below-simple' | 'zero';
 
 export interface RateIssueModel {
@@ -229,6 +262,27 @@ export interface DataModel {
   rateFootnote: string;
   daysFootnote: string;
   sowFootnote: string;
+
+  // ---- the project-name masterdata (schema v14)
+  projectNames: ProjectNameRowModel[];
+  /** False while the list is empty, when nothing on the Demand page is flagged. */
+  hasNameList: boolean;
+  offList: OffListRowModel[];
+  /** What "Add all" adds, in order: every addable off-list name except one that looks like a tranche of a standard name. */
+  addableNames: string[];
+  /**
+   * Every standard name by its uniqueness key (normalised, case-folded), so the
+   * add and rename fields can say "already on the list" before the press. A
+   * lookup, not a count: the store refuses the same thing again on the press.
+   */
+  standardNameKeys: ReadonlyMap<string, string>;
+  /** Live projects on a standard name, of all live projects. Null without a list. */
+  nameConformance: { standard: number; live: number } | null;
+  /** The heading sentence over the "Off the list" block. */
+  offListLead: string;
+  projectNamesFootnote: string;
+  /** The rail's opening sentence, which names how many panels are shared state. */
+  railNote: string;
 }
 
 export interface BuildDataModelInput {
@@ -237,6 +291,8 @@ export interface BuildDataModelInput {
   estimateRows: ReadonlyArray<EstimateRow>;
   projects: ReadonlyArray<Project>;
   sows: ReadonlyArray<Sow>;
+  /** The project-name masterdata, in list order. */
+  projectNames: ReadonlyArray<ProjectName>;
   rateConfig: RateConfig;
   businessDayOverrides: ReadonlyArray<BusinessDayOverride>;
   /** The estimate horizon, chronological. */
@@ -365,6 +421,7 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
     estimateRows,
     projects,
     sows,
+    projectNames,
     rateConfig,
     businessDayOverrides,
     months,
@@ -482,6 +539,49 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
 
   const contractedProjects = live.filter((p) => Object.keys(p.woByQuarter).length > 0).length;
 
+  // ---- project names ------------------------------------------------------
+  // src/derive/projectNames.ts owns the match (normalised, then exact and
+  // case-sensitive) and the rule that an empty list flags nothing. This block
+  // only words it.
+  const names = projectNameReport(projects, projectNames);
+  const archivedNote = (archived: number, total: number): string | null =>
+    archived === 0 ? null : archived === total ? 'all archived' : `${countWord(archived)} archived`;
+  const projectNameRows: ProjectNameRowModel[] = names.usage.map((u, i) => {
+    const n = u.projects;
+    return {
+      id: u.id,
+      name: u.name,
+      position: i + 1,
+      projects: n,
+      archived: u.archived,
+      archivedNote: archivedNote(u.archived, n),
+      removeMessage:
+        n === 0
+          ? `No project is called “${u.name}”, so removing it marks nothing. It stops being suggested when a project is named on the estimates screen.`
+          : `${capitalise(countWord(n))} ${plural(n, 'project is', 'projects are')} called “${u.name}”${u.archived > 0 ? ` (${countWord(u.archived)} archived)` : ''}. Removing it leaves ${plural(n, 'that name', 'their names')} exactly as ${plural(n, 'it is', 'they are')} and marks ${plural(n, 'it', 'them')} off the list.`,
+    };
+  });
+  const addableSet = new Set(names.addable);
+  const offListRows: OffListRowModel[] = names.offList.map((g) => ({
+    name: g.name,
+    projects: g.projects,
+    archived: g.archived,
+    archivedNote: archivedNote(g.archived, g.projects),
+    addable: addableSet.has(g.name),
+    blockedReason: g.sameButCase
+      ? `Differs from “${g.sameButCase}” only in case. Rename these projects to it on the estimates screen instead.`
+      : addableSet.has(g.name)
+        ? null
+        : 'Another spelling of this name, differing only in case, is listed above it.',
+    suggestion: g.suggestion,
+  }));
+  const standardNameKeys = new Map<string, string>();
+  for (const n of projectNames) {
+    const key = projectNameKey(n.name);
+    if (!standardNameKeys.has(key)) standardNameKeys.set(key, n.name);
+  }
+  const offListLive = names.offList.reduce((s, g) => s + g.projects - g.archived, 0);
+
   // ---- the rate card ------------------------------------------------------
   const card = rateCard(rateConfig);
   const cutoff = cutoffLabel(RATE_CUTOFF_ISO);
@@ -583,6 +683,27 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
         : `${capitalise(countWord(movedCount))} of ${countWord(overriddenCount)} overridden ${plural(overriddenCount, 'month')} ${plural(movedCount, 'moves', 'move')} the count, against ${calendarDays} days on the calendar. ` +
           'The calendar count never disappears: it sits beside the field as a value, because what you replaced is a fact and the replacement is a setting.');
 
+  const conformance = names.conformance;
+  const offListLead = !names.hasList
+    ? offListRows.length === 0
+      ? 'No project has a name yet.'
+      : `Nothing is standard yet, so nothing is flagged. These are the ${countWord(offListRows.length)} ${plural(offListRows.length, 'name')} projects carry today; add the right ones and the rest start showing as off the list.`
+    : offListRows.length === 0
+      ? 'Every project uses a standard name.'
+      : `${capitalise(countWord(offListRows.length))} ${plural(offListRows.length, 'name is', 'names are')} in use and not on the list. Each one is allowed, and marked on the estimates screen until it is standardised or added here.` +
+        (names.addable.length > names.addAll.length
+          ? ` “Add all” skips a name that looks like a tranche of a standard one; add it on its own row if it really is separate work.`
+          : '');
+
+  const projectNamesFootnote =
+    conformance === null
+      ? 'The list is empty, so the estimates screen suggests nothing and flags nothing. Two projects may share a standard name: their quarters, Work Order and funding are what tell them apart.'
+      : `${capitalise(countWord(conformance.standard))} of ${countWord(conformance.live)} live ${plural(conformance.live, 'project uses', 'projects use')} a standard name` +
+        (offListLive > 0
+          ? `; ${countWord(offListLive)} ${plural(offListLive, 'is', 'are')} off the list. `
+          : '. ') +
+        'Archived projects are counted in the register and the list below, not here. Matching ignores extra spaces and never ignores case.';
+
   const uncontracted = live.length - contractedProjects;
   const sowFootnote =
     'Renaming a Work Order changes what people read, never what the exports point at. ' +
@@ -631,6 +752,16 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
     rateFootnote,
     daysFootnote,
     sowFootnote,
+
+    projectNames: projectNameRows,
+    hasNameList: names.hasList,
+    offList: offListRows,
+    addableNames: names.addAll,
+    standardNameKeys,
+    nameConformance: conformance,
+    offListLead,
+    projectNamesFootnote,
+    railNote: `These ${countWord(PANELS.length)} panels are shared state. There is no per-user copy, no draft, and no undo beyond an export you took yourself.`,
   };
 }
 
@@ -649,6 +780,7 @@ export function dataModelInputFromState(
     estimateRows: state.estimateRows,
     projects: state.projects,
     sows: state.sows,
+    projectNames: state.projectNames,
     rateConfig: state.rateConfig,
     businessDayOverrides: state.businessDayOverrides,
     months: state.estimateMonths,

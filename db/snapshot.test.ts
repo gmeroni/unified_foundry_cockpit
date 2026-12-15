@@ -429,3 +429,38 @@ describe('CLEAR_ORDER', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE PROJECT-NAME LIST (schema v14) -- a collection with no `ord`, so its
+// array order IS its order, and a whole-snapshot write must reproduce it and
+// must not leave a removed name behind.
+// ---------------------------------------------------------------------------
+describe('projectNames', () => {
+  it('round-trips the list in array order, not alphabetically', async () => {
+    const names = [
+      { id: 'pn-z', name: 'Zephyr Upload' },
+      { id: 'pn-a', name: 'Atlas Consolidation' },
+      { id: 'pn-m', name: 'Mid Tranche' },
+    ];
+    const after = await roundTrip({ ...seedState(), projectNames: names });
+    expect(after.projectNames).toEqual(names);
+  });
+
+  it('clears a removed name on the next whole-snapshot write (CLEAR_ORDER)', async () => {
+    const seed = seedState();
+    await store(seed);
+    const fewer = { ...seed, projectNames: seed.projectNames.slice(1) };
+    expect((await roundTrip(fewer, 2)).projectNames).toEqual(fewer.projectNames);
+  });
+
+  it('refuses a list holding one name twice ignoring case -- the lower(name) index', async () => {
+    const bad = {
+      ...seedState(),
+      projectNames: [
+        { id: 'a', name: 'Upload Hub' },
+        { id: 'b', name: 'UPLOAD HUB' },
+      ],
+    };
+    await expect(store(bad)).rejects.toThrow(/project_name_name_lower_key/);
+  });
+});

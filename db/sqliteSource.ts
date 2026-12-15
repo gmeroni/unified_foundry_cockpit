@@ -58,6 +58,13 @@
 // `sow.owner`, `sow.start_date` and `sow.end_date` (schema v13) are the third,
 // fourth and fifth, all `null` -- what db/migrations/0006_sow_owner_term.sql
 // leaves -- for the same reason.
+//
+// A SECOND TABLE IS PRESENTED RATHER THAN READ: `project_name` (schema v14),
+// the project-name masterdata. Nothing to derive -- which names are standard is
+// a decision the file never recorded -- so it is presented EMPTY, which is what
+// db/migrations/0007_project_name.sql creates and `migrateV13toV14` supplies.
+// It is in CLEAR_ORDER, so by the dividing line below it is grown here rather
+// than carved out of the fidelity check.
 
 import { DatabaseSync } from 'node:sqlite';
 import type { Queryable } from './pg.ts';
@@ -137,17 +144,13 @@ function normalise(rows: unknown[], table: string | null): unknown[] {
 }
 
 /**
- * The one table this source presents but does not hold. See the header.
+ * The statement db/snapshot.ts's READ_STATEMENTS sends for a presented table,
+ * and -- because `orderBy()` there picks `seq` off the catalogue -- the same
+ * string scripts/live-store.mjs's `readAllRows` builds. Compared
+ * whitespace-collapsed and lower-cased, so neither caller has to match it byte
+ * for byte.
  */
-const DERIVED_TABLE = 'resource_quarter';
-
-/**
- * The statement db/snapshot.ts's READ_STATEMENTS sends for it, and -- because
- * `orderBy()` there picks `seq` off the catalogue -- the same string
- * scripts/live-store.mjs's `readAllRows` builds. Compared whitespace-collapsed
- * and lower-cased, so neither caller has to match it byte for byte.
- */
-const DERIVED_READ = `select * from ${DERIVED_TABLE} order by seq`;
+const readOf = (table: string): string => `select * from ${table} order by seq`;
 
 /**
  * THE RULE, in SQLite dialect. `week_key` is 'YYYY-MM-Wn', so substr(...,6,2) is
@@ -207,6 +210,21 @@ const DERIVED_SQL = `
 `;
 
 /**
+ * `project_name`, presented empty: no rows, in SQLite dialect (`WHERE 0`), so it
+ * goes through the same `prepare().all()` as every other read.
+ */
+const EMPTY_PROJECT_NAME_SQL = 'SELECT NULL AS id, NULL AS seq, NULL AS name WHERE 0';
+
+/**
+ * The tables this source presents but does not hold, and the statement that
+ * answers each one's read. See the header.
+ */
+const PRESENTED: Readonly<Record<string, string>> = {
+  resource_quarter: DERIVED_SQL,
+  project_name: EMPTY_PROJECT_NAME_SQL,
+};
+
+/**
  * The statement that actually reaches `db.prepare`.
  *
  * Substituted HERE rather than narrowed in `readLayout`, whose own comment
@@ -233,18 +251,21 @@ const DERIVED_SQL = `
  */
 function resolveStatement(sql: string): string {
   const normalised = sql.trim().replace(/;+$/, '').replace(/\s+/g, ' ').toLowerCase();
-  if (normalised === DERIVED_READ) return DERIVED_SQL;
-  if (!normalised.includes(DERIVED_TABLE)) return sql;
-  throw new Error(
-    `openSqliteSource: ${DERIVED_TABLE} is DERIVED here, not stored, and only ` +
-      `\`${DERIVED_READ}\` is answered -- got \`${sql.trim()}\`. See the header.`,
-  );
+  for (const [table, answer] of Object.entries(PRESENTED)) {
+    if (normalised === readOf(table)) return answer;
+    if (!normalised.includes(table)) continue;
+    throw new Error(
+      `openSqliteSource: ${table} is DERIVED here, not stored, and only ` +
+        `\`${readOf(table)}\` is answered -- got \`${sql.trim()}\`. See the header.`,
+    );
+  }
+  return sql;
 }
 
 export interface SqliteSource extends Queryable {
   /**
    * Every table this source presents, alphabetically -- the file's own, plus the
-   * derived one, so a caller enumerating it sees the same set db/snapshot.ts
+   * presented ones, so a caller enumerating it sees the same set db/snapshot.ts
    * reads. Used by the row-level fidelity check.
    */
   tableNames(): string[];
@@ -286,7 +307,7 @@ export function openSqliteSource(file: string): SqliteSource {
       // string sort is code-unit order, which is what SQLite's ORDER BY name
       // already gave (BINARY collation, and every table name here is lowercase
       // and underscores), so the merged list stays in the order the doc promises.
-      return [...stored, DERIVED_TABLE].sort();
+      return [...stored, ...Object.keys(PRESENTED)].sort();
     },
     close(): void {
       db.close();

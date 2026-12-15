@@ -94,6 +94,12 @@ export interface DbProjectEstimateMonth {
   month_key: string;
 }
 
+export interface DbProjectName {
+  id: string;
+  seq: number;
+  name: string;
+}
+
 export interface DbProjectWo {
   project_id: string;
   seq: number;
@@ -164,6 +170,7 @@ export interface TableRows {
   period_month: DbPeriodMonth;
   project: DbProject;
   project_estimate_month: DbProjectEstimateMonth;
+  project_name: DbProjectName;
   project_wo: DbProjectWo;
   rate_config: DbRateConfig;
   resource: DbResource;

@@ -266,6 +266,21 @@ CREATE TABLE business_day_override (
   seq           integer NOT NULL UNIQUE
 );
 
+-- The project-name masterdata: the names a project is SUPPOSED to be called by.
+-- Names only -- no aliases -- and deliberately NO foreign key from
+-- `project.name`: an off-list name is allowed, marked and listed
+-- (src/derive/projectNames.ts), never refused. Trimmed, non-empty and unique
+-- ignoring case; the app refuses all three first, these are the backstops.
+-- db/migrations/0007_project_name.sql carries the argument.
+CREATE TABLE project_name (
+  id   text    PRIMARY KEY,
+  seq  integer NOT NULL UNIQUE,
+  name text    NOT NULL,
+  CONSTRAINT project_name_name_trimmed CHECK (name <> '' AND name = btrim(name))
+);
+
+CREATE UNIQUE INDEX project_name_name_lower_key ON project_name (lower(name));
+
 -- ---------------------------------------------------------------------------
 -- Authorisation. WHO MAY WRITE THE COCKPIT -- and nothing else about who they
 -- are, which is Auth0's job.
@@ -276,7 +291,7 @@ CREATE TABLE business_day_override (
 -- convenience that a user can change; keying on one would silently re-point a
 -- role at whoever takes the address next.
 --
--- NOT IN `CLEAR_ORDER`. db/snapshot.ts DELETEs fourteen tables and re-inserts
+-- NOT IN `CLEAR_ORDER`. db/snapshot.ts DELETEs every snapshot table and re-inserts
 -- the whole snapshot on every save, so a role table caught in that would delete
 -- every permission on every autosave -- roughly every five seconds, in a shared
 -- editor. This table is reference data owned by the migrations, exactly like

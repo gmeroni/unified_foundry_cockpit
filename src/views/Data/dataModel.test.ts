@@ -144,6 +144,7 @@ function build(over: Partial<Parameters<typeof buildDataModel>[0]> = {}) {
     estimateRows: estimateRows(),
     projects: SEED_PROJECTS,
     sows: SEED_SOWS,
+    projectNames: [],
     rateConfig: RATES,
     businessDayOverrides: SEED_OVERRIDES,
     months: ['2026-07', '2026-08', '2026-09'],
@@ -426,7 +427,7 @@ describe('the prose', () => {
   // Each panel on screen has an entry in the rail's table of contents, and the
   // eyebrow counts the same array. A sixth panel cannot arrive half-registered.
   it('counts the panels from the array that renders them', () => {
-    expect(build().eyebrow).toBe('Shared setup · 5 panels · not per-user');
+    expect(build().eyebrow).toBe('Shared setup · 6 panels · not per-user');
   });
 });
 

@@ -474,8 +474,9 @@ describe('duplicateProject', () => {
     const copy = s().duplicateProject(src.id, target)!;
     expect(copy).toBeTruthy();
 
-    // Defaults: renamed, split off, every quarter pipeline, active, no credit.
-    expect(copy.name).toBe(`${src.name} (copy)`);
+    // Defaults: same name (no tranche suffix), split off, every quarter
+    // pipeline, active, no credit.
+    expect(copy.name).toBe(src.name);
     expect(copy.fundingSplit).toBeNull();
     expect(copy.woByQuarter).toEqual({});
     expect(copy.descoped).toBe(false);
@@ -1030,5 +1031,66 @@ describe('removeSow / addSow — never a snapshot the next save would 400', () =
     expect(s().addSow(existing)).toBeNull();
     expect(s().addSow('   ')).toBeNull();
     expect(s().data).toBe(before);
+  });
+});
+
+describe('project-name masterdata', () => {
+  const names = () => s().data.projectNames.map((n) => n.name);
+
+  it('adds a name normalised, and refuses an empty one or a duplicate ignoring case', () => {
+    const added = s().addProjectName('  Upload   Hub ');
+    expect(added).toMatchObject({ ok: true, entry: { name: 'Upload Hub' } });
+    expect(names()).toContain('Upload Hub');
+
+    const empty = s().addProjectName('   ');
+    expect(empty).toMatchObject({ ok: false, reason: 'empty' });
+    const dup = s().addProjectName('upload HUB');
+    expect(dup).toMatchObject({ ok: false, reason: 'duplicate', existing: { name: 'Upload Hub' } });
+    expect(names().filter((x) => x.toLowerCase() === 'upload hub')).toHaveLength(1);
+  });
+
+  it('adds several in one snapshot, refusing repeats within the batch', () => {
+    const count = s().data.projectNames.length;
+    const result = s().addProjectNames(['Ledger Sync', 'ledger sync', '', 'Atlas Consolidation']);
+    expect(result.added.map((n) => n.name)).toEqual(['Ledger Sync']);
+    expect(result.refused).toBe(3);
+    expect(s().data.projectNames).toHaveLength(count + 1);
+  });
+
+  it('renames a name AND every project using it, and returns the count', () => {
+    const entry = s().data.projectNames.find((n) => n.name === 'Atlas Consolidation')!;
+    const project = s().data.projects.find((p) => p.name === 'Atlas Consolidation')!;
+    const twin = s().duplicateProject(project.id, 'Q4.26')!;
+    expect(twin.name).toBe('Atlas Consolidation');
+
+    const result = s().renameProjectName(entry.id, 'Atlas Platform');
+    expect(result).toEqual({ ok: true, renamed: 2 });
+    expect(names()).toContain('Atlas Platform');
+    expect(s().data.projects.filter((p) => p.name === 'Atlas Platform')).toHaveLength(2);
+    expect(s().data.projects.some((p) => p.name === 'Atlas Consolidation')).toBe(false);
+  });
+
+  it('refuses a rename onto another name ignoring case, but allows a change of case alone', () => {
+    const entry = s().data.projectNames.find((n) => n.name === 'Beacon Rollout')!;
+    expect(s().renameProjectName(entry.id, 'cinder migration')).toMatchObject({
+      ok: false,
+      reason: 'duplicate',
+    });
+    expect(s().renameProjectName(entry.id, 'Beacon ROLLOUT')).toEqual({ ok: true, renamed: 1 });
+    expect(s().data.projects.some((p) => p.name === 'Beacon ROLLOUT')).toBe(true);
+  });
+
+  it('hands back the same state for a rename that changes nothing', () => {
+    const entry = s().data.projectNames[0]!;
+    const before = s().data;
+    expect(s().renameProjectName(entry.id, ` ${entry.name} `)).toEqual({ ok: true, renamed: 0 });
+    expect(s().data).toBe(before);
+  });
+
+  it('removes a name and leaves the projects using it as they are', () => {
+    const entry = s().data.projectNames.find((n) => n.name === 'Delta Reporting')!;
+    s().removeProjectName(entry.id);
+    expect(names()).not.toContain('Delta Reporting');
+    expect(s().data.projects.some((p) => p.name === 'Delta Reporting')).toBe(true);
   });
 });

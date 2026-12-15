@@ -106,7 +106,37 @@ const ELEMENT_CHECKS: Partial<
       push(`businessDayOverrides[${i}].businessDays must be a finite number >= 0`);
     }
   },
+  // Per entry. "Unique ignoring case" is across entries, so it is checked once
+  // after the loop, in `projectNameDuplicates`.
+  projectNames: (n, i, push) => {
+    if (typeof n.id !== 'string') push(`projectNames[${i}].id must be a string`);
+    if (typeof n.name !== 'string' || n.name.trim() === '') {
+      push(`projectNames[${i}].name must be a non-empty string`);
+    } else if (n.name !== n.name.trim()) {
+      push(`projectNames[${i}].name must not start or end with whitespace`);
+    }
+  },
 };
+
+/**
+ * The project-name masterdata must not hold one name twice, IGNORING CASE.
+ *
+ * Refused on import rather than left to the database, because the database
+ * refuses it too (a unique index on `lower(name)`, db/migrations/
+ * 0007_project_name.sql) -- and an import that passes here and then 400s every
+ * autosave is a session that can never save again. "Upload Hub" and "Upload
+ * HUB" both standard would also make the list itself the drift it measures.
+ */
+function projectNameDuplicates(names: unknown[], push: (m: string) => void): void {
+  const firstAt = new Map<string, number>();
+  names.forEach((n: unknown, i: number) => {
+    if (!isRecord(n) || typeof n.name !== 'string') return;
+    const key = n.name.toLowerCase();
+    const first = firstAt.get(key);
+    if (first === undefined) firstAt.set(key, i);
+    else push(`projectNames[${i}].name repeats projectNames[${first}].name, ignoring case`);
+  });
+}
 
 export function validateAppState(raw: unknown): { ok: boolean; errors: string[] } {
   const errors: string[] = [];
@@ -152,6 +182,10 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
       }
       check(item, i, (m) => errors.push(m));
     });
+  }
+
+  if (Array.isArray(raw.projectNames)) {
+    projectNameDuplicates(raw.projectNames, (m) => errors.push(m));
   }
 
   const rate = raw.rateConfig;

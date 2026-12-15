@@ -131,7 +131,7 @@ export function fxSow(code: string, order = 0, over: Partial<Sow> = {}): Sow {
 /** A complete, valid AppState with no projects — compose the rest per test. */
 export function fxState(over: Partial<AppState> = {}): AppState {
   return {
-    schemaVersion: 13,
+    schemaVersion: 14,
     period: { label: 'Q3.26', months: ['2026-07', '2026-08', '2026-09'] },
     estimateMonths: ['2026-07'],
     skillProfiles: FX_SKILLS.map((s) => ({ ...s })),
@@ -144,6 +144,7 @@ export function fxState(over: Partial<AppState> = {}): AppState {
     sows: [],
     rateConfig: { ...FX_RATES },
     businessDayOverrides: FX_BUSINESS_DAYS.map((b) => ({ ...b })),
+    projectNames: [],
     meta: { appName: 'fixture', createdAt: PRE_CUTOFF_ISO, updatedAt: PRE_CUTOFF_ISO },
     ...over,
   };

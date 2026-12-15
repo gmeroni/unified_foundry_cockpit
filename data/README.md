@@ -386,13 +386,15 @@ erased the other. Now:
 A statement used to be microseconds against a local file; against Neon it is a
 network hop. Both directions are shaped for that:
 
-- **read** — the 15 `SELECT`s that make a snapshot go out as one batch: **1 round
+- **read** — the 16 `SELECT`s that make a snapshot go out as one batch: **1 round
   trip**;
 - **write** — `BEGIN`, the three revision-lock statements (the `lock_timeout` the
-  bound needs, the advisory lock, the `FOR UPDATE` read), one batch of 15
+  bound needs, the advisory lock, the `FOR UPDATE` read), one batch of 16
   `DELETE`s, one `INSERT` per non-empty table (`unnest` of column arrays, so 842
-  rows are 15 statements rather than 842), `COMMIT`: **21 round trips at the
-  outside**, measured against the live snapshot rather than counted by eye. One of
+  rows are 16 statements rather than 842), `COMMIT`: **22 round trips at the
+  outside**. 21 was measured against the live snapshot rather than counted by eye;
+  `project_name` (migration 0007) added one table, so one more `DELETE` and one
+  more `INSERT`. One of
   them is the `lock_timeout`, which this path did not pay before the bound
   existed, and it is a separate statement on purpose — Postgres does not promise
   left-to-right evaluation of a select list, so folding it in with the lock would

@@ -75,6 +75,7 @@ import { QuarterLedger } from './QuarterLedger';
 import { EstimatesToolbar } from './EstimatesToolbar';
 import { EstimatesSections } from './EstimatesSections';
 import { DemandRail } from './DemandRail';
+import { PROJECT_NAME_LIST_ID } from './offListNote';
 import { DemandRollup } from './DemandRollup';
 import { MergeBar } from './MergeBar';
 import { CombinedTeamModal } from './CombinedTeamModal';
@@ -625,6 +626,17 @@ export function Demand() {
             onClearSearch={() => setQuery('')}
             onClearFilter={() => setFilter(FILTER_ALL)}
           />
+
+          {/* ONE LIST FOR EVERY CARD. Each expanded card's name input points
+              its `list` here, so twenty cards share one set of options rather
+              than rendering twenty copies under one id. The standard names, in
+              list order; an empty list offers nothing, which is right while
+              nobody has standardised anything (src/derive/projectNames.ts). */}
+          <datalist id={PROJECT_NAME_LIST_ID}>
+            {data.projectNames.map((n) => (
+              <option key={n.id} value={n.name} />
+            ))}
+          </datalist>
         </div>
 
         <aside>

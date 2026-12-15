@@ -471,3 +471,34 @@ describe('validateAppState — never throws, whatever it is handed', () => {
     expect(validateAppState(seedState())).toEqual({ ok: true, errors: [] });
   });
 });
+
+describe('validateAppState — the project-name list', () => {
+  const names = (raw: Record<string, unknown>) =>
+    raw.projectNames as Array<Record<string, unknown>>;
+
+  it('accepts the seed list and an empty one', () => {
+    expect(errs(() => {})).toEqual([]);
+    expect(errs((r) => (r.projectNames = []))).toEqual([]);
+  });
+
+  it('refuses an empty or untrimmed name, with a message', () => {
+    expect(errs((r) => (names(r)[0]!.name = '  '))).toContain(
+      'projectNames[0].name must be a non-empty string',
+    );
+    expect(errs((r) => (names(r)[0]!.name = 'Upload Hub '))).toContain(
+      'projectNames[0].name must not start or end with whitespace',
+    );
+  });
+
+  it('refuses the same name twice IGNORING CASE, naming both entries', () => {
+    expect(
+      errs((r) => {
+        r.projectNames = [
+          { id: 'a', name: 'Upload Hub' },
+          { id: 'b', name: 'Other' },
+          { id: 'c', name: 'UPLOAD hub' },
+        ];
+      }),
+    ).toContain('projectNames[2].name repeats projectNames[0].name, ignoring case');
+  });
+});
