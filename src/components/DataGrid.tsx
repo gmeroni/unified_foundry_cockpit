@@ -421,7 +421,11 @@ export function DataGrid<T>({
         className="dg__scroll"
         style={stickyWidth ? ({ '--dg-sticky-w': `${stickyWidth}px` } as StickyStyle) : undefined}
       >
-        <table role="grid" className="dg__table" aria-rowcount={headRowCount + rowCount + footRowCount}>
+        <table
+          role="grid"
+          className="dg__table"
+          aria-rowcount={headRowCount + rowCount + footRowCount}
+        >
           {caption && <caption className="dg__caption">{caption}</caption>}
           <colgroup>
             {columns.map((col) => (
@@ -480,11 +484,7 @@ export function DataGrid<T>({
                   <Fragment key={key}>
                     {showBand && (
                       <tr className="dg__row--band">
-                        <th
-                          scope="rowgroup"
-                          colSpan={colCount}
-                          className="dg__band"
-                        >
+                        <th scope="rowgroup" colSpan={colCount} className="dg__band">
                           {label}
                         </th>
                       </tr>
