@@ -38,6 +38,9 @@ export function onAnnounce(listener: Listener): () => void {
  * here urgent enough to earn that. Failures that ARE urgent already go through
  * the toast region (components/ui/Toast.tsx).
  *
+ * An identical repeat is still announced (the Announcer clears and re-sets the
+ * region), and the region is emptied a few seconds after the last message.
+ *
  * Write the message as a whole sentence with the payload FIRST — "Q3 2026
  * selected, …" rather than "Selected: Q3 2026". A polite region is read after
  * whatever the user is doing finishes, often clipped, and the leading words are

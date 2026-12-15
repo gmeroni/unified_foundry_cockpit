@@ -51,6 +51,7 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
           size="sm"
           onClick={() => addQuarterBefore(project.id)}
           title="Add the previous quarter (3 earlier months) to the front of this project"
+          aria-label={`Add previous quarter (3 earlier months) to ${project.name}`}
         >
           ◂ quarter
         </Button>
@@ -59,6 +60,7 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
           size="sm"
           onClick={() => addMonthBefore(project.id)}
           title="Add one earlier month to the front of this project"
+          aria-label={`Add one earlier month to ${project.name}`}
         >
           ◂ month
         </Button>
@@ -96,6 +98,7 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
           size="sm"
           onClick={() => addMonth(project.id)}
           title="Add one more month column to the end of this project"
+          aria-label={`Add one more month to ${project.name}`}
         >
           month ▸
         </Button>
@@ -104,6 +107,7 @@ export function ProjectHorizonBar({ project }: ProjectHorizonBarProps) {
           size="sm"
           onClick={() => addQuarter(project.id)}
           title="Add the next full quarter (3 months) to the end of this project"
+          aria-label={`Add next quarter (3 months) to ${project.name}`}
         >
           quarter ▸
         </Button>

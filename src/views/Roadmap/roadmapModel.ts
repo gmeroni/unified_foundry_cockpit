@@ -519,7 +519,9 @@ export function mergedSegmentsFor(
  * fixture can span any, so off-the-axis is ordinary rather than exotic.
  *
  * `fraction` is 0..1 through the month, so the marker lands on the day rather
- * than on the 1st. UTC throughout, matching `currentQuarterKey`.
+ * than on the 1st. LOCAL date parts: "today" is the reader's calendar day, and
+ * UTC put the marker on the previous month for the first hours of the 1st in
+ * any timezone east of UTC.
  */
 export interface TodayMarker {
   /** 0-based column, or null when today is off the axis. */
@@ -532,10 +534,8 @@ export interface TodayMarker {
 
 export function todayMarker(months: readonly MonthKey[], now: Date): TodayMarker {
   const monthKey = monthKeyOf(now);
-  const daysInMonth = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  const fraction = (now.getUTCDate() - 1) / daysInMonth;
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const fraction = (now.getDate() - 1) / daysInMonth;
   if (months.length === 0) return { index: null, fraction, position: 'before', monthKey };
   const index = monthsBetween(months[0], monthKey);
   if (index < 0) return { index: null, fraction, position: 'before', monthKey };
@@ -544,7 +544,7 @@ export function todayMarker(months: readonly MonthKey[], now: Date): TodayMarker
 }
 
 function monthKeyOf(date: Date): MonthKey {
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
 /**

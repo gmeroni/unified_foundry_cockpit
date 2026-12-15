@@ -303,7 +303,7 @@ export function describeBaselineDrift(rows, snapshot, migrationCount) {
 export function summarise(rows) {
   const lines = [];
   let total = 0;
-  for (const table of [...rows.keys()].sort()) {
+  for (const table of [...rows.keys()].toSorted()) {
     const n = rows.get(table).length;
     total += n;
     lines.push(`  ${String(n).padStart(6)} ${table}`);

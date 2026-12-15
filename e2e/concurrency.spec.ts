@@ -29,7 +29,7 @@ test('a stale write is refused, and the losing tab adopts the winner', async ({
   consoleErrors.allow(/409 \(Conflict\)/);
 
   await gotoRoute(page, 'demand');
-  await page.getByRole('button', { name: `Expand ${PROJECT}` }).click();
+  await page.getByRole('button', { name: `Details for ${PROJECT}`, expanded: false }).click();
   const cell = page.getByRole('textbox', { name: CELL });
   await expect(cell).toHaveValue('1');
 

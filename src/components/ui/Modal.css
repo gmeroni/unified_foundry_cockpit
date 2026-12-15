@@ -1,0 +1,35 @@
+/* Modal — the native <dialog> half of components/ui/Modal.tsx.
+ *
+ * The <dialog> IS `.ui-modal__backdrop`, so ui.css keeps painting the scrim,
+ * the centring and the entrance animation, and it stays the direct child of
+ * <body> (a unit test pins that). This file only undoes the user-agent dialog
+ * styles that would fight it: the fit-content box, the auto margin, the border,
+ * the Canvas colours. It needs no particular position relative to ui.css, as
+ * every selector here has more specificity than the ui.css rule it sits beside.
+ *
+ * Opened with showModal(): the page behind is inert and the dialog is in the
+ * top layer, so the z-index in ui.css is belt and braces. */
+
+dialog.ui-modal__backdrop {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  box-sizing: border-box;
+  color: inherit;
+  overflow: visible;
+}
+
+/* Between render and the effect that calls showModal() the element is not
+   `open`; ui.css's `display: flex` would otherwise paint it for a frame. */
+dialog.ui-modal__backdrop:not([open]) {
+  display: none;
+}
+
+/* The scrim is the element's own background (ui.css), so the native backdrop
+   is left clear rather than darkening the page twice. */
+dialog.ui-modal__backdrop::backdrop {
+  background: transparent;
+}

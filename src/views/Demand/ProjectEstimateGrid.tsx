@@ -79,7 +79,15 @@ function rateOptionTitle(entry: RateCardEntry): string {
 }
 
 /** Small controlled text field: local draft, commits (trimmed) on blur. */
-function RoleLabelInput({ row, onCommit }: { row: EstimateRow; onCommit: (next: string) => void }) {
+function RoleLabelInput({
+  row,
+  projectName,
+  onCommit,
+}: {
+  row: EstimateRow;
+  projectName: string;
+  onCommit: (next: string) => void;
+}) {
   // Escape now reverts here too — it used to do nothing, so a half-typed label
   // was committed by whatever the user clicked next.
   const { inputProps } = useCommittedDraft<string>({
@@ -95,7 +103,7 @@ function RoleLabelInput({ row, onCommit }: { row: EstimateRow; onCommit: (next: 
   return (
     <input
       className="estimate-role__label"
-      aria-label="Role label"
+      aria-label={`Role label, ${projectName}`}
       title={row.roleLabel}
       {...inputProps}
     />
@@ -388,11 +396,11 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
             onCommit={(v) => setEstimate(row.id, month, v)}
             min={0}
             step={0.1}
-            ariaLabel={`${row.roleLabel} — ${monthLabel(month)}`}
+            ariaLabel={`${row.roleLabel} — ${monthLabel(month)}, ${project.name}`}
           />
         ),
       })),
-    [estimateMonths, estimateByKey, setEstimate],
+    [estimateMonths, estimateByKey, setEstimate, project.name],
   );
 
   const columns: DataGridColumn<EstimateRow>[] = useMemo(
@@ -415,20 +423,21 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
                 onDragStart={(e) => onGripDragStart(e, row.id)}
                 onDragEnd={clearDrag}
                 onKeyDown={(e) => onGripKeyDown(e, row.id)}
-                aria-label={`Reorder ${row.roleLabel} (Alt+Up / Alt+Down)`}
+                aria-label={`Reorder ${row.roleLabel} in ${project.name} (Alt+Up / Alt+Down)`}
                 title="Drag to reorder, or Alt+↑/↓"
               >
                 <GripIcon size={12} />
               </button>
               <RoleLabelInput
                 row={row}
+                projectName={project.name}
                 onCommit={(next) => updateEstimateRow(row.id, { roleLabel: next })}
               />
               <Button
                 variant="ghost"
                 size="sm"
                 className="estimate-role__remove"
-                aria-label={`Remove ${row.roleLabel}`}
+                aria-label={`Remove ${row.roleLabel} from ${project.name}`}
                 onClick={() => removeEstimateRow(row.id)}
               >
                 <CloseIcon size={10} />
@@ -443,7 +452,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
                 value={row.skillProfileId}
                 onChange={(v) => updateEstimateRow(row.id, { skillProfileId: v })}
                 options={skillOptions}
-                ariaLabel="Skill mapping"
+                ariaLabel={`Skill mapping, ${row.roleLabel}, ${project.name}`}
               />
             </div>
           </div>
@@ -468,7 +477,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
                 value={row.rateOverride == null ? '' : String(row.rateOverride)}
                 onChange={(v) => setRowRateOverride(row.id, v === '' ? null : Number(v))}
                 options={rateOptions}
-                ariaLabel={`Rate override — ${row.roleLabel}`}
+                ariaLabel={`Rate override — ${row.roleLabel}, ${project.name}`}
               />
               {!overridden &&
                 (effective == null ? (
@@ -516,6 +525,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
       onGripDragStart,
       onGripKeyDown,
       clearDrag,
+      project.name,
     ],
   );
 
@@ -620,7 +630,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
           value={newLabel}
           onChange={(e) => setNewLabel(e.target.value)}
           placeholder="Role label"
-          aria-label="New role label"
+          aria-label={`New role label, ${project.name}`}
           list="estimate-role-suggestions"
         />
         <datalist id="estimate-role-suggestions">
@@ -633,7 +643,7 @@ export function ProjectEstimateGrid({ project }: ProjectEstimateGridProps) {
           value={newSkillId}
           onChange={setPickedSkillId}
           options={skillOptions}
-          ariaLabel="New role skill"
+          ariaLabel={`New role skill, ${project.name}`}
         />
         <Button
           variant="secondary"

@@ -68,7 +68,7 @@
     color 140ms ease;
 }
 
-.ui-btn:active {
+.ui-btn:active:not([aria-disabled='true']) {
   transform: translateY(1px);
 }
 
@@ -130,7 +130,7 @@
    is a decision rather than an arithmetic side effect. It deepens in light and
    lightens in dark, because the label (--c-accent-text) inverts and the ground
    has to move AWAY from it. 7.81 / 9.90. */
-.ui-btn--primary:hover:not(:disabled) {
+.ui-btn--primary:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--c-accent-hover);
   border-color: var(--c-accent-hover);
   box-shadow: var(--sh-2);
@@ -142,7 +142,7 @@
    at 3.99, and everything that clears the label sits within 1.3 of hover.
    --c-accent-press encodes the choice; the 1px depression above is the channel
    that is identical in both themes, which is why it is the one doing the work. */
-.ui-btn--primary:active:not(:disabled) {
+.ui-btn--primary:active:not(:disabled, [aria-disabled='true']) {
   background: var(--c-accent-press);
   border-color: var(--c-accent-press);
   box-shadow: var(--sh-1);
@@ -155,11 +155,11 @@
   color: var(--c-text);
 }
 
-.ui-btn--secondary:hover:not(:disabled) {
+.ui-btn--secondary:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--c-surface-2);
 }
 
-.ui-btn--secondary:active:not(:disabled) {
+.ui-btn--secondary:active:not(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--c-surface-2) 70%, var(--c-border));
 }
 
@@ -170,11 +170,11 @@
   color: var(--c-text);
 }
 
-.ui-btn--ghost:hover:not(:disabled) {
+.ui-btn--ghost:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--c-surface-2);
 }
 
-.ui-btn--ghost:active:not(:disabled) {
+.ui-btn--ghost:active:not(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--c-surface-2) 70%, var(--c-border));
 }
 
@@ -201,11 +201,11 @@
 /* The weak companion of its own ink, which is the pairing the palette was
    designed around; 5.69 / 7.02. Deliberately quieter than the primary's hover,
    because the gesture this button completes should not feel encouraged. */
-.ui-btn--destructive:hover:not(:disabled) {
+.ui-btn--destructive:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--c-deficit-weak);
 }
 
-.ui-btn--destructive:active:not(:disabled) {
+.ui-btn--destructive:active:not(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--c-deficit) 24%, var(--c-surface));
 }
 
@@ -228,7 +228,7 @@
   background: transparent;
   color: var(--c-text-muted);
 }
-.ui-btn--icon:hover:not(:disabled) {
+.ui-btn--icon:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--c-surface-2);
   color: var(--c-text);
 }
@@ -240,7 +240,7 @@
   border-color: transparent;
   color: var(--c-text-muted);
 }
-.ui-btn--destructive-ghost:hover:not(:disabled) {
+.ui-btn--destructive-ghost:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--c-deficit-weak);
   color: var(--c-deficit);
 }
@@ -284,11 +284,14 @@
   background: var(--c-surface);
 }
 
+/* Reduced motion removes MOVEMENT only: the press nudge. Colour, border and
+   shadow transitions stay, because a state change that snaps is harder to see,
+   not safer. */
 @media (prefers-reduced-motion: reduce) {
   .ui-btn {
-    transition: none;
+    transition-property: box-shadow, background-color, border-color, color;
   }
-  .ui-btn:active {
+  .ui-btn:active:not([aria-disabled='true']) {
     transform: none;
   }
 }
@@ -518,7 +521,7 @@
 
 /* (0,4,0) — :hover and both :not() arguments each count as a class, so this
    outranks any bare .ui-field rule and is outranked by a two-class state. */
-.ui-field:hover:not(:disabled):not([aria-invalid='true']) {
+.ui-field:hover:not(:disabled, [aria-disabled='true']):not([aria-invalid='true']) {
   border-color: var(--c-text-faint);
 }
 
@@ -636,7 +639,18 @@
   font-size: var(--fs-xs);
 }
 
-.ui-select:hover:not(:disabled) {
+/* The caret is a pair of background gradients, which forced colors discards,
+   leaving a select with no affordance. Hand the control back to the UA, which
+   draws its own caret in system colours; the gradients go so there is not a
+   second one. */
+@media (forced-colors: active) {
+  .ui-select {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+.ui-select:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--c-text-faint);
   background-image:
     linear-gradient(45deg, transparent 50%, var(--c-text) 50%),
@@ -787,11 +801,11 @@
   background: var(--c-accent);
 }
 
-.ui-toggle:hover:not(:disabled) .ui-toggle__track {
+.ui-toggle:hover:not(:disabled, [aria-disabled='true']) .ui-toggle__track {
   background: var(--c-text-faint);
 }
 
-.ui-toggle--on:hover:not(:disabled) .ui-toggle__track {
+.ui-toggle--on:hover:not(:disabled, [aria-disabled='true']) .ui-toggle__track {
   background: color-mix(in srgb, var(--c-accent) 85%, var(--c-text));
 }
 
@@ -811,10 +825,46 @@
   transform: translateX(16px);
 }
 
+/* The thumb slides, which is movement; the track's colour change is not. */
 @media (prefers-reduced-motion: reduce) {
-  .ui-toggle__track,
   .ui-toggle__thumb {
     transition: none;
+  }
+}
+
+/* Forced colors replaces background-color, which is the ONLY thing that told
+   on from off. Opt the track and thumb out and draw both in system colours:
+   off is a hollow track with the thumb at the left, on is a filled Highlight
+   track with the thumb at the right, so position AND fill carry it. The
+   selectors repeat the hover forms because those outrank the plain ones. */
+@media (forced-colors: active) {
+  .ui-toggle .ui-toggle__track,
+  .ui-toggle:hover:not(:disabled, [aria-disabled='true']) .ui-toggle__track {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: inset 0 0 0 2px ButtonText;
+  }
+  .ui-toggle--on .ui-toggle__track,
+  .ui-toggle--on:hover:not(:disabled, [aria-disabled='true']) .ui-toggle__track {
+    background: Highlight;
+  }
+  .ui-toggle .ui-toggle__thumb {
+    forced-color-adjust: none;
+    background: ButtonText;
+    box-shadow: none;
+  }
+  .ui-toggle--on .ui-toggle__thumb {
+    background: HighlightText;
+  }
+  .ui-toggle:disabled {
+    opacity: 1;
+    color: GrayText;
+  }
+  .ui-toggle:disabled .ui-toggle__track {
+    box-shadow: inset 0 0 0 2px GrayText;
+  }
+  .ui-toggle:disabled .ui-toggle__thumb {
+    background: GrayText;
   }
 }
 

@@ -38,7 +38,14 @@ export function FundingSplitBreakdown({ project }: { project: Project }) {
       <span className="fund-split__title">Funding split</span>
 
       <div className="fund-split__body">
-        <div className="fund-split__bar" role="img" aria-label="Funding split proportions">
+        <div
+          className="fund-split__bar"
+          role="img"
+          aria-label={`Funding split proportions: ${rows
+            .filter((r) => r.pct > 0)
+            .map((r) => `${r.source} ${formatPercentOf100(r.pct)}`)
+            .join(', ')}`}
+        >
           {rows.map(
             (r) =>
               r.pct > 0 && (
@@ -62,6 +69,7 @@ export function FundingSplitBreakdown({ project }: { project: Project }) {
                 >
                   <span className="chip__dot" aria-hidden="true" />
                   {r.source}
+                  <span className="dm-sr"> {formatPercentOf100(r.pct)} of cost</span>
                 </span>
                 <span className="fund-split__src-total num">
                   {hasEstimate ? formatMoney(r.amount) : '—'}

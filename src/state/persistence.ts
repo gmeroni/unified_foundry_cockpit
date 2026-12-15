@@ -327,12 +327,10 @@ function headerRevision(res: Response): number {
 /** GET /api/state. Distinguishes: has data, reachable-but-empty, or no API
  * (static build / server down / non-JSON response). Times out defensively. */
 async function fetchServerState(): Promise<ServerFetch> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
     const res = await fetch(STATE_URL, {
       headers: { Accept: 'application/json' },
-      signal: controller.signal,
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (res.status === 204) return { status: 'empty', revision: headerRevision(res) };
     if (!res.ok) return { status: 'unavailable' };
@@ -345,8 +343,6 @@ async function fetchServerState(): Promise<ServerFetch> {
       : { status: 'unavailable' };
   } catch {
     return { status: 'unavailable' };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -395,8 +391,9 @@ export type SaveOutcome = 'saved' | 'conflict' | 'failed';
  * serializing it twice per save is pure waste.
  */
 export async function saveToServer(data: AppState, serialized?: string): Promise<SaveOutcome> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS);
+  // AbortSignal.timeout rejects the fetch with a "TimeoutError" DOMException and
+  // needs no timer to clear; `deadline.aborted` is what the catch reads.
+  const deadline = AbortSignal.timeout(SAVE_TIMEOUT_MS);
   try {
     const res = await fetch(STATE_URL, {
       method: 'PUT',
@@ -405,7 +402,7 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
       // The deadline that keeps a hung write from stranding the indicator and
       // the save queue behind it — see SAVE_TIMEOUT_MS. The abort lands in the
       // catch below, so it reports as any other network failure does.
-      signal: controller.signal,
+      signal: deadline,
     });
 
     if (res.status === 409) {
@@ -470,15 +467,13 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
     // bug in the app rather than as a slow network. Everything else keeps the
     // real message: `TypeError: Failed to fetch` is unhelpful too, but
     // <SaveStatus /> maps a genuine offline to "Offline" before it is ever shown.
-    const message = controller.signal.aborted
+    const message = deadline.aborted
       ? `the project store did not answer within ${Math.round(SAVE_TIMEOUT_MS / 1000)} seconds`
       : e instanceof Error
         ? e.message
         : String(e);
     emit({ kind: 'save-failed', message });
     return 'failed';
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -849,10 +844,32 @@ export function initAutosave(delayMs = AUTOSAVE_DEBOUNCE_MS): () => void {
   return unsubscribe;
 }
 
+/**
+ * Remove every localStorage key this app writes: the dataset mirror and the
+ * theme preference. Called on sign-out so the next person on this browser does
+ * not inherit client data. Storage may be unavailable (privacy mode, SSR).
+ */
+export function clearLocalMirror(): void {
+  for (const key of [LS_KEY, 'ufrm:theme']) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // unavailable or blocked: nothing was written, nothing to clear
+    }
+  }
+}
+
 /** Trigger a browser download of `data` as `ufrm-YYYY-MM-DD.json`. */
 export function exportJson(data: AppState): void {
   const text = JSON.stringify(data, null, 2);
-  const date = new Date().toISOString().slice(0, 10);
+  // LOCAL date parts: toISOString is UTC and names the file for tomorrow in the
+  // Americas' evening, or yesterday just after midnight in Europe.
+  const now = new Date();
+  const date = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+  ].join('-');
   const blob = new Blob([text], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');

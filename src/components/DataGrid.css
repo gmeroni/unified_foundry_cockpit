@@ -21,6 +21,9 @@
 .dg__scroll {
   overflow: auto;
   max-width: 100%;
+  /* A cell focused by keyboard scrolls into view clear of the frozen column(s);
+     DataGrid.tsx sets --dg-sticky-w to their combined width. */
+  scroll-padding-inline-start: var(--dg-sticky-w, 0px);
 }
 
 .dg__table {
@@ -92,9 +95,11 @@ thead .dg__cell--sticky {
 
 /* -- headers ------------------------------------------------------------ */
 
+/* NOT position: sticky. The scroller is .dg__scroll, which has no bounded
+   height (the page scrolls, not the grid), so a sticky `top` here could never
+   stick. Frozen COLUMNS are the ones that work, via .dg__cell--sticky. */
 .dg__group,
 .dg__colhead {
-  position: sticky;
   background: var(--c-surface-2);
   border-bottom: 1px solid var(--c-border-strong);
   font-weight: 600;
@@ -104,8 +109,6 @@ thead .dg__cell--sticky {
 }
 
 .dg__row--group .dg__group {
-  top: 0;
-  z-index: 3;
   text-align: center;
   border-left: 1px solid var(--c-border);
 }
@@ -115,8 +118,6 @@ thead .dg__cell--sticky {
 }
 
 .dg__row--head .dg__colhead {
-  top: var(--dg-top, 0px);
-  z-index: 2;
   font-size: var(--fs-xs);
   color: var(--c-text-muted);
 }

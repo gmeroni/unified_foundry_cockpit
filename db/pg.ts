@@ -186,7 +186,9 @@ export async function applyMigrations(
       // module graphs do to the alternative -- and the day this call moves
       // behind another layer the guard is already right.
       if (isLockUnavailableError(e)) throw e;
-      throw new Error(`migration ${id} failed: ${e instanceof Error ? e.message : String(e)}`);
+      throw new Error(`migration ${id} failed: ${e instanceof Error ? e.message : String(e)}`, {
+        cause: e,
+      });
     }
     if (didApply) applied.push(id);
   }

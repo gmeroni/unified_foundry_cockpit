@@ -165,7 +165,16 @@ export function QuarterPicker({
   };
 
   return (
-    <div className={'qpick' + (open ? ' is-open' : '')} ref={rootRef}>
+    <div
+      className={'qpick' + (open ? ' is-open' : '')}
+      ref={rootRef}
+      // Tab (or any focus move) out of the picker closes it. A null
+      // relatedTarget (window blur) is left alone.
+      onBlur={(e) => {
+        const next = e.relatedTarget;
+        if (open && next instanceof Node && !rootRef.current?.contains(next)) setOpen(false);
+      }}
+    >
       <button
         ref={triggerRef}
         type="button"

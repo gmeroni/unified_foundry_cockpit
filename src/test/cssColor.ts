@@ -64,14 +64,48 @@ function blockProps(marker: string): Map<string, string> {
  * tokens as UNDEFINED in dark — it only ever worked because the pre-port
  * palette redeclared literally everything.
  *
- * The dark values appear twice — an explicit block and a `prefers-color-scheme`
- * fallback — and scripts/tokens.test.mjs is what proves they are identical, so
- * reading only the explicit one is enough.
+ * Colours are `light-dark(light, dark)` in :root and are collapsed to one arm per
+ * theme. Only the three shadows still live in a dark block, which appears twice
+ * (explicit and `prefers-color-scheme`); scripts/tokens.test.mjs proves the two
+ * are identical, so reading only the explicit one is enough.
  */
 export function tokensFor(theme: Theme): Map<string, string> {
-  const light = blockProps(':root {');
-  if (theme === 'light') return light;
-  return new Map([...light, ...blockProps("[data-theme='dark'] {")]);
+  const root = new Map<string, string>();
+  for (const [name, value] of blockProps(':root {')) root.set(name, pickArm(value, theme));
+  if (theme === 'light') return root;
+  const dark = new Map(root);
+  for (const [name, value] of blockProps("[data-theme='dark'] {")) dark.set(name, value);
+  return dark;
+}
+
+/**
+ * Collapse every `light-dark(a, b)` in a value to the arm a theme uses. tokens.css
+ * declares each colour once as `light-dark(light, dark)`; shadows, which carry
+ * theme-specific geometry, stay in the [data-theme='dark'] block.
+ */
+function pickArm(value: string, theme: Theme): string {
+  let out = '';
+  let i = 0;
+  while (i < value.length) {
+    if (value.startsWith('light-dark(', i)) {
+      let j = i + 'light-dark('.length;
+      const start = j;
+      let depth = 1;
+      let comma = -1;
+      while (depth > 0 && j < value.length) {
+        const c = value[j]!;
+        if (c === '(') depth++;
+        else if (c === ')') depth--;
+        else if (c === ',' && depth === 1 && comma < 0) comma = j;
+        j++;
+      }
+      const light = value.slice(start, comma).trim();
+      const dark = value.slice(comma + 1, j - 1).trim();
+      out += pickArm(theme === 'light' ? light : dark, theme);
+      i = j;
+    } else out += value[i++];
+  }
+  return out;
 }
 
 /**

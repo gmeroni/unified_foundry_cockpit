@@ -146,7 +146,9 @@ describe('PersistenceStatus, on a remote adoption', () => {
       void saveToServer(useStore.getState().data);
       await settle();
     });
-    const withOwnStop = screen.getByRole('status').textContent ?? '';
+    // An error toast's message is its own role="alert" span now (Toast.tsx),
+    // not a status region around the whole stack: errors persist until dismissed.
+    const withOwnStop = screen.getByRole('alert').textContent ?? '';
     expect(withOwnStop).toContain('do not reload, that would discard it.');
     expect(withOwnStop).not.toContain('..');
     unmount();
@@ -157,7 +159,7 @@ describe('PersistenceStatus, on a remote adoption', () => {
       void saveToServer(useStore.getState().data);
       await settle();
     });
-    expect(screen.getByRole('status').textContent).toContain('server responded 500. Your work');
+    expect(screen.getByRole('alert').textContent).toContain('server responded 500. Your work');
   });
 
   it('says the edit is gone when the adoption overwrote a pending one', async () => {

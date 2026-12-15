@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { onAnnounce } from './announce';
 
 /**
@@ -27,13 +27,46 @@ import { onAnnounce } from './announce';
  * the role's implicit values inconsistently. What it buys is what a single
  * replaced sentence needs anyway — "of 8 projects" read on its own says nothing.
  *
+ * A REPEATED message is announced too: a region whose text does not change
+ * says nothing, so an identical message clears the region and sets the text
+ * again on the next frame. The text is cleared after CLEAR_MS so a stale line
+ * is not left for a screen-reader user to browse into. Distinct messages are
+ * shown at once and the last one wins, which already coalesces a burst.
+ *
  * It renders text and never a control: nothing here is focusable, so nothing
  * here can be landed on and then vanish under the user.
  */
+/** How long a message stays in the region before it is emptied. */
+const CLEAR_MS = 5000;
+
 export function Announcer() {
   const [message, setMessage] = useState('');
+  const shown = useRef('');
 
-  useEffect(() => onAnnounce(setMessage), []);
+  useEffect(() => {
+    let frame = 0;
+    let clearTimer: ReturnType<typeof setTimeout> | undefined;
+    const show = (next: string) => {
+      shown.current = next;
+      setMessage(next);
+    };
+    const off = onAnnounce((next) => {
+      cancelAnimationFrame(frame);
+      clearTimeout(clearTimer);
+      if (next !== '' && next === shown.current) {
+        show('');
+        frame = requestAnimationFrame(() => show(next));
+      } else {
+        show(next);
+      }
+      clearTimer = setTimeout(() => show(''), CLEAR_MS);
+    });
+    return () => {
+      off();
+      cancelAnimationFrame(frame);
+      clearTimeout(clearTimer);
+    };
+  }, []);
 
   return (
     <div className="sr-live" role="status" aria-live="polite" aria-atomic="true">

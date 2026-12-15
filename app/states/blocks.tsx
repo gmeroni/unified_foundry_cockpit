@@ -179,7 +179,13 @@ export const CATALOGUE: readonly CatalogueBlock[] = [
           <RouteError error={THROWN} reset={() => {}} heading="Team Capacity" assureDataIsSafe />
         </Specimen>
         <Specimen caption="app/error.tsx. Full page: nothing survives above it. It promises nothing about edits, because two of its three subjects — the login refusals and app/not-found.tsx — never opened a store to have edits in.">
-          <RouteError error={THROWN} reset={() => {}} heading="This page" fullPage />
+          <RouteError
+            error={THROWN}
+            reset={() => {}}
+            heading="This page"
+            fullPage
+            landmark={false}
+          />
         </Specimen>
         <Specimen caption="src/components/Boot.tsx. The store could not be read, so the app did not start rather than start on a per-browser copy of real client data. Deliberately terminal: there is no 'continue offline' and there must not be one.">
           <BootFailed reference="3F014BC" remedy="Run npm run push:live to load this deployment." />
@@ -203,13 +209,13 @@ export const CATALOGUE: readonly CatalogueBlock[] = [
           mark reserved for “the thing you asked for did not happen”.
         </p>
         <Specimen caption="app/access-refused.tsx. Default register, no rule: signed in, in good standing, wrong role for this one page. It names the role the page wants and nothing about who holds it — the set of administrators is not a viewer's business.">
-          <AccessRefused required="admin" />
+          <AccessRefused required="admin" landmark={false} />
         </Specimen>
         <Specimen caption="app/access-refused.tsx. Critical: the deployment could not decide at all. It does not say which system failed, because 'the tenant has no client secret' and 'the database refused the connection' are two sentences to an operator and one sentence to a stranger — and this page is reachable by both.">
-          <AccessUnavailable />
+          <AccessUnavailable landmark={false} />
         </Specimen>
         <Specimen caption="app/not-found.tsx. The default register, and deliberately so: nothing failed and nothing was refused, a URL simply does not name a page here. It lists the six by name, because a page that only says 'not found' turns a stale bookmark into a bug report.">
-          <NotFound />
+          <NotFound landmark={false} />
         </Specimen>
         <p className="statecat__p">
           The fourth is <code>app/no-access/page.tsx</code>, which is not drawn: it renders a

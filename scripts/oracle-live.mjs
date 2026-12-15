@@ -51,7 +51,7 @@ const header = (title) => {
 
 /** A Map<string, number> as sorted "key = value" rows. */
 function mapRows(map, keys, format = n2, indent = '  ') {
-  const ks = keys ?? [...map.keys()].sort();
+  const ks = keys ?? [...map.keys()].toSorted();
   if (ks.length === 0) return [`${indent}(none)`];
   return ks.map((k) => `${indent}${L(k, 10)} ${R(format(map.get(k) ?? 0), 16)}`);
 }
@@ -148,10 +148,10 @@ try {
 
   // Anonymous, stable project labels: P01.. by project.order (order printed too,
   // so a reorder is visible rather than silently shifting the labels' meaning).
-  const ordered = [...state.projects].sort((a, b) => a.order - b.order);
+  const ordered = state.projects.toSorted((a, b) => a.order - b.order);
   const label = new Map(ordered.map((p, i) => [p.id, `P${String(i + 1).padStart(2, '0')}`]));
   const skillById = new Map(state.skillProfiles.map((s) => [s.id, s]));
-  const orderedSkills = [...state.skillProfiles].sort((a, b) => a.order - b.order);
+  const orderedSkills = state.skillProfiles.toSorted((a, b) => a.order - b.order);
 
   // -------------------------------------------------------------------------
   header(`ORACLE-LIVE — ${displayPath(STATE_PATH)}`);
@@ -197,7 +197,7 @@ try {
   for (const [k, v] of Object.entries(state.rateConfig)) line(`  ${L(k, 24)} ${R(v, 12)}`);
   line('');
   line('BUSINESS-DAY OVERRIDES');
-  const bdo = [...state.businessDayOverrides].sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+  const bdo = state.businessDayOverrides.toSorted((a, b) => a.monthKey.localeCompare(b.monthKey));
   if (bdo.length === 0) line('  (none — all months use the real Mon-Fri count)');
   for (const b of bdo) line(`  ${L(b.monthKey, 10)} ${R(b.businessDays, 6)}`);
 
@@ -232,7 +232,7 @@ try {
   }
 
   header('PER WORK ORDER (engine: effective = (override ?? computed) - credit)');
-  const sows = [...cost.sowEffective].sort((a, b) => a.code.localeCompare(b.code));
+  const sows = cost.sowEffective.toSorted((a, b) => a.code.localeCompare(b.code));
   line(
     `  ${L('code', 8)}${R('computed', 16)}${R('override', 14)}${R('credit', 14)}${R('effective', 16)}`,
   );
@@ -325,14 +325,14 @@ try {
   line(
     `  ${L('code', 8)}${L('ord', 5)}${R('estComputed', 16)}${R('credit', 14)}${R('override', 14)}${R('effective', 16)}${R('#proj', 7)}`,
   );
-  for (const s of [...official.sows].sort((a, b) => a.code.localeCompare(b.code))) {
+  for (const s of official.sows.toSorted((a, b) => a.code.localeCompare(b.code))) {
     line(
       `  ${L(s.code, 8)}${L(s.order, 5)}${R(n2(s.estimateComputed), 16)}${R(n2(s.credit), 14)}${R(s.override === null ? '-' : n2(s.override), 14)}${R(n2(s.effective), 16)}${R(s.projectCount, 7)}`,
     );
   }
   line('');
   line('  WO estimate x quarter');
-  for (const s of [...official.sows].sort((a, b) => a.code.localeCompare(b.code))) {
+  for (const s of official.sows.toSorted((a, b) => a.code.localeCompare(b.code))) {
     line(`    ${s.code}`);
     for (const row of mapRows(s.estByQuarter, undefined, n2, '      ')) line(row);
   }

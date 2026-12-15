@@ -546,6 +546,13 @@
   justify-content: flex-end;
 }
 
+/* The role select and its Apply button: one form, one flex item. */
+.state-act__role {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
 .state-act__note,
 .state-act__error {
   width: 100%;

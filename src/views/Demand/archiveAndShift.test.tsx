@@ -44,7 +44,7 @@ function renderDemand() {
   );
 }
 
-const shelf = () => screen.queryByRole('region', { name: /archived/i });
+const shelf = () => document.querySelector<HTMLElement>('.dm-sect--archived');
 
 /**
  * Open an expanded card's kebab. Shift, Archive and Remove live behind it.
@@ -73,7 +73,9 @@ describe('the archived shelf', () => {
     renderDemand();
 
     // Gone from the list above...
-    expect(screen.queryByRole('button', { name: `Expand ${victim.name}` })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: `Details for ${victim.name}`, expanded: false }),
+    ).toBeNull();
 
     // ...and the denominator knows it: M counts what the page can show.
     expect(screen.getByText(`${liveCount - 1} of ${liveCount - 1}`)).toBeTruthy();
@@ -102,7 +104,9 @@ describe('the archived shelf', () => {
 
     expect(s().data.projects.find((p) => p.id === victim.id)!.archived).toBe(false);
     expect(shelf()).toBeNull();
-    expect(screen.getByRole('button', { name: `Expand ${victim.name}` })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: `Details for ${victim.name}`, expanded: false }),
+    ).toBeTruthy();
   });
 
   it('renders its cards COLLAPSED, however the project got there', async () => {
@@ -113,13 +117,17 @@ describe('the archived shelf', () => {
     const victim = s().data.projects[0]!;
     renderDemand();
 
-    await user.click(screen.getByRole('button', { name: `Expand ${victim.name}` }));
+    await user.click(
+      screen.getByRole('button', { name: `Details for ${victim.name}`, expanded: false }),
+    );
     await openCardMenu(user, victim.name);
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Archive' }));
     await user.click(within(shelf()!).getByRole('button', { name: /archived/i }));
 
     // Collapsed: the row offers Expand, and the estimate grid is not mounted.
-    expect(within(shelf()!).getByRole('button', { name: `Expand ${victim.name}` })).toBeTruthy();
+    expect(
+      within(shelf()!).getByRole('button', { name: `Details for ${victim.name}`, expanded: false }),
+    ).toBeTruthy();
     // No kebab on a collapsed card, and therefore no way into the actions —
     // stronger than the old "the Archive button is absent", and the same claim.
     expect(
@@ -128,8 +136,12 @@ describe('the archived shelf', () => {
     expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
 
     // ...and it still expands on demand, from its own state.
-    await user.click(within(shelf()!).getByRole('button', { name: `Expand ${victim.name}` }));
-    expect(within(shelf()!).getByRole('button', { name: `Collapse ${victim.name}` })).toBeTruthy();
+    await user.click(
+      within(shelf()!).getByRole('button', { name: `Details for ${victim.name}`, expanded: false }),
+    );
+    expect(
+      within(shelf()!).getByRole('button', { name: `Details for ${victim.name}`, expanded: true }),
+    ).toBeTruthy();
   });
 
   it('is still found by search, which is what keeps shelved from meaning lost', async () => {
@@ -175,7 +187,7 @@ describe('Add project', () => {
 describe('the shift dialog', () => {
   /** Open the shift dialog on a seeded project, returning its name. */
   async function openShift(user: ReturnType<typeof userEvent.setup>, name: string) {
-    await user.click(screen.getByRole('button', { name: `Expand ${name}` }));
+    await user.click(screen.getByRole('button', { name: `Details for ${name}`, expanded: false }));
     await openCardMenu(user, name);
     await user.click(screen.getByRole('menuitem', { name: 'Shift months' }));
   }

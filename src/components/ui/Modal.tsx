@@ -1,5 +1,9 @@
-// A modal dialog: focus trap, Escape, scroll lock, click-out — PORTALLED TO
-// `document.body`, which is the part that is load-bearing rather than tidy.
+// A modal dialog on a native <dialog> opened with showModal(): the page behind
+// is inert, Escape arrives as the `cancel` event, and the focus trap is the
+// browser's. Where showModal does not exist (jsdom) it falls back to the `open`
+// attribute plus the old Tab/Escape handling, so unit tests still run.
+// It is PORTALLED TO `document.body`, which is the part that is load-bearing
+// rather than tidy.
 //
 // `.ui-modal__backdrop` is `position: fixed; inset: 0`, and every caller mounts
 // this from inside the thing it is about — `ProjectCard` renders the duplicate,
@@ -33,24 +37,43 @@ export interface ModalProps {
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+function supportsShowModal(): boolean {
+  return typeof HTMLDialogElement !== 'undefined' && 'showModal' in HTMLDialogElement.prototype;
+}
+
 export function Modal({ open, onClose, title, children, footer, className }: ModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
+  // The latest onClose, read at event time. The effect below depends on `open`
+  // alone: a parent that re-renders with a new onClose must not run its cleanup
+  // (which refocuses the opener) and steal focus from the modal's own fields.
+  const onCloseRef = useRef(onClose);
   const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  const native = supportsShowModal();
 
   useEffect(() => {
     if (!open) return;
 
     previouslyFocused.current = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+    if (dialog && typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
     panelRef.current?.focus();
 
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    // Fallback only: a native modal dialog already traps Tab and reports
+    // Escape as `cancel`.
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -76,13 +99,13 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
       }
     };
 
-    document.addEventListener('keydown', onKeyDown);
+    if (!native) document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      if (!native) document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = originalOverflow;
       previouslyFocused.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open, native]);
 
   // A render-time check and not a mounted-after-effect flag: the repo's lint
   // forbids setState in an effect, and the flag would be answering a question
@@ -92,11 +115,21 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- click-out duplicates Close and Escape
+    <dialog
+      ref={dialogRef}
       className="ui-modal__backdrop"
-      // Click-outside-to-close DUPLICATES the Close button and Escape, so the
-      // backdrop itself is decorative as far as assistive tech is concerned.
-      role="presentation"
+      // Without showModal the dialog is shown by the attribute alone.
+      open={native ? undefined : true}
+      aria-labelledby={title != null ? titleId : undefined}
+      // Escape: the browser would close the dialog itself, behind React's back.
+      // Hand the decision to the parent instead.
+      onCancel={(e) => {
+        e.preventDefault();
+        onCloseRef.current();
+      }}
+      // Click-outside-to-close DUPLICATES the Close button and Escape. The
+      // dialog fills the viewport, so a press on it (not its panel) is outside.
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -104,9 +137,6 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
       <div
         ref={panelRef}
         className={'ui-modal panel panel--raised' + (className ? ` ${className}` : '')}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title != null ? titleId : undefined}
         tabIndex={-1}
       >
         <div className="ui-modal__header">
@@ -120,7 +150,7 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
         <div className="ui-modal__body">{children}</div>
         {footer && <div className="ui-modal__footer">{footer}</div>}
       </div>
-    </div>,
+    </dialog>,
     document.body,
   );
 }

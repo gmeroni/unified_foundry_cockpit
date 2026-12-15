@@ -5,6 +5,11 @@
 // headings at all: "Premium flex" was a switch with a label repeated nine
 // times, and the number of people behind a profile was not on the screen.
 //
+// THE MOVE AND ADD BUTTONS ARE aria-disabled, NOT disabled. A button that
+// disables itself on the press that used it (the last move up, the first add)
+// drops focus to <body>; aria-disabled keeps it, and the handler guards. After a
+// move focus returns to the pressed button and the new position is announced.
+//
 // REMOVAL IS REFUSED BEFORE THE PRESS, NOT AFTER IT. The store already blocks
 // removing a profile a resource or an estimate row still names, and returned
 // the usage so the panel could raise a toast — which means the reader learns
@@ -14,7 +19,8 @@
 // cannot see: another window can take the last estimate row away, or add one,
 // between this render and the click.
 
-import { useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { announce } from '@/components/announce';
 import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
 import {
@@ -47,6 +53,7 @@ function SkillRow({ skill, isFirst, isLast, onMove, onRequestRemove }: SkillRowP
       const trimmed = d.trim();
       return trimmed.length > 0 ? trimmed : null;
     },
+    invalidMessage: 'A skill needs a name. Nothing was saved.',
     onCommit: (next) => updateSkillProfile(skill.id, { name: next }),
   });
 
@@ -75,16 +82,22 @@ function SkillRow({ skill, isFirst, isLast, onMove, onRequestRemove }: SkillRowP
         <span className="dtab__btns">
           <Button
             variant="icon"
-            onClick={() => onMove(skill.id, -1)}
-            disabled={isFirst}
+            onClick={() => {
+              if (!isFirst) onMove(skill.id, -1);
+            }}
+            aria-disabled={isFirst}
+            data-move={`${skill.id}:-1`}
             aria-label={`Move ${skill.name} up`}
           >
             <ChevronIcon dir="up" />
           </Button>
           <Button
             variant="icon"
-            onClick={() => onMove(skill.id, 1)}
-            disabled={isLast}
+            onClick={() => {
+              if (!isLast) onMove(skill.id, 1);
+            }}
+            aria-disabled={isLast}
+            data-move={`${skill.id}:1`}
             aria-label={`Move ${skill.name} down`}
           >
             <ChevronIcon dir="down" />
@@ -135,6 +148,21 @@ export function SkillProfilesPanel({ model }: { model: DataModel }) {
     setPendingRemove(null);
   };
 
+  // After a move the clicked button is put back under the reader's finger:
+  // reordering moves the row in the DOM, and a moved node can drop focus.
+  const refocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (refocus.current === null) return;
+    const want = refocus.current;
+    refocus.current = null;
+    for (const el of document.querySelectorAll<HTMLElement>('[data-move]')) {
+      if (el.dataset.move === want) {
+        el.focus();
+        return;
+      }
+    }
+  });
+
   const handleMove = (id: string, dir: -1 | 1) => {
     const ids = model.skills.map((s) => s.id);
     const index = ids.indexOf(id);
@@ -142,11 +170,13 @@ export function SkillProfilesPanel({ model }: { model: DataModel }) {
     if (target < 0 || target >= ids.length) return;
     [ids[index], ids[target]] = [ids[target], ids[index]];
     reorderSkillProfiles(ids);
+    refocus.current = `${id}:${dir}`;
+    announce(`Moved ${model.skills[index].name} to position ${target + 1} of ${ids.length}`);
   };
 
   const handleAdd = () => {
     const trimmed = newName.trim();
-    if (trimmed.length === 0) return;
+    if (trimmed.length === 0) return; // aria-disabled, so a press can land here
     addSkillProfile(trimmed);
     setNewName('');
   };
@@ -170,6 +200,7 @@ export function SkillProfilesPanel({ model }: { model: DataModel }) {
         />
       ) : (
         <table className="dtab dtab--sk num">
+          <caption className="dsr">Skill profiles, in grid order</caption>
           <thead>
             <tr>
               <th scope="col" className="dtab__n">
@@ -229,11 +260,17 @@ export function SkillProfilesPanel({ model }: { model: DataModel }) {
             value={newName}
             onChange={(e: ChangeEvent<HTMLInputElement>) => setNewName(e.target.value)}
             onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-              if (e.key === 'Enter') handleAdd();
+              // Enter that commits an IME composition is not "add".
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) handleAdd();
             }}
           />
         </div>
-        <Button variant="secondary" size="sm" onClick={handleAdd} disabled={newName.trim() === ''}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleAdd}
+          aria-disabled={newName.trim() === ''}
+        >
           Add skill
         </Button>
       </div>

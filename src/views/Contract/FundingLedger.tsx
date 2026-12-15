@@ -61,7 +61,8 @@ export function FundingLedger({ model }: FundingLedgerProps) {
         ))}
       </div>
 
-      <ul className="ct-fund__tiles" aria-label="Funding by source">
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- list-style:none drops list semantics in Safari */}
+      <ul className="ct-fund__tiles" role="list" aria-label="Funding by source">
         {funding.map((f) => (
           <li key={f.source} className={`ct-ft fund--${f.mod}`}>
             <span className="ct-ft__top">

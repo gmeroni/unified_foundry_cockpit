@@ -21,3 +21,10 @@ instructions.
 This repo's instructions are `README.md` and `data/README.md`, plus the header
 comment of whichever file you are editing. `src/engine/cost.ts`'s header is the
 specification for the money model.
+
+## Browser support
+
+Baseline Widely available is the floor. Newly available features ship only
+behind `@supports` or feature detection, with the fallback the Modern Web
+Guidance guide specifies. Limited-availability features are progressive
+enhancement only. See `docs/audits/2026-12-modern-web-guidance-audit.md`.

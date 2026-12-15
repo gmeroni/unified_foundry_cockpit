@@ -62,7 +62,7 @@ test('an estimate edit reaches the database and survives a reload', async ({
   baseURL,
 }) => {
   await gotoRoute(page, 'demand');
-  await page.getByRole('button', { name: `Expand ${PROJECT}` }).click();
+  await page.getByRole('button', { name: `Details for ${PROJECT}`, expanded: false }).click();
 
   const cell = page.getByRole('textbox', { name: CELL });
   await expect(cell).toHaveValue('1');
@@ -87,7 +87,7 @@ test('an estimate edit reaches the database and survives a reload', async ({
   expect(await rollup()).toContain(COST_AFTER);
 
   await page.reload();
-  await page.getByRole('button', { name: `Expand ${PROJECT}` }).click();
+  await page.getByRole('button', { name: `Details for ${PROJECT}`, expanded: false }).click();
   await expect(cell).toHaveValue('2.5');
   expect(await rollup()).toContain(COST_AFTER);
 
@@ -124,7 +124,7 @@ test('an estimate edit reaches the database and survives a reload', async ({
     const fresh = await other.newPage();
     await fresh.goto(routeUrl('demand'));
     await expect(landmark(fresh, 'demand')).toBeVisible();
-    await fresh.getByRole('button', { name: `Expand ${PROJECT}` }).click();
+    await fresh.getByRole('button', { name: `Details for ${PROJECT}`, expanded: false }).click();
     await expect(fresh.getByRole('textbox', { name: CELL })).toHaveValue('2.5');
   } finally {
     await other.close();

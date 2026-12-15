@@ -63,7 +63,7 @@ export interface MenuActionItem {
   label: string;
   icon?: ReactNode;
   hint?: string;
-  /** Omit for the normal tone. `danger` reveals on hover, not at rest. */
+  /** Omit for the normal tone. `danger` reveals on hover or keyboard focus, not at rest. */
   tone?: 'danger';
   /** Sets `aria-haspopup="dialog"`, for an item that opens one. */
   opensDialog?: boolean;
@@ -213,13 +213,18 @@ export function Menu({
       close(false);
     };
     const onViewportChange = () => close(false);
+    // A scroll inside the menu's own list is not the page moving away from it.
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && popoverRef.current?.contains(event.target)) return;
+      close(false);
+    };
     document.addEventListener('mousedown', onPointerDown);
     // Capture, so a scroll inside any ancestor closes it and not just the page.
-    window.addEventListener('scroll', onViewportChange, { capture: true, passive: true });
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('resize', onViewportChange);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('scroll', onViewportChange, { capture: true });
+      window.removeEventListener('scroll', onScroll, { capture: true });
       window.removeEventListener('resize', onViewportChange);
     };
   }, [open, close]);
@@ -371,6 +376,9 @@ export function Menu({
                       .filter(Boolean)
                       .join(' ')}
                     onClick={() => activate(item)}
+                    // Hover moves the ONE active index (and with it real focus),
+                    // so the pointer and the keyboard never highlight two rows.
+                    onMouseEnter={() => setActiveIndex(index)}
                   >
                     {item.icon && (
                       <span className="ui-menu__item-icon" aria-hidden="true">

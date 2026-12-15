@@ -61,7 +61,7 @@
 }
 
 .focus-ring-field:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   border-color: var(--c-accent);
   box-shadow: 0 0 0 2px var(--c-accent-weak);
 }
@@ -214,11 +214,8 @@
   box-shadow: var(--sh-1);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .seg-switch__opt {
-    transition: none;
-  }
-}
+/* No reduced-motion rule: every transition above is colour or shadow, none moves
+   or resizes anything, and colour changes are not what the preference is about. */
 
 /* ---- Focus ring: applied ---------------------------------------------------
  *
@@ -260,6 +257,10 @@
 
 /* Text-like fields: the border IS the affordance, so recolour it and add a halo
    rather than stacking an outline on top of it.
+   THE OUTLINE IS TRANSPARENT, NOT NONE. Forced colors (Windows High Contrast)
+   flattens both the border recolour and the box-shadow, which would leave focus
+   invisible; a transparent outline is invisible everywhere else and is repainted
+   in a system colour there.
    `.ui-field` leads the list because it is the shared primitive the rest of
    these are gradually becoming; the per-screen classes below it are the ones
    that still hand-roll an input. */
@@ -275,7 +276,7 @@ input.cell-fte:focus-visible,
 .estimate-grid__add-label:focus-visible,
 .desc-dialog__input:focus-visible,
 .demand__search:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   border-color: var(--c-accent);
   box-shadow: 0 0 0 2px var(--c-accent-weak);
 }
@@ -283,7 +284,7 @@ input.cell-fte:focus-visible,
 /* A native <select> keeps its UA outline unless told otherwise; this one sets
    the halo in a :hover,:focus-visible pair and never turned the outline off. */
 .estimate-role__skill select:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 /* ---- Eyebrow: applied ------------------------------------------------------
@@ -529,4 +530,99 @@ tfoot .dg__foot.dg__cell--sticky,
 .rail {
   --c-hatch-gap: var(--c-brand-dark);
   --c-hatch-ink: color-mix(in srgb, var(--c-on-brand) 45%, var(--c-brand-dark));
+}
+
+/* ---- Forced colors (Windows High Contrast) ----------------------------------
+ *
+ * Forced colors replaces background-color with Canvas, so every bar, meter and
+ * swatch drawn as a coloured background vanishes. The marks below opt out with
+ * `forced-color-adjust: none` and are re-coloured in SYSTEM colours, so they stay
+ * visible in whatever palette the user chose. Colour cannot carry the kind
+ * here (the palette is two or three colours), so kinds differ by system colour
+ * AND by border style, and a meter track gets a border so a bar has an extent.
+ * Chrome and text are left alone: they are exactly what forced colors is for.
+ */
+@media (forced-colors: active) {
+  /* The active tab is a surface-colour fill, which is Canvas like the rest. */
+  .seg-switch__opt.is-active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  :root {
+    --c-hatch-gap: Canvas;
+    --c-hatch-ink: CanvasText;
+  }
+
+  .meter,
+  .pb-bar,
+  .contract-bar,
+  .funding-stack,
+  .fund-split__bar {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+
+  .meter__seg,
+  .pb-bar__seg,
+  .contract-bar__seg,
+  .funding-stack__seg,
+  .fund-split__seg {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .meter--divided .meter__seg + .meter__seg,
+  .funding-stack__seg + .funding-stack__seg,
+  .fund-split__seg + .fund-split__seg {
+    border-left: 2px solid Canvas;
+  }
+
+  .meter.meter--deficit > .meter__seg {
+    background: LinkText;
+  }
+  .meter.meter--surplus > .meter__seg {
+    background: Highlight;
+  }
+  .meter.meter--warn > .meter__seg {
+    background: GrayText;
+  }
+  .meter.meter--brand > .meter__seg {
+    background: CanvasText;
+  }
+
+  /* Four funding sources: four system colours, by re-pointing `--fund` itself, so
+     every wearer of it (the stacks, the Contract bar and its swatches, the
+     chips) follows without a rule of its own. The modifiers sit at the same
+     specificity as the declarations above and come later. `.meter__seg` above
+     would otherwise outrank the fund segment's own `var(--fund)`. */
+  .fund--core,
+  .funding-stack__seg--core,
+  .fund-split__seg--core,
+  .chip--core {
+    --fund: CanvasText;
+  }
+  .fund--growth,
+  .funding-stack__seg--growth,
+  .fund-split__seg--growth,
+  .chip--growth {
+    --fund: Highlight;
+  }
+  .fund--value,
+  .funding-stack__seg--value,
+  .fund-split__seg--value,
+  .chip--value {
+    --fund: GrayText;
+  }
+  .fund--da,
+  .funding-stack__seg--da,
+  .fund-split__seg--da,
+  .chip--da {
+    --fund: LinkText;
+  }
+  .meter__seg--fund {
+    background: var(--fund);
+  }
 }

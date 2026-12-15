@@ -110,7 +110,9 @@ describe('the out-of-quarter list is gone', () => {
     // the header's own "Expand all" matches every regex loose enough to catch
     // a card's "Expand {name}" and silently adds one to the total.
     expect(container.querySelectorAll('.project-card').length).toBe(s().data.projects.length - 1);
-    expect(screen.queryByRole('button', { name: `Expand ${name}` })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: `Details for ${name}`, expanded: false }),
+    ).toBeNull();
   });
 });
 
@@ -141,7 +143,9 @@ describe('a search that matches only another quarter', () => {
     await user.click(await screen.findByRole('button', { name: `Go to ${quarter}` }));
 
     // The card exists — the hash-less equivalent of the deep link landing.
-    expect(screen.getByRole('button', { name: `Expand ${name}` })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: `Details for ${name}`, expanded: false }),
+    ).toBeTruthy();
     // And the escape hatch has folded itself away, because there is nothing
     // left to escape: the search now matches something on this page.
     expect(screen.queryByRole('button', { name: `Go to ${quarter}` })).toBeNull();

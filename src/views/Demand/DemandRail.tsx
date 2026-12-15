@@ -95,7 +95,7 @@ export function DemandRail({ model }: DemandRailProps) {
         ) : null}
 
         <p className="rail__note">{model.railNote}</p>
-        <Link className="ui-btn ui-btn--primary rail__cta" href="/cockpit">
+        <Link className="ui-btn ui-btn--primary rail__cta" href="/">
           {model.railCta}
         </Link>
       </section>

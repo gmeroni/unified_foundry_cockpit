@@ -1,5 +1,5 @@
 /*
- * The stylesheet. All 36 sheets, in one file, in one explicit order.
+ * The stylesheet. All 37 sheets, in one file, in one explicit order.
  *
  * WHY THIS FILE EXISTS. Until now the order was implicit: src/main.tsx imported
  * the four base sheets, and the other twenty-nine arrived through co-located
@@ -39,6 +39,13 @@
  * with any selector recipes.css defines. Every co-occurrence is with ui.css,
  * AppShell.css, KpiStrip.css, capacity.css, app.css or a Contract sheet, all
  * of which sit after app.css either way.
+ *
+ * NO @layer YET, ON PURPOSE. Layered rules lose to every unlayered rule, so a
+ * layer is only safe for a sheet nothing unlayered depends on beating, and that
+ * has not been shown for tokens.css, recipes.css or the reset in app.css (recipes
+ * and app.css lean on source order and counted specificity, and app.css also
+ * @imports tokens.css, which a bundler resolves once and not per layer). Do it
+ * with a built-CSS diff in hand, not by inspection.
  */
 
 /* ---- Base: tokens, shared recipes, reset + layout + the panel primitive ---- */
@@ -48,6 +55,7 @@
 
 /* ---- Shell and shared components ---- */
 @import '../src/components/ui/ui.css';
+@import '../src/components/ui/Modal.css';
 @import '../src/components/ui/Menu.css';
 @import '../src/components/QuarterPicker.css';
 @import '../src/components/AppShell.css';

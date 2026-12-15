@@ -64,9 +64,12 @@ describe('Work Order registry — removal and add', () => {
     renderPanel();
 
     fireEvent.change(screen.getByLabelText('New code'), { target: { value: ` ${existing} ` } });
+    // Said on leaving the box, not per keystroke.
+    expect(screen.queryByText(`${existing} is already in the registry.`)).toBeNull();
+    fireEvent.blur(screen.getByLabelText('New code'));
     expect(screen.getByText(`${existing} is already in the registry.`)).toBeTruthy();
-    const add = screen.getByRole('button', { name: 'Add Work Order' }) as HTMLButtonElement;
-    expect(add.disabled).toBe(true);
+    const add = screen.getByRole('button', { name: 'Add Work Order' });
+    expect(add.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(add);
     expect(s().data.sows).toHaveLength(count);
   });

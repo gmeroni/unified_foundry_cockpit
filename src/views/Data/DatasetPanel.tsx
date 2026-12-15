@@ -19,10 +19,11 @@
 // than the honest sentence, which is that an export is the only copy you
 // control — the same sentence the band at the top of the page makes.
 
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useId, useMemo, useState, type ChangeEvent } from 'react';
 import { useData } from '@/state/hooks';
 import { useStore } from '@/state/store';
 import { exportJson, importJsonFile } from '@/state/persistence';
+import type { ParseResult } from '@/state/persistence';
 import { Button, ConfirmDialog, useToast } from '@/components/ui';
 import { Panel, ReadValue, ControlNote } from './Panel';
 import type { DataModel } from './dataModel';
@@ -40,8 +41,16 @@ export function DatasetPanel({ model }: { model: DataModel }) {
   const replaceAll = useStore((s) => s.replaceAll);
   const resetToSeed = useStore((s) => s.resetToSeed);
   const toast = useToast();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileId = useId();
   const [confirmReset, setConfirmReset] = useState(false);
+  // A checked file waiting for the confirmation, and the reasons the last file
+  // was refused. The reasons stay on the panel until the next attempt: a toast
+  // fades before a list of validation errors can be read.
+  const [pendingImport, setPendingImport] = useState<{
+    name: string;
+    data: NonNullable<ParseResult['data']>;
+  } | null>(null);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
 
   // Serialising the whole snapshot is not free, so it happens once per
   // snapshot identity rather than once per render. The store replaces `data`
@@ -52,13 +61,26 @@ export function DatasetPanel({ model }: { model: DataModel }) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setImportErrors([]);
     const result = await importJsonFile(file);
     if (result.ok && result.data) {
-      replaceAll(result.data);
-      toast.show(`Imported ${file.name}. Everything on every screen is now that file.`, 'success');
+      // Checked and migrated, not yet applied: it replaces the dataset for
+      // everyone, so it is confirmed the way Reset is.
+      setPendingImport({ name: file.name, data: result.data });
     } else {
-      toast.show((result.errors ?? ['Import failed.']).join('; '), 'error');
+      setImportErrors(result.errors ?? ['Import failed.']);
     }
+  };
+
+  const confirmImport = () => {
+    if (pendingImport) {
+      replaceAll(pendingImport.data);
+      toast.show(
+        `Imported ${pendingImport.name}. Everything on every screen is now that file.`,
+        'success',
+      );
+    }
+    setPendingImport(null);
   };
 
   return (
@@ -112,30 +134,42 @@ export function DatasetPanel({ model }: { model: DataModel }) {
         </div>
 
         <div className="dfield">
-          <span className="ui-field-label">Import</span>
+          <label className="ui-field-label" htmlFor={fileId}>
+            Import
+          </label>
           <div className="dactions">
-            <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
-              Choose a file
-            </Button>
-            {/* `display: none`, not a clipped 1px box: the labelled control
-                is the button above, and a hidden-but-present file input is a
-                second, unnamed one in the tab order. Display:none takes it out
-                of the accessibility tree entirely, which is correct here and
-                is why it does not need (and must not have) aria-hidden. */}
+            {/* The real file input, shown: a proxy button over a hidden input
+                is a second control the browser does not know is a file picker.
+                data.css dresses its ::file-selector-button as a secondary
+                button. */}
             <input
-              ref={fileInputRef}
+              id={fileId}
               type="file"
-              accept=".json"
+              accept=".json,application/json"
               className="dfile"
+              aria-describedby={`${fileId}-n`}
               onChange={(e) => {
                 void handleFileChange(e);
               }}
             />
           </div>
-          <ControlNote>
-            The file replaces everything, immediately and for everyone. It is checked and migrated
+          <ControlNote id={`${fileId}-n`}>
+            The file replaces everything, for everyone, once you confirm. It is checked and migrated
             first; anything that fails is refused whole.
           </ControlNote>
+          {/* Always in the DOM so a screen reader hears the list arrive. */}
+          <div className="dimp" role="status">
+            {importErrors.length > 0 ? (
+              <>
+                <p className="dimp__t">Import refused. Nothing was changed.</p>
+                <ul className="dimp__l">
+                  {importErrors.map((err, i) => (
+                    <li key={i}>{err}</li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -152,6 +186,16 @@ export function DatasetPanel({ model }: { model: DataModel }) {
           </ControlNote>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingImport !== null}
+        title="Replace the dataset with this file"
+        message={`${pendingImport?.name ?? 'The file'} replaces every project, person, estimate, contract and the rate card, for everyone, and it cannot be undone. There is no copy unless you exported one.`}
+        confirmLabel="Import"
+        danger
+        onConfirm={confirmImport}
+        onCancel={() => setPendingImport(null)}
+      />
 
       <ConfirmDialog
         open={confirmReset}

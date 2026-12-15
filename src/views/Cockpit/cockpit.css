@@ -150,6 +150,7 @@
 }
 
 .rail__h {
+  text-wrap: balance;
   font-size: var(--fs-xl);
   font-weight: 300;
   line-height: 1.15;
@@ -267,6 +268,7 @@
 }
 
 .unstaffed__h {
+  text-wrap: balance;
   font-size: var(--fs-xl);
   font-weight: 300;
   letter-spacing: -0.02em;

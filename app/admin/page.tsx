@@ -43,6 +43,9 @@ import { adminPageAccess, adminStore } from '../../server/auth/guard.ts';
 import { AccessRefused, AccessUnavailable } from '../access-refused';
 import { isRevoked, listAppUsers, ROLES, type Role } from '../../db/roles.ts';
 import { UserActions } from './user-actions';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Administration' };
 
 // THE SIX INLINE OBJECTS ARE app/states.css's `.state-admin*` NOW, and one of
 // them was a carried defect rather than a style.

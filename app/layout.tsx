@@ -35,7 +35,15 @@ import './globals.css';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Unified Foundry — Resource & Contract Cockpit',
+  // One title per view. Every route used to share this string, so a tab strip,
+  // the history menu and a screen reader's page-change announcement all read
+  // the same words for six different pages. A route exports `metadata.title`
+  // as just its own name and the template adds the app; `default` is what a
+  // route that sets none still gets.
+  title: {
+    template: '%s · Unified Foundry',
+    default: 'Unified Foundry — Resource & Contract Cockpit',
+  },
   description:
     'Reconcile team capacity, project demand, and Work-Order contract value for the Unified Foundry engagement — quarter by quarter.',
   icons: {
@@ -48,10 +56,15 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+// colorScheme emits <meta name="color-scheme" content="light dark">, which lets
+// the browser paint the canvas, scrollbars and form controls in the right scheme
+// before any stylesheet arrives. The two theme colours are tokens.css's
+// --c-accent (#533afd) and the dark --c-bg (#0b0c23).
 export const viewport: Viewport = {
+  colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#5B5BD6' },
-    { media: '(prefers-color-scheme: dark)', color: '#0F1016' },
+    { media: '(prefers-color-scheme: light)', color: '#533afd' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b0c23' },
   ],
 };
 

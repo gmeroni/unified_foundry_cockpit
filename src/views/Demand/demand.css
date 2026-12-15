@@ -685,3 +685,41 @@
     transition: none;
   }
 }
+
+/* The <search> wrapper adds a landmark, not a box. */
+.dm-tools__find {
+  display: contents;
+}
+
+/* Visually hidden, still read: hints that used to live only in `title`. */
+.dm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The fixed merge bar sits over the foot of the page; keep a focused control
+   scrolled clear of it while it is shown. */
+:root:has(.dm-merge) {
+  scroll-padding-bottom: calc(var(--sp-5) + 4.5rem);
+}
+
+/* Windows High Contrast: keep the pipeline hatch. recipes.css re-points the
+   hatch's two inks at Canvas / CanvasText in this mode; these marks only need
+   to opt out of colour forcing so the gradient is drawn, plus a dashed edge so
+   the category survives even where a background image is dropped. */
+@media (forced-colors: active) {
+  .dm-bar > i.dm-bar__pipe,
+  .dm-leg__b--pipe {
+    forced-color-adjust: none;
+    background: var(--c-hatch);
+    outline: 1px dashed CanvasText;
+    outline-offset: -1px;
+  }
+}

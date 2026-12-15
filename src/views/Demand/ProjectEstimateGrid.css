@@ -197,3 +197,14 @@ tbody .dg__row.estimate-row--drop-after > .dg__cell {
 .estimate-role__label:focus-visible {
   background: var(--c-surface);
 }
+
+/* Hit area 24x24 around the 12x22 grip without moving it. */
+.estimate-role__grip {
+  position: relative;
+}
+
+.estimate-role__grip::after {
+  content: '';
+  position: absolute;
+  inset: -1px -6px;
+}

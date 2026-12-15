@@ -22,7 +22,11 @@
 // asserts the live region says the same thing, which is the only way to catch
 // a count derived twice and drifting. projectSections.css's section counts are
 // bare numbers for the same reason.
+//
+// EXPAND ALL / COLLAPSE ALL USE aria-disabled, NOT disabled: when the click that
+// empties one of them lands, a natively disabled button drops focus to <body>.
 
+import { useId } from 'react';
 import { Button, DownloadIcon, SearchField, Select, type SelectOption } from '@/components/ui';
 import { SORT_OPTIONS, type SortKey } from './projectFinder';
 
@@ -47,32 +51,42 @@ export interface EstimatesToolbarProps {
 }
 
 export function EstimatesToolbar(p: EstimatesToolbarProps) {
+  const scopeId = useId();
   return (
     <div className="dm-tools">
-      <SearchField
-        size="sm"
-        value={p.query}
-        onChange={(e) => p.onQuery(e.target.value)}
-        placeholder="Search projects"
-        aria-label="Search projects"
-        title="Searches names, descriptions and Work Order codes — across every quarter, not just this one."
-      />
+      {/* <search> is the landmark for find/filter controls; display: contents in
+          demand.css keeps its children laid out as direct items of the toolbar. */}
+      <search className="dm-tools__find">
+        <span id={scopeId} className="dm-sr">
+          Searches names, descriptions and Work Order codes, across every quarter, not just this
+          one.
+        </span>
+        <SearchField
+          size="sm"
+          value={p.query}
+          onChange={(e) => p.onQuery(e.target.value)}
+          placeholder="Search projects"
+          aria-label="Search projects"
+          aria-describedby={scopeId}
+          title="Searches names, descriptions and Work Order codes — across every quarter, not just this one."
+        />
 
-      <Select
-        size="sm"
-        value={p.filter}
-        onChange={p.onFilter}
-        options={p.filterOptions}
-        ariaLabel="Filter projects"
-      />
+        <Select
+          size="sm"
+          value={p.filter}
+          onChange={p.onFilter}
+          options={p.filterOptions}
+          ariaLabel="Filter projects"
+        />
 
-      <Select
-        size="sm"
-        value={p.sortKey}
-        onChange={(v) => p.onSort(v as SortKey)}
-        options={SORT_OPTIONS as unknown as SelectOption[]}
-        ariaLabel="Sort projects"
-      />
+        <Select
+          size="sm"
+          value={p.sortKey}
+          onChange={(v) => p.onSort(v as SortKey)}
+          options={SORT_OPTIONS as unknown as SelectOption[]}
+          ariaLabel="Sort projects"
+        />
+      </search>
 
       <span className="dm-tools__count num">
         {p.inView} of {p.liveCount}
@@ -80,10 +94,20 @@ export function EstimatesToolbar(p: EstimatesToolbarProps) {
 
       <span className="dm-tools__gap" />
 
-      <Button variant="secondary" size="sm" onClick={p.onCollapseAll} disabled={p.collapseDisabled}>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => !p.collapseDisabled && p.onCollapseAll()}
+        aria-disabled={p.collapseDisabled || undefined}
+      >
         Collapse all
       </Button>
-      <Button variant="secondary" size="sm" onClick={p.onExpandAll} disabled={p.expandDisabled}>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => !p.expandDisabled && p.onExpandAll()}
+        aria-disabled={p.expandDisabled || undefined}
+      >
         Expand all
       </Button>
       <Button

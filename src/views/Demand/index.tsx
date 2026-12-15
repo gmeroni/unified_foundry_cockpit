@@ -465,7 +465,10 @@ export function Demand() {
     if (!pendingScrollId) return;
     const el = document.getElementById(`project-card-${pendingScrollId}`);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const reduce =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
       const name = el.querySelector<HTMLInputElement>('.attr-bar__name');
       name?.focus({ preventScroll: true });
       name?.select();

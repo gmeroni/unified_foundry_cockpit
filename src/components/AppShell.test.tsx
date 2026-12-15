@@ -119,4 +119,24 @@ describe('AppShell quarter announcement', () => {
     const link = screen.getByRole('link', { name: /administration/i });
     expect(link).toHaveAttribute('href', '/admin');
   });
+
+  it('theme is three-state: System removes the stored choice and the attribute', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    const select = screen.getByRole('combobox', { name: 'Theme' });
+
+    await user.selectOptions(select, 'dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('ufrm:theme')).toBe('dark');
+
+    await user.selectOptions(select, 'system');
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(localStorage.getItem('ufrm:theme')).toBeNull();
+    expect(select).toHaveValue('system');
+  });
+
+  it('offers a sign-out link to the logout route', () => {
+    renderShell();
+    expect(screen.getByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/auth/logout');
+  });
 });

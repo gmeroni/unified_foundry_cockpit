@@ -49,7 +49,7 @@ describe('NOT_COMPARED', () => {
     // compared the moment it exists; nothing else narrows the check.
     const layout = await readLayout(db);
     const expected = catalogue.filter((t) => !Object.hasOwn(NOT_COMPARED, t));
-    expect([...layout.keys()].sort()).toEqual(expected);
+    expect([...layout.keys()].toSorted()).toEqual(expected);
   });
 
   it('does not name a table that no longer exists', () => {

@@ -8,20 +8,36 @@ import { Announcer } from './Announcer';
 import { SaveStatus } from './SaveStatus';
 import { announce } from './announce';
 import { useSelectedQuarter } from '@/state/quarter';
+import { clearLocalMirror } from '@/state/persistence';
 
-type Theme = 'light' | 'dark';
+// THREE STATES, NOT TWO. 'system' is the absence of a stored choice and of the
+// data-theme attribute: tokens.css's `prefers-color-scheme` block then styles
+// the page, live, so a user whose OS flips at sunset follows it. A two-state
+// toggle wrote the OS value into storage on the first visit and pinned the app
+// to it with no way back.
+type ThemePref = 'system' | 'light' | 'dark';
 const THEME_KEY = 'ufrm:theme';
+const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
 
-// The same rule app/theme-script.tsx applies before first paint, so mounting
-// never changes the palette — it only tells React which label the toggle wants.
-function initialTheme(): Theme {
+// The same rule app/theme-script.tsx applies before first paint: only an
+// explicit stored choice counts.
+function initialTheme(): ThemePref {
   const stored = localStorage.getItem(THEME_KEY);
-  if (stored === 'light' || stored === 'dark') return stored;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return stored === 'light' || stored === 'dark' ? stored : 'system';
 }
 
-function applyTheme(theme: Theme): void {
-  document.documentElement.dataset.theme = theme;
+function applyTheme(pref: ThemePref): void {
+  if (pref === 'system') {
+    delete document.documentElement.dataset.theme;
+    localStorage.removeItem(THEME_KEY);
+  } else {
+    document.documentElement.dataset.theme = pref;
+    localStorage.setItem(THEME_KEY, pref);
+  }
 }
 
 type NavItem = { to: string; label: string; end?: boolean };
@@ -119,22 +135,24 @@ export function AppShell({
    */
   isAdmin?: boolean;
 }) {
-  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [theme, setTheme] = useState<ThemePref>(initialTheme);
   const { selectedQuarter, setSelectedQuarter, availableQuarters } = useSelectedQuarter();
   const pathname = usePathname();
   const quarterActive = QUARTER_DRIVEN.has(pathname);
 
   useEffect(() => {
     applyTheme(theme);
-    localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 
   // FOCUS ON NAVIGATION. Under the HashRouter these were not navigations at all,
   // so nothing had to move; they are real ones now, and a router that swaps the
   // whole page while focus stays on the link the user just left is how a
-  // keyboard or screen-reader user loses their place. Moving it to <main> is
-  // also what makes the skip-link above work: `href="#main"` scrolled to the
-  // heading and left focus behind, because the target was not focusable.
+  // keyboard or screen-reader user loses their place. Focus goes to the page's
+  // <h1> (made programmatically focusable on the spot), so a screen reader
+  // announces the new page's name rather than "main"; <main> is the fallback
+  // when a view has no heading yet. <main> stays focusable either way, which is
+  // what makes the skip-link above work: `href="#main"` scrolled to the heading
+  // and left focus behind, because the target was not focusable.
   // Keyed on the PATH, not on a "first render" flag. React 19 mounts every
   // component twice in development, so a boolean latch gets flipped by the first
   // mount and then focuses on the second — which moves focus into <main> on a
@@ -146,7 +164,13 @@ export function AppShell({
   useEffect(() => {
     if (focusedPath.current === pathname) return;
     focusedPath.current = pathname;
-    mainRef.current?.focus();
+    const heading = mainRef.current?.querySelector<HTMLElement>('h1');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    } else {
+      mainRef.current?.focus();
+    }
   }, [pathname]);
 
   // ANNOUNCING THE QUARTER, and announcing it from HERE rather than from inside
@@ -255,15 +279,34 @@ export function AppShell({
               Admin
             </Link>
           ) : null}
-          <button
-            type="button"
+          {/* ONE NATIVE SELECT, NOT THREE BUTTONS. Three-state needs three
+              choices, and three pill buttons plus Sign out wrapped the bar onto
+              a second row on the Cockpit at 1280px. A select costs one control's
+              width, keeps the keyboard model the platform gives it, and shows the
+              current choice as its text. */}
+          <label className="sr-live" htmlFor="topnav-theme">
+            Theme
+          </label>
+          <select
+            id="topnav-theme"
             className="topnav__theme"
-            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            value={theme}
+            onChange={(e) => setTheme(e.target.value as ThemePref)}
           >
-            {theme === 'dark' ? 'Light' : 'Dark'}
-          </button>
+            {THEME_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          {/* A plain anchor: `/auth/logout` is an SDK route that answers a 302
+              to Auth0, not a page in this router, so `next/link` would ask it
+              for an RSC payload it does not have. The local mirror holds a copy
+              of the client's data; it is cleared first so the next person on
+              this browser does not inherit it. */}
+          <a href="/auth/logout" className="topnav__link" onClick={() => clearLocalMirror()}>
+            Sign out
+          </a>
         </div>
       </header>
 

@@ -54,9 +54,9 @@ function renderGrid(onCardDrop?: () => void) {
 }
 
 const labels = () =>
-  screen.getAllByRole('textbox', { name: 'Role label' }).map((i) => (i as HTMLInputElement).value);
+  screen.getAllByRole('textbox', { name: /^Role label/ }).map((i) => (i as HTMLInputElement).value);
 const grip = (label: string) =>
-  screen.getByRole('button', { name: `Reorder ${label} (Alt+Up / Alt+Down)` });
+  screen.getByRole('button', { name: new RegExp(`^Reorder ${label} in .* \\(Alt`) });
 const rowOf = (label: string) => grip(label).closest('tr')!;
 
 /** jsdom has no DragEvent; clientY is defined on the event by hand. */

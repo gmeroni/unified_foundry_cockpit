@@ -49,7 +49,7 @@
  * the banner allowed to be this large.
  */
 .ct-hero__v {
-  font-size: clamp(40px, 3.6vw, 56px);
+  font-size: clamp(2.5rem, 3.6vw, 3.5rem);
   font-weight: 300;
   line-height: 1;
   letter-spacing: -0.03em;
@@ -323,4 +323,56 @@
   border-top: var(--keyline);
   font-size: var(--fs-sm);
   color: var(--c-text-faint);
+}
+
+/* ---- Forced colors (Windows High Contrast) ----------------------------------
+ *
+ * Both bars are backgrounds, which forced colors replaces with Canvas. They opt
+ * out (`forced-color-adjust` inherits, so the segments follow) and are drawn in
+ * system colours: contracted is Highlight, unsigned the shared --c-hatch stripe
+ * (Canvas / CanvasText, see styles/recipes.css), the effective-cost bar GrayText.
+ * Each track gets a CanvasText outline so a bar has an extent even at 0%. */
+@media (forced-colors: active) {
+  .ct-bar,
+  .ct-hb__bar,
+  .ct-hb__sw {
+    forced-color-adjust: none;
+  }
+  .ct-bar,
+  .ct-hb__bar {
+    background: Canvas;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .ct-bar > i {
+    background: Highlight;
+  }
+  .ct-bar > i.ct-bar__pipe {
+    background: var(--c-hatch);
+  }
+  .ct-hb {
+    --c-hatch-gap: Canvas;
+    --c-hatch-ink: CanvasText;
+  }
+  .ct-hb__bar > i.ct-hb__c,
+  .ct-hb__sw--c {
+    background: Highlight;
+  }
+  .ct-hb__bar > i.ct-hb__p,
+  .ct-hb__sw--p {
+    background: var(--c-hatch);
+  }
+  .ct-hb__bar > i.ct-hb__cost {
+    background: GrayText;
+  }
+  .ct-hb__sw {
+    border-color: CanvasText;
+  }
+}
+
+/* The ledger card is a focusable scroll region (tabIndex 0); `overflow: hidden`
+   would clip an outward ring, so the ring is drawn inside. */
+.ct-card:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
 }

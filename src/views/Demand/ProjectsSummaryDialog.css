@@ -129,3 +129,18 @@
   padding-top: var(--sp-3);
   font-weight: 700;
 }
+
+/* Row headers are <th scope="row"> for the accessibility tree, and must still
+   look like the body cells beside them, not like column headings. */
+.proj-summary__table tbody th[scope='row'] {
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--c-border);
+  vertical-align: middle;
+  color: var(--c-text);
+  font-weight: 400;
+  white-space: normal;
+}
+
+.proj-summary__table tbody th.proj-summary__name {
+  font-weight: 600;
+}

@@ -219,6 +219,19 @@
   color: var(--c-text);
 }
 
+/* Forced colours drop the tint that marks the unstaffed row; a top border
+   carries the same meaning. */
+@media (forced-colors: active) {
+  .cap-skills__nil-row th,
+  .cap-skills__nil-row td {
+    border-top: 2px solid CanvasText;
+  }
+  .cap-skills--none .cap-skills__nil-row th,
+  .cap-skills--none .cap-skills__nil-row td {
+    border-top: 0;
+  }
+}
+
 .cap-skills--none .cap-skills__nil-row th,
 .cap-skills--none .cap-skills__nil-row td {
   background: transparent;
@@ -269,6 +282,7 @@
    control drop to its own row instead, which is the tidier of the two. */
 .capacity__toolbar .capacity__add {
   flex: 1 0 auto;
+  max-width: 100%;
 }
 
 .capacity__add-label {
@@ -322,7 +336,7 @@
 
 .capacity__add-input {
   flex: 1 1 220px;
-  min-width: 180px;
+  min-width: min(180px, 100%);
   border: 1px solid var(--c-border);
   border-radius: var(--r-input);
   background: var(--c-surface);
@@ -532,8 +546,11 @@
   border-color: var(--c-border);
 }
 
-.capacity-grid__resource-name:focus {
-  outline: none;
+/* The outline is transparent, not none: forced-colors paints a transparent
+   outline in a system colour, so focus stays visible in High Contrast. */
+.capacity-grid__resource-name:focus,
+.capacity-grid__resource-name:focus-visible {
+  outline: 2px solid transparent;
   border-color: var(--c-accent);
   background: var(--c-surface);
   text-overflow: clip;

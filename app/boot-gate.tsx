@@ -23,11 +23,16 @@ import type { ReactNode } from 'react';
 import { readBootSnapshot } from '../server/state.ts';
 import { BootFailed } from '@/components/Boot';
 import { AppProviders } from './providers';
+import { StatePage } from './state-page';
 
 export async function BootGate({ isAdmin, children }: { isAdmin: boolean; children: ReactNode }) {
   const boot = await readBootSnapshot();
   if (boot.status === 'error')
-    return <BootFailed reference={boot.reference} remedy={boot.remedy} />;
+    return (
+      <StatePage className="boot-failed">
+        <BootFailed reference={boot.reference} remedy={boot.remedy} />
+      </StatePage>
+    );
   return (
     <AppProviders boot={boot} isAdmin={isAdmin}>
       {children}

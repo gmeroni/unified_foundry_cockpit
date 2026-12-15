@@ -71,6 +71,9 @@
 // works: this app never sends an authorization parameter of its own, so the
 // allowed set is `returnTo` and nothing else.
 //
+// WRITES TO /api/ ARE ALSO REFUSED WHEN `Sec-Fetch-Site` SAYS `cross-site` (403,
+// before any session is read); see `isCrossSiteWrite`.
+//
 // AND IT IS NOT THE ONLY CHECK. `/api/state` and the six cockpit pages each
 // re-derive the decision themselves, in ./access.ts, because between them they
 // hand over the whole dataset and one file's worth of routing configuration
@@ -262,6 +265,29 @@ export function hasOnlyAllowedAuthParams(url: URL): boolean {
   return true;
 }
 
+const MUTATING_METHODS: readonly string[] = ['POST', 'PUT', 'PATCH', 'DELETE'];
+
+/**
+ * Fetch Metadata: is this a cross-site write to the API?
+ *
+ * Only `Sec-Fetch-Site: cross-site` is refused. `same-origin`, `same-site` and
+ * `none` pass, and so does an ABSENT header, which is a client that is not a
+ * browser (curl, the tests) -- a cross-site forgery needs a browser, and a
+ * browser that implements the header always sends it. The session cookie is the
+ * authentication; this is the check that a third-party page cannot ride it.
+ */
+export function isCrossSiteWrite(
+  method: string,
+  pathname: string,
+  secFetchSite: string | null,
+): boolean {
+  return (
+    isApiPath(pathname) &&
+    MUTATING_METHODS.includes(method.toUpperCase()) &&
+    secFetchSite?.toLowerCase() === 'cross-site'
+  );
+}
+
 /** Is this request for an endpoint whose client wants a status code rather than a page? */
 function isApiPath(pathname: string): boolean {
   return normalise(pathname).startsWith('/api/');
@@ -314,6 +340,12 @@ function newNonce(): string {
  *     plain http on 127.0.0.1, and upgrading its subresources to https would
  *     break every one of them.
  *
+ * `base-uri 'none'`: nothing here uses a `<base>` element, so the narrowest value
+ * is the right one. `'report-sample'` on script-src and style-src puts the first
+ * 40 characters of a blocked inline script or style in the report, which is what
+ * makes a violation diagnosable; /api/csp-report truncates it again. `report-to`
+ * names the endpoint `securityHeaders` declares in `Reporting-Endpoints`.
+ *
  * `style-src-attr 'unsafe-inline'` IS IN BOTH, and it is not laziness: React
  * sets `style` ATTRIBUTES (the funding split bars, the boot panel), and a nonce
  * cannot be attached to an attribute. `style-src-attr` is the narrow directive
@@ -322,16 +354,17 @@ function newNonce(): string {
 export function contentSecurityPolicy(nonce: string, isDev: boolean): string {
   return [
     "default-src 'self'",
-    "base-uri 'self'",
+    "base-uri 'none'",
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
-    `style-src 'self' ${isDev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'report-sample'${isDev ? " 'unsafe-eval'" : ''}`,
+    `style-src 'self' ${isDev ? "'unsafe-inline'" : `'nonce-${nonce}'`} 'report-sample'`,
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
     `connect-src 'self'${isDev ? ' ws:' : ''}`,
+    'report-to csp-endpoint',
     ...(isDev ? [] : ['upgrade-insecure-requests']),
   ].join('; ');
 }
@@ -359,6 +392,19 @@ export function contentSecurityPolicy(nonce: string, isDev: boolean): string {
  *   * `X-Frame-Options: DENY` -- superseded by `frame-ancestors 'none'` and kept
  *     for browsers that only implement the older one.
  *
+ *   * `Cross-Origin-Opener-Policy: same-origin` -- no cross-origin window keeps a
+ *     handle on this one. Login is a top-level NAVIGATION to Auth0 and back,
+ *     not a popup, and the PNG export is a same-origin blob download, so
+ *     nothing here needs an opener.
+ *   * `Cross-Origin-Resource-Policy: same-origin` -- no other site may embed
+ *     this app's responses as subresources.
+ *   * `Permissions-Policy` -- the powerful features this app never uses, off.
+ *   * `Reporting-Endpoints` -- where `report-to csp-endpoint` goes.
+ *   * `Content-Security-Policy-Report-Only: require-trusted-types-for 'script'`
+ *     -- Trusted Types in OBSERVATION. A separate header, never merged into the
+ *     enforcing one: it reports every DOM sink fed a plain string and blocks
+ *     nothing. Promote to enforcing only once the reports are quiet.
+ *
  * `Strict-Transport-Security` is CONDITIONAL on the request already being
  * https: sending HSTS from http://127.0.0.1 is ignored by browsers today, but
  * pinning `localhost` to https is a foot-gun with a two-year memory if that ever
@@ -370,6 +416,12 @@ export function securityHeaders(isHttps: boolean): Record<string, string> {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     'X-Frame-Options': 'DENY',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Reporting-Endpoints': 'csp-endpoint="/api/csp-report"',
+    'Content-Security-Policy-Report-Only':
+      "require-trusted-types-for 'script'; report-to csp-endpoint",
   };
   if (isHttps) headers['Strict-Transport-Security'] = 'max-age=63072000; includeSubDomains';
   return headers;
@@ -465,6 +517,18 @@ export async function gate(
   const csp = contentSecurityPolicy(nonce, dev);
   const headers = securityHeaders(isHttpsRequest(request));
 
+  if (isCrossSiteWrite(request.method, pathname, request.headers.get('sec-fetch-site'))) {
+    return withHeaders(
+      NextResponse.json(
+        { error: 'forbidden' },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } },
+      ),
+      nonce,
+      csp,
+      headers,
+    );
+  }
+
   // BEFORE THE CONFIGURATION IS READ, so a misconfigured deployment still
   // serves its robots.txt and can still render the page that explains a refused
   // session. Neither carries data and neither needs Auth0 to render.
@@ -521,6 +585,13 @@ export async function gate(
       const reference = failureReference();
       console.error(`[auth] ${pathname} failed (ref ${reference})`, e);
       return refuse(request, pathname, nonce, csp, headers);
+    }
+    // Sign-out also clears this origin's web storage, which is where the client
+    // dataset mirror lives (src/state/persistence.ts clearLocalMirror). `"storage"`
+    // only, never `"cookies"`: the SDK clears its own session cookie, and
+    // wiping cookies mid-redirect would race the Auth0 logout round trip.
+    if (normalise(pathname) === AUTH_ROUTES.logout) {
+      response.headers.set('Clear-Site-Data', '"storage"');
     }
     return withHeaders(response, nonce, csp, headers);
   }

@@ -403,7 +403,7 @@ export function normalizeSheet(css) {
       context,
       selector,
       ordered: asText(decls),
-      sorted: asText([...decls].sort(byText)),
+      sorted: asText([...decls].toSorted(byText)),
       declarations: decls,
       specificity: cascades ? specificity(selector) : null,
       index: index++,

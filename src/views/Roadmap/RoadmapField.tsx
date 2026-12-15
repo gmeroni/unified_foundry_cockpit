@@ -170,7 +170,15 @@ export function RoadmapField({
   const quarterStarts = new Set(model.quarterBands.map((band) => band.startIndex));
 
   return (
-    <div className="rm-scroll" ref={scrollRef} data-wide={wide ? '' : undefined}>
+    <div
+      className="rm-scroll"
+      ref={scrollRef}
+      data-wide={wide ? '' : undefined}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll region must be focusable so a keyboard user can scroll it
+      tabIndex={0}
+      role="region"
+      aria-label="Project horizons, scrollable"
+    >
       <div
         className="rm-grid"
         ref={gridRef}

@@ -38,6 +38,11 @@
 // on it would be blocked. The root layout's own header carries that argument;
 // this is the segment declaring it means the page too.
 
+import { StatePage } from '../state-page';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Sign-in not accepted' };
+
 export const dynamic = 'force-dynamic';
 
 // THE PANEL IS app/states.css's, not four inline objects. The note that used
@@ -57,7 +62,7 @@ export const dynamic = 'force-dynamic';
 
 export default function DeniedPage() {
   return (
-    <div className="state-page">
+    <StatePage>
       <section className="card state-panel state-panel--caution">
         <p className="eyebrow state-panel__kind">Sign-in not accepted</p>
         <h1 className="state-panel__h">This deployment requires a passkey</h1>
@@ -76,6 +81,6 @@ export default function DeniedPage() {
           </a>
         </div>
       </section>
-    </div>
+    </StatePage>
   );
 }

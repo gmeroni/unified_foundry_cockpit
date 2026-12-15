@@ -103,14 +103,18 @@ function FundingControl({ project }: { project: Project }) {
   const primaryPct = split ? 100 - split.secondaryPct : 100;
 
   return (
-    <div className="attr-block funding-control" role="group" aria-label="Funding">
+    <div
+      className="attr-block funding-control"
+      role="group"
+      aria-label={`Funding, ${project.name}`}
+    >
       <div className="attr-select" style={toneStyle(fundingColorVar(project.fundingSource))}>
         <Select
           size="sm"
           value={project.fundingSource}
           onChange={onPrimaryChange}
           options={fundingOptions}
-          ariaLabel="Primary funding source"
+          ariaLabel={`Primary funding source, ${project.name}`}
         />
       </div>
 
@@ -133,7 +137,7 @@ function FundingControl({ project }: { project: Project }) {
                 })
               }
               options={secondaryOptions}
-              ariaLabel="Secondary funding source"
+              ariaLabel={`Secondary funding source, ${project.name}`}
             />
           </div>
           <span className="attr-split__input-wrap">
@@ -141,7 +145,7 @@ function FundingControl({ project }: { project: Project }) {
               className="attr-split__input num"
               type="text"
               inputMode="decimal"
-              aria-label={`Percent of cost to ${split.secondarySource}`}
+              aria-label={`Percent of cost to ${split.secondarySource}, ${project.name}`}
               {...pctField.inputProps}
             />
             <span className="attr-split__pct-sign" aria-hidden="true">
@@ -219,7 +223,7 @@ export function ProjectAttributeBar({
           <span className="attr-bar__name-fit" data-value={nameField.draft}>
             <input
               className="attr-bar__name"
-              aria-label="Project name"
+              aria-label={`Project name, ${project.name}`}
               size={1}
               {...nameField.inputProps}
             />
@@ -229,7 +233,11 @@ export function ProjectAttributeBar({
 
         <FundingControl project={project} />
 
-        <div className="attr-block attr-quarters" role="group" aria-label="Work order by quarter">
+        <div
+          className="attr-block attr-quarters"
+          role="group"
+          aria-label={`Work order by quarter, ${project.name}`}
+        >
           {quarters.map((q) => {
             const wo = woFor(project, q) ?? '';
             const contracted = wo !== '';
@@ -245,14 +253,14 @@ export function ProjectAttributeBar({
                   value={wo}
                   onChange={(v) => setProjectQuarterWO(project.id, q, v || null)}
                   options={woOptions}
-                  ariaLabel={`Work order for ${q}`}
+                  ariaLabel={`Work order for ${q}, ${project.name}`}
                 />
               </div>
             );
           })}
         </div>
 
-        <div className="attr-block attr-scope" role="group" aria-label="Status">
+        <div className="attr-block attr-scope" role="group" aria-label={`Status, ${project.name}`}>
           <Toggle
             checked={project.descoped}
             onChange={(descoped) => updateProject(project.id, { descoped })}
@@ -263,7 +271,7 @@ export function ProjectAttributeBar({
             <div
               className="attr-credit"
               role="group"
-              aria-label="Where the descoped credit is accounted"
+              aria-label={`Where the descoped credit is accounted, ${project.name}`}
             >
               <span className="attr-credit__label">Credit to</span>
               <div
@@ -275,7 +283,7 @@ export function ProjectAttributeBar({
                   value={project.creditWo ?? ''}
                   onChange={(v) => updateProject(project.id, { creditWo: v || null })}
                   options={creditWoOptions}
-                  ariaLabel="Credit descoped estimate against a Work Order"
+                  ariaLabel={`Credit descoped estimate against a Work Order, ${project.name}`}
                 />
               </div>
             </div>

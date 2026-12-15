@@ -24,6 +24,11 @@
 // A code nobody names is still confirmed, because its label, owner, term and
 // manual value go with it.
 //
+// THE MOVE AND ADD BUTTONS ARE aria-disabled, NOT disabled (a self-disabling
+// button drops focus to <body>), the handlers guard, and a move returns focus to
+// the pressed button and announces the new position. The duplicate-code message
+// appears on blur or on an add attempt, not per keystroke.
+//
 // A CODE ALREADY IN THE REGISTRY CANNOT BE ADDED AGAIN. `sow.code` is the
 // primary key, so a second copy was the same stuck 400 by another route.
 //
@@ -35,7 +40,8 @@
 // before the start is refused here with a message and never committed -- the
 // store, db/wire.ts and the schema refuse it too (src/domain/sowFields.ts).
 
-import { useId, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { announce } from '@/components/announce';
 import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
 import { Button, ChevronIcon, ConfirmDialog, Field, TrashIcon, useToast } from '@/components/ui';
@@ -76,33 +82,28 @@ function SowRow({ sow, isFirst, isLast, onMove, onRequestRemove }: SowRowProps) 
   // term running forwards against the OTHER end as it is stored; otherwise the
   // draft is refused (useCommittedDraft puts the stored value back) and the
   // reason is said beside the field.
+  const termProblem = (which: 'startDate' | 'endDate', d: string): string | null => {
+    const next = d.trim();
+    if (next === '') return null;
+    if (!isIsoDate(next)) return 'That is not a calendar date. Nothing was saved.';
+    const start = which === 'startDate' ? next : sow.startDate;
+    const end = which === 'endDate' ? next : sow.endDate;
+    if (isTermOrdered(start, end)) return null;
+    return which === 'endDate'
+      ? 'The end date is before the start date. Nothing was saved.'
+      : 'The start date is after the end date. Nothing was saved.';
+  };
   const dateField = (which: 'startDate' | 'endDate') =>
     ({
       value: sow[which] ?? '',
       toDraft: (v: string) => v,
       parse: (d: string): string | null => {
-        const next = d.trim();
-        if (next === '') {
-          setTermError(null);
-          return '';
-        }
-        if (!isIsoDate(next)) {
-          setTermError('That is not a calendar date. Nothing was saved.');
-          return null;
-        }
-        const start = which === 'startDate' ? next : sow.startDate;
-        const end = which === 'endDate' ? next : sow.endDate;
-        if (!isTermOrdered(start, end)) {
-          setTermError(
-            which === 'endDate'
-              ? 'The end date is before the start date. Nothing was saved.'
-              : 'The start date is after the end date. Nothing was saved.',
-          );
-          return null;
-        }
-        setTermError(null);
-        return next;
+        const problem = termProblem(which, d);
+        setTermError(problem);
+        return problem === null ? d.trim() : null;
       },
+      // Announced once, here; the paragraph below is the visible copy.
+      invalidMessage: (d: string) => termProblem(which, d) ?? 'Not saved.',
       onCommit: (next: string) => updateSow(sow.code, { [which]: next === '' ? null : next }),
     }) as const;
   const start = useCommittedDraft<string>(dateField('startDate'));
@@ -130,16 +131,22 @@ function SowRow({ sow, isFirst, isLast, onMove, onRequestRemove }: SowRowProps) 
           <span className="dtab__btns">
             <Button
               variant="icon"
-              onClick={() => onMove(sow.code, -1)}
-              disabled={isFirst}
+              onClick={() => {
+                if (!isFirst) onMove(sow.code, -1);
+              }}
+              aria-disabled={isFirst}
+              data-move={`${sow.code}:-1`}
               aria-label={`Move ${sow.code} up`}
             >
               <ChevronIcon dir="up" />
             </Button>
             <Button
               variant="icon"
-              onClick={() => onMove(sow.code, 1)}
-              disabled={isLast}
+              onClick={() => {
+                if (!isLast) onMove(sow.code, 1);
+              }}
+              aria-disabled={isLast}
+              data-move={`${sow.code}:1`}
               aria-label={`Move ${sow.code} down`}
             >
               <ChevronIcon dir="down" />
@@ -207,7 +214,7 @@ function SowRow({ sow, isFirst, isLast, onMove, onRequestRemove }: SowRowProps) 
             </label>
           </div>
           {termError && (
-            <p id={errorId} className="dwo__err" role="alert">
+            <p id={errorId} className="dwo__err">
               {termError}
             </p>
           )}
@@ -230,6 +237,24 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
   const pending = model.sows.find((s) => s.code === pendingRemove);
   const trimmedCode = newCode.trim();
   const duplicate = model.sows.some((s) => s.code === trimmedCode);
+  // The duplicate message waits for the reader to leave the box or try to add,
+  // rather than alerting on every keystroke on the way to a longer code.
+  const [showDuplicate, setShowDuplicate] = useState(false);
+
+  // After a move the clicked button is put back under the reader's finger:
+  // reordering moves the row in the DOM, and a moved node can drop focus.
+  const refocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (refocus.current === null) return;
+    const want = refocus.current;
+    refocus.current = null;
+    for (const el of document.querySelectorAll<HTMLElement>('[data-move]')) {
+      if (el.dataset.move === want) {
+        el.focus();
+        return;
+      }
+    }
+  });
 
   const handleMove = (code: string, dir: -1 | 1) => {
     const codes = model.sows.map((s) => s.code);
@@ -238,10 +263,16 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
     if (target < 0 || target >= codes.length) return;
     [codes[index], codes[target]] = [codes[target], codes[index]];
     reorderSows(codes);
+    refocus.current = `${code}:${dir}`;
+    announce(`Moved ${code} to position ${target + 1} of ${codes.length}`);
   };
 
   const handleAdd = () => {
-    if (trimmedCode.length === 0 || duplicate) return;
+    if (trimmedCode.length === 0) return;
+    if (duplicate) {
+      setShowDuplicate(true);
+      return;
+    }
     const label = newLabel.trim();
     if (addSow(trimmedCode, label.length > 0 ? label : undefined) === null) return;
     setNewCode('');
@@ -277,6 +308,7 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
       footnote={model.sowFootnote}
     >
       <table className="dtab dtab--wo num">
+        <caption className="dsr">Work Order registry</caption>
         <thead>
           <tr>
             <th scope="col" className="dtab__code">
@@ -326,11 +358,17 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
           <Field
             label="New code"
             help="From the paperwork. It cannot be changed later."
-            error={duplicate ? `${trimmedCode} is already in the registry.` : undefined}
+            error={
+              showDuplicate && duplicate ? `${trimmedCode} is already in the registry.` : undefined
+            }
             placeholder="WO03"
             block
             value={newCode}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setNewCode(e.target.value)}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => {
+              setNewCode(e.target.value);
+              setShowDuplicate(false);
+            }}
+            onBlur={() => setShowDuplicate(true)}
           />
         </div>
         <div className="dadd__f">
@@ -342,7 +380,8 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
             value={newLabel}
             onChange={(e: ChangeEvent<HTMLInputElement>) => setNewLabel(e.target.value)}
             onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-              if (e.key === 'Enter') handleAdd();
+              // Enter that commits an IME composition is not "add".
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) handleAdd();
             }}
           />
         </div>
@@ -350,7 +389,7 @@ export function SowRegistryPanel({ model }: { model: DataModel }) {
           variant="secondary"
           size="sm"
           onClick={handleAdd}
-          disabled={trimmedCode === '' || duplicate}
+          aria-disabled={trimmedCode === '' || duplicate}
         >
           Add Work Order
         </Button>

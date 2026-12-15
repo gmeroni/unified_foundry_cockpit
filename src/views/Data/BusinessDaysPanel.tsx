@@ -12,6 +12,12 @@
 // control, so it keeps its box. The previous panel drew them as one line of
 // running text ("Real 23 → 23") where neither was identifiable as either.
 //
+// A QUARTER IS A <fieldset>, NOT A LANDMARK. Three of them as named regions
+// would put four more entries in the landmark list for what is one form, and the
+// legend is what tells a field named "Override for Aug 2026" which quarter it is
+// in. CLEAR IS aria-disabled, NOT disabled: it empties itself on press, and a
+// disabled button that held focus drops it to <body>.
+//
 // NO CLOSED QUARTER, AND SO NO READ-ONLY MONTH. The mockup's first three
 // months are read-only because its Q2.26 is closed; this app has no closed
 // quarter and no way to produce one, so reproducing that state would be a
@@ -42,6 +48,11 @@ function MonthCellImpl({ month }: { month: MonthRowModel }) {
       const parsed = Number(trimmed);
       return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
     },
+    // An emptied box is a no-op, not an error: say nothing for it.
+    invalidMessage: (draft) =>
+      draft.trim() === ''
+        ? ''
+        : `Enter a day count of zero or more for ${month.label}, or press Clear.`,
     onCommit: (next) => {
       if (next !== null) setBusinessDayOverride(month.monthKey, next);
     },
@@ -57,7 +68,7 @@ function MonthCellImpl({ month }: { month: MonthRowModel }) {
       </div>
 
       <label className="ui-field-label" htmlFor={id}>
-        Override
+        Override<span className="dsr"> for {month.label}</span>
       </label>
       <div className="dstep">
         <input
@@ -73,8 +84,12 @@ function MonthCellImpl({ month }: { month: MonthRowModel }) {
           variant="secondary"
           size="sm"
           className="dstep__x"
-          onClick={() => setBusinessDayOverride(month.monthKey, null)}
-          disabled={!month.overridden}
+          onClick={() => {
+            if (month.overridden) setBusinessDayOverride(month.monthKey, null);
+          }}
+          aria-disabled={!month.overridden}
+          aria-label={`Clear override for ${month.label}`}
+          aria-describedby={helpId}
         >
           Clear
         </Button>
@@ -113,8 +128,9 @@ export function BusinessDaysPanel({ model }: { model: DataModel }) {
       footnote={model.daysFootnote}
     >
       {model.quarters.map((q) => (
-        <section className="dq" key={q.quarterKey} aria-label={`${q.quarterKey} business days`}>
-          <div className="dq__k">
+        <fieldset className="dq" key={q.quarterKey}>
+          <legend className="dsr">{q.quarterKey} business days</legend>
+          <div className="dq__k" aria-hidden="true">
             <b>{q.quarterKey}</b>
             <span>{q.note}</span>
           </div>
@@ -123,7 +139,7 @@ export function BusinessDaysPanel({ model }: { model: DataModel }) {
               <MonthCell key={m.monthKey} month={m} />
             ))}
           </div>
-        </section>
+        </fieldset>
       ))}
     </Panel>
   );

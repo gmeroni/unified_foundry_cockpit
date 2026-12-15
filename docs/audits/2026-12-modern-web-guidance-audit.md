@@ -320,6 +320,57 @@ Severity:
    - scrollbars
    - `prefers-contrast`
 
+## Fix status (branch `claude/mwg-fixes`)
+
+Every P1 and P2 is addressed, and most P3s are too. Where a fix differs from the
+sketch above, or stops short of it:
+
+- **P1-01:** a shared parser, `src/lib/parseNumber.ts`. While a field is being
+  edited it shows the locale's decimal separator, so an `it-IT` browser reads
+  `0,125`.
+- **P1-02:** the client validates the code, and the formatter falls back to
+  `EURO 381,700` instead of throwing. **No server-side refusal in
+  `db/wire.ts`, deliberately.** If the live store held a value that failed a
+  new rule, every save would be refused: the same symptom as the November
+  save outage.
+- **P1-03 and P2-01:** a rejected or clamped entry reverts and announces why
+  ("Not saved: …"). It does not keep the draft, and it sets no `aria-invalid`,
+  because the typed text is gone once it reverts.
+- **P1-05:** a cell you tab or arrow into has its whole value selected, and the
+  arrow keys move on at once. Once you place a caret, the arrows move the caret.
+- **P2-09:** Enter commits and keeps focus in the cell. The e2e concurrency
+  spec caught a knock-on effect: cells re-synced from the store only when
+  unfocused, so after a 409 the losing tab kept showing its refused value. The
+  FTE cell, MoneyInput and `useCommittedDraft` now re-sync whenever there is no
+  uncommitted typing.
+- **P2-23:** the theme control is one native select (System, Light, Dark).
+  Three pill buttons and Sign out made the nav wrap onto a second row on the
+  Cockpit at 1280 px.
+- **P2-08:** Modal is a native `<dialog>`. Where `showModal()` is missing (jsdom)
+  it falls back to the `open` attribute.
+- **P2-14:** the dead sticky-header CSS and its measuring effect are removed, not
+  repaired.
+- **P2-28, not done.** No `@layer` yet. Layered rules lose to every unlayered
+  rule, so moving `tokens.css`, `recipes.css` or the `app.css` reset into a layer
+  needs a diff of the built CSS first. `app/globals.css` says so in a comment.
+- **P2-29:** colours use `light-dark()`, with 234 token comparisons and 0
+  mismatches. The three shadow tokens stay in per-theme blocks, because
+  `light-dark()` takes colours only.
+- **P2-30:** sign-out clears the local mirror (`clearLocalMirror()`), and the
+  logout response sends `Clear-Site-Data: "storage"`. The theme choice resets
+  too.
+- **P3 fonts, skipped.** `next/font/local` preloads every file in a loader.
+  Splitting the rare weights out would give them a second family name.
+- **P3 card expansion, skipped.** No `content-visibility` was added. Cards hold
+  drag-and-drop indicators, scroll targets and focus jumps.
+- **P3 announcer, partial.** A repeated message now announces, and the region
+  clears after 5 s. There is no debounce, because two suites assert synchronous
+  announcements.
+- **P3 combined-team table naming, partial.** It has a short caption, but its
+  long explanation is not linked, because DataGrid takes no description.
+- **P3 landmarks on Data, partial.** Business-day quarters are no longer
+  regions. Each panel stays one, as a page-level section.
+
 ## Also found: dev-dependency advisories
 
 `npm ci` reported `ws` 8.21.0 (high: DoS, GHSA-37g9-w4hg-h9qr, via `jsdom`) and

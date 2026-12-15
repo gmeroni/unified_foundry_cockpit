@@ -66,6 +66,10 @@ export default function GlobalError({
   // the wrong typeface.
   return (
     <html lang="en" className={fontVariables}>
+      {/* This document replaces the root layout, so app/layout.tsx's metadata is
+          not in it: without a <title> the tab reads as the bare URL. React 19
+          hoists a <title> rendered anywhere into <head>. */}
+      <title>Something went wrong · Unified Foundry</title>
       <body>
         <RouteError
           error={error}

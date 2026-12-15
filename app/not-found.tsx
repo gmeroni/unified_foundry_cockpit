@@ -30,10 +30,14 @@
 // where is it".
 
 import Link from 'next/link';
+import { StatePage } from './state-page';
+import type { Metadata } from 'next';
 
-export default function NotFound() {
+export const metadata: Metadata = { title: 'Page not found' };
+
+export default function NotFound({ landmark = true }: { landmark?: boolean } = {}) {
   return (
-    <div className="state-page">
+    <StatePage landmark={landmark}>
       <section className="card state-panel">
         <p className="eyebrow state-panel__kind">404</p>
         <h1 className="state-panel__h">No such view</h1>
@@ -47,6 +51,6 @@ export default function NotFound() {
           </Link>
         </div>
       </section>
-    </div>
+    </StatePage>
   );
 }

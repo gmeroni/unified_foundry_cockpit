@@ -4,7 +4,6 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
   type CSSProperties,
   type DragEvent,
   type FocusEvent,
@@ -98,8 +97,26 @@ function findFocusable(cell: HTMLElement | null | undefined): HTMLElement | null
   return cell.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
 }
 
+const NON_TEXT_INPUTS = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+]);
+
+/** An <input> or <textarea> whose arrow keys move a caret. */
+function isTextEditable(el: HTMLElement): boolean {
+  if (el instanceof HTMLTextAreaElement) return true;
+  return el instanceof HTMLInputElement && !NON_TEXT_INPUTS.has(el.type);
+}
+
 /** Style with support for the component-local CSS custom property below. */
-type StickyStyle = CSSProperties & { '--dg-left'?: string; '--dg-top'?: string };
+type StickyStyle = CSSProperties & { '--dg-left'?: string; '--dg-sticky-w'?: string };
 
 /**
  * Merge a memoized per-column base style with an optional per-row/per-cell
@@ -133,38 +150,16 @@ export function DataGrid<T>({
   rowProps,
 }: DataGridProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const groupRowRef = useRef<HTMLTableRowElement>(null);
   const cellRefs = useRef<Map<string, HTMLTableCellElement>>(new Map());
   const activeRef = useRef<Coord>({ r: 0, c: 0 });
-  const [groupRowHeight, setGroupRowHeight] = useState(0);
 
   const colCount = columns.length;
   const rowCount = rows.length;
-
-  // `groups` is typically a fresh array identity every render (callers build it
-  // inline), which would otherwise re-run this effect — and its forced
-  // `getBoundingClientRect()` layout read — on every commit. Fingerprint the
-  // content actually rendered in the group row instead: a plain string
-  // compares by value, so the effect only re-fires when the band labels/spans
-  // could plausibly have changed the row's height, not on every render.
-  const groupsKey =
-    groups && groups.length > 0
-      ? groups.map((g) => `${g.label}|${g.span}|${g.className ?? ''}`).join('||')
-      : '';
 
   // The bands must cover every column exactly once. Callers used to assert this
   // in a comment; a miscount shifts every header after it, which reads as a
   // rendering glitch rather than an off-by-one in the caller. Dev-only.
   if (groups && groups.length > 0) assertBandGroups(groups, colCount);
-
-  useLayoutEffect(() => {
-    if (groupsKey && groupRowRef.current) {
-      const next = groupRowRef.current.getBoundingClientRect().height;
-      setGroupRowHeight((prev) => (prev === next ? prev : next));
-    } else {
-      setGroupRowHeight((prev) => (prev === 0 ? prev : 0));
-    }
-  }, [groupsKey, dense, colCount]);
 
   // A single stable ref callback shared by every cell (identity never changes
   // across renders), so React never has to detach+reattach ~rowCount*colCount
@@ -206,7 +201,7 @@ export function DataGrid<T>({
   // below is keyed by `col.key`, so React remounts a fresh <input> underneath
   // it, at the default tabIndex=0, and this effect never notices because
   // neither count moved. Fingerprint the keys actually rendered instead — the
-  // same way `groupsKey` above fingerprints `groups` — rather than depending on
+  // key list rather than depending on
   // `columns` itself: at least one caller (WeeklyCapacityGrid) rebuilds that
   // array on every FTE commit anywhere in the grid, because its `columns` memo
   // depends on `allocIdx`, and the array's identity would then re-run this
@@ -231,20 +226,22 @@ export function DataGrid<T>({
     applyRoving(r, c);
   }, [rowCount, colCount, rows, columnsKey, applyRoving, findFirstFocusable]);
 
+  // Both return whether focus actually moved, so the key handler only calls
+  // preventDefault when it did.
   const moveFocus = useCallback(
-    (r: number, c: number, dr: number, dc: number) => {
+    (r: number, c: number, dr: number, dc: number): boolean => {
       let nr = r;
       let nc = c;
       for (;;) {
         nr += dr;
         nc += dc;
-        if (nr < 0 || nr >= rowCount || nc < 0 || nc >= colCount) return;
+        if (nr < 0 || nr >= rowCount || nc < 0 || nc >= colCount) return false;
         const focusable = findFocusable(cellRefs.current.get(`${nr}-${nc}`));
         if (focusable) {
           activeRef.current = { r: nr, c: nc };
           applyRoving(nr, nc);
           focusable.focus();
-          return;
+          return true;
         }
       }
     },
@@ -252,7 +249,7 @@ export function DataGrid<T>({
   );
 
   const jumpRowEdge = useCallback(
-    (r: number, toEnd: boolean) => {
+    (r: number, toEnd: boolean): boolean => {
       const range = toEnd
         ? Array.from({ length: colCount }, (_, i) => colCount - 1 - i)
         : Array.from({ length: colCount }, (_, i) => i);
@@ -262,47 +259,77 @@ export function DataGrid<T>({
           activeRef.current = { r, c };
           applyRoving(r, c);
           focusable.focus();
-          return;
+          return true;
         }
       }
+      return false;
     },
     [colCount, applyRoving],
   );
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLDivElement>) => {
-      const cellEl = (e.target as HTMLElement).closest<HTMLElement>('[data-dg-r]');
+      // Modified arrows belong to the control (select text, word jumps, OS
+      // shortcuts); an earlier handler that took the key keeps it.
+      if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
+      const target = e.target as HTMLElement;
+      const cellEl = target.closest<HTMLElement>('[data-dg-r]');
       if (!cellEl) return;
       const r = Number(cellEl.dataset.dgR);
       const c = Number(cellEl.dataset.dgC);
+
+      // A select keeps its own keys; a text field keeps the caret unless it is
+      // already at the edge the key is heading for.
+      const isSelect = target instanceof HTMLSelectElement;
+      const isText = isTextEditable(target);
+      let edgeOk = true;
+      let vertical = true;
+      if (isSelect) {
+        edgeOk = false;
+        vertical = false;
+      } else if (isText) {
+        const el = target as HTMLInputElement | HTMLTextAreaElement;
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        const collapsed = start !== null && start === end;
+        // A cell just tabbed or arrowed into has its whole value selected: that
+        // is "navigating", not "editing", so the arrow moves on at once, as it
+        // always did. Only a caret the user placed keeps the arrow keys.
+        const allSelected = start === 0 && end === el.value.length && el.value.length > 0;
+        const atStart = allSelected || (collapsed && start === 0);
+        const atEnd = allSelected || (collapsed && start === el.value.length);
+        // selectionStart is null for input types without a caret (number): keep
+        // the arrows for the field.
+        if (start === null) edgeOk = false;
+        else if (e.key === 'ArrowLeft' || e.key === 'Home') edgeOk = atStart;
+        else if (e.key === 'ArrowRight' || e.key === 'End') edgeOk = atEnd;
+        if (el instanceof HTMLTextAreaElement) vertical = false;
+      }
+
+      let moved = false;
       switch (e.key) {
         case 'ArrowRight':
-          e.preventDefault();
-          moveFocus(r, c, 0, 1);
+          if (edgeOk) moved = moveFocus(r, c, 0, 1);
           break;
         case 'ArrowLeft':
-          e.preventDefault();
-          moveFocus(r, c, 0, -1);
+          if (edgeOk) moved = moveFocus(r, c, 0, -1);
           break;
         case 'ArrowDown':
-          e.preventDefault();
-          moveFocus(r, c, 1, 0);
+          if (vertical) moved = moveFocus(r, c, 1, 0);
           break;
         case 'ArrowUp':
-          e.preventDefault();
-          moveFocus(r, c, -1, 0);
+          if (vertical) moved = moveFocus(r, c, -1, 0);
           break;
         case 'Home':
-          e.preventDefault();
-          jumpRowEdge(r, false);
+          if (edgeOk) moved = jumpRowEdge(r, false);
           break;
         case 'End':
-          e.preventDefault();
-          jumpRowEdge(r, true);
+          if (edgeOk) moved = jumpRowEdge(r, true);
           break;
         default:
           break;
       }
+      if (moved) e.preventDefault();
     },
     [moveFocus, jumpRowEdge],
   );
@@ -322,7 +349,7 @@ export function DataGrid<T>({
 
   // Sticky columns are assumed to be leading columns; compute a cumulative
   // left offset in px for each so multiple frozen columns can stack.
-  const stickyLeft = useMemo(() => {
+  const { stickyLeft, stickyWidth } = useMemo(() => {
     const offsets: (number | undefined)[] = [];
     let running = 0;
     for (const col of columns) {
@@ -334,7 +361,7 @@ export function DataGrid<T>({
         offsets.push(undefined);
       }
     }
-    return offsets;
+    return { stickyLeft: offsets, stickyWidth: running };
   }, [columns]);
 
   // The right edge of the last frozen column gets a shadow so the freeze
@@ -368,6 +395,11 @@ export function DataGrid<T>({
 
   let lastBandLabel: string | null = null;
 
+  // aria-rowcount is the TOTAL rows of the grid, header and footer rows
+  // included, not just the data rows (band rows are structural and not counted).
+  const headRowCount = (groups && groups.length > 0 ? 1 : 0) + 1;
+  const footRowCount = (footerRows ?? (footer ? [footer] : [])).length;
+
   // The container is not itself interactive: it never takes focus and has no
   // click behaviour. onKeyDown/onFocusCapture DELEGATE arrow-key roving between
   // the cells' own focusable controls, which is why there is no role or
@@ -385,8 +417,11 @@ export function DataGrid<T>({
       onKeyDown={handleKeyDown}
       onFocusCapture={handleFocusCapture}
     >
-      <div className="dg__scroll">
-        <table role="grid" className="dg__table" aria-rowcount={rowCount}>
+      <div
+        className="dg__scroll"
+        style={stickyWidth ? ({ '--dg-sticky-w': `${stickyWidth}px` } as StickyStyle) : undefined}
+      >
+        <table role="grid" className="dg__table" aria-rowcount={headRowCount + rowCount + footRowCount}>
           {caption && <caption className="dg__caption">{caption}</caption>}
           <colgroup>
             {columns.map((col) => (
@@ -395,11 +430,10 @@ export function DataGrid<T>({
           </colgroup>
           <thead>
             {groups && groups.length > 0 && (
-              <tr role="row" className="dg__row--group" ref={groupRowRef}>
+              <tr className="dg__row--group">
                 {groups.map((g, i) => (
                   <th
                     key={`g-${i}-${g.label}`}
-                    role="columnheader"
                     scope="colgroup"
                     colSpan={g.span}
                     className={'dg__group' + (g.className ? ` ${g.className}` : '')}
@@ -409,11 +443,10 @@ export function DataGrid<T>({
                 ))}
               </tr>
             )}
-            <tr role="row" className="dg__row--head">
+            <tr className="dg__row--head">
               {columns.map((col, c) => (
                 <th
                   key={col.key}
-                  role="columnheader"
                   scope="col"
                   className={
                     'dg__colhead' +
@@ -422,11 +455,7 @@ export function DataGrid<T>({
                     (col.align ? ` dg__cell--${col.align}` : '') +
                     (col.className ? ` ${col.className}` : '')
                   }
-                  style={
-                    groupRowHeight
-                      ? { ...baseCellStyles[c], '--dg-top': `${groupRowHeight}px` }
-                      : baseCellStyles[c]
-                  }
+                  style={baseCellStyles[c]}
                 >
                   {col.header}
                 </th>
@@ -435,8 +464,8 @@ export function DataGrid<T>({
           </thead>
           <tbody>
             {rowCount === 0 ? (
-              <tr role="row">
-                <td role="gridcell" colSpan={colCount} className="dg__empty">
+              <tr>
+                <td colSpan={colCount} className="dg__empty">
                   <EmptyState title={emptyTitle} hint={emptyHint} />
                 </td>
               </tr>
@@ -450,9 +479,8 @@ export function DataGrid<T>({
                 return (
                   <Fragment key={key}>
                     {showBand && (
-                      <tr role="row" className="dg__row--band">
+                      <tr className="dg__row--band">
                         <th
-                          role="rowheader"
                           scope="rowgroup"
                           colSpan={colCount}
                           className="dg__band"
@@ -462,7 +490,6 @@ export function DataGrid<T>({
                       </tr>
                     )}
                     <tr
-                      role="row"
                       className={'dg__row' + (extra?.className ? ` ${extra.className}` : '')}
                       onDragOver={extra?.onDragOver}
                       onDrop={extra?.onDrop}
@@ -471,7 +498,6 @@ export function DataGrid<T>({
                         <td
                           key={col.key}
                           ref={setCellRef}
-                          role="gridcell"
                           data-dg-r={r}
                           data-dg-c={c}
                           className={
@@ -498,11 +524,10 @@ export function DataGrid<T>({
             return (
               <tfoot>
                 {rowsOut.map((fr, ri) => (
-                  <tr key={`foot-${ri}`} role="row" className="dg__row--foot">
+                  <tr key={`foot-${ri}`} className="dg__row--foot">
                     {fr.map((f) => (
                       <td
                         key={f.key}
-                        role="gridcell"
                         colSpan={f.colSpan}
                         className={
                           'dg__foot' +

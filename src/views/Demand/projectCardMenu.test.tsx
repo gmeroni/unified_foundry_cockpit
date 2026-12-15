@@ -45,7 +45,7 @@ async function expandFirst(user: ReturnType<typeof userEvent.setup>): Promise<st
       <Demand />
     </SelectedQuarterProvider>,
   );
-  await user.click(screen.getByRole('button', { name: `Expand ${name}` }));
+  await user.click(screen.getByRole('button', { name: `Details for ${name}`, expanded: false }));
   return name;
 }
 
@@ -59,7 +59,7 @@ describe('what stays visible on the header', () => {
     const actions = document.querySelector('.attr-bar__actions')!;
     const buttons = within(actions as HTMLElement).getAllByRole('button');
     expect(buttons).toHaveLength(2);
-    expect(buttons[0]).toHaveAccessibleName('Duplicate project');
+    expect(buttons[0]).toHaveAccessibleName(`Duplicate project ${name}`);
     expect(buttons[1]).toHaveAccessibleName(`More actions for ${name}`);
   });
 
@@ -67,7 +67,7 @@ describe('what stays visible on the header', () => {
     const user = userEvent.setup();
     await expandFirst(user);
 
-    const description = screen.getByRole('button', { name: /project description/i });
+    const description = screen.getByRole('button', { name: /description (of|to) /i });
     const title = document.querySelector('.attr-bar__title')!;
     const actions = document.querySelector('.attr-bar__actions')!;
 

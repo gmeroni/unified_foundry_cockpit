@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 export interface ToggleProps {
   checked: boolean;
@@ -7,18 +7,11 @@ export interface ToggleProps {
   disabled?: boolean;
 }
 
-/** Accessible switch: role="switch", keyboard-activatable via Enter/Space. */
+/** Accessible switch: role="switch", a native button, so Enter and Space activate it with no key handling here. */
 export function Toggle({ checked, onChange, label, disabled = false }: ToggleProps) {
   const activate = () => {
     if (disabled) return;
     onChange(!checked);
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === ' ' || e.key === 'Enter') {
-      e.preventDefault();
-      activate();
-    }
   };
 
   return (
@@ -29,7 +22,6 @@ export function Toggle({ checked, onChange, label, disabled = false }: TogglePro
       disabled={disabled}
       className={'ui-toggle' + (checked ? ' ui-toggle--on' : '')}
       onClick={activate}
-      onKeyDown={handleKeyDown}
     >
       <span className="ui-toggle__track" aria-hidden="true">
         <span className="ui-toggle__thumb" />
