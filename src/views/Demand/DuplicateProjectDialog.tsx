@@ -101,8 +101,9 @@ export function DuplicateProjectDialog({ project, open, onClose }: DuplicateProj
         </p>
 
         <p className="dup-dialog__note">
-          The copy starts with its <strong>funding split off</strong> and every quarter as{' '}
-          <strong>pipeline</strong> (no Work Order) — assign WOs and funding as needed afterwards.
+          The copy keeps the <strong>same name</strong>, starts with its{' '}
+          <strong>funding split off</strong> and every quarter as <strong>pipeline</strong> (no Work
+          Order) — its quarters, WO and funding are what tell the two apart.
         </p>
       </div>
     </Modal>

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 13,
+  "schemaVersion": 14,
   "period": {
     "label": "Q3.26",
     "months": [
@@ -1679,6 +1679,36 @@
     {
       "monthKey": "2026-09",
       "businessDays": 22
+    }
+  ],
+  "projectNames": [
+    {
+      "id": "pn-01",
+      "name": "Atlas Consolidation"
+    },
+    {
+      "id": "pn-02",
+      "name": "Beacon Rollout"
+    },
+    {
+      "id": "pn-03",
+      "name": "Cinder Migration"
+    },
+    {
+      "id": "pn-04",
+      "name": "Delta Reporting"
+    },
+    {
+      "id": "pn-05",
+      "name": "Ember Gateway"
+    },
+    {
+      "id": "pn-06",
+      "name": "Fathom Analytics"
+    },
+    {
+      "id": "pn-07",
+      "name": "Girder Refresh"
     }
   ],
   "meta": {

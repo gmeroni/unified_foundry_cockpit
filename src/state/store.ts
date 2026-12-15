@@ -14,6 +14,7 @@ import { seedState } from './seed';
 import { createCapacitySlice } from './slices/capacity';
 import { createContractSlice } from './slices/contract';
 import { createEstimatesSlice } from './slices/estimates';
+import { createProjectNamesSlice } from './slices/projectNames';
 import { createProjectsSlice } from './slices/projects';
 import { createSettingsSlice } from './slices/settings';
 import type { CockpitStore } from './slices/types';
@@ -21,6 +22,11 @@ import type { CockpitStore } from './slices/types';
 export type { CockpitStore } from './slices/types';
 export type { RemoveSkillResult } from './slices/capacity';
 export type { HorizonExtension } from './slices/projects';
+export type {
+  AddProjectNameResult,
+  AddProjectNamesResult,
+  RenameProjectNameResult,
+} from './slices/projectNames';
 
 // `seedState()` and not the browser's localStorage cache: the real snapshot
 // arrives from the server as props and StateProvider writes it in before the
@@ -35,4 +41,5 @@ export const useStore = create<CockpitStore>()((...args) => ({
   ...createEstimatesSlice(...args),
   ...createContractSlice(...args),
   ...createSettingsSlice(...args),
+  ...createProjectNamesSlice(...args),
 }));

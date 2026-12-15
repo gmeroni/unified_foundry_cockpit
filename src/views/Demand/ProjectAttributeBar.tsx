@@ -18,6 +18,8 @@ import { useCommittedDraft } from '@/lib/useCommittedDraft';
 import { projectQuarters, woFor, woLabel } from '@/derive/project';
 import { formatPercentOf100 } from '@/lib/format';
 import { fundingColorVar } from '@/domain/funding';
+import { OffListMark } from './OffListMark';
+import { PROJECT_NAME_LIST_ID, useOffListNote } from './offListNote';
 
 export interface ProjectAttributeBarProps {
   project: Project;
@@ -166,6 +168,7 @@ export function ProjectAttributeBar({
   const data = useData();
   const updateProject = useStore((s) => s.updateProject);
   const setProjectQuarterWO = useStore((s) => s.setProjectQuarterWO);
+  const offListNote = useOffListNote(project.id);
 
   const nameField = useCommittedDraft<string>({
     value: project.name,
@@ -221,13 +224,21 @@ export function ProjectAttributeBar({
           {/* As wide as the name: the hidden copy in `data-value` sizes the
               box and the input fills it. See ProjectAttributeBar.css. */}
           <span className="attr-bar__name-fit" data-value={nameField.draft}>
+            {/* SUGGESTS THE STANDARD NAMES, refuses nothing: `list` points at
+                the one <datalist> Demand's index.tsx renders, and the browser
+                offers the matches as you type. `autoComplete="off"` keeps the
+                browser's own form history out of that menu, so what it offers
+                is the list and only the list. */}
             <input
               className="attr-bar__name"
               aria-label={`Project name, ${project.name}`}
               size={1}
+              list={PROJECT_NAME_LIST_ID}
+              autoComplete="off"
               {...nameField.inputProps}
             />
           </span>
+          {offListNote && <OffListMark note={offListNote} />}
           {titleAdornment}
         </div>
 

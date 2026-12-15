@@ -75,6 +75,8 @@ import {
   type MenuItem,
 } from '@/components/ui';
 import { ProjectAttributeBar } from './ProjectAttributeBar';
+import { OffListMark } from './OffListMark';
+import { useOffListNote } from './offListNote';
 import { ProjectEstimateGrid } from './ProjectEstimateGrid';
 import { FundingSplitBreakdown } from './FundingSplitBreakdown';
 import { DuplicateProjectDialog } from './DuplicateProjectDialog';
@@ -140,6 +142,7 @@ export function ProjectCard({
   const updateProject = useStore((s) => s.updateProject);
   const removeProject = useStore((s) => s.removeProject);
   const setProjectArchived = useStore((s) => s.setProjectArchived);
+  const offListNote = useOffListNote(project.id);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
@@ -329,8 +332,11 @@ export function ProjectCard({
 
         {collapsed ? (
           <>
+            {/* The name ellipses inside its own span so the off-list mark
+                beside it is never the part that gets cut. */}
             <h4 className="pc-sum__name" title={project.name}>
-              {project.name}
+              <span className="pc-sum__text">{project.name}</span>
+              {offListNote && <OffListMark note={offListNote} />}
             </h4>
             <span className="pc-sum__wo">
               <span

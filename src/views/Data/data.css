@@ -1067,3 +1067,111 @@
    no transition on purpose: a 150ms fade on a marker that moves while you
    scroll reads as lag, and a reduced-motion reader would need a second design
    for it rather than a disabled one. */
+
+/* ---------------------------------------------------------------------- */
+/* 05 · Project names                                                      */
+/* ---------------------------------------------------------------------- */
+
+/* "one archived" beside a count: a qualifier on the figure, so it sits after
+   it in the text face and the faint ink, never in place of it. */
+.dpn__arch {
+  margin-left: var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--c-text-faint);
+  white-space: nowrap;
+}
+
+/* THE WORKLIST UNDER THE REGISTER. Ruled off like `.dadd` above it, because it
+   is the second way names get onto the list and must not read as part of the
+   register's table. */
+.dpn__offs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-top: var(--sp-4);
+  border-top: var(--keyline);
+}
+
+.dpn__offh {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.dpn__offt {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.dpn__offl {
+  max-width: 64ch;
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--c-text-muted);
+}
+
+.dpn__offlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Name | count | action, one row each. A grid rather than a table: there are
+   no column headings to align to, and each row is one decision. The LEADING
+   RULE in --c-warn is the off-list semantic, the same inset rule states.css
+   gives a caution, so a name reads as "not standard" without a chip per row
+   in a block whose every row is that. */
+.dpn__off {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-2) 0 var(--sp-2) var(--sp-3);
+  border-bottom: var(--keyline);
+  box-shadow: inset 2px 0 0 0 var(--c-warn);
+}
+
+.dpn__off:first-child {
+  border-top: var(--keyline);
+}
+
+.dpn__offname {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+}
+
+.dpn__offn {
+  font-size: var(--fs-md);
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.dpn__sugg {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.dpn__sugg b {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+/* The reason "Add as standard" is off, on its own line under the name. */
+.dpn__why {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
+.dpn__offc {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}

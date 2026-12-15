@@ -505,3 +505,36 @@ describe('the error list', () => {
     expect(errors).not.toContain('alert');
   });
 });
+
+describe('the project-name list (schema v14)', () => {
+  it('accepts the seed list and an empty one', () => {
+    expect(parse(valid()).ok).toBe(true);
+    expect(parse({ ...valid(), projectNames: [] }).ok).toBe(true);
+  });
+
+  it('refuses a MISSING projectNames, which is a v13 tab about to erase the list', () => {
+    const state = valid();
+    delete (state as { projectNames?: unknown }).projectNames;
+    expect(errorsFrom(state)).toContain('projectNames must be an array');
+  });
+
+  it('refuses an empty or untrimmed name -- project_name_name_trimmed', () => {
+    for (const name of ['', ' Upload Hub', 'Upload Hub\t', 42]) {
+      const state = { ...valid(), projectNames: [{ id: 'x', name }] };
+      expect(errorsFrom(state)).toContain(
+        'projectNames[0].name must be a non-empty string with no surrounding whitespace',
+      );
+    }
+  });
+
+  it('leaves a duplicate ignoring case to the index, as it leaves every cross-row rule', () => {
+    const state = {
+      ...valid(),
+      projectNames: [
+        { id: 'a', name: 'Upload Hub' },
+        { id: 'b', name: 'upload hub' },
+      ],
+    };
+    expect(parse(state).ok).toBe(true);
+  });
+});

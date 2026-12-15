@@ -78,6 +78,14 @@ const seed = JSON.parse(readFileSync(SEED_FILE, 'utf8'));
 const CASES = [
   ['resource names', (s) => s.resources.map((r) => r.name)],
   ['project names', (s) => s.projects.map((p) => p.name)],
+  // The standard-name list (schema v14) IS project names, so it is checked
+  // against both the live projects and the live list: a standard name the seed
+  // shares with either is a real client project name. `?? []` because the live
+  // file predates the list.
+  [
+    'standard names',
+    (s) => [...(s.projectNames ?? []).map((n) => n.name), ...s.projects.map((p) => p.name)],
+  ],
   ['skill labels', (s) => s.skillProfiles.map((p) => p.name)],
   ['SOW codes', (s) => s.sows.map((w) => w.code)],
   // A WO owner (schema v13) is a person: checked against the live owners AND
@@ -152,6 +160,7 @@ const STATIC_DIR = path.resolve(process.cwd(), '.next', 'static');
 const FULL_VALUES = [
   ...(live.resources ?? []).map((r) => r.name),
   ...(live.projects ?? []).map((p) => p.name),
+  ...(live.projectNames ?? []).map((n) => n.name),
   ...(live.sows ?? []).map((w) => w.code),
   ...(live.sows ?? []).map((w) => w.owner),
 ]

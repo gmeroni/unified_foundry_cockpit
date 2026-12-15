@@ -120,6 +120,26 @@
   border-color: var(--c-border);
 }
 
+/* The name input carries `list` (the standard-name suggestions), and Chromium
+   and Safari then draw a dropdown arrow inside it. The arrow takes width the
+   hidden sizing copy above knows nothing about, so a focused name scrolled its
+   first letter out of view. The suggestions still open as you type or press
+   ArrowDown; only the arrow goes. Two rules rather than one selector list: a
+   browser that does not know one of these vendor pseudo-elements drops the
+   whole rule it sits in, and one that knows neither draws no arrow anyway.
+   `!important` IS THE ONE THIS VIEW TAKES, AND NO SELECTOR COULD DO INSTEAD:
+   Chromium writes the arrow's `display` as an inline style on its shadow
+   element, which outranks any rule. Measured in Chromium: with the plain rule
+   loaded the focused name still lost 18px to the arrow; with `!important` the
+   input's scrollWidth equals its clientWidth. */
+.attr-bar__name::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
+.attr-bar__name::-webkit-list-button {
+  display: none !important;
+}
+
 /* One control per attribute: tone lives on the control itself via a colored
    left edge, set through the --chip-tone custom property (see FUND_TOKEN in
    ProjectAttributeBar.tsx). Unset --chip-tone (e.g. the WO select) falls

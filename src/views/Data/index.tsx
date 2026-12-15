@@ -1,6 +1,6 @@
 'use client';
 
-// Data & Settings — five panels, one measure, and a rail.
+// Data & Settings — six panels, one measure, and a rail.
 //
 // THIS IS THE ONE VIEW THAT KEEPS A FIXED MEASURE AT EVERY WIDTH, and
 // DESIGN.md carves it out by name: everywhere else reclaimed width becomes a
@@ -44,6 +44,7 @@ import { SkillProfilesPanel } from './SkillProfilesPanel';
 import { RateConfigPanel } from './RateConfigPanel';
 import { BusinessDaysPanel } from './BusinessDaysPanel';
 import { SowRegistryPanel } from './SowRegistryPanel';
+import { ProjectNamesPanel } from './ProjectNamesPanel';
 import { DatasetPanel } from './DatasetPanel';
 import { DataRail } from './DataRail';
 import { RateIssueBanner } from './RateIssueBanner';
@@ -153,6 +154,7 @@ export function Data() {
           <RateConfigPanel model={model} />
           <BusinessDaysPanel model={model} />
           <SowRegistryPanel model={model} />
+          <ProjectNamesPanel model={model} />
           <DatasetPanel model={model} />
         </div>
         <aside>

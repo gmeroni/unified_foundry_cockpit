@@ -218,3 +218,22 @@ describe('a column the pre-Postgres file predates', () => {
     }
   });
 });
+
+describe('a table the pre-Postgres file predates', () => {
+  it('presents project_name EMPTY, which is what migration 0007 creates', async () => {
+    // The file never recorded which names are standard, so there is nothing to
+    // derive -- and without the table presented, READ_STATEMENTS' `project_name`
+    // read would fail and take `npm run push:live` down with it.
+    const source = openSqliteSource(file);
+    try {
+      expect(await source.query('SELECT * FROM project_name ORDER BY seq')).toEqual([]);
+      expect((await assembleSnapshot(source)).data.projectNames).toEqual([]);
+      expect(source.tableNames()).toContain('project_name');
+      expect(() => source.query('SELECT count(*) FROM project_name')).toThrow(
+        /DERIVED here, not stored/,
+      );
+    } finally {
+      source.close();
+    }
+  });
+});

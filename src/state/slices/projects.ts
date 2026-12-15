@@ -65,7 +65,8 @@ export interface ProjectsSlice {
   /**
    * Duplicate a project into a target quarter: copies its roles + monthly FTE,
    * shifting the whole horizon so its first quarter lands on `targetQuarterKey`.
-   * The copy has its funding split OFF and every quarter as pipeline (no WO).
+   * The copy keeps the source's name, and has its funding split OFF and every
+   * quarter as pipeline (no WO).
    * Returns the new project (or null if the source is missing/has no months).
    */
   duplicateProject: (id: ID, targetQuarterKey: string) => Project | null;
@@ -243,7 +244,12 @@ export const createProjectsSlice: Slice<ProjectsSlice> = (set) => ({
 
       const project: Project = {
         id: newId(),
-        name: `${source.name} (copy)`,
+        // The SAME name, not "<name> (copy)": a standard name carries no
+        // tranche suffix, so two projects with one name is the intended state
+        // and the quarters, the WO and the funding tell them apart
+        // (src/derive/projectNames.ts). A suffix here would put every copy
+        // off the list the moment it was made.
+        name: source.name,
         description: source.description,
         order: nextOrder(state.data.projects),
         createdAt: new Date().toISOString(),

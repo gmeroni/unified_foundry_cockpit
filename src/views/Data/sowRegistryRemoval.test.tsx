@@ -19,6 +19,7 @@ function renderPanel() {
     estimateRows: d.estimateRows,
     projects: d.projects,
     sows: d.sows,
+    projectNames: d.projectNames,
     rateConfig: d.rateConfig,
     businessDayOverrides: d.businessDayOverrides,
     months: d.estimateMonths,

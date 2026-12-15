@@ -19,12 +19,14 @@
 // microseconds; against Neon it is a network hop, so both directions are shaped
 // to send as few as possible:
 //
-//   read   ONE batch of 15 parameterless SELECTs -> 1 round trip.
+//   read   ONE batch of 16 parameterless SELECTs -> 1 round trip.
 //   write  BEGIN, the THREE lock statements (the `lock_timeout` the bound needs,
-//          the advisory lock, the `FOR UPDATE` read), ONE batch of 15 DELETEs,
+//          the advisory lock, the `FOR UPDATE` read), ONE batch of 16 DELETEs,
 //          then ONE INSERT per non-empty table (`unnest` of column arrays, so
-//          842 rows arrive as 15 statements rather than 842), then COMMIT. 21 at
-//          the outside, measured rather than counted by eye.
+//          842 rows arrive as 16 statements rather than 842), then COMMIT. 22 at
+//          the outside: 21 was measured rather than counted by eye, and
+//          `project_name` (migration 0007) added one table -- one more SELECT in
+//          the read batch, one more DELETE in its batch, one more INSERT.
 //
 //          This said "the two revision locks" and 19, which undercounted by one
 //          for as long as the bound has existed: `lock_timeout` is a statement
@@ -34,7 +36,7 @@
 //          call it a lock. data/README.md always counted all three.
 //
 // The inserts are not folded further into a single data-modifying CTE chain: it
-// would save 14 more hops (15 inserts collapsing to one) and cost the reader the
+// would save 15 more hops (16 inserts collapsing to one) and cost the reader the
 // ability to see, per table, exactly what is written. If a write ever becomes the
 // bottleneck, that is the next move -- foreign keys survive it, because their
 // triggers fire at the end of the enclosing statement, by which time every CTE
@@ -52,6 +54,7 @@ import type {
   DbPeriodMonth,
   DbProject,
   DbProjectEstimateMonth,
+  DbProjectName,
   DbProjectWo,
   DbRateConfig,
   DbResource,
@@ -67,6 +70,7 @@ import type {
   EstimateRow,
   FundingSource,
   Project,
+  ProjectName,
   RateConfig,
   Resource,
   ResourceQuarter,
@@ -108,6 +112,8 @@ const READ_STATEMENTS = [
   // an unchecked cast, so inserting mid-list shifts every later index and hands
   // the assembler a well-typed array of the wrong table's rows.
   'SELECT * FROM resource_quarter ORDER BY seq',
+  // Appended for the same reason, schema v14. Index 15.
+  'SELECT * FROM project_name ORDER BY seq',
 ] as const;
 
 /** True when the store holds a snapshot (a `meta` row). A migrated-but-empty DB does not. */
@@ -318,6 +324,13 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     return sow;
   });
 
+  // Index 15: appended after resource_quarter. The masterdata list, in the
+  // order it was added in -- it has no `ord`, so seq IS its order.
+  const projectNames: ProjectName[] = at<DbProjectName>(15).map((r) => ({
+    id: r.id,
+    name: r.name,
+  }));
+
   const businessDayOverrides: BusinessDayOverride[] = at<DbBusinessDayOverride>(13).map((r) => ({
     monthKey: r.month_key,
     businessDays: r.business_days,
@@ -347,6 +360,7 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     sows,
     rateConfig,
     businessDayOverrides,
+    projectNames,
     meta: { appName: meta.app_name, createdAt: meta.created_at, updatedAt: meta.updated_at },
   };
 
@@ -382,6 +396,11 @@ export const CLEAR_ORDER = [
   'project_estimate_month',
   'project',
   'sow',
+  // No foreign key in or out (a project's name is free text, deliberately --
+  // db/migrations/0007_project_name.sql), so its place in the order is free.
+  // In the list because it IS snapshot content: left out, a removed standard
+  // name would survive the write and be back after the next reload.
+  'project_name',
   'allocation',
   // Both children of `resource`, so both before it. `ON DELETE CASCADE` makes
   // this entry technically redundant -- and it stays, because nothing here
@@ -636,6 +655,17 @@ export async function writeSnapshot(
       ['seq', INT],
     ],
     data.estimates.map((e, seq) => [e.rowId, e.monthKey, e.fte, seq]),
+  );
+
+  await insertAll(
+    tx,
+    'project_name',
+    [
+      ['id', TEXT],
+      ['seq', INT],
+      ['name', TEXT],
+    ],
+    data.projectNames.map((n, seq) => [n.id, seq, n.name]),
   );
 
   await insertAll(

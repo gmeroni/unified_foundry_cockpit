@@ -597,3 +597,30 @@ describe('migrate — Work Order terms exported as UTC-midnight timestamps (2026
     }
   });
 });
+
+describe('v13 -> v14: the project-name list', () => {
+  it('supplies an EMPTY list, backfilling nothing from the project names', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 13;
+    delete raw.projectNames;
+
+    const result = migrate(raw);
+
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(result.data!.projectNames).toEqual([]);
+  });
+
+  it('keeps a list a mislabelled file already carries, and judges it', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 13;
+    raw.projectNames = [{ id: 'a', name: 'Upload Hub' }];
+    expect(migrate(raw).data!.projectNames).toEqual([{ id: 'a', name: 'Upload Hub' }]);
+
+    raw.projectNames = [
+      { id: 'a', name: 'Upload Hub' },
+      { id: 'b', name: 'upload hub' },
+    ];
+    expect(migrate(raw).ok).toBe(false);
+  });
+});

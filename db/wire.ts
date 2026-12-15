@@ -348,6 +348,20 @@ const ELEMENT: Record<
       e.push(`${at}.businessDays must be an integer >= 0`);
     }
   },
+
+  // The project-name masterdata (schema v14). `project_name_name_trimmed` one
+  // round trip earlier and with a path -- a single-row CHECK, so stating it here
+  // is the `checkFundingSplit` case, not a second copy of a relationship. The
+  // case-insensitive UNIQUE stays the index's: it is across rows, which is the
+  // half of the split the header leaves to the schema. A MISSING `projectNames`
+  // is refused by the array check every collection gets, which is what stops a
+  // v13 tab erasing the list (db/migrations/0007_project_name.sql).
+  projectNames: (n, at, e) => {
+    if (!isString(n.id)) e.push(`${at}.id must be a string`);
+    if (!isString(n.name) || n.name === '' || n.name !== n.name.trim()) {
+      e.push(`${at}.name must be a non-empty string with no surrounding whitespace`);
+    }
+  },
 };
 
 function isFundingSource(value: unknown): boolean {

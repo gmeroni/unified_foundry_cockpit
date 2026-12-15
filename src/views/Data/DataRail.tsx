@@ -86,16 +86,19 @@ export function DataRail({ model }: { model: DataModel }) {
 
       <div className="dcost">
         <h2 className="dcost__h">What a save here costs</h2>
-        <p className="dcost__p">
-          These five panels are shared state. There is no per-user copy, no draft, and no undo
-          beyond an export you took yourself.
-        </p>
+        <p className="dcost__p">{model.railNote}</p>
         <dl className="dpl">
           <Row k="Projects priced from this card" v={model.projectCount} />
           <Row k="People on the roster" v={model.peopleTotal} />
           <Row k="Months with an override" v={`${model.overriddenCount} of ${model.monthCount}`} />
           <Row k="Profiles that cannot be removed" v={model.lockedSkillCount} />
           <Row k="Rates the card can charge" v={model.rateCount} />
+          {model.nameConformance ? (
+            <Row
+              k="Live projects on a standard name"
+              v={`${model.nameConformance.standard} of ${model.nameConformance.live}`}
+            />
+          ) : null}
           {model.issues.length > 0 ? (
             <Row k="Rates priced the wrong way round" v={model.issues.length} neg />
           ) : null}

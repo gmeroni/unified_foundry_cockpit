@@ -4,6 +4,7 @@
 
 import { useMemo } from 'react';
 import type { AppState, ID, MonthKey, Resource, SkillProfile } from '@/domain/types';
+import { projectNameReport, type ProjectNameReport } from '@/derive/projectNames';
 import {
   computeCost,
   demandBySkillMonth,
@@ -57,6 +58,22 @@ export function useDemandBySkillMonth(
 export function useCost(): CostBreakdown {
   const data = useData();
   return useMemo(() => computeCost(data), [data]);
+}
+
+/**
+ * The project-name report: which projects are off the standard list, and what
+ * to suggest (src/derive/projectNames.ts).
+ *
+ * KEYED ON `projects` AND `projectNames`, not on `data`, so an unrelated edit
+ * (an FTE cell, a rate) keeps both arrays and recomputes nothing. Each card
+ * asks for itself: one pass is linear in the project count, so twenty cards
+ * cost twenty short loops on a name edit -- cheaper to read than a module-level
+ * cache written during render.
+ */
+export function useProjectNameReport(): ProjectNameReport {
+  const projects = useStore((s) => s.data.projects);
+  const names = useStore((s) => s.data.projectNames);
+  return useMemo(() => projectNameReport(projects, names), [projects, names]);
 }
 
 /**
