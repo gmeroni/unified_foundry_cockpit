@@ -65,6 +65,7 @@
 // them.
 
 import { useEffect, useRef, useState } from 'react';
+import { StatePage } from './state-page';
 
 /**
  * Mirrors db/reference.ts's `failureReference()`. See the header above for
@@ -163,6 +164,12 @@ export interface RouteErrorProps {
    * cannot disagree with itself.
    */
   noRouterContext?: boolean;
+  /**
+   * Render the full-page frame as a <main> landmark. On by default; only the
+   * /states catalogue turns it off, because it draws this inside its own <main>.
+   * The in-shell frame is never a landmark -- AppShell's <main> is its ancestor.
+   */
+  landmark?: boolean;
 }
 
 export function RouteError({
@@ -172,6 +179,7 @@ export function RouteError({
   fullPage = false,
   assureDataIsSafe = false,
   noRouterContext = false,
+  landmark = true,
 }: RouteErrorProps) {
   // THE MINTED HALF IS FROZEN, NOT THE WHOLE REFERENCE, and the difference is a
   // bug this phase's mutation run found rather than a preference. This used to
@@ -261,7 +269,10 @@ export function RouteError({
   }, []);
 
   return (
-    <div className={`state-page${fullPage ? '' : ' state-page--in-shell'}`}>
+    <StatePage
+      className={`state-page${fullPage ? '' : ' state-page--in-shell'}`}
+      landmark={fullPage && landmark}
+    >
       {/* THE LEADING RULE, AND IT IS THE SAME 3px `.ui-banner` DRAWS. A Banner
           is a keyline card with a semantic rule on its leading edge and no
           fill; this is that object at page size. Critical, because every
@@ -332,6 +343,6 @@ export function RouteError({
           </a>
         </div>
       </div>
-    </div>
+    </StatePage>
   );
 }

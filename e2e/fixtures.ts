@@ -385,10 +385,10 @@ const LANDMARK: Record<RouteName, { role: Parameters<Page['getByRole']>[0]; name
   // — "Project horizons, Jul 26 to Sep 26" — so it differs between the seed
   // and the deployment, and `landmark()` matches exactly. The row-grouping
   // switch is the one thing on this page that is a fixed string, unique in the
-  // app (nothing else declares `role="tablist"`), and present whenever the
+  // app (no other group is named "Row grouping"), and present whenever the
   // instrument is. It is also the right thing to wait for: it renders beside
   // the field, not above it.
-  roadmap: { role: 'tablist', name: 'Row grouping' },
+  roadmap: { role: 'group', name: 'Row grouping' },
   // The <h1>, NOT the by-quarter strip: "Contracted vs pipeline, by quarter" is
   // the only accessible name duplicated anywhere in the app (ContractSummary and
   // PipelineBreakdown both use it), and the second one appears as soon as a spec

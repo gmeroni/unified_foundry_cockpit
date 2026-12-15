@@ -17,7 +17,7 @@
  *
  * The boot it replaces rendered NOTHING for as long as /api/state took, up to a
  * four-second timeout — a white page with no explanation of what it was doing.
- * `aria-busy` and the live region mean a screen reader is told too.
+ * `aria-busy` (on the skeleton only) and the live region mean a screen reader is told too.
  *
  * THE SKELETON IS AN INVENTION, and it is labelled as one on app/states/page.tsx
  * rather than only here. There is no loading skeleton in the Stripe Apps
@@ -43,12 +43,14 @@
  */
 export function BootPending() {
   return (
-    <div className="state-page" aria-busy="true">
+    <div className="state-page">
       <div className="state-skel">
+        {/* OUTSIDE the aria-busy subtree: assistive tech holds back changes
+            inside a busy region, so a status in there may never be spoken. */}
         <p className="eyebrow" role="status">
           Loading the project store…
         </p>
-        <div aria-hidden="true">
+        <div aria-busy="true" aria-hidden="true">
           <div className="state-skel__bar state-skel__bar--h" style={{ width: '62%' }} />
           <div className="state-skel__bar" style={{ width: '44%' }} />
           <div className="state-skel__figs">

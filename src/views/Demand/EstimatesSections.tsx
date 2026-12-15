@@ -99,7 +99,7 @@ export function EstimatesSections(p: EstimatesSectionsProps) {
         <EmptyState title={model.emptyTitle} hint={model.emptyHint} action={emptyAction} />
       ) : p.sections.length > 0 ? (
         p.sections.map(({ section, label, hint, projects }) => (
-          <section key={section} className="dm-sect" aria-labelledby={`demand-section-${section}`}>
+          <div key={section} className="dm-sect">
             <div className="dm-sect__h">
               <h3 id={`demand-section-${section}`} className="dm-sect__t">
                 {label}
@@ -115,7 +115,7 @@ export function EstimatesSections(p: EstimatesSectionsProps) {
               onToggleMerge={p.onToggleMerge}
               onMove={p.onMove}
             />
-          </section>
+          </div>
         ))
       ) : (
         <ProjectList
@@ -132,7 +132,7 @@ export function EstimatesSections(p: EstimatesSectionsProps) {
           has to be reachable on a page whose live list is empty, which is
           exactly the page you get after archiving the last of them. */}
       {p.archivedProjects.length > 0 && (
-        <section className="dm-sect dm-sect--archived" aria-labelledby="demand-section-archived">
+        <div className="dm-sect dm-sect--archived">
           <div className="dm-sect__h">
             <h3 id="demand-section-archived" className="dm-sect__t">
               <button
@@ -163,7 +163,7 @@ export function EstimatesSections(p: EstimatesSectionsProps) {
               onToggleCollapsed={toggleShelfExpanded}
             />
           )}
-        </section>
+        </div>
       )}
     </>
   );

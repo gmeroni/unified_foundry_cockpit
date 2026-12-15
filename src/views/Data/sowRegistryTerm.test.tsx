@@ -76,7 +76,7 @@ describe('Work Order registry — owner and term', () => {
     commit(end, '2026-02-01');
 
     expect(s().data).toBe(before);
-    expect(screen.getByRole('alert').textContent).toMatch(/before the start date/);
+    expect(screen.getByText(/before the start date/)).toBeTruthy();
     expect(end.value).toBe('2026-06-30');
     expect(end.getAttribute('aria-invalid')).toBe('true');
   });

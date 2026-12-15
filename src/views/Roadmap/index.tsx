@@ -39,7 +39,7 @@
 // number at four altitudes and that only stays true while there is one pass.
 
 import { useCallback, useMemo, useState } from 'react';
-import { Button, DownloadIcon, EmptyState, PageHero, Toggle } from '@/components/ui';
+import { Button, DownloadIcon, EmptyState, PageHero, Toggle, useToast } from '@/components/ui';
 import { estimatedQuartersByProject, monthLabel } from '@/engine';
 import { woLabeller } from '@/derive/project';
 import { useData } from '@/state/hooks';
@@ -78,6 +78,7 @@ const MODES: { value: RoadmapMode; label: string; title: string }[] = [
 export function Roadmap() {
   const data = useData();
   const { setSelectedQuarter } = useSelectedQuarter();
+  const toast = useToast();
   const [showArchived, setShowArchived] = useState(false);
   // BY INITIATIVE BY DEFAULT. On the live dataset "Upload Hub", "Upload HUB -
   // Aug + Sept Ops" and "Upload HUB - Q4.26" are one thing, and the first two
@@ -117,6 +118,8 @@ export function Roadmap() {
   // the same call shape ProjectsSummaryDialog uses for the other exporter.
   const [exporting, setExporting] = useState(false);
   const exportImage = useCallback(async () => {
+    // Guarded here, not by `disabled`: a disabled button drops focus to <body>.
+    if (exporting) return;
     setExporting(true);
     try {
       const { exportRoadmapImage } = await import('./roadmapImage');
@@ -136,10 +139,12 @@ export function Roadmap() {
         cutIndex: read.cutIndex,
         cutTag: read.cutTag,
       });
+    } catch {
+      toast.show('The PNG did not download. Try again.', 'error');
     } finally {
       setExporting(false);
     }
-  }, [model, today, lastContracted, tail, read]);
+  }, [model, today, lastContracted, tail, read, exporting, toast]);
 
   const archivedCount = data.projects.filter((p) => p.archived).length;
   const empty = model.rows.length === 0;
@@ -218,16 +223,17 @@ export function Roadmap() {
           <div className="rm-tools">
             {/* FIRST in the row, because it is the strongest statement about
                 what the chart is showing — a row is not always a project.
-                `role="tablist"` and not a Toggle: "Merge initiatives" reads as
-                a feature flag, whereas naming both states says what the choice
-                is. Same object the Cockpit's heatmap switch uses. */}
-            <div className="seg-switch" role="tablist" aria-label="Row grouping">
+                a group of pressed buttons and not a Toggle: "Merge initiatives"
+                reads as a feature flag, whereas naming both states says what the
+                choice is. Same object the Cockpit's heatmap switch uses. Not
+                tabs: there are no panels, so tab roles promise a keyboard pattern
+                this does not have. */}
+            <div className="seg-switch" role="group" aria-label="Row grouping">
               {MODES.map((m) => (
                 <button
                   key={m.value}
                   type="button"
-                  role="tab"
-                  aria-selected={mode === m.value}
+                  aria-pressed={mode === m.value}
                   className={`seg-switch__opt${mode === m.value ? ' is-active' : ''}`}
                   title={m.title}
                   onClick={() => setMode(m.value)}
@@ -245,7 +251,7 @@ export function Roadmap() {
             <Button
               variant="subtle"
               onClick={exportImage}
-              disabled={exporting}
+              aria-disabled={exporting || undefined}
               title="Download this roadmap as a PNG, sized for a 1280x720 slide"
             >
               <DownloadIcon size={14} /> PNG

@@ -166,7 +166,9 @@ describe('what the rest of the collapsed row no longer says', () => {
     const header = renderCollapsed(project);
 
     expect(header.querySelector('.pc-sum__value')?.textContent).toMatch(/120/);
-    expect(screen.getByRole('button', { name: `Expand ${project.name}` })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: `Details for ${project.name}`, expanded: false }),
+    ).toBeTruthy();
   });
 });
 

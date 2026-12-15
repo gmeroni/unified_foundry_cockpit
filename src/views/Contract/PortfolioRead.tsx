@@ -34,19 +34,24 @@ const pctOf = (part: number, whole: number): number =>
 function QuarterChips({ quarters }: { quarters: QuarterLine[] }) {
   return (
     <span className="ct-qs">
-      {quarters.map((q) => (
-        <span
-          key={q.quarterKey}
-          className={'ct-q' + (q.unsigned > 0 ? ' ct-q--pipe' : '')}
-          title={
-            q.unsigned > 0
-              ? `${q.quarterKey}: ${q.covered} of ${q.parts} project-quarters on a Work Order`
-              : `${q.quarterKey}: every project-quarter on a Work Order`
-          }
-        >
-          {q.quarterKey}
-        </span>
-      ))}
+      {quarters.map((q) => {
+        // The detail is in the title for a pointer and in visually hidden text
+        // for a keyboard or screen-reader user: a title alone is invisible to both.
+        const detail =
+          q.unsigned > 0
+            ? `${q.covered} of ${q.parts} project-quarters on a Work Order`
+            : 'every project-quarter on a Work Order';
+        return (
+          <span
+            key={q.quarterKey}
+            className={'ct-q' + (q.unsigned > 0 ? ' ct-q--pipe' : '')}
+            title={`${q.quarterKey}: ${detail}`}
+          >
+            {q.quarterKey}
+            <span className="sr-live">{`: ${detail}`}</span>
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -184,7 +189,8 @@ export function PortfolioRead({ model }: PortfolioReadProps) {
         ) : null
       }
       figures={
-        <div className="card ct-card">
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll region must be focusable so a keyboard user can scroll it
+        <div className="card ct-card" tabIndex={0} role="region" aria-label="Contract ledger">
           <Ledger
             caption="The contract, at client estimate"
             shareHeader="Share of the portfolio"

@@ -50,11 +50,14 @@ function renderDemand() {
   );
 }
 
+// The app's live region. Field's help line is also role=status (empty), so the role alone is ambiguous.
+const announcer = () => document.querySelector<HTMLElement>('.sr-live[role="status"]')!;
+
 describe('Demand filter announcement', () => {
   it('announces the new filter and how much of the list survived it', async () => {
     const user = userEvent.setup();
     renderDemand();
-    const region = screen.getByRole('status');
+    const region = announcer();
     expect(region).toHaveTextContent('');
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Filter projects' }), 'descoped');
@@ -77,7 +80,7 @@ describe('Demand filter announcement', () => {
     const onScreen = screen.getByText(/^\d+ of \d+$/).textContent ?? '';
 
     expect(onScreen).toMatch(/^\d+ of \d+$/);
-    expect(screen.getByRole('status')).toHaveTextContent(`Showing ${onScreen} project`);
+    expect(announcer()).toHaveTextContent(`Showing ${onScreen} project`);
   });
 
   it('stays SILENT when the count moves on its own', async () => {
@@ -87,7 +90,7 @@ describe('Demand filter announcement', () => {
     // estimate does the same thing dozens of times a minute.
     const user = userEvent.setup();
     renderDemand();
-    const region = screen.getByRole('status');
+    const region = announcer();
 
     const before = screen.getByText(/^\d+ of \d+$/).textContent;
     await user.click(screen.getByRole('button', { name: 'Add project' }));
@@ -103,7 +106,7 @@ describe('Demand search and sort announcements', () => {
   it('announces the settled search, in the same count-bearing shape as the filter', async () => {
     const user = userEvent.setup();
     renderDemand();
-    const region = screen.getByRole('status');
+    const region = announcer();
 
     await user.type(screen.getByRole('searchbox', { name: 'Search projects' }), 'Atlas');
 
@@ -122,7 +125,7 @@ describe('Demand search and sort announcements', () => {
     // is about, re-introduced through a different control.
     const user = userEvent.setup();
     renderDemand();
-    const region = screen.getByRole('status');
+    const region = announcer();
 
     const box = screen.getByRole('searchbox', { name: 'Search projects' });
     await user.type(box, 'Atl');
@@ -133,7 +136,7 @@ describe('Demand search and sort announcements', () => {
   it('announces a sort as an ORDER and a first item, never as a count', async () => {
     const user = userEvent.setup();
     renderDemand();
-    const region = screen.getByRole('status');
+    const region = announcer();
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sort projects' }), 'name');
 
@@ -149,6 +152,6 @@ describe('Demand search and sort announcements', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sort projects' }), 'name');
 
     // Alphabetical over the seed puts Atlas Consolidation first.
-    expect(screen.getByRole('status')).toHaveTextContent('Atlas Consolidation first.');
+    expect(announcer()).toHaveTextContent('Atlas Consolidation first.');
   });
 });

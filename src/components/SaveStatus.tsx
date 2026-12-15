@@ -59,10 +59,12 @@ import {
  *   * pointer, persistent      — the `title`, i.e. the full sentence;
  *   * assistive, persistent    — `.savestate__detail`, the same sentence.
  *
- * The gap is a sighted KEYBOARD-ONLY user, who gets the label and the toast and
- * then has no way back to the sentence. Closing it properly means the nav
- * holding a sentence, which is a layout decision this component cannot make on
- * its own. It is written down rather than papered over.
+ * The gap was a sighted KEYBOARD-ONLY user, who got the label and the toast and
+ * then had no way back to the sentence. Every unsaved state now carries a
+ * "Details" button (a toggletip: `aria-expanded`) that shows the same sentence
+ * as visible text, `.savestate__detail-open`, beside the label. The hidden
+ * `.savestate__detail` stays for assistive tech; the visible copy is
+ * `aria-hidden` so it is not read twice.
  *
  * NO RE-RENDER ABOVE ITSELF. It subscribes to persistence.ts directly rather
  * than taking status through a context or the store, so a save cycle re-renders
@@ -202,6 +204,9 @@ export function SaveStatus() {
   // Set when the user opens the login tab, so returning to this one is read as
   // "they have signed in" and the held snapshot goes back out on its own.
   const [awaitingSignIn, setAwaitingSignIn] = useState(false);
+  // The state kind whose detail the user opened. Keyed by kind so a change of
+  // state closes it without an effect.
+  const [detailFor, setDetailFor] = useState<SaveState['kind'] | null>(null);
 
   useEffect(() => onPersistenceEvent((event) => setStatus((prev) => reduce(prev, event))), []);
 
@@ -243,6 +248,22 @@ export function SaveStatus() {
           is to say, and repeating it would make the steady state — which is on
           screen for hours — the longest thing in the nav to read past. */}
       {isUnsaved(status) && <span className="savestate__detail">{detail}</span>}
+
+      {isUnsaved(status) && (
+        <button
+          type="button"
+          className="savestate__action focus-ring"
+          aria-expanded={detailFor === status.kind}
+          onClick={() => setDetailFor((k) => (k === status.kind ? null : status.kind))}
+        >
+          Details
+        </button>
+      )}
+      {isUnsaved(status) && detailFor === status.kind && (
+        <span className="savestate__detail-open" aria-hidden="true">
+          {detail}
+        </span>
+      )}
 
       {status.kind === 'signed-out' && (
         <a

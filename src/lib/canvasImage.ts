@@ -143,10 +143,19 @@ export function prepareCanvas(
   return { canvas, ctx };
 }
 
-/** Never rejects: a browser without `document.fonts` still gets its PNG. */
-export async function fontsReady(): Promise<void> {
+/**
+ * Never rejects: a browser without `document.fonts` still gets its PNG.
+ *
+ * `faces` are canvas font strings for weights that no page element draws, e.g.
+ * `600 11px <family>`. `document.fonts.ready` only waits for faces something
+ * has already requested, so a canvas-only weight would draw in the fallback.
+ * `load` requests it and resolves once it is in.
+ */
+export async function fontsReady(faces: readonly string[] = []): Promise<void> {
   try {
-    await (document.fonts?.ready ?? Promise.resolve());
+    if (!('fonts' in document)) return;
+    await Promise.all(faces.map((f) => document.fonts.load(f)));
+    await document.fonts.ready;
   } catch {
     /* ignore */
   }

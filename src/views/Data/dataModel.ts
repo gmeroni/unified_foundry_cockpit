@@ -270,6 +270,23 @@ export function currencySymbol(code: string): string {
   }
 }
 
+/**
+ * Why a typed currency code cannot be used, or null when it can. Three letters,
+ * and one `Intl` itself accepts: the constructor throws on a malformed code,
+ * and a throw at format time would brick every money figure. Only the field
+ * applies this; the store and the server accept whatever they already hold, so
+ * a stored value that fails it can still be edited into one that passes.
+ */
+export function currencyProblem(code: string): string | null {
+  if (!/^[A-Za-z]{3}$/.test(code)) return 'Use a three-letter code such as EUR.';
+  try {
+    new Intl.NumberFormat('en', { style: 'currency', currency: code });
+  } catch {
+    return `${code.toUpperCase()} is not a currency code this browser knows.`;
+  }
+  return null;
+}
+
 /** 'Aug 2026' from '2026-08-31T00:00:00.000Z', in UTC, so no local drift. */
 function cutoffLabel(iso: string): string {
   const d = new Date(iso);

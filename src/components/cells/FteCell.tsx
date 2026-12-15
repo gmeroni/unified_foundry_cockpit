@@ -1,3 +1,5 @@
+import { announce } from '@/components/announce';
+import { parseNumber, toDraftText } from '@/lib/parseNumber';
 import { memo, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 
 export interface FteCellProps {
@@ -11,11 +13,16 @@ export interface FteCellProps {
 }
 
 function format(n: number): string {
-  return Number.isFinite(n) ? String(n) : '';
+  return Number.isFinite(n) ? toDraftText(n) : '';
 }
 
 /** Tight numeric input for FTE-style grid cells: select-all on focus, commits
- * on Enter/blur (clamped to `min`), reverts on Escape or invalid input. */
+ * on Enter/blur (clamped to `min`), reverts on Escape. Reads comma or point
+ * decimals (src/lib/parseNumber.ts). Enter and Escape keep focus in the cell so
+ * DataGrid arrow navigation continues. Unreadable text is NOT committed: the
+ * cell reverts and says why via announce (same contract as
+ * src/lib/useCommittedDraft.ts). A value below `min`
+ * is committed at `min` and announced. */
 function FteCellImpl({
   value,
   onCommit,
@@ -27,34 +34,27 @@ function FteCellImpl({
 }: FteCellProps) {
   const [draft, setDraft] = useState(() => format(value));
   const [pulse, setPulse] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Re-sync when the value changes underneath us, DURING render rather than in
   // an effect: React re-runs this component before touching the DOM, so the
   // cell never paints the stale draft and there is no second commit.
   //
-  // SKIPPED WHILE FOCUSED, because "the value changes underneath us" now
-  // includes a remote one: `adoptServerState` (src/state/persistence.ts) calls
+  // SKIPPED WHILE EDITING, because "the value changes underneath us" includes
+  // a remote one: `adoptServerState` (src/state/persistence.ts) calls
   // `replaceAll` asynchronously, off a BroadcastChannel message from another
   // tab or a focus/visibilitychange revalidation, and that can land mid-
-  // keystroke. Unguarded, `value` changes under a cell the user is actively
-  // typing into and this re-sync silently overwrites what they just typed. The
-  // unfocused case still syncs — that is what makes a remote adopt visible at
-  // all — so the moment the user blurs, the next render catches up to whatever
-  // `value` is by then. The same hazard exists one level up, in quarter.tsx's
-  // own render-time reset of `selectedQuarter`: whatever is focused when either
-  // fires keeps what the user typed until they blur.
+  // keystroke. Unguarded, it would silently overwrite what the user is typing.
   //
-  // `isFocused` is its own piece of STATE, set from the focus/blur handlers
-  // below, rather than a read of `document.activeElement` / `inputRef.current`
-  // here: react-hooks/refs forbids reading a ref DURING render — React, not
-  // this render, owns when `.current` is current — and a focus/blur handler is
-  // exactly the render-safe place this codebase already reads `inputRef` from
-  // (see handleKeyDown's `.blur()` calls below).
+  // GATED ON UNCOMMITTED TYPING, NOT ON FOCUS. Enter commits and keeps focus
+  // in the field now (it used to blur), so a focus gate kept showing the
+  // committed draft after a 409 adopted the winner -- the losing tab read its
+  // own refused value until the user left the cell. `isEditing` is true only
+  // between a keystroke and the commit, revert or blur that settles it.
   const rendered = format(value);
   const [lastRendered, setLastRendered] = useState(rendered);
-  if (rendered !== lastRendered && !isFocused) {
+  if (rendered !== lastRendered && !isEditing) {
     setLastRendered(rendered);
     setDraft(rendered);
   }
@@ -67,12 +67,15 @@ function FteCellImpl({
   }, [pulse]);
 
   const commit = () => {
-    const parsed = Number.parseFloat(draft);
-    if (Number.isNaN(parsed)) {
+    setIsEditing(false);
+    const parsed = parseNumber(draft);
+    if (parsed === null) {
       setDraft(format(value));
+      announce(`Not saved: "${draft}" is not a number.`);
       return;
     }
     const clamped = Math.max(min, parsed);
+    if (clamped !== parsed) announce(`${format(clamped)} saved: the minimum is ${format(min)}.`);
     setDraft(format(clamped));
     if (clamped !== value) {
       onCommit(clamped);
@@ -81,27 +84,29 @@ function FteCellImpl({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return; // IME in progress
+    const el = e.currentTarget;
+    const reselect = () => requestAnimationFrame(() => el.select());
     if (e.key === 'Enter') {
       e.preventDefault();
       commit();
-      inputRef.current?.blur();
+      reselect();
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      setIsEditing(false);
       setDraft(format(value));
-      inputRef.current?.blur();
+      reselect();
     }
   };
 
   const handleFocus = (e: FocusEvent<HTMLInputElement>) => {
-    setIsFocused(true);
     e.target.select();
   };
 
-  // Blur always commits (see the header comment). Clearing `isFocused` first
+  // Blur always commits (see the header comment). `commit` clears `isEditing` first, so
   // means the render that commit's own `setDraft`/`onCommit` triggers is
   // already allowed to re-sync from `value`, if a remote change was waiting.
   const handleBlur = () => {
-    setIsFocused(false);
     commit();
   };
 
@@ -123,7 +128,10 @@ function FteCellImpl({
       step={step}
       aria-label={ariaLabel}
       placeholder={placeholder}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        setIsEditing(true);
+      }}
       onFocus={handleFocus}
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}

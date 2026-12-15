@@ -176,12 +176,15 @@ export function GapHeatmap({ model }: GapHeatmapProps) {
 
   return (
     <div className="hm-wrap card">
-      <div className="hm-scroll">
-        <table
-          className="hm num"
-          aria-label={TABLE_LABEL}
-          aria-describedby={`${hintId} ${legendId}`}
-        >
+      <div
+        className="hm-scroll"
+        role="region"
+        aria-label="Gap heatmap, scrolls sideways"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll region must be focusable so a keyboard user can scroll it
+        tabIndex={0}
+      >
+        <table className="hm num" aria-describedby={`${hintId} ${legendId}`}>
+          <caption className="hm__sr">{TABLE_LABEL}</caption>
           <colgroup>
             <col className="hm__c-skill" />
             <col className="hm__c-n" />
@@ -437,7 +440,8 @@ function CoverMeter({
  */
 function Legend({ id }: { id: string }) {
   return (
-    <ul className="hm-key" id={id} aria-label="How the heatmap is shaded">
+    // eslint-disable-next-line jsx-a11y/no-redundant-roles -- list-style:none drops list semantics in Safari
+    <ul className="hm-key" id={id} role="list" aria-label="How the heatmap is shaded">
       <li>
         <i className="hm-key__sw hm__d3" aria-hidden="true" />
         short by more than 2 FTE

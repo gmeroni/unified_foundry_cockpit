@@ -190,7 +190,11 @@ describe('the roadmap name gutter', () => {
   it('sizes a name at 14px and its readout at 12px', () => {
     // The two sizes the brief names — names 13–14px, nothing below 12 — read
     // out of the token scale rather than restated here.
-    const px = (name: string) => Number(/(\d+)px/.exec(tokensFor('light').get(name) ?? '')?.[1]);
+    const px = (name: string) => {
+      const v = tokensFor('light').get(name) ?? '';
+      const rem = /([\d.]+)rem/.exec(v);
+      return rem ? Number(rem[1]) * 16 : Number(/(\d+)px/.exec(v)?.[1]);
+    };
     expect(declaration(CSS, '.rm-name__text', 'font-size')).toBe('var(--fs-md)');
     expect(px('--fs-md')).toBeGreaterThanOrEqual(13);
     expect(declaration(CSS, '.rm-name__meta', 'font-size')).toBe('var(--fs-sm)');

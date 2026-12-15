@@ -57,7 +57,7 @@ const quarterOf = (month) =>
   `Q${Math.floor((Number(month.slice(5, 7)) - 1) / 3) + 1}.${month.slice(2, 4)}`;
 
 const alias = new Map(
-  [...data.projects].sort((a, b) => a.order - b.order).map((p, i) => [p.id, `P${pad(i + 1)}`]),
+  data.projects.toSorted((a, b) => a.order - b.order).map((p, i) => [p.id, `P${pad(i + 1)}`]),
 );
 const skillName = new Map(data.skillProfiles.map((s) => [s.id, s.name]));
 const rowsByProject = new Map();
@@ -93,7 +93,7 @@ line('## Work orders');
 line();
 line('| WO | Label | Override value | Projects contracted |');
 line('|---|---|---:|---|');
-for (const sow of [...data.sows].sort((a, b) => a.order - b.order)) {
+for (const sow of data.sows.toSorted((a, b) => a.order - b.order)) {
   const users = data.projects
     .filter((p) => Object.values(p.woByQuarter).includes(sow.code))
     .map((p) => alias.get(p.id));
@@ -110,7 +110,7 @@ line(
   '| # | Funding | Split | Horizon | Contracted quarters | Pipeline quarters | Client estimate | Roles | MD |',
 );
 line('|---|---|---|---|---|---|---:|---:|---:|');
-for (const project of [...data.projects].sort((a, b) => a.order - b.order)) {
+for (const project of data.projects.toSorted((a, b) => a.order - b.order)) {
   const rows = rowsByProject.get(project.id) ?? [];
   const md = rows.reduce((sum, r) => sum + (mdByRow.get(r.id) ?? 0), 0);
   const quarters = [...new Set(project.estimateMonths.map(quarterOf))];
@@ -138,7 +138,7 @@ line('## Roles per project');
 line();
 line('| # | Role | Skill | Rate override | MD |');
 line('|---|---|---|---:|---:|');
-for (const project of [...data.projects].sort((a, b) => a.order - b.order)) {
+for (const project of data.projects.toSorted((a, b) => a.order - b.order)) {
   for (const row of (rowsByProject.get(project.id) ?? []).sort((a, b) => a.order - b.order)) {
     line(
       `| ${alias.get(project.id)} | ${row.roleLabel} | ${skillName.get(row.skillProfileId) ?? '?'} | ` +

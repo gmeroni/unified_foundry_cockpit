@@ -243,7 +243,8 @@ if (nonStrings(original) !== nonStrings(result)) {
 
 writeFileSync(FILE, result, 'utf8');
 console.log(`rewrote ${replaced} string values in ${FILE}`);
-for (const [key, map] of [...maps].sort()) console.log(`  ${key.padEnd(26)} ${map.size} distinct`);
+for (const [key, map] of [...maps].toSorted())
+  console.log(`  ${key.padEnd(26)} ${map.size} distinct`);
 console.log('non-string tokens: IDENTICAL');
 
 // ---------------------------------------------------------------------------

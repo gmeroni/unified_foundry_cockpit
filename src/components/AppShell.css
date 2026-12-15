@@ -254,6 +254,29 @@
   border: 1px solid color-mix(in srgb, var(--savestate-ink) 22%, transparent);
 }
 
+/* The Details disclosure (SaveStatus.tsx): the sentence the tooltip used to
+   hold, opened under the pill so it never widens the nav. Wraps, unlike the
+   pill, and takes the surface colours so it reads as a note, not a state. */
+.savestate:has(.savestate__detail-open) {
+  position: relative;
+}
+
+.savestate__detail-open {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  right: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: 32ch;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-weight: 400;
+  white-space: normal;
+}
+
 .savestate__dot {
   width: 6px;
   height: 6px;
@@ -359,26 +382,21 @@
    nothing about the data and it is pressed roughly once per person. Ghost, no
    keyline — the previous bordered pill read as a peer of the quarter picker. */
 .topnav__theme {
-  appearance: none;
   border: 1px solid transparent;
   background: transparent;
   color: var(--c-text-muted);
   font: inherit;
   font-size: var(--fs-sm);
-  padding: var(--sp-1) var(--sp-3);
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--r-pill);
   cursor: pointer;
   transition:
-    transform 0.1s ease,
     background-color 0.15s ease,
     color 0.15s ease;
 }
 .topnav__theme:hover {
   background: var(--c-surface-2);
   color: var(--c-text);
-}
-.topnav__theme:active {
-  transform: translateY(1px);
 }
 
 /* ---- The page container ----------------------------------------------------

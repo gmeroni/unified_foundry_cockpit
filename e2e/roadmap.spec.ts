@@ -175,7 +175,7 @@ test('a bar changes where the Work Order runs out', async ({ page }) => {
   // Widen the first project by two quarters, through the app's own horizon
   // control. Its cells stay in Q3.26, so the new quarters carry no effort and
   // are on no Work Order.
-  const expand = page.getByRole('button', { name: /^Expand / }).first();
+  const expand = page.getByRole('button', { name: /^Details for /, expanded: false }).first();
   if ((await expand.count()) > 0) await expand.first().click();
   const horizon = page.getByRole('group', { name: /estimate horizon$/ }).first();
   await horizon.waitFor();
@@ -184,7 +184,7 @@ test('a bar changes where the Work Order runs out', async ({ page }) => {
     // the time it happens, not merely in the tab. Awaiting the PUT rather than
     // a timer, for the reason `waitForStatePut` exists.
     const saved = waitForStatePut(page);
-    await horizon.getByRole('button', { name: 'quarter ▸' }).click();
+    await horizon.getByRole('button', { name: /^Add next quarter / }).click();
     await saved;
   }
 
@@ -217,12 +217,12 @@ test('a bar changes where the Work Order runs out', async ({ page }) => {
 test('the contract rule and the cover cliff are the same vertical line', async ({ page }) => {
   await gotoRoute(page, 'demand');
 
-  const expand = page.getByRole('button', { name: /^Expand / }).first();
+  const expand = page.getByRole('button', { name: /^Details for /, expanded: false }).first();
   if ((await expand.count()) > 0) await expand.first().click();
   const horizon = page.getByRole('group', { name: /estimate horizon$/ }).first();
   await horizon.waitFor();
   const saved = waitForStatePut(page);
-  await horizon.getByRole('button', { name: 'quarter ▸' }).click();
+  await horizon.getByRole('button', { name: /^Add next quarter / }).click();
   await saved;
 
   await gotoRoute(page, 'roadmap');

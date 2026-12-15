@@ -549,6 +549,35 @@ describe('the security headers', () => {
     expect(response.headers.get('x-frame-options')).toBe('DENY');
   });
 
+  it('isolate the origin, restrict features, and observe Trusted Types', async () => {
+    const response = await gate(request('/contract'), { env: FIXTURE_AUTH0_ENV, isDev: false });
+    expect(response.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(response.headers.get('permissions-policy')).toBe(
+      'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    );
+    expect(response.headers.get('reporting-endpoints')).toBe('csp-endpoint="/api/csp-report"');
+    expect(response.headers.get('content-security-policy-report-only')).toBe(
+      "require-trusted-types-for 'script'; report-to csp-endpoint",
+    );
+    expect(response.headers.get('content-security-policy')).not.toContain('trusted-types');
+  });
+
+  it('refuse a cross-site write to the API and let everything else through to the auth check', async () => {
+    const send = (method: string, site?: string, path = '/api/state') =>
+      gate(request(path, { method, headers: site ? { 'sec-fetch-site': site } : {} }), {
+        env: FIXTURE_AUTH0_ENV,
+        isDev: false,
+      });
+    expect((await send('PUT', 'cross-site')).status).toBe(403);
+    expect((await send('POST', 'cross-site', '/api/csp-report')).status).toBe(403);
+    // Not a cross-site write: reaches the session check, which answers 401 unsigned.
+    for (const site of ['same-origin', 'same-site', 'none', undefined]) {
+      expect((await send('PUT', site)).status).toBe(401);
+    }
+    expect((await send('GET', 'cross-site')).status).toBe(401);
+  });
+
   it('keep the URL out of the referer sent to the Auth0 tenant', async () => {
     // A path in this app names a client engagement, and the redirect this gate
     // issues is the one request that goes to a third party.
@@ -591,7 +620,9 @@ describe('the content security policy', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("form-action 'self'");
     expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("base-uri 'self'");
+    expect(csp).toContain("base-uri 'none'");
+    expect(csp).toContain("'strict-dynamic' 'report-sample'");
+    expect(csp).toContain('report-to csp-endpoint');
     expect(csp).toContain('upgrade-insecure-requests');
     expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).not.toContain("style-src 'self' 'unsafe-inline'");

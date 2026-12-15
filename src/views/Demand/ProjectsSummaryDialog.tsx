@@ -215,21 +215,24 @@ export function ProjectsSummaryDialog({
           </p>
         ) : bySource ? (
           <table className="proj-summary__table">
+            <caption className="dm-sr">Amounts by funding source, {lensLabel}</caption>
             <thead>
               <tr>
-                <th>Funding source</th>
-                <th className="proj-summary__amt-col">{amountHeader}</th>
+                <th scope="col">Funding source</th>
+                <th scope="col" className="proj-summary__amt-col">
+                  {amountHeader}
+                </th>
               </tr>
             </thead>
             <tbody>
               {sourceRows.map((s, i) => (
                 <tr key={i}>
-                  <td>
+                  <th scope="row" className="proj-summary__row-h">
                     <span className={`chip chip--${s.color} proj-summary__fund-chip`}>
                       <span className="chip__dot" aria-hidden="true" />
                       {s.label}
                     </span>
-                  </td>
+                  </th>
                   <td
                     className={
                       'proj-summary__amt-col num' +
@@ -253,17 +256,22 @@ export function ProjectsSummaryDialog({
           </table>
         ) : (
           <table className="proj-summary__table">
+            <caption className="dm-sr">Amounts by project, {lensLabel}</caption>
             <thead>
               <tr>
-                <th>Project</th>
-                <th>Funding</th>
-                <th className="proj-summary__amt-col">{amountHeader}</th>
+                <th scope="col">Project</th>
+                <th scope="col">Funding</th>
+                <th scope="col" className="proj-summary__amt-col">
+                  {amountHeader}
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td className="proj-summary__name">{r.name}</td>
+                  <th scope="row" className="proj-summary__name">
+                    {r.name}
+                  </th>
                   <td>
                     <div className="proj-summary__funding">
                       {r.funding.map((f, j) => (

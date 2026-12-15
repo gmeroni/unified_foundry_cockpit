@@ -19,6 +19,14 @@
 // strip's Estimate breakdown — one place for the money, and a collapsed row
 // that stays a row you scan rather than a second table.
 //
+// ACCESSIBILITY OF THE CARD. The project name is an h4 (visible when collapsed,
+// visually hidden beside the name input when expanded). The disclosure button
+// keeps ONE label ("Details for {name}") and says its state with aria-expanded;
+// the merge toggle keeps one label and says its state with aria-pressed. Neither
+// swaps its label as well. Per-card controls carry the project name. The MD and
+// ADR definitions are visually hidden text referenced by aria-describedby, not
+// `title` alone.
+//
 // TWO ACTIONS ARE VISIBLE AND THE REST ARE IN A MENU, which is a hierarchy the
 // header row did not have: six equally loud icon buttons meant none of them read
 // as the one you wanted. The description now sits beside the NAME, because that
@@ -261,6 +269,11 @@ export function ProjectCard({
       onDragOver={reorder?.onDragOver}
       onDrop={reorder?.onDrop}
     >
+      {/* The card's heading. Collapsed, the visible name IS the heading (below);
+          expanded, the name is an input in the attribute bar, so a hidden
+          heading carries it for the outline. h4: the page's h2 sections hold
+          h3 groups, which hold these. */}
+      {!collapsed && <h4 className="dm-sr">{project.name}</h4>}
       <div className="project-card__header">
         <span className="project-card__lead">
           {reorder && (
@@ -306,8 +319,8 @@ export function ProjectCard({
             className="project-card__collapse"
             aria-expanded={!collapsed}
             aria-controls={bodyId}
-            aria-label={collapsed ? `Expand ${project.name}` : `Collapse ${project.name}`}
-            title={collapsed ? 'Expand' : 'Collapse'}
+            aria-label={`Details for ${project.name}`}
+            title="Show or hide details"
             onClick={onToggleCollapsed}
           >
             <span className="project-card__chevron" aria-hidden="true" />
@@ -316,9 +329,9 @@ export function ProjectCard({
 
         {collapsed ? (
           <>
-            <span className="pc-sum__name" title={project.name}>
+            <h4 className="pc-sum__name" title={project.name}>
               {project.name}
-            </span>
+            </h4>
             <span className="pc-sum__wo">
               <span
                 className={`chip pc-wo chip--${wo.codes.length > 0 ? 'contracted' : 'pipeline'}`}
@@ -395,14 +408,8 @@ export function ProjectCard({
                 type="button"
                 className="pc-merge"
                 aria-pressed={mergeSelected}
-                aria-label={
-                  mergeSelected
-                    ? `Remove ${project.name} from combined team`
-                    : `Add ${project.name} to combined team`
-                }
-                title={
-                  mergeSelected ? 'In combined team — click to remove' : 'Add to combined team'
-                }
+                aria-label={`Include ${project.name} in combined team`}
+                title="Include in combined team"
                 onClick={onToggleMerge}
               >
                 <span className="pc-merge__glyph" aria-hidden="true">
@@ -420,7 +427,11 @@ export function ProjectCard({
                 size="sm"
                 className={hasDescription ? 'pc-icon-note pc-icon-note--set' : 'pc-icon-note'}
                 title={descriptionHint}
-                aria-label={hasDescription ? 'Edit project description' : 'Add project description'}
+                aria-label={
+                  hasDescription
+                    ? `Edit description of ${project.name}`
+                    : `Add description to ${project.name}`
+                }
                 aria-haspopup="dialog"
                 onClick={() => setDescriptionOpen(true)}
               >
@@ -433,7 +444,7 @@ export function ProjectCard({
                   variant="icon"
                   size="sm"
                   title="Duplicate project"
-                  aria-label="Duplicate project"
+                  aria-label={`Duplicate project ${project.name}`}
                   aria-haspopup="dialog"
                   onClick={() => setDuplicateOpen(true)}
                 >
@@ -472,11 +483,15 @@ export function ProjectCard({
                   onCommit={(clientEstimate) => updateProject(project.id, { clientEstimate })}
                   clearable
                   placeholder="—"
-                  ariaLabel="Client estimate (€)"
+                  ariaLabel={`Client estimate (€), ${project.name}`}
                   className="stat-strip__estimate-input num"
                 />
                 {effort.estimateMD != null && (
-                  <span className="stat-strip__md num" title={estimateMDTitle}>
+                  <span
+                    className="stat-strip__md num"
+                    title={estimateMDTitle}
+                    aria-describedby={`${bodyId}-est-md`}
+                  >
                     ({formatMD(effort.estimateMD)})
                   </span>
                 )}
@@ -508,6 +523,19 @@ export function ProjectCard({
               </span>
             </div>
 
+            {/* Definitions that used to live only in `title`; reached through
+                aria-describedby, so keyboard and screen-reader users get them. */}
+            {effort.estimateMD != null && (
+              <span id={`${bodyId}-est-md`} className="dm-sr">
+                {estimateMDTitle}
+              </span>
+            )}
+            <span id={`${bodyId}-act-md`} className="dm-sr">
+              Planned man-days: Σ FTE × business days across the estimate grid.
+            </span>
+            <span id={`${bodyId}-adr`} className="dm-sr">
+              {adrTitle}
+            </span>
             <div className="stat-strip__item">
               <span className="stat-strip__label">Actual</span>
               <span className="stat-strip__value num" title={actualTitle}>
@@ -515,6 +543,7 @@ export function ProjectCard({
                 <span
                   className="stat-strip__md"
                   title="Planned man-days: Σ FTE × business days across the estimate grid."
+                  aria-describedby={`${bodyId}-act-md`}
                 >
                   ({formatMD(effort.actualMD)})
                 </span>
@@ -543,13 +572,16 @@ export function ProjectCard({
 
             <div className="stat-strip__item">
               <span className="stat-strip__label">
-                <abbr title="Average daily rate">ADR</abbr>
+                <abbr title="Average daily rate" aria-label="Average daily rate">
+                  ADR
+                </abbr>
               </span>
               <span
                 className={
                   'stat-strip__value num' + (effort.rate == null ? ' stat-strip__value--muted' : '')
                 }
                 title={adrTitle}
+                aria-describedby={`${bodyId}-adr`}
               >
                 {effort.rate == null ? '—' : formatMoney(effort.rate)}
               </span>

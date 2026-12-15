@@ -126,19 +126,21 @@
 
 /* ---- Tones --------------------------------------------------------------- */
 
-/* Danger REVEALS ON HOVER rather than sitting red. ui.css makes the same
+/* Danger REVEALS ON HOVER OR FOCUS (the keyboard-active row) rather than sitting red. ui.css makes the same
    argument for `--danger-ghost`: in a short menu a permanently red row shouts
    over every other one. */
 .ui-menu__item--danger {
   color: var(--c-text-muted);
 }
 
-.ui-menu__item--danger:hover {
+.ui-menu__item--danger:hover,
+.ui-menu__item--danger:focus {
   background: var(--c-deficit-weak);
   color: var(--c-deficit);
 }
 
-.ui-menu__item--danger:hover .ui-menu__item-icon {
+.ui-menu__item--danger:hover .ui-menu__item-icon,
+.ui-menu__item--danger:focus .ui-menu__item-icon {
   color: var(--c-deficit);
 }
 

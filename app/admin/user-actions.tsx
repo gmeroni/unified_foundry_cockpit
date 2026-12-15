@@ -52,6 +52,20 @@
 // explicit that refusing it would be paternalism rather than a control. So the
 // 409 handling below is not a fallback for this: it is the path for every case
 // `isSelf` was never about.
+//
+// -------------------------------------------------------------------------
+// THE ROLE SELECT DOES NOT SAVE ON CHANGE, AND BUSY IS aria-disabled
+// -------------------------------------------------------------------------
+//
+// A select that PATCHes from `onChange` saves on the first ArrowDown, because a
+// keyboard user moving through the options fires `change` on every step -- one
+// keystroke of browsing was one role change. The select and an "Apply" button
+// sit in a <form>; only submit sends. And while a request is outstanding the
+// controls are `aria-disabled` and guarded in the handlers rather than
+// `disabled`: a `disabled` element drops focus to <body> the instant it is set,
+// so the keyboard user who pressed Apply lost their place in a long table.
+// `isSelf` stays a real `disabled` -- it never changes under the reader's
+// hands, so there is no focus to lose.
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -178,7 +192,12 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
   // single edit -- and the server is the authority either way.
   const shownRole = attempt !== null && attempt.from === role ? attempt.to : role;
 
-  const disabled = isSelf || busy;
+  // The role the reader has picked but not applied. null = nothing pending.
+  const [draft, setDraft] = useState<Role | null>(null);
+  const selectValue = draft ?? shownRole;
+
+  // Busy is announced and guarded, never `disabled` -- see the header.
+  const ariaBusy = busy ? true : undefined;
 
   /**
    * One request, one refusal path, so the three controls cannot disagree about
@@ -236,6 +255,14 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
     if (!ok) setAttempt(null);
   }
 
+  function submitRole(event: React.FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (isSelf || busy || draft === null || draft === shownRole) return;
+    const next = draft;
+    setDraft(null);
+    void changeRole(next);
+  }
+
   async function setRevoked(next: boolean): Promise<void> {
     await send('PATCH', { sub, revoked: next });
   }
@@ -250,37 +277,52 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
 
   return (
     <div className="state-act" aria-busy={busy}>
-      <select
-        className="ui-select ui-select--sm"
-        value={shownRole}
-        disabled={disabled}
-        title={isSelf ? SELF_REASON : undefined}
-        aria-label={`Role for ${identity}`}
-        onChange={(event) => {
-          // Matched against the list rather than cast. `event.target.value` is
-          // a `string`, and `as Role` would be this file asserting something
-          // about the DOM that a browser extension, an autofill or a future
-          // edit to the options could make false -- with the wrong value going
-          // straight into a PATCH body. A lookup that finds nothing does
-          // nothing.
-          const next = roles.find((candidate) => candidate === event.target.value);
-          if (next !== undefined) void changeRole(next);
-        }}
-      >
-        {roles.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+      <form className="state-act__role" onSubmit={submitRole}>
+        <select
+          className="ui-select ui-select--sm"
+          value={selectValue}
+          disabled={isSelf}
+          aria-disabled={ariaBusy}
+          title={isSelf ? SELF_REASON : undefined}
+          aria-label={`Role for ${identity}`}
+          onChange={(event) => {
+            // Matched against the list rather than cast. `event.target.value` is
+            // a `string`, and `as Role` would be this file asserting something
+            // about the DOM that a browser extension, an autofill or a future
+            // edit to the options could make false -- with the wrong value going
+            // straight into a PATCH body. A lookup that finds nothing does
+            // nothing. Choosing only stages the value; the form's submit sends.
+            const next = roles.find((candidate) => candidate === event.target.value);
+            if (next !== undefined && !busy) setDraft(next);
+          }}
+        >
+          {roles.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          className="ui-btn ui-btn--sm ui-btn--secondary"
+          disabled={isSelf}
+          aria-disabled={busy || draft === null || draft === shownRole ? true : undefined}
+          title={isSelf ? SELF_REASON : undefined}
+          aria-label={`Apply role for ${identity}`}
+        >
+          Apply
+        </button>
+      </form>
 
       <button
         type="button"
         className={`ui-btn ui-btn--sm ${revoked ? 'ui-btn--secondary' : 'ui-btn--destructive-ghost'}`}
-        disabled={disabled}
+        disabled={isSelf}
+        aria-disabled={ariaBusy}
         title={isSelf ? SELF_REASON : undefined}
         aria-label={`${revoked ? 'Restore' : 'Revoke'} ${identity}`}
         onClick={() => {
+          if (busy) return;
           void setRevoked(!revoked);
         }}
       >
@@ -292,9 +334,11 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
           <button
             type="button"
             className="ui-btn ui-btn--sm ui-btn--destructive"
-            disabled={disabled}
+            disabled={isSelf}
+            aria-disabled={ariaBusy}
             aria-label={`Confirm deleting ${identity}`}
             onClick={() => {
+              if (busy) return;
               void remove();
             }}
           >
@@ -303,9 +347,10 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
           <button
             type="button"
             className="ui-btn ui-btn--sm ui-btn--ghost"
-            disabled={busy}
+            aria-disabled={ariaBusy}
             aria-label={`Keep ${identity}`}
             onClick={() => {
+              if (busy) return;
               setConfirmingDelete(false);
             }}
           >
@@ -316,10 +361,12 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
         <button
           type="button"
           className="ui-btn ui-btn--sm ui-btn--ghost"
-          disabled={disabled}
+          disabled={isSelf}
+          aria-disabled={ariaBusy}
           title={isSelf ? SELF_REASON : undefined}
           aria-label={`Delete ${identity}`}
           onClick={() => {
+            if (busy) return;
             setError(null);
             setConfirmingDelete(true);
           }}

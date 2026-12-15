@@ -81,3 +81,14 @@
   background: var(--c-deficit-weak);
   color: var(--c-deficit);
 }
+
+/* Hit area 24x24 around the 14x14 remove mark without moving it. */
+.horizon__chip-remove {
+  position: relative;
+}
+
+.horizon__chip-remove::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}

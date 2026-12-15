@@ -127,3 +127,23 @@
   flex: 1 1 100%;
   color: var(--c-text-faint);
 }
+
+/* ---- Forced colors (Windows High Contrast) ----------------------------------
+ *
+ * The quarter chip and its legend swatch are the same two backgrounds as the
+ * bars in contract.css, and wear the same system colours: covered is a Highlight
+ * block, unsigned the hatch. The pipeline chip's border goes dashed as well, so
+ * the pair differ in outline as well as in fill. */
+@media (forced-colors: active) {
+  .ct-q::before,
+  .ct-leg__b {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: CanvasText;
+  }
+  .ct-q--pipe::before,
+  .ct-leg__b--pipe {
+    background: var(--c-hatch);
+    border-style: dashed;
+  }
+}

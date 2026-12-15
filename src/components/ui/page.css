@@ -427,7 +427,7 @@
 .hero__h1 {
   max-width: 26ch;
   margin-top: var(--sp-3);
-  font-size: clamp(30px, 3.2vw, 44px);
+  font-size: clamp(1.875rem, 3.2vw, 2.75rem);
   font-weight: 300;
   line-height: 1.04;
   letter-spacing: -0.024em;
@@ -492,7 +492,7 @@
   padding-bottom: clamp(var(--sp-6), 3.2vw, var(--sp-8));
 }
 .hero--full .hero__h1 {
-  font-size: clamp(36px, 4.2vw, 60px);
+  font-size: clamp(2.25rem, 4.2vw, 3.75rem);
   letter-spacing: -0.03em;
 }
 .hero--full .hero__lede {
@@ -564,7 +564,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--sp-2);
-  font-size: 30px;
+  font-size: 1.875rem;
   font-weight: 300;
   line-height: 1.1;
   letter-spacing: -0.02em;

@@ -65,7 +65,10 @@ function WoRow({ s }: { s: SowLine }) {
         <span className={'ct-wo__sub' + (s.term ? '' : ' ct-nil')}>{s.term ?? 'No term set'}</span>
       </th>
       <td className="ct-wo__own">{s.owner ?? <span className="ct-nil">—</span>}</td>
-      <td title={projectsTitle}>{s.projectCount}</td>
+      <td title={projectsTitle}>
+        {s.projectCount}
+        {projectsTitle && <span className="sr-live">{`: ${projectsTitle}`}</span>}
+      </td>
       <td className={overridden ? 'ct-wo__val is-muted' : 'ct-wo__val'}>
         {formatMoney(valueOf(s))}
         {s.credit > 0 && <span className="ct-wo__note">net of {formatMoney(s.credit)} credit</span>}

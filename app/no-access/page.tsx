@@ -35,6 +35,11 @@
 import { redirect } from 'next/navigation';
 import { cockpitPageAccess } from '../../server/auth/guard.ts';
 
+import { StatePage } from '../state-page';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'No access' };
+
 export const dynamic = 'force-dynamic';
 
 // THE LAYOUT VALUES ARE app/states.css's NOW -- `.state-page`,
@@ -78,7 +83,7 @@ function SignOut() {
 // else. A red rule here would be the app blaming them for a queue.
 function AwaitingApproval({ sub }: { sub: string }) {
   return (
-    <div className="state-page">
+    <StatePage>
       <section className="card state-panel">
         <p className="eyebrow state-panel__kind">Awaiting approval</p>
         <h1 className="state-panel__h">You are signed in, and not yet let in</h1>
@@ -96,7 +101,7 @@ function AwaitingApproval({ sub }: { sub: string }) {
         </div>
         <SignOut />
       </section>
-    </div>
+    </StatePage>
   );
 }
 
@@ -107,7 +112,7 @@ function AwaitingApproval({ sub }: { sub: string }) {
 // out rather than in an instruction.
 function Revoked() {
   return (
-    <div className="state-page">
+    <StatePage>
       <section className="card state-panel state-panel--caution">
         <p className="eyebrow state-panel__kind">Access revoked</p>
         <h1 className="state-panel__h">Your access to this deployment was revoked</h1>
@@ -117,7 +122,7 @@ function Revoked() {
         </p>
         <SignOut />
       </section>
-    </div>
+    </StatePage>
   );
 }
 

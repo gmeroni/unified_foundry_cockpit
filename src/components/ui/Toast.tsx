@@ -10,6 +10,11 @@ import {
 } from 'react';
 import { CloseIcon } from './icons';
 
+// Toasts: info and success auto-dismiss after AUTO_DISMISS_MS. Error toasts
+// PERSIST until the user dismisses them (a failure must not vanish before it is
+// read). Only the message text is a live region (role=alert for errors,
+// role=status otherwise); the close buttons and icon sit outside it.
+
 export type ToastTone = 'info' | 'success' | 'error';
 
 export interface ToastItem {
@@ -115,6 +120,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (message, tone = 'info') => {
       const id = nextId();
       setToasts((prev) => [...prev, { id, message, tone }]);
+      if (tone === 'error') return;
       timers.current.set(
         id,
         setTimeout(() => dismiss(id), AUTO_DISMISS_MS),
@@ -128,14 +134,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="ui-toast__region" role="status" aria-live="polite">
+      <div className="ui-toast__region">
         {toasts.map((t) => (
           <div
             key={t.id}
             className={`ui-toast panel ui-toast--${t.tone}${leaving.has(t.id) ? ' is-leaving' : ''}`}
           >
             <ToastIcon tone={t.tone} />
-            <span className="ui-toast__msg">{t.message}</span>
+            <span className="ui-toast__msg" role={t.tone === 'error' ? 'alert' : 'status'}>
+              {t.message}
+            </span>
             <button
               type="button"
               className="ui-toast__close"

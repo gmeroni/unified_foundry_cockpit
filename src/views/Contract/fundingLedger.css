@@ -137,3 +137,24 @@ section.ct-fund + .band {
   font-size: var(--fs-sm);
   color: var(--c-text-faint);
 }
+
+/* ---- Forced colors (Windows High Contrast) ----------------------------------
+ *
+ * The bar and the tile swatch are `background: var(--fund)`. `--fund` is
+ * re-pointed to a system colour per source in styles/recipes.css; this opts the
+ * two marks out of the Canvas override so the colour is used. The 2px gaps
+ * between segments stay Canvas, and each tile also names its source in words
+ * and a two-letter chip. */
+@media (forced-colors: active) {
+  .ct-fund__bar,
+  .ct-ft__sw {
+    forced-color-adjust: none;
+  }
+  .ct-fund__bar > i,
+  .ct-ft__sw {
+    background: var(--fund);
+  }
+  .ct-ft__sw {
+    outline: 1px solid CanvasText;
+  }
+}

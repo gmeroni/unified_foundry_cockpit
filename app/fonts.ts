@@ -43,6 +43,15 @@
 // estimated -- `.next/static/media` after a build, and `link[rel=preload]` in
 // the document says all nine are fetched up front rather than on demand.
 //
+// PER-CUT PRELOAD IS NOT AVAILABLE, and the 2026-12 audit asked for it (preload
+// only sans 400 + 600 and mono 400). `next/font/local` takes `preload` on the
+// loader call and preloads every file in `src`, so the choice is all of a family
+// or none of it. Splitting the rare weights into a second loader would give them
+// a second font-family name, and a browser does not fall through to another
+// family to find a missing weight -- every stylesheet that asks for 300, 500 or
+// 700 would have to name the second family, and those sheets are not this
+// file's. Left as is until that is done on purpose.
+//
 // That is the trade and it is not free. What the 174 KB buys that the 58 KB
 // did not: the fetch starts from the document instead of after the stylesheet
 // parses, and the pre-swap paint is laid out on Plex's metrics instead of

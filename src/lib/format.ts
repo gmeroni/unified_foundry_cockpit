@@ -13,28 +13,37 @@ export function formatFte(n: number): string {
 // Intl formatters are ~100x more expensive to CONSTRUCT than to use, and these
 // run on every cell of every grid. Build one per currency, lazily (so the first
 // call still resolves the ambient locale/timezone the way a fresh construction
-// would), then reuse it. An unsupported currency code still throws from the
-// constructor, exactly as before — nothing is cached until construction wins.
-const moneyFormatters = new Map<string, Intl.NumberFormat>();
+// would), then reuse it. `null` is cached for a code Intl refuses: the currency
+// is a free string in the store, and a throw here would brick every screen that
+// prints money, the Data field that could fix it included.
+const moneyFormatters = new Map<string, Intl.NumberFormat | null>();
 
-function moneyFormatter(currency: string): Intl.NumberFormat {
+function moneyFormatter(currency: string): Intl.NumberFormat | null {
   const cached = moneyFormatters.get(currency);
-  if (cached) return cached;
-  const formatter = new Intl.NumberFormat('en-IE', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  });
+  if (cached !== undefined) return cached;
+  let formatter: Intl.NumberFormat | null;
+  try {
+    formatter = new Intl.NumberFormat('en-IE', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    });
+  } catch {
+    formatter = null;
+  }
   moneyFormatters.set(currency, formatter);
   return formatter;
 }
 
 /**
  * Formats a monetary amount using Intl, whole-currency-unit precision.
- * Example: formatMoney(381700) -> '€381,700'.
+ * Example: formatMoney(381700) -> '€381,700'. A code Intl rejects never throws:
+ * it reads '<CODE> <number>', e.g. 'EURO 381,700'.
  */
 export function formatMoney(n: number, currency = 'EUR'): string {
-  return moneyFormatter(currency).format(n);
+  const formatter = moneyFormatter(currency);
+  if (formatter) return formatter.format(n);
+  return `${currency} ${Math.round(n).toLocaleString('en-IE')}`;
 }
 
 /**

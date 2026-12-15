@@ -166,6 +166,8 @@ export async function exportRoadmapImage(params: RoadmapImageParams): Promise<vo
 
   await fontsReady();
   CANVAS_FONT = canvasFont();
+  // The 500 and 600 cuts are drawn only on this canvas, so no element requests them.
+  await fontsReady([`500 11px ${CANVAS_FONT}`, `600 11px ${CANVAS_FONT}`]);
 
   const headH = HEAD_FY + HEAD_Q + HEAD_M + MARKER_H;
   const bodyH = laneCount * ROW_H;

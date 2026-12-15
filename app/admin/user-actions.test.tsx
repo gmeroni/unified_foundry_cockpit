@@ -85,6 +85,7 @@ function row(overrides: Partial<typeof DEFAULTS> = {}) {
   return <UserActions {...DEFAULTS} {...overrides} />;
 }
 
+const applyButton = () => screen.getByRole('button', { name: `Apply role for ${IDENTITY}` });
 const roleSelect = () => screen.getByRole('combobox', { name: `Role for ${IDENTITY}` });
 
 describe('UserActions', () => {
@@ -109,9 +110,18 @@ describe('UserActions', () => {
     render(row({ role: 'admin' }));
 
     await user.selectOptions(roleSelect(), 'viewer');
+    await user.click(applyButton());
 
     expect(await screen.findByRole('alert')).toHaveTextContent(REFUSED_409);
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('does not send anything when the select merely changes', async () => {
+    // ArrowDown on a focused select fires `change` on every step. Only Apply sends.
+    const user = userEvent.setup();
+    render(row({ role: 'admin' }));
+    await user.selectOptions(roleSelect(), 'viewer');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('puts the select back where the server says it is after a refusal', async () => {
@@ -123,6 +133,7 @@ describe('UserActions', () => {
     render(row({ role: 'admin' }));
 
     await user.selectOptions(roleSelect(), 'viewer');
+    await user.click(applyButton());
     await screen.findByRole('alert');
 
     expect(roleSelect()).toHaveValue('admin');
@@ -159,6 +170,7 @@ describe('UserActions', () => {
     render(row());
 
     await user.selectOptions(roleSelect(), 'editor');
+    await user.click(applyButton());
 
     await waitFor(() => {
       expect(refresh).toHaveBeenCalledOnce();
@@ -266,7 +278,7 @@ describe('UserActions', () => {
     expect(roleSelect()).toHaveAccessibleName(new RegExp(IDENTITY.replace('.', '\\.')));
   });
 
-  it('disables the row while a request is in flight, so one click is one change', async () => {
+  it('marks the row aria-disabled (not disabled) while a request is in flight, so one click is one change', async () => {
     const user = userEvent.setup();
     let release: (value: unknown) => void = () => {};
     fetchMock.mockReturnValue(
@@ -279,9 +291,14 @@ describe('UserActions', () => {
     await user.click(screen.getByRole('button', { name: `Revoke ${IDENTITY}` }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: `Revoke ${IDENTITY}` })).toBeDisabled();
+      expect(screen.getByRole('button', { name: `Revoke ${IDENTITY}` })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
     });
-    expect(roleSelect()).toBeDisabled();
+    expect(roleSelect()).toHaveAttribute('aria-disabled', 'true');
+    // aria-disabled, not disabled: a disabled control drops focus to <body>.
+    expect(roleSelect()).not.toBeDisabled();
 
     release(respond(200, { user: { sub: SUB } }));
     await waitFor(() => {

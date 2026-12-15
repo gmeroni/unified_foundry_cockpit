@@ -219,7 +219,7 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
     >
       <div className="combined-team">
         <div className="combined-team__summary">
-          <div className="combined-team__projects" aria-label="Merged projects">
+          <div className="combined-team__projects" role="group" aria-label="Merged projects">
             {pickedProjects.map((p) => (
               <span key={p.id} className="chip combined-team__chip" title={p.name}>
                 {p.name}
@@ -232,6 +232,12 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
           </div>
         </div>
 
+        {/* The long explanation, kept out of the table's caption (DataGrid renders
+            the caption as a <caption>, which should stay short). */}
+        <p className="dm-sr">
+          {`Across ${pickedProjects.length} selected projects. Roles aggregate on their mapped skill; Descoped projects excluded. Avg is the quarter's monthly average. Temporary view — nothing is saved.`}
+        </p>
+
         <DataGrid
           columns={columns}
           groups={groups}
@@ -239,7 +245,7 @@ export function CombinedTeamModal({ open, onClose, projectIds }: CombinedTeamMod
           rows={teamSkills}
           rowKey={(skill) => skill.id}
           fit
-          caption={`Combined team by skill × month for ${selectedQuarter} across ${pickedProjects.length} selected projects. Roles aggregate on their mapped skill; Descoped projects excluded. Avg is the quarter's monthly average. Temporary view — nothing is saved.`}
+          caption={`Combined team, ${selectedQuarter}: FTE by skill and month`}
           emptyTitle="No team demand"
           emptyHint={`None of the selected projects price effort into ${selectedQuarter} — they are descoped, or have no estimate rows yet.`}
         />

@@ -189,35 +189,45 @@ describe('barState', () => {
 describe('todayMarker', () => {
   const months = axisMonths(PROJECTS);
 
+  // Local constructors, not 'Z' strings: the marker reads the reader's calendar
+  // day, so a fixed UTC instant would test a different day in another timezone.
   it('places today inside the axis, on the day and not on the 1st', () => {
-    const marker = todayMarker(months, new Date('2026-09-24T12:00:00Z'));
+    const marker = todayMarker(months, new Date(2026, 8, 24, 12));
     expect(marker.position).toBe('inside');
     expect(marker.index).toBe(4); // 2026-05 + 4 => 2026-09
     expect(marker.fraction).toBeCloseTo(23 / 30, 5);
   });
 
   it('sits at the very left edge on the 1st of the first month', () => {
-    const marker = todayMarker(months, new Date('2026-05-01T00:00:00Z'));
+    const marker = todayMarker(months, new Date(2026, 4, 1, 0, 0));
     expect(marker).toMatchObject({ index: 0, fraction: 0, position: 'inside' });
   });
 
   it('stays inside its own column on the last day of the last month', () => {
-    const marker = todayMarker(months, new Date('2027-09-30T23:00:00Z'));
+    const marker = todayMarker(months, new Date(2027, 8, 30, 23));
     expect(marker.position).toBe('inside');
     expect(marker.index).toBe(months.length - 1);
     expect(marker.fraction).toBeLessThan(1);
   });
 
+  it('reads the calendar day of the 1st just after local midnight, not the UTC day', () => {
+    // 00:30 local on 1 Oct: the UTC day can still be 30 Sep in a timezone east
+    // of UTC. The marker must be on Oct, at the left edge.
+    const marker = todayMarker(months, new Date(2026, 9, 1, 0, 30));
+    expect(marker.monthKey).toBe('2026-10');
+    expect(marker.fraction).toBe(0);
+  });
+
   it('reports before and after without an index, so no rule is drawn', () => {
-    expect(todayMarker(months, new Date('2026-01-15T00:00:00Z'))).toMatchObject({
+    expect(todayMarker(months, new Date(2026, 0, 15, 12))).toMatchObject({
       index: null,
       position: 'before',
     });
-    expect(todayMarker(months, new Date('2028-01-15T00:00:00Z'))).toMatchObject({
+    expect(todayMarker(months, new Date(2028, 0, 15, 12))).toMatchObject({
       index: null,
       position: 'after',
     });
-    expect(todayMarker([], new Date('2026-09-24T00:00:00Z')).index).toBeNull();
+    expect(todayMarker([], new Date(2026, 8, 24, 12)).index).toBeNull();
   });
 });
 

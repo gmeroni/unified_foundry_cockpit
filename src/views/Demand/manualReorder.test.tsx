@@ -61,15 +61,13 @@ const sortSelect = () => screen.getByRole('combobox', { name: 'Sort projects' })
 
 /** The live sections, each with the project names it lists, top to bottom. */
 function sections() {
-  return screen
-    .getAllByRole('region')
-    .filter((r) => r.classList.contains('dm-sect') && !r.classList.contains('dm-sect--archived'));
+  return Array.from(document.querySelectorAll<HTMLElement>('.dm-sect:not(.dm-sect--archived)'));
 }
 
 function namesIn(region: HTMLElement): string[] {
   return within(region)
-    .getAllByRole('button', { name: /^Expand / })
-    .map((b) => b.getAttribute('aria-label')!.replace(/^Expand /, ''));
+    .getAllByRole('button', { name: /^Details for /, expanded: false })
+    .map((b) => b.getAttribute('aria-label')!.replace(/^Details for /, ''));
 }
 
 /** The first section with at least two cards — the seed has one. */
@@ -98,9 +96,11 @@ describe('the move controls', () => {
     const victim = s().data.projects[0]!;
     s().setProjectArchived(victim.id, true);
     renderDemand();
-    const shelf = screen.getByRole('region', { name: /archived/i });
+    const shelf = document.querySelector<HTMLElement>('.dm-sect--archived')!;
     await user.click(within(shelf).getByRole('button', { name: /archived/i }));
-    expect(within(shelf).getByRole('button', { name: `Expand ${victim.name}` })).toBeTruthy();
+    expect(
+      within(shelf).getByRole('button', { name: `Details for ${victim.name}`, expanded: false }),
+    ).toBeTruthy();
     expect(within(shelf).queryByRole('button', { name: /^Move / })).toBeNull();
   });
 });

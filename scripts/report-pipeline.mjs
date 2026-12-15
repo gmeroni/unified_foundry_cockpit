@@ -168,7 +168,7 @@ try {
   const known = new Set(data.estimateMonths.map((m) => quarterKeyOf(m)));
   const unknown = TARGET_QUARTERS.filter((q) => !known.has(q));
   if (unknown.length > 0) {
-    const range = [...known].sort(
+    const range = [...known].toSorted(
       (a, b) => a.slice(3).localeCompare(b.slice(3)) || a.localeCompare(b),
     );
     die(
@@ -190,7 +190,7 @@ try {
   //    fte > 0 cell there is "Not yet priced" in the app
   //    (src/views/Demand/projectSections.ts:74-83), not pipeline.
   const rows = [];
-  for (const project of [...data.projects].sort((a, b) => a.order - b.order)) {
+  for (const project of data.projects.toSorted((a, b) => a.order - b.order)) {
     if (project.archived || project.descoped) continue;
     const pricedQuarters = priced.get(project.id) ?? new Set();
     const hit = TARGET_QUARTERS.filter((q) => pricedQuarters.has(q) && !isContractedIn(project, q));

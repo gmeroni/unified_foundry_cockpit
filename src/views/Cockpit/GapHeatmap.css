@@ -50,12 +50,24 @@
 .hm-wrap {
   padding: 0;
   overflow: hidden;
+  /* A grid or flex child defaults to min-width:auto and would grow to the
+     table's 860px; zero lets .hm-scroll be the one thing that scrolls. */
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* The scroller is the TABLE's, not the card's, so the legend and the keyboard
    hint below it stay put while the grid scrolls sideways on a narrow screen. */
 .hm-scroll {
   overflow-x: auto;
+}
+
+/* The scroller is a focus stop so a keyboard user can scroll it, and it clips
+   its own children: an outline drawn outside a cell or the scroller is cut off
+   at the scroller's edge, so both rings are drawn inward. */
+.hm-scroll:focus-visible,
+.hm-scroll :focus-visible {
+  outline-offset: -2px;
 }
 
 .hm {
@@ -308,6 +320,75 @@
   flex-basis: 100%;
   max-width: 92ch;
   color: var(--c-text-faint);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Forced colours                                                          */
+/* ---------------------------------------------------------------------- */
+
+/* The ramp is background colour, which forced-colors replaces with Canvas, so
+   six swatches became six identical empty pills. The swatches (a mark, not
+   text) keep their own paint and are told apart by border style and weight:
+   deficit is solid, spare is dashed, in-band is dotted. Cell figures are text
+   and stay in system colours; the cells get an outline per band. */
+@media (forced-colors: active) {
+  .hm-key__sw {
+    forced-color-adjust: none;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  .hm-key__sw.hm__d3 {
+    background: CanvasText;
+    border-style: solid;
+  }
+  .hm-key__sw.hm__d2 {
+    background: GrayText;
+    border-style: solid;
+  }
+  .hm-key__sw.hm__d1 {
+    border-style: solid;
+    border-width: 3px;
+  }
+  .hm-key__sw.hm__s1 {
+    border-style: dashed;
+    border-width: 2px;
+  }
+  .hm-key__sw.hm__s2 {
+    border-style: dashed;
+    border-width: 4px;
+  }
+  .hm-key__sw:not([class*='hm__']) {
+    border-style: dotted;
+    border-width: 2px;
+  }
+
+  td.hm__d3 {
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+  td.hm__d2 {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  td.hm__d1 {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  td.hm__s1 {
+    outline: 1px dashed CanvasText;
+    outline-offset: -1px;
+  }
+  td.hm__s2 {
+    outline: 2px dashed CanvasText;
+    outline-offset: -2px;
+  }
+  td.hm__d1:focus-visible,
+  td.hm__d2:focus-visible,
+  td.hm__d3:focus-visible,
+  td.hm__s1:focus-visible,
+  td.hm__s2:focus-visible {
+    outline: 2px solid Highlight;
+  }
 }
 
 /* ---------------------------------------------------------------------- */

@@ -36,6 +36,7 @@
 
 import Link from 'next/link';
 import type { Requirement } from '../db/roles.ts';
+import { StatePage } from './state-page';
 
 // Both of these render with NO chrome above them. `Guarded` sits outside
 // app/(cockpit)/layout.tsx's `<Suspense>`, so a refused request never reaches
@@ -57,9 +58,15 @@ import type { Requirement } from '../db/roles.ts';
  * excludes it from the type precisely so that "you need the pending role", a
  * sentence that means nothing, is a compile error rather than a copy review.
  */
-export function AccessRefused({ required }: { required: Requirement }) {
+export function AccessRefused({
+  required,
+  landmark = true,
+}: {
+  required: Requirement;
+  landmark?: boolean;
+}) {
   return (
-    <div className="state-page">
+    <StatePage landmark={landmark}>
       <section className="card state-panel">
         <p className="eyebrow state-panel__kind">Not you</p>
         <h1 className="state-panel__h">This one needs a different role</h1>
@@ -74,7 +81,7 @@ export function AccessRefused({ required }: { required: Requirement }) {
           </Link>
         </div>
       </section>
-    </div>
+    </StatePage>
   );
 }
 
@@ -100,9 +107,9 @@ export function AccessRefused({ required }: { required: Requirement }) {
  * reload dressed up as progress; a reload is what it is, and the browser
  * already has a button for that.
  */
-export function AccessUnavailable() {
+export function AccessUnavailable({ landmark = true }: { landmark?: boolean } = {}) {
   return (
-    <div className="state-page">
+    <StatePage landmark={landmark}>
       <section className="card state-panel state-panel--critical" role="alert">
         <p className="eyebrow state-panel__kind">Unavailable</p>
         <h1 className="state-panel__h">This page could not be checked</h1>
@@ -111,6 +118,6 @@ export function AccessUnavailable() {
           something that might have been wrong.
         </p>
       </section>
-    </div>
+    </StatePage>
   );
 }

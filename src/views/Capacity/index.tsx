@@ -256,7 +256,7 @@ export function Capacity() {
                   />
                 </>
               )}
-              <Button type="submit" variant="subtle" disabled={!canAdd}>
+              <Button type="submit" variant="subtle" aria-disabled={!canAdd || undefined}>
                 Add
               </Button>
             </form>

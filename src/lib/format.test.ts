@@ -189,3 +189,10 @@ describe('formatPercent — one rule, the caller states the unit', () => {
     expect(formatPercent(0.37068880324142706)).toBe('37.1%');
   });
 });
+
+describe('formatMoney with a code Intl refuses', () => {
+  it('never throws; reads the code and the number', () => {
+    expect(formatMoney(381700, 'EURO')).toBe('EURO 381,700');
+    expect(formatMoney(5, '')).toBe(' 5');
+  });
+});

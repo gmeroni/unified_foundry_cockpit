@@ -54,6 +54,9 @@
 
 import { notFound } from 'next/navigation';
 import StatesClient from './client';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'States catalogue' };
 
 export const dynamic = 'force-dynamic';
 

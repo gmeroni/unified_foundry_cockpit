@@ -64,7 +64,8 @@ export function Field({
 }: FieldProps) {
   const base = useId();
   const inputId = `${base}-input`;
-  const messageId = error ? `${base}-error` : help ? `${base}-help` : undefined;
+  const messageId = `${base}-msg`;
+  const hasMessage = Boolean(error || help);
 
   const classes = [
     'ui-field',
@@ -83,7 +84,7 @@ export function Field({
       disabled={disabled}
       aria-invalid={error ? true : undefined}
       aria-busy={loading || undefined}
-      aria-describedby={messageId}
+      aria-describedby={hasMessage ? messageId : undefined}
       {...rest}
     />
   );
@@ -108,20 +109,24 @@ export function Field({
       ) : (
         control
       )}
-      {messageId ? (
-        <span
-          id={messageId}
-          className={`ui-field-help${error ? ' ui-field-help--error' : ''}`}
-          // THE ERROR IS A LIVE REGION AND THE HELP IS NOT. Help is there from
-          // the start and is read with the control; an error appears in
-          // response to something the reader just did, and `aria-describedby`
-          // alone announces it only on the next focus — which, for a field
-          // they have already left, can be never.
-          role={error ? 'alert' : undefined}
-        >
-          {error ?? help}
-        </span>
-      ) : null}
+      {/* THE REGION IS ALWAYS RENDERED and only its text comes and goes. A
+          live region that mounts already holding its text is often not
+          announced; one already in the DOM announces the insertion. role="alert"
+          mounts with its text, so this is a polite region instead. aria-live is
+          on from the first render, because switching it on in the same commit
+          as the error text is the mount-with-text case again; static help never
+          changes, so it is never announced on its own. NO role="status": that
+          would put one status role per field on every page, and make the
+          app's one real status region (Announcer) ambiguous to find. The
+          control points at it with aria-describedby and carries aria-invalid. */}
+      <span
+        id={messageId}
+        className={`ui-field-help${error ? ' ui-field-help--error' : ''}`}
+        aria-live="polite"
+        style={hasMessage ? undefined : { marginTop: 0 }}
+      >
+        {error ?? help}
+      </span>
     </>
   );
 }

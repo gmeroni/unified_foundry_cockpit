@@ -114,8 +114,8 @@ describe('Button: four registers, and the label reads on every ground', () => {
   // the register's own rule, because a :hover rule does not restate `color`.
   const PRIMARY: Array<[string, string]> = [
     ['rest', '.ui-btn--primary'],
-    ['hover', '.ui-btn--primary:hover:not(:disabled)'],
-    ['active', '.ui-btn--primary:active:not(:disabled)'],
+    ['hover', `.ui-btn--primary:hover:not(:disabled, [aria-disabled='true'])`],
+    ['active', `.ui-btn--primary:active:not(:disabled, [aria-disabled='true'])`],
   ];
 
   it.each(THEMES)('the primary pill carries its label in %s', (theme) => {
@@ -147,12 +147,12 @@ describe('Button: four registers, and the label reads on every ground', () => {
     // number rather than an opinion.
     const rest = resolveColor(must(UI, '.ui-btn--primary', 'background'), theme, surface(theme));
     const hover = resolveColor(
-      must(UI, '.ui-btn--primary:hover:not(:disabled)', 'background'),
+      must(UI, `.ui-btn--primary:hover:not(:disabled, [aria-disabled='true'])`, 'background'),
       theme,
       surface(theme),
     );
     const active = resolveColor(
-      must(UI, '.ui-btn--primary:active:not(:disabled)', 'background'),
+      must(UI, `.ui-btn--primary:active:not(:disabled, [aria-disabled='true'])`, 'background'),
       theme,
       surface(theme),
     );
@@ -205,7 +205,7 @@ describe('Button: four registers, and the label reads on every ground', () => {
       failures,
       'destructive hover',
       must(UI, '.ui-btn--destructive', 'color'),
-      must(UI, '.ui-btn--destructive:hover:not(:disabled)', 'background'),
+      must(UI, `.ui-btn--destructive:hover:not(:disabled, [aria-disabled='true'])`, 'background'),
       theme,
       4.5,
     );

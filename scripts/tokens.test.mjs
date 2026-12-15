@@ -1,5 +1,6 @@
-// The dark palette is written twice in tokens.css. This is the test that keeps
-// the two copies honest.
+// The dark SHADOWS are written twice in tokens.css (colours are one light-dark()
+// each now, and cannot drift). This is the test that keeps the two copies
+// honest, and the one that pins the canvas exporters' literals.
 //
 // WHY THERE ARE TWO. `[data-theme='dark']` covers the explicit opt-in;
 // `@media (prefers-color-scheme: dark) { :root:not([data-theme='light']):not([data-theme='dark']) }`
@@ -96,8 +97,8 @@ describe('tokens.css: the two dark blocks', () => {
   it('both blocks were actually found and are not empty', () => {
     // Guards the test itself: a refactor that renames a selector would otherwise
     // make every assertion below vacuously true.
-    expect(explicit.size).toBeGreaterThan(20);
-    expect(system.size).toBeGreaterThan(20);
+    expect(explicit.size).toBeGreaterThanOrEqual(3);
+    expect(system.size).toBeGreaterThanOrEqual(3);
   });
 
   it('declares exactly the same properties in both', () => {
@@ -152,9 +153,11 @@ describe('tokens.css: the literals the canvas exporters hold', () => {
 
   /** `--c-x: #AABBCC;` -> '#aabbcc', so a case difference is not a failure. */
   const token = (name) => {
-    const value = light.get(name);
-    if (!value) throw new Error(`:root does not define ${name}`);
-    return value.trim().toLowerCase();
+    const raw = light.get(name);
+    if (!raw) throw new Error(`:root does not define ${name}`);
+    // Colours are `light-dark(light, dark)`; the exporters pin the LIGHT arm.
+    const ld = /^light-dark\(\s*([^,]+?)\s*,/.exec(raw);
+    return (ld ? ld[1] : raw).trim().toLowerCase();
   };
 
   /** `const NAME = '#hex';` out of a source file. */

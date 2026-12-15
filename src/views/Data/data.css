@@ -422,8 +422,48 @@
   color: var(--c-text-faint);
 }
 
+/* The real file input, with its own button dressed as a secondary one. */
 .dfile {
+  max-width: 100%;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}
+
+.dfile::file-selector-button {
+  margin-right: var(--sp-3);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-input);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dfile::file-selector-button:hover {
+  background: var(--c-surface-2);
+}
+
+.dimp:empty {
   display: none;
+}
+
+.dimp__t {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-deficit);
+}
+
+.dimp__l {
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
 }
 
 /* Read, never seen. The app's shared rule for this lives in AppShell.css as a
@@ -764,6 +804,11 @@
    fields hides the one thing a reader is looking for — which quarter has been
    touched — and that is a layout failure rather than a copy one. */
 .dq {
+  /* A <fieldset>: drop the UA frame, and let the grid squeeze it. */
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
   display: grid;
   gap: var(--sp-4);
   grid-template-columns: minmax(0, 1fr);

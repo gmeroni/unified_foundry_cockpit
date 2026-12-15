@@ -133,6 +133,7 @@ describe('save indicator contrast', () => {
     // that notices.
     expect(declaration('.savestate', 'font-size')).toBe('var(--fs-xs)');
     expect(declaration('.savestate', 'font-weight')).toBe('600');
-    expect(tokensFor('light').get('--fs-xs')).toBe('11px');
+    // 0.6875rem is 11px at the default 16px root.
+    expect(tokensFor('light').get('--fs-xs')).toBe('0.6875rem');
   });
 });

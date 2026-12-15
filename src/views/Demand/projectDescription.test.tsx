@@ -63,7 +63,10 @@ function renderDemand() {
 /** The note button only exists on an EXPANDED card, so every test needs this. */
 async function expandFirstProject(user: ReturnType<typeof userEvent.setup>) {
   const project = s().data.projects[0]!;
-  const expand = screen.queryByRole('button', { name: `Expand ${project.name}` });
+  const expand = screen.queryByRole('button', {
+    name: `Details for ${project.name}`,
+    expanded: false,
+  });
   if (expand) await user.click(expand);
   return project;
 }
@@ -74,7 +77,7 @@ describe('the description popup', () => {
     renderDemand();
     const project = await expandFirstProject(user);
 
-    await user.click(screen.getByRole('button', { name: /project description/i }));
+    await user.click(screen.getByRole('button', { name: /description (of|to) /i }));
 
     const box = screen.getByRole('textbox', {
       name: `Description for ${project.name}`,
@@ -107,7 +110,7 @@ describe('the description popup', () => {
     const project = await expandFirstProject(user);
     const before = s().data.projects.find((p) => p.id === project.id)!.description;
 
-    const open = () => user.click(screen.getByRole('button', { name: /project description/i }));
+    const open = () => user.click(screen.getByRole('button', { name: /description (of|to) /i }));
     const box = () =>
       screen.getByRole('textbox', {
         name: `Description for ${project.name}`,
@@ -137,7 +140,7 @@ describe('the description popup', () => {
     renderDemand();
     await expandFirstProject(user);
 
-    const note = screen.getByRole('button', { name: 'Edit project description' });
+    const note = screen.getByRole('button', { name: /^Edit description of / });
     const title = note.getAttribute('title')!;
 
     // It shows the opening of the text, on one line, and stops.
@@ -156,7 +159,7 @@ describe('the description popup', () => {
     renderDemand();
     const project = await expandFirstProject(user);
 
-    await user.click(screen.getByRole('button', { name: /project description/i }));
+    await user.click(screen.getByRole('button', { name: /description (of|to) /i }));
     const box = screen.getByRole('textbox', {
       name: `Description for ${project.name}`,
     }) as HTMLTextAreaElement;
@@ -184,7 +187,7 @@ describe('the description popup', () => {
     renderDemand();
     await expandFirstProject(user);
 
-    const note = screen.getByRole('button', { name: 'Add project description' });
+    const note = screen.getByRole('button', { name: /^Add description to / });
     expect(note.getAttribute('title')).toBe('Add a description');
   });
 });

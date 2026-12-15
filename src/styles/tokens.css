@@ -34,27 +34,30 @@
  * where the mockup's was a literal `#fff`. One indigo suffices here only
  * because the ink on it moves.
  *
- * THE DARK PALETTE IS WRITTEN TWICE, ON PURPOSE, AND A TEST ENFORCES IT.
- * The two dark selectors are mutually exclusive by construction -- the media
- * block excludes [data-theme='dark'] -- so they never compete and their
- * specificity never arbitrates ((0,1,0) against (0,3,0), if you were wondering).
- * They cannot be merged into one selector list either: hoisting
- * `:root:not([data-theme='light']):not([data-theme='dark'])` out of the media
- * query would make it match every un-themed page and dark would become the
- * default.
+ * LIGHT AND DARK ARE ONE DECLARATION PER COLOUR TOKEN (shadows excepted, see the end): `light-dark(light, dark)`.
+ * `:root` declares `color-scheme: light dark`, so the browser picks the arm from
+ * the system preference; `[data-theme='light']` and `[data-theme='dark']` pin
+ * the scheme and nothing else. The palette used to be written twice (an explicit
+ * [data-theme='dark'] block and a prefers-color-scheme fallback) and had already
+ * drifted once -- --c-pipeline and --c-pipeline-weak reached one block and not the
+ * other, so an un-themed dark page rendered a near-white pipeline chip. One
+ * declaration cannot disagree with itself.
  *
- * app/theme-script.tsx sets an explicit data-theme before first paint, so the
- * media block looks like dead code. It is not. It is the fallback for every case
- * where that script does not run: JavaScript off, or an inline script refused by
- * a Content-Security-Policy that forgot to nonce it. Delete it and system-dark
- * users land on the light palette with nothing behind them.
+ * app/theme-script.tsx sets an explicit data-theme before first paint. Where it
+ * does not run (JavaScript off, an inline script refused by a CSP), the
+ * `color-scheme: light dark` on :root is what keeps system-dark users on the
+ * dark palette.
  *
- * The cost of that safety is drift, and the drift was real: --c-pipeline and
- * --c-pipeline-weak were added to the explicit block in edcde1c and missed here,
- * so an un-themed dark page rendered a near-white pipeline chip on a #0f1016
- * surface. scripts/tokens.test.mjs now fails if the blocks ever declare different
- * property sets. Add a dark token to one block and the suite tells you about the
- * other -- do not rely on noticing.
+ * A `light-dark()` custom property is substituted as text and evaluated where it
+ * is USED, against that element's own `color-scheme`. Nothing in the app sets a
+ * different scheme on a descendant; if something ever does, its tokens flip with it.
+ *
+ * Dark values keep their rationale in the comment below the palette. A token a
+ * theme does not mention has one value in both (the ladder, the spacing, the
+ * `-weak` color-mix() companions, which re-derive from their solid and surface).
+ *
+ * scripts/tokens.test.mjs and src/test/cssColor.ts read the arms of `light-dark()`
+ * out of this file; keep each token on ONE LINE and its two arms literal-or-var().
  *
  * LITERALS WHERE THE EXPORTERS PIN THEM. Seventeen of the --c-* tokens are
  * copied as hex constants into the two canvas exporters, because a PNG export is
@@ -67,16 +70,15 @@
  * not pinned is a color-mix() over its own solid and its own surface, so it
  * flips with the theme instead of being a second set of numbers to keep in step.
  *
- * ONE DECLARATION PER LINE, ALWAYS. scripts/tokens.test.mjs matches declarations
- * line by line; a value wrapped across two lines is invisible to it and the
- * two-dark-blocks comparison passes vacuously for that token.
+ * ONE DECLARATION PER LINE, ALWAYS. The test helpers match declarations line by
+ * line; a value wrapped across two lines is invisible to them.
  *
  * No pure #000 anywhere. #ffffff is the light page, the light card and the ink
  * on the indigo pill, which is Stripi's own canvas rather than a shortcut.
  */
 
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
 
   /* ---- The frozen indigo ladder: Stripi's five published indigos ---- */
   /* Never reassigned by a theme. Roles below move; rungs do not. */
@@ -87,8 +89,8 @@
   --indigo-700: #2e2b8c;
 
   /* ---- Roles over the ladder ---- */
-  --primary: var(--indigo-500);
-  --primary-deep: var(--indigo-600);
+  --primary: light-dark(var(--indigo-500), #a099fa);
+  --primary-deep: light-dark(var(--indigo-600), var(--primary));
   --primary-subdued: var(--indigo-200);
 
   /* ---- Surfaces & text (light) ----
@@ -112,36 +114,36 @@
    * themes, so a "recessed band" laid directly on the page is a no-op. Every
    * live use of --c-surface-2 is inside a card (zebra rows, hover fills, the
    * neutral heat cell), where it still reads against --c-surface. */
-  --c-bg: #f6f9fc;
-  --c-surface: #ffffff;
-  --c-surface-2: #f6f9fc;
-  --c-border: #e3e8ee;
+  --c-bg: light-dark(#f6f9fc, #0b0c23);
+  --c-surface: light-dark(#ffffff, #0f1133);
+  --c-surface-2: light-dark(#f6f9fc, #0b0c23);
+  --c-border: light-dark(#e3e8ee, #313663);
   /* 3.38:1. WCAG 1.4.11 asks exactly this of the boundary that identifies a
      control, and on a grid of 200 cells it is also the only thing separating
      "you may type here" from "this is a total". Stripi publishes #a8c3de for
      this, which measures 1.82. --c-border is the row rule and stays quiet. */
-  --c-border-strong: #6b8fb5;
-  --c-text: #0d253d;
-  --c-text-muted: #273951;
+  --c-border-strong: light-dark(#6b8fb5, #5d6497);
+  --c-text: light-dark(#0d253d, #e6e9f6);
+  --c-text-muted: light-dark(#273951, #c3c9e0);
   /* Stripi publishes #64748d, which is 4.58 on white and 4.49 on its own
      canvas-soft -- the brand's muted text failing AA by 0.01 on the brand's
      second surface. Darkened three units to clear both grounds. */
-  --c-text-faint: #616f88;
+  --c-text-faint: light-dark(#616f88, #8189af);
 
   /* ---- Accent: the one indigo, and it means "interactive" ---- */
   /* Literal rather than var(--primary) because roadmapImage.ts pins it; the
      value IS --indigo-500 and scripts/tokens.test.mjs is what keeps it so. */
-  --c-accent: #533afd;
+  --c-accent: light-dark(#533afd, var(--primary));
   /* NOT --indigo-200 #b9b9f9, which TOKENS-PORT's table proposes: that rung is
      the subdued BUTTON ground and measures 3.36:1 under --c-accent, where
      .chip--contracted needs 4.5 of exactly that pair. This is a 12% wash of
      --primary over the canvas, 5.15:1, and is also pinned by roadmapImage.ts. */
-  --c-accent-weak: #eae7ff;
+  --c-accent-weak: light-dark(#eae7ff, #2f2f5f);
   /* The ink that goes ON --c-accent, and the reason one indigo is enough. */
-  --c-accent-text: #ffffff;
+  --c-accent-text: light-dark(#ffffff, #0f1133);
   /* Hover deepens in light and lightens in dark, because the label stays put
      and the ground has to move away from it. Both are ladder rungs. */
-  --c-accent-hover: var(--primary-deep);
+  --c-accent-hover: light-dark(var(--primary-deep), var(--primary-subdued));
   /* THE PRESSED PILL, AND THE LADDER ONLY HAS A RUNG FOR IT IN ONE THEME.
      Light continues past hover to --indigo-700: the label measures 11.41 and
      the step away from hover is 1.46, which reads.
@@ -153,7 +155,7 @@
      either way -- the same magnitude as rest->hover, which this palette already
      accepts as legible. Measured, not modelled; the depression in ui.css is the
      second channel and it is the one that works in both themes. */
-  --c-accent-press: var(--indigo-700);
+  --c-accent-press: light-dark(var(--indigo-700), var(--primary));
 
   /* ---- Capacity semantics: SOLID INK, 4.5:1 on their own -weak chip bg ----
      TEXT AND FILL ARE DIFFERENT THRESHOLDS and these are the text tier. A bar,
@@ -161,23 +163,23 @@
      text ink for one is what made an earlier round's charts muddy. The app
      currently draws its bars in these inks; that is a known simplification,
      not an endorsement. */
-  --c-deficit: #a8113f;
+  --c-deficit: light-dark(#a8113f, #ff9ab5);
   --c-deficit-weak: color-mix(in srgb, var(--c-deficit) 15%, var(--c-surface));
-  --c-surplus: #0e6027;
+  --c-surplus: light-dark(#0e6027, #7fe3b0);
   /* THE SURPLUS SIDE IS DELIBERATELY QUIETER. 12% against the deficit's 15%,
      so -1.2 gets a stronger mark than +1.2 at equal magnitude: a shortfall is
      a decision and a surplus is not. It reads as two ramps that happen to
      differ, so it is written down before somebody "fixes" it into symmetry. */
   --c-surplus-weak: color-mix(in srgb, var(--c-surplus) 12%, var(--c-surface));
-  --c-warn: #684e00;
+  --c-warn: light-dark(#684e00, #e8a93c);
   --c-warn-weak: color-mix(in srgb, var(--c-warn) 14%, var(--c-surface));
   /* The neutral semantic sits at the same weight as its siblings (6.97 on
      white, against 7.46 / 6.98 / 6.95) rather than borrowing --c-text-faint,
      which is a TEXT step and measures 5.07. At --c-text-faint the descoped
      chip's own pairing came out at 4.36 and missed AA. */
-  --c-neutral: #4d5a70;
+  --c-neutral: light-dark(#4d5a70, #99a0c4);
   /* Pinned by roadmapImage.ts, so a literal: 12% of --c-neutral over #ffffff. */
-  --c-neutral-weak: #eaebee;
+  --c-neutral-weak: light-dark(#eaebee, #282b4d);
 
   /* ---- The divergent ramp, as FIVE TOKENS AND NOT AS AN EXPRESSION ----
    *
@@ -230,7 +232,7 @@
    * the one token here that could not simply be --c-deficit: the light deficit
    * ink measures 1.96:1 on this ground, because an ink tuned to read on white
    * is necessarily dark. */
-  --c-brand-dark: #1c1e54;
+  --c-brand-dark: light-dark(#1c1e54, #2d3180);
   --c-on-brand: #ffffff;
   --c-on-brand-quiet: #c3c9e0;
   --c-deficit-on-brand: #ff7a9c;
@@ -241,7 +243,7 @@
      wears it. The token points at --c-text-muted's ink on purpose and shares
      its value: an uncontracted bar is drawn in ink and told apart by its
      hatch. Pinned by roadmapImage.ts, so a literal. */
-  --c-pipeline: #273951;
+  --c-pipeline: light-dark(#273951, #c3c9e0);
   --c-pipeline-weak: color-mix(in srgb, var(--c-pipeline) 8%, var(--c-surface));
 
   /* ---- Rate-card tiers ---- */
@@ -253,10 +255,10 @@
      to sit 12 degrees apart, and a project status was the same blue-violet as
      the interaction colour). Interactive keeps the indigo; funding takes a
      cooler, greyer blue that no button wears. */
-  --c-fund-core: #2a5b9e;
-  --c-fund-growth: #0f766e;
-  --c-fund-value: #8a5a2b;
-  --c-fund-da: #7c3aed;
+  --c-fund-core: light-dark(#2a5b9e, #5b8bc9);
+  --c-fund-growth: light-dark(#0f766e, #2e9a8d);
+  --c-fund-value: light-dark(#8a5a2b, #ab7a48);
+  --c-fund-da: light-dark(#7c3aed, #b06ef0);
 
   /* ---- Spacing ----
      The scale starts at 4px, but 32 declarations across 21 files needed a
@@ -301,8 +303,8 @@
      so a modal laid a MILKY VEIL over a navy app. No contrast pair fails; the
      screen is simply wrong. Same shape of bug as an inverse chip inheriting
      the body ink, and nothing in the suite can see it. */
-  --c-scrim: rgba(13, 37, 61, 0.42);
-  --c-focus-ring: rgba(83, 58, 253, 0.16);
+  --c-scrim: light-dark(rgba(13, 37, 61, 0.42), rgba(4, 5, 16, 0.66));
+  --c-focus-ring: light-dark(rgba(83, 58, 253, 0.16), rgba(160, 153, 250, 0.28));
 
   /* ---- Type ----------------------------------------------------------------
    *
@@ -347,12 +349,12 @@
     Consolas,
     monospace
   );
-  --fs-xs: 11px;
-  --fs-sm: 12px;
-  --fs-md: 14px;
-  --fs-lg: 16px;
-  --fs-xl: 20px;
-  --fs-2xl: 28px;
+  --fs-xs: 0.6875rem;
+  --fs-sm: 0.75rem;
+  --fs-md: 0.875rem;
+  --fs-lg: 1rem;
+  --fs-xl: 1.25rem;
+  --fs-2xl: 1.75rem;
   --lh-tight: 1.2;
   --lh-normal: 1.5;
 
@@ -400,7 +402,7 @@
      table of contents for a book with no pages. */
 }
 
-/* ---- Dark theme, explicit opt-in ----
+/* ---- Dark palette: the second arm of every light-dark() above ----
  *
  * NAVY, NOT GREY, and that is the faithful reading: the one dark surface this
  * direction already ships is Stripi's #1c1e54 featured card, so inverting to a
@@ -423,122 +425,65 @@
  * Any check that assumes the soft band is always the binding pair is testing
  * the wrong pair in one of the two themes.
  *
- * The `-weak` companions that are color-mix() in :root are NOT redeclared here,
- * on purpose. They mix their own solid over their own surface and both flip
- * above, so the 15/12 asymmetry survives by construction rather than as a
- * second set of numbers somebody has to keep in step. The two that ARE
- * redeclared are the two the canvas exporters pin, which forces a literal.
+ * --primary dark (#a099fa) is 7.34 on #0f1133 as a link and carries the button
+ * too, because --c-accent-text goes dark. Press settles back to the resting rung
+ * (see --c-accent-press). --c-brand-dark goes UP the ladder, not down.
+ * --c-on-brand, --c-on-brand-quiet and --c-deficit-on-brand have no dark arm:
+ * they were chosen against navy and clear their thresholds there too (11.27 /
+ * 6.85 / 4.57). All four funding hues failed or scraped on navy (--c-fund-core
+ * 2.69) and were lightened in place; --c-fund-da moved ~12 degrees toward purple
+ * because its old violet and the dark --primary were the same colour, and
+ * interactive outranks a funding category. The shadows are navy-tinted in light
+ * and black in dark: a navy shadow on a navy page is nothing at all.
+ *
+ * The `-weak` companions that are color-mix() in :root have no dark arm, on
+ * purpose: they mix their own solid over their own surface and both flip, so the
+ * 15/12 asymmetry survives by construction rather than as a second set of
+ * numbers somebody has to keep in step. The two that ARE light-dark() are the
+ * two the canvas exporters pin, which forces a literal in the light arm.
  */
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* THE ONE THING light-dark() CANNOT CARRY. A shadow's offsets and blurs differ by
+   theme (dark is deeper and wider), and light-dark() takes colours only. So the
+   three shadow tokens are the only dark values written out, in two places that
+   are mutually exclusive by construction: the media block excludes both explicit
+   themes, so hoisting its selector out would make dark the default. scripts/
+   tokens.test.mjs fails if the two ever declare different tokens or values. */
 [data-theme='dark'] {
   color-scheme: dark;
 
-  /* A link owes 4.5 on #0f1133 and gets 7.34 here. The same value carries the
-     button, because --c-accent-text goes dark below. */
-  --primary: #a099fa;
-  --primary-deep: var(--primary);
-
-  --c-bg: #0b0c23;
-  --c-surface: #0f1133;
-  --c-surface-2: #0b0c23;
-  --c-border: #313663;
-  --c-border-strong: #5d6497;
-  --c-text: #e6e9f6;
-  --c-text-muted: #c3c9e0;
-  --c-text-faint: #8189af;
-
-  --c-accent: var(--primary);
-  --c-accent-weak: #2f2f5f;
-  --c-accent-text: #0f1133;
-  --c-accent-hover: var(--primary-subdued);
-  /* Press settles back to the resting rung. See the light declaration for the
-     measurements: there is no rung above hover, and the one below fails the
-     label at 3.99. */
-  --c-accent-press: var(--primary);
-
-  --c-deficit: #ff9ab5;
-  --c-surplus: #7fe3b0;
-  --c-warn: #e8a93c;
-  --c-neutral: #99a0c4;
-  --c-neutral-weak: #282b4d;
-
-  /* UP THE LADDER, not down. See the :root declaration for the argument and
-     the measurements. --c-on-brand, --c-on-brand-quiet and
-     --c-deficit-on-brand are NOT redeclared: all three were chosen against a
-     navy ground in the first place and clear their thresholds on this one too
-     (11.27 / 6.85 / 4.57), so a second set of values would be two numbers to
-     keep in step for no gain. */
-  --c-brand-dark: #2d3180;
-
-  --c-pipeline: #c3c9e0;
-
-  /* All four light values fail or scrape on navy — --c-fund-core measures 2.69
-     there, under the 3:1 a legended swatch owes. Lightened in place, hue held
-     except --c-fund-da, which moved ~12 degrees toward purple: at dark-page
-     lightness its old violet and the new --primary were the same colour, and
-     interactive outranks a funding category. */
-  --c-fund-core: #5b8bc9;
-  --c-fund-growth: #2e9a8d;
-  --c-fund-value: #ab7a48;
-  --c-fund-da: #b06ef0;
-
-  /* A keyline is still the depth model; these are the floaters, and a
-     navy-tinted shadow on a navy page is nothing at all. */
   --sh-1: 0 1px 3px rgba(0, 0, 0, 0.45);
   --sh-2: 0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
   --sh-3: 0 20px 48px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.4);
-
-  --c-scrim: rgba(4, 5, 16, 0.66);
-  --c-focus-ring: rgba(160, 153, 250, 0.28);
 }
 
-/* ---- System dark, only when the app has not set an explicit theme ----
-   The guard below is (0,3,0): :root plus two :not() attribute selectors,
-   which SUM. It must outrank nothing and be outranked by the explicit
-   [data-theme] block, which is (0,1,0) — so the two never compete, and that
-   is the whole reason this is written as a :not() pair rather than a plain
-   :root. */
+/* The guard below is (0,3,0): :root plus two :not() attribute selectors, which
+   SUM. It never competes with the explicit block above, which it excludes. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
-    color-scheme: dark;
-
-    --primary: #a099fa;
-    --primary-deep: var(--primary);
-
-    --c-bg: #0b0c23;
-    --c-surface: #0f1133;
-    --c-surface-2: #0b0c23;
-    --c-border: #313663;
-    --c-border-strong: #5d6497;
-    --c-text: #e6e9f6;
-    --c-text-muted: #c3c9e0;
-    --c-text-faint: #8189af;
-
-    --c-accent: var(--primary);
-    --c-accent-weak: #2f2f5f;
-    --c-accent-text: #0f1133;
-    --c-accent-hover: var(--primary-subdued);
-    --c-accent-press: var(--primary);
-
-    --c-deficit: #ff9ab5;
-    --c-surplus: #7fe3b0;
-    --c-warn: #e8a93c;
-    --c-neutral: #99a0c4;
-    --c-neutral-weak: #282b4d;
-
-    --c-brand-dark: #2d3180;
-
-    --c-pipeline: #c3c9e0;
-
-    --c-fund-core: #5b8bc9;
-    --c-fund-growth: #2e9a8d;
-    --c-fund-value: #ab7a48;
-    --c-fund-da: #b06ef0;
-
     --sh-1: 0 1px 3px rgba(0, 0, 0, 0.45);
     --sh-2: 0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
     --sh-3: 0 20px 48px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+}
 
-    --c-scrim: rgba(4, 5, 16, 0.66);
-    --c-focus-ring: rgba(160, 153, 250, 0.28);
+/* ---- Increased contrast: the user asked for it, so the keylines get heavy ----
+   The default card is separated from the page by a 1.2:1 keyline, and muted and
+   faint ink sit a step under the body ink; both are right for the default and
+   too quiet for someone who set `prefers-contrast: more`. Borders become a mix
+   of the body ink over the surface (about 3.6:1 and 5:1 on the light page, more
+   on dark, so one rule serves both themes), and the three text steps collapse
+   onto --c-text. Every token that reads these (--keyline, every component
+   border) follows, because custom properties substitute where they are used.
+   This block is not a palette: it declares no new colour, only re-points. */
+@media (prefers-contrast: more) {
+  :root {
+    --c-border: color-mix(in srgb, var(--c-text) 55%, var(--c-surface));
+    --c-border-strong: color-mix(in srgb, var(--c-text) 80%, var(--c-surface));
+    --c-text-muted: var(--c-text);
+    --c-text-faint: var(--c-text);
   }
 }

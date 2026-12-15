@@ -377,6 +377,11 @@ describe('autosave', () => {
     // nothing to abort and the promise stays pending.
     const events: PersistenceEvent[] = [];
     const stopEvents = onPersistenceEvent((e) => events.push(e));
+    // AbortSignal.timeout runs on the engine's own clock, which vitest's fake
+    // timers do not drive, so the deadline is a controlled signal fired by hand
+    // at the point the 15 s would have elapsed.
+    const deadline = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
     vi.stubGlobal(
       'fetch',
       (_url: string, init?: RequestInit) =>
@@ -396,6 +401,7 @@ describe('autosave', () => {
       expect(events.map((e) => e.kind)).toEqual(['save-started']);
 
       await vi.advanceTimersByTimeAsync(15_000);
+      deadline.abort(new DOMException('timed out', 'TimeoutError'));
       await settle();
 
       expect(events.map((e) => e.kind)).toEqual(['save-started', 'save-failed', 'save-settled']);
@@ -405,6 +411,7 @@ describe('autosave', () => {
       const failure = events.find((e) => e.kind === 'save-failed');
       expect(failure).toMatchObject({ message: expect.stringContaining('did not answer') });
     } finally {
+      timeoutSpy.mockRestore();
       stopEvents();
       // Drain the latch: this test leaves `saveFailing` set, and the pair-count
       // assertions below would pick up an extra `save-recovered`.

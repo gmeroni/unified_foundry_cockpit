@@ -193,6 +193,8 @@
 }
 
 .pc-sum__name {
+  margin: 0;
+  font-family: inherit;
   font-size: var(--fs-lg);
   font-weight: 600;
   color: var(--c-text);
@@ -389,4 +391,28 @@
 .pc-sum__unarchive {
   flex: 0 0 auto;
   margin-left: var(--sp-2);
+}
+
+/* HIT AREAS OF AT LEAST 24x24 for the stacked arrows. They stay 18x14 to fit
+   the chevron's 28px cell, so the target grows OUTWARD: the up arrow upward,
+   the down arrow downward (+10px each, +3px either side). The two extensions
+   never overlap and the visual layout does not move. */
+.pc-move__btn {
+  position: relative;
+}
+
+.pc-move__btn::after {
+  content: '';
+  position: absolute;
+  inset-inline: -3px;
+}
+
+.pc-move__btn[data-dir='up']::after {
+  top: -10px;
+  bottom: 0;
+}
+
+.pc-move__btn[data-dir='down']::after {
+  top: 0;
+  bottom: -10px;
 }

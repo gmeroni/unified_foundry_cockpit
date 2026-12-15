@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 // Cockpit — supply/demand KPI tiles, the skill x month gap heatmap, the biggest
 // deficits.
 //
@@ -17,6 +18,8 @@
 // no behaviour of its own.
 import { Guarded } from '../guarded';
 import Cockpit from '@/views/Cockpit';
+
+export const metadata: Metadata = { title: 'Cockpit' };
 
 export default function Page(): React.ReactNode {
   return (

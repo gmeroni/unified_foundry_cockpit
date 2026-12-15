@@ -40,7 +40,8 @@ export function ExposureRail({ model }: ExposureRailProps) {
         <p className="rail__p">{model.railP}</p>
 
         {model.asks.length > 0 ? (
-          <ol className="ct-ask">
+          // eslint-disable-next-line jsx-a11y/no-redundant-roles -- list-style:none drops list semantics in Safari
+          <ol className="ct-ask" role="list">
             {model.asks.map((a) => (
               <li className="ct-ask__r" key={a.key}>
                 <span className="ct-ask__n">{a.projectName}</span>

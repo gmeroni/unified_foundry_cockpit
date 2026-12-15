@@ -22,6 +22,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '@/components/ui';
 import { SelectedQuarterProvider, useSelectedQuarter } from '@/state/quarter';
 import { useStore } from '@/state/store';
 import { Roadmap } from './index';
@@ -46,10 +47,12 @@ function QuarterProbe() {
 
 function renderRoadmap() {
   return render(
-    <SelectedQuarterProvider>
-      <QuarterProbe />
-      <Roadmap />
-    </SelectedQuarterProvider>,
+    <ToastProvider>
+      <SelectedQuarterProvider>
+        <QuarterProbe />
+        <Roadmap />
+      </SelectedQuarterProvider>
+    </ToastProvider>,
   );
 }
 
@@ -219,7 +222,7 @@ describe('the name gutter', () => {
     renderRoadmap();
     const corner = () => document.querySelector('[data-rm="head-corner"]')?.textContent;
     expect(corner()).toBe('Initiative or project');
-    await user.click(screen.getByRole('tab', { name: 'Per project' }));
+    await user.click(screen.getByRole('button', { name: 'Per project' }));
     expect(corner()).toBe('Project');
   });
 });
@@ -312,7 +315,7 @@ describe('the geometry reaches the DOM', () => {
     renderRoadmap();
     expect(bars()).toHaveLength(s().data.projects.length - 1);
 
-    await user.click(screen.getByRole('tab', { name: 'Per project' }));
+    await user.click(screen.getByRole('button', { name: 'Per project' }));
 
     expect(bars()).toHaveLength(s().data.projects.length);
     expect(document.querySelector('[data-rm="bar"][data-kind="initiative"]')).toBeNull();
@@ -325,8 +328,18 @@ describe('the geometry reaches the DOM', () => {
     const rowOf = (id: string) => Number(barFor(id).getAttribute('data-row'));
     expect(Math.abs(rowOf(first) - rowOf(second))).toBe(1);
 
-    await user.click(screen.getByRole('tab', { name: 'By initiative' }));
+    await user.click(screen.getByRole('button', { name: 'By initiative' }));
     expect(bars()).toHaveLength(s().data.projects.length - 1);
+    // The grouping control is a pressed-state group, not tabs.
+    expect(screen.getByRole('group', { name: 'Row grouping' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'By initiative' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Per project' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   it('opens the member you clicked, not the earliest one', () => {
