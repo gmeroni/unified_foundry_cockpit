@@ -20,6 +20,7 @@
 
 import { generateSessionCookie } from '@auth0/nextjs-auth0/testing';
 import { SESSION_COOKIE, type Auth0Env } from './auth0.ts';
+import { AUTHN_METHODS_CLAIM } from './passkey.ts';
 
 /** 48 characters, over `MIN_SECRET_LENGTH`. Fixed, so a cookie is reproducible across a test file. */
 export const FIXTURE_AUTH0_SECRET = 'unit-test-auth0-cookie-secret-48-characters-ok!!';
@@ -65,6 +66,38 @@ export function fixtureSessionCookie(
   return generateSessionCookie(
     {
       user: { sub, email: 'fixture@example.test', amr },
+      tokenSet: { accessToken: 'fixture-access-token', idToken: 'fixture-id-token', expiresAt: 0 },
+    },
+    { secret },
+  );
+}
+
+/**
+ * A session cookie carrying the post-login ACTION's claim, which is the shape a
+ * production session has: Auth0 sends no `amr`, and the Action writes
+ * `event.authentication.methods` into `AUTHN_METHODS_CLAIM` instead.
+ *
+ * `amr` is left out unless given, because "absent" is the real case and a
+ * fixture that always set it would hide a check that never reads the claim. That
+ * is not hypothetical: server/auth/gate.ts read only `amr` for three months
+ * while ./access.ts read the claim, and every gate test used `amr`.
+ */
+export function fixtureActionSessionCookie(
+  methods: unknown,
+  {
+    amr,
+    sub = FIXTURE_SUB,
+    secret = FIXTURE_AUTH0_SECRET,
+  }: { amr?: unknown; sub?: string; secret?: string } = {},
+): Promise<string> {
+  return generateSessionCookie(
+    {
+      user: {
+        sub,
+        email: 'fixture@example.test',
+        ...(amr === undefined ? {} : { amr }),
+        [AUTHN_METHODS_CLAIM]: methods,
+      },
       tokenSet: { accessToken: 'fixture-access-token', idToken: 'fixture-id-token', expiresAt: 0 },
     },
     { secret },

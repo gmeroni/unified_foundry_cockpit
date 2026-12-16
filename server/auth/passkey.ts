@@ -227,6 +227,32 @@ export function isPasskeyAuthentication(amr: AmrClaim): boolean {
 }
 
 /**
+ * Is the evidence simply NOT THERE -- absent, `null`, or an empty list?
+ *
+ * ABSENT IS NOT WRONG, and server/auth/gate.ts treats them differently. A
+ * session naming the wrong method (`pwd`, `federated`) used it, and logging in
+ * again would mint the same session, so it goes to /denied. A session naming
+ * NO method is what Auth0 mints right after a passkey SIGN-UP: that transaction
+ * registered a credential rather than authenticating with one, and Auth0 does
+ * not report it the way it reports a passkey log-in. One interactive log-in
+ * fixes it, so that is where the gate sends it -- once.
+ *
+ * FALSE FOR ANYTHING MALFORMED, like `amrMethods`: a string, an object, an array
+ * holding a non-string. Those are not "nothing reported", they are a token this
+ * code does not understand, and they stay refused.
+ *
+ * It decides nothing about admission. `isPasskeyAuthentication` is false for
+ * every input this is true for, and only that function admits.
+ */
+export function hasNoPasskeyEvidence(evidence: AmrClaim): boolean {
+  return (
+    evidence === undefined ||
+    evidence === null ||
+    (Array.isArray(evidence) && evidence.length === 0)
+  );
+}
+
+/**
  * The claim as a list of methods, or `null` if it is not one.
  *
  * SEPARATE FROM THE DECISION so the log line below and the decision above cannot

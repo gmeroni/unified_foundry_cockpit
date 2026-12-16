@@ -33,27 +33,39 @@ import {
   isPublicAsset,
   isPublicPath,
   PUBLIC_PATHS,
+  REAUTH_COOKIE,
   securityHeaders,
 } from './gate.ts';
 import { AUTH_ROUTES, DENIED_PATH, LOGIN_PATH, SESSION_COOKIE } from './auth0.ts';
-import { FIXTURE_AUTH0_ENV, fixtureSessionCookie } from './fixture.ts';
+import { FIXTURE_AUTH0_ENV, fixtureActionSessionCookie, fixtureSessionCookie } from './fixture.ts';
+import { AUTHN_METHODS_CLAIM } from './passkey.ts';
 
 const ORIGIN = 'https://cockpit.example.test';
 
-/** A request, optionally carrying a session cookie value. */
+/** A request, optionally carrying a session cookie value and one more `name=value` cookie. */
 function request(
   path: string,
   {
     cookie,
+    alsoCookie,
     method = 'GET',
     headers = {},
-  }: { cookie?: string; method?: string; headers?: Record<string, string> } = {},
+  }: {
+    cookie?: string;
+    alsoCookie?: string;
+    method?: string;
+    headers?: Record<string, string>;
+  } = {},
 ): NextRequest {
+  const cookies = [
+    ...(cookie === undefined ? [] : [`${SESSION_COOKIE}=${cookie}`]),
+    ...(alsoCookie === undefined ? [] : [alsoCookie]),
+  ];
   return new NextRequest(new URL(path, ORIGIN), {
     method,
     headers: {
       ...headers,
-      ...(cookie === undefined ? {} : { cookie: `${SESSION_COOKIE}=${cookie}` }),
+      ...(cookies.length === 0 ? {} : { cookie: cookies.join('; ') }),
     },
   });
 }
@@ -469,6 +481,126 @@ describe('gate, with a session', () => {
       isDev: false,
     });
     expect(response.status).toBe(401);
+  });
+});
+
+describe('gate, judging the Action claim the way access.ts does', () => {
+  // THE BUG THIS BLOCK PINS, seen on production 3 times out of 3 on 2026-12-16:
+  // the first session after a passkey SIGN-UP landed on /denied, and signing in
+  // again with the same passkey worked. The gate read only `amr`, which Auth0
+  // does not send; ./access.ts reads the post-login Action's claim first. Two
+  // checks judging two different claims, and the gate runs first.
+  //
+  // A sign-up is a WebAuthn REGISTRATION, not an authentication, and Auth0's
+  // docs say a passkey created at sign-up is not reported the way a passkey
+  // log-in is. So that session may carry no evidence at all. It is not refused
+  // for using the wrong method: it is sent to log in once, interactively
+  // (`prompt: login`), and comes back with real evidence.
+
+  it('admits a session whose Action claim names a passkey and that carries no amr', async () => {
+    const response = await gate(
+      request('/capacity', { cookie: await fixtureActionSessionCookie(['passkey']) }),
+      { env: FIXTURE_AUTH0_ENV, isDev: false },
+    );
+    expect(isPassThrough(response)).toBe(true);
+  });
+
+  it('judges the Action claim OVER amr, so a password on the claim is refused', async () => {
+    // The same precedence as `passkeyEvidence`. If the gate kept its own rule,
+    // this session would pass the gate on `amr` and be refused by access.ts --
+    // the inconsistency that caused the bug, the other way round.
+    silenceLog();
+    const response = await gate(
+      request('/capacity', { cookie: await fixtureActionSessionCookie(['pwd'], { amr: ['swk'] }) }),
+      { env: FIXTURE_AUTH0_ENV, isDev: false },
+    );
+    expect(response.status).toBe(303);
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe(DENIED_PATH);
+    expect(response.cookies.get(REAUTH_COOKIE)).toBeUndefined();
+  });
+
+  for (const [label, cookie] of [
+    ['an EMPTY Action claim', () => fixtureActionSessionCookie([])],
+    ['no Action claim and no amr', () => fixtureSessionCookie(undefined)],
+  ] as const) {
+    it(`sends a session with ${label} to log in again, once, instead of to /denied`, async () => {
+      const log = silenceLog();
+      const response = await gate(request('/capacity', { cookie: await cookie() }), {
+        env: FIXTURE_AUTH0_ENV,
+        isDev: false,
+      });
+      expect(response.status).toBe(303);
+      const location = new URL(response.headers.get('location') ?? '');
+      expect(location.pathname).toBe(LOGIN_PATH);
+      expect(location.searchParams.get('returnTo')).toBe('/capacity');
+      // THE MARKER IS WHAT MAKES IT "ONCE". `__Host-`, so Secure, path `/`,
+      // no Domain; HttpOnly because no script needs it; Lax so it survives
+      // the top-level redirect back from Auth0's domain.
+      const marker = response.cookies.get(REAUTH_COOKIE);
+      expect(marker?.value).toBe('1');
+      expect(marker?.secure).toBe(true);
+      expect(marker?.httpOnly).toBe(true);
+      expect(marker?.path).toBe('/');
+      expect(marker?.sameSite).toBe('lax');
+      expect(marker?.maxAge).toBeGreaterThan(0);
+      expect(log).toHaveBeenCalled();
+    });
+  }
+
+  it('sends a SECOND evidence-free session to /denied rather than round again', async () => {
+    // A tenant whose Action is not installed mints evidence-free sessions every
+    // time. Without the marker that is a login loop the user can only escape
+    // by giving up; with it, the second pass lands on the terminal page.
+    silenceLog();
+    const response = await gate(
+      request('/capacity', {
+        cookie: await fixtureActionSessionCookie([]),
+        alsoCookie: `${REAUTH_COOKIE}=1`,
+      }),
+      { env: FIXTURE_AUTH0_ENV, isDev: false },
+    );
+    expect(response.status).toBe(303);
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe(DENIED_PATH);
+  });
+
+  it('answers an evidence-free session on an API path with 403, and sets no marker', async () => {
+    // `fetch` cannot follow a login round trip, and a 303 to HTML would be the
+    // lie `refuse` exists to avoid. The page the user is on does the bounce.
+    silenceLog();
+    const response = await gate(
+      request('/api/state', { cookie: await fixtureActionSessionCookie([]) }),
+      { env: FIXTURE_AUTH0_ENV, isDev: false },
+    );
+    expect(response.status).toBe(403);
+    expect(response.cookies.get(REAUTH_COOKIE)).toBeUndefined();
+  });
+
+  it('still sends a malformed claim to /denied: only ABSENT evidence earns a retry', async () => {
+    silenceLog();
+    for (const methods of ['passkey', ['passkey', 42], {}, ['federated'], ['otp']]) {
+      const response = await gate(
+        request('/capacity', { cookie: await fixtureActionSessionCookie(methods) }),
+        { env: FIXTURE_AUTH0_ENV, isDev: false },
+      );
+      expect(
+        new URL(response.headers.get('location') ?? '').pathname,
+        JSON.stringify(methods),
+      ).toBe(DENIED_PATH);
+      expect(response.cookies.get(REAUTH_COOKIE), JSON.stringify(methods)).toBeUndefined();
+    }
+  });
+
+  it('logs BOTH raw values, so one line says which claim was wrong', async () => {
+    // The 2026-12-16 sign-up refusal could not be diagnosed from its log line,
+    // because it described only the value the gate judged.
+    const log = silenceLog();
+    await gate(
+      request('/capacity', { cookie: await fixtureActionSessionCookie(['pwd'], { amr: ['swk'] }) }),
+      { env: FIXTURE_AUTH0_ENV, isDev: false },
+    );
+    const line = log.mock.calls.map((call: unknown[]) => call.join(' ')).join('\n');
+    expect(line).toContain('amr=["swk"]');
+    expect(line).toContain(`${AUTHN_METHODS_CLAIM}=["pwd"]`);
   });
 });
 
