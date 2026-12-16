@@ -191,6 +191,18 @@ the refusal log line says so. It accepts any of `passkey`, `webauthn`,
 manager) or `hwk` (a security key), and refuses anything carrying `pwd` or
 `password`.
 
+The gate (`server/auth/gate.ts`) and the per-page check (`server/auth/access.ts`)
+judge **the same evidence**, through `passkeyEvidence`. Until 2026-12-16 the gate
+read `amr` alone, so the first session after a passkey **sign-up** landed on
+`/denied` while logging in again worked. A session that carries **no evidence at
+all** (no claim, or an empty one) is now sent to log in **once more**. Every
+log-in is interactive (`prompt: login`), so that round trip performs a real
+passkey ceremony. A short-lived `__Host-ufrm_reauth` cookie makes it one retry,
+not a loop: a second evidence-free session goes to `/denied`. A session that
+names the **wrong** method (`pwd`, `federated`) still goes straight to
+`/denied`, and API paths still get a 403. The refusal log line prints both raw
+values, `amr=` and the claim.
+
 Two layers, because they fail differently. The tenant having no password
 connection is what stops an account being password-guessable at all; that is a
 dashboard setting anyone with the dashboard can change in one click, with no

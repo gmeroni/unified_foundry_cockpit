@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   describePasskeyRefusal,
+  hasNoPasskeyEvidence,
   isPasskeyAuthentication,
   AUTHN_METHODS_CLAIM,
   passkeyEvidence,
@@ -99,6 +100,30 @@ describe('passkeyEvidence', () => {
   it('does not let a password through on the Action claim either', () => {
     const user = { sub: 'auth0|1', [AUTHN_METHODS_CLAIM]: ['password'] };
     expect(isPasskeyAuthentication(passkeyEvidence(user))).toBe(false);
+  });
+});
+
+describe('hasNoPasskeyEvidence', () => {
+  // ABSENT, NOT WRONG. The gate sends an absent-evidence session to log in once
+  // more and a wrong-method one to /denied, so this line is the whole difference
+  // between a retry and a refusal. It must never be true for anything carrying
+  // a method, least of all a password.
+  it('is true for evidence that is not there', () => {
+    for (const evidence of [undefined, null, []]) {
+      expect(hasNoPasskeyEvidence(evidence), JSON.stringify(evidence)).toBe(true);
+    }
+  });
+
+  it('is false for every claim that names a method, accepted or refused', () => {
+    for (const evidence of [['passkey'], ['pwd'], ['federated'], ['otp'], ['pwd', 'swk']]) {
+      expect(hasNoPasskeyEvidence(evidence), JSON.stringify(evidence)).toBe(false);
+    }
+  });
+
+  it('is false for a malformed claim, which is refused rather than retried', () => {
+    for (const evidence of ['passkey', '', 0, {}, [42], ['passkey', 42], [null]]) {
+      expect(hasNoPasskeyEvidence(evidence), JSON.stringify(evidence)).toBe(false);
+    }
   });
 });
 

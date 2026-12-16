@@ -93,7 +93,41 @@ import {
   UNAUTHENTICATED_ERROR,
   type Auth0Env,
 } from './auth0.ts';
-import { describePasskeyRefusal, isPasskeyAuthentication } from './passkey.ts';
+import {
+  AUTHN_METHODS_CLAIM,
+  describePasskeyRefusal,
+  hasNoPasskeyEvidence,
+  isPasskeyAuthentication,
+  passkeyEvidence,
+} from './passkey.ts';
+
+/**
+ * The one-shot marker that makes "log in again" happen at most once.
+ *
+ * WHY A RETRY EXISTS AT ALL. The first session after a passkey SIGN-UP carries
+ * no passkey evidence: the transaction registered a credential rather than
+ * authenticating with one. Sending it to /denied, the old behaviour, told a
+ * person who had just created a passkey that they had not used one (seen 3 out
+ * of 3 times on production, 2026-12-16). One interactive log-in -- `prompt:
+ * login` in ./auth0.ts makes every log-in interactive -- comes back with
+ * evidence.
+ *
+ * WHY ONLY ONCE. A tenant whose post-login Action is not installed mints
+ * evidence-free sessions every time, and "log in again" would then be a loop
+ * the user escapes only by giving up. With the marker set, the second
+ * evidence-free session goes to /denied, which is the loop-breaker it always
+ * was (see `deny`).
+ *
+ * `__Host-`, like SESSION_COOKIE: Secure, path `/`, no Domain. HttpOnly because
+ * nothing in the page reads it. SameSite Lax, not Strict, because the request
+ * that must carry it is the top-level redirect back from Auth0's domain. The
+ * value is a constant and grants nothing: a forged marker can only turn a retry
+ * into a /denied.
+ */
+export const REAUTH_COOKIE = '__Host-ufrm_reauth';
+
+/** Long enough for a log-in round trip; short enough that a later sign-up still gets its retry. */
+const REAUTH_SECONDS = 10 * 60;
 
 /**
  * Paths that answer WITHOUT a session, exactly and completely.
@@ -611,19 +645,34 @@ export async function gate(
     return refuse(request, pathname, nonce, csp, headers);
   }
 
-  if (!isPasskeyAuthentication(session.user['amr'])) {
+  // THE SAME EVIDENCE ./access.ts JUDGES: the post-login Action's claim, `amr`
+  // only when the claim is absent. This read `amr` alone until 2026-12-16, three
+  // months after access.ts moved to the claim, and the two checks disagreed on
+  // exactly one session shape -- no `amr`, a passkey on the claim -- which the
+  // gate, running first, refused.
+  const evidence = passkeyEvidence(session.user);
+  if (!isPasskeyAuthentication(evidence)) {
     // THE SECOND HALF OF PASSKEY-ONLY, and the one that lives in git. The first
     // half is the tenant having no password connection, which is a dashboard
     // setting anyone with the dashboard can change without a diff. This refuses
-    // the resulting session, and the log line names the `amr` so a tenant that
-    // has drifted is diagnosed from one line rather than from a dashboard tour.
+    // the resulting session, and the log line names BOTH raw claims so a tenant
+    // that has drifted is diagnosed from one line rather than from a dashboard
+    // tour.
     //
     // The `sub` is logged too. It is an opaque Auth0 identifier, not a name or
     // an address, and without it the line says only that SOMEBODY was refused.
-    console.error(
-      `[auth] refusing ${session.user.sub} (ref ${failureReference()}): ` +
-        describePasskeyRefusal(session.user['amr']),
-    );
+    const why = `${describePasskeyRefusal(evidence)} (${rawEvidence(session.user)})`;
+    if (
+      hasNoPasskeyEvidence(evidence) &&
+      !isApiPath(pathname) &&
+      request.cookies.get(REAUTH_COOKIE) === undefined
+    ) {
+      console.error(
+        `[auth] re-authenticating ${session.user.sub} (ref ${failureReference()}): ${why}`,
+      );
+      return reauthenticate(request, pathname, nonce, csp, headers);
+    }
+    console.error(`[auth] refusing ${session.user.sub} (ref ${failureReference()}): ${why}`);
     return deny(request, pathname, nonce, csp, headers);
   }
 
@@ -749,6 +798,52 @@ function deny(
       NextResponse.redirect(new URL(DENIED_PATH, request.url), 303);
 
   return withHeaders(response, nonce, csp, headers);
+}
+
+/**
+ * Send a browser whose session carries NO passkey evidence to log in once more.
+ *
+ * THE LOOP `deny` WARNS ABOUT DOES NOT APPLY HERE, for two reasons that both
+ * have to hold. `prompt: login` (./auth0.ts) makes Auth0 ask the user rather
+ * than answer from its own session, so the round trip performs a real WebAuthn
+ * ceremony instead of re-minting the same session. And `REAUTH_COOKIE` means
+ * a second evidence-free session goes to /denied regardless.
+ *
+ * BROWSERS ONLY; the caller never sends an API path here. `fetch` cannot follow
+ * a log-in round trip, so an API request keeps `deny`'s 403 and the page that
+ * made it does the redirect on its next navigation.
+ */
+function reauthenticate(
+  request: NextRequest,
+  pathname: string,
+  nonce: string,
+  csp: string,
+  headers: Record<string, string>,
+): NextResponse {
+  const response = NextResponse.redirect(loginUrl(request, pathname), 303);
+  response.cookies.set(REAUTH_COOKIE, '1', {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: REAUTH_SECONDS,
+  });
+  return withHeaders(response, nonce, csp, headers);
+}
+
+/**
+ * Both raw claims, for the SERVER LOG only.
+ *
+ * BOTH, BECAUSE THE JUDGED ONE IS NOT ENOUGH. The refusal of 2026-12-16 could
+ * not be diagnosed from its line, because the line described only the value the
+ * gate judged and said nothing about the one ./access.ts would have judged.
+ * `absent` rather than `undefined` so a missing claim cannot be misread as the
+ * string; each value is capped so a strange token cannot flood the log.
+ */
+function rawEvidence(user: Readonly<Record<string, unknown>>): string {
+  const show = (value: unknown): string =>
+    value === undefined ? 'absent' : JSON.stringify(value).slice(0, 200);
+  return `amr=${show(user['amr'])} ${AUTHN_METHODS_CLAIM}=${show(user[AUTHN_METHODS_CLAIM])}`;
 }
 
 function loginUrl(request: NextRequest, pathname: string): URL {
