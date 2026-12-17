@@ -116,7 +116,49 @@ const ELEMENT_CHECKS: Partial<
       push(`projectNames[${i}].name must not start or end with whitespace`);
     }
   },
+  // Per link. The cross-references (every projectId exists, no duplicate pair)
+  // are checked once after the loop, in `planLinkProblems`.
+  planLinks: (l, i, push) => {
+    if (typeof l.projectId !== 'string') push(`planLinks[${i}].projectId must be a string`);
+    if (typeof l.planId !== 'string' || l.planId === '') {
+      push(`planLinks[${i}].planId must be a non-empty string`);
+    } else if (l.planId !== l.planId.trim()) {
+      push(`planLinks[${i}].planId must not start or end with whitespace`);
+    }
+  },
 };
+
+/**
+ * Every link must point at a project in the same file, and no pair may appear
+ * twice.
+ *
+ * Refused on import because the database refuses both -- a foreign key on
+ * `project_id` and the (project_id, plan_id) primary key, db/migrations/
+ * 0008_plans.sql -- and an import that passes here and then 400s every
+ * autosave is a session that can never save again. Skipped when `projects` is
+ * not an array: that is already reported, and a second message adds nothing.
+ */
+function planLinkProblems(
+  links: unknown[],
+  projects: unknown,
+  push: (m: string) => void,
+): void {
+  const ids = new Set<string>();
+  if (Array.isArray(projects)) {
+    for (const p of projects) if (isRecord(p) && typeof p.id === 'string') ids.add(p.id);
+  }
+  const seen = new Map<string, number>();
+  links.forEach((l: unknown, i: number) => {
+    if (!isRecord(l) || typeof l.projectId !== 'string' || typeof l.planId !== 'string') return;
+    if (Array.isArray(projects) && !ids.has(l.projectId)) {
+      push(`planLinks[${i}].projectId names a project that is not in this file`);
+    }
+    const key = JSON.stringify([l.projectId, l.planId]);
+    const first = seen.get(key);
+    if (first === undefined) seen.set(key, i);
+    else push(`planLinks[${i}] repeats planLinks[${first}]`);
+  });
+}
 
 /**
  * The project-name masterdata must not hold one name twice, IGNORING CASE.
@@ -186,6 +228,9 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
 
   if (Array.isArray(raw.projectNames)) {
     projectNameDuplicates(raw.projectNames, (m) => errors.push(m));
+  }
+  if (Array.isArray(raw.planLinks)) {
+    planLinkProblems(raw.planLinks, raw.projects, (m) => errors.push(m));
   }
 
   const rate = raw.rateConfig;

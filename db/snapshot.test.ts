@@ -382,6 +382,8 @@ describe('CLEAR_ORDER', () => {
     funding_source: 'the enum scripts/gen-types.mjs generates from; owned by migration 0001',
     schema_migrations: 'the migration runner owns it; clearing it would re-run every migration',
     app_user: 'the Auth0 sub -> role map; owned by migration 0003, and autosave would empty it',
+    source_import:
+      'imported plan and DevOps files; migration 0008. Append-only, and Import or a stale tab must not erase them',
   };
 
   it('clears every table that IS part of the snapshot', async () => {
@@ -462,5 +464,54 @@ describe('projectNames', () => {
       ],
     };
     await expect(store(bad)).rejects.toThrow(/project_name_name_lower_key/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// THE PLAN LINKS (schema v15) -- snapshot content, so the write reproduces the
+// array and drops a removed link; and a link goes with its project.
+// ---------------------------------------------------------------------------
+describe('planLinks', () => {
+  const links = (projects: { id: string }[]) => [
+    { projectId: projects[1]!.id, planId: 'plan-z' },
+    { projectId: projects[0]!.id, planId: 'plan-a' },
+    { projectId: projects[0]!.id, planId: 'plan-z' },
+  ];
+
+  it('round-trips the links in array order, not sorted', async () => {
+    const seed = seedState();
+    const planLinks = links(seed.projects);
+    expect((await roundTrip({ ...seed, planLinks })).planLinks).toEqual(planLinks);
+  });
+
+  it('clears a removed link on the next whole-snapshot write (CLEAR_ORDER)', async () => {
+    const seed = seedState();
+    const planLinks = links(seed.projects);
+    await store({ ...seed, planLinks });
+    expect((await roundTrip({ ...seed, planLinks: planLinks.slice(1) }, 2)).planLinks).toEqual(
+      planLinks.slice(1),
+    );
+  });
+
+  it('refuses a link to a project that is not there -- the foreign key', async () => {
+    await expect(
+      store({ ...seedState(), planLinks: [{ projectId: 'ghost', planId: 'p' }] }),
+    ).rejects.toThrow(/foreign key/i);
+  });
+
+  it('refuses the same pair twice -- the primary key', async () => {
+    const seed = seedState();
+    const l = { projectId: seed.projects[0]!.id, planId: 'p' };
+    await expect(store({ ...seed, planLinks: [l, l] })).rejects.toThrow(/plan_link_pkey/);
+  });
+
+  it('leaves source_import alone: a whole-snapshot write does not erase an import', async () => {
+    await db.query(
+      `INSERT INTO source_import (id, kind, imported_at, imported_by, source_label, payload_hash, payload)
+       VALUES ('keep', 'plan', '2026-12-17T10:00:00.000Z', NULL, 'f.html', 'h-keep', '{}'::jsonb)`,
+    );
+    await store(seedState());
+    expect(await db.query('SELECT id FROM source_import')).toEqual([{ id: 'keep' }]);
+    await db.query("DELETE FROM source_import WHERE id = 'keep'");
   });
 });

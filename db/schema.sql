@@ -281,6 +281,36 @@ CREATE TABLE project_name (
 
 CREATE UNIQUE INDEX project_name_name_lower_key ON project_name (lower(name));
 
+-- Quotation <-> plan links: snapshot content (AppState.planLinks), many-to-many,
+-- the pair unique. `plan_id` is the planning tool's own uid and has NO foreign
+-- key -- plans live in source_import's payload, and a plan missing from the next
+-- export must not turn an autosave into a 400. db/migrations/0008_plans.sql
+-- carries the argument.
+CREATE TABLE plan_link (
+  project_id text    NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+  plan_id    text    NOT NULL,
+  seq        integer NOT NULL UNIQUE,
+  PRIMARY KEY (project_id, plan_id),
+  CONSTRAINT plan_link_plan_id_trimmed CHECK (plan_id <> '' AND plan_id = btrim(plan_id))
+);
+
+-- Imported planning exports and DevOps extracts: append-only, OUTSIDE the
+-- snapshot and outside CLEAR_ORDER, like app_user -- so autosave does not
+-- re-send them and Data -> Import, Reset and a stale tab cannot erase them.
+-- `imported_at` is app-written ISO text, never timestamptz (db/pg.ts
+-- keepDateText); `payload_hash` makes a repeat upload a conflict, not a row.
+CREATE TABLE source_import (
+  id           text  PRIMARY KEY,
+  kind         text  NOT NULL CHECK (kind IN ('plan', 'devops')),
+  imported_at  text  NOT NULL,
+  imported_by  text,
+  source_label text  NOT NULL,
+  payload_hash text  NOT NULL UNIQUE,
+  payload      jsonb NOT NULL
+);
+
+CREATE INDEX source_import_kind_imported_at_idx ON source_import (kind, imported_at DESC);
+
 -- ---------------------------------------------------------------------------
 -- Authorisation. WHO MAY WRITE THE COCKPIT -- and nothing else about who they
 -- are, which is Auth0's job.

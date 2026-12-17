@@ -41,6 +41,7 @@ export const APP_STATE_COLLECTIONS = [
   'sows',
   'businessDayOverrides',
   'projectNames',
+  'planLinks',
 ] as const;
 
 export type AppStateCollection = (typeof APP_STATE_COLLECTIONS)[number];

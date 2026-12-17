@@ -14,6 +14,7 @@ import { seedState } from './seed';
 import { createCapacitySlice } from './slices/capacity';
 import { createContractSlice } from './slices/contract';
 import { createEstimatesSlice } from './slices/estimates';
+import { createPlansSlice } from './slices/plans';
 import { createProjectNamesSlice } from './slices/projectNames';
 import { createProjectsSlice } from './slices/projects';
 import { createSettingsSlice } from './slices/settings';
@@ -42,4 +43,5 @@ export const useStore = create<CockpitStore>()((...args) => ({
   ...createContractSlice(...args),
   ...createSettingsSlice(...args),
   ...createProjectNamesSlice(...args),
+  ...createPlansSlice(...args),
 }));

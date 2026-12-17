@@ -26,6 +26,7 @@ function baseState(partial: Partial<AppState>): AppState {
     },
     businessDayOverrides: [],
     projectNames: [],
+    planLinks: [],
     meta: { appName: 'test', createdAt: '', updatedAt: '' },
     ...partial,
   };

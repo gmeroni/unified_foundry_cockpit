@@ -419,6 +419,21 @@ function migrateV13toV14(s: RawState): RawState {
 }
 
 /**
+ * v14 -> v15: the quotation <-> plan links, `planLinks`, start EMPTY.
+ *
+ * Nothing is derivable: a link is a person's decision that a quotation is
+ * delivered by a plan in an imported file, and no file before v15 recorded one.
+ * The same empty list db/migrations/0008_plans.sql creates and
+ * db/sqliteSource.ts presents. SUPPLIED rather than left absent, as v14's list
+ * was: `planLinks` is a collection, and every collection must be an array. A
+ * file that already carries one keeps it, and validateAppState judges it.
+ */
+function migrateV14toV15(s: RawState): RawState {
+  if (s.planLinks !== undefined) return s;
+  return { ...s, planLinks: [] };
+}
+
+/**
  * The ordered migration chain, each step tagged with the version it produces.
  *
  * Every step is also individually idempotent, and until now the chain relied on
@@ -447,6 +462,7 @@ const MIGRATIONS: ReadonlyArray<MigrationStep> = [
   { to: 12, apply: migrateV11toV12 },
   { to: 13, apply: migrateV12toV13 },
   { to: 14, apply: migrateV13toV14 },
+  { to: 15, apply: migrateV14toV15 },
 ];
 
 /** A Work Order date that went through a JavaScript Date at UTC midnight and back out as JSON. */

@@ -538,3 +538,27 @@ describe('the project-name list (schema v14)', () => {
     expect(parse(state).ok).toBe(true);
   });
 });
+
+describe('the plan links (schema v15)', () => {
+  it('accepts an empty list and a link', () => {
+    expect(parse({ ...valid(), planLinks: [] }).ok).toBe(true);
+    expect(parse({ ...valid(), planLinks: [{ projectId: 'p', planId: 'x' }] }).ok).toBe(true);
+  });
+
+  it('refuses a MISSING planLinks, which is a v14 tab about to erase every link', () => {
+    const state = valid();
+    delete (state as { planLinks?: unknown }).planLinks;
+    expect(errorsFrom(state)).toContain('planLinks must be an array');
+  });
+
+  it('refuses an empty or untrimmed plan id -- plan_link_plan_id_trimmed -- with a path', () => {
+    for (const planId of ['', ' x', 'x ', 42]) {
+      expect(errorsFrom({ ...valid(), planLinks: [{ projectId: 'p', planId }] })).toContain(
+        'planLinks[0].planId must be a non-empty string with no surrounding whitespace',
+      );
+    }
+    expect(errorsFrom({ ...valid(), planLinks: [{ projectId: 1, planId: 'x' }] })).toContain(
+      'planLinks[0].projectId must be a string',
+    );
+  });
+});

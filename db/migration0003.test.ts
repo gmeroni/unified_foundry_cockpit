@@ -343,11 +343,12 @@ describe('db/sqliteSource.ts derives the same rule in SQLite dialect', () => {
       // rows and the Postgres side has resource_id, quarter_key, seq.
       expect(Object.keys(rows[0] ?? {})).toEqual(['resource_id', 'quarter_key', 'seq']);
       // Presented alongside the file's own tables, alphabetically -- with
-      // `project_name` (schema v14), which the source presents empty.
+      // `project_name` (v14) and `plan_link` (v15), which the source presents empty.
       expect(source.tableNames()).toEqual([
         'allocation',
         'meta',
         'period_month',
+        'plan_link',
         'project_name',
         'resource',
         'resource_quarter',

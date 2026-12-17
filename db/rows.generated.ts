@@ -71,6 +71,12 @@ export interface DbPeriodMonth {
   month_key: string;
 }
 
+export interface DbPlanLink {
+  project_id: string;
+  plan_id: string;
+  seq: number;
+}
+
 export interface DbProject {
   id: string;
   seq: number;
@@ -146,6 +152,16 @@ export interface DbSkillProfile {
   ord: number;
 }
 
+export interface DbSourceImport {
+  id: string;
+  kind: string;
+  imported_at: string;
+  imported_by: string | null;
+  source_label: string;
+  payload_hash: string;
+  payload: unknown;
+}
+
 export interface DbSow {
   code: string;
   seq: number;
@@ -168,6 +184,7 @@ export interface TableRows {
   funding_source: DbFundingSource;
   meta: DbMeta;
   period_month: DbPeriodMonth;
+  plan_link: DbPlanLink;
   project: DbProject;
   project_estimate_month: DbProjectEstimateMonth;
   project_name: DbProjectName;
@@ -177,5 +194,6 @@ export interface TableRows {
   resource_quarter: DbResourceQuarter;
   schema_migrations: DbSchemaMigrations;
   skill_profile: DbSkillProfile;
+  source_import: DbSourceImport;
   sow: DbSow;
 }

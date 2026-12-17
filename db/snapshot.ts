@@ -19,14 +19,15 @@
 // microseconds; against Neon it is a network hop, so both directions are shaped
 // to send as few as possible:
 //
-//   read   ONE batch of 16 parameterless SELECTs -> 1 round trip.
+//   read   ONE batch of 17 parameterless SELECTs -> 1 round trip.
 //   write  BEGIN, the THREE lock statements (the `lock_timeout` the bound needs,
-//          the advisory lock, the `FOR UPDATE` read), ONE batch of 16 DELETEs,
+//          the advisory lock, the `FOR UPDATE` read), ONE batch of 17 DELETEs,
 //          then ONE INSERT per non-empty table (`unnest` of column arrays, so
-//          842 rows arrive as 16 statements rather than 842), then COMMIT. 22 at
+//          842 rows arrive as 17 statements rather than 842), then COMMIT. 23 at
 //          the outside: 21 was measured rather than counted by eye, and
-//          `project_name` (migration 0007) added one table -- one more SELECT in
-//          the read batch, one more DELETE in its batch, one more INSERT.
+//          `project_name` (migration 0007) and `plan_link` (0008) each added one
+//          table -- one more SELECT in the read batch, one more DELETE in its
+//          batch, one more INSERT.
 //
 //          This said "the two revision locks" and 19, which undercounted by one
 //          for as long as the bound has existed: `lock_timeout` is a statement
@@ -52,6 +53,7 @@ import type {
   DbEstimateRow,
   DbMeta,
   DbPeriodMonth,
+  DbPlanLink,
   DbProject,
   DbProjectEstimateMonth,
   DbProjectName,
@@ -69,6 +71,7 @@ import type {
   Estimate,
   EstimateRow,
   FundingSource,
+  PlanLink,
   Project,
   ProjectName,
   RateConfig,
@@ -114,6 +117,8 @@ const READ_STATEMENTS = [
   'SELECT * FROM resource_quarter ORDER BY seq',
   // Appended for the same reason, schema v14. Index 15.
   'SELECT * FROM project_name ORDER BY seq',
+  // Appended for the same reason, schema v15. Index 16.
+  'SELECT * FROM plan_link ORDER BY seq',
 ] as const;
 
 /** True when the store holds a snapshot (a `meta` row). A migrated-but-empty DB does not. */
@@ -331,6 +336,12 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     name: r.name,
   }));
 
+  // Index 16: appended after project_name (schema v15). Array order is `seq`.
+  const planLinks: PlanLink[] = at<DbPlanLink>(16).map((r) => ({
+    projectId: r.project_id,
+    planId: r.plan_id,
+  }));
+
   const businessDayOverrides: BusinessDayOverride[] = at<DbBusinessDayOverride>(13).map((r) => ({
     monthKey: r.month_key,
     businessDays: r.business_days,
@@ -361,6 +372,7 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     rateConfig,
     businessDayOverrides,
     projectNames,
+    planLinks,
     meta: { appName: meta.app_name, createdAt: meta.created_at, updatedAt: meta.updated_at },
   };
 
@@ -390,6 +402,10 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
  * fails a test that asks which of the two it is.
  */
 export const CLEAR_ORDER = [
+  // Before `project`, which it references (schema v15). `source_import`, its
+  // sibling in migration 0008, is deliberately NOT here: it is not snapshot
+  // content, for the reason `app_user` is not.
+  'plan_link',
   'estimate',
   'estimate_row',
   'project_wo',
@@ -666,6 +682,17 @@ export async function writeSnapshot(
       ['name', TEXT],
     ],
     data.projectNames.map((n, seq) => [n.id, seq, n.name]),
+  );
+
+  await insertAll(
+    tx,
+    'plan_link',
+    [
+      ['project_id', TEXT],
+      ['plan_id', TEXT],
+      ['seq', INT],
+    ],
+    data.planLinks.map((l, seq) => [l.projectId, l.planId, seq]),
   );
 
   await insertAll(

@@ -362,6 +362,19 @@ const ELEMENT: Record<
       e.push(`${at}.name must be a non-empty string with no surrounding whitespace`);
     }
   },
+
+  // Quotation <-> plan links (schema v15). `plan_link_plan_id_trimmed` one round
+  // trip earlier and with a path. `projectId` pointing at a project that exists,
+  // and the (projectId, planId) pair being unique, are relationships and stay the
+  // foreign key's and the primary key's. A MISSING `planLinks` is refused by the
+  // array check every collection gets, which is what stops a v14 tab erasing the
+  // links (db/migrations/0008_plans.sql).
+  planLinks: (l, at, e) => {
+    if (!isString(l.projectId)) e.push(`${at}.projectId must be a string`);
+    if (!isString(l.planId) || l.planId === '' || l.planId !== l.planId.trim()) {
+      e.push(`${at}.planId must be a non-empty string with no surrounding whitespace`);
+    }
+  },
 };
 
 function isFundingSource(value: unknown): boolean {

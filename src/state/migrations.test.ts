@@ -624,3 +624,25 @@ describe('v13 -> v14: the project-name list', () => {
     expect(migrate(raw).ok).toBe(false);
   });
 });
+
+describe('v14 -> v15: the plan links', () => {
+  it('supplies an EMPTY list', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 14;
+    delete raw.planLinks;
+    const result = migrate(raw);
+    expect(result.ok).toBe(true);
+    expect(result.data!.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(result.data!.planLinks).toEqual([]);
+  });
+
+  it('keeps links a mislabelled file already carries, and judges them', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 14;
+    const id = (raw.projects as Array<{ id: string }>)[0]!.id;
+    raw.planLinks = [{ projectId: id, planId: 'p1' }];
+    expect(migrate(raw).data!.planLinks).toEqual([{ projectId: id, planId: 'p1' }]);
+    raw.planLinks = [{ projectId: 'ghost', planId: 'p1' }];
+    expect(migrate(raw).ok).toBe(false);
+  });
+});
