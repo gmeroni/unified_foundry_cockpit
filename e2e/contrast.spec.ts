@@ -171,7 +171,7 @@ async function applyTheme(page: Page, theme: Theme): Promise<void> {
  * MEASURED, THEN CUT WELL BELOW IT, and the gap is the point: this is not a
  * coverage target, it is a tripwire for the sweep having measured the wrong
  * thing entirely. A real run scores 1188 pairs per theme (cockpit 189,
- * capacity 437, demand 142, roadmap 38, contract 148, data 234); six copies of
+ * capacity 437 [now the `roster` view of the Team page, at `/?view=roster`], demand 142, roadmap 38, contract 148, data 234); six copies of
  * a login redirect or an error boundary would score a few dozen between them.
  * Pinning this at 1188 would turn a tripwire into a brittle assertion about
  * how much text the app happens to render this week, which is a different

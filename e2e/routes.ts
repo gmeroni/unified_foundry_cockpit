@@ -1,8 +1,8 @@
 // Every URL this suite visits, behind one function.
 //
 // Routing was the one thing about these tests the Next.js migration invalidated.
-// src/App.tsx mounted a HashRouter, so Team Capacity lived at `#/capacity`; under
-// the App Router it lives at `/capacity`. Keeping URL construction here meant
+// src/App.tsx mounted a HashRouter, so a view lived at `#/demand`; under
+// the App Router it lives at `/demand`. Keeping URL construction here meant
 // that migration edited `routeUrl` and nothing else -- no spec builds a URL of
 // its own, and none of them had to be re-read to find out whether it did. It
 // held: Phase 2 changed the two lines below and no spec at all.
@@ -24,15 +24,21 @@
 
 import { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH } from '../server/auth/auth0.ts';
 
-export const ROUTE_NAMES = [
-  'cockpit',
-  'capacity',
-  'demand',
-  'roadmap',
-  'contract',
-  'data',
-] as const;
+export const ROUTE_NAMES = ['cockpit', 'roster', 'demand', 'roadmap', 'contract', 'data'] as const;
 export type RouteName = (typeof ROUTE_NAMES)[number];
+
+/**
+ * THE KEY `cockpit` IS THE TEAM PAGE'S GAP VIEW, AND `roster` IS ITS OTHER VIEW.
+ * The Cockpit and Team Capacity merged into one page at `/` with a `?view=`
+ * switch, so the contrast and smoke sweeps need both views as routes or the
+ * roster (437 contrast pairs, the Add form) would drop out of every sweep. The
+ * `cockpit` key is kept rather than renamed `team` because e2e/auth.setup.ts
+ * addresses it by that name. `/capacity` redirects to `roster`'s address.
+ *
+ * `roster` has no nav link of its own: it is reached through the Team link and
+ * the page's tablist, so sweeps that click every nav link skip it.
+ */
+export const NAV_ROUTE_NAMES = ROUTE_NAMES.filter((r) => r !== 'roster');
 
 /**
  * The persistence endpoint, same path the app's own persistence.ts uses.
@@ -63,7 +69,7 @@ export { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH };
 /** The application path each view answers on, independent of how it is addressed. */
 const PATHS: Record<RouteName, string> = {
   cockpit: '/',
-  capacity: '/capacity',
+  roster: '/?view=roster',
   demand: '/demand',
   roadmap: '/roadmap',
   contract: '/contract',
@@ -85,13 +91,14 @@ export function routeUrl(name: RouteName): string {
  *
  * Copy, not routing -- but it belongs next to the paths, because these two maps
  * are the suite's entire model of "how you get to a view" and they have to agree.
- * Cockpit's nav link and its own `<h1>` differ ("Cockpit" vs "Q3.26 Cockpit");
+ * Team's nav link serves both of its views, so `roster` carries the same label
+ * (a test that wants the roster clicks the link and then the "Weekly roster" tab);
  * Demand's link and heading are both "Project Estimates", so tests that want the
  * link must ask for the link role.
  */
 export const NAV_LABEL: Record<RouteName, string> = {
-  cockpit: 'Cockpit',
-  capacity: 'Team Capacity',
+  cockpit: 'Team',
+  roster: 'Team',
   demand: 'Project Estimates',
   roadmap: 'Roadmap',
   contract: 'Contract & WOs',

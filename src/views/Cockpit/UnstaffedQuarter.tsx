@@ -59,7 +59,7 @@ export function UnstaffedQuarter({ model, lastStaffedQuarter }: UnstaffedQuarter
           : ' Add people to the roster and the gap becomes a number.'}
       </p>
       <div className="unstaffed__cta">
-        <Link className="ui-btn ui-btn--primary" href="/capacity">
+        <Link className="ui-btn ui-btn--primary" href="/?view=roster">
           {lastStaffedQuarter ? `Copy the ${lastStaffedQuarter} roster forward` : 'Open the roster'}
         </Link>
         <Link className="hero__link" href="/demand">

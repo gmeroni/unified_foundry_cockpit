@@ -32,9 +32,9 @@
    band is gone, and page.css's `:is(.hero, .band) + :is(.band, .layout, ...)`
    stops matching across a block wedged between the hero and the layout. So the
    two gaps are declared here with the same clamp, and `.page-inset` on the box
-   gives it the hero's left edge. `.hero + .capacity-layout` still gets its gap
-   from page.css when there is no banner. */
-.hero + .cap-orphan-slot,
+   gives it the hero's left edge. The gap ABOVE the banner is the Team head's own
+   bottom margin (cockpit.css), since the head and not the hero is what sits over
+   it now; adding a top margin here would double it. */
 .cap-orphan-slot + .capacity-layout {
   margin-top: clamp(var(--sp-5), 2.2vw, var(--sp-7));
 }

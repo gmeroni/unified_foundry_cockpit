@@ -139,4 +139,22 @@ describe('AppShell quarter announcement', () => {
     renderShell();
     expect(screen.getByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/auth/logout');
   });
+
+  it('lists the sections in order: the two quarter views, then the portfolio ones', () => {
+    // Team replaced the Cockpit and Team Capacity, so `/capacity` is not a link
+    // any more (it redirects). Delivery plans leads the portfolio cluster.
+    renderShell();
+    const nav = screen.getByRole('navigation');
+    const links = [...nav.querySelectorAll('a')]
+      .map((a) => [a.textContent?.trim(), a.getAttribute('href')])
+      .filter(([, href]) => href !== '/admin' && href !== '/auth/logout');
+    expect(links).toEqual([
+      ['Team', '/'],
+      ['Project Estimates', '/demand'],
+      ['Delivery plans', '/plans'],
+      ['Roadmap', '/roadmap'],
+      ['Contract & WOs', '/contract'],
+      ['Data & Settings', '/data'],
+    ]);
+  });
 });

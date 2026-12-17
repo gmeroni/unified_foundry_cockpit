@@ -47,9 +47,9 @@ type NavItem = { to: string; label: string; end?: boolean };
  *
  * The flat list of five hid the one fact a reader needs before they trust a
  * figure: whether what they are looking at is scoped to the quarter in the
- * picker. Three views are (every number on them is Q3.26's); three are not
- * (Roadmap is a fifteen-month horizon, Contract totals every quarter, Data has
- * no quarter at all).
+ * picker. Two views are (every number on them is Q3.26's); four are not
+ * (Delivery plans and the Roadmap are horizons, Contract totals every quarter,
+ * Data has no quarter at all).
  *
  * The old bar expressed that by rendering the picker DISABLED on the three that
  * do not use it — a dashed, greyed indicator sitting in the chrome of half the
@@ -66,12 +66,12 @@ type NavItem = { to: string; label: string; end?: boolean };
  * needed no edit.
  */
 const QUARTER_NAV: NavItem[] = [
-  { to: '/', label: 'Cockpit', end: true },
-  { to: '/capacity', label: 'Team Capacity' },
+  { to: '/', label: 'Team', end: true },
   { to: '/demand', label: 'Project Estimates' },
 ];
 
 const PORTFOLIO_NAV: NavItem[] = [
+  { to: '/plans', label: 'Delivery plans' },
   { to: '/roadmap', label: 'Roadmap' },
   { to: '/contract', label: 'Contract & WOs' },
   { to: '/data', label: 'Data & Settings' },
@@ -91,7 +91,7 @@ const QUARTER_DRIVEN = new Set(QUARTER_NAV.map((item) => item.to));
 
 // react-router's NavLink computed this for us. `end` meant "exact match"; the
 // others matched a prefix, which matters the day one of these grows a child
-// route. Cockpit is the only one that needs it today, since every path is a
+// route. Team is the only one that needs it today, since every path is a
 // prefix of nothing but itself and '/' is a prefix of all of them.
 function isActive(pathname: string, item: NavItem): boolean {
   if (item.end) return pathname === item.to;

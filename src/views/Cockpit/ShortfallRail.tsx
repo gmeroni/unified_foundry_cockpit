@@ -110,7 +110,7 @@ export function ShortfallRail({ model }: ShortfallRailProps) {
             ? ` ${model.slackCells} of them ${model.slackCells === 1 ? 'is' : 'are'} slack, not shortfall.`
             : ''}
         </p>
-        <Link className="ui-btn ui-btn--primary rail__cta" href="/capacity">
+        <Link className="ui-btn ui-btn--primary rail__cta" href="/?view=roster">
           Open the roster
         </Link>
       </section>
@@ -129,7 +129,7 @@ export function ShortfallRail({ model }: ShortfallRailProps) {
             </>
           }
           action={
-            <Link className="ui-btn ui-btn--secondary ui-btn--sm" href="/capacity">
+            <Link className="ui-btn ui-btn--secondary ui-btn--sm" href="/?view=roster">
               Add people
             </Link>
           }

@@ -22,6 +22,9 @@ export type { ConfirmDialogProps } from './ConfirmDialog';
 export { Select } from './Select';
 export type { SelectProps, SelectOption } from './Select';
 
+export { SegSwitch } from './SegSwitch';
+export type { SegSwitchProps, SegSwitchOption } from './SegSwitch';
+
 export { Toggle } from './Toggle';
 export type { ToggleProps } from './Toggle';
 

@@ -1,25 +1,25 @@
 'use client';
 
-// Team Capacity — the roster, and the 144 cells everything else on this screen
-// is worked out from.
+// The roster — the weekly-capacity view of the Team page, without its hero.
 //
-// EVERY PERSON COUNT ON THIS PAGE IS THE SELECTED QUARTER'S ROSTER, never
-// `data.resources`. The two differ the moment anybody is staffed in one quarter
-// and not another, which is the normal case: `data.resources` is the set of
-// people the engagement has ever had, and this view is about who is on the team
-// in Q4. Reading the global list here is what made Headcount identical in every
-// quarter and made a person added while viewing Q4 appear in Q3 as well.
+// THIS WAS A PAGE (Team Capacity, `/capacity`) AND IS NOT ONE ANY MORE. `/` is
+// the Team page (views/Team/index.tsx), which owns the hero, the view switch and
+// the URL; this file is what it renders in the "Weekly roster" view, and
+// `/capacity` redirects to `/?view=roster`. Everything below the hero is
+// unchanged in behaviour: the Add form (whose landmark e2e/fixtures.ts waits on),
+// one grid per area, the legend, the skill rail and the orphan warning.
 //
-// THE SHAPE IS design/mockups/02-capacity-stripi.html, WITH ONE DEPARTURE: a
-// compact mesh hero that asserts something true about the roster, the orphan
-// warning directly under it, then the grids in a two-region layout whose rail
-// carries the skill roll-up. The mockup puts that roll-up in a soft band
-// between the hero and the grids; here it is the rail, so the first cell you
-// can type in is no longer a screen below the fold and the table is read beside
-// the roster it is worked out from. DESIGN.md is the law where the two
-// disagree, and views/Cockpit/ is the pattern this follows — a model file
-// computes every figure and every sentence in one pass, so the hero, the
-// grids and the rail cannot disagree with each other.
+// EVERY PERSON COUNT ON THIS VIEW IS THE SELECTED QUARTER'S ROSTER, never
+// `data.resources`. See useCapacityModel.ts for the argument; the one place this
+// file reads the global list on purpose is the Add form, below.
+//
+// THE SHAPE IS design/mockups/02-capacity-stripi.html, WITH ONE DEPARTURE: the
+// skill roll-up is the rail rather than a soft band between the hero and the
+// grids, so the first cell you can type in is no longer a screen below the fold
+// and the table is read beside the roster it is worked out from. DESIGN.md is the
+// law where the two disagree, and views/Cockpit/ is the pattern this follows — a
+// model file computes every figure and every sentence in one pass, so the hero,
+// the grids and the rail cannot disagree with each other.
 //
 // NOTHING IS DERIVED IN THIS FILE except what the Add form needs to offer. The
 // numbers come out of capacityModel.ts.
@@ -29,8 +29,8 @@
 // does it with `.shell:has(.layout) .shell__content > :not(.layout)` — a
 // DIRECT-CHILD selector, so the blocks have to be children of <main>. One
 // wrapper <div> around them caps the rail grid at 1800 on a 3440 screen and
-// quietly cancels the ultrawide behaviour. The rhythm between them is margin
-// (cockpit.css's `.hero + .band` / `.band + .layout` pair).
+// quietly cancels the ultrawide behaviour. The Team page composes this as a
+// sibling of its own hero and head for the same reason.
 
 import { useMemo, useState, type FormEvent } from 'react';
 import { AREAS } from '@/domain/period';
@@ -38,31 +38,32 @@ import type { Area } from '@/domain/types';
 import { useData, useOrderedSkills, useQuarterRoster } from '@/state/hooks';
 import { useStore } from '@/state/store';
 import { useSelectedQuarter } from '@/state/quarter';
-import { indexAllocations, quarterMonths } from '@/engine';
-import { orphanAllocations } from '@/engine/capacity';
 import { formatFte } from '@/lib/format';
 import { Button, EmptyState, SectionCaption, SectionHead, Select } from '@/components/ui';
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { CopyRosterControl } from './CopyRosterControl';
-import { CapacityHero } from './CapacityHero';
 import { OrphanBanner } from './OrphanBanner';
 import { SkillRail } from './SkillRail';
 import { areaOptions } from './areaSections';
-import { buildCapacityModel, orphanReport } from './capacityModel';
+import type { CapacityModel } from './capacityModel';
 
 /** The Add form's "not an existing person" sentinel. Not a valid resource id. */
 const NEW_PERSON = '';
 
-/** The hero's one filled pill scrolls here. */
+/** The roster block's id. Kept from when the hero's pill scrolled here; e2e and deep links may use it. */
 const ROSTER_ANCHOR = 'capacity-roster';
 
-export function Capacity() {
+export interface CapacityRosterBodyProps {
+  model: CapacityModel;
+}
+
+export function CapacityRosterBody({ model }: CapacityRosterBodyProps) {
   const data = useData();
   const skills = useOrderedSkills();
   const addResource = useStore((s) => s.addResource);
   const addExistingResourceToQuarter = useStore((s) => s.addExistingResourceToQuarter);
   const { selectedQuarter, availableQuarters, setSelectedQuarter } = useSelectedQuarter();
-  const months = useMemo(() => quarterMonths(selectedQuarter), [selectedQuarter]);
+  const months = model.months;
   const roster = useQuarterRoster(selectedQuarter);
 
   // What the Add form's Area dropdown offers. Every area the engagement uses,
@@ -130,31 +131,6 @@ export function Capacity() {
     return before.at(-1) ?? sourceQuarters[0] ?? '';
   }, [sourceQuarters, availableQuarters, selectedQuarter]);
 
-  const allocIdx = useMemo(() => indexAllocations(data.allocations), [data.allocations]);
-
-  // THE CORRUPTION CHECK RUNS OVER THE WHOLE FILE, not over the quarter on
-  // screen, and that is the entire point of surfacing it here: an orphan cell
-  // is invisible precisely where it lives. `orphanAllocations` is pure and
-  // cheap and has had no caller since the day it was written.
-  const orphans = useMemo(
-    () => orphanReport(orphanAllocations(data), data.resources, selectedQuarter, availableQuarters),
-    [data, selectedQuarter, availableQuarters],
-  );
-
-  const model = useMemo(
-    () =>
-      buildCapacityModel({
-        quarterKey: selectedQuarter,
-        months,
-        roster,
-        skills,
-        areaOrder: AREAS,
-        allocIdx,
-        orphans,
-      }),
-    [selectedQuarter, months, roster, skills, allocIdx, orphans],
-  );
-
   const canAdd = picked !== null || (name.trim().length > 0 && skillProfileId.length > 0);
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -182,8 +158,6 @@ export function Capacity() {
 
   return (
     <>
-      <CapacityHero model={model} rosterAnchor={ROSTER_ANCHOR} />
-
       {/* THE ORPHAN WARNING IS A DIRECT CHILD OF <main>, FULL WIDTH, UNDER THE
           HERO. It rode `Band`'s `lead` slot while the skill roll-up was a band;
           with the band gone it needs its own box, and that box needs two things
@@ -344,4 +318,4 @@ export function Capacity() {
   );
 }
 
-export default Capacity;
+export default CapacityRosterBody;

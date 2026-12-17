@@ -7,10 +7,18 @@
 // that used to carry it is gone.
 
 import { render } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { useStore } from '@/state/store';
-import { Capacity } from './index';
+import { Team } from '@/views/Team';
+
+// The roster is a VIEW of the Team page now, reached by `?view=roster`, so these
+// render the page with that address. `next/navigation` has no App Router
+// context in a unit render; the mock is the address bar.
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams('view=roster'),
+  useRouter: () => ({ replace: () => {}, push: () => {}, refresh: () => {} }),
+}));
 
 const s = () => useStore.getState();
 
@@ -21,7 +29,7 @@ beforeEach(() => {
 function renderCapacity() {
   return render(
     <SelectedQuarterProvider>
-      <Capacity />
+      <Team />
     </SelectedQuarterProvider>,
   );
 }
@@ -79,7 +87,7 @@ describe('the rail on the committed seed', () => {
 });
 
 describe('the orphan banner without a band to ride', () => {
-  it('sits between the hero and the layout as its own full-width block', () => {
+  it('sits between the Team head and the layout as its own full-width block', () => {
     s().resetToSeed();
     useStore.setState((st) => ({
       data: {
@@ -95,15 +103,17 @@ describe('the orphan banner without a band to ride', () => {
     expect(box, 'an orphan allocation must raise the banner').toBeTruthy();
     expect(box!.parentElement).toBe(container);
     expect(box!.classList.contains('page-inset')).toBe(true);
-    expect(box!.previousElementSibling?.classList.contains('hero')).toBe(true);
+    expect(box!.previousElementSibling?.classList.contains('team-head')).toBe(true);
     expect(box!.nextElementSibling?.classList.contains('capacity-layout')).toBe(true);
   });
 
-  it('is absent, and leaves the hero touching the layout, when the file is clean', () => {
+  it('is absent, and leaves the Team head touching the layout, when the file is clean', () => {
     const { container } = renderCapacity();
     expect(container.querySelector('.cap-orphan-slot')).toBeNull();
     expect(
-      container.querySelector('.hero')?.nextElementSibling?.classList.contains('capacity-layout'),
+      container
+        .querySelector('.team-head')
+        ?.nextElementSibling?.classList.contains('capacity-layout'),
     ).toBe(true);
   });
 });

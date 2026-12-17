@@ -368,8 +368,18 @@ export const test = base.extend<Fixtures>({
  * with the app being broken.
  */
 const LANDMARK: Record<RouteName, { role: Parameters<Page['getByRole']>[0]; name: string }> = {
-  cockpit: { role: 'table', name: 'Supply minus demand gap, by skill and month' },
-  capacity: { role: 'form', name: 'Add resource' },
+  // THE TEAM PAGE'S TABLIST, NOT A VIEW'S TABLE. `/` is one page with two views
+  // now (the old Cockpit and Team Capacity), and the tablist named "Team view" is
+  // on both, a fixed string of the product's own, and rendered with the
+  // instrument rather than above it. The heatmap's table is the gap view's and
+  // would not exist on the roster. The hero's <h1> is a computed claim, so it
+  // is no landmark (the Cockpit's own hero said the same).
+  cockpit: { role: 'tablist', name: 'Team view' },
+  // THE ROSTER VIEW: the Add form, which is still the landmark every capacity
+  // assertion waits on and which stays mounted in every state of that view
+  // (src/views/Capacity/index.tsx). The tablist is present on this view too, so
+  // it could not tell the two views apart.
+  roster: { role: 'form', name: 'Add resource' },
   demand: { role: 'heading', name: 'Project Estimates' },
   // NOT A HEADING AT ALL, and that is the third instance on this branch of
   // the same finding. This view's <h1> is a computed claim now, so "Roadmap"

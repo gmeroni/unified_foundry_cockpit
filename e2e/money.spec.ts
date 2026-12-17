@@ -102,7 +102,7 @@ async function moneyOn(page: Page): Promise<string[]> {
 // change worth a deliberate re-pin, and this is the assertion that would see it.
 const MONEY: Record<RouteName, string[]> = {
   cockpit: [],
-  capacity: [],
+  roster: [],
   // The screen now names its BASIS everywhere a figure appears, for the reason
   // Contract's pin below records: the app holds two euro figures for the same
   // work and this page printed both with nothing between them saying they were
