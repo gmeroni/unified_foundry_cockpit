@@ -1,0 +1,373 @@
+// Delivery plans: the contract between the importers, the store, the burn
+// engine and the Plans page. Types only -- every function named below lives in
+// the module it names, and this header is its specification.
+//
+// THREE SOURCES, EACH ANSWERING ONE THING, and none is asked the other's
+// question:
+//
+//   * The PLANNING TOOL's HTML export (`PlanExport`) gives the SCHEDULE: tasks,
+//     dates and status per plan. It feeds the Gantt and each plan's end date.
+//     Its own man-day field (`sp`) is ignored: it was empty in every export
+//     seen, and effort has one source, below.
+//   * The DEVOPS CSV extract (`DevopsExport`) gives the EFFORT: the `Effort` of
+//     USER STORIES ONLY. An Epic's Effort holds the quote in EUROS (the three
+//     RC role epics sum to the RC Program Roles quote), so counting it would
+//     add a million "man-days"; tasks, bugs and issues carry none worth
+//     counting. Every other type is kept only so a story can inherit its
+//     parent's tag.
+//   * The COCKPIT gives what was SOLD: each quotation's man-days, from
+//     `computeCost(state).projectMD` (src/engine/cost.ts).
+//
+// MATCHING IS BY PROJECT NAME, NOT BY QUOTATION. Tranches share one standard
+// name on purpose (schema v14, `AppState.projectNames`), and a DevOps tag cannot
+// tell "Upload Hub Q3" from "Upload Hub Q4". So effort is attributable to a NAME,
+// and the unit of reconciliation is the DELIVERY GROUP: quotations and plans
+// joined through `PlanLink`s, plus every quotation sharing a name with one
+// already in the group. Burn and forecast are per group. No per-plan split of a
+// quote is ever entered -- that would be a number nobody can defend.
+//
+// THE MATCH RULES (src/engine/devopsMatch.ts `matchStories`), in order, over
+// names compared by `projectNameKey` (src/derive/projectNames.ts: trimmed,
+// whitespace collapsed, case folded -- DevOps writes "UPLOAD HUB"):
+//
+//   1. own-tag            exactly one of the story's own tags is a name.
+//   2. own-tags-parent    several own tags are names; the nearest ancestor
+//                         that matches exactly one of them decides. If none
+//                         does, the story is `ambiguous` and counted nowhere.
+//   3. inherited          no own tag is a name; the nearest ancestor (Feature,
+//                         Epic, ...) whose own tags match exactly ONE name
+//                         gives it.
+//   4. prefix             still nothing; a tag starts with a name followed by a
+//                         space or a hyphen, whole words only ("GATEWAY DATA
+//                         VIZ" -> Gateway, confirmed by the user 2026-12-17).
+//                         One prefix candidate only; two is `ambiguous`. Every
+//                         story matched this way is reported, so a new one is
+//                         seen rather than silently counted.
+//   5. unmatched          counted nowhere, reported with its tags and MD.
+//
+// Removed stories are dropped before matching: they are neither backlog nor
+// burn. The names come from `AppState.projectNames` when that list has
+// entries, otherwise from the distinct names of non-archived projects
+// (`matchNames`).
+//
+// STORY PROGRESS (src/engine/burn.ts `storyProgress`), from the DevOps state:
+//   done         Completed, Closed
+//   in-flight    Active, In Progress, PR/Testing, Blocked
+//   not-started  New
+//   removed      Removed
+// An unknown state is `in-flight`: work someone moved off New and that is not
+// finished. It is never silently `done`, which would inflate the burn.
+//
+// DATES are ISO `YYYY-MM-DD` strings everywhere in this module, never `Date`
+// objects -- the repo's date rule (db/pg.ts keepDateText) applies to anything
+// that reaches the store. `asOf` for DevOps is the import's own date
+// (`SourceImport.importedAt`), so a snapshot's burn never drifts with the day
+// it is viewed.
+//
+// FUNCTIONS, by module (each one pure, each one tested):
+//
+//   src/plans/parsePlanExport.ts
+//     parsePlanExport(html: string): PlanExport          throws PlanImportError
+//   src/plans/parseDevopsCsv.ts
+//     parseDevopsCsv(text: string): DevopsExport         throws PlanImportError
+//   src/engine/devopsMatch.ts
+//     matchNames(projectNames: ProjectName[], projects: NamedProject[]): NameRef[]
+//     matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
+//   src/engine/burn.ts
+//     storyProgress(state: string): StoryProgress
+//     effortByName(items: DevopsItem[], report: MatchReport): Map<string, NameEffort>
+//     weeklyBurn(stories: DevopsItem[]): WeekPoint[]
+//     burnRate(weekly: WeekPoint[], asOf: IsoDate, history?: BurnSample[]): BurnRate
+//     plannedCurve(backlogMD: number, leaves: PlanTask[]): WeekPoint[]
+//     forecast(remainingMD: number, rate: BurnRate, asOf: IsoDate, planEnd: IsoDate | null): Forecast
+//     deliveryGroups(links: PlanLink[], plans: PlanProject[], projects: NamedProject[]): DeliveryGroup[]
+//     groupTotals(input: GroupTotalsInput): GroupTotals
+
+import type { ID, Project, ProjectName } from './types';
+
+export type { ProjectName };
+
+/** 'YYYY-MM-DD'. */
+export type IsoDate = string;
+
+/** The slice of a project the plan modules read. */
+export type NamedProject = Pick<Project, 'id' | 'name' | 'archived'>;
+
+// ---------------------------------------------------------------------------
+// The planning tool's export (schedule)
+// ---------------------------------------------------------------------------
+
+/**
+ * Normalised from the tool's Italian states: Da avviare -> not-started,
+ * In corso -> in-progress, Completato -> done, On hold -> on-hold. Anything
+ * else is not-started, as the tool itself does on load.
+ */
+export type PlanTaskStatus = 'not-started' | 'in-progress' | 'done' | 'on-hold';
+
+export interface PlanTask {
+  /** The tool's own uid, stable across exports. */
+  id: string;
+  /** 1 = phase, 2 = task, 3 = sub-task; clamped to 1..3 as the tool does. */
+  level: 1 | 2 | 3;
+  name: string;
+  /** The tool's short owner label ('' when none). Never an email. */
+  owner: string;
+  start: IsoDate | null;
+  end: IsoDate | null;
+  status: PlanTaskStatus;
+  /** % complete as reported, 0..100. */
+  pct: number;
+  /** True when the next task is not deeper than this one: the tool's own rule. */
+  leaf: boolean;
+  /** Ids of tasks this one depends on. */
+  deps: string[];
+}
+
+export interface PlanProject {
+  /** The tool's project uid, stable across exports: what a `PlanLink` points at. */
+  id: string;
+  name: string;
+  /** The tool's short lead label ('' when none). */
+  lead: string;
+  closed: boolean;
+  /** In the tool's order: a phase is followed by its tasks. */
+  tasks: PlanTask[];
+}
+
+export interface PlanExport {
+  kind: 'plan';
+  /** The tool's own save timestamp (ISO), when it carries one. */
+  savedAt: string | null;
+  rev: number | null;
+  projects: PlanProject[];
+}
+
+// ---------------------------------------------------------------------------
+// The DevOps extract (effort)
+// ---------------------------------------------------------------------------
+
+export interface DevopsItem {
+  /** The DevOps work item id, as text. */
+  id: string;
+  /** 'User Story', 'Feature', 'Epic', 'Task', 'Bug', ... as exported. */
+  type: string;
+  title: string;
+  /** The `Effort` column. Man-days on a User Story; ignored on every other type. */
+  effort: number | null;
+  /** The DevOps state, as exported. */
+  state: string;
+  parent: string | null;
+  /** Every tag, trimmed, de-duplicated, in export order. */
+  tags: string[];
+  /** Present when the extract carries a Closed Date column. */
+  closedDate: IsoDate | null;
+  /** Present when the extract carries an Activated Date column. */
+  activatedDate: IsoDate | null;
+}
+
+export interface DevopsExport {
+  kind: 'devops';
+  /** The header names found, in order: says which optional columns were present. */
+  columns: string[];
+  items: DevopsItem[];
+}
+
+/** Why a file was refused, in words the import UI can show as they are. */
+export type PlanImportErrorCode =
+  | 'not-a-plan-export' // no <script id="app-data"> block
+  | 'unreadable-plan' // the block is not JSON, or has no projects array
+  | 'not-a-devops-extract' // no header row with ID / Work Item Type / State
+  | 'missing-column'; // a required column is absent (detail names it)
+
+export interface PlanImportErrorShape {
+  code: PlanImportErrorCode;
+  /** For `missing-column`: the column's name. Never a cell value. */
+  detail?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Stored imports (append-only, outside the AppState snapshot)
+// ---------------------------------------------------------------------------
+
+export type SourceKind = 'plan' | 'devops';
+
+export interface SourceImport<P extends PlanExport | DevopsExport = PlanExport | DevopsExport> {
+  id: string;
+  kind: P['kind'];
+  /** ISO timestamp of the upload. The `asOf` of everything computed from it. */
+  importedAt: string;
+  /** The uploader's app_user id, when known. */
+  importedBy: string | null;
+  /** The uploaded file's name, shown beside the import date. */
+  sourceLabel: string;
+  payload: P;
+}
+
+/** GET /api/plans */
+export interface PlanSources {
+  plan: SourceImport<PlanExport> | null;
+  devops: SourceImport<DevopsExport> | null;
+  /** Newest first, at most 26 of each, the latest included. */
+  history: {
+    plan: SourceImport<PlanExport>[];
+    devops: SourceImport<DevopsExport>[];
+  };
+}
+
+/** POST /api/plans body. Answered 201 `{ import }`, or 200 `{ duplicate: true }`. */
+export interface PlanSourceUpload {
+  kind: SourceKind;
+  sourceLabel: string;
+  payload: PlanExport | DevopsExport;
+}
+
+// ---------------------------------------------------------------------------
+// Links (in the AppState snapshot: `AppState.planLinks`, schema v15)
+// ---------------------------------------------------------------------------
+
+/** One quotation linked to one plan. Many-to-many; the pair is unique. */
+export interface PlanLink {
+  projectId: ID;
+  /** A `PlanProject.id`. No foreign key: plans live in the imported payload. */
+  planId: string;
+}
+
+// ---------------------------------------------------------------------------
+// Matching
+// ---------------------------------------------------------------------------
+
+export interface NameRef {
+  /** `projectNameKey(name)`. */
+  key: string;
+  /** The display spelling: the standard name, else the most used spelling. */
+  name: string;
+}
+
+export type MatchRule =
+  | 'own-tag'
+  | 'own-tags-parent'
+  | 'inherited'
+  | 'prefix'
+  | 'ambiguous'
+  | 'unmatched';
+
+export interface StoryMatch {
+  storyId: string;
+  /** `NameRef.key`, or null for ambiguous / unmatched. */
+  nameKey: string | null;
+  rule: MatchRule;
+  /** For ambiguous: the names it could be. For prefix: the tag that matched. */
+  candidates: string[];
+  /** For inherited / own-tags-parent: the ancestor that decided. */
+  decidedBy: string | null;
+}
+
+export interface UnmatchedTag {
+  tag: string;
+  stories: number;
+  sizedStories: number;
+  md: number;
+}
+
+export interface MatchReport {
+  /** One per live (non-Removed) User Story, in export order. */
+  matches: StoryMatch[];
+  ambiguous: StoryMatch[];
+  byPrefix: StoryMatch[];
+  /** Tags carried by unmatched stories, most MD first. */
+  unmatchedTags: UnmatchedTag[];
+  /** Stories with no tags at all (and no matching ancestor). */
+  untagged: number;
+  /** Names no story matched. */
+  unusedNames: NameRef[];
+}
+
+// ---------------------------------------------------------------------------
+// Effort, burn, forecast
+// ---------------------------------------------------------------------------
+
+export type StoryProgress = 'done' | 'in-flight' | 'not-started' | 'removed';
+
+export interface NameEffort {
+  nameKey: string;
+  /** Live stories matched to the name. */
+  stories: number;
+  /** Of those, how many carry an Effort. */
+  sized: number;
+  /** Sum of Effort over live sized stories: the DevOps backlog estimate. */
+  backlogMD: number;
+  burnedMD: number;
+  inFlightMD: number;
+  notStartedMD: number;
+}
+
+/** A Monday, the MD closed that week, and the running total. */
+export interface WeekPoint {
+  week: IsoDate;
+  md: number;
+  cumulative: number;
+}
+
+/** One past import's burned total, for the rate fallback. */
+export interface BurnSample {
+  at: IsoDate;
+  burnedMD: number;
+}
+
+export type RateBasis = 'closed-dates' | 'import-history' | 'none';
+
+export interface BurnRate {
+  /** MD per week, or null when there is no basis for one. */
+  mdPerWeek: number | null;
+  basis: RateBasis;
+  /** Weeks the rate is averaged over (4 for closed dates). */
+  windowWeeks: number;
+  from: IsoDate | null;
+  to: IsoDate | null;
+}
+
+export interface Forecast {
+  remainingMD: number;
+  /** asOf + remaining / rate. Null when there is no rate or it is 0: never a date. */
+  finish: IsoDate | null;
+  /** The latest end date among the group's plans. */
+  planEnd: IsoDate | null;
+  /** Whole weeks, finish - planEnd; positive = late. Null when either is null. */
+  slipWeeks: number | null;
+}
+
+export interface DeliveryGroup {
+  /** Stable across renders: derived from the sorted member ids. */
+  id: string;
+  /** The group's name keys, joined for display by the view. */
+  nameKeys: string[];
+  projectIds: ID[];
+  planIds: string[];
+}
+
+export interface GroupTotalsInput {
+  group: DeliveryGroup;
+  efforts: Map<string, NameEffort>;
+  /** projectId -> man-days (computeCost(state).projectMD). */
+  projectMD: Map<ID, number>;
+  /** The projects, to drop archived and descoped from the quote. */
+  projects: Pick<Project, 'id' | 'archived' | 'descoped'>[];
+  plans: PlanProject[];
+  /** The group's live matched stories, for the weekly burn. */
+  stories: DevopsItem[];
+  asOf: IsoDate;
+  history?: BurnSample[];
+}
+
+export interface GroupTotals {
+  groupId: string;
+  /** Null when the group has no quotation (a plan nobody linked). */
+  quotedMD: number | null;
+  effort: Omit<NameEffort, 'nameKey'>;
+  /** quoted - backlog; positive = room left in the quote. Null without a quote. */
+  headroomMD: number | null;
+  rate: BurnRate;
+  forecast: Forecast;
+  actual: WeekPoint[];
+  planned: WeekPoint[];
+}
