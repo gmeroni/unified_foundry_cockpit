@@ -8,7 +8,6 @@ import type {
   PlanSources,
   PlanTask,
   SourceImport,
-  WeekPoint,
 } from '@/domain/plan';
 import { fxProject } from '@/test/fixtures';
 import {
@@ -21,7 +20,6 @@ import {
   monthTicks,
   niceTicks,
   paceNeeded,
-  plannedAt,
   portfolioFigures,
   quietLine,
   rateBasisText,
@@ -258,23 +256,6 @@ describe('row wording', () => {
   });
 });
 
-describe('plannedAt', () => {
-  const planned: WeekPoint[] = [
-    { week: '2026-12-07', md: 7, cumulative: 7 },
-    { week: '2026-12-14', md: 7, cumulative: 14 },
-  ];
-  it('is zero before the curve, interpolated inside a week and flat after it', () => {
-    expect(plannedAt(planned, '2026-12-06')).toBe(0);
-    expect(plannedAt(planned, '2026-12-09')).toBe(3); // Wednesday: 3 of 7 days
-    expect(plannedAt(planned, '2026-12-14')).toBe(8); // Monday: 7 + 1 of 7
-    expect(plannedAt(planned, '2026-12-20')).toBe(14); // Sunday: the whole week
-    expect(plannedAt(planned, '2027-02-01')).toBe(14);
-  });
-  it('is null with no curve', () => {
-    expect(plannedAt([], '2026-12-09')).toBeNull();
-  });
-});
-
 describe('paceNeeded', () => {
   it('divides the remaining MD by whole weeks, rounded up', () => {
     expect(paceNeeded(60, '2026-12-16', '2027-01-06')).toEqual({
@@ -340,7 +321,7 @@ describe('statStrip', () => {
     expect(s.deliveringPerWeek).toBe(2.5); // 10 MD in the four whole weeks / 4
     expect(s.basis).toBe('from Closed Dates, last 4 weeks');
     // Behind = planned at asOf - burned, and the plan has run most of its length.
-    const planned = plannedAt(row.totals.planned, m.asOf)!;
+    const planned = row.totals.plannedToDateMD!;
     expect(s.behindMD).toBeCloseTo(planned - 10, 3);
     expect(s.behindMD!).toBeGreaterThan(40);
   });

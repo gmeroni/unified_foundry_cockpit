@@ -112,8 +112,9 @@ export interface PlanSourcesState {
   /** Fetch again. Keeps the sources already held while it runs. */
   refresh: () => void;
   /**
-   * Upload one parsed file. Resolves 'imported' (and refreshes) or 'duplicate'
-   * (nothing stored, nothing to refresh); REJECTS with a PlanSourcesFailure.
+   * Upload one parsed file. Resolves 'imported' or 'duplicate' (no new row;
+   * the server re-dated the stored one) and refreshes on either; REJECTS with
+   * a PlanSourcesFailure.
    * An import that fails does not move `status` to 'error': the page still has
    * its sources, and the caller owns the message for the upload it attempted.
    */
@@ -162,7 +163,8 @@ export function usePlanSources(): PlanSourcesState {
 
   const importSource = useCallback(async (upload: PlanSourceUpload) => {
     const outcome = await postPlanSource(upload);
-    if (outcome === 'imported' && mounted.current) {
+    // A duplicate refreshes too: the server moved that import's date to now.
+    if (mounted.current) {
       setStatus('loading');
       setNonce((n) => n + 1);
     }

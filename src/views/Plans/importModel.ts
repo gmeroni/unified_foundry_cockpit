@@ -107,7 +107,10 @@ export async function importFile(
     const payload = kind === 'plan' ? parsePlanExport(text) : parseDevopsCsv(text);
     const outcome = await importSource({ kind, sourceLabel: file.name, payload });
     return outcome === 'duplicate'
-      ? { tone: 'info', message: `${IMPORT_COPY[kind].noun} already imported, nothing changed.` }
+      ? {
+          tone: 'info',
+          message: `${IMPORT_COPY[kind].noun} already imported with this content. It is dated today now; nothing else changed.`,
+        }
       : { tone: 'success', message: `${IMPORT_COPY[kind].noun} imported from ${file.name}.` };
   } catch (error) {
     return { tone: 'error', message: importErrorMessage(error) };

@@ -48,12 +48,24 @@ import { PlanTimeline } from './PlanTimeline';
 import { timelineHead } from './timelineModel';
 import { PlansEmpty } from './PlansEmpty';
 import { PlansHero } from './PlansHero';
+import type { DeliveryGroup } from '@/domain/plan';
 import { buildPlansModel } from './plansModel';
 import { PLANS_VIEWS, parsePlansView, plansHref, type PlansView } from './plansView';
 
 export interface PlansProps {
   /** The session may import and link. A hint for the UI; the endpoints decide. */
   canEdit: boolean;
+}
+
+/** A member that names a group across renames: its first name key, else its first plan. */
+function anchorOf(group: DeliveryGroup): string {
+  const key = group.nameKeys[0];
+  return key !== undefined ? `n:${key}` : `p:${group.planIds[0] ?? ''}`;
+}
+
+function holdsAnchor(group: DeliveryGroup, anchor: string): boolean {
+  const value = anchor.slice(2);
+  return anchor.startsWith('n:') ? group.nameKeys.includes(value) : group.planIds.includes(value);
 }
 
 export function Plans({ canEdit }: PlansProps) {
@@ -93,12 +105,21 @@ export function Plans({ canEdit }: PlansProps) {
     [sources, data.projects, data.projectNames, data.planLinks, cost.projectMD],
   );
 
-  const [groupChoice, setGroupChoice] = useState<string | null>(null);
+  // THE GROUP IS REMEMBERED BY A MEMBER, NOT BY ITS ID. A group's id is built
+  // from its members, so linking a plan on the Links view renames it; held by
+  // id, the Burn view would drop back to the first group after every link.
+  const [groupAnchor, setGroupAnchor] = useState<string | null>(null);
   const [planChoice, setPlanChoice] = useState<string | null>(null);
   const selectedGroupId =
-    model.groups.find((g) => g.group.id === groupChoice)?.group.id ??
+    (groupAnchor !== null
+      ? model.groups.find((g) => holdsAnchor(g.group, groupAnchor))?.group.id
+      : undefined) ??
     model.groups[0]?.group.id ??
     null;
+  const selectGroup = (id: string) => {
+    const row = model.groups.find((g) => g.group.id === id);
+    if (row) setGroupAnchor(anchorOf(row.group));
+  };
   const selectedPlanId =
     model.plans.find((p) => p.id === planChoice)?.id ?? model.plans[0]?.id ?? null;
 
@@ -174,7 +195,7 @@ export function Plans({ canEdit }: PlansProps) {
           report={<MatchReport model={model} />}
         />
       ) : (
-        <PlanBurn model={model} selectedGroupId={selectedGroupId} onSelectGroup={setGroupChoice} />
+        <PlanBurn model={model} selectedGroupId={selectedGroupId} onSelectGroup={selectGroup} />
       )}
     </>
   );

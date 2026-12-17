@@ -117,6 +117,28 @@ describe('parseDevopsCsv: format handling', () => {
   });
 });
 
+describe('parseDevopsCsv: hygiene', () => {
+  const csv = (rows: string[]) => ['ID;Work Item Type;Title;Effort;State', ...rows].join('\n');
+
+  it('reads a negative effort as unsized, never as a subtraction', () => {
+    expect(parseDevopsCsv(csv(['1;User Story;A;-3;New'])).items[0].effort).toBeNull();
+  });
+
+  it('keeps one row per id, the first', () => {
+    const out = parseDevopsCsv(
+      csv(['1;User Story;A;2;New', '1;User Story;A again;5;New', '2;Task;B;;New']),
+    );
+    expect(out.items.map((i) => [i.id, i.effort])).toEqual([
+      ['1', 2],
+      ['2', null],
+    ]);
+  });
+
+  it('drops NUL characters, which Postgres refuses in jsonb', () => {
+    expect(parseDevopsCsv(csv(['1;User Story;A\u0000B;1;New'])).items[0].title).toBe('AB');
+  });
+});
+
 describe('parseDevopsCsv: dates', () => {
   const dates = (rows: string[]) =>
     parseDevopsCsv(

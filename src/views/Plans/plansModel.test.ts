@@ -179,6 +179,17 @@ describe('buildPlansModel', () => {
     expect(m.groups.some((g) => g.label === 'Tidewater')).toBe(false);
   });
 
+  it('lists effort matched to a name no live quotation carries, and counts it in no group', () => {
+    const m = buildPlansModel({
+      sources: sources(null, devops('2026-12-16', [story('s1', ['Tidewater'], { effort: 6 })])),
+      state: { ...state(), projectNames: [{ id: 'n1', name: 'Tidewater' }] },
+      projectMD,
+      today: '2026-12-17',
+    });
+    expect(m.orphans).toEqual([{ key: 'tidewater', name: 'Tidewater', stories: 1, backlogMD: 6 }]);
+    expect(m.portfolio.backlogMD).toBe(0);
+  });
+
   it('reports links whose plan left the export', () => {
     const m = buildPlansModel({
       sources: sources([plan('A', '2026-12-31')], null),
@@ -190,6 +201,14 @@ describe('buildPlansModel', () => {
       today: '2026-12-17',
     });
     expect(m.staleLinks).toEqual([{ projectId: 'l1', planId: 'GONE' }]);
+    // No export at all: nothing has left it.
+    const none = buildPlansModel({
+      sources: sources(null, null),
+      state: state([{ projectId: 'l1', planId: 'GONE' }]),
+      projectMD,
+      today: '2026-12-17',
+    });
+    expect(none.staleLinks).toEqual([]);
   });
 
   it("feeds past extracts to the rate as history, re-matched with today's names", () => {

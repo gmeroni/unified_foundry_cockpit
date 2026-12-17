@@ -12,6 +12,7 @@ import {
   plannedCurve,
   storyProgress,
   weeklyBurn,
+  plannedTo,
 } from './burn';
 import { matchNames, matchStories } from './devopsMatch';
 
@@ -565,5 +566,18 @@ describe('the full pipeline on the closed-date fixture', () => {
     expect(t.rate).toMatchObject({ mdPerWeek: 2, basis: 'import-history', windowWeeks: 1 });
     // 13.5 / 2 = 6.75 weeks = 47.25 days -> 48 days after 17 Dec
     expect(t.forecast.finish).toBe('2027-02-03');
+  });
+});
+
+describe('plannedTo', () => {
+  it('counts leaf days to asOf inclusive, so a week the plan has not reached is zero', () => {
+    // 8 MD over Thu 10 Dec .. Sun 13 Dec: 2 MD a day.
+    const leaves = [leaf('a', '2026-12-10', '2026-12-13')];
+    expect(plannedTo(8, leaves, '2026-12-07')).toBe(0); // the Monday before it starts
+    expect(plannedTo(8, leaves, '2026-12-11')).toBe(4);
+    expect(plannedTo(8, leaves, '2027-01-01')).toBe(8);
+  });
+  it('is null with no dated leaf', () => {
+    expect(plannedTo(8, [leaf('a', null, null)], '2026-12-11')).toBeNull();
   });
 });

@@ -42,21 +42,26 @@ import { normaliseProjectName, projectNameKey } from '@/derive/projectNames';
 const MAX_DEPTH = 10;
 
 /**
- * The names stories are matched against: the standard list when it has entries,
- * else the distinct names of NON-archived projects -- spelled as most projects
- * spell them (first seen on a tie).
+ * The names stories are matched against: the standard list, in its order and
+ * spelling, THEN every other distinct name of a NON-archived project -- spelled
+ * as most projects spell it (first seen on a tie).
+ *
+ * THE UNION, NOT THE STANDARD LIST ALONE. A delivery group is keyed by its
+ * projects' own names (burn.ts `deliveryGroups`), so a quotation whose name is
+ * off the standard list still forms a group -- and with the list alone, no
+ * story could ever match it: its group would read "no DevOps work" however its
+ * stories are tagged. Filling the list in part would silently empty those
+ * groups. Off-list names are drift the Project Estimates page already reports;
+ * they are not a reason to drop the effort.
  */
 export function matchNames(projectNames: ProjectName[], projects: NamedProject[]): NameRef[] {
   const out: NameRef[] = [];
-  if (projectNames.length > 0) {
-    const seen = new Set<string>();
-    for (const n of projectNames) {
-      const key = projectNameKey(n.name);
-      if (key === '' || seen.has(key)) continue;
-      seen.add(key);
-      out.push({ key, name: normaliseProjectName(n.name) });
-    }
-    return out;
+  const seen = new Set<string>();
+  for (const n of projectNames) {
+    const key = projectNameKey(n.name);
+    if (key === '' || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, name: normaliseProjectName(n.name) });
   }
   const spellings = new Map<string, Map<string, number>>();
   for (const p of projects) {
@@ -69,6 +74,7 @@ export function matchNames(projectNames: ProjectName[], projects: NamedProject[]
     spellings.set(key, counts);
   }
   for (const [key, counts] of spellings) {
+    if (seen.has(key)) continue;
     let best = '';
     let bestN = 0;
     for (const [spelling, n] of counts) {

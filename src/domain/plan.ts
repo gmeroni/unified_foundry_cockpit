@@ -46,9 +46,8 @@
 //   5. unmatched          counted nowhere, reported with its tags and MD.
 //
 // Removed stories are dropped before matching: they are neither backlog nor
-// burn. The names come from `AppState.projectNames` when that list has
-// entries, otherwise from the distinct names of non-archived projects
-// (`matchNames`).
+// burn. The names are `AppState.projectNames` (the standard list) plus every
+// other distinct name of a non-archived project (`matchNames` says why both).
 //
 // STORY PROGRESS (src/engine/burn.ts `storyProgress`), from the DevOps state:
 //   done         Completed, Closed
@@ -370,4 +369,6 @@ export interface GroupTotals {
   forecast: Forecast;
   actual: WeekPoint[];
   planned: WeekPoint[];
+  /** Planned cumulative MD on asOf, to the day (burn.ts plannedTo); null with no dated leaf. */
+  plannedToDateMD: number | null;
 }

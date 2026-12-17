@@ -43,8 +43,16 @@ export function parsePlanExport(html: string): PlanExport {
     kind: 'plan',
     savedAt: typeof data.savedAt === 'string' ? data.savedAt : null,
     rev: typeof data.rev === 'number' && Number.isFinite(data.rev) ? data.rev : null,
-    projects: data.projects.map(toProject),
+    // A plan's id is what a link points at: trimmed, and a plan with none (or a
+    // repeat of an earlier id) is dropped rather than sent -- the server refuses
+    // an unlinkable id, which would fail the whole upload for one bad row.
+    projects: uniqueIds(data.projects.map(toProject)),
   };
+}
+
+function uniqueIds(projects: PlanProject[]): PlanProject[] {
+  const seen = new Set<string>();
+  return projects.filter((p) => p.id !== '' && !seen.has(p.id) && (seen.add(p.id), true));
 }
 
 function toProject(raw: unknown): PlanProject {
@@ -58,7 +66,7 @@ function toProject(raw: unknown): PlanProject {
     return toTask(isRecord(t) ? t : {}, level, leaf);
   });
   return {
-    id: str(p.id),
+    id: str(p.id).trim(),
     name: str(p.name),
     lead: '',
     closed: !!p.planClosed,

@@ -26,7 +26,7 @@
 //     there, and a number would pretend there is.
 //   * A SLIP is whole weeks (the engine rounds); 0 reads "on plan".
 
-import type { BurnRate, IsoDate, WeekPoint } from '@/domain/plan';
+import type { BurnRate, IsoDate } from '@/domain/plan';
 import { formatDate, formatMD } from '@/lib/format';
 import type { PlanGroupRow, PlansModel } from './plansModel';
 import type { ViewHead } from './plansView';
@@ -225,23 +225,6 @@ export function hasEffort(model: PlansModel, row: PlanGroupRow): boolean {
 // The stat strip
 // ---------------------------------------------------------------------------
 
-/** The planned cumulative at `asOf`, interpolated across the week it falls in. */
-export function plannedAt(planned: WeekPoint[], asOf: IsoDate): number | null {
-  if (planned.length === 0) return null;
-  const t = dayNum(asOf);
-  let before = 0;
-  for (const p of planned) {
-    const start = dayNum(p.week);
-    if (t < start) return r4(before);
-    if (t < start + 7) {
-      const daysIn = t - start + 1;
-      return r4(before + p.md * (daysIn / 7));
-    }
-    before = p.cumulative;
-  }
-  return r4(before);
-}
-
 export type NeedState = 'ok' | 'done' | 'no-plan' | 'past';
 
 export interface PaceNeed {
@@ -282,7 +265,7 @@ export interface StatStrip {
 
 export function statStrip(row: PlanGroupRow, asOf: IsoDate): StatStrip {
   const { totals } = row;
-  const planned = plannedAt(totals.planned, asOf);
+  const planned = totals.plannedToDateMD;
   const remainingMD = Math.max(0, r4(totals.effort.backlogMD - totals.effort.burnedMD));
   return {
     burnedMD: totals.effort.burnedMD,

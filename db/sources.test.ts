@@ -218,6 +218,33 @@ describe('insertSourceImport and readPlanSources', () => {
     expect(await db.query('SELECT 1 FROM source_import')).toHaveLength(1);
   });
 
+  it('moves a duplicate to the front: the same content re-imported is the latest again', async () => {
+    await insertSourceImport(db, planUpload(1), {
+      importedBy: null,
+      importedAt: '2026-12-01T09:00:00.000Z',
+    });
+    await insertSourceImport(db, planUpload(2), {
+      importedBy: null,
+      importedAt: '2026-12-08T09:00:00.000Z',
+    });
+    await insertSourceImport(
+      db,
+      { ...planUpload(1), sourceLabel: 'again.html' },
+      { importedBy: 'x', importedAt: '2026-12-15T09:00:00.000Z' },
+    );
+    const sources = await readPlanSources(db);
+    expect(sources.plan?.payload.rev).toBe(1);
+    expect(sources.plan?.importedAt).toBe('2026-12-15T09:00:00.000Z');
+    expect(sources.plan?.sourceLabel).toBe('again.html');
+    expect(sources.history.plan).toHaveLength(2);
+    // Never backwards: an older timestamp leaves the row where it is.
+    await insertSourceImport(db, planUpload(1), {
+      importedBy: null,
+      importedAt: '2026-11-01T09:00:00.000Z',
+    });
+    expect((await readPlanSources(db)).plan?.importedAt).toBe('2026-12-15T09:00:00.000Z');
+  });
+
   it('reads an empty store as nulls and empty histories', async () => {
     expect(await readPlanSources(db)).toEqual({
       plan: null,

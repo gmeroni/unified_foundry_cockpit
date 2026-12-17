@@ -205,7 +205,8 @@ describe('import messages', () => {
     );
     expect(await importFile('plan', file, async () => 'duplicate')).toEqual({
       tone: 'info',
-      message: 'Plan export already imported, nothing changed.',
+      message:
+        'Plan export already imported with this content. It is dated today now; nothing else changed.',
     });
   });
 

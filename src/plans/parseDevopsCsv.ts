@@ -94,7 +94,9 @@ function parseRows(text: string, delim: string): string[][] {
 
 function parseEffort(raw: string): number | null {
   const t = raw.trim().replace(',', '.');
-  if (t === '' || !/^-?\d+(\.\d+)?$/.test(t)) return null;
+  // Unsigned only: a negative effort would SUBTRACT from a backlog, and no
+  // estimate is below zero. It reads as unsized, like any other non-number.
+  if (t === '' || !/^\d+(\.\d+)?$/.test(t)) return null;
   return Number(t);
 }
 
@@ -143,7 +145,8 @@ function resolveDateColumn(values: string[]): (IsoDate | null)[] {
 }
 
 export function parseDevopsCsv(text: string): DevopsExport {
-  const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  // NUL is dropped: Postgres refuses it inside jsonb, and no field means it.
+  const body = (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).replace(/\u0000/g, '');
   const firstLine = body.split(/\r\n|\n|\r/, 1)[0] ?? '';
   const delim = firstLine.includes(';') ? ';' : ',';
   const rows = parseRows(body, delim);
@@ -177,7 +180,7 @@ export function parseDevopsCsv(text: string): DevopsExport {
   const closed = iClosed >= 0 ? resolveDateColumn(data.map((r) => cell(r, iClosed))) : [];
   const activated = iActivated >= 0 ? resolveDateColumn(data.map((r) => cell(r, iActivated))) : [];
 
-  const items: DevopsItem[] = data.map((r, n) => ({
+  const all: DevopsItem[] = data.map((r, n) => ({
     id: cell(r, iId).trim(),
     type: cell(r, iType).trim(),
     title: cell(r, iTitle).trim(),
@@ -188,6 +191,11 @@ export function parseDevopsCsv(text: string): DevopsExport {
     closedDate: closed[n] ?? null,
     activatedDate: activated[n] ?? null,
   }));
+
+  // ONE ROW PER ID, the first kept. A query that joins links can repeat a work
+  // item, and a repeated story would be counted twice in every effort sum.
+  const seenIds = new Set<string>();
+  const items = all.filter((i) => !seenIds.has(i.id) && (seenIds.add(i.id), true));
 
   return { kind: 'devops', columns, items };
 }

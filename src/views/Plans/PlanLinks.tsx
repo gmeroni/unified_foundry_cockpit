@@ -35,6 +35,9 @@ import type { ID, Project } from '@/domain/types';
 import { formatDate, formatMD } from '@/lib/format';
 import type { ReactNode } from 'react';
 import { alsoLinkedTo, linkedProjects, planRows, trayItems, type TrayFilter } from './linksModel';
+
+/** This board's own drag payload, so a drop target can tell a quotation from stray text. */
+const DRAG_TYPE = 'application/x-cockpit-project';
 import type { PlansModel } from './plansModel';
 
 export interface PlanLinksProps {
@@ -135,6 +138,7 @@ export function PlanLinks({
   };
 
   const unlink = (projectId: ID, planId: string, planName: string) => {
+    if (!canEdit) return;
     const project = projectById.get(projectId);
     onUnlink(projectId, planId);
     announce(`Unlinked ${project?.name ?? 'quotation'} from ${planName}.`);
@@ -146,7 +150,11 @@ export function PlanLinks({
   };
 
   const dragOverPlan = (planId: string) => (e: DragEvent<HTMLElement>) => {
-    if (dragId === null) return;
+    // THE EVENT SAYS WHAT IS DRAGGED, not `dragId`. State set in dragstart is
+    // only visible after a re-render, and a quick drag can reach its target and
+    // drop before one: refusing the dragover then refuses the drop. The types
+    // list is readable during dragover (the data is not).
+    if (dragId === null && !e.dataTransfer?.types.includes(DRAG_TYPE)) return;
     e.preventDefault(); // what makes the element a drop target
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     if (overPlan !== planId) setOverPlan(planId);
@@ -154,7 +162,7 @@ export function PlanLinks({
 
   const dropOnPlan = (planId: string) => (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
-    const id = e.dataTransfer?.getData('text/plain') || dragId;
+    const id = e.dataTransfer?.getData(DRAG_TYPE) || dragId;
     endDrag();
     if (id) link(id, planId);
   };
@@ -377,6 +385,7 @@ export function PlanLinks({
                                 setDragId(item.project.id);
                                 // Firefox starts no drag without data; the id is the honest payload.
                                 e.dataTransfer?.setData('text/plain', item.project.id);
+                                e.dataTransfer?.setData(DRAG_TYPE, item.project.id);
                                 if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
                               }
                             : undefined

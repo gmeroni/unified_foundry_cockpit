@@ -223,6 +223,28 @@ export function plannedCurve(backlogMD: number, leaves: PlanTask[]): WeekPoint[]
   return toWeekPoints(byWeek);
 }
 
+/**
+ * The planned cumulative MD on `asOf`, inclusive, by the same spreading rule
+ * as plannedCurve but to the DAY: interpolating a weekly point instead puts
+ * MD on days of a week the leaves do not cover (a plan starting on Thursday
+ * would be "behind" on the Monday before it began). Null with no dated leaf.
+ */
+export function plannedTo(backlogMD: number, leaves: PlanTask[], asOf: IsoDate): number | null {
+  const t = dayNum(asOf);
+  let totalDays = 0;
+  let doneDays = 0;
+  for (const l of leaves) {
+    if (l.start === null || l.end === null) continue;
+    const s = dayNum(l.start);
+    const e = dayNum(l.end);
+    if (e < s) continue;
+    totalDays += e - s + 1;
+    doneDays += Math.max(0, Math.min(e, t) - s + 1);
+  }
+  if (totalDays === 0) return null;
+  return r4((backlogMD / totalDays) * doneDays);
+}
+
 export function forecast(
   remainingMD: number,
   rate: BurnRate,
@@ -371,5 +393,6 @@ export function groupTotals(input: GroupTotalsInput): GroupTotals {
         : forecast(effort.backlogMD - effort.burnedMD, rate, asOf, planEnd),
     actual,
     planned: plannedCurve(effort.backlogMD, leaves),
+    plannedToDateMD: plannedTo(effort.backlogMD, leaves, asOf),
   };
 }

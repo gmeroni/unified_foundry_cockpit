@@ -80,7 +80,9 @@ export function planRows(
     return {
       id: plan.id,
       name: plan.name,
-      quotations: linkedProjects(plan.id, projects, planLinks).length,
+      // Archived quotations stay listed (with their chip) but are not counted:
+      // the burn's groups leave them out, and the two must agree.
+      quotations: linkedProjects(plan.id, projects, planLinks).filter((p) => !p.archived).length,
       tasks: plan.tasks.length,
       end,
     };
@@ -172,6 +174,9 @@ export interface ReportSummary {
   ambiguousMD: number;
   prefixStories: number;
   untagged: number;
+  /** Matched a name no live quotation carries: counted in no group. */
+  orphanStories: number;
+  orphanMD: number;
 }
 
 function effortOf(items: Map<string, DevopsItem>, id: string): number {
@@ -201,6 +206,8 @@ export function reportSummary(model: PlansModel): ReportSummary | null {
     ambiguousMD: report.ambiguous.reduce((s, m) => s + effortOf(items, m.storyId), 0),
     prefixStories: report.byPrefix.length,
     untagged: report.untagged,
+    orphanStories: model.orphans.reduce((n, o) => n + o.stories, 0),
+    orphanMD: model.orphans.reduce((n, o) => n + o.backlogMD, 0),
   };
 }
 
@@ -226,6 +233,12 @@ export function reportClaim(model: PlansModel): ReportClaim {
         (s.ambiguousStories > 0
           ? ` ${plural(s.ambiguousStories, 'more story', 'more stories')} could belong to two.`
           : ''),
+    };
+  }
+  if (s.orphanStories > 0) {
+    return {
+      claim: `${plural(s.orphanStories, 'story', 'stories')} match a name no live quotation carries, ${formatMD(s.orphanMD)} unattributed`,
+      note: `${model.orphans.map((o) => o.name).join(', ')}: every quotation with that name is archived, so no group counts the effort.`,
     };
   }
   if (s.ambiguousStories > 0) {

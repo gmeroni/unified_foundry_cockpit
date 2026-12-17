@@ -51,6 +51,15 @@ describe('parsePlanExport: shape', () => {
     expect(plan.projects.map((p) => p.closed)).toEqual([false, true, false]);
   });
 
+  it('trims plan ids and drops a plan with none or a repeated one', () => {
+    const r = parsePlanExport(
+      wrap(
+        '{"projects":[{"id":" a ","name":"A","tasks":[]},{"id":"","name":"B","tasks":[]},{"id":"a","name":"C","tasks":[]}]}',
+      ),
+    );
+    expect(r.projects.map((p) => [p.id, p.name])).toEqual([['a', 'A']]);
+  });
+
   it('returns null savedAt and rev when the tool omits them', () => {
     const r = parsePlanExport(wrap('{"projects":[]}'));
     expect(r).toEqual({ kind: 'plan', savedAt: null, rev: null, projects: [] });

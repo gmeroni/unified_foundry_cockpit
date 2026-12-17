@@ -330,7 +330,8 @@ opposite sides of the snapshot line.
   as stale rather than hiding them.
 - **`source_import`** is not. It holds the uploaded plan exports and DevOps
   extracts, append-only, one row per distinct payload (`payload_hash` is
-  unique, so re-uploading the same file is a no-op). It is outside
+  unique). Re-uploading content already stored adds no row but moves that
+  row's date to now, so it is the latest again (`insertSourceImport`). It is outside
   `CLEAR_ORDER` and `NOT_IN_THE_SNAPSHOT` says so, for the reason `app_user`
   is: a stale tab's autosave, a Reset or an import of a JSON file must never
   erase an upload, and an upload must never 409 somebody's autosave.
@@ -338,7 +339,7 @@ opposite sides of the snapshot line.
 ```
 GET  /api/plans   200 PlanSources       the latest of each kind + up to 26 of each   viewer
 POST /api/plans   201 { import }        the body is a PlanSourceUpload               editor
-                  200 { duplicate }     the same payload is already stored
+                  200 { duplicate }     the same payload is already stored; its date moves to now
                   400 { error }         not an upload (db/sources.ts names the path)
                   413 { error }         over 2 MB, counted on bytes read
                   403 / 401             role / session, before the body is read

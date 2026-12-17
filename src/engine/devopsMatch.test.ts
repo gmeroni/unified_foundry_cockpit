@@ -29,9 +29,15 @@ const rule = (items: DevopsItem[], id: string, names = NAMES) =>
 describe('matchNames', () => {
   const p = (id: string, name: string, archived = false) => ({ id, name, archived });
 
-  it('uses the standard list when it has entries, one ref per name', () => {
-    const refs = matchNames([{ id: 'a', name: 'Zeta  Hub' }], [p('1', 'Other')]);
-    expect(refs).toEqual([{ key: 'zeta hub', name: 'Zeta Hub' }]);
+  it('puts the standard list first, in its spelling, then every off-list project name', () => {
+    const refs = matchNames(
+      [{ id: 'a', name: 'Zeta  Hub' }],
+      [p('1', 'Other'), p('2', 'ZETA HUB'), p('3', 'Gone', true)],
+    );
+    expect(refs).toEqual([
+      { key: 'zeta hub', name: 'Zeta Hub' },
+      { key: 'other', name: 'Other' },
+    ]);
   });
 
   it('otherwise takes distinct keys of non-archived projects, most frequent spelling, first on a tie', () => {

@@ -342,6 +342,16 @@ export type InsertSourceResult =
  * two uploads of the same file racing each other cannot both insert and cannot
  * turn the loser into a 500 -- a read-then-insert would. No row back means the
  * hash was already there.
+ *
+ * A DUPLICATE IS NOT IGNORED: ITS DATE MOVES TO NOW. The same content uploaded
+ * again is a newer observation of the same state -- an extract re-exported a
+ * week later with nothing closed, or a return to an earlier export. Left at its
+ * old date, it would not be the latest: the newer, different import would keep
+ * driving the page, and every forecast would stay dated at the old import. So
+ * the stored row takes the new timestamp, label and uploader (never an older
+ * one), and the answer is still 'duplicate': no second row, nothing new to
+ * store. The import history loses that payload's earlier date, which is right:
+ * the rate fallback reads "this much was burned by then", and it still was.
  */
 export async function insertSourceImport(
   db: Queryable,
@@ -366,7 +376,15 @@ export async function insertSourceImport(
       JSON.stringify(upload.payload),
     ],
   );
-  if (rows.length === 0) return { duplicate: true };
+  if (rows.length === 0) {
+    await db.query(
+      `UPDATE source_import
+          SET imported_at = $1, imported_by = $2, source_label = $3
+        WHERE payload_hash = $4 AND imported_at < $1`,
+      [importedAt, options.importedBy, upload.sourceLabel, hashPayload(upload.payload)],
+    );
+    return { duplicate: true };
+  }
   return {
     duplicate: false,
     import: {

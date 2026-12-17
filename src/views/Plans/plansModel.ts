@@ -91,6 +91,12 @@ export interface PlansModel {
   groups: PlanGroupRow[];
   /** Links whose plan is not in the latest export. */
   staleLinks: PlanLink[];
+  /**
+   * Names stories matched that no live quotation carries (a standard name
+   * whose quotations are all archived, say). Their effort is in no group, so
+   * the matching report must not call it attributed.
+   */
+  orphans: { key: string; name: string; stories: number; backlogMD: number }[];
   portfolio: PlansPortfolio;
 }
 
@@ -135,7 +141,9 @@ export function buildPlansModel({ sources, state, projectMD, today }: PlansModel
     .sort((a, b) => a.at.localeCompare(b.at));
 
   const planIds = new Set(plans.map((p) => p.id));
-  const staleLinks = state.planLinks.filter((l) => !planIds.has(l.planId));
+  // Stale means "left the export": with no export imported there is nothing
+  // for a link to have left, so none is stale.
+  const staleLinks = planImport ? state.planLinks.filter((l) => !planIds.has(l.planId)) : [];
   const projectById = new Map(state.projects.map((p) => [p.id, p]));
   const planById = new Map(plans.map((p) => [p.id, p]));
 
@@ -216,6 +224,16 @@ export function buildPlansModel({ sources, state, projectMD, today }: PlansModel
     ),
   };
 
+  const grouped = new Set(rows.flatMap((r) => r.group.nameKeys));
+  const orphans = [...efforts.values()]
+    .filter((e) => e.stories > 0 && !grouped.has(e.nameKey))
+    .map((e) => ({
+      key: e.nameKey,
+      name: nameByKey.get(e.nameKey) ?? e.nameKey,
+      stories: e.stories,
+      backlogMD: e.backlogMD,
+    }));
+
   return {
     asOf,
     planImport,
@@ -225,6 +243,7 @@ export function buildPlansModel({ sources, state, projectMD, today }: PlansModel
     report,
     groups: rows,
     staleLinks,
+    orphans,
     portfolio,
   };
 }

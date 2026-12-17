@@ -16,6 +16,7 @@
 
 import type { HeroFigure } from '@/components/ui';
 import { formatDate, formatMD, formatSignedMD } from '@/lib/format';
+import { paceNeeded } from './burnModel';
 import type { PlanGroupRow, PlansModel } from './plansModel';
 
 /** 46 / 46.5, rounded the way formatMD rounds, without the unit. */
@@ -62,12 +63,10 @@ export function heroLede(model: PlansModel): string | undefined {
     if (slip > 0) {
       const { planEnd } = worst.totals.forecast;
       const rate = worst.totals.rate.mdPerWeek;
-      const weeksLeft = planEnd
-        ? (Date.parse(`${planEnd}T00:00:00Z`) - Date.parse(`${model.asOf}T00:00:00Z`)) / 604_800_000
-        : 0;
-      if (planEnd && rate !== null && weeksLeft > 0) {
-        const need = worst.totals.forecast.remainingMD / weeksLeft;
-        return `${first} It closes ${num(rate)} a week; holding ${formatDay(planEnd)} needs ${num(need)}.`;
+      // The strip's own arithmetic (whole weeks), so hero and strip agree.
+      const need = paceNeeded(worst.totals.forecast.remainingMD, model.asOf, planEnd);
+      if (planEnd && rate !== null && need.perWeek !== null) {
+        return `${first} It closes ${num(rate)} a week; holding ${formatDay(planEnd)} needs ${num(need.perWeek)}.`;
       }
       return first;
     }

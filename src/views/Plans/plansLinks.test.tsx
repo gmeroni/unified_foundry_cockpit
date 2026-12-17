@@ -265,10 +265,10 @@ describe('ImportMenu', () => {
     );
   });
 
-  it('says "already imported, nothing changed" for a duplicate', async () => {
+  it('says a duplicate is already imported and now dated today', async () => {
     importSource.mockResolvedValueOnce('duplicate' as never);
     await pick(new File([planHtml], 'plans.html', { type: 'text/html' }));
-    expect(await screen.findByText(/already imported, nothing changed/)).toBeInTheDocument();
+    expect(await screen.findByText(/already imported with this content/)).toBeInTheDocument();
   });
 
   it('explains a file that is the wrong export', async () => {
