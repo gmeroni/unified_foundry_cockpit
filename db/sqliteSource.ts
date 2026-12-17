@@ -219,8 +219,7 @@ const DERIVED_SQL = `
 const EMPTY_PROJECT_NAME_SQL = 'SELECT NULL AS id, NULL AS seq, NULL AS name WHERE 0';
 
 /** `plan_link` (schema v15), presented empty for the same reason: no plan was ever linked. Columns in catalogue order. */
-const EMPTY_PLAN_LINK_SQL =
-  'SELECT NULL AS project_id, NULL AS plan_id, NULL AS seq WHERE 0';
+const EMPTY_PLAN_LINK_SQL = 'SELECT NULL AS project_id, NULL AS plan_id, NULL AS seq WHERE 0';
 
 /**
  * The tables this source presents but does not hold, and the statement that

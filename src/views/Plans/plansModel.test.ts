@@ -136,7 +136,10 @@ describe('buildPlansModel', () => {
       story('s9', ['No such project'], { effort: 4 }),
     ];
     const m = buildPlansModel({
-      sources: sources([plan('A', '2026-12-31'), plan('B', '2027-01-31')], devops('2026-12-16', items)),
+      sources: sources(
+        [plan('A', '2026-12-31'), plan('B', '2027-01-31')],
+        devops('2026-12-16', items),
+      ),
       state: state([{ projectId: 'h1', planId: 'A' }]),
       projectMD,
       today: '2026-12-17',
@@ -189,7 +192,7 @@ describe('buildPlansModel', () => {
     expect(m.staleLinks).toEqual([{ projectId: 'l1', planId: 'GONE' }]);
   });
 
-  it('feeds past extracts to the rate as history, re-matched with today\'s names', () => {
+  it("feeds past extracts to the rate as history, re-matched with today's names", () => {
     const older = devops('2026-12-02', [
       story('s1', ['harbour'], { state: 'Closed' }),
       story('s2', ['harbour']),

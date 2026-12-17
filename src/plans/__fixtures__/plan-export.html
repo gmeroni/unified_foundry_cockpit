@@ -1,44 +1,198 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Plan export (invented fixture)</title>
-</head>
-<body>
-<div id="app"></div>
-<script id="app-data" type="application/json">
-{"version":3,"savedAt":"2026-11-17T11:54:26.017Z","rev":5,
-"owners":[
-  {"name":"Ada","color":"#1f6feb","area":"Governance","role":"Lead","email":"ada@example.test","full":"Ada Example"},
-  {"name":"Bo","color":"#2da44e","area":"Execution","role":"Developer","email":"bo@example.test","full":"Bo Example"}
-],
-"projects":[
-  {"id":"p1","name":"Harbour Intake","lead":"Ada","planClosed":false,
-   "ado":{"id":"77","snap":{"owner":"cy@example.test","note":"Synced"}},
-   "tasks":[
-    {"id":"t1","level":1,"name":"Discovery","owner":"Ada","co":"Cy Example","start":"2026-01-05","end":"2026-02-27","status":"Completato","pct":100,"collapsed":false,"num":"1","tags":"HARBOUR INTAKE","deps":[],"ado":{"id":"101","snap":{"contact":"cy@example.test"}},"sp":3},
-    {"id":"t2","level":2,"name":"Interviews","owner":"Bo","co":"","start":"","end":"2026-01-30","status":"Completato","pct":100,"num":"1.1","deps":[]},
-    {"id":"t3","level":3,"name":"Transcripts <\/em>","owner":"Bo","co":"","start":"2026-01-12","end":"2026-01-20","status":"Completato","pct":100,"num":"1.1.1","deps":["t2"]},
-    {"id":"t4","level":1,"name":"Build","owner":"Ada","co":"","start":"2026-03-02","end":"2026-06-30","status":"In corso","pct":45,"num":"2","deps":["t1"]},
-    {"id":"t5","level":2,"name":"API","owner":"Bo","co":"","start":"2026-03-02","end":"2026-04-30","status":"Da avviare","pct":150,"num":"2.1","deps":["t4","t3"]},
-    {"id":"t6","level":2,"name":"Pilot","owner":"Ada","co":"","start":"2026-05-01","end":"2026-06-30","status":"On hold","pct":-5,"num":"2.2","deps":[]},
-    {"id":"t7","level":9,"name":"Rollout","owner":"","co":"","start":"2026-07-01","end":"2026-07-15","status":"Sospeso","pct":"abc","num":"2.2.1","deps":[]},
-    {"id":"t8","level":0,"name":"Close","owner":"Ada","co":"","start":"2026-13-01","end":"2026-07-31","status":"Da avviare","pct":null,"num":"3","deps":["t7"]}
-   ]},
-  {"id":"p2","name":"Data Lake","lead":"","planClosed":true,"tasks":[]},
-  {"id":"p3","name":"Lumen","lead":"Bo","planClosed":false,"ado":{"id":"78","snap":{}},
-   "tasks":[
-    {"id":"g1","level":1,"name":"Foundations","owner":"Bo","co":"","start":"2026-02-02","end":"2026-02-27","status":"Completato","pct":100,"num":"1","deps":[]},
-    {"id":"g2","level":2,"name":"Lumen routing","owner":"Bo","co":"","start":"2026-03-02","end":"2026-05-29","status":"In corso","pct":60,"num":"1.1","tags":"LUMEN","deps":["g1"]}
-   ]}
-],
-"backlog":[{"id":"b1","name":"Idea","effort":4}],
-"share":{"token":"invented-token"},
-"ui":{"view":"gantt","zoom":2},
-"devops":{"org":"example-org","project":"example"},
-"backlogAreas":["Governance","Execution"],
-"titles":{"main":"Invented plan"},
-"theme":"light"}
-</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>Plan export (invented fixture)</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script id="app-data" type="application/json">
+      {
+        "version": 3,
+        "savedAt": "2026-11-17T11:54:26.017Z",
+        "rev": 5,
+        "owners": [
+          {
+            "name": "Ada",
+            "color": "#1f6feb",
+            "area": "Governance",
+            "role": "Lead",
+            "email": "ada@example.test",
+            "full": "Ada Example"
+          },
+          {
+            "name": "Bo",
+            "color": "#2da44e",
+            "area": "Execution",
+            "role": "Developer",
+            "email": "bo@example.test",
+            "full": "Bo Example"
+          }
+        ],
+        "projects": [
+          {
+            "id": "p1",
+            "name": "Harbour Intake",
+            "lead": "Ada",
+            "planClosed": false,
+            "ado": { "id": "77", "snap": { "owner": "cy@example.test", "note": "Synced" } },
+            "tasks": [
+              {
+                "id": "t1",
+                "level": 1,
+                "name": "Discovery",
+                "owner": "Ada",
+                "co": "Cy Example",
+                "start": "2026-01-05",
+                "end": "2026-02-27",
+                "status": "Completato",
+                "pct": 100,
+                "collapsed": false,
+                "num": "1",
+                "tags": "HARBOUR INTAKE",
+                "deps": [],
+                "ado": { "id": "101", "snap": { "contact": "cy@example.test" } },
+                "sp": 3
+              },
+              {
+                "id": "t2",
+                "level": 2,
+                "name": "Interviews",
+                "owner": "Bo",
+                "co": "",
+                "start": "",
+                "end": "2026-01-30",
+                "status": "Completato",
+                "pct": 100,
+                "num": "1.1",
+                "deps": []
+              },
+              {
+                "id": "t3",
+                "level": 3,
+                "name": "Transcripts <\/em>",
+                "owner": "Bo",
+                "co": "",
+                "start": "2026-01-12",
+                "end": "2026-01-20",
+                "status": "Completato",
+                "pct": 100,
+                "num": "1.1.1",
+                "deps": ["t2"]
+              },
+              {
+                "id": "t4",
+                "level": 1,
+                "name": "Build",
+                "owner": "Ada",
+                "co": "",
+                "start": "2026-03-02",
+                "end": "2026-06-30",
+                "status": "In corso",
+                "pct": 45,
+                "num": "2",
+                "deps": ["t1"]
+              },
+              {
+                "id": "t5",
+                "level": 2,
+                "name": "API",
+                "owner": "Bo",
+                "co": "",
+                "start": "2026-03-02",
+                "end": "2026-04-30",
+                "status": "Da avviare",
+                "pct": 150,
+                "num": "2.1",
+                "deps": ["t4", "t3"]
+              },
+              {
+                "id": "t6",
+                "level": 2,
+                "name": "Pilot",
+                "owner": "Ada",
+                "co": "",
+                "start": "2026-05-01",
+                "end": "2026-06-30",
+                "status": "On hold",
+                "pct": -5,
+                "num": "2.2",
+                "deps": []
+              },
+              {
+                "id": "t7",
+                "level": 9,
+                "name": "Rollout",
+                "owner": "",
+                "co": "",
+                "start": "2026-07-01",
+                "end": "2026-07-15",
+                "status": "Sospeso",
+                "pct": "abc",
+                "num": "2.2.1",
+                "deps": []
+              },
+              {
+                "id": "t8",
+                "level": 0,
+                "name": "Close",
+                "owner": "Ada",
+                "co": "",
+                "start": "2026-13-01",
+                "end": "2026-07-31",
+                "status": "Da avviare",
+                "pct": null,
+                "num": "3",
+                "deps": ["t7"]
+              }
+            ]
+          },
+          { "id": "p2", "name": "Data Lake", "lead": "", "planClosed": true, "tasks": [] },
+          {
+            "id": "p3",
+            "name": "Lumen",
+            "lead": "Bo",
+            "planClosed": false,
+            "ado": { "id": "78", "snap": {} },
+            "tasks": [
+              {
+                "id": "g1",
+                "level": 1,
+                "name": "Foundations",
+                "owner": "Bo",
+                "co": "",
+                "start": "2026-02-02",
+                "end": "2026-02-27",
+                "status": "Completato",
+                "pct": 100,
+                "num": "1",
+                "deps": []
+              },
+              {
+                "id": "g2",
+                "level": 2,
+                "name": "Lumen routing",
+                "owner": "Bo",
+                "co": "",
+                "start": "2026-03-02",
+                "end": "2026-05-29",
+                "status": "In corso",
+                "pct": 60,
+                "num": "1.1",
+                "tags": "LUMEN",
+                "deps": ["g1"]
+              }
+            ]
+          }
+        ],
+        "backlog": [{ "id": "b1", "name": "Idea", "effort": 4 }],
+        "share": { "token": "invented-token" },
+        "ui": { "view": "gantt", "zoom": 2 },
+        "devops": { "org": "example-org", "project": "example" },
+        "backlogAreas": ["Governance", "Execution"],
+        "titles": { "main": "Invented plan" },
+        "theme": "light"
+      }
+    </script>
+  </body>
 </html>

@@ -24,7 +24,15 @@
 
 import { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH } from '../server/auth/auth0.ts';
 
-export const ROUTE_NAMES = ['cockpit', 'roster', 'demand', 'roadmap', 'plans', 'contract', 'data'] as const;
+export const ROUTE_NAMES = [
+  'cockpit',
+  'roster',
+  'demand',
+  'roadmap',
+  'plans',
+  'contract',
+  'data',
+] as const;
 export type RouteName = (typeof ROUTE_NAMES)[number];
 
 /**

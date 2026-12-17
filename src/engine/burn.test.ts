@@ -46,9 +46,9 @@ const leaf = (id: string, start: string | null, end: string | null, isLeaf = tru
 describe('storyProgress', () => {
   it('maps the DevOps states, case and spacing insensitive', () => {
     expect(['Completed', 'Closed', 'closed'].map(storyProgress)).toEqual(['done', 'done', 'done']);
-    expect(['Active', 'In Progress', 'PR/Testing', 'PR / Testing', 'Blocked'].map(storyProgress)).toEqual(
-      Array(5).fill('in-flight'),
-    );
+    expect(
+      ['Active', 'In Progress', 'PR/Testing', 'PR / Testing', 'Blocked'].map(storyProgress),
+    ).toEqual(Array(5).fill('in-flight'));
     expect(storyProgress('New')).toBe('not-started');
     expect(storyProgress('Removed')).toBe('removed');
   });
@@ -113,7 +113,11 @@ describe('burnRate', () => {
   it('closed-dates: the window follows the asOf week from a Monday and from a Sunday', () => {
     expect(burnRate(weekly, '2026-12-14').mdPerWeek).toBe(3);
     const sunday = burnRate(weekly, '2026-12-13');
-    expect(sunday).toMatchObject({ from: '2026-11-09', to: '2026-12-06', mdPerWeek: (50 + 2 + 4 + 0) / 4 });
+    expect(sunday).toMatchObject({
+      from: '2026-11-09',
+      to: '2026-12-06',
+      mdPerWeek: (50 + 2 + 4 + 0) / 4,
+    });
   });
 
   it('closed-dates: nothing closed in the window is a rate of 0, not no rate', () => {
@@ -174,11 +178,16 @@ describe('burnRate', () => {
 describe('plannedCurve', () => {
   it('returns [] when no leaf has both dates', () => {
     expect(plannedCurve(10, [])).toEqual([]);
-    expect(plannedCurve(10, [leaf('a', '2026-12-07', null), leaf('b', null, '2026-12-08')])).toEqual([]);
+    expect(
+      plannedCurve(10, [leaf('a', '2026-12-07', null), leaf('b', null, '2026-12-08')]),
+    ).toEqual([]);
   });
 
   it('shares the backlog by calendar days and buckets by Monday', () => {
-    const out = plannedCurve(8, [leaf('a', '2026-12-07', '2026-12-07'), leaf('b', '2026-12-14', '2026-12-16')]);
+    const out = plannedCurve(8, [
+      leaf('a', '2026-12-07', '2026-12-07'),
+      leaf('b', '2026-12-14', '2026-12-16'),
+    ]);
     expect(out).toEqual([
       { week: '2026-12-07', md: 2, cumulative: 2 },
       { week: '2026-12-14', md: 6, cumulative: 8 },
@@ -186,8 +195,16 @@ describe('plannedCurve', () => {
   });
 
   it('fills the weeks between leaves with 0 and lands on the backlog', () => {
-    const out = plannedCurve(6, [leaf('a', '2026-12-07', '2026-12-13'), leaf('b', '2026-12-28', '2027-01-03')]);
-    expect(out.map((p) => p.week)).toEqual(['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28']);
+    const out = plannedCurve(6, [
+      leaf('a', '2026-12-07', '2026-12-13'),
+      leaf('b', '2026-12-28', '2027-01-03'),
+    ]);
+    expect(out.map((p) => p.week)).toEqual([
+      '2026-12-07',
+      '2026-12-14',
+      '2026-12-21',
+      '2026-12-28',
+    ]);
     expect(out.map((p) => p.md)).toEqual([3, 0, 0, 3]);
     expect(out[3].cumulative).toBe(6);
   });
@@ -256,7 +273,11 @@ describe('deliveryGroups', () => {
       [pr('p1', 'Alpha'), pr('p3', 'Beta'), pr('p4', 'Beta')],
     );
     expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ nameKeys: ['alpha', 'beta'], projectIds: ['p1', 'p3', 'p4'], planIds: ['plA'] });
+    expect(groups[0]).toMatchObject({
+      nameKeys: ['alpha', 'beta'],
+      projectIds: ['p1', 'p3', 'p4'],
+      planIds: ['plA'],
+    });
   });
 
   it('excludes archived projects and ignores links to archived, unknown or absent things', () => {
@@ -276,8 +297,16 @@ describe('deliveryGroups', () => {
   });
 
   it('gives an id that is stable under input order and distinct per membership', () => {
-    const a = deliveryGroups([{ projectId: 'p1', planId: 'plA' }], [plan('plA')], [pr('p1', 'Alpha'), pr('p2', 'Alpha')]);
-    const b = deliveryGroups([{ projectId: 'p1', planId: 'plA' }], [plan('plA')], [pr('p2', 'Alpha'), pr('p1', 'Alpha')]);
+    const a = deliveryGroups(
+      [{ projectId: 'p1', planId: 'plA' }],
+      [plan('plA')],
+      [pr('p1', 'Alpha'), pr('p2', 'Alpha')],
+    );
+    const b = deliveryGroups(
+      [{ projectId: 'p1', planId: 'plA' }],
+      [plan('plA')],
+      [pr('p2', 'Alpha'), pr('p1', 'Alpha')],
+    );
     expect(a[0].id).toBe(b[0].id);
     const c = deliveryGroups([], [plan('plA')], [pr('p1', 'Alpha'), pr('p2', 'Alpha')]);
     expect(c.find((g) => g.projectIds.length > 0)?.id).not.toBe(a[0].id);
@@ -292,7 +321,11 @@ describe('the full pipeline on the closed-date fixture', () => {
   const { items } = parseDevopsCsv(text);
   const asOf = '2026-12-17';
 
-  const proj = (id: string, name: string, flags: { archived?: boolean; descoped?: boolean } = {}) => ({
+  const proj = (
+    id: string,
+    name: string,
+    flags: { archived?: boolean; descoped?: boolean } = {},
+  ) => ({
     id,
     name,
     archived: flags.archived ?? false,
@@ -328,8 +361,20 @@ describe('the full pipeline on the closed-date fixture', () => {
         leaf('L3', '2027-02-01', '2027-02-14'),
       ],
     },
-    { id: 'plB', name: 'B', lead: '', closed: false, tasks: [leaf('B1', '2026-12-14', '2026-12-27')] },
-    { id: 'plC', name: 'C', lead: '', closed: false, tasks: [leaf('C1', '2026-12-01', '2026-12-31')] },
+    {
+      id: 'plB',
+      name: 'B',
+      lead: '',
+      closed: false,
+      tasks: [leaf('B1', '2026-12-14', '2026-12-27')],
+    },
+    {
+      id: 'plC',
+      name: 'C',
+      lead: '',
+      closed: false,
+      tasks: [leaf('C1', '2026-12-01', '2026-12-31')],
+    },
   ];
   const links = [
     { projectId: 'p1', planId: 'plA' },
@@ -343,7 +388,11 @@ describe('the full pipeline on the closed-date fixture', () => {
   const groups = deliveryGroups(links, plans, projects);
   const totalsFor = (i: number) => {
     const g = groups[i];
-    const liveIds = new Set(report.matches.filter((m) => m.nameKey && g.nameKeys.includes(m.nameKey)).map((m) => m.storyId));
+    const liveIds = new Set(
+      report.matches
+        .filter((m) => m.nameKey && g.nameKeys.includes(m.nameKey))
+        .map((m) => m.storyId),
+    );
     return groupTotals({
       group: g,
       efforts,
@@ -361,10 +410,42 @@ describe('the full pipeline on the closed-date fixture', () => {
 
   it('counts only live user stories: the 250000-euro Epic and the 40-MD Task are nowhere', () => {
     expect([...efforts.values()]).toEqual([
-      { nameKey: 'alpha', stories: 5, sized: 5, backlogMD: 18.5, burnedMD: 5, inFlightMD: 11, notStartedMD: 2.5 },
-      { nameKey: 'beta portal', stories: 2, sized: 2, backlogMD: 12, burnedMD: 8, inFlightMD: 4, notStartedMD: 0 },
-      { nameKey: 'gamma', stories: 2, sized: 1, backlogMD: 6, burnedMD: 6, inFlightMD: 0, notStartedMD: 0 },
-      { nameKey: 'epsilon', stories: 0, sized: 0, backlogMD: 0, burnedMD: 0, inFlightMD: 0, notStartedMD: 0 },
+      {
+        nameKey: 'alpha',
+        stories: 5,
+        sized: 5,
+        backlogMD: 18.5,
+        burnedMD: 5,
+        inFlightMD: 11,
+        notStartedMD: 2.5,
+      },
+      {
+        nameKey: 'beta portal',
+        stories: 2,
+        sized: 2,
+        backlogMD: 12,
+        burnedMD: 8,
+        inFlightMD: 4,
+        notStartedMD: 0,
+      },
+      {
+        nameKey: 'gamma',
+        stories: 2,
+        sized: 1,
+        backlogMD: 6,
+        burnedMD: 6,
+        inFlightMD: 0,
+        notStartedMD: 0,
+      },
+      {
+        nameKey: 'epsilon',
+        stories: 0,
+        sized: 0,
+        backlogMD: 0,
+        burnedMD: 0,
+        inFlightMD: 0,
+        notStartedMD: 0,
+      },
     ]);
   });
 
@@ -381,16 +462,34 @@ describe('the full pipeline on the closed-date fixture', () => {
   it('Alpha: quote 30 (the descoped 7 is out), backlog 18.5, headroom 11.5', () => {
     const t = totalsFor(0);
     expect(t.quotedMD).toBe(30);
-    expect(t.effort).toEqual({ stories: 5, sized: 5, backlogMD: 18.5, burnedMD: 5, inFlightMD: 11, notStartedMD: 2.5 });
+    expect(t.effort).toEqual({
+      stories: 5,
+      sized: 5,
+      backlogMD: 18.5,
+      burnedMD: 5,
+      inFlightMD: 11,
+      notStartedMD: 2.5,
+    });
     expect(t.headroomMD).toBe(11.5);
   });
 
   it('Alpha: 5 MD closed in the week of 30 Nov gives 1.25 MD/week and a 3 March finish', () => {
     const t = totalsFor(0);
     expect(t.actual).toEqual([{ week: '2026-11-30', md: 5, cumulative: 5 }]);
-    expect(t.rate).toEqual({ mdPerWeek: 1.25, basis: 'closed-dates', windowWeeks: 4, from: '2026-11-16', to: '2026-12-13' });
+    expect(t.rate).toEqual({
+      mdPerWeek: 1.25,
+      basis: 'closed-dates',
+      windowWeeks: 4,
+      from: '2026-11-16',
+      to: '2026-12-13',
+    });
     // remaining 13.5 / 1.25 = 10.8 weeks = 75.6 days -> 76 days after 17 Dec
-    expect(t.forecast).toEqual({ remainingMD: 13.5, finish: '2027-03-03', planEnd: '2027-02-14', slipWeeks: 2 });
+    expect(t.forecast).toEqual({
+      remainingMD: 13.5,
+      finish: '2027-03-03',
+      planEnd: '2027-02-14',
+      slipWeeks: 2,
+    });
   });
 
   it('Alpha: the planned curve spreads 18.5 MD over six leaf-weeks of 18.5/6', () => {
@@ -417,7 +516,12 @@ describe('the full pipeline on the closed-date fixture', () => {
     expect(t.quotedMD).toBe(15);
     expect(t.headroomMD).toBe(3);
     expect(t.rate.mdPerWeek).toBe(2);
-    expect(t.forecast).toEqual({ remainingMD: 4, finish: '2026-12-31', planEnd: '2026-12-27', slipWeeks: 1 });
+    expect(t.forecast).toEqual({
+      remainingMD: 4,
+      finish: '2026-12-31',
+      planEnd: '2026-12-27',
+      slipWeeks: 1,
+    });
   });
 
   it('Epsilon: a quote and no stories, no closed dates and no history is basis none', () => {

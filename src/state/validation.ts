@@ -138,11 +138,7 @@ const ELEMENT_CHECKS: Partial<
  * autosave is a session that can never save again. Skipped when `projects` is
  * not an array: that is already reported, and a second message adds nothing.
  */
-function planLinkProblems(
-  links: unknown[],
-  projects: unknown,
-  push: (m: string) => void,
-): void {
+function planLinkProblems(links: unknown[], projects: unknown, push: (m: string) => void): void {
   const ids = new Set<string>();
   if (Array.isArray(projects)) {
     for (const p of projects) if (isRecord(p) && typeof p.id === 'string') ids.add(p.id);

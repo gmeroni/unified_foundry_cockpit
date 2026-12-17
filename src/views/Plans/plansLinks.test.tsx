@@ -1,0 +1,312 @@
+// The Links view, the hero, the empty state and the report as a user meets
+// them: the tray filter, drop and keyboard linking, the viewer's bare lists, and
+// the one "Plan sources" region in both states.
+
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '@/components/ui';
+import type { PlanLink } from '@/domain/plan';
+import { MatchReport } from './MatchReport';
+import { PlanLinks } from './PlanLinks';
+import { PlansEmpty } from './PlansEmpty';
+import { PlansHero } from './PlansHero';
+import { PROJECTS, fixtureModel, story } from './plansFixtures';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+const importSource = vi.fn(async () => 'imported' as const);
+const wrap = (ui: ReactNode) => render(<ToastProvider>{ui}</ToastProvider>);
+
+const links: PlanLink[] = [
+  { projectId: 'h1', planId: 'p-harbour' },
+  { projectId: 'l1', planId: 'p-lumen' },
+];
+
+function renderLinks(over: Partial<Parameters<typeof PlanLinks>[0]> = {}) {
+  const onLink = vi.fn();
+  const onUnlink = vi.fn();
+  const model = fixtureModel({ links });
+  const utils = render(
+    <PlanLinks
+      model={model}
+      projects={PROJECTS}
+      planLinks={links}
+      canEdit
+      selectedPlanId="p-harbour"
+      onSelectPlan={vi.fn()}
+      onLink={onLink}
+      onUnlink={onUnlink}
+      report={<MatchReport model={model} />}
+      {...over}
+    />,
+  );
+  return { onLink, onUnlink, ...utils };
+}
+
+const trayRegion = () => screen.getByRole('region', { name: 'Quotations' });
+
+describe('PlanLinks tray', () => {
+  it('opens on "Unlinked only" and leaves out linked quotations', () => {
+    renderLinks();
+    const tray = screen.getByRole('region', { name: 'Quotations' });
+    expect(
+      screen.getByRole('button', { name: 'Unlinked only', pressed: true }),
+    ).toBeInTheDocument();
+    expect(within(tray).getByText('Harbour data')).toBeInTheDocument();
+    expect(within(tray).getByText('Quarry portal')).toBeInTheDocument();
+    expect(within(tray).queryByText('Harbour onboarding')).not.toBeInTheDocument();
+    expect(within(tray).queryByText('Lumen analytics')).not.toBeInTheDocument();
+    expect(within(tray).queryByText('Tidewater')).not.toBeInTheDocument();
+  });
+
+  it('"All" shows every non-archived quotation', async () => {
+    renderLinks();
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    const tray = screen.getByRole('region', { name: 'Quotations' });
+    for (const name of ['Harbour onboarding', 'Harbour data', 'Lumen analytics', 'Quarry portal']) {
+      expect(within(tray).getByText(name)).toBeInTheDocument();
+    }
+    expect(within(tray).queryByText('Tidewater')).not.toBeInTheDocument();
+  });
+
+  it('searches the tray', async () => {
+    renderLinks();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search quotations' }), 'quarry');
+    const tray = screen.getByRole('region', { name: 'Quotations' });
+    expect(within(tray).queryByText('Harbour data')).not.toBeInTheDocument();
+    expect(within(tray).getByText('Quarry portal')).toBeInTheDocument();
+  });
+});
+
+describe('PlanLinks linking', () => {
+  it('links with the keyboard path button, to the selected plan', async () => {
+    const { onLink } = renderLinks();
+    const buttons = screen.getAllByRole('button', { name: 'Link to Harbour demand' });
+    expect(buttons).toHaveLength(2);
+    await userEvent.click(buttons[0]!);
+    expect(onLink).toHaveBeenCalledTimes(1);
+    expect(onLink).toHaveBeenCalledWith(expect.stringMatching(/^(h2|q1)$/), 'p-harbour');
+  });
+
+  it('links on drop, from the tray item onto a plan, and never unlinks', () => {
+    const { onLink, onUnlink } = renderLinks();
+    const item = within(trayRegion())
+      .getByText('Quarry portal')
+      .closest('[draggable]') as HTMLElement;
+    expect(item).toHaveAttribute('draggable', 'true');
+    fireEvent.dragStart(item);
+    const lumen = screen.getByRole('button', { name: /^Lumen rollout/ });
+    fireEvent.dragOver(lumen);
+    expect(within(lumen).getByText('Drop to link')).toBeInTheDocument();
+    fireEvent.drop(lumen);
+    expect(onLink).toHaveBeenCalledWith('q1', 'p-lumen');
+    expect(onUnlink).not.toHaveBeenCalled();
+  });
+
+  it("links on drop into the selected plan's drop area", () => {
+    const { onLink } = renderLinks();
+    fireEvent.dragStart(
+      within(trayRegion()).getByText('Harbour data').closest('[draggable]') as HTMLElement,
+    );
+    fireEvent.drop(screen.getByText(/Drop a quotation here to link it to Harbour demand/));
+    expect(onLink).toHaveBeenCalledWith('h2', 'p-harbour');
+  });
+
+  it('does not duplicate an existing link', async () => {
+    const { onLink } = renderLinks();
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    const onPlan = within(trayRegion())
+      .getByText('Harbour onboarding')
+      .closest('li') as HTMLElement;
+    expect(within(onPlan).getByRole('button', { name: 'Link to Harbour demand' })).toBeDisabled();
+    expect(onLink).not.toHaveBeenCalled();
+  });
+
+  it('unlinks one quotation from one plan with its own button', async () => {
+    const { onUnlink } = renderLinks();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Unlink Harbour onboarding from Harbour demand' }),
+    );
+    expect(onUnlink).toHaveBeenCalledWith('h1', 'p-harbour');
+  });
+
+  it('selects a plan and marks the selected one beyond colour', async () => {
+    const onSelectPlan = vi.fn();
+    renderLinks({ onSelectPlan });
+    const selected = screen.getByRole('button', { name: /^Harbour demand/ });
+    expect(selected).toHaveAttribute('aria-current', 'true');
+    expect(selected.querySelector('svg')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Orchard build/ }));
+    expect(onSelectPlan).toHaveBeenCalledWith('p-orchard');
+  });
+});
+
+describe('PlanLinks as a viewer', () => {
+  it('shows the lists with no drag, link or unlink controls', () => {
+    const { container } = renderLinks({ canEdit: false });
+    expect(container.querySelector('[draggable]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Link to/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Unlink .* from / })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Drop a quotation here/)).not.toBeInTheDocument();
+    expect(within(trayRegion()).getByText('Quarry portal')).toBeInTheDocument();
+    expect(screen.getAllByText('Harbour onboarding').length).toBeGreaterThan(0);
+  });
+});
+
+describe('PlanLinks stale links', () => {
+  it('names them in a caution banner with an Unlink each for an editor', async () => {
+    const stale: PlanLink[] = [...links, { projectId: 'q1', planId: 'gone' }];
+    const model = fixtureModel({ links: stale });
+    const onUnlink = vi.fn();
+    render(
+      <PlanLinks
+        model={model}
+        projects={PROJECTS}
+        planLinks={stale}
+        canEdit
+        selectedPlanId="p-harbour"
+        onSelectPlan={vi.fn()}
+        onLink={vi.fn()}
+        onUnlink={onUnlink}
+        report={null}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(/no longer in the export/);
+    expect(screen.getByRole('status')).toHaveTextContent('Quarry portal');
+    await userEvent.click(screen.getByRole('button', { name: 'Unlink Quarry portal' }));
+    expect(onUnlink).toHaveBeenCalledWith('q1', 'gone');
+  });
+});
+
+describe('the "Plan sources" landmark', () => {
+  it('is exactly one region in the live hero, holding the imports line and Import', () => {
+    const model = fixtureModel({ items: [story('s1', ['Harbour onboarding'], 5)], links });
+    wrap(<PlansHero model={model} canEdit importSource={importSource} onViewChange={vi.fn()} />);
+    const regions = screen.getAllByRole('region', { name: 'Plan sources' });
+    expect(regions).toHaveLength(1);
+    expect(regions[0]).toHaveTextContent(/Plans.*3 Dec 2026.*DevOps.*16 Dec 2026/);
+    expect(within(regions[0]!).getByRole('button', { name: 'Import' })).toBeInTheDocument();
+  });
+
+  it('is exactly one region in the empty state, with both drop zones', () => {
+    wrap(<PlansEmpty canEdit importSource={importSource} />);
+    const regions = screen.getAllByRole('region', { name: 'Plan sources' });
+    expect(regions).toHaveLength(1);
+    expect(within(regions[0]!).getByLabelText('Plan export file')).toBeInTheDocument();
+    expect(within(regions[0]!).getByLabelText('DevOps extract file')).toBeInTheDocument();
+  });
+
+  it('keeps one region for a viewer, with the explanation and no controls', () => {
+    wrap(<PlansEmpty canEdit={false} importSource={importSource} />);
+    const regions = screen.getAllByRole('region', { name: 'Plan sources' });
+    expect(regions).toHaveLength(1);
+    expect(within(regions[0]!).queryByLabelText('Plan export file')).not.toBeInTheDocument();
+    expect(regions[0]).toHaveTextContent(/An editor imports/);
+    expect(regions[0]).toHaveTextContent(/Plan export \(\.html\)/);
+  });
+
+  it('hides Import from a viewer but keeps the region', () => {
+    const model = fixtureModel({ items: [] });
+    wrap(
+      <PlansHero
+        model={model}
+        canEdit={false}
+        importSource={importSource}
+        onViewChange={vi.fn()}
+      />,
+    );
+    const region = screen.getByRole('region', { name: 'Plan sources' });
+    expect(within(region).queryByRole('button', { name: 'Import' })).not.toBeInTheDocument();
+  });
+});
+
+describe('PlansHero', () => {
+  it('offers to match unlinked plans, and goes to the links view', async () => {
+    const onViewChange = vi.fn();
+    const model = fixtureModel({ items: [], links });
+    wrap(
+      <PlansHero model={model} canEdit importSource={importSource} onViewChange={onViewChange} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Match 1 unlinked plan' }));
+    expect(onViewChange).toHaveBeenCalledWith('links');
+  });
+
+  it('makes a claim as the headline', () => {
+    const model = fixtureModel({ items: null, links });
+    wrap(<PlansHero model={model} canEdit importSource={importSource} onViewChange={vi.fn()} />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'The burn needs a DevOps extract.',
+    );
+  });
+});
+
+describe('ImportMenu', () => {
+  const planHtml = `<script id="app-data">${JSON.stringify({ projects: [] })}</script>`;
+
+  async function pick(file: File, label = 'Plan export file') {
+    wrap(<PlansEmpty canEdit importSource={importSource} />);
+    await userEvent.upload(screen.getByLabelText(label), file);
+  }
+
+  it('imports a chosen plan export and says so', async () => {
+    importSource.mockClear();
+    await pick(new File([planHtml], 'plans.html', { type: 'text/html' }));
+    expect(await screen.findByText(/Plan export imported from plans\.html/)).toBeInTheDocument();
+    expect(importSource).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'plan', sourceLabel: 'plans.html' }),
+    );
+  });
+
+  it('says "already imported, nothing changed" for a duplicate', async () => {
+    importSource.mockResolvedValueOnce('duplicate' as never);
+    await pick(new File([planHtml], 'plans.html', { type: 'text/html' }));
+    expect(await screen.findByText(/already imported, nothing changed/)).toBeInTheDocument();
+  });
+
+  it('explains a file that is the wrong export', async () => {
+    importSource.mockClear();
+    await pick(new File(['<html></html>'], 'nope.html', { type: 'text/html' }));
+    expect(await screen.findByText(/not a plan export/)).toBeInTheDocument();
+    expect(importSource).not.toHaveBeenCalled();
+  });
+
+  it('opens from the hero and holds both zones', async () => {
+    const model = fixtureModel({ items: [] });
+    wrap(<PlansHero model={model} canEdit importSource={importSource} onViewChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+    expect(await screen.findByLabelText('Plan export file')).toBeInTheDocument();
+    expect(screen.getByLabelText('DevOps extract file')).toBeInTheDocument();
+  });
+});
+
+describe('MatchReport', () => {
+  it('is a navy claim with the tables in a card beneath, none inside the claim', () => {
+    const model = fixtureModel({
+      items: [story('a', ['mystery'], 7), story('b', ['Lumen analytics Dashboards'], 4)],
+    });
+    const { container } = render(<MatchReport model={model} />);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      '1 story matches no project, 7 MD unattributed',
+    );
+    const rail = container.querySelector('.rail') as HTMLElement;
+    expect(rail.querySelector('table')).toBeNull();
+    expect(container.querySelector('.card table')).not.toBeNull();
+    expect(screen.getByRole('table', { name: 'Unmatched tags' })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Matched by prefix' })).toBeInTheDocument();
+  });
+
+  it('carries only a claim without a DevOps import', () => {
+    const { container } = render(<MatchReport model={fixtureModel({ items: null })} />);
+    expect(container.querySelector('table')).toBeNull();
+    expect(container.querySelector('.card')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/DevOps extract/);
+  });
+});

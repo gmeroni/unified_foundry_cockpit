@@ -56,7 +56,7 @@ describe('linkPlan / unlinkPlan', () => {
 });
 
 describe('removing a project prunes its links in client state', () => {
-  it('removeProject drops that project\'s links and keeps the others', () => {
+  it("removeProject drops that project's links and keeps the others", () => {
     const [a, b] = ids();
     s().linkPlan(a!, 'p1');
     s().linkPlan(a!, 'p2');

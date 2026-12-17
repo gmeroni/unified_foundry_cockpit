@@ -109,7 +109,11 @@ describe('the role is required before anything is read', () => {
     access.mockResolvedValue({ status: 'signed-in', user: VIEWER });
     const ok = await GET(req('GET'));
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ plan: null, devops: null, history: { plan: [], devops: [] } });
+    expect(await ok.json()).toEqual({
+      plan: null,
+      devops: null,
+      history: { plan: [], devops: [] },
+    });
 
     store.mockClear();
     const refused = await POST(req('POST', JSON.stringify(plan())));
@@ -125,7 +129,11 @@ describe('POST as an editor', () => {
     const res = await POST(req('POST', JSON.stringify(plan())));
     expect(res.status).toBe(201);
     const { import: created } = await res.json();
-    expect(created).toMatchObject({ kind: 'plan', sourceLabel: 'plans.html', importedBy: 'auth0|editor' });
+    expect(created).toMatchObject({
+      kind: 'plan',
+      sourceLabel: 'plans.html',
+      importedBy: 'auth0|editor',
+    });
 
     const got = await (await GET(req('GET'))).json();
     expect(got.plan.id).toBe(created.id);
@@ -134,7 +142,9 @@ describe('POST as an editor', () => {
 
   it('answers the same payload a second time 200 { duplicate: true }, and stores one row', async () => {
     await POST(req('POST', JSON.stringify(plan())));
-    const again = await POST(req('POST', JSON.stringify({ ...plan(), sourceLabel: 'renamed.html' })));
+    const again = await POST(
+      req('POST', JSON.stringify({ ...plan(), sourceLabel: 'renamed.html' })),
+    );
     expect(again.status).toBe(200);
     expect(await again.json()).toEqual({ duplicate: true });
     expect(await db.query('SELECT id FROM source_import')).toHaveLength(1);
@@ -162,7 +172,9 @@ describe('POST as an editor', () => {
   });
 
   it('refuses a kind that disagrees with its payload', async () => {
-    expect((await POST(req('POST', JSON.stringify({ ...plan(), kind: 'devops' })))).status).toBe(400);
+    expect((await POST(req('POST', JSON.stringify({ ...plan(), kind: 'devops' })))).status).toBe(
+      400,
+    );
   });
 
   it('refuses an oversize body 413 by its ACTUAL length when Content-Length is absent', async () => {

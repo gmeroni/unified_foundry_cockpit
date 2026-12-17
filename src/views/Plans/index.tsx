@@ -82,7 +82,11 @@ export function Plans({ canEdit }: PlansProps) {
     () =>
       buildPlansModel({
         sources,
-        state: { projects: data.projects, projectNames: data.projectNames, planLinks: data.planLinks },
+        state: {
+          projects: data.projects,
+          projectNames: data.projectNames,
+          planLinks: data.planLinks,
+        },
         projectMD: cost.projectMD,
         today: todayIso(),
       }),
@@ -92,7 +96,9 @@ export function Plans({ canEdit }: PlansProps) {
   const [groupChoice, setGroupChoice] = useState<string | null>(null);
   const [planChoice, setPlanChoice] = useState<string | null>(null);
   const selectedGroupId =
-    model.groups.find((g) => g.group.id === groupChoice)?.group.id ?? model.groups[0]?.group.id ?? null;
+    model.groups.find((g) => g.group.id === groupChoice)?.group.id ??
+    model.groups[0]?.group.id ??
+    null;
   const selectedPlanId =
     model.plans.find((p) => p.id === planChoice)?.id ?? model.plans[0]?.id ?? null;
 
@@ -136,7 +142,12 @@ export function Plans({ canEdit }: PlansProps) {
 
   return (
     <>
-      <PlansHero model={model} canEdit={canEdit} importSource={importSource} onViewChange={setView} />
+      <PlansHero
+        model={model}
+        canEdit={canEdit}
+        importSource={importSource}
+        onViewChange={setView}
+      />
 
       <div className="plans-head page-inset">
         <SectionHead title={head.title} note={head.note} />

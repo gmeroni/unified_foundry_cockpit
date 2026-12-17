@@ -73,7 +73,9 @@ describe('parseDevopsCsv: the closed-date fixture', () => {
 
 describe('parseDevopsCsv: format handling', () => {
   it('reads a comma-delimited, CRLF extract with no BOM', () => {
-    const text = ['ID,Work Item Type,Title,State,Tags', '1,User Story,"A, B",New,X', ''].join('\r\n');
+    const text = ['ID,Work Item Type,Title,State,Tags', '1,User Story,"A, B",New,X', ''].join(
+      '\r\n',
+    );
     const out = parseDevopsCsv(text);
     expect(out.items).toEqual([
       {
@@ -92,11 +94,19 @@ describe('parseDevopsCsv: format handling', () => {
 
   it('finds columns by trimmed, case-insensitive name in any order', () => {
     const out = parseDevopsCsv(' state ;TITLE; work item type ; id ;EFFORT\nNew;T;Epic;9;1,5\n');
-    expect(out.items[0]).toMatchObject({ id: '9', type: 'Epic', title: 'T', state: 'New', effort: 1.5 });
+    expect(out.items[0]).toMatchObject({
+      id: '9',
+      type: 'Epic',
+      title: 'T',
+      state: 'New',
+      effort: 1.5,
+    });
   });
 
   it('treats non-numeric effort as null', () => {
-    const out = parseDevopsCsv(`${HEAD}\n1;Task;T;New;abc;;\n2;Task;T;New;1.234,5;;\n3;Task;T;New;4.25;;\n`);
+    const out = parseDevopsCsv(
+      `${HEAD}\n1;Task;T;New;abc;;\n2;Task;T;New;1.234,5;;\n3;Task;T;New;4.25;;\n`,
+    );
     expect(out.items.map((i) => i.effort)).toEqual([null, null, 4.25]);
   });
 
@@ -109,9 +119,9 @@ describe('parseDevopsCsv: format handling', () => {
 
 describe('parseDevopsCsv: dates', () => {
   const dates = (rows: string[]) =>
-    parseDevopsCsv(`${HEAD};Closed Date\n${rows.map((d, i) => `${i + 1};Task;T;Closed;;;;${d}`).join('\n')}\n`).items.map(
-      (i) => i.closedDate,
-    );
+    parseDevopsCsv(
+      `${HEAD};Closed Date\n${rows.map((d, i) => `${i + 1};Task;T;Closed;;;;${d}`).join('\n')}\n`,
+    ).items.map((i) => i.closedDate);
 
   it('accepts ISO, with or without a time', () => {
     expect(dates(['2026-03-04', '2026-03-05T10:20:30Z', '2026-03-06 08:00'])).toEqual([
@@ -149,7 +159,10 @@ describe('parseDevopsCsv: refusals', () => {
   };
 
   it('refuses a file with none of the identifying columns', () => {
-    expect(refusal('Name;Age\nA;1\n')).toMatchObject({ name: 'PlanImportError', code: 'not-a-devops-extract' });
+    expect(refusal('Name;Age\nA;1\n')).toMatchObject({
+      name: 'PlanImportError',
+      code: 'not-a-devops-extract',
+    });
     expect(refusal('').code).toBe('not-a-devops-extract');
     expect(refusal('<html></html>').code).toBe('not-a-devops-extract');
   });

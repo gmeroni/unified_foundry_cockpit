@@ -77,10 +77,13 @@ function isoOf(day: number): IsoDate {
 }
 function mondayNum(day: number): number {
   // 1970-01-01 was a Thursday: (day + 3) mod 7 is 0 on Mondays.
-  return day - (((day + 3) % 7) + 7) % 7;
+  return day - ((((day + 3) % 7) + 7) % 7);
 }
 export function storyProgress(state: string): StoryProgress {
-  const s = state.trim().toLowerCase().replace(/\s*\/\s*/g, '/');
+  const s = state
+    .trim()
+    .toLowerCase()
+    .replace(/\s*\/\s*/g, '/');
   if (s === 'completed' || s === 'closed' || s === 'done') return 'done';
   if (s === 'new') return 'not-started';
   if (s === 'removed') return 'removed';
@@ -94,7 +97,15 @@ export function effortByName(items: DevopsItem[], report: MatchReport): Map<stri
   const slot = (nameKey: string): NameEffort => {
     let e = out.get(nameKey);
     if (!e) {
-      e = { nameKey, stories: 0, sized: 0, backlogMD: 0, burnedMD: 0, inFlightMD: 0, notStartedMD: 0 };
+      e = {
+        nameKey,
+        stories: 0,
+        sized: 0,
+        backlogMD: 0,
+        burnedMD: 0,
+        inFlightMD: 0,
+        notStartedMD: 0,
+      };
       out.set(nameKey, e);
     }
     return e;
@@ -266,7 +277,8 @@ export function deliveryGroups(
   for (const p of live) union(`p:${p.id}`, `n:${projectNameKey(p.name)}`);
   for (const p of plans) add(`l:${p.id}`);
   for (const l of links) {
-    if (liveIds.has(l.projectId) && planIds.has(l.planId)) union(`p:${l.projectId}`, `l:${l.planId}`);
+    if (liveIds.has(l.projectId) && planIds.has(l.planId))
+      union(`p:${l.projectId}`, `l:${l.planId}`);
   }
 
   const buckets = new Map<string, DeliveryGroup>();
@@ -307,9 +319,21 @@ export function groupTotals(input: GroupTotalsInput): GroupTotals {
   const quotedMD =
     group.projectIds.length === 0
       ? null
-      : r4(group.projectIds.reduce((n, id) => n + (quoted.has(id) ? (projectMD.get(id) ?? 0) : 0), 0));
+      : r4(
+          group.projectIds.reduce(
+            (n, id) => n + (quoted.has(id) ? (projectMD.get(id) ?? 0) : 0),
+            0,
+          ),
+        );
 
-  const effort = { stories: 0, sized: 0, backlogMD: 0, burnedMD: 0, inFlightMD: 0, notStartedMD: 0 };
+  const effort = {
+    stories: 0,
+    sized: 0,
+    backlogMD: 0,
+    burnedMD: 0,
+    inFlightMD: 0,
+    notStartedMD: 0,
+  };
   for (const key of group.nameKeys) {
     const e = efforts.get(key);
     if (!e) continue;
@@ -328,7 +352,8 @@ export function groupTotals(input: GroupTotalsInput): GroupTotals {
   const mine = new Set(group.planIds);
   const leaves = plans.filter((p) => mine.has(p.id)).flatMap((p) => p.tasks.filter((t) => t.leaf));
   let planEnd: IsoDate | null = null;
-  for (const t of leaves) if (t.end !== null && (planEnd === null || t.end > planEnd)) planEnd = t.end;
+  for (const t of leaves)
+    if (t.end !== null && (planEnd === null || t.end > planEnd)) planEnd = t.end;
 
   const actual = weeklyBurn(stories);
   const rate = burnRate(actual, asOf, history);

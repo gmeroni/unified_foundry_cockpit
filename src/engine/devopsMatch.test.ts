@@ -71,12 +71,23 @@ describe('matchStories: the rules', () => {
       item('mid', { type: 'Feature', parent: 'top', tags: ['Unrelated'] }),
       item('s', { parent: 'mid', tags: ['ALPHA', 'GAMMA'] }),
     ];
-    expect(rule(items, 's')).toMatchObject({ nameKey: 'alpha', rule: 'own-tags-parent', decidedBy: 'top' });
+    expect(rule(items, 's')).toMatchObject({
+      nameKey: 'alpha',
+      rule: 'own-tags-parent',
+      decidedBy: 'top',
+    });
   });
 
   it('2 ambiguous: no ancestor decides', () => {
-    const items = [item('f', { type: 'Feature', tags: ['Misc'] }), item('s', { parent: 'f', tags: ['ALPHA', 'GAMMA'] })];
-    expect(rule(items, 's')).toMatchObject({ nameKey: null, rule: 'ambiguous', candidates: ['alpha', 'gamma'] });
+    const items = [
+      item('f', { type: 'Feature', tags: ['Misc'] }),
+      item('s', { parent: 'f', tags: ['ALPHA', 'GAMMA'] }),
+    ];
+    expect(rule(items, 's')).toMatchObject({
+      nameKey: null,
+      rule: 'ambiguous',
+      candidates: ['alpha', 'gamma'],
+    });
   });
 
   it('2: an ancestor matching both names does not decide; the walk goes on', () => {
@@ -94,11 +105,18 @@ describe('matchStories: the rules', () => {
       item('f', { type: 'Feature', parent: 'e', tags: ['Misc'] }),
       item('s', { parent: 'f', tags: ['Misc Stuff'] }),
     ];
-    expect(rule(items, 's')).toMatchObject({ nameKey: 'beta portal', rule: 'inherited', decidedBy: 'e' });
+    expect(rule(items, 's')).toMatchObject({
+      nameKey: 'beta portal',
+      rule: 'inherited',
+      decidedBy: 'e',
+    });
   });
 
   it('3: an ancestor matches by its own exact tags only, never by prefix', () => {
-    const items = [item('f', { type: 'Feature', tags: ['ALPHA DATA VIZ'] }), item('s', { parent: 'f' })];
+    const items = [
+      item('f', { type: 'Feature', tags: ['ALPHA DATA VIZ'] }),
+      item('s', { parent: 'f' }),
+    ];
     expect(rule(items, 's').rule).toBe('unmatched');
   });
 
@@ -131,7 +149,10 @@ describe('matchStories: the rules', () => {
   });
 
   it('4: an inherited match beats a prefix', () => {
-    const items = [item('f', { type: 'Feature', tags: ['GAMMA'] }), item('s', { parent: 'f', tags: ['ALPHA DATA VIZ'] })];
+    const items = [
+      item('f', { type: 'Feature', tags: ['GAMMA'] }),
+      item('s', { parent: 'f', tags: ['ALPHA DATA VIZ'] }),
+    ];
     expect(rule(items, 's')).toMatchObject({ nameKey: 'gamma', rule: 'inherited' });
   });
 });
@@ -160,16 +181,20 @@ describe('matchStories: scope and safety', () => {
 
   it('gives up past depth 10', () => {
     const chain: DevopsItem[] = [item('c0', { type: 'Epic', tags: ['ALPHA'] })];
-    for (let i = 1; i <= 10; i += 1) chain.push(item(`c${i}`, { type: 'Feature', parent: `c${i - 1}` }));
+    for (let i = 1; i <= 10; i += 1)
+      chain.push(item(`c${i}`, { type: 'Feature', parent: `c${i - 1}` }));
     chain.push(item('near', { parent: 'c9' }), item('far', { parent: 'c10' }));
     const r = matchStories(chain, NAMES);
-    expect(r.matches.find((m) => m.storyId === 'near')?.rule).toBe('inherited');  // 10 ancestors: c9..c0
+    expect(r.matches.find((m) => m.storyId === 'near')?.rule).toBe('inherited'); // 10 ancestors: c9..c0
     expect(r.matches.find((m) => m.storyId === 'far')?.rule).toBe('unmatched');
   });
 });
 
 describe('matchStories: the report on the fixture', () => {
-  const text = readFileSync(fileURLToPath(new URL('../plans/__fixtures__/devops-extract.csv', import.meta.url)), 'utf8');
+  const text = readFileSync(
+    fileURLToPath(new URL('../plans/__fixtures__/devops-extract.csv', import.meta.url)),
+    'utf8',
+  );
   const { items } = parseDevopsCsv(text);
   const report = matchStories(items, NAMES);
   const byId = (id: string) => report.matches.find((m) => m.storyId === id)!;
@@ -177,10 +202,18 @@ describe('matchStories: the report on the fixture', () => {
   it('classifies each story as hand-worked', () => {
     expect(report.matches).toHaveLength(14);
     expect(byId('200')).toMatchObject({ nameKey: 'alpha', rule: 'own-tag' });
-    expect(byId('210')).toMatchObject({ nameKey: 'beta portal', rule: 'own-tags-parent', decidedBy: '103' });
+    expect(byId('210')).toMatchObject({
+      nameKey: 'beta portal',
+      rule: 'own-tags-parent',
+      decidedBy: '103',
+    });
     expect(byId('211')).toMatchObject({ nameKey: null, rule: 'ambiguous' });
     expect(byId('221')).toMatchObject({ nameKey: 'gamma', rule: 'inherited', decidedBy: '104' });
-    expect(byId('230')).toMatchObject({ nameKey: 'alpha', rule: 'prefix', candidates: ['ALPHA DATA VIZ'] });
+    expect(byId('230')).toMatchObject({
+      nameKey: 'alpha',
+      rule: 'prefix',
+      candidates: ['ALPHA DATA VIZ'],
+    });
     expect(byId('240').rule).toBe('unmatched');
     expect(byId('270')).toMatchObject({ nameKey: 'alpha', rule: 'own-tag' });
   });

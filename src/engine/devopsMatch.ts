@@ -199,7 +199,13 @@ export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
         const pre = prefixCandidates(story, names);
         if (pre.size === 1) {
           const [[key, tag]] = [...pre];
-          m = { storyId: story.id, nameKey: key, rule: 'prefix', candidates: [tag], decidedBy: null };
+          m = {
+            storyId: story.id,
+            nameKey: key,
+            rule: 'prefix',
+            candidates: [tag],
+            decidedBy: null,
+          };
         } else if (pre.size > 1) {
           m = {
             storyId: story.id,
@@ -209,7 +215,13 @@ export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
             decidedBy: null,
           };
         } else {
-          m = { storyId: story.id, nameKey: null, rule: 'unmatched', candidates: [], decidedBy: null };
+          m = {
+            storyId: story.id,
+            nameKey: null,
+            rule: 'unmatched',
+            candidates: [],
+            decidedBy: null,
+          };
         }
       }
     }

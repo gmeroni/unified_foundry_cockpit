@@ -1,1 +1,385 @@
-/* STUB -- owned by a wave-2 agent. */
+/* Delivery plans -- the Timeline view: one plan's tasks as a sticky-gutter Gantt.
+   Ported from the approved comp (design/mockups/09-plans-stripi.html, .gt) into
+   the app's tokens; the structure is the Roadmap's (.rm-grid in roadmap.css).
+   Prefix `pt-`. Keylines, no shadows, no translucency; indigo is for interactive
+   things only, so nothing here uses it but the focus ring and the phase toggle's
+   focus state (both from recipes.css).
+
+   Light and dark are the tokens' business: every colour below is a token or a
+   mix of two, and none is a literal. */
+
+/* ---- Toolbar and key ---------------------------------------------------- */
+
+.pt-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-5);
+  margin-bottom: var(--sp-3);
+}
+
+.pt-facts {
+  margin-left: auto;
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+
+.pt-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-5);
+  margin-bottom: var(--sp-4);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+
+.pt-key__i {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.pt-key .pt-bar {
+  display: inline-block;
+  flex: none;
+  width: 28px;
+  margin: 0;
+}
+
+.pt-key__today {
+  flex: none;
+  width: 0;
+  height: 18px;
+  border-left: 1px dashed var(--c-text-muted);
+}
+
+.pt-empty,
+.pt-note {
+  margin-block: var(--sp-6);
+  max-width: 60ch;
+  color: var(--c-text-muted);
+}
+
+/* ---- The scroller and the grid ----------------------------------------- */
+
+/* ALWAYS A BOUNDED SCROLLER. Sticky resolves against the nearest scroll
+   container, so the header and the gutter stick to THIS, and the cap keeps a
+   long plan from scrolling the page past its own header. The border and radius
+   are the scroller's own: `overflow: auto` clips to them. */
+.pt-scroll {
+  overflow: auto;
+  max-height: calc(100dvh - var(--nav-dock) - var(--sp-5));
+  background: var(--c-surface);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+}
+
+.pt-grid {
+  /* 30px holds a two-digit week tick at --fs-sm; below it the axis scrolls. */
+  --pt-col-min: 30px;
+  /* A measure and not a share, as the Roadmap's: names wrap in it. */
+  --pt-gutter: clamp(200px, 20vw, 320px);
+  --pt-h-month: 30px;
+  --pt-h-week: 26px;
+  --pt-h-mark: 28px;
+  --pt-rule-month: color-mix(in srgb, var(--c-border) 55%, var(--c-surface));
+  display: grid;
+  grid-template-columns: var(--pt-gutter) repeat(var(--pt-cols), minmax(var(--pt-col-min), 1fr));
+  grid-template-rows: var(--pt-h-month) var(--pt-h-week) var(--pt-h-mark);
+  position: relative;
+  min-width: min-content;
+  background: var(--c-surface);
+}
+
+/* Hairlines: one per week from the first body row down. A month start is the
+   stronger of the two. They sit below the header, which is opaque and draws its
+   own boundaries. */
+.pt-wl {
+  align-self: stretch;
+  z-index: 1;
+  border-left: 1px solid var(--pt-rule-month);
+  pointer-events: none;
+}
+
+.pt-wl--m {
+  border-left-color: var(--c-border);
+}
+
+.pt-lsep {
+  align-self: start;
+  z-index: 1;
+  height: 0;
+  border-top: 1px solid var(--c-border);
+  pointer-events: none;
+}
+
+/* ---- Header ------------------------------------------------------------- */
+
+.pt-head {
+  position: sticky;
+  z-index: 4;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding-inline: var(--sp-1);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  background: var(--c-surface);
+}
+
+.pt-head--ms {
+  border-left: 1px solid var(--c-border);
+}
+
+.pt-hm {
+  top: 0;
+  padding-inline: var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.pt-hw {
+  top: var(--pt-h-month);
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.pt-hmark {
+  top: calc(var(--pt-h-month) + var(--pt-h-week));
+  border-bottom: 1px solid var(--c-border);
+}
+
+.pt-corner {
+  top: 0;
+  left: 0;
+  z-index: 6;
+  align-items: flex-end;
+  padding: 0 var(--sp-3) var(--sp-2) var(--sp-4);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text);
+  border-right: var(--keyline);
+  border-bottom: 1px solid var(--c-border);
+}
+
+/* ---- Today -------------------------------------------------------------- */
+
+/* The marker cell is one column wide and its tag overflows to the right, so the
+   tag travels with its own rule at any width (the Roadmap's `.rm-mark`, and its
+   argument). It sticks with the header; the strip behind it is opaque. */
+.pt-mark {
+  position: sticky;
+  top: calc(var(--pt-h-month) + var(--pt-h-week));
+  z-index: 5;
+  align-self: center;
+  padding-left: calc(var(--pt-today-frac) * 100% + 4px);
+  pointer-events: none;
+}
+
+/* Near the right edge the tag hangs to the left of its rule instead of being
+   clipped by the scroller. The rule does not move. */
+.pt-mark--flip {
+  display: flex;
+  justify-content: flex-end;
+  padding-left: 0;
+  padding-right: calc((1 - var(--pt-today-frac)) * 100% + 4px);
+}
+
+.pt-tag {
+  display: inline-block;
+  padding: 1px var(--sp-2);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--c-text-muted);
+}
+
+.pt-today {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.pt-today::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--pt-today-frac) * 100%);
+  border-left: 1px dashed var(--c-text-muted);
+}
+
+/* ---- The gutter --------------------------------------------------------- */
+
+.pt-row {
+  display: contents;
+}
+
+.pt-g {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) calc(var(--sp-4) + var(--pt-depth, 0) * var(--sp-4));
+  background: var(--c-surface);
+  border-right: var(--keyline);
+}
+
+.pt-g--sep {
+  border-top: 1px solid var(--c-border);
+}
+
+.pt-g--phase {
+  background: var(--c-surface-2);
+}
+
+.pt-g--none {
+  grid-column: 1 / -1;
+  padding-left: var(--sp-4);
+  border-right: 0;
+  color: var(--c-text-muted);
+}
+
+/* THE NAME WRAPS. A long task name takes a second line and the row grows; a
+   name that ended in an ellipsis would make what a reader can read depend on how
+   wide the window is. */
+.pt-g__n {
+  font-size: var(--fs-md);
+  line-height: 1.3;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.pt-g--phase .pt-g__n {
+  font-weight: 600;
+}
+
+.pt-g__s {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  color: var(--c-text-muted);
+}
+
+.pt-g__btn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pt-g__btn svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--c-text-muted);
+}
+
+.pt-g__btn:hover .pt-g__n {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* A WORD, NOT A COLOUR: the tag is text with a keyline, and the deficit token
+   only reinforces it. */
+.pt-late {
+  display: inline-block;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--c-deficit);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--c-deficit);
+}
+
+/* ---- Bars: status by fill AND shape ------------------------------------- */
+
+.pt-band {
+  z-index: 0;
+  background: var(--c-surface-2);
+}
+
+.pt-bar {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  box-sizing: border-box;
+  height: 14px;
+  margin-inline: 2px;
+  border-radius: 3px;
+}
+
+.pt-bar--done {
+  background: var(--c-text);
+  border: 1px solid var(--c-text);
+}
+
+/* Outline filled to its percentage: the gradient's hard stop is the progress. */
+.pt-bar--prog {
+  background: linear-gradient(90deg, var(--c-text) var(--pt-p), var(--c-surface) var(--pt-p));
+  border: 1px solid var(--c-text);
+}
+
+.pt-bar--todo {
+  background: var(--c-surface);
+  border: 1px solid var(--c-text-faint);
+}
+
+/* `--c-hatch` is recipes.css's one declaration of the stripe. */
+.pt-bar--hold {
+  background: var(--c-hatch);
+  border: 1px solid var(--c-text-faint);
+}
+
+.pt-bar--span {
+  height: 6px;
+  border: 0;
+  border-radius: 1px;
+  background: var(--c-text-muted);
+}
+
+/* ---- Forced colours ------------------------------------------------------ */
+
+@media (forced-colors: active) {
+  .pt-bar--done,
+  .pt-bar--span {
+    background: CanvasText;
+  }
+
+  .pt-bar--prog {
+    background: linear-gradient(90deg, CanvasText var(--pt-p), Canvas var(--pt-p));
+    border-color: CanvasText;
+  }
+
+  .pt-bar--todo,
+  .pt-bar--hold {
+    border-color: CanvasText;
+  }
+
+  .pt-bar--hold {
+    background: repeating-linear-gradient(45deg, Canvas 0 3px, CanvasText 3px 6px);
+  }
+
+  .pt-today::before,
+  .pt-key__today {
+    border-left-color: CanvasText;
+  }
+}

@@ -81,7 +81,11 @@ async function send(init?: RequestInit): Promise<Response> {
     throw new PlanSourcesFailure('network', null, 'The request did not reach the server.');
   }
   if (!response.ok) {
-    throw new PlanSourcesFailure(codeFor(response.status), response.status, await messageOf(response));
+    throw new PlanSourcesFailure(
+      codeFor(response.status),
+      response.status,
+      await messageOf(response),
+    );
   }
   return response;
 }

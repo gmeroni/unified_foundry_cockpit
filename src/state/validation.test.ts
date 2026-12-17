@@ -504,8 +504,7 @@ describe('validateAppState — the project-name list', () => {
 });
 
 describe('validateAppState — the plan links', () => {
-  const first = (raw: Record<string, unknown>) =>
-    (raw.projects as Array<{ id: string }>)[0]!.id;
+  const first = (raw: Record<string, unknown>) => (raw.projects as Array<{ id: string }>)[0]!.id;
 
   it('accepts none and a valid one', () => {
     expect(errs(() => {})).toEqual([]);
@@ -514,7 +513,13 @@ describe('validateAppState — the plan links', () => {
 
   it('refuses a bad shape, with paths', () => {
     expect(
-      errs((r) => (r.planLinks = [{ projectId: 1, planId: '' }, { projectId: 'x', planId: ' a' }])),
+      errs(
+        (r) =>
+          (r.planLinks = [
+            { projectId: 1, planId: '' },
+            { projectId: 'x', planId: ' a' },
+          ]),
+      ),
     ).toEqual(
       expect.arrayContaining([
         'planLinks[0].projectId must be a string',

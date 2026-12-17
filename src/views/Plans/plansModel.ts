@@ -139,42 +139,53 @@ export function buildPlansModel({ sources, state, projectMD, today }: PlansModel
   const projectById = new Map(state.projects.map((p) => [p.id, p]));
   const planById = new Map(plans.map((p) => [p.id, p]));
 
-  const rows: PlanGroupRow[] = deliveryGroups(state.planLinks, plans, state.projects).map((group) => {
-    const keys = new Set(group.nameKeys);
-    const stories = report
-      ? report.matches
-          .filter((m) => m.nameKey !== null && keys.has(m.nameKey))
-          .map((m) => itemById.get(m.storyId))
-          .filter((s): s is DevopsItem => s !== undefined)
-      : [];
-    const totals = groupTotals({
-      group,
-      efforts,
-      projectMD,
-      projects: state.projects,
-      plans,
-      stories,
-      asOf,
-      history: history.map((h) => ({
-        at: h.at,
-        burnedMD: group.nameKeys.reduce((sum, k) => sum + (h.burned.get(k) ?? 0), 0),
-      })),
-    });
-    const groupProjects = group.projectIds
-      .map((id) => projectById.get(id))
-      .filter((p): p is Project => p !== undefined);
-    const groupPlans = group.planIds
-      .map((id) => planById.get(id))
-      .filter((p): p is PlanProject => p !== undefined);
-    const quoted = groupProjects.length > 0;
-    const quiet = quoted && groupPlans.length === 0 && totals.effort.stories === 0;
-    const label = quoted
-      ? group.nameKeys.map((k) => nameByKey.get(k) ?? k).join(' · ')
-      : groupPlans.map((p) => p.name).join(' · ');
-    const atRisk =
-      quoted && ((totals.forecast.slipWeeks ?? 0) > 0 || (totals.headroomMD ?? 0) < 0);
-    return { group, label, quoted, quiet, projects: groupProjects, plans: groupPlans, totals, atRisk };
-  });
+  const rows: PlanGroupRow[] = deliveryGroups(state.planLinks, plans, state.projects).map(
+    (group) => {
+      const keys = new Set(group.nameKeys);
+      const stories = report
+        ? report.matches
+            .filter((m) => m.nameKey !== null && keys.has(m.nameKey))
+            .map((m) => itemById.get(m.storyId))
+            .filter((s): s is DevopsItem => s !== undefined)
+        : [];
+      const totals = groupTotals({
+        group,
+        efforts,
+        projectMD,
+        projects: state.projects,
+        plans,
+        stories,
+        asOf,
+        history: history.map((h) => ({
+          at: h.at,
+          burnedMD: group.nameKeys.reduce((sum, k) => sum + (h.burned.get(k) ?? 0), 0),
+        })),
+      });
+      const groupProjects = group.projectIds
+        .map((id) => projectById.get(id))
+        .filter((p): p is Project => p !== undefined);
+      const groupPlans = group.planIds
+        .map((id) => planById.get(id))
+        .filter((p): p is PlanProject => p !== undefined);
+      const quoted = groupProjects.length > 0;
+      const quiet = quoted && groupPlans.length === 0 && totals.effort.stories === 0;
+      const label = quoted
+        ? group.nameKeys.map((k) => nameByKey.get(k) ?? k).join(' · ')
+        : groupPlans.map((p) => p.name).join(' · ');
+      const atRisk =
+        quoted && ((totals.forecast.slipWeeks ?? 0) > 0 || (totals.headroomMD ?? 0) < 0);
+      return {
+        group,
+        label,
+        quoted,
+        quiet,
+        projects: groupProjects,
+        plans: groupPlans,
+        totals,
+        atRisk,
+      };
+    },
+  );
 
   rows.sort((a, b) => {
     if (a.quoted !== b.quoted) return a.quoted ? -1 : 1;
@@ -205,5 +216,15 @@ export function buildPlansModel({ sources, state, projectMD, today }: PlansModel
     ),
   };
 
-  return { asOf, planImport, devopsImport, plans, names, report, groups: rows, staleLinks, portfolio };
+  return {
+    asOf,
+    planImport,
+    devopsImport,
+    plans,
+    names,
+    report,
+    groups: rows,
+    staleLinks,
+    portfolio,
+  };
 }

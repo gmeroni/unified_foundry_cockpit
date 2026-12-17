@@ -66,7 +66,6 @@ const indexes = (db: PgDatabase, table: string): Promise<unknown[]> =>
     [table],
   );
 
-
 async function insertImport(db: PgDatabase, id: string, hash: string, kind = 'plan') {
   return db.query(
     `INSERT INTO source_import (id, kind, imported_at, imported_by, source_label, payload_hash, payload)
@@ -107,7 +106,9 @@ describe('0008 adds plan links and imports to a store that already holds project
       await insertV14Rows(db);
       await applyOne(db, MIGRATION_0008);
       // Any plan id at all: there is no table for it to point at.
-      await db.query("INSERT INTO plan_link (project_id, plan_id, seq) VALUES ('p-1', 'no-such-plan', 0)");
+      await db.query(
+        "INSERT INTO plan_link (project_id, plan_id, seq) VALUES ('p-1', 'no-such-plan', 0)",
+      );
       await expect(
         db.query("INSERT INTO plan_link (project_id, plan_id, seq) VALUES ('ghost', 'x', 1)"),
       ).rejects.toThrow(/foreign key/i);

@@ -95,9 +95,7 @@ describe('RouteError', () => {
   });
 
   it('shows the digest Next minted, and never the message it redacted', () => {
-    render(
-      <RouteError error={thrown(SENSITIVE, 'REF7Q2')} reset={() => {}} heading="Team" />,
-    );
+    render(<RouteError error={thrown(SENSITIVE, 'REF7Q2')} reset={() => {}} heading="Team" />);
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('REF7Q2');
     expect(alert.textContent ?? '').not.toContain(SENSITIVE);
@@ -189,14 +187,7 @@ describe('RouteError', () => {
     // boundaries exist to say. The default itself is `false` now: a boundary
     // that forgets this prop should say LESS than it can back, not more.
     // app/boundaries.test.tsx is what holds the six to passing it.
-    render(
-      <RouteError
-        error={thrown('boom')}
-        reset={() => {}}
-        heading="Team"
-        assureDataIsSafe
-      />,
-    );
+    render(<RouteError error={thrown('boom')} reset={() => {}} heading="Team" assureDataIsSafe />);
     expect(screen.getByRole('alert')).toHaveTextContent('autosave');
   });
 
@@ -270,9 +261,7 @@ describe('RouteError', () => {
 
   it('does not re-log an error the server already logged under this digest, and a mutation run proved it', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    render(
-      <RouteError error={thrown(SENSITIVE, 'REF7Q2')} reset={() => {}} heading="Team" />,
-    );
+    render(<RouteError error={thrown(SENSITIVE, 'REF7Q2')} reset={() => {}} heading="Team" />);
     expect(logged).not.toHaveBeenCalled();
   });
 
@@ -329,12 +318,7 @@ describe('RouteError', () => {
 
   it('calls itself a view error only when it is one', () => {
     const inView = render(
-      <RouteError
-        error={thrown('boom')}
-        reset={() => {}}
-        heading="Team"
-        assureDataIsSafe
-      />,
+      <RouteError error={thrown('boom')} reset={() => {}} heading="Team" assureDataIsSafe />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('View error');
     inView.unmount();
