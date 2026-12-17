@@ -162,6 +162,8 @@ const MONEY: Record<RouteName, string[]> = {
   // cost. Not "the page is unwired": every gutter shows an em dash. Give any
   // seed project an estimate and this pin has to grow, row order first.
   roadmap: [],
+  // Man-days only, by design: the plans page reads DevOps effort, never money.
+  plans: [],
   contract: [
     // The screen names its BASIS everywhere a figure appears, because the app
     // holds two euro figures for the same work and the old page printed both

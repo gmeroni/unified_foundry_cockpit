@@ -406,6 +406,11 @@ const LANDMARK: Record<RouteName, { role: Parameters<Page['getByRole']>[0]; name
   // mode, for a reason with nothing to do with the app.
   // The <h1> is a computed claim now, as on the Cockpit, so the landmark is a
   // section head instead of the page title.
+  // THE SOURCES REGION, the one fixed string on the page in every state. The
+  // <h1> is a computed claim and the view tablist is absent until something
+  // is imported, which on PGlite is never: the empty state's two drop zones
+  // and the live hero's import line are both a region named "Plan sources".
+  plans: { role: 'region', name: 'Plan sources' },
   contract: { role: 'heading', name: 'Work orders' },
   // A PANEL HEAD, NOT THE PAGE TITLE, for the same reason Contract's is one:
   // this view's <h1> is a computed claim now, so "Data & Settings" survives

@@ -1,0 +1,38 @@
+/* Delivery plans -- the page's own frame: the head row and the status line.
+   Each view's sheet is its own (plansBurn.css, plansTimeline.css,
+   plansLinks.css); this one holds only what the shell (./index.tsx) renders.
+
+   THE HEAD ROW PACKS LEFT. The claim and the switch are one row, the switch
+   directly after the claim's text, at every width. `space-between` (the Team
+   page's head) parks the switch at the container's far edge, which on a 3440
+   screen is two metres of keyline away from the words it switches; the
+   approved comp's review moved it back. The claim is capped at a measure so
+   the switch stays near it; below the wrap point it falls under the claim,
+   still flush left with it. */
+
+.hero + .plans-head {
+  margin-top: clamp(var(--sp-5), 2.2vw, var(--sp-7));
+}
+
+.plans-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: var(--sp-3) var(--sp-6);
+  margin-bottom: var(--sp-4);
+}
+
+/* (0,2,0) beats page.css's `.sect` margin, so the head's own margin does not
+   stack on the row's. */
+.plans-head .sect {
+  flex: 0 1 auto;
+  max-width: 72ch;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.plans-status {
+  margin-block: var(--sp-7);
+  color: var(--c-text-muted);
+}

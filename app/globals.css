@@ -1,5 +1,5 @@
 /*
- * The stylesheet. All 37 sheets, in one file, in one explicit order.
+ * The stylesheet. All 41 sheets, in one file, in one explicit order.
  *
  * WHY THIS FILE EXISTS. Until now the order was implicit: src/main.tsx imported
  * the four base sheets, and the other twenty-nine arrived through co-located
@@ -112,6 +112,14 @@
 
 /* ---- Roadmap ---- */
 @import '../src/views/Roadmap/roadmap.css';
+
+/* ---- Delivery plans ----
+ * plans.css is the shell's frame; the three view sheets after it are
+ * interchangeable and none overrides another. */
+@import '../src/views/Plans/plans.css';
+@import '../src/views/Plans/plansBurn.css';
+@import '../src/views/Plans/plansTimeline.css';
+@import '../src/views/Plans/plansLinks.css';
 
 /* ---- Contract ----
  *
