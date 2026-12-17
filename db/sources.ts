@@ -173,11 +173,13 @@ function checkDevopsItem(item: unknown, at: string, e: Errors): void {
     e.push(`${at}.effort must be null or a finite number`);
   }
   if (!isString(item.state)) e.push(`${at}.state must be a string`);
-  if (!(item.parent === null || isString(item.parent))) e.push(`${at}.parent must be null or a string`);
+  if (!(item.parent === null || isString(item.parent)))
+    e.push(`${at}.parent must be null or a string`);
   if (!Array.isArray(item.tags) || !item.tags.every(isString)) {
     e.push(`${at}.tags must be an array of strings`);
   }
-  if (!isNullableDate(item.closedDate)) e.push(`${at}.closedDate must be null or a date YYYY-MM-DD`);
+  if (!isNullableDate(item.closedDate))
+    e.push(`${at}.closedDate must be null or a date YYYY-MM-DD`);
   if (!isNullableDate(item.activatedDate)) {
     e.push(`${at}.activatedDate must be null or a date YYYY-MM-DD`);
   }
@@ -201,6 +203,15 @@ function checkDevopsExport(p: Record<string, unknown>, at: string, e: Errors): v
  * "this is not JSON" is its message to give (it is the same sentence
  * db/wire.ts uses). The one cast is at the end and is earned, exactly as in
  * `parseSnapshot`: every field the types declare has been checked above.
+ *
+ * WHAT IS STORED IS REBUILT, NOT PASSED THROUGH. The checks above prove the
+ * declared fields are there; they say nothing about the ones that are not
+ * declared. The browser's parsers already whitelist, but the store must not
+ * depend on every client running the current parser: an old tab, a script or
+ * a hand-made body could carry the export's owner names or e-mail addresses
+ * in an extra key. So the upload is copied field by field, and a task's
+ * `owner` and a plan's `lead` are stored as '' whatever arrives -- the
+ * importer drops people (src/plans/parsePlanExport.ts) and so does the store.
  */
 export function parsePlanSourceUpload(body: unknown): UploadParseResult {
   if (!isRecord(body)) return { ok: false, errors: ['body is not a JSON object'] };
@@ -211,7 +222,9 @@ export function parsePlanSourceUpload(body: unknown): UploadParseResult {
 
   const label = body.sourceLabel;
   if (!isString(label) || label.trim() === '' || label.length > SOURCE_LABEL_MAX_LENGTH) {
-    e.push(`sourceLabel must be a non-empty string of at most ${SOURCE_LABEL_MAX_LENGTH} characters`);
+    e.push(
+      `sourceLabel must be a non-empty string of at most ${SOURCE_LABEL_MAX_LENGTH} characters`,
+    );
   }
 
   const payload = body.payload;
@@ -224,7 +237,59 @@ export function parsePlanSourceUpload(body: unknown): UploadParseResult {
   }
 
   if (e.messages.length > 0) return { ok: false, errors: e.messages };
-  return { ok: true, upload: body as unknown as PlanSourceUpload };
+  return { ok: true, upload: whitelistUpload(body as unknown as PlanSourceUpload) };
+}
+
+function whitelistUpload(upload: PlanSourceUpload): PlanSourceUpload {
+  const { payload } = upload;
+  if (payload.kind === 'plan') {
+    return {
+      kind: 'plan',
+      sourceLabel: upload.sourceLabel,
+      payload: {
+        kind: 'plan',
+        savedAt: payload.savedAt,
+        rev: payload.rev,
+        projects: payload.projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          lead: '',
+          closed: p.closed,
+          tasks: p.tasks.map((t) => ({
+            id: t.id,
+            level: t.level,
+            name: t.name,
+            owner: '',
+            start: t.start,
+            end: t.end,
+            status: t.status,
+            pct: t.pct,
+            leaf: t.leaf,
+            deps: [...t.deps],
+          })),
+        })),
+      },
+    };
+  }
+  return {
+    kind: 'devops',
+    sourceLabel: upload.sourceLabel,
+    payload: {
+      kind: 'devops',
+      columns: [...payload.columns],
+      items: payload.items.map((i) => ({
+        id: i.id,
+        type: i.type,
+        title: i.title,
+        effort: i.effort,
+        state: i.state,
+        parent: i.parent,
+        tags: [...i.tags],
+        closedDate: i.closedDate,
+        activatedDate: i.activatedDate,
+      })),
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------

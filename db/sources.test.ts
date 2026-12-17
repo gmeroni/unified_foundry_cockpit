@@ -56,6 +56,57 @@ describe('parsePlanSourceUpload', () => {
     expect(parsePlanSourceUpload(devopsUpload()).ok).toBe(true);
   });
 
+  it('stores only the declared fields, and no people, whatever the body carries', () => {
+    const task = {
+      id: 't1',
+      level: 1,
+      name: 'Discovery',
+      owner: 'Ada Example',
+      start: null,
+      end: null,
+      status: 'done',
+      pct: 100,
+      leaf: true,
+      deps: [],
+      email: 'ada@example.test',
+    };
+    const plan = {
+      kind: 'plan',
+      sourceLabel: 'plans.html',
+      extra: 'dropped',
+      payload: {
+        ...planPayload(),
+        owners: ['ada@example.test'],
+        projects: [
+          {
+            id: 'p1',
+            name: 'Harbour Intake',
+            lead: 'Ada Example',
+            closed: false,
+            tasks: [task],
+            ado: {},
+          },
+        ],
+      },
+    };
+    const r = parsePlanSourceUpload(plan);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const text = JSON.stringify(r.upload);
+    expect(text).not.toContain('@');
+    expect(text).not.toContain('Ada');
+    expect(text).not.toContain('dropped');
+    expect(Object.keys(r.upload).sort()).toEqual(['kind', 'payload', 'sourceLabel']);
+
+    const devops = devopsUpload();
+    const item = {
+      ...(devops.payload as DevopsExport).items[0],
+      assignedTo: 'Ada Example <ada@example.test>',
+    };
+    const d = parsePlanSourceUpload({ ...devops, payload: { ...devops.payload, items: [item] } });
+    expect(d.ok && JSON.stringify(d.upload)).not.toContain('Ada');
+  });
+
   const errorsOf = (body: unknown): readonly string[] => {
     const r = parsePlanSourceUpload(body);
     return r.ok ? [] : r.errors;
@@ -158,7 +209,11 @@ describe('insertSourceImport and readPlanSources', () => {
 
   it('reports a duplicate payload instead of storing a second row, whatever the file is called', async () => {
     await insertSourceImport(db, planUpload(), { importedBy: null });
-    const again = await insertSourceImport(db, { ...planUpload(), sourceLabel: 'other.html' }, { importedBy: 'x' });
+    const again = await insertSourceImport(
+      db,
+      { ...planUpload(), sourceLabel: 'other.html' },
+      { importedBy: 'x' },
+    );
     expect(again).toEqual({ duplicate: true });
     expect(await db.query('SELECT 1 FROM source_import')).toHaveLength(1);
   });
@@ -172,8 +227,16 @@ describe('insertSourceImport and readPlanSources', () => {
   });
 
   it('returns the latest of each kind, round-tripping the payload', async () => {
-    await insertSourceImport(db, planUpload(1), { importedBy: null, importedAt: at(1), id: 'p-old' });
-    await insertSourceImport(db, planUpload(2), { importedBy: null, importedAt: at(2), id: 'p-new' });
+    await insertSourceImport(db, planUpload(1), {
+      importedBy: null,
+      importedAt: at(1),
+      id: 'p-old',
+    });
+    await insertSourceImport(db, planUpload(2), {
+      importedBy: null,
+      importedAt: at(2),
+      id: 'p-new',
+    });
     await insertSourceImport(db, devopsUpload(), { importedBy: null, importedAt: at(3), id: 'd1' });
     const s = await readPlanSources(db);
     expect(s.plan?.id).toBe('p-new');
@@ -186,7 +249,11 @@ describe('insertSourceImport and readPlanSources', () => {
 
   it(`keeps ${HISTORY_LIMIT} of each kind, newest first, and drops the oldest`, async () => {
     for (let i = 0; i < HISTORY_LIMIT + 4; i++) {
-      await insertSourceImport(db, planUpload(i), { importedBy: null, importedAt: at(i), id: `p${i}` });
+      await insertSourceImport(db, planUpload(i), {
+        importedBy: null,
+        importedAt: at(i),
+        id: `p${i}`,
+      });
     }
     const { history } = await readPlanSources(db);
     expect(history.plan).toHaveLength(HISTORY_LIMIT);

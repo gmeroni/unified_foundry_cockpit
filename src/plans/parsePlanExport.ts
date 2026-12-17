@@ -4,6 +4,12 @@
 // read. Everything else in the file -- owners, emails, ADO snapshots, the
 // backlog, UI state -- is dropped here, so none of it can reach the store.
 //
+// PEOPLE ARE DROPPED TOO, labels included. The tool's per-task `owner` and
+// per-project `lead` are short labels, but in the real export some are a
+// first and last name, and no view on the Delivery plans page needs a person:
+// it reads schedule and effort. The fields stay in the type, always '', so a
+// later need is a decision to make here, not a silent leak.
+//
 // Throws PlanImportError with a code only. No error message carries file content.
 
 import type { PlanExport, PlanProject, PlanTask, PlanTaskStatus } from '@/domain/plan';
@@ -54,7 +60,7 @@ function toProject(raw: unknown): PlanProject {
   return {
     id: str(p.id),
     name: str(p.name),
-    lead: str(p.lead),
+    lead: '',
     closed: !!p.planClosed,
     tasks,
   };
@@ -65,7 +71,7 @@ function toTask(t: Record<string, unknown>, level: 1 | 2 | 3, leaf: boolean): Pl
     id: str(t.id),
     level,
     name: str(t.name),
-    owner: str(t.owner),
+    owner: '',
     start: isIsoDate(t.start) ? t.start : null,
     end: isIsoDate(t.end) ? t.end : null,
     status: toStatus(t.status),

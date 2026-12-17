@@ -110,7 +110,7 @@ export interface PlanTask {
   /** 1 = phase, 2 = task, 3 = sub-task; clamped to 1..3 as the tool does. */
   level: 1 | 2 | 3;
   name: string;
-  /** The tool's short owner label ('' when none). Never an email. */
+  /** Always '': the importer drops people (src/plans/parsePlanExport.ts). */
   owner: string;
   start: IsoDate | null;
   end: IsoDate | null;
@@ -127,7 +127,7 @@ export interface PlanProject {
   /** The tool's project uid, stable across exports: what a `PlanLink` points at. */
   id: string;
   name: string;
-  /** The tool's short lead label ('' when none). */
+  /** Always '': the importer drops people (src/plans/parsePlanExport.ts). */
   lead: string;
   closed: boolean;
   /** In the tool's order: a phase is followed by its tasks. */

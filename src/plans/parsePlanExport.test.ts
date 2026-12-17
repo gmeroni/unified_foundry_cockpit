@@ -118,7 +118,10 @@ describe('parsePlanExport: what is dropped', () => {
       expect(task).not.toHaveProperty(key);
     }
     expect(plan.projects[0]).not.toHaveProperty('ado');
-    expect(plan.projects[0].tasks[0].owner).toBe('Ada');
+    // No people at all: the owner and lead labels are blanked, not kept.
+    expect(plan.projects.every((p) => p.lead === '')).toBe(true);
+    expect(plan.projects.flatMap((p) => p.tasks).every((t) => t.owner === '')).toBe(true);
+    expect(JSON.stringify(plan)).not.toMatch(/\bAda\b|\bBo\b/);
   });
 
   it('drops the owners list and every other top-level key', () => {
