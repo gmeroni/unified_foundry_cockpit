@@ -1,0 +1,251 @@
+// Which project NAME each DevOps user story belongs to. The five rules, their
+// order and the reasons are specified in src/domain/plan.ts ("THE MATCH RULES");
+// this file implements them without interpretation. What that header leaves
+// open, decided here:
+//
+//   * NAMES COMPARE BY `projectNameKey` (trimmed, whitespace collapsed, case
+//     folded). Two own tags that differ only in case are ONE name, not two: a
+//     story tagged "ZETA HUB" and "Zeta Hub" is not ambiguous with itself.
+//   * ONLY `type === 'User Story'` is a story, and `Removed` (any case) is
+//     dropped before anything else. Epics, Features, Tasks, Bugs are never
+//     counted; they matter only as ANCESTORS, whose own tags can decide.
+//   * ANCESTORS are walked through `parent` over ALL items of any type, nearest
+//     first, at most 10 deep, and a cycle or a dangling parent id simply ends
+//     the walk. An ancestor that matches ZERO or SEVERAL names is skipped, not
+//     fatal: the walk goes on to its parent.
+//   * AN ANCESTOR MATCHES ONLY THROUGH ITS OWN EXACT TAGS, never by prefix: a
+//     Feature tagged "ALPHA DATA VIZ" gives its stories nothing.
+//   * THE PREFIX RULE reads the story's own tags only. A tag matches a name when
+//     its key is the name's key, then a space or a hyphen (so " - " too), then
+//     more text. "alphabet" is not "alpha"; "alpha" alone is rule 1, not 4.
+//     Exactly one NAME may qualify across the story's tags; two is ambiguous.
+//   * `candidates` holds name KEYS for ambiguous stories, the matched TAG for a
+//     prefix match, and nothing for the rest.
+//   * `untagged` counts unmatched stories with no tags at all; an ambiguous
+//     story is in neither it nor `unmatchedTags`, because it is "counted
+//     nowhere" for a different reason. Unmatched tags are grouped by key, the
+//     first spelling shown.
+//
+// Pure: no state, no clock.
+
+import type {
+  DevopsItem,
+  MatchReport,
+  NameRef,
+  NamedProject,
+  ProjectName,
+  StoryMatch,
+  UnmatchedTag,
+} from '@/domain/plan';
+import { normaliseProjectName, projectNameKey } from '@/derive/projectNames';
+
+const MAX_DEPTH = 10;
+
+/**
+ * The names stories are matched against: the standard list when it has entries,
+ * else the distinct names of NON-archived projects -- spelled as most projects
+ * spell them (first seen on a tie).
+ */
+export function matchNames(projectNames: ProjectName[], projects: NamedProject[]): NameRef[] {
+  const out: NameRef[] = [];
+  if (projectNames.length > 0) {
+    const seen = new Set<string>();
+    for (const n of projectNames) {
+      const key = projectNameKey(n.name);
+      if (key === '' || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ key, name: normaliseProjectName(n.name) });
+    }
+    return out;
+  }
+  const spellings = new Map<string, Map<string, number>>();
+  for (const p of projects) {
+    if (p.archived) continue;
+    const key = projectNameKey(p.name);
+    if (key === '') continue;
+    const counts = spellings.get(key) ?? new Map<string, number>();
+    const spelling = normaliseProjectName(p.name);
+    counts.set(spelling, (counts.get(spelling) ?? 0) + 1);
+    spellings.set(key, counts);
+  }
+  for (const [key, counts] of spellings) {
+    let best = '';
+    let bestN = 0;
+    for (const [spelling, n] of counts) {
+      if (n > bestN) {
+        best = spelling;
+        bestN = n;
+      }
+    }
+    out.push({ key, name: best });
+  }
+  return out;
+}
+
+/** Distinct name keys among an item's own tags, in tag order. */
+function ownNameKeys(item: DevopsItem, known: Set<string>): string[] {
+  const out: string[] = [];
+  for (const tag of item.tags) {
+    const key = projectNameKey(tag);
+    if (known.has(key) && !out.includes(key)) out.push(key);
+  }
+  return out;
+}
+
+/** Name keys qualifying by prefix over the story's tags, with the first tag that did. */
+function prefixCandidates(item: DevopsItem, names: NameRef[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const tag of item.tags) {
+    const tagKey = projectNameKey(tag);
+    for (const n of names) {
+      if (n.key === '' || out.has(n.key) || tagKey.length <= n.key.length) continue;
+      if (!tagKey.startsWith(n.key)) continue;
+      const sep = tagKey[n.key.length];
+      if (sep !== ' ' && sep !== '-') continue;
+      if (tagKey.slice(n.key.length + 1).replace(/^[\s-]+/, '') === '') continue;
+      out.set(n.key, tag);
+    }
+  }
+  return out;
+}
+
+export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport {
+  const known = new Set(names.map((n) => n.key));
+  const byId = new Map<string, DevopsItem>();
+  for (const it of items) if (!byId.has(it.id)) byId.set(it.id, it);
+
+  const ownCache = new Map<string, string[]>();
+  const ownOf = (it: DevopsItem): string[] => {
+    let v = ownCache.get(it.id);
+    if (!v) {
+      v = ownNameKeys(it, known);
+      ownCache.set(it.id, v);
+    }
+    return v;
+  };
+
+  const ancestorsOf = (it: DevopsItem): DevopsItem[] => {
+    const out: DevopsItem[] = [];
+    const seen = new Set<string>([it.id]);
+    let cur = it;
+    for (let depth = 0; depth < MAX_DEPTH; depth += 1) {
+      if (!cur.parent || seen.has(cur.parent)) break;
+      const parent = byId.get(cur.parent);
+      if (!parent) break;
+      seen.add(parent.id);
+      out.push(parent);
+      cur = parent;
+    }
+    return out;
+  };
+
+  const matches: StoryMatch[] = [];
+  const ambiguous: StoryMatch[] = [];
+  const byPrefix: StoryMatch[] = [];
+  const unmatchedAgg = new Map<string, UnmatchedTag>();
+  const matchedKeys = new Set<string>();
+  let untagged = 0;
+
+  const stories = items.filter(
+    (it) => it.type.trim() === 'User Story' && it.state.trim().toLowerCase() !== 'removed',
+  );
+
+  for (const story of stories) {
+    const own = ownOf(story);
+    let m: StoryMatch;
+
+    if (own.length === 1) {
+      m = { storyId: story.id, nameKey: own[0], rule: 'own-tag', candidates: [], decidedBy: null };
+    } else if (own.length > 1) {
+      let decided: StoryMatch | null = null;
+      for (const anc of ancestorsOf(story)) {
+        const hit = ownOf(anc).filter((k) => own.includes(k));
+        if (hit.length === 1) {
+          decided = {
+            storyId: story.id,
+            nameKey: hit[0],
+            rule: 'own-tags-parent',
+            candidates: [],
+            decidedBy: anc.id,
+          };
+          break;
+        }
+      }
+      m = decided ?? {
+        storyId: story.id,
+        nameKey: null,
+        rule: 'ambiguous',
+        candidates: [...own],
+        decidedBy: null,
+      };
+    } else {
+      let decided: StoryMatch | null = null;
+      for (const anc of ancestorsOf(story)) {
+        const hit = ownOf(anc);
+        if (hit.length === 1) {
+          decided = {
+            storyId: story.id,
+            nameKey: hit[0],
+            rule: 'inherited',
+            candidates: [],
+            decidedBy: anc.id,
+          };
+          break;
+        }
+      }
+      if (decided) {
+        m = decided;
+      } else {
+        const pre = prefixCandidates(story, names);
+        if (pre.size === 1) {
+          const [[key, tag]] = [...pre];
+          m = { storyId: story.id, nameKey: key, rule: 'prefix', candidates: [tag], decidedBy: null };
+        } else if (pre.size > 1) {
+          m = {
+            storyId: story.id,
+            nameKey: null,
+            rule: 'ambiguous',
+            candidates: [...pre.keys()],
+            decidedBy: null,
+          };
+        } else {
+          m = { storyId: story.id, nameKey: null, rule: 'unmatched', candidates: [], decidedBy: null };
+        }
+      }
+    }
+
+    matches.push(m);
+    if (m.nameKey !== null) matchedKeys.add(m.nameKey);
+    if (m.rule === 'ambiguous') ambiguous.push(m);
+    if (m.rule === 'prefix') byPrefix.push(m);
+    if (m.rule === 'unmatched') {
+      if (story.tags.length === 0) untagged += 1;
+      const seenKeys = new Set<string>();
+      for (const tag of story.tags) {
+        const key = projectNameKey(tag);
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        const agg = unmatchedAgg.get(key) ?? { tag, stories: 0, sizedStories: 0, md: 0 };
+        agg.stories += 1;
+        if (story.effort !== null) {
+          agg.sizedStories += 1;
+          agg.md += story.effort;
+        }
+        unmatchedAgg.set(key, agg);
+      }
+    }
+  }
+
+  const unmatchedTags = [...unmatchedAgg.values()]
+    .map((u) => ({ ...u, md: Math.round(u.md * 1e4) / 1e4 }))
+    .sort((a, b) => b.md - a.md || b.stories - a.stories || a.tag.localeCompare(b.tag));
+
+  return {
+    matches,
+    ambiguous,
+    byPrefix,
+    unmatchedTags,
+    untagged,
+    unusedNames: names.filter((n) => !matchedKeys.has(n.key)),
+  };
+}

@@ -36,6 +36,11 @@
     "src/test/cssColor.ts",
     "src/components/saveStatusContrast.test.ts",
     "src/components/ui/primitiveContrast.test.ts",
-    "src/views/Roadmap/roadmapLabelContrast.test.ts"
+    "src/views/Roadmap/roadmapLabelContrast.test.ts",
+    // The plan importers' tests, which read their fixtures off disk the same way.
+    "src/plans/parsePlanExport.test.ts",
+    "src/plans/parseDevopsCsv.test.ts",
+    "src/engine/devopsMatch.test.ts",
+    "src/engine/burn.test.ts"
   ]
 }

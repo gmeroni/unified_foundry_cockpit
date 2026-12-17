@@ -1,0 +1,24 @@
+﻿ID;Work Item Type;Title;Effort;State;Assigned To;Parent;Tags;Tags;Tags;Tags;Closed Date;Activated Date
+100;Epic;Alpha programme;250000;Active;"Doe, Jane <jane@x.test>";;ALPHA;;;;;
+101;Feature;Alpha feature;;Active;Roe, Rick <rick@x.test>;100;ALPHA;;;;;
+103;Feature;Beta feature;;Active;;;BETA PORTAL;;;;;
+104;Feature;Gamma feature;;Active;;;GAMMA;;;;;
+105;Feature;Misc feature;;New;;;Misc;;;;;
+200;User Story;Alpha change request;5;Completed;"Doe, Jane <jane@x.test>";101;ALPHA; Sprint 3; Release 1.2;ALPHA;12/2/2026 9:15 AM;11/20/2026 10:00 AM
+201;User Story;Alpha build;3;Active;;101;ALPHA;;;;;12/10/2026 8:00 AM
+202;User Story;Alpha review;2,5;New;;101;ALPHA;;;;;
+210;User Story;Shared story;8;Closed;;103;ALPHA;BETA PORTAL;;;12/9/2026 11:30 AM;
+211;User Story;Tied story;4;Active;;105;ALPHA;GAMMA;;;;
+212;User Story;Beta build;4;Active;;103;BETA PORTAL;;;;;
+220;User Story;Gamma story;6;Completed;;104;;;;;12/15/2026 2:05 PM;
+221;User Story;Gamma unsized;;New;;104;Misc Stuff;;;;;
+230;User Story;Charts;7;Active;;;ALPHA DATA VIZ;;;;;
+240;User Story;Delta one;9;Active;;105;Delta Team;;;;;
+241;User Story;Delta two;1;New;;105;DELTA TEAM;Other;;;;
+242;User Story;Delta three;;New;;105;Delta Team;;;;;
+250;User Story;Nobody's story;5;New;;;;;;;;
+260;User Story;Dropped story;99;Removed;;101;ALPHA;;;;;
+270;User Story;"Fix ""login""; retry";1;Active;;101;"ALPHA; ""Q3"" extra";" Supply Chain""";;;;
+300;Task;Write tests;40;Active;;200;ALPHA;;;;;
+301;Bug;Crash on save;3;Closed;;201;;;;;12/10/2026 1:00 PM;
+302;Task;Dropped task;;Removed;;;;;;;;
