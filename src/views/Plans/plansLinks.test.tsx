@@ -126,7 +126,8 @@ describe('PlanLinks linking', () => {
     const onPlan = within(trayRegion())
       .getByText('Harbour onboarding')
       .closest('li') as HTMLElement;
-    expect(within(onPlan).getByRole('button', { name: 'Link to Harbour demand' })).toBeDisabled();
+    expect(within(onPlan).queryByRole('button', { name: 'Link to Harbour demand' })).toBeNull();
+    expect(within(onPlan).getByText('On Harbour demand')).toBeInTheDocument();
     expect(onLink).not.toHaveBeenCalled();
   });
 
@@ -235,7 +236,7 @@ describe('PlansHero', () => {
     wrap(
       <PlansHero model={model} canEdit importSource={importSource} onViewChange={onViewChange} />,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Match 1 unlinked plan' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Match 1 unlinked plan →' }));
     expect(onViewChange).toHaveBeenCalledWith('links');
   });
 

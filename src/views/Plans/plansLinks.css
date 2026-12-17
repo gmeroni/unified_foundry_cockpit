@@ -329,6 +329,9 @@
   max-block-size: min(70vh, 760px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 1px of block padding keeps the first and last cards' keylines inside the
+     scroller instead of shaved by its edge. */
+  padding-block: 1px;
   padding-inline-end: var(--sp-1);
   border-radius: var(--r-input);
 }
@@ -384,6 +387,15 @@
   font-size: var(--fs-sm);
   color: var(--c-text-muted);
 }
+.pl-tchip__here {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
 .pl-tchip.is-linked .pl-tchip__s {
   color: var(--c-text-faint);
 }
@@ -430,6 +442,11 @@
   font-size: var(--fs-sm);
   font-weight: 400;
   color: var(--c-text-faint);
+}
+/* Figures never break from their unit in the narrow rail; the first (name)
+   column takes the slack and wraps instead. */
+.pl-tbl td:not(:first-child) {
+  white-space: nowrap;
 }
 .pl-tbl th:first-child,
 .pl-tbl td:first-child {

@@ -146,7 +146,7 @@ function resolveDateColumn(values: string[]): (IsoDate | null)[] {
 
 export function parseDevopsCsv(text: string): DevopsExport {
   // NUL is dropped: Postgres refuses it inside jsonb, and no field means it.
-  const body = (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).replace(/\u0000/g, '');
+  const body = (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).split('\u0000').join('');
   const firstLine = body.split(/\r\n|\n|\r/, 1)[0] ?? '';
   const delim = firstLine.includes(';') ? ';' : ',';
   const rows = parseRows(body, delim);

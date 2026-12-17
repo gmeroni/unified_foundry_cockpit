@@ -308,6 +308,7 @@
    only reinforces it. */
 .pt-late {
   display: inline-block;
+  margin-inline-start: var(--sp-1);
   padding: 0 var(--sp-1);
   border: 1px solid var(--c-deficit);
   border-radius: var(--r-sm);

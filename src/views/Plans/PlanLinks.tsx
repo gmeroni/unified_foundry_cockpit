@@ -62,10 +62,12 @@ const FILTERS: { value: TrayFilter; label: string }[] = [
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-function CheckIcon() {
+// Indigo on the selected plan card, which is interactive; ink in the tray's
+// "On <plan>" label, which is not (DESIGN.md: indigo means interactive only).
+function CheckIcon({ className = 'pl-plan__check' }: { className?: string }) {
   return (
     <svg
-      className="pl-plan__check"
+      className={className}
       width="16"
       height="16"
       viewBox="0 0 16 16"
@@ -414,15 +416,21 @@ export function PlanLinks({
                                 : 'Not linked'}
                             </span>
                             {canEdit && selected ? (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                disabled={item.onSelected}
-                                title={item.onSelected ? `Already on ${selected.name}` : undefined}
-                                onClick={() => link(item.project.id, selected.id)}
-                              >
-                                Link to {selected.name}
-                              </Button>
+                              item.onSelected ? (
+                                // Already on the selected plan: say so in words. A disabled
+                                // "Link to" button read as an action, its state a faint tint.
+                                <span className="pl-tchip__here">
+                                  <CheckIcon className="pl-tchip__check" /> On {selected.name}
+                                </span>
+                              ) : (
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => link(item.project.id, selected.id)}
+                                >
+                                  Link to {selected.name}
+                                </Button>
+                              )
                             ) : null}
                           </span>
                         </div>

@@ -119,7 +119,13 @@ function Gutter({
             {task.status === 'in-progress' ? ` ${clampPct(task.pct)}%` : ''}
           </span>
         )}
-        {row.late && <span className="pt-late"> Late</span>}
+        {row.late && (
+          <>
+            {/* The space keeps "0% Late" two words for a screen reader and a copy;
+                the chip's margin is the visible gap. */}{' '}
+            <span className="pt-late">Late</span>
+          </>
+        )}
       </span>
     </div>
   );

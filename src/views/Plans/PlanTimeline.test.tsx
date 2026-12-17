@@ -103,7 +103,8 @@ describe('PlanTimeline', () => {
     );
     const late = container.querySelectorAll('[data-pt="grid"] .pt-late');
     expect(late).toHaveLength(1);
-    expect(late[0].textContent).toBe(' Late');
+    expect(late[0].textContent).toBe('Late');
+    expect(late[0].parentElement?.textContent).toMatch(/ Late$/);
   });
 
   it('collapses a phase and hides done tasks', async () => {

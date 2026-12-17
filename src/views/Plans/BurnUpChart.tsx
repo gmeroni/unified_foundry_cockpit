@@ -159,7 +159,9 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
             </>
           )}
 
-          {/* today and plan end */}
+          {/* today and plan end. Their labels sit in the top margin, above the
+              rules' ends: inside the plot they landed on the backlog rule's
+              label whenever today was the chart's left edge. */}
           <line
             className="pb-vrule pb-vrule--today"
             x1={todayX}
@@ -170,7 +172,7 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
           <text
             className="pb-lbl pb-lbl--strong"
             x={todayX + (todayLeft ? -5 : 5)}
-            y={M.t + 4}
+            y={M.t - 8}
             textAnchor={todayLeft ? 'end' : 'start'}
           >
             Today
@@ -187,7 +189,7 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
               <text
                 className="pb-lbl"
                 x={endX + (todayLeft ? 5 : -5)}
-                y={M.t + 4}
+                y={M.t - 8}
                 textAnchor={todayLeft ? 'start' : 'end'}
               >
                 Plan end

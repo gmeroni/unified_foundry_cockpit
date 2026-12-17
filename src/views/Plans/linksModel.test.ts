@@ -96,7 +96,7 @@ describe('the hero', () => {
       links: [{ projectId: 'l1', planId: 'p-lumen' }],
       md: { l1: 10 },
     });
-    expect(heroClaim(m)).toBe('Lumen analytics is 40 man-days past its quotation.');
+    expect(heroClaim(m)).toBe('Lumen analytics is 40 man-\u2060days past its quotation.');
     expect(heroLede(m)?.split(/(?<=\.)\s/).length).toBeLessThanOrEqual(2);
     expect(heroFigures(m)[2]?.negative).toBe(true);
   });

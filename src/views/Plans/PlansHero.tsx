@@ -42,8 +42,8 @@ export function PlansHero({ model, canEdit, importSource, onViewChange }: PlansH
       ? {
           label:
             unlinked > 0
-              ? `Match ${count(unlinked, 'unlinked plan')}`
-              : `Review ${count(stale, 'stale link')}`,
+              ? `Match ${count(unlinked, 'unlinked plan')} →`
+              : `Review ${count(stale, 'stale link')} →`,
           onClick: () => onViewChange('links'),
         }
       : undefined;

@@ -29,7 +29,10 @@ export function formatDay(iso: string): string {
   return formatDate(`${iso.slice(0, 10)}T12:00:00`);
 }
 
-const manDays = (n: number): string => `${num(n)} ${num(n) === '1' ? 'man-day' : 'man-days'}`;
+// U+2060 WORD JOINER after the hyphen: the claim wrapped as "265 man- / days".
+// Not U+2011, which Geist may not carry; a joiner is never drawn.
+const manDays = (n: number): string =>
+  `${num(n)} ${num(n) === '1' ? 'man-\u2060day' : 'man-\u2060days'}`;
 
 /** The first at-risk group: late against its plan, or backlog over its quote. */
 export function worstGroup(model: PlansModel): PlanGroupRow | null {
