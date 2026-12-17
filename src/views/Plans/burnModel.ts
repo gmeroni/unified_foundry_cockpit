@@ -26,7 +26,7 @@
 //     there, and a number would pretend there is.
 //   * A SLIP is whole weeks (the engine rounds); 0 reads "on plan".
 
-import type { BurnRate, IsoDate } from '@/domain/plan';
+import type { BurnRate, GroupTotals, IsoDate } from '@/domain/plan';
 import { formatDate, formatMD } from '@/lib/format';
 import type { PlanGroupRow, PlansModel } from './plansModel';
 import type { ViewHead } from './plansView';
@@ -167,6 +167,37 @@ export function coverageLabel(stories: number, sized: number): string {
  */
 export function isProvisional(stories: number, sized: number): boolean {
   return stories > 0 && sized / stories < 0.5;
+}
+
+export interface ForecastRead {
+  text: string;
+  tone: SlipTone;
+  sub: string;
+}
+
+/**
+ * The forecast as the ledger and the chart's summary say it, or null for "—".
+ *
+ * A backlog with nothing left is finished only if every story is sized. When
+ * stories still carry no Effort, "remaining 0" means the sized work is done and
+ * the rest is unknown: "6 wk early" there was a claim the data cannot make, on
+ * the same row that is hundreds of man-days over its quote.
+ */
+export function forecastRead(totals: GroupTotals): ForecastRead | null {
+  const { finish, slipWeeks, remainingMD } = totals.forecast;
+  if (finish === null) return null;
+  const unsized = totals.effort.stories - totals.effort.sized;
+  if (remainingMD <= 0 && unsized > 0) {
+    return { text: 'sized work done', tone: 'none', sub: `${unsized} unsized` };
+  }
+  const date = formatDate(finish);
+  if (slipWeeks === null) return { text: date, tone: 'none', sub: 'no plan end' };
+  const prov = isProvisional(totals.effort.stories, totals.effort.sized);
+  return {
+    text: slipLabel(slipWeeks),
+    tone: slipTone(slipWeeks),
+    sub: prov ? `${date} · provisional` : date,
+  };
 }
 
 export interface DoneTotal {
@@ -402,12 +433,13 @@ export function chartSummary(row: PlanGroupRow, asOf: IsoDate): string {
   if (totals.quotedMD !== null) bits.push(`Quoted ${formatMD(totals.quotedMD)}.`);
   const { finish, planEnd, slipWeeks } = totals.forecast;
   if (planEnd !== null) bits.push(`Plan ends ${formatDate(planEnd)}.`);
-  if (finish !== null) {
+  const read = forecastRead(totals);
+  if (finish === null || read === null) bits.push('No forecast finish.');
+  else if (read.text === 'sized work done') bits.push(`Sized work done; ${read.sub}.`);
+  else {
     bits.push(
       `Forecast finish ${formatDate(finish)}${slipWeeks === null ? '' : `, ${slipLabel(slipWeeks)}`}.`,
     );
-  } else {
-    bits.push('No forecast finish.');
   }
   return bits.join(' ');
 }

@@ -3,6 +3,7 @@ import type {
   BurnRate,
   DevopsExport,
   DevopsItem,
+  GroupTotals,
   PlanExport,
   PlanProject,
   PlanSources,
@@ -15,6 +16,7 @@ import {
   burnSeries,
   chartSummary,
   coverageLabel,
+  forecastRead,
   ledgerSections,
   leafProgress,
   monthTicks,
@@ -226,6 +228,39 @@ describe('ledgerSections and quietLine', () => {
 });
 
 describe('row wording', () => {
+  // Only the fields forecastRead reads; the rest of GroupTotals is not its business.
+  const totals = (stories: number, sized: number, remainingMD: number, slipWeeks: number | null) =>
+    ({
+      effort: { stories, sized },
+      forecast: { remainingMD, finish: '2026-12-17', planEnd: null, slipWeeks },
+    }) as unknown as GroupTotals;
+
+  it('never calls a backlog early while stories are still unsized', () => {
+    expect(forecastRead(totals(88, 25, 0, -6))).toEqual({
+      text: 'sized work done',
+      tone: 'none',
+      sub: '63 unsized',
+    });
+    expect(forecastRead(totals(10, 10, 0, -6))).toMatchObject({
+      text: '6 wk early',
+      tone: 'early',
+    });
+  });
+  it('marks a forecast on a mostly unsized backlog provisional', () => {
+    expect(forecastRead(totals(10, 3, 20, 2))?.sub).toMatch(/· provisional$/);
+    expect(forecastRead(totals(10, 8, 20, 2))?.sub).not.toMatch(/provisional/);
+    expect(forecastRead(totals(10, 8, 20, null))).toMatchObject({
+      sub: 'no plan end',
+      tone: 'none',
+    });
+    expect(
+      forecastRead({
+        ...totals(10, 8, 20, null),
+        forecast: { remainingMD: 20, finish: null, planEnd: null, slipWeeks: null },
+      } as GroupTotals),
+    ).toBeNull();
+  });
+
   it('words the slip and tones it', () => {
     expect(slipLabel(3)).toBe('+3 wk');
     expect(slipLabel(0)).toBe('on plan');

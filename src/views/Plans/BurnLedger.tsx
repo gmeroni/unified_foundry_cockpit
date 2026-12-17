@@ -25,6 +25,7 @@ import { Fragment } from 'react';
 import { formatDate, formatMD, formatSignedMD } from '@/lib/format';
 import {
   coverageLabel,
+  forecastRead,
   hasEffort,
   isProvisional,
   leafProgress,
@@ -32,8 +33,6 @@ import {
   planEndOf,
   portfolioFigures,
   quietLine,
-  slipLabel,
-  slipTone,
 } from './burnModel';
 import type { PlanGroupRow, PlansModel } from './plansModel';
 
@@ -84,21 +83,12 @@ function PlanRows({ plans }: { plans: PlanGroupRow['plans'] }) {
 }
 
 function ForecastCell({ row, effort }: { row: PlanGroupRow; effort: boolean }) {
-  if (!effort) return <td>{DASH}</td>;
-  const { finish, slipWeeks } = row.totals.forecast;
-  if (finish === null) return <td>{DASH}</td>;
-  if (slipWeeks === null) {
-    return (
-      <td>
-        <span className="pb-wk">{formatDate(finish)}</span>
-        <span className="pb-sub">no plan end</span>
-      </td>
-    );
-  }
+  const read = effort ? forecastRead(row.totals) : null;
+  if (read === null) return <td>{DASH}</td>;
   return (
     <td>
-      <span className={`pb-wk pb-wk--${slipTone(slipWeeks)}`}>{slipLabel(slipWeeks)}</span>
-      <span className="pb-sub">{formatDate(finish)}</span>
+      <span className={`pb-wk pb-wk--${read.tone}`}>{read.text}</span>
+      <span className="pb-sub">{read.sub}</span>
     </td>
   );
 }
