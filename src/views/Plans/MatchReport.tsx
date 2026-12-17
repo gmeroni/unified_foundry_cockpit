@@ -5,11 +5,12 @@
 // NO TABLE INSIDE THE NAVY PANEL: a card in the panel would need an ink for
 // every cell on a ground the table was never specified against.
 //
-// WHAT IT SHOWS, in the order a reader acts on it: unmatched tags (fix the
-// tag), ambiguous stories (drop one tag), prefix matches (the rule the user
+// WHAT IT SHOWS, in the order a reader acts on it: stories whose tags match no
+// project, one row per SET of tags with a total, and beside them the stories
+// with no tag at all (fix the tags); ambiguous stories (drop one tag), prefix matches (the rule the user
 // confirmed on 2026-12-17: "GATEWAY DATA VIZ" counts for Gateway, and every
 // one is listed so a new one is seen and not silently counted), names with no
-// DevOps work, the untagged count, and the import dates. Empty sections do not
+// DevOps work, and the import dates. Empty sections do not
 // render. Long lists stop at LIMIT and say how many are not shown: the rail is
 // sticky and has to fit a screen.
 //
@@ -18,6 +19,7 @@
 /* eslint-disable jsx-a11y/no-redundant-roles --
    list-style: none drops list semantics in Safari; role="list" restores them. */
 
+import type { UnmatchedTagSet } from '@/domain/plan';
 import { formatMD } from '@/lib/format';
 import { importLines } from './heroModel';
 import { ambiguousRows, prefixRows, reportClaim } from './linksModel';
@@ -29,6 +31,11 @@ export interface MatchReportProps {
 
 const LIMIT = 8;
 
+/** A column of the tag-set table, totalled: the rows partition the stories. */
+function sum(rows: readonly UnmatchedTagSet[], key: 'stories' | 'sizedStories' | 'md'): number {
+  return Math.round(rows.reduce((n, r) => n + r[key], 0) * 1e4) / 1e4;
+}
+
 function More({ shown, total }: { shown: number; total: number }) {
   return total > shown ? <p className="pl-rep__more">and {total - shown} more not shown</p> : null;
 }
@@ -38,7 +45,8 @@ export function MatchReport({ model }: MatchReportProps) {
   const report = model.report;
   const prefixes = prefixRows(model);
   const ambiguous = ambiguousRows(model);
-  const unmatched = report?.unmatchedTags ?? [];
+  const unmatched = report?.unmatchedTagSets ?? [];
+  const untagged = report?.untagged ?? 0;
   const unused = report?.unusedNames ?? [];
 
   return (
@@ -52,32 +60,52 @@ export function MatchReport({ model }: MatchReportProps) {
 
       {report ? (
         <div className="card pl-rep">
-          {unmatched.length > 0 ? (
+          {unmatched.length > 0 || untagged > 0 ? (
             <section aria-labelledby="pl-rep-unmatched">
               <h3 className="pl-rep__h" id="pl-rep-unmatched">
-                Unmatched tags
+                Tags that match no project
               </h3>
-              <table className="pl-tbl num" aria-labelledby="pl-rep-unmatched">
-                <thead>
-                  <tr>
-                    <th scope="col">Tag</th>
-                    <th scope="col">Stories</th>
-                    <th scope="col">Sized</th>
-                    <th scope="col">MD</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {unmatched.slice(0, LIMIT).map((t) => (
-                    <tr key={t.tag}>
-                      <th scope="row">{t.tag}</th>
-                      <td>{t.stories}</td>
-                      <td>{t.sizedStories}</td>
-                      <td>{formatMD(t.md)}</td>
+              {unmatched.length > 0 ? (
+                <table className="pl-tbl num" aria-labelledby="pl-rep-unmatched">
+                  <thead>
+                    <tr>
+                      <th scope="col">Tags on the story</th>
+                      <th scope="col">Stories</th>
+                      <th scope="col">Sized</th>
+                      <th scope="col">MD</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {unmatched.slice(0, LIMIT).map((t) => (
+                      <tr key={t.tags.join('\u0000')}>
+                        <th scope="row">{t.tags.join(' · ')}</th>
+                        <td>{t.stories}</td>
+                        <td>{t.sizedStories}</td>
+                        <td>{formatMD(t.md)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  {unmatched.length > 1 ? (
+                    <tfoot>
+                      <tr>
+                        <th scope="row">Total</th>
+                        <td>{sum(unmatched, 'stories')}</td>
+                        <td>{sum(unmatched, 'sizedStories')}</td>
+                        <td>{formatMD(sum(unmatched, 'md'))}</td>
+                      </tr>
+                    </tfoot>
+                  ) : null}
+                </table>
+              ) : null}
               <More shown={LIMIT} total={unmatched.length} />
+              {untagged > 0 ? (
+                <p className="pl-rep__line">
+                  <span>
+                    {untagged === 1 ? 'Story with no tag at all' : 'Stories with no tag at all'}
+                  </span>
+                  <span className="num">{untagged}</span>
+                </p>
+              ) : null}
             </section>
           ) : null}
 
@@ -145,13 +173,6 @@ export function MatchReport({ model }: MatchReportProps) {
               </ul>
               <More shown={LIMIT} total={unused.length} />
             </section>
-          ) : null}
-
-          {report.untagged > 0 ? (
-            <p className="pl-rep__line">
-              <span>Untagged stories</span>
-              <span className="num">{report.untagged}</span>
-            </p>
           ) : null}
 
           <section aria-labelledby="pl-rep-dates">

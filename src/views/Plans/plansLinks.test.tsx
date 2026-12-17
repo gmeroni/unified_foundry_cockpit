@@ -300,8 +300,33 @@ describe('MatchReport', () => {
     const rail = container.querySelector('.rail') as HTMLElement;
     expect(rail.querySelector('table')).toBeNull();
     expect(container.querySelector('.card table')).not.toBeNull();
-    expect(screen.getByRole('table', { name: 'Unmatched tags' })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Tags that match no project' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Matched by prefix' })).toBeInTheDocument();
+  });
+
+  it('lists a story with several unmatched tags once, under its set, and flags untagged ones', () => {
+    const model = fixtureModel({
+      items: [
+        story('a', ['Core Asset', 'Data Foundation', 'Supply Chain'], 10),
+        story('b', ['Supply Chain', 'Data Foundation', 'Core Asset'], 5),
+        story('c', ['Data Foundation'], 2),
+        story('d', [], 1),
+      ],
+    });
+    render(<MatchReport model={model} />);
+    const table = screen.getByRole('table', { name: 'Tags that match no project' });
+    const rows = within(table).getAllByRole('row');
+    // header, two sets, total: "Data Foundation" is not a row of its own for a and b.
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'Tags on the storyStoriesSizedMD',
+      'Core Asset · Data Foundation · Supply Chain2215 MD',
+      'Data Foundation112 MD',
+      'Total3317 MD',
+    ]);
+    expect(screen.getByText('Story with no tag at all')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      '4 stories match no project, 18 MD unattributed',
+    );
   });
 
   it('carries only a claim without a DevOps import', () => {

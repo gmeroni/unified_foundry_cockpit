@@ -224,12 +224,14 @@ describe('matchStories: the report on the fixture', () => {
     expect(byId('270')).toMatchObject({ nameKey: 'alpha', rule: 'own-tag' });
   });
 
-  it('reports ambiguous, prefix, unmatched tags, untagged and unused names', () => {
+  it('reports ambiguous, prefix, unmatched tag sets, untagged and unused names', () => {
     expect(report.ambiguous.map((m) => m.storyId)).toEqual(['211']);
     expect(report.byPrefix.map((m) => m.storyId)).toEqual(['230']);
-    expect(report.unmatchedTags).toEqual([
-      { tag: 'Delta Team', stories: 3, sizedStories: 2, md: 10 },
-      { tag: 'Other', stories: 1, sizedStories: 1, md: 1 },
+    // 241 carries "DELTA TEAM; Other": one row for its pair, not a row under
+    // each tag. The rows add up to the three unmatched tagged stories.
+    expect(report.unmatchedTagSets).toEqual([
+      { tags: ['Delta Team'], stories: 2, sizedStories: 1, md: 9 },
+      { tags: ['DELTA TEAM', 'Other'], stories: 1, sizedStories: 1, md: 1 },
     ]);
     expect(report.untagged).toBe(1);
     expect(report.unusedNames.map((n) => n.name)).toEqual(['Epsilon']);

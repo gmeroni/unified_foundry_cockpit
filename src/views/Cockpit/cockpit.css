@@ -360,8 +360,8 @@
    imports, and this sheet is already in its list; a new sheet would need a line
    in a file the Team page does not own. Move them when it can.
 
-   THE HEAD IS ONE ROW: the section head on the left, the view switch on the
-   right, wrapping under it when the note is long. It is a direct child of
+   THE HEAD IS ONE ROW: the section head, then the view switch beside it,
+   wrapping under it when the note is long. It is a direct child of
    <main> (views/Team/index.tsx says why) and takes the hero's left edge from
    `.page-inset`. Its bottom margin is the `.sect` margin it replaces, so the
    instrument sits where it always sat under its own head.
@@ -372,17 +372,21 @@
   margin-top: clamp(var(--sp-5), 2.2vw, var(--sp-7));
 }
 
+/* The switch sits on the claim's row, left-aligned, as on Delivery plans: at
+   3440 a switch pushed to the far edge is a long way from the claim it
+   switches (DESIGN.md "The view switch"). */
 .team-head {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--sp-3) var(--sp-5);
+  justify-content: flex-start;
+  gap: var(--sp-3) var(--sp-6);
   margin-bottom: var(--sp-4);
 }
 
 .team-head .sect {
-  flex: 1 1 24rem;
+  flex: 0 1 auto;
+  max-width: 72ch;
   min-width: 0;
   margin-bottom: 0;
 }

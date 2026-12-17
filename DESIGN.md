@@ -653,6 +653,63 @@ row sticks at `--rm-stick` plus the quarter row, where `--rm-stick` is
 scrolls, or the header would stick to a scroller that never moves. Names wrap and
 never truncate. Nothing is auto-placed: every item sets its row and column.
 
+**The view switch** (`SegSwitch`, `.seg-switch`; `.team-head`, `.plans-head`). A
+page that answers one question from two or three sides swaps its body rather
+than stacking it: Team is Gap by skill | Weekly roster, Delivery plans is Burn |
+Timeline | Links. The switch sits on the section claim's row, left-aligned at
+every width and wrapping under the claim when it must, never pushed to the far
+edge where a 3440 reader loses it. The choice lives in `?view=` and moves with
+`router.replace(…, { scroll: false })`, so a link opens the view it names and
+switching never jumps the page. It is a full tablist (roving tabindex, arrows
+select, Home/End) because each option replaces a panel; the Roadmap's pressed
+buttons stay buttons, because its options redraw one field and have no panels.
+
+**The hero strip, odd counts** (`.figs--odd`). PageHero lays figures two across;
+with an odd count the last figure takes the row, so a three-figure hero is 2 + 1
+and the hairline colour behind the gaps never shows as an empty grey tile. A
+secondary action is a text link whatever element it renders: `.hero__link`
+resets the UA button, which otherwise read as disabled.
+
+**The Gantt** (`.pt-grid`, `.pt-bar--*`). The sticky gutter, on a weekly axis:
+a column per Monday (`--pt-col-min` 30px), a gutter of `clamp(200px, 20vw,
+320px)`, and month bands over the week ticks. The year prints on the first band
+wide enough to hold it and on every January; a one-week band drops to the tick
+size. Status is fill **and** shape: done is solid, in progress fills to its
+percentage, not started is an outline, on hold is the hatch, and a phase is a
+thin span bar. Late is a word in a keyline chip, on leaf tasks only — a phase is
+late only through its tasks. The axis is built from every task, so collapsing a
+phase or hiding done work never moves a bar.
+
+**The burn-up** (`.pb-chart`, `.pb-line--*`, `.pb-rule--*`). The one dominant
+element of the Burn view: hand-drawn SVG at its measured width (ResizeObserver),
+in the rail from 1400px and above the ledger below it. Series differ by dash, not
+hue: planned is dotted, actual solid, forecast dashed. Backlog and quote are
+horizontal rules labelled in text; today and plan end are vertical rules whose
+labels sit in the top margin, where no rule label can land on them. The figure
+carries a one-sentence text alternative (`chartSummary`) and the stat strip
+under it restates the figures. A forecast is never "early" while stories are
+unsized: a burned backlog with unsized stories reads "sized work done".
+
+**The link board** (`.pl-cols`, `.pl-trayscroll`, `.pl-tchip`). Three columns,
+`repeat(auto-fit, minmax(260px, 1fr))`: plans as drop targets, the selected
+plan's links, and the quotation tray. The tray scrolls inside
+`min(70vh, 760px)` and is focusable, so thirty quotations do not make a page and
+a viewer can still scroll it from the keyboard. Every drag has a button twin —
+"Link to <plan>" on each tray row, × on each link — and a quotation already on
+the selected plan says "On <plan>" in ink rather than offering a disabled button.
+Viewers get no grip and no drag. The drag carries its own MIME type
+(`application/x-cockpit-project`), so a drop is accepted on the data, not on
+React state that may not have rendered yet.
+
+**The report in a rail** (`.pl-rail`, `.pl-rep`, `.pl-tbl`). The skill-table
+rule again: the navy `.rail` claim states the drift in one sentence ("12 stories
+match no project, 40 MD unattributed"), and the tables sit in a plain card
+beneath it. Unmatched stories are listed by their whole SET of tags, one row per
+set with a total, and stories with no tag at all on their own line: rows that add
+up to the claim. One row per tag counted a three-tag story three times and made
+each co-tag look like the one to fix. Figure columns never wrap from their unit;
+the name column takes the slack.
+
 ---
 
 ## Motion

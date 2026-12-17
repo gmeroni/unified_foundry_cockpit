@@ -22,9 +22,13 @@
 //   * `candidates` holds name KEYS for ambiguous stories, the matched TAG for a
 //     prefix match, and nothing for the rest.
 //   * `untagged` counts unmatched stories with no tags at all; an ambiguous
-//     story is in neither it nor `unmatchedTags`, because it is "counted
-//     nowhere" for a different reason. Unmatched tags are grouped by key, the
-//     first spelling shown.
+//     story is in neither it nor `unmatchedTagSets`, because it is "counted
+//     nowhere" for a different reason.
+//   * `unmatchedTagSets` groups the other unmatched stories by their WHOLE set
+//     of tags (keys, sorted; the first story's spelling shown), so each story is
+//     in one row and the rows add up. It was one row per tag, which counted a
+//     story tagged "Core Asset; Data Foundation; Supply Chain" three times and
+//     made each co-tag look like the one to fix (user, 2026-12-17).
 //
 // Pure: no state, no clock.
 
@@ -35,7 +39,7 @@ import type {
   NamedProject,
   ProjectName,
   StoryMatch,
-  UnmatchedTag,
+  UnmatchedTagSet,
 } from '@/domain/plan';
 import { normaliseProjectName, projectNameKey } from '@/derive/projectNames';
 
@@ -148,7 +152,7 @@ export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
   const matches: StoryMatch[] = [];
   const ambiguous: StoryMatch[] = [];
   const byPrefix: StoryMatch[] = [];
-  const unmatchedAgg = new Map<string, UnmatchedTag>();
+  const unmatchedAgg = new Map<string, UnmatchedTagSet>();
   const matchedKeys = new Set<string>();
   let untagged = 0;
 
@@ -237,32 +241,46 @@ export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
     if (m.rule === 'ambiguous') ambiguous.push(m);
     if (m.rule === 'prefix') byPrefix.push(m);
     if (m.rule === 'unmatched') {
-      if (story.tags.length === 0) untagged += 1;
-      const seenKeys = new Set<string>();
+      // ONE ROW PER STORY'S SET OF TAGS, never one per tag: the set is what
+      // the story carries, and only the set says which tags travel together.
+      const byKey = new Map<string, string>();
       for (const tag of story.tags) {
         const key = projectNameKey(tag);
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
-        const agg = unmatchedAgg.get(key) ?? { tag, stories: 0, sizedStories: 0, md: 0 };
+        if (key !== '' && !byKey.has(key)) byKey.set(key, tag.trim());
+      }
+      if (byKey.size === 0) {
+        untagged += 1;
+      } else {
+        const keys = [...byKey.keys()].sort();
+        const setKey = keys.join('\u0000');
+        const agg = unmatchedAgg.get(setKey) ?? {
+          tags: keys.map((k) => byKey.get(k) as string),
+          stories: 0,
+          sizedStories: 0,
+          md: 0,
+        };
         agg.stories += 1;
         if (story.effort !== null) {
           agg.sizedStories += 1;
           agg.md += story.effort;
         }
-        unmatchedAgg.set(key, agg);
+        unmatchedAgg.set(setKey, agg);
       }
     }
   }
 
-  const unmatchedTags = [...unmatchedAgg.values()]
+  const unmatchedTagSets = [...unmatchedAgg.values()]
     .map((u) => ({ ...u, md: Math.round(u.md * 1e4) / 1e4 }))
-    .sort((a, b) => b.md - a.md || b.stories - a.stories || a.tag.localeCompare(b.tag));
+    .sort(
+      (a, b) =>
+        b.md - a.md || b.stories - a.stories || a.tags.join(' ').localeCompare(b.tags.join(' ')),
+    );
 
   return {
     matches,
     ambiguous,
     byPrefix,
-    unmatchedTags,
+    unmatchedTagSets,
     untagged,
     unusedNames: names.filter((n) => !matchedKeys.has(n.key)),
   };

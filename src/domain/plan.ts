@@ -261,8 +261,14 @@ export interface StoryMatch {
   decidedBy: string | null;
 }
 
-export interface UnmatchedTag {
-  tag: string;
+/**
+ * One distinct SET of tags carried by unmatched stories. A story sits in
+ * exactly one set, so the rows add up: per-tag rows counted a story with three
+ * tags three times, and printed each co-tag as if it alone held the effort.
+ */
+export interface UnmatchedTagSet {
+  /** The set's tags as the first story spells them, ordered by name. */
+  tags: string[];
   stories: number;
   sizedStories: number;
   md: number;
@@ -273,9 +279,9 @@ export interface MatchReport {
   matches: StoryMatch[];
   ambiguous: StoryMatch[];
   byPrefix: StoryMatch[];
-  /** Tags carried by unmatched stories, most MD first. */
-  unmatchedTags: UnmatchedTag[];
-  /** Stories with no tags at all (and no matching ancestor). */
+  /** Unmatched stories that carry tags, by their set of tags, most MD first. */
+  unmatchedTagSets: UnmatchedTagSet[];
+  /** Unmatched stories with no tags at all; in no set. */
   untagged: number;
   /** Names no story matched. */
   unusedNames: NameRef[];

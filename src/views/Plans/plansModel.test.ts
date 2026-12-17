@@ -145,7 +145,7 @@ describe('buildPlansModel', () => {
       today: '2026-12-17',
     });
     expect(m.asOf).toBe('2026-12-16');
-    expect(m.report?.unmatchedTags.map((t) => t.tag)).toEqual(['No such project']);
+    expect(m.report?.unmatchedTagSets.map((t) => t.tags)).toEqual([['No such project']]);
 
     const [harbour, lumen, quarry, unlinked] = m.groups;
     // Harbour: both tranches by name, plan A by link. Quote 60, backlog 70.

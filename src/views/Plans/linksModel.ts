@@ -12,9 +12,9 @@
 // place that says so. The tray's default filter hides linked quotations, and
 // "All" shows every non-archived project.
 //
-// THE REPORT'S NUMBERS ARE COUNTED FROM `report.matches`, NOT SUMMED FROM THE
-// TAG TABLE. A story with two unmatched tags sits in two tag rows, so adding
-// the rows would count it twice; the claim counts each story once.
+// THE REPORT'S NUMBERS ARE COUNTED FROM `report.matches`. The tag table is one
+// row per set of tags, so its rows plus the untagged count do add up to the
+// claim; counting from the matches keeps that true by construction.
 
 import type { DevopsItem, PlanLink, PlanProject } from '@/domain/plan';
 import type { ID, Project } from '@/domain/types';
