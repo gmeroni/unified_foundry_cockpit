@@ -80,6 +80,13 @@ describe('axis', () => {
     expect(axis.months.find((m) => m.key === '2027-01')?.label).toBe('Jan 2027');
     expect(axis.months.reduce((s, m) => s + m.span, 0)).toBe(axis.weeks.length);
   });
+  it('prints the opening year on the first band wide enough to hold it', () => {
+    // 31 Aug 2026 is a Monday: August gets one week column, September the year.
+    const axis = buildAxis([task({ start: '2026-08-31', end: '2026-10-20' })])!;
+    expect(axis.months[0]).toMatchObject({ key: '2026-08', label: 'Aug', span: 1 });
+    expect(axis.months[1]).toMatchObject({ key: '2026-09', label: 'Sep 2026' });
+    expect(axis.months[2]?.label).toBe('Oct');
+  });
   it('is null when nothing has a date', () => {
     expect(buildAxis([task({}), task({})])).toBeNull();
   });

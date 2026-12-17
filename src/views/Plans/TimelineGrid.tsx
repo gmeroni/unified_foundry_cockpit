@@ -198,7 +198,8 @@ export function TimelineGrid({ plan, hideDone, today }: TimelineGridProps) {
         {axis.months.map((band) => (
           <div
             key={band.key}
-            className={`pt-head pt-hm${band.startIndex > 0 ? ' pt-head--ms' : ''}`}
+            className={`pt-head pt-hm${band.startIndex > 0 ? ' pt-head--ms' : ''}${band.span === 1 ? ' pt-hm--narrow' : ''}`}
+            title={band.span === 1 ? band.full : undefined}
             style={{ gridRow: 1, gridColumn: `${col(band.startIndex)} / span ${band.span}` }}
           >
             {band.label}

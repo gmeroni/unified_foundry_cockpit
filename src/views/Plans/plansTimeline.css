@@ -142,6 +142,13 @@
   color: var(--c-text);
 }
 
+/* A month with one Monday on the axis has one week column: the name drops to
+   the week-tick size and padding so "Aug" still fits a 30px column. */
+.pt-hm--narrow {
+  padding-inline: var(--sp-1);
+  font-size: var(--fs-sm);
+}
+
 .pt-hw {
   top: var(--pt-h-month);
   justify-content: flex-start;

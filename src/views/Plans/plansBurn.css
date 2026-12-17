@@ -83,6 +83,13 @@
   text-align: left;
 }
 
+/* A figure never breaks between its number and its unit: "115.5 / MD" on two
+   lines read as two values at 1920 beside the rail. The name column is the
+   one that gives way. */
+.pb-group__row > td {
+  white-space: nowrap;
+}
+
 /* Labels in the sans, figures in the mono (`.num` is on the table). */
 .pb-ledger thead th,
 .pb-ledger tbody th,

@@ -371,58 +371,66 @@ export function PlanLinks({
                     : 'Every quotation is linked. Choose All to add one to another plan.'}
               </p>
             ) : (
-              <ul className="pl-list" role="list">
-                {tray.items.map((item) => {
-                  const dragging = dragId === item.project.id;
-                  return (
-                    <li key={item.project.id}>
-                      <div
-                        className={`pl-tchip${dragging ? ' is-drag' : ''}${item.linked ? ' is-linked' : ''}`}
-                        draggable={canEdit ? true : undefined}
-                        onDragStart={
-                          canEdit
-                            ? (e) => {
-                                setDragId(item.project.id);
-                                // Firefox starts no drag without data; the id is the honest payload.
-                                e.dataTransfer?.setData('text/plain', item.project.id);
-                                e.dataTransfer?.setData(DRAG_TYPE, item.project.id);
-                                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
-                              }
-                            : undefined
-                        }
-                        onDragEnd={canEdit ? endDrag : undefined}
-                      >
-                        {canEdit ? (
-                          <span className="pl-tchip__grip">
-                            <GripIcon size={14} />
-                          </span>
-                        ) : null}
-                        <span className="pl-tchip__n">{item.project.name}</span>
-                        <span className="pl-tchip__row">
-                          <span className="pl-tchip__s">
-                            {item.linked
-                              ? item.planNames.length > 0
-                                ? `Linked to ${item.planNames.join(', ')}`
-                                : 'Linked to a plan that left the export'
-                              : 'Not linked'}
-                          </span>
-                          {canEdit && selected ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={item.onSelected}
-                              title={item.onSelected ? `Already on ${selected.name}` : undefined}
-                              onClick={() => link(item.project.id, selected.id)}
-                            >
-                              Link to {selected.name}
-                            </Button>
+              <div
+                className="pl-trayscroll"
+                role="region"
+                aria-label="Quotations to link, scrolls"
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll region must be focusable so a keyboard user can scroll it
+                tabIndex={0}
+              >
+                <ul className="pl-list pl-list--tray" role="list">
+                  {tray.items.map((item) => {
+                    const dragging = dragId === item.project.id;
+                    return (
+                      <li key={item.project.id}>
+                        <div
+                          className={`pl-tchip${dragging ? ' is-drag' : ''}${item.linked ? ' is-linked' : ''}`}
+                          draggable={canEdit ? true : undefined}
+                          onDragStart={
+                            canEdit
+                              ? (e) => {
+                                  setDragId(item.project.id);
+                                  // Firefox starts no drag without data; the id is the honest payload.
+                                  e.dataTransfer?.setData('text/plain', item.project.id);
+                                  e.dataTransfer?.setData(DRAG_TYPE, item.project.id);
+                                  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
+                                }
+                              : undefined
+                          }
+                          onDragEnd={canEdit ? endDrag : undefined}
+                        >
+                          {canEdit ? (
+                            <span className="pl-tchip__grip">
+                              <GripIcon size={14} />
+                            </span>
                           ) : null}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                          <span className="pl-tchip__n">{item.project.name}</span>
+                          <span className="pl-tchip__row">
+                            <span className="pl-tchip__s">
+                              {item.linked
+                                ? item.planNames.length > 0
+                                  ? `Linked to ${item.planNames.join(', ')}`
+                                  : 'Linked to a plan that left the export'
+                                : 'Not linked'}
+                            </span>
+                            {canEdit && selected ? (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled={item.onSelected}
+                                title={item.onSelected ? `Already on ${selected.name}` : undefined}
+                                onClick={() => link(item.project.id, selected.id)}
+                              >
+                                Link to {selected.name}
+                              </Button>
+                            ) : null}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
             <p className="pl-foot">
               Showing {tray.items.length} of {tray.total}.

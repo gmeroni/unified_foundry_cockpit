@@ -320,12 +320,32 @@
   gap: var(--sp-2);
   margin-bottom: var(--sp-3);
 }
+/* THE TRAY SCROLLS ON ITS OWN, so the page does not. Thirty quotations at a
+   card each was a 2,400px column beside two short ones; bounded to the
+   viewport, the plans stay in reach while the tray is searched and scrolled.
+   It takes focus (tabIndex) so a viewer, whose tray has no buttons, can still
+   scroll it from the keyboard. */
+.pl-trayscroll {
+  max-block-size: min(70vh, 760px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: var(--sp-1);
+  border-radius: var(--r-input);
+}
+.pl-trayscroll:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.pl-list--tray {
+  gap: var(--sp-1);
+}
+
 .pl-tchip {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--sp-1) var(--sp-2);
+  gap: 2px var(--sp-2);
   align-items: center;
-  padding: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   background: var(--c-surface);
   border: var(--keyline);
   border-radius: var(--r-input);

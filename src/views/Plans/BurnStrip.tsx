@@ -64,7 +64,7 @@ function behindTile(s: StatStrip) {
     />
   ) : (
     <Tile
-      label="Behind plan today"
+      label="Ahead of plan today"
       tone="surplus"
       value={formatMD(abs)}
       sub="ahead of the planned curve"

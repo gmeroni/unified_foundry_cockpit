@@ -155,6 +155,22 @@ export function heroFigures(model: PlansModel): HeroFigure[] {
         },
       ],
     },
+    // COVERAGE IS THE CAVEAT ON EVERY FIGURE BESIDE IT: burned and remaining
+    // count only the stories DevOps has sized, so the share left unsized says
+    // how far to trust them. It is also what fills the grid's fourth cell.
+    {
+      id: 'sized',
+      label: 'Stories sized',
+      value: hasDevops && p.stories > 0 ? `${p.sized} of ${p.stories}` : '—',
+      notes: [
+        {
+          text:
+            hasDevops && p.stories > 0
+              ? `${Math.round((p.sized / p.stories) * 100)}% carry an effort; the rest count as zero`
+              : 'nothing to read yet',
+        },
+      ],
+    },
   ];
 }
 

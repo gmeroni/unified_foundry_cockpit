@@ -89,6 +89,8 @@ export function clampPct(pct: number): number {
 export interface MonthBand {
   key: string;
   label: string;
+  /** Month and year, whatever the label prints: the tooltip on a narrow band. */
+  full: string;
   /** 0-based week column of the band's first week. */
   startIndex: number;
   span: number;
@@ -128,15 +130,18 @@ export function buildAxis(tasks: readonly PlanTask[]): TimelineAxis | null {
       last.span += 1;
       return;
     }
-    const month = Number(key.slice(5, 7));
-    // The year is printed where it begins and where it turns, not on every band.
-    const withYear = index === 0 || month === 1;
-    months.push({
-      key,
-      label: withYear ? `${MONTHS[month - 1]} ${key.slice(0, 4)}` : MONTHS[month - 1],
-      startIndex: index,
-      span: 1,
-    });
+    const label = MONTHS[Number(key.slice(5, 7)) - 1] ?? key;
+    months.push({ key, label, full: `${label} ${key.slice(0, 4)}`, startIndex: index, span: 1 });
+  });
+  // The year is printed where it begins and where it turns, not on every band.
+  // "Where it begins" is the first band wide enough to hold it: a plan that
+  // starts on the last Monday of a month opens on a one-week band, and a year
+  // squeezed into one week column was clipped to "Aug 202".
+  const opening = months.findIndex((band) => band.span >= 2);
+  months.forEach((band, i) => {
+    if (i === (opening === -1 ? 0 : opening) || band.key.endsWith('-01')) {
+      band.label = band.full;
+    }
   });
   return { weeks, months };
 }
