@@ -131,7 +131,7 @@ export function Plans({ canEdit }: PlansProps) {
     view === 'timeline'
       ? timelineHead(model, selectedPlanId)
       : view === 'links'
-        ? linksHead(model)
+        ? linksHead(model, canEdit)
         : burnHead(model);
 
   return (

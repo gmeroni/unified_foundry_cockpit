@@ -5,7 +5,7 @@
 import type { PlansModel } from './plansModel';
 import type { ViewHead } from './plansView';
 
-export function linksHead(model: PlansModel): ViewHead {
+export function linksHead(model: PlansModel, _canEdit: boolean): ViewHead {
   return { title: `${model.plans.length} plans` };
 }
 
