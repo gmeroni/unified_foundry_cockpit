@@ -1,0 +1,561 @@
+'use client';
+
+// The board toolbar (design.md §3.3, §11.3): one 40 px row of 32 px controls.
+//
+// LEFT GROUP, ALWAYS: Undo, Redo, the view switch, search, Filters, Clear filters,
+// Levels 1 2 3 and New item (writers). RIGHT GROUP, Split and Gantt views only,
+// after a 1 px seam: zoom, scale, Today, Go to date, Fit, Baseline, then either the
+// inline Critical path and Dependencies toggles with Legend (toolbar 1500 px and
+// wider) or one View menu holding them (narrower).
+//
+// WIDTH DECIDES IN CODE, not CSS (hooks/useElementWidth.ts): exactly one of the
+// two variants is in the DOM. Below 1100 the search field collapses to an icon
+// button that expands it in place, and New item drops its label to a plus with an
+// accessible name.
+//
+// READERS get no New item and no baseline save/delete; everything that only reads
+// (view, search, filters, levels, zoom, today) stays.
+
+import { useImperativeHandle, useRef, useState } from 'react';
+import type { Ref, RefObject } from 'react';
+import {
+  Button,
+  ConfirmDialog,
+  Menu,
+  Modal,
+  SearchField,
+  SegSwitch,
+  Select,
+  Toggle,
+} from '@/components/ui';
+import type { MenuItem } from '@/components/ui';
+import { CalendarIcon, SearchIcon } from '@/components/ui';
+import type { IsoDate, TlBaselineMeta, TlStatus } from '@/domain/timelines';
+import { formatDate } from '@/engine/timelines';
+import type { DateFormat, TlTree } from '@/engine/timelines';
+import { useBoard, useBoardApi } from '@/state/timelines';
+import type { TimeScale, ViewMode, ViewPrefs } from '@/state/timelines';
+import { useElementWidth } from '../hooks/useElementWidth';
+import { Legend } from '../ui/Legend';
+import { DateInput } from '../ui/DateInput';
+import { PeopleFilter } from '../ui/PersonPicker';
+import type { GanttApi } from '../Gantt/ganttApi';
+import { BaselineSaveDialog } from './BaselineSaveDialog';
+import {
+  FilterIcon,
+  FitIcon,
+  PlusIcon,
+  RedoIcon,
+  UndoIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from './boardIcons';
+import { filterFacetCount } from './boardLogic';
+import { collapsedForLevel, shownLevel } from './levels';
+import type { ShownLevel } from './levels';
+import { ToolPopover } from './ToolPopover';
+
+export interface ToolbarHandle {
+  focusSearch(): void;
+}
+
+export interface BoardToolbarProps {
+  prefs: ViewPrefs;
+  view: ViewMode;
+  setPrefs(patch: Partial<ViewPrefs>): void;
+  onViewChange(v: ViewMode): void;
+  canEdit: boolean;
+  disabled?: boolean;
+  tree: TlTree;
+  today: IsoDate;
+  dateFormat: DateFormat;
+  workingDays: number;
+  apiRef: RefObject<GanttApi | null>;
+  baselines: readonly TlBaselineMeta[];
+  onNewItem(): void;
+  onShowShortcuts(): void;
+  onBaselineSaved(name: string, id: string | null): void;
+  handleRef?: Ref<ToolbarHandle>;
+}
+
+const SCALES: { value: TimeScale; label: string }[] = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+  { value: 'quarter', label: 'Quarter' },
+  { value: 'year', label: 'Year' },
+];
+
+const STATUS_FILTERS: { value: TlStatus | 'late'; label: string }[] = [
+  { value: 'not-started', label: 'To start' },
+  { value: 'in-progress', label: 'In progress' },
+  { value: 'done', label: 'Completed' },
+  { value: 'on-hold', label: 'On hold' },
+  { value: 'late', label: 'Late (computed)' },
+];
+
+const NO_BASELINE = '';
+const SAVE_BASELINE = '__save';
+const DELETE_BASELINE = '__delete';
+
+function FiltersPanel({
+  prefs,
+  setPrefs,
+}: {
+  prefs: ViewPrefs;
+  setPrefs(p: Partial<ViewPrefs>): void;
+}) {
+  const f = prefs.filter;
+  const statuses = f.statuses ?? [];
+  const setFilter = (patch: Partial<typeof f>) => {
+    const next = { ...f, ...patch };
+    for (const k of ['owners', 'coOwners', 'statuses'] as const) {
+      if (next[k] && next[k]?.length === 0) delete next[k];
+    }
+    setPrefs({ filter: next });
+  };
+  return (
+    <div className="tl-filters">
+      <div className="tl-filters__row">
+        <span className="tl-filters__label">Owner</span>
+        <PeopleFilter
+          label="Owner"
+          value={f.owners ?? []}
+          onChange={(owners) => setFilter({ owners })}
+        />
+      </div>
+      <div className="tl-filters__row">
+        <span className="tl-filters__label">Co-owner</span>
+        <PeopleFilter
+          label="Co-owner"
+          value={f.coOwners ?? []}
+          onChange={(coOwners) => setFilter({ coOwners })}
+        />
+      </div>
+      <fieldset className="tl-filters__status">
+        <legend className="tl-filters__label">Status</legend>
+        {STATUS_FILTERS.map((s) => (
+          <label key={s.value} className="tl-filters__check">
+            <input
+              type="checkbox"
+              checked={statuses.includes(s.value)}
+              onChange={(e) =>
+                setFilter({
+                  statuses: e.target.checked
+                    ? [...statuses, s.value]
+                    : statuses.filter((x) => x !== s.value),
+                })
+              }
+            />
+            {s.label}
+          </label>
+        ))}
+      </fieldset>
+    </div>
+  );
+}
+
+function GoToDate({
+  format,
+  mask,
+  apiRef,
+  today,
+}: {
+  format: DateFormat;
+  mask: number;
+  apiRef: RefObject<GanttApi | null>;
+  today: IsoDate;
+}) {
+  const [draft, setDraft] = useState<IsoDate | null>(today);
+  return (
+    <ToolPopover
+      label="Go to date"
+      trigger={<CalendarIcon />}
+      triggerClassName="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
+      width={280}
+    >
+      {(close) => (
+        <div className="tl-goto">
+          <DateInput
+            value={draft}
+            onCommit={setDraft}
+            format={format}
+            mask={mask}
+            label="Go to date"
+          />
+          <Button
+            size="sm"
+            disabled={draft === null}
+            onClick={() => {
+              if (draft) apiRef.current?.goToDate(draft);
+              close();
+            }}
+          >
+            Go
+          </Button>
+        </div>
+      )}
+    </ToolPopover>
+  );
+}
+
+export function BoardToolbar(props: BoardToolbarProps) {
+  const {
+    prefs,
+    view,
+    setPrefs,
+    onViewChange,
+    canEdit,
+    disabled = false,
+    tree,
+    dateFormat,
+    workingDays,
+    apiRef,
+    baselines,
+    onNewItem,
+    onShowShortcuts,
+    onBaselineSaved,
+  } = props;
+  const api = useBoardApi();
+  const canUndo = useBoard((s) => s.canUndo);
+  const canRedo = useBoard((s) => s.canRedo);
+  const [measure, width] = useElementWidth<HTMLDivElement>(1600);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [baselineDialog, setBaselineDialog] = useState<'save' | 'delete' | null>(null);
+  const [legendOpen, setLegendOpen] = useState(false);
+
+  const compact = width < 1100;
+  const inline = width >= 1500;
+  const facets = filterFacetCount(prefs.filter);
+  const gantt = view !== 'table';
+  const level = shownLevel(tree, prefs.collapsed);
+  const selectedBaseline = baselines.find((b) => b.id === prefs.baselineId) ?? null;
+
+  useImperativeHandle(
+    props.handleRef,
+    () => ({
+      focusSearch() {
+        if (searchInput.current) {
+          searchInput.current.focus();
+          return;
+        }
+        // Collapsed: the input mounts on the next commit, then takes focus.
+        setSearchOpen(true);
+        requestAnimationFrame(() => searchInput.current?.focus());
+      },
+    }),
+    [],
+  );
+
+  const pickBaseline = (value: string) => {
+    if (value === SAVE_BASELINE) return setBaselineDialog('save');
+    if (value === DELETE_BASELINE) return setBaselineDialog('delete');
+    const id = value === NO_BASELINE ? null : value;
+    setPrefs({ baselineId: id });
+    void api.getState().showBaseline(id);
+  };
+
+  const baselineOptions = [
+    { value: NO_BASELINE, label: 'No baseline' },
+    ...baselines.map((b) => ({ value: b.id, label: b.name })),
+    ...(canEdit
+      ? [
+          { value: SAVE_BASELINE, label: 'Save baseline\u2026' },
+          ...(selectedBaseline ? [{ value: DELETE_BASELINE, label: 'Delete baseline\u2026' }] : []),
+        ]
+      : []),
+  ];
+
+  const viewMenu: MenuItem[] = [
+    {
+      kind: 'toggle',
+      id: 'critical',
+      label: 'Critical path',
+      checked: prefs.showCritical,
+      onSelect: () => {
+        setPrefs({ showCritical: !prefs.showCritical });
+        api.getState().setShowCritical(!prefs.showCritical);
+      },
+    },
+    {
+      kind: 'toggle',
+      id: 'deps',
+      label: 'Dependencies',
+      checked: prefs.showDependencies,
+      onSelect: () => setPrefs({ showDependencies: !prefs.showDependencies }),
+    },
+    { id: 'sep', kind: 'separator' },
+    { id: 'shortcuts', label: 'Keyboard shortcuts', opensDialog: true, onSelect: onShowShortcuts },
+  ];
+
+  const setLevel = (n: ShownLevel) => setPrefs({ collapsed: collapsedForLevel(tree, n) });
+
+  return (
+    <div className="tl-toolbar" role="toolbar" aria-label="Board tools" ref={measure}>
+      <div className="tl-toolbar__group">
+        <button
+          type="button"
+          className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
+          aria-label="Undo"
+          title="Undo (Ctrl+Z)"
+          disabled={disabled || !canUndo}
+          onClick={() => api.getState().undo()}
+        >
+          <UndoIcon />
+        </button>
+        <button
+          type="button"
+          className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
+          aria-label="Redo"
+          title="Redo (Ctrl+Shift+Z)"
+          disabled={disabled || !canRedo}
+          onClick={() => api.getState().redo()}
+        >
+          <RedoIcon />
+        </button>
+
+        <SegSwitch
+          label="View"
+          options={[
+            { value: 'split', label: 'Split' },
+            { value: 'table', label: 'Table' },
+            { value: 'gantt', label: 'Gantt' },
+          ]}
+          value={view}
+          onChange={(v) => onViewChange(v as ViewMode)}
+        />
+
+        {compact && !searchOpen ? (
+          <button
+            type="button"
+            className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
+            aria-label="Search this board"
+            title="Search this board (/)"
+            disabled={disabled}
+            onClick={() => {
+              setSearchOpen(true);
+              requestAnimationFrame(() => searchInput.current?.focus());
+            }}
+          >
+            <SearchIcon />
+          </button>
+        ) : (
+          <div className="tl-toolbar__search">
+            <SearchField
+              ref={searchInput}
+              aria-label="Search this board"
+              placeholder="Search this board"
+              title="Search this board (/)"
+              size="sm"
+              value={prefs.filter.text ?? ''}
+              disabled={disabled}
+              onChange={(e) => {
+                const text = e.target.value;
+                const next = { ...prefs.filter };
+                if (text === '') delete next.text;
+                else next.text = text;
+                setPrefs({ filter: next });
+              }}
+            />
+            {!compact ? (
+              <kbd className="tl-toolbar__hint" aria-hidden="true">
+                /
+              </kbd>
+            ) : null}
+          </div>
+        )}
+
+        <ToolPopover
+          label="Filters"
+          trigger={
+            <>
+              <FilterIcon />
+              Filters
+            </>
+          }
+          active={facets > 0}
+          disabled={disabled}
+          width={360}
+        >
+          <FiltersPanel prefs={prefs} setPrefs={setPrefs} />
+        </ToolPopover>
+        {facets > 0 ? (
+          <Button variant="ghost" size="sm" onClick={() => setPrefs({ filter: {} })}>
+            Clear filters ({facets})
+          </Button>
+        ) : null}
+
+        <div className="tl-toolbar__levels" role="group" aria-label="Show levels">
+          {([1, 2, 3] as const).map((n) => (
+            <button
+              key={n}
+              type="button"
+              className="ui-btn ui-btn--ghost ui-btn--sm tl-levelbtn"
+              aria-pressed={level === n}
+              aria-label={`Show level ${n}`}
+              title={`Show level ${n}`}
+              disabled={disabled}
+              onClick={() => setLevel(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+
+        {canEdit ? (
+          <Button
+            size="sm"
+            onClick={onNewItem}
+            disabled={disabled}
+            aria-label="New item"
+            title="New item"
+          >
+            <PlusIcon />
+            {compact ? null : 'New item'}
+          </Button>
+        ) : null}
+      </div>
+
+      {gantt ? (
+        <div className="tl-toolbar__group tl-toolbar__group--gantt">
+          <span className="tl-toolbar__seam" aria-hidden="true" />
+          <button
+            type="button"
+            className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
+            aria-label="Zoom out"
+            title="Zoom out (\u2212)"
+            disabled={disabled}
+            onClick={() => apiRef.current?.zoomOut()}
+          >
+            <ZoomOutIcon />
+          </button>
+          <Select
+            size="sm"
+            ariaLabel="Scale"
+            value={prefs.scale}
+            options={SCALES}
+            disabled={disabled}
+            onChange={(v) => setPrefs({ scale: v as TimeScale })}
+          />
+          <button
+            type="button"
+            className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
+            aria-label="Zoom in"
+            title="Zoom in (=)"
+            disabled={disabled}
+            onClick={() => apiRef.current?.zoomIn()}
+          >
+            <ZoomInIcon />
+          </button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={disabled}
+            onClick={() => apiRef.current?.scrollToToday()}
+          >
+            Today
+          </Button>
+          <GoToDate format={dateFormat} mask={workingDays} apiRef={apiRef} today={props.today} />
+          <button
+            type="button"
+            className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
+            aria-label="Fit"
+            title="Fit the whole board"
+            disabled={disabled}
+            onClick={() => apiRef.current?.fit()}
+          >
+            <FitIcon />
+          </button>
+          <Select
+            size="sm"
+            ariaLabel="Baseline"
+            value={prefs.baselineId ?? NO_BASELINE}
+            options={baselineOptions}
+            disabled={disabled}
+            onChange={pickBaseline}
+          />
+          {inline ? (
+            <>
+              <Toggle
+                label="Critical path"
+                checked={prefs.showCritical}
+                onChange={(on) => {
+                  setPrefs({ showCritical: on });
+                  api.getState().setShowCritical(on);
+                }}
+              />
+              <Toggle
+                label="Dependencies"
+                checked={prefs.showDependencies}
+                onChange={(on) => setPrefs({ showDependencies: on })}
+              />
+              <button
+                type="button"
+                className="ui-btn ui-btn--ghost ui-btn--sm"
+                popoverTarget="tl-legend"
+                title="Legend"
+              >
+                Legend
+              </button>
+              <Legend id="tl-legend" />
+            </>
+          ) : (
+            <Menu
+              label="View"
+              triggerTitle="View"
+              triggerIcon={<span className="tl-menu-label">View</span>}
+              items={[
+                ...viewMenu.slice(0, 2),
+                {
+                  id: 'legend',
+                  label: 'Legend',
+                  opensDialog: true,
+                  onSelect: () => setLegendOpen(true),
+                },
+                ...viewMenu.slice(2),
+              ]}
+            />
+          )}
+        </div>
+      ) : null}
+
+      <BaselineSaveDialog
+        open={baselineDialog === 'save'}
+        defaultName={`Baseline ${formatDate(props.today, 'dMy')}`}
+        onClose={() => setBaselineDialog(null)}
+        onSave={(name) => {
+          const result = api.getState().saveBaseline(name);
+          if (result.ok) {
+            setBaselineDialog(null);
+            const made = api.getState().baselines.find((b) => b.name === name);
+            onBaselineSaved(name, made?.id ?? null);
+          }
+          return result;
+        }}
+      />
+      <ConfirmDialog
+        open={baselineDialog === 'delete' && selectedBaseline !== null}
+        danger
+        title={`Delete the baseline \u201c${selectedBaseline?.name ?? ''}\u201d?`}
+        message="The plan itself does not change."
+        confirmLabel="Delete baseline"
+        cancelLabel="Keep baseline"
+        onCancel={() => setBaselineDialog(null)}
+        onConfirm={() => {
+          if (selectedBaseline) {
+            api.getState().deleteBaseline(selectedBaseline.id);
+            setPrefs({ baselineId: null });
+            void api.getState().showBaseline(null);
+          }
+          setBaselineDialog(null);
+        }}
+      />
+      <Modal open={legendOpen} onClose={() => setLegendOpen(false)} title="Legend">
+        <div className="tl-root">
+          <Legend id="tl-legend-dialog" inline />
+        </div>
+      </Modal>
+    </div>
+  );
+}

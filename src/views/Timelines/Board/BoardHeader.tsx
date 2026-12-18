@@ -1,0 +1,227 @@
+'use client';
+
+// The board header (design.md §3.3): row 1 is the board name (inline rename for
+// writers), the "Switch board" menu, and on the right the SavePill (or "View only")
+// and the "⋯" board menu; row 2 is the claim sentence and, for a writer with
+// cockpit access and no quotation links, the "Link a quotation" ghost button.
+//
+// RENAME IS AN INPUT WITH THE h1's METRICS, so nothing shifts. Enter commits (an
+// IME's composing Enter does not: `isComposing` is checked), Esc restores, blur
+// commits. The name is trimmed, an empty one is refused with a sentence and a
+// duplicate of another board's name gets " (2)".
+//
+// THE BOARD LIST FOR THE SWITCHER is one GET of the summaries; it also feeds the
+// duplicate-name rule. A failure to load it only empties the switcher.
+
+import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button, ChevronIcon, Menu, MoreIcon } from '@/components/ui';
+import type { MenuItem } from '@/components/ui';
+import type { TlBoardSummary } from '@/domain/timelines';
+import { useBoard, useBoardApi } from '@/state/timelines';
+import { useJsonGet } from '../hooks/useJsonGet';
+import { SavePill } from '../ui/SavePill';
+import { useTlToasts } from '../ui/toastContext';
+import { uniqueBoardName } from './boardLogic';
+
+export interface BoardHeaderProps {
+  boardId: string;
+  claim: string;
+  canEdit: boolean;
+  /** Archived or gone: the board cannot be edited whoever the person is. */
+  archived: boolean;
+  /** The person holds write access (may restore an archived board). */
+  isWriter: boolean;
+  signedOut: boolean;
+  canLinkQuotation: boolean;
+  showLinkButton: boolean;
+  onRetry(): void;
+  onSettings(): void;
+  onDuplicate(): void;
+  onArchive(): void;
+  onRestore(): void;
+  onDelete(): void;
+  onShortcuts(): void;
+  onLinkQuotation(): void;
+}
+
+export function BoardHeader(p: BoardHeaderProps) {
+  const router = useRouter();
+  const api = useBoardApi();
+  const toasts = useTlToasts();
+  const name = useBoard((s) => s.board?.name ?? '');
+  const save = useBoard((s) => s.save);
+  const boards = useJsonGet<{ boards: TlBoardSummary[] }>('/api/timelines/boards').data?.boards;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const composing = useRef(false);
+  const renameInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (editing) {
+      renameInput.current?.focus();
+      renameInput.current?.select();
+    }
+  }, [editing]);
+
+  const start = () => {
+    if (!p.canEdit) return;
+    setDraft(name);
+    setEditing(true);
+  };
+
+  const commit = () => {
+    setEditing(false);
+    const trimmed = draft.trim();
+    if (trimmed === name) return;
+    if (trimmed === '') {
+      toasts.push({ key: 'rename-empty', tone: 'info', message: 'Every board needs a name.' });
+      return;
+    }
+    const others = (boards ?? []).filter((b) => b.id !== p.boardId).map((b) => b.name);
+    const r = api.getState().updateBoard({ name: uniqueBoardName(trimmed, others) });
+    if (!r.ok) toasts.push({ key: 'rename-failed', tone: 'info', message: r.reason });
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && !composing.current && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      commit();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setEditing(false);
+    }
+  };
+
+  const switcher: MenuItem[] = (boards ?? [])
+    .filter((b) => !b.archived || b.id === p.boardId)
+    .sort((a, b) => a.position - b.position)
+    .map((b) => ({
+      kind: 'toggle' as const,
+      id: b.id,
+      label: `${b.name} \u00b7 ${b.leafCount}`,
+      checked: b.id === p.boardId,
+      onSelect: () => {
+        if (b.id !== p.boardId) router.push(`/timelines/${encodeURIComponent(b.id)}`);
+      },
+    }));
+
+  const exportTo = (format: 'csv' | 'json') => () => {
+    window.location.assign(
+      `/api/timelines/boards/${encodeURIComponent(p.boardId)}/export?format=${format}`,
+    );
+  };
+
+  const menu: MenuItem[] = [];
+  if (p.canEdit) {
+    menu.push(
+      { id: 'rename', label: 'Rename', onSelect: start },
+      { id: 'duplicate', label: 'Duplicate\u2026', opensDialog: true, onSelect: p.onDuplicate },
+      { id: 'settings', label: 'Board settings', opensDialog: true, onSelect: p.onSettings },
+    );
+    if (p.canLinkQuotation) {
+      menu.push({
+        id: 'link',
+        label: 'Link a quotation',
+        opensDialog: true,
+        onSelect: p.onLinkQuotation,
+      });
+    }
+    menu.push({ id: 'sep0', kind: 'separator' });
+  }
+  menu.push({
+    id: 'activity',
+    label: 'Activity',
+    onSelect: () => router.push(`/timelines/${encodeURIComponent(p.boardId)}/activity`),
+  });
+  menu.push(
+    { id: 'csv', label: 'Export CSV', onSelect: exportTo('csv') },
+    { id: 'json', label: 'Export JSON', onSelect: exportTo('json') },
+    { id: 'print', label: 'Print', onSelect: () => window.print() },
+    { id: 'keys', label: 'Keyboard shortcuts', opensDialog: true, onSelect: p.onShortcuts },
+  );
+  if (p.isWriter) {
+    menu.push({ id: 'sep1', kind: 'separator' });
+    menu.push(
+      p.archived
+        ? { id: 'restore', label: 'Restore board', onSelect: p.onRestore }
+        : { id: 'archive', label: 'Archive board', onSelect: p.onArchive },
+      {
+        id: 'delete',
+        label: 'Delete board\u2026',
+        tone: 'danger',
+        opensDialog: true,
+        onSelect: p.onDelete,
+      },
+    );
+  }
+
+  return (
+    <header className="tl-boardhead">
+      <div className="tl-boardhead__row">
+        {editing ? (
+          <input
+            className="tl-boardhead__rename"
+            aria-label="Board name"
+            value={draft}
+            ref={renameInput}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onKeyDown}
+            onCompositionStart={() => {
+              composing.current = true;
+            }}
+            onCompositionEnd={() => {
+              composing.current = false;
+            }}
+            onBlur={commit}
+          />
+        ) : (
+          <h1 className="tl-boardhead__h1">
+            {p.canEdit ? (
+              <button
+                type="button"
+                className="tl-boardhead__name"
+                onClick={start}
+                title="Rename this board"
+              >
+                {name}
+              </button>
+            ) : (
+              name
+            )}
+          </h1>
+        )}
+        <Menu
+          label="Switch board"
+          triggerTitle="Switch board"
+          triggerIcon={<ChevronIcon dir="down" />}
+          align="start"
+          items={switcher}
+        />
+        <span className="tl-boardhead__spacer" />
+        <SavePill save={save} signedOut={p.signedOut} readOnly={!p.canEdit} onRetry={p.onRetry} />
+        <Menu
+          label="Board menu"
+          triggerTitle="Board menu"
+          triggerIcon={<MoreIcon />}
+          align="end"
+          items={menu}
+        />
+      </div>
+      <p className="tl-boardhead__claim">
+        {p.claim}
+        {p.showLinkButton ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="tl-boardhead__link"
+            onClick={p.onLinkQuotation}
+          >
+            Link a quotation
+          </Button>
+        ) : null}
+      </p>
+    </header>
+  );
+}

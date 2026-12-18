@@ -1,0 +1,18 @@
+// /timelines/[boardId]/activity: the board's change history.
+
+import type { Metadata } from 'next';
+import { ActivityPage } from '@/views/Timelines/Activity/ActivityPage';
+import { refuseUnless } from '../../../guard-page';
+
+export const metadata: Metadata = { title: 'Timelines activity' };
+
+export default async function TimelinesActivity({
+  params,
+}: {
+  params: Promise<{ boardId: string }>;
+}) {
+  const refused = await refuseUnless('read');
+  if (refused !== null) return refused;
+  const { boardId } = await params;
+  return <ActivityPage boardId={boardId} />;
+}
