@@ -80,6 +80,9 @@ export interface AddGroupEntry extends EntryBase {
 
 export type Entry = RowEntry | AddEntry | FooterEntry | AddGroupEntry;
 
+/** Entry minus `top`, distributed over the union so each kind keeps its fields. */
+type WithoutTop<T> = T extends unknown ? Omit<T, 'top'> : never;
+
 export interface RowModel {
   entries: Entry[];
   /** Row id → index into `entries`. */
@@ -226,7 +229,7 @@ export function buildRowModel(input: RowModelInput): RowModel {
   const entries: Entry[] = [];
   const indexOf = new Map<string, number>();
   let top = 0;
-  const push = (e: Omit<Entry, 'top'> & { height: number }): void => {
+  const push = (e: WithoutTop<Entry>): void => {
     const entry = { ...e, top } as Entry;
     if (entry.kind === 'row') indexOf.set(entry.row.id, entries.length);
     entries.push(entry);
