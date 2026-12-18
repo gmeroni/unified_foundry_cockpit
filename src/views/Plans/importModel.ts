@@ -25,6 +25,7 @@ import type {
   PlanExport,
   PlanImportErrorCode,
   SourceKind,
+  TagRule,
 } from '@/domain/plan';
 import { matchStories } from '@/engine/devopsMatch';
 import { formatDate, formatMD } from '@/lib/format';
@@ -148,6 +149,7 @@ export function devopsReview(
   payload: DevopsExport,
   cleaning: DevopsCleaning,
   names: readonly NameRef[],
+  rules: readonly TagRule[] = [],
 ): ReviewLine[] {
   const lines: ReviewLine[] = [];
   const add = (key: string, label: string, value: string, tone: ReviewLine['tone'] = 'plain') =>
@@ -218,15 +220,23 @@ export function devopsReview(
       : `${people}.`,
   );
 
-  const report = matchStories(payload.items, [...names]);
+  const report = matchStories(payload.items, [...names], rules);
   const matched = report.matches.filter((m) => m.nameKey !== null);
   const projects = new Set(matched.map((m) => m.nameKey)).size;
   const unmatched = report.matches.filter((m) => m.rule === 'unmatched').length;
+  const byRule = report.tagRules.reduce((t, r) => t + (r.nameKey === null ? 0 : r.stories), 0);
   add(
     'matched',
     'Matched',
-    `${plural(matched.length, 'story', 'stories')} to ${plural(projects, 'project')}`,
+    `${plural(matched.length, 'story', 'stories')} to ${plural(projects, 'project')}${byRule > 0 ? `, ${n(byRule)} of them by your tag rules` : ''}`,
   );
+  if (report.setAside.stories > 0) {
+    add(
+      'aside',
+      'Set aside',
+      `${plural(report.setAside.stories, 'story', 'stories')} your tag rules call not project work`,
+    );
+  }
   if (unmatched > 0 || report.ambiguous.length > 0) {
     const tagged = unmatched - report.untagged;
     const bits = [
@@ -280,6 +290,7 @@ export async function prepareImport(
   kind: SourceKind,
   file: File,
   names: readonly NameRef[],
+  rules: readonly TagRule[] = [],
 ): Promise<PrepareOutcome> {
   try {
     const text = await readText(file);
@@ -297,7 +308,7 @@ export async function prepareImport(
         kind,
         sourceLabel: file.name,
         payload,
-        lines: devopsReview(payload, cleaning, names),
+        lines: devopsReview(payload, cleaning, names, rules),
       },
     };
   } catch (error) {

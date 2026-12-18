@@ -86,6 +86,20 @@ describe('devopsReview', () => {
     );
   });
 
+  it('matches with the tag rules in force and says what they did', () => {
+    const l = devopsReview(payload, cleaning, NAMES, [
+      { tag: 'Change desk', projectName: 'Lumen' },
+      { tag: 'Pilot', projectName: null },
+    ]);
+    expect(line(l, 'matched')?.value).toBe('4 stories to 2 projects, 1 of them by your tag rules');
+    expect(line(l, 'aside')).toBeUndefined();
+    const aside = devopsReview(payload, cleaning, NAMES, [
+      { tag: 'Change desk', projectName: null },
+    ]);
+    expect(line(aside, 'aside')?.value).toBe('1 story your tag rules call not project work');
+    expect(line(aside, 'unmatched')?.value).toMatch(/^1 with no tag\./);
+  });
+
   it('warns when the file has no closed dates', () => {
     const l = devopsReview(payload, { ...CLEAN, dateOrder: null }, NAMES);
     expect(line(l, 'dates')).toMatchObject({ tone: 'warn' });

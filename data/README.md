@@ -328,6 +328,14 @@ opposite sides of the snapshot line.
   `plan_id` has no foreign key, because a plan that drops out of the next export
   must not make every later save a 400. The Delivery plans page lists such links
   as stale rather than hiding them.
+- **`devops_tag_rule`** is snapshot content too: `AppState.tagRules`, one
+  `{ tag, projectName }` per DevOps tag that names no project, made with
+  "Assign" in the Links view's matching report. `projectName` null means "not
+  project work": those stories are counted nowhere but no longer listed as
+  unmatched. A rule never beats a tag that is a project name, applies to every
+  import (past ones too, so the burn history moves with the backlog), and one
+  whose project name no longer exists is shown stale and decides nothing. Where
+  rules sit in the match order: `src/domain/plan.ts`, "THE MATCH RULES".
 - **`source_import`** is not. It holds the uploaded plan exports and DevOps
   extracts, append-only, one row per distinct payload (`payload_hash` is
   unique). Re-uploading content already stored adds no row but moves that

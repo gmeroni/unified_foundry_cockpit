@@ -562,3 +562,37 @@ describe('the plan links (schema v15)', () => {
     );
   });
 });
+
+describe('the tag rules (schema v15)', () => {
+  it('accepts an empty list, a name and null', () => {
+    expect(parse({ ...valid(), tagRules: [] }).ok).toBe(true);
+    expect(
+      parse({
+        ...valid(),
+        tagRules: [
+          { tag: 'a', projectName: 'X' },
+          { tag: 'b', projectName: null },
+        ],
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('refuses a MISSING tagRules, which is a v14 tab about to erase every ruling', () => {
+    const state = valid();
+    delete (state as { tagRules?: unknown }).tagRules;
+    expect(errorsFrom(state)).toContain('tagRules must be an array');
+  });
+
+  it('refuses an empty or untrimmed tag and name, with a path', () => {
+    for (const tag of ['', ' x', 'x ', 42]) {
+      expect(errorsFrom({ ...valid(), tagRules: [{ tag, projectName: null }] })).toContain(
+        'tagRules[0].tag must be a non-empty string with no surrounding whitespace',
+      );
+    }
+    for (const projectName of ['', ' x', 'x ', 42, undefined]) {
+      expect(errorsFrom({ ...valid(), tagRules: [{ tag: 't', projectName }] })).toContain(
+        'tagRules[0].projectName must be null or a non-empty string with no surrounding whitespace',
+      );
+    }
+  });
+});

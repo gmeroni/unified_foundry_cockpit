@@ -7,6 +7,7 @@ import type {
   PlanSources,
   PlanTask,
   SourceImport,
+  TagRule,
 } from '@/domain/plan';
 import { fxProject } from '@/test/fixtures';
 import { buildPlansModel } from './plansModel';
@@ -90,6 +91,7 @@ const state = (planLinks: { projectId: string; planId: string }[] = []) => ({
   projects,
   projectNames: [],
   planLinks,
+  tagRules: [] as TagRule[],
 });
 
 const projectMD = new Map([

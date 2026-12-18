@@ -419,18 +419,24 @@ function migrateV13toV14(s: RawState): RawState {
 }
 
 /**
- * v14 -> v15: the quotation <-> plan links, `planLinks`, start EMPTY.
+ * v14 -> v15: the quotation <-> plan links, `planLinks`, and the DevOps tag
+ * rulings, `tagRules`, start EMPTY.
  *
  * Nothing is derivable: a link is a person's decision that a quotation is
- * delivered by a plan in an imported file, and no file before v15 recorded one.
- * The same empty list db/migrations/0008_plans.sql creates and
+ * delivered by a plan in an imported file, and a ruling is a person's decision
+ * that a DevOps tag counts as a project name; no file before v15 recorded either.
+ * The same empty lists db/migrations/0008_plans.sql creates and
  * db/sqliteSource.ts presents. SUPPLIED rather than left absent, as v14's list
- * was: `planLinks` is a collection, and every collection must be an array. A
- * file that already carries one keeps it, and validateAppState judges it.
+ * was: `planLinks` and `tagRules` are collections, and every collection must be
+ * an array. Each is supplied on its own: a file that already carries one keeps
+ * it, and validateAppState judges it.
  */
 function migrateV14toV15(s: RawState): RawState {
-  if (s.planLinks !== undefined) return s;
-  return { ...s, planLinks: [] };
+  if (s.planLinks !== undefined && s.tagRules !== undefined) return s;
+  const out = { ...s };
+  if (out.planLinks === undefined) out.planLinks = [];
+  if (out.tagRules === undefined) out.tagRules = [];
+  return out;
 }
 
 /**

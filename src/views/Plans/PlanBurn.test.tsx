@@ -106,7 +106,12 @@ function build(withExtract = true): PlansModel {
   ];
   return buildPlansModel({
     sources: sources(withExtract ? devops('2026-12-16', items) : null),
-    state: { projects, projectNames: [], planLinks: [{ projectId: 'h1', planId: 'A' }] },
+    state: {
+      projects,
+      projectNames: [],
+      planLinks: [{ projectId: 'h1', planId: 'A' }],
+      tagRules: [],
+    },
     projectMD,
     today: '2026-12-17',
   });
@@ -273,7 +278,12 @@ describe('PlanBurn rail', () => {
     const m = build();
     const noSize = buildPlansModel({
       sources: sources(devops('2026-12-16', [story('s1', ['HARBOUR'], { effort: null })])),
-      state: { projects, projectNames: [], planLinks: [{ projectId: 'h1', planId: 'A' }] },
+      state: {
+        projects,
+        projectNames: [],
+        planLinks: [{ projectId: 'h1', planId: 'A' }],
+        tagRules: [],
+      },
       projectMD,
       today: '2026-12-17',
     });

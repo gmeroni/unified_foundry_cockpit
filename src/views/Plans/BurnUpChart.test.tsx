@@ -73,6 +73,7 @@ function rowFor(items: DevopsItem[], planned = true) {
       projects: [fxProject('h1', { name: 'Harbour' })],
       projectNames: [],
       planLinks: planned ? [{ projectId: 'h1', planId: 'A' }] : [],
+      tagRules: [],
     },
     projectMD: new Map([['h1', 60]]),
     today: '2026-12-17',

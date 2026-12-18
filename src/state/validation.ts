@@ -5,6 +5,7 @@
 import type { FundingSource } from '@/domain/types';
 import { FUNDING_SOURCES } from '@/domain/period';
 import { APP_STATE_COLLECTIONS, RATE_NUMERIC_KEYS } from '@/domain/generated';
+import { normaliseProjectName, projectNameKey } from '@/derive/projectNames';
 import { isIsoDate, isTermOrdered, isValidOwner, SOW_OWNER_MAX_LENGTH } from '@/domain/sowFields';
 
 export function isRecord(v: unknown): v is Record<string, unknown> {
@@ -126,7 +127,44 @@ const ELEMENT_CHECKS: Partial<
       push(`planLinks[${i}].planId must not start or end with whitespace`);
     }
   },
+  // Per ruling. "Two tags are one tag ignoring case" is across entries, so it is
+  // checked once after the loop, in `tagRuleDuplicates`. `projectName` is null
+  // for "not project work"; it is not checked against `projects` or
+  // `projectNames`, which are open: a rule to a vanished name is shown stale.
+  tagRules: (r, i, push) => {
+    if (typeof r.tag !== 'string' || r.tag === '') {
+      push(`tagRules[${i}].tag must be a non-empty string`);
+    } else if (r.tag !== r.tag.trim()) {
+      push(`tagRules[${i}].tag must not start or end with whitespace`);
+    } else if (r.tag !== normaliseProjectName(r.tag)) {
+      push(`tagRules[${i}].tag must not contain runs of whitespace`);
+    }
+    if (r.projectName !== null) {
+      if (typeof r.projectName !== 'string' || r.projectName === '') {
+        push(`tagRules[${i}].projectName must be null or a non-empty string`);
+      } else if (r.projectName !== r.projectName.trim()) {
+        push(`tagRules[${i}].projectName must not start or end with whitespace`);
+      }
+    }
+  },
 };
+
+/**
+ * No tag may be ruled on twice, IGNORING CASE and runs of whitespace: "PMO/SM"
+ * and "pmo/sm" are one rule (`projectNameKey`). The database's primary key only
+ * sees the exact text, so this is the app's rule and not a backstop; refused on
+ * import because two rules for one tag leave the matcher guessing which wins.
+ */
+function tagRuleDuplicates(rules: unknown[], push: (m: string) => void): void {
+  const firstAt = new Map<string, number>();
+  rules.forEach((r: unknown, i: number) => {
+    if (!isRecord(r) || typeof r.tag !== 'string') return;
+    const key = projectNameKey(r.tag);
+    const first = firstAt.get(key);
+    if (first === undefined) firstAt.set(key, i);
+    else push(`tagRules[${i}].tag repeats tagRules[${first}].tag, ignoring case`);
+  });
+}
 
 /**
  * Every link must point at a project in the same file, and no pair may appear
@@ -224,6 +262,9 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
 
   if (Array.isArray(raw.projectNames)) {
     projectNameDuplicates(raw.projectNames, (m) => errors.push(m));
+  }
+  if (Array.isArray(raw.tagRules)) {
+    tagRuleDuplicates(raw.tagRules, (m) => errors.push(m));
   }
   if (Array.isArray(raw.planLinks)) {
     planLinkProblems(raw.planLinks, raw.projects, (m) => errors.push(m));

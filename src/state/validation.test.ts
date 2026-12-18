@@ -553,3 +553,54 @@ describe('validateAppState — the plan links', () => {
     ).toEqual([]);
   });
 });
+
+describe('validateAppState — the tag rules', () => {
+  it('accepts none, a name and null', () => {
+    expect(errs(() => {})).toEqual([]);
+    expect(
+      errs(
+        (r) =>
+          (r.tagRules = [
+            { tag: 'PMO/SM', projectName: 'Lumen' },
+            { tag: 'Admin', projectName: null },
+          ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses a bad shape, with paths', () => {
+    expect(
+      errs(
+        (r) =>
+          (r.tagRules = [
+            { tag: '', projectName: null },
+            { tag: ' a', projectName: '' },
+            { tag: 'a  b', projectName: ' x' },
+            { tag: 1, projectName: 2 },
+          ]),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        'tagRules[0].tag must be a non-empty string',
+        'tagRules[1].tag must not start or end with whitespace',
+        'tagRules[1].projectName must be null or a non-empty string',
+        'tagRules[2].tag must not contain runs of whitespace',
+        'tagRules[2].projectName must not start or end with whitespace',
+        'tagRules[3].tag must be a non-empty string',
+        'tagRules[3].projectName must be null or a non-empty string',
+      ]),
+    );
+  });
+
+  it('refuses two rules for one tag, ignoring case', () => {
+    expect(
+      errs(
+        (r) =>
+          (r.tagRules = [
+            { tag: 'PMO/SM', projectName: null },
+            { tag: 'pmo/sm', projectName: 'X' },
+          ]),
+      ),
+    ).toEqual(['tagRules[1].tag repeats tagRules[0].tag, ignoring case']);
+  });
+});

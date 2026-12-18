@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { DevopsItem, NameRef } from '@/domain/plan';
+import type { DevopsItem, NameRef, TagRule } from '@/domain/plan';
 import { parseDevopsCsv } from '@/plans/parseDevopsCsv';
 import { matchNames, matchStories } from './devopsMatch';
 
@@ -235,5 +235,147 @@ describe('matchStories: the report on the fixture', () => {
     ]);
     expect(report.untagged).toBe(1);
     expect(report.unusedNames.map((n) => n.name)).toEqual(['Epsilon']);
+  });
+});
+
+describe('matchStories: tag rules', () => {
+  const ruled = (items: DevopsItem[], rules: TagRule[]) => matchStories(items, NAMES, rules);
+  const of = (r: ReturnType<typeof matchStories>, id: string) =>
+    r.matches.find((m) => m.storyId === id)!;
+
+  it('3 mapped: a ruled tag counts the story under its project, and the rule says so', () => {
+    const r = ruled(
+      [item('1', { tags: ['Data Foundation', 'Core Inventory'], effort: 5 })],
+      [{ tag: 'Core Inventory', projectName: 'Gamma' }],
+    );
+    expect(of(r, '1')).toMatchObject({
+      nameKey: 'gamma',
+      rule: 'mapped',
+      candidates: ['Core Inventory'],
+    });
+    expect(r.unmatchedTagSets).toEqual([]);
+    expect(r.tagRules).toEqual([
+      {
+        tag: 'Core Inventory',
+        projectName: 'Gamma',
+        nameKey: 'gamma',
+        stale: false,
+        stories: 1,
+        md: 5,
+      },
+    ]);
+  });
+
+  it('compares rule tags by key: case and spacing do not matter', () => {
+    const r = ruled(
+      [item('1', { tags: ['CORE  inventory'] })],
+      [{ tag: 'Core Inventory', projectName: 'Gamma' }],
+    );
+    expect(of(r, '1').rule).toBe('mapped');
+  });
+
+  it('never beats a tag that is a name: a broad rule cannot move a story that names its project', () => {
+    const r = ruled(
+      [item('1', { tags: ['Alpha', 'Data Foundation'] })],
+      [{ tag: 'Data Foundation', projectName: 'Gamma' }],
+    );
+    expect(of(r, '1')).toMatchObject({ nameKey: 'alpha', rule: 'own-tag' });
+    expect(r.tagRules[0].stories).toBe(0);
+  });
+
+  it('beats inheritance: the story’s own ruled tag is more specific than its parent', () => {
+    const r = ruled(
+      [
+        item('f', { type: 'Feature', tags: ['Alpha'] }),
+        item('1', { parent: 'f', tags: ['Core Inventory'] }),
+      ],
+      [{ tag: 'Core Inventory', projectName: 'Gamma' }],
+    );
+    expect(of(r, '1')).toMatchObject({ nameKey: 'gamma', rule: 'mapped' });
+  });
+
+  it('two rules to two names is ambiguous, counted nowhere', () => {
+    const r = ruled(
+      [item('1', { tags: ['Core Inventory', 'Supply'] })],
+      [
+        { tag: 'Core Inventory', projectName: 'Gamma' },
+        { tag: 'Supply', projectName: 'Alpha' },
+      ],
+    );
+    expect(of(r, '1')).toMatchObject({
+      nameKey: null,
+      rule: 'ambiguous',
+      candidates: ['gamma', 'alpha'],
+    });
+  });
+
+  it('4 inherited through an ancestor’s rule, only when the ancestor has no name tag', () => {
+    const items = [
+      item('e', { type: 'Epic', tags: ['Core Inventory'] }),
+      item('1', { parent: 'e', effort: 2 }),
+      item('e2', { type: 'Epic', tags: ['Beta Portal', 'Core Inventory'] }),
+      item('2', { parent: 'e2' }),
+    ];
+    const r = ruled(items, [{ tag: 'Core Inventory', projectName: 'Gamma' }]);
+    expect(of(r, '1')).toMatchObject({
+      nameKey: 'gamma',
+      rule: 'inherited',
+      decidedBy: 'e',
+      candidates: ['Core Inventory'],
+    });
+    expect(of(r, '2')).toMatchObject({ nameKey: 'beta portal', rule: 'inherited', candidates: [] });
+    expect(r.tagRules[0]).toMatchObject({ stories: 1, md: 2 });
+  });
+
+  it('6 set-aside: not project work is counted nowhere and reported apart from unmatched', () => {
+    const r = ruled(
+      [
+        item('1', { tags: ['PMO/SM'], effort: 3 }),
+        item('2', { tags: ['pmo/sm', 'Sprint 4'] }),
+        item('3', { tags: ['Other'] }),
+      ],
+      [{ tag: 'PMO/SM', projectName: null }],
+    );
+    expect(of(r, '1')).toMatchObject({ nameKey: null, rule: 'set-aside', candidates: ['PMO/SM'] });
+    expect(of(r, '2').rule).toBe('set-aside');
+    expect(r.setAside).toEqual({ stories: 2, sizedStories: 1, md: 3 });
+    expect(r.unmatchedTagSets.map((u) => u.tags)).toEqual([['Other']]);
+    expect(r.tagRules[0]).toMatchObject({ nameKey: null, stale: false, stories: 2, md: 3 });
+  });
+
+  it('a project match beats set-aside on the same story', () => {
+    const r = ruled(
+      [item('1', { tags: ['PMO/SM', 'Alpha'] })],
+      [{ tag: 'PMO/SM', projectName: null }],
+    );
+    expect(of(r, '1').rule).toBe('own-tag');
+  });
+
+  it('a stale rule decides nothing and is reported stale', () => {
+    const r = ruled(
+      [item('1', { tags: ['Core Inventory'] })],
+      [{ tag: 'Core Inventory', projectName: 'Retired Name' }],
+    );
+    expect(of(r, '1').rule).toBe('unmatched');
+    expect(r.tagRules[0]).toMatchObject({ stale: true, nameKey: 'retired name', stories: 0 });
+  });
+
+  it('keeps the first rule for a key and reports each kept rule once, in order', () => {
+    const r = ruled(
+      [item('1', { tags: ['Core Inventory'] })],
+      [
+        { tag: 'Core Inventory', projectName: 'Gamma' },
+        { tag: 'CORE INVENTORY', projectName: 'Alpha' },
+        { tag: 'PMO/SM', projectName: null },
+      ],
+    );
+    expect(of(r, '1').nameKey).toBe('gamma');
+    expect(r.tagRules.map((u) => u.tag)).toEqual(['Core Inventory', 'PMO/SM']);
+  });
+
+  it('with no rules, reports nothing set aside and no rule uses', () => {
+    const r = matchStories([item('1', { tags: ['Other'] })], NAMES);
+    expect(r.setAside).toEqual({ stories: 0, sizedStories: 0, md: 0 });
+    expect(r.tagRules).toEqual([]);
   });
 });

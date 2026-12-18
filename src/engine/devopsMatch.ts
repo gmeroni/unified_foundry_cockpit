@@ -29,6 +29,14 @@
 //     in one row and the rows add up. It was one row per tag, which counted a
 //     story tagged "Core Asset; Data Foundation; Supply Chain" three times and
 //     made each co-tag look like the one to fix (user, 2026-12-17).
+//   * TAG RULES compare tags by `projectNameKey`; the first rule given for a
+//     key wins. A rule whose tag is itself a name never applies (rules 1-2 take
+//     the tag first). A STALE rule (its project name is not among `names`)
+//     decides nothing, so a story it would have mapped falls through to the
+//     later rules, and `tagRules` reports it stale with 0 stories.
+//   * A RULE'S STORIES are those it decided: `mapped` and `set-aside` through
+//     the story's own tag, `inherited` through an ancestor's. `candidates[0]`
+//     carries the rule's tag in all three, which is how they are counted.
 //
 // Pure: no state, no clock.
 
@@ -39,11 +47,15 @@ import type {
   NamedProject,
   ProjectName,
   StoryMatch,
+  TagRule,
+  TagRuleUse,
   UnmatchedTagSet,
 } from '@/domain/plan';
 import { normaliseProjectName, projectNameKey } from '@/derive/projectNames';
 
 const MAX_DEPTH = 10;
+
+const round4 = (v: number): number => Math.round(v * 1e4) / 1e4;
 
 /**
  * The names stories are matched against: the standard list, in its order and
@@ -119,8 +131,52 @@ function prefixCandidates(item: DevopsItem, names: NameRef[]): Map<string, strin
   return out;
 }
 
-export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport {
+interface RuleRef {
+  tag: string;
+  /** The project's name key; null = not project work. */
+  nameKey: string | null;
+}
+
+export function matchStories(
+  items: DevopsItem[],
+  names: NameRef[],
+  rules: readonly TagRule[] = [],
+): MatchReport {
   const known = new Set(names.map((n) => n.key));
+
+  // Live rules by tag key. Stale ones (a name no longer among `names`) are
+  // left out here, so they decide nothing, and reported below.
+  const ruleByTag = new Map<string, RuleRef>();
+  const seenRule = new Set<string>();
+  const ruleOrder: { rule: TagRule; tagKey: string; nameKey: string | null; stale: boolean }[] = [];
+  for (const rule of rules) {
+    const tagKey = projectNameKey(rule.tag);
+    if (tagKey === '' || seenRule.has(tagKey)) continue;
+    seenRule.add(tagKey);
+    const nameKey = rule.projectName === null ? null : projectNameKey(rule.projectName);
+    const stale = nameKey !== null && !known.has(nameKey);
+    ruleOrder.push({ rule, tagKey, nameKey, stale });
+    if (!stale) ruleByTag.set(tagKey, { tag: rule.tag, nameKey });
+  }
+
+  /** Distinct names an item's own tags reach through rules, with the first tag for each. */
+  const mappedOf = (it: DevopsItem): Map<string, string> => {
+    const out = new Map<string, string>();
+    for (const tag of it.tags) {
+      const r = ruleByTag.get(projectNameKey(tag));
+      if (r && r.nameKey !== null && !out.has(r.nameKey)) out.set(r.nameKey, r.tag);
+    }
+    return out;
+  };
+
+  /** The first own tag ruled "not project work", if any. */
+  const setAsideTagOf = (it: DevopsItem): string | null => {
+    for (const tag of it.tags) {
+      const r = ruleByTag.get(projectNameKey(tag));
+      if (r && r.nameKey === null) return r.tag;
+    }
+    return null;
+  };
   const byId = new Map<string, DevopsItem>();
   for (const it of items) if (!byId.has(it.id)) byId.set(it.id, it);
 
@@ -155,6 +211,8 @@ export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
   const unmatchedAgg = new Map<string, UnmatchedTagSet>();
   const matchedKeys = new Set<string>();
   let untagged = 0;
+  const setAside = { stories: 0, sizedStories: 0, md: 0 };
+  const ruleHits = new Map<string, { stories: number; md: number }>();
 
   const stories = items.filter(
     (it) => it.type.trim() === 'User Story' && it.state.trim().toLowerCase() !== 'removed',
@@ -189,18 +247,54 @@ export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
         decidedBy: null,
       };
     } else {
+      const mapped = mappedOf(story);
       let decided: StoryMatch | null = null;
-      for (const anc of ancestorsOf(story)) {
-        const hit = ownOf(anc);
-        if (hit.length === 1) {
-          decided = {
-            storyId: story.id,
-            nameKey: hit[0],
-            rule: 'inherited',
-            candidates: [],
-            decidedBy: anc.id,
-          };
-          break;
+      if (mapped.size === 1) {
+        const [[key, tag]] = [...mapped];
+        decided = {
+          storyId: story.id,
+          nameKey: key,
+          rule: 'mapped',
+          candidates: [tag],
+          decidedBy: null,
+        };
+      } else if (mapped.size > 1) {
+        decided = {
+          storyId: story.id,
+          nameKey: null,
+          rule: 'ambiguous',
+          candidates: [...mapped.keys()],
+          decidedBy: null,
+        };
+      } else {
+        for (const anc of ancestorsOf(story)) {
+          // An ancestor resolves through its own name tags, and through its
+          // tag rules only when it has none.
+          const hit = ownOf(anc);
+          if (hit.length === 1) {
+            decided = {
+              storyId: story.id,
+              nameKey: hit[0],
+              rule: 'inherited',
+              candidates: [],
+              decidedBy: anc.id,
+            };
+            break;
+          }
+          if (hit.length === 0) {
+            const viaRule = mappedOf(anc);
+            if (viaRule.size === 1) {
+              const [[key, tag]] = [...viaRule];
+              decided = {
+                storyId: story.id,
+                nameKey: key,
+                rule: 'inherited',
+                candidates: [tag],
+                decidedBy: anc.id,
+              };
+              break;
+            }
+          }
         }
       }
       if (decided) {
@@ -225,11 +319,12 @@ export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
             decidedBy: null,
           };
         } else {
+          const aside = setAsideTagOf(story);
           m = {
             storyId: story.id,
             nameKey: null,
-            rule: 'unmatched',
-            candidates: [],
+            rule: aside === null ? 'unmatched' : 'set-aside',
+            candidates: aside === null ? [] : [aside],
             decidedBy: null,
           };
         }
@@ -240,6 +335,23 @@ export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
     if (m.nameKey !== null) matchedKeys.add(m.nameKey);
     if (m.rule === 'ambiguous') ambiguous.push(m);
     if (m.rule === 'prefix') byPrefix.push(m);
+    if (m.rule === 'set-aside') {
+      setAside.stories += 1;
+      if (story.effort !== null) {
+        setAside.sizedStories += 1;
+        setAside.md += story.effort;
+      }
+    }
+    if (
+      (m.rule === 'mapped' || m.rule === 'set-aside' || m.rule === 'inherited') &&
+      m.candidates.length > 0
+    ) {
+      const k = projectNameKey(m.candidates[0]);
+      const hit = ruleHits.get(k) ?? { stories: 0, md: 0 };
+      hit.stories += 1;
+      hit.md += story.effort ?? 0;
+      ruleHits.set(k, hit);
+    }
     if (m.rule === 'unmatched') {
       // ONE ROW PER STORY'S SET OF TAGS, never one per tag: the set is what
       // the story carries, and only the set says which tags travel together.
@@ -270,7 +382,7 @@ export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
   }
 
   const unmatchedTagSets = [...unmatchedAgg.values()]
-    .map((u) => ({ ...u, md: Math.round(u.md * 1e4) / 1e4 }))
+    .map((u) => ({ ...u, md: round4(u.md) }))
     .sort(
       (a, b) =>
         b.md - a.md || b.stories - a.stories || a.tags.join(' ').localeCompare(b.tags.join(' ')),
@@ -282,6 +394,17 @@ export function matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
     byPrefix,
     unmatchedTagSets,
     untagged,
+    setAside: { ...setAside, md: round4(setAside.md) },
+    tagRules: ruleOrder.map(
+      ({ rule, tagKey, nameKey, stale }): TagRuleUse => ({
+        tag: rule.tag,
+        projectName: rule.projectName,
+        nameKey,
+        stale,
+        stories: ruleHits.get(tagKey)?.stories ?? 0,
+        md: round4(ruleHits.get(tagKey)?.md ?? 0),
+      }),
+    ),
     unusedNames: names.filter((n) => !matchedKeys.has(n.key)),
   };
 }

@@ -29,6 +29,12 @@ export interface DbBusinessDayOverride {
   seq: number;
 }
 
+export interface DbDevopsTagRule {
+  tag: string;
+  project_name: string | null;
+  seq: number;
+}
+
 export interface DbEstimate {
   row_id: string;
   month_key: string;
@@ -178,6 +184,7 @@ export interface TableRows {
   allocation: DbAllocation;
   app_user: DbAppUser;
   business_day_override: DbBusinessDayOverride;
+  devops_tag_rule: DbDevopsTagRule;
   estimate: DbEstimate;
   estimate_month: DbEstimateMonth;
   estimate_row: DbEstimateRow;

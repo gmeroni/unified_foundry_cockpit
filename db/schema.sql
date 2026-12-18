@@ -294,6 +294,20 @@ CREATE TABLE plan_link (
   CONSTRAINT plan_link_plan_id_trimmed CHECK (plan_id <> '' AND plan_id = btrim(plan_id))
 );
 
+-- A person's ruling on a DevOps tag (AppState.tagRules): "counts as project name
+-- X", or NULL = not project work. Snapshot content, in CLEAR_ORDER. `tag` is the
+-- exact normalised text; case-insensitive identity is validation.ts's rule. No
+-- foreign key on project_name: names are open strings, a rule to a vanished name
+-- is shown stale, never refused. db/migrations/0008_plans.sql carries the argument.
+CREATE TABLE devops_tag_rule (
+  tag          text    PRIMARY KEY,
+  project_name text,
+  seq          integer NOT NULL UNIQUE,
+  CONSTRAINT devops_tag_rule_tag_trimmed CHECK (tag <> '' AND tag = btrim(tag)),
+  CONSTRAINT devops_tag_rule_project_name_trimmed
+    CHECK (project_name IS NULL OR (project_name <> '' AND project_name = btrim(project_name)))
+);
+
 -- Imported planning exports and DevOps extracts: append-only, OUTSIDE the
 -- snapshot and outside CLEAR_ORDER, like app_user -- so autosave does not
 -- re-send them and Data -> Import, Reset and a stale tab cannot erase them.

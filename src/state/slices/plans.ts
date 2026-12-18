@@ -12,10 +12,20 @@
 // every later autosave 400. `planId` is not checked against any import -- no FK,
 // because a plan missing from the next export must not break saving.
 //
-// The other half of this invariant -- removing a project removes its links --
+// TAG RULINGS (`tagRules`, schema v15): "the DevOps tag X counts as project name
+// Y", or as not project work (null). Identity is the tag's KEY
+// (`projectNameKey`): "PMO/SM" and "pmo/sm" are ONE rule, so `setTagRule` is an
+// upsert by key -- a replaced rule keeps its array position and adopts the new
+// spelling -- and `removeTagRule` removes by key. Both are idempotent and return
+// the SAME state when nothing changes. A rule is NOT tied to a project: the name
+// is an open string, a rule to a name that no longer exists is shown as stale by
+// the view, and removing a project prunes no rule (`withProjects` leaves them).
+//
+// The other half of the link invariant -- removing a project removes its links --
 // is in `withProjects` (./shared.ts), so it holds on every path that drops one.
 
 import type { ID } from '@/domain/types';
+import { normaliseProjectName, projectNameKey } from '@/derive/projectNames';
 import type { Slice } from './types';
 import { touch } from './shared';
 
@@ -24,6 +34,14 @@ export interface PlansSlice {
   linkPlan: (projectId: ID, planId: string) => void;
   /** Remove one link. No-op when it is not there. */
   unlinkPlan: (projectId: ID, planId: string) => void;
+  /**
+   * Rule that a DevOps tag counts as a project name, or (null) as not project
+   * work. Upsert by tag key. No-op on an empty tag, a blank name, or a rule
+   * identical to the stored one.
+   */
+  setTagRule: (tag: string, projectName: string | null) => void;
+  /** Remove the ruling on a tag, by key. No-op when there is none. */
+  removeTagRule: (tag: string) => void;
 }
 
 export const createPlansSlice: Slice<PlansSlice> = (set) => ({
@@ -51,5 +69,33 @@ export const createPlansSlice: Slice<PlansSlice> = (set) => ({
       return planLinks.length === state.data.planLinks.length
         ? state
         : { data: touch(state.data, { planLinks }) };
+    }),
+
+  setTagRule: (tag, projectName) =>
+    set((state) => {
+      const name = normaliseProjectName(tag);
+      if (name === '') return state;
+      // Trimmed only, as the schema and validators demand: a project name's inner
+      // spacing is the report's to offer, not this action's to rewrite.
+      const project = projectName === null ? null : projectName.trim();
+      if (project === '') return state;
+      const key = projectNameKey(name);
+      const at = state.data.tagRules.findIndex((r) => projectNameKey(r.tag) === key);
+      const rule = { tag: name, projectName: project };
+      if (at === -1)
+        return { data: touch(state.data, { tagRules: [...state.data.tagRules, rule] }) };
+      const stored = state.data.tagRules[at];
+      if (stored.tag === rule.tag && stored.projectName === rule.projectName) return state;
+      const tagRules = state.data.tagRules.map((r, i) => (i === at ? rule : r));
+      return { data: touch(state.data, { tagRules }) };
+    }),
+
+  removeTagRule: (tag) =>
+    set((state) => {
+      const key = projectNameKey(tag);
+      const tagRules = state.data.tagRules.filter((r) => projectNameKey(r.tag) !== key);
+      return tagRules.length === state.data.tagRules.length
+        ? state
+        : { data: touch(state.data, { tagRules }) };
     }),
 });

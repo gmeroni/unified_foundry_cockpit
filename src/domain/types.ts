@@ -16,7 +16,7 @@ export type { FundingSource };
 
 // Type-only and circular with plan.ts (which imports ID, Project from here):
 // both imports are erased, so nothing loads in a cycle.
-import type { PlanLink } from './plan';
+import type { PlanLink, TagRule } from './plan';
 export type { PlanLink };
 
 /**
@@ -300,5 +300,7 @@ export interface AppState {
   projectNames: ProjectName[];
   /** Quotation <-> plan links, many-to-many (schema v15). The plans themselves are not state: src/domain/plan.ts. */
   planLinks: PlanLink[];
+  /** DevOps tag -> project name rulings made in the matching report (schema v15): src/domain/plan.ts `TagRule`. */
+  tagRules: TagRule[];
   meta: { appName: string; createdAt: string; updatedAt: string };
 }

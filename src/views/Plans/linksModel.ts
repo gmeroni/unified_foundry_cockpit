@@ -15,8 +15,17 @@
 // THE REPORT'S NUMBERS ARE COUNTED FROM `report.matches`. The tag table is one
 // row per set of tags, so its rows plus the untagged count do add up to the
 // claim; counting from the matches keeps that true by construction.
+//
+// TAG RULES (AppState.tagRules) are made from a row of the tag table: the
+// editor picks which of the row's tags decides and the project it counts
+// under, or "not project work". The suggested tag is the row's RAREST across
+// all live stories: "VCO Inventory Core Asset" before "Data Foundation", which
+// rides on many projects' stories and would be the wrong one to rule on. The
+// dialog previews the rule against the current extract before it is saved.
 
-import type { DevopsItem, PlanLink, PlanProject } from '@/domain/plan';
+import type { DevopsItem, PlanLink, PlanProject, TagRule } from '@/domain/plan';
+import { projectNameKey } from '@/derive/projectNames';
+import { matchStories } from '@/engine/devopsMatch';
 import type { ID, Project } from '@/domain/types';
 import { formatMD } from '@/lib/format';
 import { matchesQuery, normalizeQuery } from '@/derive/projectSearch';
@@ -229,7 +238,7 @@ export function reportClaim(model: PlansModel): ReportClaim {
     return {
       claim: `${s.unmatchedStories} ${verb} no project, ${formatMD(s.unmatchedMD)} unattributed`,
       note:
-        'No delivery group can claim them until their tags carry a project name.' +
+        'No delivery group can claim them until their tags carry a project name or a tag rule assigns them.' +
         (s.ambiguousStories > 0
           ? ` ${plural(s.ambiguousStories, 'more story', 'more stories')} could belong to two.`
           : ''),
@@ -295,4 +304,95 @@ export function ambiguousRows(model: PlansModel): AmbiguousRow[] {
     title: items.get(m.storyId)?.title || m.storyId,
     candidates: m.candidates.map((c) => nameByKey.get(c) ?? c),
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Tag rules
+// ---------------------------------------------------------------------------
+
+/** The select value for "not project work". A leading space: no normalised project name has one. */
+export const SET_ASIDE = ' aside';
+
+export interface RuleRow {
+  tag: string;
+  projectName: string | null;
+  /** What it counts as, spelled as the names list spells it. */
+  target: string;
+  /** Its project name no longer exists: it decides nothing. */
+  stale: boolean;
+  /** Stories it decides in the current extract; null with no extract imported. */
+  stories: number | null;
+  md: number;
+}
+
+export function ruleRows(model: PlansModel): RuleRow[] {
+  const nameByKey = new Map(model.names.map((n) => [n.key, n.name]));
+  const target = (projectName: string | null): string =>
+    projectName === null
+      ? 'Not project work'
+      : (nameByKey.get(projectNameKey(projectName)) ?? projectName);
+  if (model.report) {
+    return model.report.tagRules.map((u) => ({
+      tag: u.tag,
+      projectName: u.projectName,
+      target: target(u.projectName),
+      stale: u.stale,
+      stories: u.stories,
+      md: u.md,
+    }));
+  }
+  return model.rules.map((r) => ({
+    tag: r.tag,
+    projectName: r.projectName,
+    target: target(r.projectName),
+    stale: r.projectName !== null && !nameByKey.has(projectNameKey(r.projectName)),
+    stories: null,
+    md: 0,
+  }));
+}
+
+/** The tag of a set to rule on by default: the rarest across live stories, first on a tie. */
+export function suggestedTag(model: PlansModel, tags: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const it of model.devopsImport?.payload.items ?? []) {
+    if (it.type.trim() !== 'User Story') continue;
+    for (const k of new Set(it.tags.map(projectNameKey))) counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  let best = tags[0] ?? '';
+  let bestN = Infinity;
+  for (const t of tags) {
+    const n = counts.get(projectNameKey(t)) ?? 0;
+    if (n < bestN) {
+      best = t;
+      bestN = n;
+    }
+  }
+  return best;
+}
+
+/** The choices for "count them as": every name, by name, then not project work. */
+export function ruleTargets(model: PlansModel): { value: string; label: string }[] {
+  return [
+    ...[...model.names]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((n) => ({ value: n.name, label: n.name })),
+    { value: SET_ASIDE, label: 'Not project work' },
+  ];
+}
+
+/** What a rule would decide in the current extract, with every other rule kept. */
+export function rulePreview(
+  model: PlansModel,
+  tag: string,
+  projectName: string | null,
+): { stories: number; md: number } {
+  const items = model.devopsImport?.payload.items;
+  if (!items) return { stories: 0, md: 0 };
+  const key = projectNameKey(tag);
+  const rules: TagRule[] = [
+    { tag, projectName },
+    ...model.rules.filter((r) => projectNameKey(r.tag) !== key),
+  ];
+  const use = matchStories(items, model.names, rules).tagRules[0];
+  return { stories: use?.stories ?? 0, md: use?.md ?? 0 };
 }

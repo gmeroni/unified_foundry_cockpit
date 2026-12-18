@@ -126,6 +126,7 @@ const COLLECTION_TABLES = {
   business_day_override: 'businessDayOverrides',
   project_name: 'projectNames',
   plan_link: 'planLinks',
+  devops_tag_rule: 'tagRules',
 };
 
 /** snake_case column -> the domain's camelCase field. `md` is an acronym in this domain. */

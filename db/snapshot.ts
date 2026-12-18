@@ -19,13 +19,13 @@
 // microseconds; against Neon it is a network hop, so both directions are shaped
 // to send as few as possible:
 //
-//   read   ONE batch of 17 parameterless SELECTs -> 1 round trip.
+//   read   ONE batch of 18 parameterless SELECTs -> 1 round trip.
 //   write  BEGIN, the THREE lock statements (the `lock_timeout` the bound needs,
-//          the advisory lock, the `FOR UPDATE` read), ONE batch of 17 DELETEs,
+//          the advisory lock, the `FOR UPDATE` read), ONE batch of 18 DELETEs,
 //          then ONE INSERT per non-empty table (`unnest` of column arrays, so
-//          842 rows arrive as 17 statements rather than 842), then COMMIT. 23 at
+//          842 rows arrive as 18 statements rather than 842), then COMMIT. 23 at
 //          the outside: 21 was measured rather than counted by eye, and
-//          `project_name` (migration 0007) and `plan_link` (0008) each added one
+//          `project_name` (migration 0007), `plan_link` and `devops_tag_rule` (0008) each added one
 //          table -- one more SELECT in the read batch, one more DELETE in its
 //          batch, one more INSERT.
 //
@@ -48,6 +48,7 @@ import type { PgConnection, Queryable } from './pg.ts';
 import type {
   DbAllocation,
   DbBusinessDayOverride,
+  DbDevopsTagRule,
   DbEstimate,
   DbEstimateMonth,
   DbEstimateRow,
@@ -80,6 +81,7 @@ import type {
   SkillProfile,
   Sow,
 } from '../src/domain/types.ts';
+import type { TagRule } from '../src/domain/plan.ts';
 
 /** A snapshot plus the store revision it was read at (for optimistic writes). */
 export interface RevisionedSnapshot {
@@ -119,6 +121,8 @@ const READ_STATEMENTS = [
   'SELECT * FROM project_name ORDER BY seq',
   // Appended for the same reason, schema v15. Index 16.
   'SELECT * FROM plan_link ORDER BY seq',
+  // Appended for the same reason, schema v15. Index 17.
+  'SELECT * FROM devops_tag_rule ORDER BY seq',
 ] as const;
 
 /** True when the store holds a snapshot (a `meta` row). A migrated-but-empty DB does not. */
@@ -342,6 +346,13 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     planId: r.plan_id,
   }));
 
+  // Index 17: appended after plan_link (schema v15). Array order is `seq`. A NULL
+  // project_name is "not project work" and stays null.
+  const tagRules: TagRule[] = at<DbDevopsTagRule>(17).map((r) => ({
+    tag: r.tag,
+    projectName: r.project_name,
+  }));
+
   const businessDayOverrides: BusinessDayOverride[] = at<DbBusinessDayOverride>(13).map((r) => ({
     monthKey: r.month_key,
     businessDays: r.business_days,
@@ -373,6 +384,7 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     businessDayOverrides,
     projectNames,
     planLinks,
+    tagRules,
     meta: { appName: meta.app_name, createdAt: meta.created_at, updatedAt: meta.updated_at },
   };
 
@@ -406,6 +418,9 @@ export const CLEAR_ORDER = [
   // sibling in migration 0008, is deliberately NOT here: it is not snapshot
   // content, for the reason `app_user` is not.
   'plan_link',
+  // No foreign key in or out (project names are open strings), so its place is
+  // free. Snapshot content: left out, a removed ruling would be back after reload.
+  'devops_tag_rule',
   'estimate',
   'estimate_row',
   'project_wo',
@@ -693,6 +708,17 @@ export async function writeSnapshot(
       ['seq', INT],
     ],
     data.planLinks.map((l, seq) => [l.projectId, l.planId, seq]),
+  );
+
+  await insertAll(
+    tx,
+    'devops_tag_rule',
+    [
+      ['tag', TEXT],
+      ['project_name', TEXT],
+      ['seq', INT],
+    ],
+    data.tagRules.map((r, seq) => [r.tag, r.projectName, seq]),
   );
 
   await insertAll(

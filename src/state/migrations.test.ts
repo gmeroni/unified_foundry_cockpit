@@ -646,3 +646,25 @@ describe('v14 -> v15: the plan links', () => {
     expect(migrate(raw).ok).toBe(false);
   });
 });
+
+describe('v14 -> v15: the tag rules', () => {
+  it('supplies an EMPTY list, next to planLinks', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 14;
+    delete raw.planLinks;
+    delete raw.tagRules;
+    const result = migrate(raw);
+    expect(result.ok).toBe(true);
+    expect(result.data!.tagRules).toEqual([]);
+    expect(result.data!.planLinks).toEqual([]);
+  });
+
+  it('keeps rules a mislabelled file already carries, and judges them', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 14;
+    raw.tagRules = [{ tag: 'PMO/SM', projectName: null }];
+    expect(migrate(raw).data!.tagRules).toEqual([{ tag: 'PMO/SM', projectName: null }]);
+    raw.tagRules = [{ tag: ' x', projectName: null }];
+    expect(migrate(raw).ok).toBe(false);
+  });
+});

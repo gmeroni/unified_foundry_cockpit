@@ -90,6 +90,8 @@ export function Plans({ canEdit }: PlansProps) {
   const cost = useCost();
   const linkPlan = useStore((s) => s.linkPlan);
   const unlinkPlan = useStore((s) => s.unlinkPlan);
+  const setTagRule = useStore((s) => s.setTagRule);
+  const removeTagRule = useStore((s) => s.removeTagRule);
 
   const model = useMemo(
     () =>
@@ -99,11 +101,12 @@ export function Plans({ canEdit }: PlansProps) {
           projects: data.projects,
           projectNames: data.projectNames,
           planLinks: data.planLinks,
+          tagRules: data.tagRules,
         },
         projectMD: cost.projectMD,
         today: todayIso(),
       }),
-    [sources, data.projects, data.projectNames, data.planLinks, cost.projectMD],
+    [sources, data.projects, data.projectNames, data.planLinks, data.tagRules, cost.projectMD],
   );
 
   // THE GROUP IS REMEMBERED BY A MEMBER, NOT BY ITS ID. A group's id is built
@@ -157,6 +160,7 @@ export function Plans({ canEdit }: PlansProps) {
         canEdit={canEdit}
         importSource={importSource}
         names={matchNames(data.projectNames, data.projects)}
+        rules={data.tagRules}
       />
     );
   }
@@ -199,7 +203,14 @@ export function Plans({ canEdit }: PlansProps) {
           onSelectPlan={setPlanChoice}
           onLink={linkPlan}
           onUnlink={unlinkPlan}
-          report={<MatchReport model={model} />}
+          report={
+            <MatchReport
+              model={model}
+              canEdit={canEdit}
+              onSetRule={setTagRule}
+              onRemoveRule={removeTagRule}
+            />
+          }
         />
       ) : (
         <PlanBurn model={model} selectedGroupId={selectedGroupId} onSelectGroup={selectGroup} />

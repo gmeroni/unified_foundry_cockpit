@@ -471,6 +471,32 @@ describe('projectNames', () => {
 // THE PLAN LINKS (schema v15) -- snapshot content, so the write reproduces the
 // array and drops a removed link; and a link goes with its project.
 // ---------------------------------------------------------------------------
+describe('tagRules', () => {
+  const rules = [
+    { tag: 'PMO/SM', projectName: null },
+    { tag: 'Alpha', projectName: 'Lumen' },
+  ];
+
+  it('round-trips the rules in array order, null included', async () => {
+    const seed = seedState();
+    expect((await roundTrip({ ...seed, tagRules: rules })).tagRules).toEqual(rules);
+  });
+
+  it('clears a removed rule on the next whole-snapshot write (CLEAR_ORDER)', async () => {
+    const seed = seedState();
+    await store({ ...seed, tagRules: rules });
+    expect((await roundTrip({ ...seed, tagRules: rules.slice(1) }, 2)).tagRules).toEqual(
+      rules.slice(1),
+    );
+  });
+
+  it('refuses the same tag twice -- the primary key', async () => {
+    await expect(store({ ...seedState(), tagRules: [rules[0]!, rules[0]!] })).rejects.toThrow(
+      /devops_tag_rule_pkey/,
+    );
+  });
+});
+
 describe('planLinks', () => {
   const links = (projects: { id: string }[]) => [
     { projectId: projects[1]!.id, planId: 'plan-z' },

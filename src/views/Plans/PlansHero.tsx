@@ -76,7 +76,9 @@ export function PlansHero({ model, canEdit, importSource, onViewChange }: PlansH
             </span>
           ))}
         </p>
-        {canEdit ? <ImportMenu importSource={importSource} names={model.names} /> : null}
+        {canEdit ? (
+          <ImportMenu importSource={importSource} names={model.names} rules={model.rules} />
+        ) : null}
       </section>
     </>
   );

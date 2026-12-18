@@ -562,3 +562,126 @@
     border-color: Highlight;
   }
 }
+
+/* ---- tag rules: assign in place, list beneath (MatchReport, TagRuleForm) ----
+   The controls are text buttons in the accent: interactive, and quiet enough
+   to sit in a table row of the narrow rail without out-weighing its figures. */
+.pl-linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--c-accent);
+  cursor: pointer;
+}
+.pl-linkbtn:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pl-rep__assign {
+  display: block;
+  margin-top: var(--sp-1);
+}
+.pl-tbl tbody th,
+.pl-tbl tfoot th,
+.pl-assign {
+  font-family: var(--font-sans);
+}
+/* (0,2,1). The row being ruled on and its form read as one block. */
+.pl-tbl tr.is-assigning > * {
+  border-bottom: 0;
+}
+.pl-assign {
+  display: grid;
+  gap: var(--sp-3);
+  margin-block: var(--sp-1) var(--sp-2);
+  padding: var(--sp-3);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+  white-space: normal;
+  font-size: var(--fs-md);
+}
+.pl-assign__h {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  outline: none;
+}
+.pl-assign__tags {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pl-assign__tag {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pl-assign__tag input {
+  accent-color: var(--c-accent);
+}
+.pl-assign__select {
+  inline-size: 100%;
+}
+.pl-assign__note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+.pl-assign__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.pl-rules {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-1);
+  padding-block: var(--sp-2);
+  border-bottom: var(--keyline);
+}
+.pl-rule__main {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pl-rule__tag {
+  font-weight: 600;
+}
+.pl-rule__to {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+.pl-rule__to strong {
+  font-weight: 600;
+  color: var(--c-text);
+}
+.pl-rule__n {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+.pl-rule__rm {
+  grid-column: 2;
+  justify-self: end;
+}
+.pl-rep__h:focus-visible,
+.pl-assign__h:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}

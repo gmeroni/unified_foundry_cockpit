@@ -20,7 +20,7 @@
 // closes on success, and a message inside it would go with it.
 
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import type { NameRef, SourceKind } from '@/domain/plan';
+import type { NameRef, SourceKind, TagRule } from '@/domain/plan';
 import { Button, useToast } from '@/components/ui';
 import type { PlanSourcesState } from '@/state/planSources';
 import { IMPORT_COPY, prepareImport, storeImport, type PreparedImport } from './importModel';
@@ -30,6 +30,8 @@ export interface ImportDropProps {
   importSource: PlanSourcesState['importSource'];
   /** The app's project names, for matching stories while reviewing. */
   names: readonly NameRef[];
+  /** The tag rules in force, so the review matches as the page will. */
+  rules?: readonly TagRule[];
   /** Called after a file was imported or found to be a duplicate. */
   onDone?: () => void;
 }
@@ -49,7 +51,7 @@ function UploadIcon() {
   );
 }
 
-export function ImportDrop({ kind, importSource, names, onDone }: ImportDropProps) {
+export function ImportDrop({ kind, importSource, names, rules = [], onDone }: ImportDropProps) {
   const copy = IMPORT_COPY[kind];
   const toast = useToast();
   const [reading, setReading] = useState(false);
@@ -67,7 +69,7 @@ export function ImportDrop({ kind, importSource, names, onDone }: ImportDropProp
   const read = async (file: File | undefined) => {
     if (!file || busy) return;
     setReading(true);
-    const outcome = await prepareImport(kind, file, names);
+    const outcome = await prepareImport(kind, file, names, rules);
     setReading(false);
     if (outcome.ok) {
       setPrepared(outcome.prepared);

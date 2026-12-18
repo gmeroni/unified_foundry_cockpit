@@ -1,7 +1,7 @@
 -- Delivery plans: which quotations belong to which plan, and the imported files
 -- those plans come from.
 --
--- TWO TABLES, AND THEY ARE DIFFERENT KINDS OF THING. That difference is the
+-- THREE TABLES, AND THEY ARE TWO KINDS OF THING. That difference is the
 -- design, so it comes first.
 --
 --   plan_link      SNAPSHOT CONTENT. A person's decision ("this quotation is
@@ -9,6 +9,10 @@
 --                  the rest of AppState (`AppState.planLinks`), cleared and
 --                  re-inserted by writeSnapshot like every collection. It is
 --                  in db/snapshot.ts's CLEAR_ORDER.
+--   devops_tag_rule SNAPSHOT CONTENT, like plan_link. A person's ruling ("the
+--                  DevOps tag `PMO/SM` counts as project name X", or "as not
+--                  project work"), edited in the app and autosaved with the rest
+--                  (`AppState.tagRules`). In CLEAR_ORDER.
 --   source_import  NOT SNAPSHOT CONTENT. A file somebody uploaded, kept as it
 --                  arrived. Append-only, owned by this migration and by
 --                  db/sources.ts, and OUTSIDE CLEAR_ORDER exactly as `app_user`
@@ -33,6 +37,14 @@
 -- WITH its quotation, which `ON DELETE CASCADE` does and a separate store could
 -- not.
 --
+-- devops_tag_rule is in the snapshot for the first two of those reasons: a few
+-- rows, a person's edit made in the app, saved with everything else. The third
+-- does not apply to it (it points at no table), and the stale-tab argument above
+-- covers it exactly as it covers plan_link: a tab that never heard of `tagRules`
+-- sends none, and writeSnapshot, which trusts the client, would erase every
+-- ruling. Being in CLEAR_ORDER and in the wire's refusal of a missing collection
+-- is what stops that.
+--
 -- plan_link, modelled on resource_quarter (0003):
 --
 --   project_id  the quotation. CASCADE, as every child of `project`.
@@ -50,6 +62,26 @@
 -- JavaScript's `trim` strips every kind of whitespace, so the app's rule
 -- (src/state/validation.ts) is the stricter and nothing the app writes can reach
 -- this CHECK; it is a backstop, as project_name's is.
+--
+-- devops_tag_rule:
+--
+--   tag           the DevOps tag as it is spelled, trimmed and whitespace-
+--                 collapsed (`normaliseProjectName`, src/derive/projectNames.ts).
+--                 PRIMARY KEY. The app's identity is the tag's KEY
+--                 (`projectNameKey`: case folded as well), so "PMO/SM" and
+--                 "pmo/sm" are ONE rule. That is validation.ts's refusal and not
+--                 an index here: a case-folding index would be a second source
+--                 of truth for what the key is. The key here is the exact text.
+--   project_name  the project name the tag counts under, or NULL for "not
+--                 project work". NO FOREIGN KEY: project names are open strings
+--                 (a quotation's `project_name` is free text), and a rule to a
+--                 name that no longer exists is shown as stale by the view,
+--                 never refused. Removing a project prunes nothing here.
+--   seq           the AppState array position, as on every table.
+--
+-- Two CHECKs, backstops as plan_link's is: tag is trimmed and non-empty, and
+-- project_name is trimmed and non-empty WHEN PRESENT. NULL is the one way to say
+-- "not project work"; an empty string is a bug, not a second spelling of it.
 --
 -- source_import:
 --
@@ -85,8 +117,8 @@
 -- The index on (kind, imported_at DESC) serves the one query there is: the
 -- newest imports of one kind.
 --
--- CREATED EMPTY. There is nothing to backfill: no plan was ever linked and no
--- file was ever imported.
+-- CREATED EMPTY. There is nothing to backfill: no plan was ever linked, no tag
+-- was ever ruled on and no file was ever imported.
 --
 -- FORWARD-ONLY, LIKE EVERY MIGRATION IN THIS CHAIN, and folded back into
 -- db/schema.sql.
@@ -96,6 +128,15 @@ CREATE TABLE plan_link (
   seq        integer NOT NULL UNIQUE,
   PRIMARY KEY (project_id, plan_id),
   CONSTRAINT plan_link_plan_id_trimmed CHECK (plan_id <> '' AND plan_id = btrim(plan_id))
+);
+
+CREATE TABLE devops_tag_rule (
+  tag          text    PRIMARY KEY,
+  project_name text,
+  seq          integer NOT NULL UNIQUE,
+  CONSTRAINT devops_tag_rule_tag_trimmed CHECK (tag <> '' AND tag = btrim(tag)),
+  CONSTRAINT devops_tag_rule_project_name_trimmed
+    CHECK (project_name IS NULL OR (project_name <> '' AND project_name = btrim(project_name)))
 );
 
 CREATE TABLE source_import (
@@ -111,13 +152,13 @@ CREATE TABLE source_import (
 CREATE INDEX source_import_kind_imported_at_idx ON source_import (kind, imported_at DESC);
 
 -- THE STORE STEPS ITS OWN SCHEMA VERSION, as 0005, 0006 and 0007 did and for the
--- same reason: writeSnapshot clears every table in CLEAR_ORDER -- `plan_link` now
--- among them -- and re-inserts from the client's AppState. A tab still running
--- the v14 bundle has no `planLinks` at all, so its next autosave would erase
--- every link. db/store.ts refuses a write whose schemaVersion is below
+-- same reason: writeSnapshot clears every table in CLEAR_ORDER -- `plan_link` and
+-- `devops_tag_rule` now among them -- and re-inserts from the client's AppState. A tab still running
+-- the v14 bundle has no `planLinks` or `tagRules` at all, so its next autosave would erase
+-- every link and every ruling. db/store.ts refuses a write whose schemaVersion is below
 -- meta.schema_version (StaleSchemaError, a recoverable 409), and this line is
 -- what moves meta the moment the table exists rather than whenever a v15 client
--- happens to write first. db/wire.ts refuses a missing `planLinks` too, so a
+-- happens to write first. db/wire.ts refuses a missing `planLinks` or `tagRules` too, so a
 -- v14 body is stopped twice.
 --
 -- On a brand-new database there is no meta row yet and this updates nothing;

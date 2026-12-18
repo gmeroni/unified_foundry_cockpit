@@ -146,6 +146,7 @@ export function fxState(over: Partial<AppState> = {}): AppState {
     businessDayOverrides: FX_BUSINESS_DAYS.map((b) => ({ ...b })),
     projectNames: [],
     planLinks: [],
+    tagRules: [],
     meta: { appName: 'fixture', createdAt: PRE_CUTOFF_ISO, updatedAt: PRE_CUTOFF_ISO },
     ...over,
   };

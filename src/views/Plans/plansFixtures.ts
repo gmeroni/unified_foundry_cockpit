@@ -8,6 +8,7 @@ import type {
   PlanProject,
   PlanSources,
   SourceImport,
+  TagRule,
 } from '@/domain/plan';
 import type { Project } from '@/domain/types';
 import { fxProject } from '@/test/fixtures';
@@ -87,6 +88,7 @@ export interface FixtureOptions {
   plans?: PlanProject[] | null;
   items?: DevopsItem[] | null;
   links?: PlanLink[];
+  rules?: TagRule[];
   projects?: Project[];
   md?: Record<string, number>;
 }
@@ -105,7 +107,7 @@ export function fixtureModel(opts: FixtureOptions = {}): PlansModel {
   };
   return buildPlansModel({
     sources,
-    state: { projects, projectNames: [], planLinks: opts.links ?? [] },
+    state: { projects, projectNames: [], planLinks: opts.links ?? [], tagRules: opts.rules ?? [] },
     projectMD: new Map(Object.entries({ h1: 40, h2: 20, l1: 30, q1: 30, old: 9, ...opts.md })),
     today: '2026-12-17',
   });

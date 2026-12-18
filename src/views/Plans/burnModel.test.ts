@@ -123,7 +123,12 @@ function lateModel(): PlansModel {
       [plan('A', '2026-12-31'), plan('B', '2027-01-31')],
       devops('2026-12-16', items),
     ),
-    state: { projects, projectNames: [], planLinks: [{ projectId: 'h1', planId: 'A' }] },
+    state: {
+      projects,
+      projectNames: [],
+      planLinks: [{ projectId: 'h1', planId: 'A' }],
+      tagRules: [],
+    },
     projectMD,
     today: '2026-12-17',
   });
@@ -136,6 +141,7 @@ function modelWith(items: DevopsItem[], planEnd: string, quoteIds: string[] = ['
       projects: projects.filter((p) => quoteIds.includes(p.id)),
       projectNames: [],
       planLinks: [{ projectId: quoteIds[0], planId: 'A' }],
+      tagRules: [],
     },
     projectMD,
     today: '2026-12-17',
@@ -182,7 +188,12 @@ describe('burnHead', () => {
   it('claims the burn needs an extract when none is imported', () => {
     const m = buildPlansModel({
       sources: sources([plan('A', '2026-12-31')], null),
-      state: { projects, projectNames: [], planLinks: [{ projectId: 'h1', planId: 'A' }] },
+      state: {
+        projects,
+        projectNames: [],
+        planLinks: [{ projectId: 'h1', planId: 'A' }],
+        tagRules: [],
+      },
       projectMD,
       today: '2026-12-17',
     });
@@ -207,6 +218,7 @@ describe('ledgerSections and quietLine', () => {
         projects: [fxProject('a1', { name: 'Atlas' }), fxProject('a2', { name: 'Atlas' })],
         projectNames: [],
         planLinks: [],
+        tagRules: [],
       },
       projectMD,
       today: '2026-12-17',
@@ -217,7 +229,12 @@ describe('ledgerSections and quietLine', () => {
   it('lists every quotation as a row, folding nothing, when no extract is imported', () => {
     const m = buildPlansModel({
       sources: sources([plan('A', '2026-12-31')], null),
-      state: { projects, projectNames: [], planLinks: [{ projectId: 'h1', planId: 'A' }] },
+      state: {
+        projects,
+        projectNames: [],
+        planLinks: [{ projectId: 'h1', planId: 'A' }],
+        tagRules: [],
+      },
       projectMD,
       today: '2026-12-17',
     });

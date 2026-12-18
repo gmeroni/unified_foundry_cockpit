@@ -44,6 +44,7 @@ import type {
   PlanProject,
   PlanSources,
   SourceImport,
+  TagRule,
 } from '@/domain/plan';
 import type { AppState, ID, Project } from '@/domain/types';
 import { deliveryGroups, effortByName, groupTotals } from '@/engine/burn';
@@ -86,6 +87,8 @@ export interface PlansModel {
   devopsImport: SourceImport<DevopsExport> | null;
   plans: PlanProject[];
   names: NameRef[];
+  /** The tag rules in force (`AppState.tagRules`), whether or not an extract is imported. */
+  rules: TagRule[];
   /** Null until a DevOps extract is imported. */
   report: MatchReport | null;
   groups: PlanGroupRow[];
@@ -102,7 +105,7 @@ export interface PlansModel {
 
 export interface PlansModelInput {
   sources: PlanSources | null;
-  state: Pick<AppState, 'projects' | 'projectNames' | 'planLinks'>;
+  state: Pick<AppState, 'projects' | 'projectNames' | 'planLinks' | 'tagRules'>;
   /** computeCost(state).projectMD. */
   projectMD: Map<ID, number>;
   /** 'YYYY-MM-DD', used only when there is no DevOps import. */
@@ -115,8 +118,12 @@ const liveStories = (items: DevopsItem[]): Map<string, DevopsItem> =>
   new Map(items.map((i) => [i.id, i]));
 
 /** Burned MD per name key, for one past extract. */
-function burnedByName(payload: DevopsExport, names: NameRef[]): Map<string, number> {
-  const report = matchStories(payload.items, names);
+function burnedByName(
+  payload: DevopsExport,
+  names: NameRef[],
+  rules: AppState['tagRules'],
+): Map<string, number> {
+  const report = matchStories(payload.items, names, rules);
   const out = new Map<string, number>();
   for (const [key, effort] of effortByName(payload.items, report)) out.set(key, effort.burnedMD);
   return out;
@@ -131,13 +138,19 @@ export function buildPlansModel({ sources, state, projectMD, today }: PlansModel
   const names = matchNames(state.projectNames, state.projects);
   const nameByKey = new Map(names.map((n) => [n.key, n.name]));
   const items = devopsImport?.payload.items ?? [];
-  const report = devopsImport ? matchStories(items, names) : null;
+  // Today's tag rules apply to every import, past ones included, so a rule
+  // moves the burn history with the backlog and the rate never jumps on the
+  // day a rule is made.
+  const report = devopsImport ? matchStories(items, names, state.tagRules) : null;
   const efforts = report ? effortByName(items, report) : new Map();
   const itemById = liveStories(items);
 
   // Burned per name key at each past import, oldest first, for the rate fallback.
   const history = (sources?.history.devops ?? [])
-    .map((imp) => ({ at: isoDay(imp.importedAt), burned: burnedByName(imp.payload, names) }))
+    .map((imp) => ({
+      at: isoDay(imp.importedAt),
+      burned: burnedByName(imp.payload, names, state.tagRules),
+    }))
     .sort((a, b) => a.at.localeCompare(b.at));
 
   const planIds = new Set(plans.map((p) => p.id));
@@ -240,6 +253,7 @@ export function buildPlansModel({ sources, state, projectMD, today }: PlansModel
     devopsImport,
     plans,
     names,
+    rules: state.tagRules,
     report,
     groups: rows,
     staleLinks,

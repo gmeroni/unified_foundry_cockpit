@@ -39,6 +39,7 @@ function costState(partial: Partial<AppState> = {}): AppState {
     businessDayOverrides: [{ monthKey: '2026-07', businessDays: 20 }],
     projectNames: [],
     planLinks: [],
+    tagRules: [],
     meta: { appName: 'test', createdAt: '', updatedAt: '' },
     ...partial,
   };

@@ -6,7 +6,7 @@
 // live hero holds the same name; see PlansHero). A viewer cannot import, so
 // they get the explanation of each export and a line saying who can.
 
-import type { NameRef } from '@/domain/plan';
+import type { NameRef, TagRule } from '@/domain/plan';
 import { PageHero, SectionHead } from '@/components/ui';
 import type { PlanSourcesState } from '@/state/planSources';
 import { ImportDrop } from './ImportDrop';
@@ -16,9 +16,10 @@ export interface PlansEmptyProps {
   canEdit: boolean;
   importSource: PlanSourcesState['importSource'];
   names: readonly NameRef[];
+  rules?: readonly TagRule[];
 }
 
-export function PlansEmpty({ canEdit, importSource, names }: PlansEmptyProps) {
+export function PlansEmpty({ canEdit, importSource, names, rules = [] }: PlansEmptyProps) {
   return (
     <>
       <PageHero
@@ -34,8 +35,8 @@ export function PlansEmpty({ canEdit, importSource, names }: PlansEmptyProps) {
         />
         {canEdit ? (
           <div className="pl-drops">
-            <ImportDrop kind="plan" importSource={importSource} names={names} />
-            <ImportDrop kind="devops" importSource={importSource} names={names} />
+            <ImportDrop kind="plan" importSource={importSource} names={names} rules={rules} />
+            <ImportDrop kind="devops" importSource={importSource} names={names} rules={rules} />
           </div>
         ) : (
           <>

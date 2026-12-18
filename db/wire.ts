@@ -375,6 +375,25 @@ const ELEMENT: Record<
       e.push(`${at}.planId must be a non-empty string with no surrounding whitespace`);
     }
   },
+
+  // DevOps tag rulings (schema v15). `devops_tag_rule_tag_trimmed` and
+  // `devops_tag_rule_project_name_trimmed` one round trip earlier and with a path.
+  // `projectName` is NULL for "not project work"; present, it is non-empty and
+  // trimmed. Two tags that differ only by case are ONE rule, which is the app's
+  // rule (src/state/validation.ts) and not the database's. A MISSING `tagRules` is
+  // refused by the array check every collection gets, which is what stops a v14
+  // tab erasing the rulings (db/migrations/0008_plans.sql).
+  tagRules: (r, at, e) => {
+    if (!isString(r.tag) || r.tag === '' || r.tag !== r.tag.trim()) {
+      e.push(`${at}.tag must be a non-empty string with no surrounding whitespace`);
+    }
+    if (
+      r.projectName !== null &&
+      (!isString(r.projectName) || r.projectName === '' || r.projectName !== r.projectName.trim())
+    ) {
+      e.push(`${at}.projectName must be null or a non-empty string with no surrounding whitespace`);
+    }
+  },
 };
 
 function isFundingSource(value: unknown): boolean {

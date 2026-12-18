@@ -402,6 +402,104 @@ describe('MatchReport', () => {
     );
   });
 
+  it('lets an editor assign a set in place: rarest tag suggested, a preview, then the rule', async () => {
+    const user = userEvent.setup();
+    const onSetRule = vi.fn();
+    const model = fixtureModel({
+      items: [
+        story('a', ['Core Asset', 'Data Foundation'], 10),
+        story('b', ['Core Asset', 'Data Foundation'], 5),
+        story('c', ['Data Foundation', 'Quarry portal'], 2),
+        story('d', ['Data Foundation', 'Harbour data'], 1),
+      ],
+    });
+    render(<MatchReport model={model} canEdit onSetRule={onSetRule} onRemoveRule={vi.fn()} />);
+    await user.click(
+      screen.getByRole('button', { name: 'Assign the stories tagged Core Asset, Data Foundation' }),
+    );
+    const form = screen.getByRole('form', { name: 'Make a tag rule' });
+    // "Data Foundation" rides on every story; "Core Asset" is the one to rule on.
+    expect(within(form).getByRole('radio', { name: 'Core Asset' })).toBeChecked();
+    expect(within(form).getByRole('button', { name: 'Save rule' })).toBeDisabled();
+    await user.selectOptions(
+      within(form).getByRole('combobox', { name: 'Stories tagged “Core Asset” count as' }),
+      'Lumen analytics',
+    );
+    expect(form).toHaveTextContent(
+      'Every story tagged “Core Asset” counts under Lumen analytics: 2 stories, 15 MD, in this extract',
+    );
+    await user.click(within(form).getByRole('button', { name: 'Save rule' }));
+    expect(onSetRule).toHaveBeenCalledWith('Core Asset', 'Lumen analytics');
+    expect(screen.queryByRole('form')).toBeNull();
+  });
+
+  it('saves "not project work" as a rule with no project', async () => {
+    const user = userEvent.setup();
+    const onSetRule = vi.fn();
+    const model = fixtureModel({ items: [story('a', ['PMO/SM'], 0)] });
+    render(<MatchReport model={model} canEdit onSetRule={onSetRule} onRemoveRule={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Assign the stories tagged PMO/SM' }));
+    const form = screen.getByRole('form', { name: 'Make a tag rule' });
+    expect(within(form).queryByRole('radio')).toBeNull();
+    await user.selectOptions(within(form).getByRole('combobox'), 'Not project work');
+    await user.click(within(form).getByRole('button', { name: 'Save rule' }));
+    expect(onSetRule).toHaveBeenCalledWith('PMO/SM', null);
+  });
+
+  it('cancels back to the table without a rule', async () => {
+    const user = userEvent.setup();
+    const onSetRule = vi.fn();
+    render(
+      <MatchReport
+        model={fixtureModel({ items: [story('a', ['mystery'], 3)] })}
+        canEdit
+        onSetRule={onSetRule}
+        onRemoveRule={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Assign the stories tagged mystery' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(onSetRule).not.toHaveBeenCalled();
+  });
+
+  it('lists the rules with what each decided, flags a stale one in words, and removes one', async () => {
+    const user = userEvent.setup();
+    const onRemoveRule = vi.fn();
+    const model = fixtureModel({
+      items: [story('a', ['Core Asset'], 4), story('b', ['PMO/SM'], 0)],
+      rules: [
+        { tag: 'Core Asset', projectName: 'Lumen analytics' },
+        { tag: 'PMO/SM', projectName: null },
+        { tag: 'Old tag', projectName: 'Retired name' },
+      ],
+    });
+    render(<MatchReport model={model} canEdit onSetRule={vi.fn()} onRemoveRule={onRemoveRule} />);
+    const items = within(screen.getByRole('region', { name: 'Tag rules' })).getAllByRole(
+      'listitem',
+    );
+    expect(items.map((li) => li.textContent)).toEqual([
+      'Core Assetcounts as Lumen analytics1 story · 4 MDRemove',
+      'PMO/SMcounts as Not project work1 storyRemove',
+      'Old tagCheckNeeds a look: counts as Retired name. No project has this name now; the rule decides nothing.Remove',
+    ]);
+    expect(screen.queryByRole('table', { name: 'Tags that match no project' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Remove the rule for PMO/SM' }));
+    expect(onRemoveRule).toHaveBeenCalledWith('PMO/SM');
+  });
+
+  it('shows a viewer the rules and no controls', () => {
+    const model = fixtureModel({
+      items: [story('a', ['mystery'], 3)],
+      rules: [{ tag: 'PMO/SM', projectName: null }],
+    });
+    render(<MatchReport model={model} />);
+    expect(screen.queryByRole('button', { name: /Assign|Remove/ })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Tag rules' })).toHaveTextContent(
+      'PMO/SMcounts as Not project work',
+    );
+  });
+
   it('carries only a claim without a DevOps import', () => {
     const { container } = render(<MatchReport model={fixtureModel({ items: null })} />);
     expect(container.querySelector('table')).toBeNull();

@@ -81,7 +81,7 @@ export const NOT_COMPARED = {
   // The same argument, word for word: `source_import` (migration 0008) is not in
   // `CLEAR_ORDER`, the push never writes it, and a synthesised empty one would be
   // compared against the TARGET's real imports and fail the verification after
-  // committing. `plan_link`, which IS snapshot content, is grown on the source
+  // committing. `plan_link` and `devops_tag_rule`, which ARE snapshot content, are grown on the source
   // instead (db/sqliteSource.ts).
   source_import:
     'owned by migration 0008; imported files are not in the source and not written by the push',

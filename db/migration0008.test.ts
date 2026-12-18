@@ -81,6 +81,7 @@ describe('0008 adds plan links and imports to a store that already holds project
       await insertV14Rows(db);
       await applyOne(db, MIGRATION_0008);
       expect(await db.query('SELECT * FROM plan_link')).toEqual([]);
+      expect(await db.query('SELECT * FROM devops_tag_rule')).toEqual([]);
       expect(await db.query('SELECT * FROM source_import')).toEqual([]);
       expect(await db.query('SELECT schema_version, revision FROM meta')).toEqual([
         { schema_version: 15, revision: 9 },
@@ -139,6 +140,28 @@ describe('0008 adds plan links and imports to a store that already holds project
     }
   });
 
+  it('refuses a bad tag or name and a repeated tag, and takes NULL as not project work', async () => {
+    const db = await v14Schema();
+    try {
+      await applyOne(db, MIGRATION_0008);
+      const ins = (tag: string, name: string | null, seq: number) =>
+        db.query('INSERT INTO devops_tag_rule (tag, project_name, seq) VALUES ($1, $2, $3)', [
+          tag,
+          name,
+          seq,
+        ]);
+      for (const bad of ['', ' t', 't ']) {
+        await expect(ins(bad, null, 0)).rejects.toThrow(/devops_tag_rule_tag_trimmed/);
+        await expect(ins('t', bad, 0)).rejects.toThrow(/devops_tag_rule_project_name_trimmed/);
+      }
+      await ins('a', null, 0);
+      await ins('b', 'Lumen', 1);
+      await expect(ins('a', 'X', 2)).rejects.toThrow(/devops_tag_rule_pkey/);
+    } finally {
+      await db.close();
+    }
+  });
+
   it('refuses an unknown kind and the same payload hash twice', async () => {
     const db = await v14Schema();
     try {
@@ -158,7 +181,7 @@ describe('0008 adds plan links and imports to a store that already holds project
     try {
       await applyOne(chain, MIGRATION_0008);
       await fresh.script(readFileSync(SCHEMA_FILE, 'utf8'));
-      for (const table of ['plan_link', 'source_import']) {
+      for (const table of ['plan_link', 'devops_tag_rule', 'source_import']) {
         expect(await shape(chain, table)).toEqual(await shape(fresh, table));
         expect(await indexes(chain, table)).toEqual(await indexes(fresh, table));
       }

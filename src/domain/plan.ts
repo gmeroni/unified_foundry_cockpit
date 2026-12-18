@@ -34,16 +34,31 @@
 //   2. own-tags-parent    several own tags are names; the nearest ancestor
 //                         that matches exactly one of them decides. If none
 //                         does, the story is `ambiguous` and counted nowhere.
-//   3. inherited          no own tag is a name; the nearest ancestor (Feature,
-//                         Epic, ...) whose own tags match exactly ONE name
-//                         gives it.
-//   4. prefix             still nothing; a tag starts with a name followed by a
+//   3. mapped             no own tag is a name, but own tags carry a TAG RULE
+//                         (`AppState.tagRules`, below) to exactly one name.
+//                         Two rules to two names is `ambiguous`.
+//   4. inherited          still nothing; the nearest ancestor (Feature, Epic,
+//                         ...) that resolves to exactly ONE name gives it. An
+//                         ancestor resolves through its own tags that ARE names
+//                         and, only when it has none, through its tag rules.
+//   5. prefix             still nothing; a tag starts with a name followed by a
 //                         space or a hyphen, whole words only ("GATEWAY DATA
 //                         VIZ" -> Gateway, confirmed by the user 2026-12-17).
 //                         One prefix candidate only; two is `ambiguous`. Every
 //                         story matched this way is reported, so a new one is
 //                         seen rather than silently counted.
-//   5. unmatched          counted nowhere, reported with its tags and MD.
+//   6. set-aside          still nothing, and an own tag carries a rule to "not
+//                         project work" (PMO/SM, Change Mgmt): counted nowhere,
+//                         like unmatched, but reported apart, as decided.
+//   7. unmatched          counted nowhere, reported with its tags and MD.
+//
+// TAG RULES are a person's ruling on a tag that names no project, made in the
+// matching report and stored in the snapshot (schema v15). A rule NEVER beats a
+// tag that is a name: it applies only where rules 1-2 found nothing, so mapping
+// a broad tag ("Data Foundation") cannot move a story that already names its
+// project. A rule whose project name no longer exists is STALE: it decides
+// nothing and the report says so, rather than counting effort under a name no
+// quotation carries.
 //
 // Removed stories are dropped before matching: they are neither backlog nor
 // burn. The names are `AppState.projectNames` (the standard list) plus every
@@ -71,7 +86,7 @@
 //     parseDevopsCsv(text: string): DevopsExport         throws PlanImportError
 //   src/engine/devopsMatch.ts
 //     matchNames(projectNames: ProjectName[], projects: NamedProject[]): NameRef[]
-//     matchStories(items: DevopsItem[], names: NameRef[]): MatchReport
+//     matchStories(items: DevopsItem[], names: NameRef[], rules?: TagRule[]): MatchReport
 //   src/engine/burn.ts
 //     storyProgress(state: string): StoryProgress
 //     effortByName(items: DevopsItem[], report: MatchReport): Map<string, NameEffort>
@@ -259,6 +274,19 @@ export interface PlanLink {
   planId: string;
 }
 
+/**
+ * A person's ruling on a DevOps tag that names no project (`AppState.tagRules`,
+ * schema v15): count stories carrying it under one project name, or as "not
+ * project work". Keyed by `projectNameKey(tag)`: "PMO/SM" and "pmo/sm" are one
+ * rule. Where it sits in the match order: THE MATCH RULES, above.
+ */
+export interface TagRule {
+  /** The tag as DevOps spells it, trimmed and whitespace-collapsed. Unique by key. */
+  tag: string;
+  /** The project name to count under, as the report offered it; null = not project work. */
+  projectName: string | null;
+}
+
 // ---------------------------------------------------------------------------
 // Matching
 // ---------------------------------------------------------------------------
@@ -273,9 +301,11 @@ export interface NameRef {
 export type MatchRule =
   | 'own-tag'
   | 'own-tags-parent'
+  | 'mapped'
   | 'inherited'
   | 'prefix'
   | 'ambiguous'
+  | 'set-aside'
   | 'unmatched';
 
 export interface StoryMatch {
@@ -283,7 +313,11 @@ export interface StoryMatch {
   /** `NameRef.key`, or null for ambiguous / unmatched. */
   nameKey: string | null;
   rule: MatchRule;
-  /** For ambiguous: the names it could be. For prefix: the tag that matched. */
+  /**
+   * For ambiguous: the names it could be. For prefix: the tag that matched. For
+   * mapped and set-aside, and inherited through an ancestor's tag rule: the
+   * rule's tag.
+   */
   candidates: string[];
   /** For inherited / own-tags-parent: the ancestor that decided. */
   decidedBy: string | null;
@@ -302,6 +336,19 @@ export interface UnmatchedTagSet {
   md: number;
 }
 
+/** What one tag rule decided in one import. */
+export interface TagRuleUse {
+  tag: string;
+  projectName: string | null;
+  /** `projectNameKey(projectName)`, or null for not project work. */
+  nameKey: string | null;
+  /** The project name no longer exists: the rule decided nothing. */
+  stale: boolean;
+  /** Stories it decided, directly or through an ancestor. */
+  stories: number;
+  md: number;
+}
+
 export interface MatchReport {
   /** One per live (non-Removed) User Story, in export order. */
   matches: StoryMatch[];
@@ -311,6 +358,10 @@ export interface MatchReport {
   unmatchedTagSets: UnmatchedTagSet[];
   /** Unmatched stories with no tags at all; in no set. */
   untagged: number;
+  /** Stories a rule set aside as not project work. Counted nowhere, like unmatched. */
+  setAside: { stories: number; sizedStories: number; md: number };
+  /** One per tag rule given, in the given order: what it decided. */
+  tagRules: TagRuleUse[];
   /** Names no story matched. */
   unusedNames: NameRef[];
 }
