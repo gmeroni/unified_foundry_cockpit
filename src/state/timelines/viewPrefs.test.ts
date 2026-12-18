@@ -1,0 +1,167 @@
+// View-preference validation and the URL form of a filter.
+
+import { describe, expect, it } from 'vitest';
+import type { TlFilter } from '@/engine/timelines';
+import {
+  defaultUserPrefs,
+  defaultViewPrefs,
+  filterFromSearchParams,
+  filterToSearchParams,
+  hasFilterParams,
+  loadUserPrefs,
+  loadViewPrefs,
+  pruneFilter,
+  resolveInitialFilter,
+  sanitizeViewPrefs,
+  saveUserPrefs,
+  saveViewPrefs,
+  userPrefsKey,
+  viewPrefsKey,
+} from './viewPrefs';
+import type { PrefsStorage } from './viewPrefs';
+
+function storage(initial: Record<string, string> = {}): PrefsStorage & { data: Record<string, string> } {
+  const data = { ...initial };
+  return {
+    data,
+    getItem: (k) => data[k] ?? null,
+    setItem: (k, v) => {
+      data[k] = v;
+    },
+  };
+}
+
+describe('defaults', () => {
+  it('match the spec', () => {
+    expect(defaultViewPrefs()).toEqual({
+      view: 'split',
+      scale: 'week',
+      zoom: 1,
+      splitWidth: 480,
+      hiddenColumns: ['sprint', 'devops', 'coOwner'],
+      columnWidths: {},
+      collapsed: [],
+      filter: {},
+      sort: null,
+      showDependencies: true,
+      showCritical: false,
+      baselineId: null,
+    });
+    expect(defaultUserPrefs().dateFormat).toBe('dmy2');
+  });
+
+  it('keys are per user and per board', () => {
+    expect(viewPrefsKey('u1', 'b1')).toBe('tl:u1:b1');
+    expect(userPrefsKey('u1')).toBe('tl:u1:prefs');
+  });
+});
+
+describe('validation on read', () => {
+  it('falls back to defaults for junk', () => {
+    expect(sanitizeViewPrefs(null)).toEqual(defaultViewPrefs());
+    expect(sanitizeViewPrefs('x')).toEqual(defaultViewPrefs());
+    expect(sanitizeViewPrefs([])).toEqual(defaultViewPrefs());
+  });
+
+  it('clamps zoom and split width', () => {
+    expect(sanitizeViewPrefs({ zoom: 40, splitWidth: 9000 })).toMatchObject({ zoom: 8, splitWidth: 640 });
+    expect(sanitizeViewPrefs({ zoom: 0.01, splitWidth: 3 })).toMatchObject({ zoom: 0.4, splitWidth: 160 });
+    expect(sanitizeViewPrefs({ zoom: 'big', splitWidth: NaN })).toMatchObject({ zoom: 1, splitWidth: 480 });
+  });
+
+  it('drops unknown columns everywhere', () => {
+    const p = sanitizeViewPrefs({
+      hiddenColumns: ['sprint', 'nope', 'sprint', 'tags'],
+      columnWidths: { name: 300, nope: 10, owner: 'wide', start: 5 },
+      sort: { column: 'nope', direction: 'asc' },
+    });
+    expect(p.hiddenColumns).toEqual(['sprint', 'tags']);
+    expect(p.columnWidths).toEqual({ name: 300, start: 40 });
+    expect(p.sort).toBeNull();
+    expect(sanitizeViewPrefs({ sort: { column: 'end', direction: 'desc' } }).sort).toEqual({
+      column: 'end',
+      direction: 'desc',
+    });
+  });
+
+  it('checks each field on its own', () => {
+    const p = sanitizeViewPrefs({ view: 'nonsense', scale: 'month', showCritical: 'yes', collapsed: ['g', 4], baselineId: 7 });
+    expect(p).toMatchObject({ view: 'split', scale: 'month', showCritical: false, collapsed: ['g'], baselineId: null });
+  });
+
+  it('cleans the stored filter', () => {
+    const p = sanitizeViewPrefs({ filter: { text: '  ', owners: ['a', 3], statuses: ['late', 'done', 'bogus'], columns: { status: ['done'], pct: [] } } });
+    expect(p.filter).toEqual({ owners: ['a'], statuses: ['late', 'done'], columns: { status: ['done'] } });
+  });
+});
+
+describe('storage', () => {
+  it('round-trips through localStorage and survives corrupt JSON', () => {
+    const s = storage();
+    const prefs = { ...defaultViewPrefs(), zoom: 2, collapsed: ['g'], view: 'gantt' as const };
+    saveViewPrefs(s, 'u1', 'b1', prefs);
+    expect(loadViewPrefs(s, 'u1', 'b1')).toEqual(prefs);
+    expect(loadViewPrefs(s, 'u2', 'b1')).toEqual(defaultViewPrefs());
+    s.data['tl:u1:b2'] = '{not json';
+    expect(loadViewPrefs(s, 'u1', 'b2')).toEqual(defaultViewPrefs());
+  });
+
+  it('user prefs validate the date format', () => {
+    const s = storage({ [userPrefsKey('u1')]: JSON.stringify({ dateFormat: 'klingon', portfolioCollapsed: ['b1'] }) });
+    expect(loadUserPrefs(s, 'u1')).toEqual({ dateFormat: 'dmy2', portfolioCollapsed: ['b1'] });
+    saveUserPrefs(s, 'u1', { dateFormat: 'iso', portfolioCollapsed: [] });
+    expect(loadUserPrefs(s, 'u1').dateFormat).toBe('iso');
+  });
+
+  it('works with no storage at all', () => {
+    expect(loadViewPrefs(null, 'u1', 'b1')).toEqual(defaultViewPrefs());
+    expect(() => saveViewPrefs(null, 'u1', 'b1', defaultViewPrefs())).not.toThrow();
+  });
+});
+
+describe('filter in the URL', () => {
+  const full: TlFilter = {
+    text: 'quay & dock',
+    owners: ['p1', ''],
+    coOwners: ['p2'],
+    statuses: ['late', 'in-progress'],
+    columns: { status: ['done'], tags: ['a;b', ''], pct: ['50'] },
+  };
+
+  it('round-trips', () => {
+    const params = filterToSearchParams(full);
+    expect(filterFromSearchParams(new URLSearchParams(params.toString()))).toEqual(full);
+  });
+
+  it('round-trips an empty filter to nothing', () => {
+    expect(filterToSearchParams({}).toString()).toBe('');
+    expect(filterFromSearchParams(new URLSearchParams(''))).toEqual({});
+  });
+
+  it('keeps unrelated parameters and replaces the old filter ones', () => {
+    const base = new URLSearchParams('view=gantt&q=old&status=done');
+    const out = filterToSearchParams({ text: 'new' }, base);
+    expect(out.get('view')).toBe('gantt');
+    expect(out.getAll('q')).toEqual(['new']);
+    expect(out.getAll('status')).toEqual([]);
+  });
+
+  it('ignores junk in the URL', () => {
+    const f = filterFromSearchParams(new URLSearchParams('status=bogus&status=done&q=&owner=x'));
+    expect(f).toEqual({ owners: ['x'], statuses: ['done'] });
+  });
+
+  it('URL filter wins over the stored one, but only when it has filter parameters', () => {
+    const stored: TlFilter = { owners: ['p1'] };
+    expect(resolveInitialFilter(new URLSearchParams('q=pier'), stored)).toEqual({ text: 'pier' });
+    expect(resolveInitialFilter(new URLSearchParams('view=gantt'), stored)).toEqual(stored);
+    expect(resolveInitialFilter(null, stored)).toEqual(stored);
+    expect(hasFilterParams(new URLSearchParams('col.owner=x'))).toBe(true);
+    expect(hasFilterParams(new URLSearchParams('view=gantt'))).toBe(false);
+  });
+
+  it('prunes people who no longer exist, keeping "unassigned"', () => {
+    const f = pruneFilter({ owners: ['p1', 'gone', ''], coOwners: ['gone'], text: 'x' }, new Set(['p1']));
+    expect(f).toEqual({ owners: ['p1', ''], text: 'x' });
+  });
+});
