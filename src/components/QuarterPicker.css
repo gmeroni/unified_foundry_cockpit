@@ -1,8 +1,9 @@
-/* QuarterPicker — calendar mark + quarter label + popover. Lives in the top nav.
+/* QuarterPicker — calendar mark + quarter label + popover. Lives in the hero
+ * corner of Team and Project Estimates (QuarterScope.tsx), not in the top nav.
  *
- * THE ONE FILLED INDIGO PILL. Stripi's nav carries exactly one, and the choice
- * of which control gets it is the whole content of the decision: this is the
- * only thing in the bar that re-scopes every figure on the page. It was an
+ * THE ONE FILLED INDIGO PILL. Stripi allows one per band, and the choice of
+ * which control gets it is the whole content of the decision: this is the
+ * only thing on these pages that re-scopes every figure on the page. It was an
  * outlined white pill, visually a peer of the theme toggle and the gear, which
  * described the quarter as one setting among three.
  *
@@ -190,4 +191,45 @@
   .qpick__opt.is-current {
     outline-width: 3px;
   }
+}
+
+/* ---- Placement (QuarterScope.tsx) -------------------------------------------
+   A ZERO-HEIGHT ANCHOR, so the picker adds no row and the h1 stays where it is
+   on pages with none. The slot is pulled into the hero's top-right corner,
+   level with the eyebrow; the container caps this anchor at the same width as
+   the hero, so "right" is the hero's right edge. z-index lifts the pill over
+   the hero's mesh and the popover over the cards below. Under 700px the anchor
+   stops overlaying: a right-aligned row above the hero, where the eyebrow could
+   otherwise run under the pill. */
+.qscope {
+  position: relative;
+  height: 0;
+  z-index: 3;
+}
+.qscope__slot {
+  position: absolute;
+  top: var(--sp-4);
+  right: var(--sp-5);
+}
+@media (max-width: 700px) {
+  .qscope,
+  .qscope--row {
+    height: auto;
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--sp-2);
+  }
+  .qscope__slot {
+    position: static;
+  }
+}
+/* The same row at every width, for a page with no hero to overlay (`bare`). */
+.qscope--row {
+  height: auto;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--sp-2);
+}
+.qscope--row .qscope__slot {
+  position: static;
 }

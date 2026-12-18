@@ -18,18 +18,13 @@
 // they count nothing themselves.
 //
 // `.data-layout` AND NOT `.layout`, AND THAT IS A WIDTH DECISION RATHER THAN
-// A STYLE ONE. The shell grows its container to --page-wide (2680) for any
-// page that declares `.layout`, and grows the top nav with it. This screen has
-// a rail and still must not take that width: its own measurement is that it
-// earns no ultrawide dividend of either kind, so a 2680 container would hold a
-// 1764 page and 900px of nothing, and the hero would be capped and
-// left-aligned by `.shell:has(.layout) .shell__content > :not(.layout)` while
-// the grid beside it was not — two left edges, which is the exact failure that
-// selector exists to prevent. Without `.layout` the container settles at
-// --page-col + gutters (1928), the nav matches it, and 1240 + 64 + rail fills
-// it exactly. The cost is stated in the report: at 2560 and up this nav is
-// narrower than the Cockpit's, which is the shell's existing behaviour for
-// every one-column page and not something this view invents.
+// A STYLE ONE. The container and the nav are the same --page-wide frame on every
+// route, this one included (AppShell.css). This screen has a rail and still must
+// not spend that width: its own measurement is that it earns no ultrawide
+// dividend of either kind. So the grid is capped at --page-col and aligned left
+// by `.shell__content > :not(.layout):not(.meas)`, like the hero above it:
+// one left edge for hero, band and grid, the wordmark's, and 1240 + 64 + rail
+// fills the cap exactly. The space on the right is empty, which is accepted.
 //
 // `.page-inset` ON EVERY DIRECT CHILD BELOW THE HERO, which is what holds
 // `wordmark.left === h1.left`: the hero is a card with a keyline and sp-4 of

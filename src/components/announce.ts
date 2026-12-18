@@ -2,7 +2,7 @@
 //
 // THE HOLE THIS FILLS. Two controls rewrite the whole page without moving focus
 // and without changing anything a screen reader is watching: the quarter picker
-// in the top nav, which re-scopes every view, and the Demand project filter,
+// on Team and Project Estimates, which re-scopes the page, and the Demand project filter,
 // which decides which cards exist. A sighted user sees the page redraw. A screen
 // reader user gets silence, and the next thing they read is a different page
 // than the one they were on. The only live region under the app shell before

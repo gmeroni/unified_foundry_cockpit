@@ -1,0 +1,826 @@
+/* Delivery plans -- the Mapping view (MappingView.tsx). Tokens only
+   (styles/tokens.css), keylines and no shadows except the floating menu and
+   the ghost. Indigo (--c-accent) marks what can be acted on and nothing else;
+   amber (--c-warn) marks a rule that needs a look. State is never colour alone:
+   a line kind has its own stroke pattern, a name tag its lock, a stale rule its
+   "Check" chip, a drop target its dashed edge. Baseline CSS only. Class prefix
+   mp-. From design/mockups/10-mapping-stripi.html, whose names it renames.
+
+   THE MAP is a three-column grid -- names, a gutter, tags -- one band per
+   project name. The gutter is empty: the SVG over the map (.mp-lines) draws in
+   it. */
+
+.mp-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The diagram is capped: a name's own tags must stay within one fixation of the
+   name. Past 2560 it may widen, because the tag column is where the numbers are
+   and they need air, not more line length. */
+.mp-col {
+  min-width: 0;
+  max-width: 1240px;
+}
+@media (min-width: 2560px) {
+  .mp-col {
+    max-width: 1560px;
+  }
+}
+
+/* The rail is sticky inside a stretched aside (styles/app.css), and taller than
+   a short screen when every card is open: it scrolls inside itself. */
+.mp-rail {
+  max-height: calc(100vh - var(--nav-dock) - var(--sp-5));
+  overflow: auto;
+}
+.mp-rs {
+  display: grid;
+  gap: var(--sp-3);
+  align-content: start;
+}
+.mp-card {
+  padding: var(--sp-4) var(--sp-5);
+}
+.mp-card__h {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+.mp-card__p {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.mp-rl {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mp-rl li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-0) var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-top: var(--keyline);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.mp-rl li:first-child {
+  border-top: 0;
+}
+.mp-rl__m {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mp-rl__m b {
+  font-weight: 600;
+  color: var(--c-text);
+}
+.mp-rl__n {
+  color: var(--c-text-muted);
+}
+
+/* ---- legend ---------------------------------------------------------------- */
+.mp-leg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-5);
+  margin-bottom: var(--sp-3);
+}
+.mp-leg__i {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.mp-leg__sw {
+  width: 34px;
+  height: 12px;
+  flex: none;
+  overflow: visible;
+}
+.mp-leg__n {
+  flex: 1 1 100%;
+  font-size: var(--fs-md);
+  color: var(--c-text-faint);
+}
+
+/* ---- tools: find box, switch ----------------------------------------------- */
+.mp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.mp-tools__sp {
+  flex: 1 1 0;
+}
+.mp-search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 260px;
+  padding: 0 var(--sp-3);
+  border: var(--keyline-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  color: var(--c-text-faint);
+}
+.mp-search:focus-within {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.mp-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-md);
+  padding: var(--sp-2) 0;
+}
+.mp-search input::placeholder {
+  color: var(--c-text-faint);
+}
+.mp-sw {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  border: 0;
+  background: transparent;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: var(--fs-md);
+  padding: var(--sp-1) 0;
+  cursor: pointer;
+}
+.mp-sw:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.mp-sw__t {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+}
+.mp-sw__t::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--c-border-strong);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.mp-sw[aria-checked='true'] .mp-sw__t {
+  background: var(--c-accent);
+  box-shadow: none;
+}
+.mp-sw[aria-checked='true'] .mp-sw__t::after {
+  transform: translateX(14px);
+  background: var(--c-accent-text);
+}
+.mp-sw__n {
+  color: var(--c-text-faint);
+}
+.mp-ro {
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+
+/* ---- the map --------------------------------------------------------------- */
+.mp-map {
+  position: relative;
+  --mp-cols: minmax(230px, 0.8fr) clamp(96px, 11vw, 200px) minmax(320px, 1.2fr);
+  --mp-tg: 22px minmax(0, 1fr) 64px 58px 94px;
+}
+.mp-mh,
+.mp-bd {
+  display: grid;
+  grid-template-columns: var(--mp-cols);
+}
+.mp-mh {
+  align-items: end;
+  padding-bottom: var(--sp-2);
+  border-bottom: var(--keyline);
+  font-size: var(--fs-md);
+  color: var(--c-text-faint);
+}
+.mp-mh__l {
+  grid-column: 1;
+}
+.mp-mh__r {
+  grid-column: 3;
+  display: grid;
+  grid-template-columns: var(--mp-tg);
+  gap: var(--sp-2);
+  padding: 0 var(--sp-2);
+}
+.mp-mh__l b,
+.mp-mh__r b {
+  margin-right: var(--sp-2);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--c-text);
+}
+.mp-mh__r b {
+  grid-column: 1 / 3;
+}
+.mp-mh__r span {
+  text-align: right;
+}
+.mp-bd {
+  margin-top: 10px;
+}
+.mp-bd--todo {
+  margin-top: var(--sp-4);
+}
+.mp-bd--ride {
+  margin-top: var(--sp-5);
+}
+.mp-bd__l,
+.mp-bd__r {
+  min-width: 0;
+  position: relative;
+  z-index: 2;
+}
+.mp-bd__l {
+  grid-column: 1;
+}
+.mp-bd__r {
+  grid-column: 3;
+}
+.mp-grp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-0) var(--sp-3);
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text);
+}
+.mp-grp span {
+  font-weight: 400;
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.mp-more {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-md);
+  color: var(--c-text-faint);
+}
+.mp-hint {
+  max-width: 34ch;
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+
+/* ---- name nodes ------------------------------------------------------------ */
+.mp-nm {
+  border: var(--keyline-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+}
+.mp-nm__h {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-0) var(--sp-3);
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 10px 5px var(--sp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-align: left;
+}
+button.mp-nm__h {
+  cursor: pointer;
+}
+button.mp-nm__h:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+.mp-nm__c {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--c-text-faint);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.mp-nm__h[aria-expanded='true'] .mp-nm__c {
+  transform: rotate(90deg);
+}
+.mp-nm__n {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mp-nm__s {
+  margin-left: auto;
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.mp-nm__s i {
+  font-style: normal;
+  color: var(--c-text-faint);
+}
+.mp-nm__q {
+  list-style: none;
+  margin: 0;
+  padding: var(--sp-0) var(--sp-3) var(--sp-2) 34px;
+}
+.mp-nm__q[hidden] {
+  display: none;
+}
+.mp-nm__q li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 64px;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0;
+  border-top: var(--keyline);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.mp-nm__q li span:nth-child(3) {
+  text-align: right;
+}
+.mp-nm--npw,
+.mp-nm--stale {
+  border-style: dashed;
+}
+.mp-nm--stale {
+  border-color: var(--c-warn);
+}
+.mp-nm--npw .mp-nm__h,
+.mp-nm--stale .mp-nm__h {
+  padding-left: var(--sp-3);
+}
+.mp-nm.is-rel,
+.mp-tg.is-rel {
+  background: color-mix(in srgb, var(--c-accent) 8%, var(--c-surface));
+}
+.mp-nm.is-target {
+  outline: 1px dashed var(--c-accent);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--c-accent) 4%, var(--c-surface));
+}
+.mp-nm.is-over,
+.mp-nm.is-pend {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--c-accent) 12%, var(--c-surface));
+}
+.mp-chk {
+  flex: none;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1px var(--c-warn);
+  color: var(--c-warn);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+/* ---- tag rows -------------------------------------------------------------- */
+.mp-tgs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mp-tg {
+  display: grid;
+  grid-template-columns: var(--mp-tg);
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  margin-bottom: var(--sp-1);
+  padding: 0 var(--sp-2);
+  border: var(--keyline);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  font-size: var(--fs-md);
+}
+.mp-tgs > li:last-child .mp-tg {
+  margin-bottom: 0;
+}
+.mp-tg[data-drag] {
+  touch-action: none;
+  cursor: grab;
+}
+.mp-tg__i {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--c-text-faint);
+}
+.mp-tg__n {
+  appearance: none;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+button.mp-tg__n {
+  cursor: grab;
+  border-radius: var(--r-sm);
+}
+button.mp-tg__n:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.mp-tg__n .mp-chk {
+  margin-left: var(--sp-2);
+  vertical-align: 1px;
+}
+.mp-tg__v {
+  text-align: right;
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.mp-tg__a {
+  text-align: right;
+}
+.mp-tg--todo {
+  border: 1px dashed var(--c-border-strong);
+  background: color-mix(in srgb, var(--c-warn) 6%, var(--c-surface));
+}
+.mp-tg--ride {
+  background: var(--c-surface-2);
+}
+.mp-tg.is-drag {
+  opacity: 0.4;
+}
+.mp-tg.is-pend {
+  box-shadow: 0 0 0 2px var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface));
+}
+.mp-tg.is-flash {
+  animation: mp-flash 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes mp-flash {
+  0% {
+    box-shadow: 0 0 0 3px var(--c-accent);
+    background: color-mix(in srgb, var(--c-accent) 22%, var(--c-surface));
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.mp-mb {
+  appearance: none;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+  color: var(--c-accent);
+  font: inherit;
+  font-size: var(--fs-md);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mp-mb:hover {
+  background: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface));
+}
+.mp-mb:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.mp-rl .mp-mb {
+  padding: var(--sp-1) 10px;
+}
+/* Connect... shows on hover, focus and selection, except in the not-connected
+   band, where it IS the work and stays. It is in the DOM and focusable either way. */
+.mp-tg:not(.mp-tg--todo) .mp-mb--c {
+  opacity: 0;
+}
+.mp-tg:hover .mp-mb--c,
+.mp-tg:focus-within .mp-mb--c,
+.mp-mb--c:focus-visible {
+  opacity: 1;
+}
+
+/* ---- lines ----------------------------------------------------------------- */
+.mp-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 3;
+}
+.mp-ln {
+  fill: none;
+  stroke-width: 1.5;
+  transition: opacity 0.12s;
+}
+.mp-ln--name {
+  stroke: var(--c-border-strong);
+}
+.mp-ln--prefix {
+  stroke: var(--c-text-faint);
+  stroke-dasharray: 6 4;
+}
+.mp-ln--rule {
+  stroke: var(--c-accent);
+  stroke-width: 2.5;
+}
+.mp-ln--stale {
+  stroke: var(--c-warn);
+  stroke-width: 2.5;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+}
+.mp-ln--pend,
+.mp-ln--drag {
+  stroke: var(--c-accent);
+  stroke-width: 2.5;
+  stroke-dasharray: 3 5;
+}
+.mp-ln--drag {
+  stroke-dasharray: none;
+}
+.mp-pt--name {
+  fill: var(--c-border-strong);
+}
+.mp-pt--prefix {
+  fill: var(--c-text-faint);
+}
+.mp-pt--rule,
+.mp-pt--pend,
+.mp-pt--drag {
+  fill: var(--c-accent);
+}
+.mp-pt--stale {
+  fill: var(--c-warn);
+}
+.mp-lg.is-gone {
+  display: none;
+}
+.mp-lg.is-dim {
+  opacity: 0.22;
+}
+.mp-lg.is-hot .mp-ln--name {
+  stroke: var(--c-text-muted);
+  stroke-width: 2.5;
+}
+.mp-lg.is-hot .mp-ln {
+  stroke-width: 3;
+}
+.mp-ltxt {
+  fill: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.4px;
+  text-anchor: middle;
+  text-transform: uppercase;
+  paint-order: stroke;
+  stroke: var(--c-surface);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.mp-ltxt--stale {
+  fill: var(--c-warn);
+}
+
+.mp-ghost {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: var(--sp-0);
+  max-width: 300px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  box-shadow:
+    0 0 0 2px var(--c-accent),
+    var(--sh-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.mp-ghost small {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--c-text-muted);
+}
+body.mp-is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+body.mp-is-dragging * {
+  cursor: grabbing !important;
+}
+
+/* ---- the docked bar ---------------------------------------------------------
+   Sticky to the viewport's foot while the diagram is taller than the screen. */
+.mp-bar {
+  position: sticky;
+  bottom: var(--sp-4);
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-5);
+  margin-top: var(--sp-5);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--c-accent);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+  box-shadow: var(--sh-2);
+}
+.mp-bar__t {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-normal);
+  color: var(--c-text);
+}
+.mp-bar__t small {
+  display: block;
+  margin-top: var(--sp-0);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.mp-bar__a {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+/* ---- the Connect-to box -------------------------------------------------------- */
+.mp-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  max-height: min(420px, 70vh);
+  border: var(--keyline-strong);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--sh-2);
+  overflow: hidden;
+}
+.mp-menu__h {
+  margin: 0;
+  padding: var(--sp-3) 14px var(--sp-2);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.mp-menu__h b {
+  font-weight: 600;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+.mp-menu__q {
+  margin: 0 var(--sp-3) var(--sp-2);
+  padding: var(--sp-2) 10px;
+  border: var(--keyline-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-md);
+}
+.mp-menu__l {
+  list-style: none;
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow: auto;
+}
+.mp-menu__l button {
+  appearance: none;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-2) 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-align: left;
+  cursor: pointer;
+}
+.mp-menu__l button:hover,
+.mp-menu__l button:focus-visible {
+  background: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface));
+}
+.mp-menu__l button:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+.mp-menu__l small {
+  color: var(--c-text-faint);
+  font-size: var(--fs-sm);
+}
+.mp-menu__sep {
+  margin-top: var(--sp-1);
+  padding-top: var(--sp-1);
+  border-top: var(--keyline);
+}
+
+/* ---- no extract yet ----------------------------------------------------------------- */
+.mp-empty {
+  max-width: 640px;
+  padding: var(--sp-6);
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--r-card);
+}
+.mp-empty h3 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+}
+.mp-empty p {
+  max-width: 56ch;
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-lg);
+  color: var(--c-text-muted);
+}
+.mp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: var(--sp-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mp-chips li {
+  padding: var(--sp-1) 10px;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1px var(--c-border);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-tg.is-flash {
+    animation: none;
+  }
+  .mp-nm__c,
+  .mp-sw__t::after,
+  .mp-ln {
+    transition: none;
+  }
+}
+
+/* Windows High Contrast: a stroke's colour is replaced, its pattern is not; the
+   fills that carry a state are re-coloured in system colours. */
+@media (forced-colors: active) {
+  .mp-ln,
+  .mp-pt {
+    forced-color-adjust: none;
+  }
+  .mp-ln {
+    stroke: CanvasText;
+  }
+  .mp-pt {
+    fill: CanvasText;
+  }
+  .mp-nm.is-over,
+  .mp-nm.is-pend,
+  .mp-tg.is-pend {
+    outline: 2px solid Highlight;
+  }
+}

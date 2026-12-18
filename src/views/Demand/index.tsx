@@ -19,10 +19,10 @@
 // header counted the in-quarter list while the drawer underneath it summed a
 // different set, and only the second one was scoped by search.
 //
-// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css widens the
-// container past 1800 only for a page that declares a second region, with
-// `.shell:has(.layout) .shell__content > :not(.layout):not(.meas)` — a
-// DIRECT-CHILD selector at (0,5,0), so a wrapping <div> would absorb it and
+// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css caps every non-grid child at 1800 in a 2680
+// container, with
+// `.shell__content > :not(.layout):not(.meas)` — a
+// DIRECT-CHILD selector at (0,3,0), so a wrapping <div> would absorb it and
 // cancel the ultrawide behaviour. The rhythm between the blocks is margin, in
 // page.css. `--pc-cols` therefore lives on the layout's content column rather
 // than on a page wrapper; projectSections.css explains why every card list has
@@ -59,6 +59,7 @@ import {
   type SelectOption,
 } from '@/components/ui';
 import { announce } from '@/components/announce';
+import { QuarterScope } from '@/components/QuarterScope';
 import { partitionBySection } from './projectSections';
 import { moveInOrder, type DropEdge } from './manualOrder';
 import {
@@ -570,6 +571,8 @@ export function Demand() {
           here harder than anywhere: this is the surface somebody opens forty
           times a day to change a number, and a full hero would put the first
           card below the fold on a 1080-tall screen. */}
+      <QuarterScope section="Project Estimates" />
+
       <PageHero
         eyebrow={model.eyebrow}
         headline={model.headline}

@@ -1,13 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { QuarterPicker } from './QuarterPicker';
 import { Announcer } from './Announcer';
 import { SaveStatus } from './SaveStatus';
-import { announce } from './announce';
-import { useSelectedQuarter } from '@/state/quarter';
 import { clearLocalMirror } from '@/state/persistence';
 
 // THREE STATES, NOT TWO. 'system' is the absence of a stored choice and of the
@@ -45,17 +42,15 @@ type NavItem = { to: string; label: string; end?: boolean };
 /**
  * THE SECTIONS, IN TWO CLUSTERS, AND THE SPLIT IS THE QUARTER.
  *
- * The flat list of five hid the one fact a reader needs before they trust a
- * figure: whether what they are looking at is scoped to the quarter in the
- * picker. Two views are (every number on them is Q3.26's); four are not
- * (Delivery plans and the Roadmap are horizons, Contract totals every quarter,
- * Data has no quarter at all).
+ * The first cluster is the two views the selected quarter scopes (every number
+ * on them is Q3.26's); the second is the four that are not (Delivery plans and
+ * the Roadmap are horizons, Contract totals every quarter, Data has no quarter
+ * at all). The seam between them says so without a word.
  *
- * The old bar expressed that by rendering the picker DISABLED on the three that
- * do not use it — a dashed, greyed indicator sitting in the chrome of half the
- * product, saying "this control is here but refuses you". It is not refusing
- * anybody; it is irrelevant there. So the picker belongs to the first cluster
- * and renders with it, and the second cluster simply does not have one.
+ * THE PICKER IS NOT IN THE BAR. It used to ride in the first cluster, present
+ * on two routes and absent on four, so every link after it moved 132px left
+ * when you left Team or Project Estimates. It renders in the page it scopes
+ * (QuarterScope.tsx), and the bar is identical on every route.
  *
  * DATA & SETTINGS JOINS THE LIST. It was a gear at the far right — an
  * unlabelled square, which is where an application puts a thing it would rather
@@ -77,18 +72,6 @@ const PORTFOLIO_NAV: NavItem[] = [
   { to: '/data', label: 'Data & Settings' },
 ];
 
-const NAV: NavItem[] = [...QUARTER_NAV, ...PORTFOLIO_NAV];
-
-/**
- * The views the selected quarter scopes.
- *
- * DERIVED FROM THE CLUSTER RATHER THAN LISTED AGAIN. It used to be a second
- * hand-written set of the same three paths, which is a membership rule stated
- * twice — and src/views/Roadmap/index.tsx's header already cites this set by
- * name, so the two could have disagreed with nothing to notice.
- */
-const QUARTER_DRIVEN = new Set(QUARTER_NAV.map((item) => item.to));
-
 // react-router's NavLink computed this for us. `end` meant "exact match"; the
 // others matched a prefix, which matters the day one of these grows a child
 // route. Team is the only one that needs it today, since every path is a
@@ -96,23 +79,6 @@ const QUARTER_DRIVEN = new Set(QUARTER_NAV.map((item) => item.to));
 function isActive(pathname: string, item: NavItem): boolean {
   if (item.end) return pathname === item.to;
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
-}
-
-/**
- * 'Q3.26' -> 'Q3 2026', for saying out loud.
- *
- * The key is a storage format that happens to be legible. A screen reader reads
- * it as "Q three point two six", which is a sequence of digits rather than a
- * date, and the quarter announcement is the one place where the difference
- * matters — a live region gets read once, in passing, with no chance to
- * re-inspect it. Left as-is anywhere the user can go back and look.
- *
- * Co-located rather than shared: it has exactly one caller. Everything else in
- * this file (initialTheme, applyTheme, isActive) is here on the same terms.
- */
-function spokenQuarter(key: string): string {
-  const m = /^Q([1-4])\.(\d{2})$/.exec(key);
-  return m ? `Q${m[1]} 20${m[2]}` : key;
 }
 
 export function AppShell({
@@ -136,9 +102,7 @@ export function AppShell({
   isAdmin?: boolean;
 }) {
   const [theme, setTheme] = useState<ThemePref>(initialTheme);
-  const { selectedQuarter, setSelectedQuarter, availableQuarters } = useSelectedQuarter();
   const pathname = usePathname();
-  const quarterActive = QUARTER_DRIVEN.has(pathname);
 
   useEffect(() => {
     applyTheme(theme);
@@ -173,33 +137,6 @@ export function AppShell({
     }
   }, [pathname]);
 
-  // ANNOUNCING THE QUARTER, and announcing it from HERE rather than from inside
-  // QuarterPicker or the context. The picker knows the new key and nothing else;
-  // the context cannot see which view is mounted. This is the only layer that
-  // knows both, and "which view was just rewritten" is the whole content of the
-  // announcement — the quarter re-scopes every number on the page, and a screen
-  // reader is otherwise told nothing at all.
-  //
-  // Deliberately NOT an effect on `selectedQuarter`. The provider also resets
-  // the selection during render when the planning horizon shifts under it
-  // (state/quarter.tsx), and an effect would announce those too — a voice
-  // reading out a quarter the user did not choose, with no action of theirs to
-  // attach it to. Announcing from the handler means announcing exactly what the
-  // user did.
-  // `useCallback` because the prop it replaces was a stable `setSelectedQuarter`
-  // straight out of the context, and swapping a stable prop for a fresh closure
-  // is how a component that was cheap to re-render stops being. QuarterPicker is
-  // not memo()d today, so this changes nothing today — it keeps the option open,
-  // at the price the other thirty useCallbacks in this codebase already pay.
-  const handleQuarterChange = useCallback(
-    (q: string) => {
-      setSelectedQuarter(q);
-      const section = NAV.find((item) => isActive(pathname, item))?.label ?? 'This view';
-      announce(`${spokenQuarter(q)} selected. ${section} updated.`);
-    },
-    [pathname, setSelectedQuarter],
-  );
-
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -207,9 +144,9 @@ export function AppShell({
       </a>
       <Announcer />
 
-      {/* One bar: wordmark · two section clusters · quiet status · the picker ·
-          theme. See AppShell.css for why the sections are plain text and why
-          the picker is the single filled pill. */}
+      {/* One bar, identical on every route: wordmark · two section clusters ·
+          quiet status · theme. See AppShell.css for why the sections are plain
+          text. The quarter picker lives in the pages it scopes. */}
       <header className="topnav panel">
         {/* The wordmark is the home link. It was a decorative gradient square
             plus two lines of prose, which is a logo and a tagline — marketing
@@ -229,23 +166,12 @@ export function AppShell({
                 key={item.to}
                 href={item.to}
                 className="topnav__link"
+                data-text={item.label}
                 aria-current={isActive(pathname, item) ? 'page' : undefined}
               >
                 {item.label}
               </Link>
             ))}
-            {/* The picker travels WITH the cluster it scopes, so it is beside
-                the three views it drives rather than parked in the chrome of
-                all six. Rendered only there: on Roadmap, Contract and Data it
-                is absent, not disabled. A greyed control is a promise that
-                something could be enabled, and nothing can. */}
-            {quarterActive ? (
-              <QuarterPicker
-                value={selectedQuarter}
-                options={availableQuarters}
-                onChange={handleQuarterChange}
-              />
-            ) : null}
           </div>
 
           <span className="topnav__seam" aria-hidden="true" />
@@ -256,6 +182,7 @@ export function AppShell({
                 key={item.to}
                 href={item.to}
                 className="topnav__link"
+                data-text={item.label}
                 aria-current={isActive(pathname, item) ? 'page' : undefined}
               >
                 {item.label}

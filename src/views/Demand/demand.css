@@ -2,9 +2,8 @@
  * demand.css — Project Estimates, in the Stripi direction.
  *
  * THE PAGE IS A FRAGMENT, SO THERE IS NO `.demand` ANY MORE. AppShell.css
- * widens the container past 1800 only for a page that declares a second
- * region, with `.shell:has(.layout) .shell__content > :not(.layout):not(.meas)`
- * — a DIRECT-CHILD selector at (0,5,0) — so a page wrapper would absorb it and
+ * caps every non-grid child at 1800 in a 2680 container, with `.shell__content > :not(.layout):not(.meas)`
+ * — a DIRECT-CHILD selector at (0,3,0) — so a page wrapper would absorb it and
  * cancel the ultrawide behaviour. Everything that used to hang off `.demand`
  * hangs off `.dm-main`, the content column of the region grid, or off the
  * block it belongs to.

@@ -63,13 +63,13 @@
  * THE SPECIFICITY IS COUNTED, NOT ASSUMED, because `:not(a):not(b)` SUMS and
  * that has now caught five people on this branch. The shell's selector is
  *
- *     .shell:has(.layout) .shell__content > :not(.layout):not(.meas)
- *      ^1    ^2            ^3                ^4         ^5             = (0,5,0)
+ *     .shell__content > :not(.layout):not(.meas)
+ *      ^1                ^2         ^3             = (0,3,0)
  *
- * — `:has()` and `:not()` each contribute their most specific argument. Ours:
+ * — `:not()` contributes its most specific argument. Ours:
  *
- *     .shell:has(.layout) .shell__content > .band.page-inset.rm-field
- *      ^1    ^2            ^3                ^4   ^5         ^6       = (0,6,0)
+ *     .shell__content > .band.page-inset.rm-field
+ *      ^1                ^2   ^3         ^4       = (0,4,0)
  *
  * One class clear, so it does not depend on `roadmap.css` loading after
  * `AppShell.css` in app/globals.css — which it does (line 106 against 53),
@@ -79,7 +79,7 @@
  * about THIS instrument. The shell's rule is the right default and the next
  * screen to declare `.layout` should still get the cap. */
 @media (min-width: 2560px) {
-  .shell:has(.layout) .shell__content > .band.page-inset.rm-field {
+  .shell__content > .band.page-inset.rm-field {
     max-width: none;
   }
 }

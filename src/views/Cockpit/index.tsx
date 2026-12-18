@@ -33,9 +33,8 @@
 // month demand for the estimates view — so nothing was lost, and the Cockpit
 // stopped carrying a second grid that answered a question another screen owns.
 //
-// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css widens the
-// container past 1800 only for a page that declares a second region, and it
-// does it with `.shell:has(.layout) .shell__content > :not(.layout)` — a
+// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css caps every non-grid child at 1800 in a 2680
+// container, with `.shell__content > :not(.layout)` — a
 // DIRECT-CHILD selector, so the layout has to be a child of <main>. Wrapping it
 // in one <section> makes that selector match the wrapper instead, capping the
 // rail grid at 1800 on a 3440 screen and quietly cancelling the whole ultrawide

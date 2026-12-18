@@ -77,11 +77,10 @@
    whole chrome budget is one indigo. Links are text; the active one is indigo
    and nothing else changes shape.
 
-   THE ONE FILLED PILL IS THE QUARTER PICKER, and that is a choice the IA makes
-   rather than a decoration. The picker is the only control up here that
-   rewrites every number on the page, and it is present on exactly the three
-   views it drives. So the bar's single focal mark appears when, and only when,
-   there is something for it to do.
+   NO FILLED PILL IN THE BAR. The one indigo pill on these screens is the
+   quarter picker, and it now sits in the page it scopes (QuarterScope.tsx).
+   The bar is identical on every route, which is the point: it used to carry the
+   picker on two routes of six and every link after it moved 132px on the rest.
 
    ONE OF THE THREE SURFACES THAT STILL CARRY A SHADOW. The depth model is a
    keyline everywhere else, but this bar passes OVER content rather than
@@ -90,9 +89,9 @@
    body mesh gone there was nothing behind it worth blurring, and the blur is
    what made this repo unable to hold a headless screenshot.
 
-   WIDTH TRACKS THE CONTENT COLUMN, including past the ultrawide step — the bar
-   and the page under it are one column or they are visibly two. See
-   .shell__content at the bottom of this file for the whole arrangement. */
+   WIDTH TRACKS THE CONTAINER AND IS THE SAME ON EVERY ROUTE, including past
+   the ultrawide step: --page-max up to 2559, --page-wide from 2560, whatever
+   the page contains. See .shell__content at the bottom of this file. */
 .topnav {
   /* The cap the bar shares with the page container, as a local variable so the
      ultrawide rule below moves ONE declaration instead of restating the width
@@ -120,13 +119,10 @@
   box-shadow: var(--sh-2);
 }
 
-/* 2560: the bar follows the container, whichever of the two widths it took.
-   See .shell__content at the bottom of this file for both. */
+/* 2560: the bar follows the container, which is --page-wide on every route.
+   See .shell__content at the bottom of this file. */
 @media (min-width: 2560px) {
   .topnav {
-    --nav-cap: calc(var(--page-col) + 2 * var(--page-gutter));
-  }
-  .shell:has(.layout) .topnav {
     --nav-cap: var(--page-wide);
   }
 }
@@ -190,6 +186,26 @@
   font-weight: 400;
   white-space: nowrap;
   transition: color 0.15s ease;
+}
+/* THE ACTIVE LINK MUST NOT WIDEN THE BAR. Weight 500 is wider than 400, so
+   whichever link was active pushed every link after it ~2px right: the nav
+   "moved" between any two routes. Sections carry `data-text` (their label) and
+   an invisible bold copy of it sets the box to the bold width in every state,
+   so no link ever resizes. It is in the box, not the accessibility tree
+   (visibility: hidden), and `inline-flex` + column keeps the real text on the
+   box's left edge. */
+.topnav__link[data-text] {
+  display: inline-flex;
+  flex-direction: column;
+}
+.topnav__link[data-text]::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 500;
+  pointer-events: none;
+  user-select: none;
 }
 .topnav__link:hover {
   color: var(--c-text);
@@ -363,7 +379,7 @@
    a dot on its own leaves colour as the only carrier of the state — the exact
    shape of WCAG 1.4.1. The words stay at every width. */
 
-/* Right cluster: save status · quarter picker · theme.
+/* Right cluster: save status · theme.
    THE GEAR IS GONE. Data & Settings was an unlabelled 32px square at the far
    right of the bar, which is where an application puts the thing it does not
    want you to find. It is a section of this product — it is where the rate
@@ -409,46 +425,32 @@
  * reference tables and forms is a different object from a grid of figures and
  * DESIGN.md already carves that out.
  *
- * WHAT IT DOES AT EACH WIDTH:
+ * WHAT IT DOES AT EACH WIDTH, FOR EVERY ROUTE ALIKE:
  *
  *   below 1480   fluid, on --page-gutter. The gutter flows from 16 to 64, so a
  *                1280 laptop keeps its content and a 2000px window does not
  *                read as a column stranded in a field.
  *   1480-2559    1480 centred. Unchanged from today, deliberately: every view
  *                is tuned for this measure and widening them was not the job.
- *   2560 and up  the column grows to --page-col (1800), and the container
- *                grows PAST that only for a page that has declared a second
- *                region to spend the width on.
+ *   2560 and up  the container (and the nav) is --page-wide (2680), always. The
+ *                `.layout` grid spends it on a content column and a rail;
+ *                everything else caps at --page-col (1800) and aligns LEFT, so
+ *                every page starts at the wordmark's edge and the space on the
+ *                right of a one-column page is simply empty.
  *
- * THE CAP IS THE RULE AND THE SECOND REGION IS THE ONLY WAY PAST IT. 1480 ->
- * 1800 is the growth DESIGN.md measured for exactly this app — the Capacity
- * grid's name column going from "Solution Archi…" to the skill — and 1800 is
- * where it stops, because past that a row's label and its trailing total are
- * too far apart to hold in one fixation. Width beyond that becomes a rail or
- * it becomes gutter; it never becomes a wider grid.
+ * ONE FRAME, NOT ONE PER PAGE. The container used to be sized to what the page
+ * contained (`:has(.layout)` -> 2680, else 1928), and the nav followed it, so a
+ * page with no rail (Data & Settings, the Plans timeline) was 752px narrower
+ * and 376px further right at 3440 than the Team page, and the nav jumped when
+ * you moved between them. A frame that depends on the page's contents is a
+ * frame that changes between pages. Width past 1800 becomes a rail or it
+ * becomes empty space on the right; it never becomes a wider grid and it never
+ * moves the left edge. The nav reads the same value (`--nav-cap`, above).
  *
- * THE CONTAINER MOVES, NOT JUST THE CONTENT, and the alternative was tried. The
- * obvious shape — container always 2680, inner children capped at 1800 — puts
- * the top nav 376px wider than the column it sits over on each side, and that
- * does not read as a region rule, it reads as a misalignment. So the container
- * is sized to what the page actually has: `--page-col` plus its gutters when
- * there is one column, `--page-wide` when there are two. The nav reads the
- * same answer (`--nav-cap`, above) so the bar and the column cannot disagree.
- *
- * A SELECTOR RATHER THAN A PROP THREADED THROUGH REACT. The question is "does
- * this page declare a second region", the page is the only thing that knows,
- * and the answer is already in the DOM as a class. Threading a boolean from
- * six route files up into AppShell would be the same fact written seven times
- * and would make the shell's layout depend on every view remembering to say so.
- * `:has()` on `.shell` rather than on `.shell__content`, because the NAV needs
- * the same answer and it is a sibling of the main element, not a child.
- *
- * NO VIEW DECLARES A RAIL TODAY. `.layout` is defined (styles/app.css) and the
- * escape hatch is wired; nothing uses it yet, which is stated rather than left
- * to be discovered, because an un-exercised branch is the kind of thing that is
- * broken when it is first needed. What IS exercised at 2560 is the 1480 -> 1800
- * growth, and that is the behaviour to look at on a wide monitor.
- */
+ * `.layout` IS STILL THE ONLY WAY TO SPEND THE WIDTH. It is defined in
+ * styles/app.css and declared by the Team, Project Estimates, Contract and
+ * Roadmap pages.
+  */
 .shell__content {
   flex: 1;
   width: 100%;
@@ -458,47 +460,26 @@
 }
 
 @media (min-width: 2560px) {
-  /* One column: the container is the column cap plus its own gutters. */
   .shell__content {
-    max-width: calc(var(--page-col) + 2 * var(--page-gutter));
-  }
-
-  /* Two regions: spend the rest. */
-  .shell:has(.layout) .shell__content {
     max-width: var(--page-wide);
   }
 
-  /* Inside a two-region page, anything that is NOT the region grid is still a
-     column of rows and still owes the cap.
+  /* Anything that is NOT the region grid is a column of rows and owes the cap.
      `.meas` is excluded as well as `.layout` because it is ALREADY a cap and a
-     narrower one — so without the exclusion this would quietly widen the one
-     page that had asked to stay narrow. Both exclusions say the same thing:
-     this rule is
-     the DEFAULT cap, and a view that has stated its own measure has answered
-     the question already.
+     narrower one: a view that has stated its own measure has answered the
+     question already.
 
-     THIS SELECTOR IS (0,5,0). It said (0,3,0) here until a gate computed it,
-     and that wrong number is not harmless trivia — an agent overriding this
-     rule read it, wrote a (0,4,0) selector, and got a page that rendered
-     EXACTLY as before. They found it by re-measuring a pixel distance, not by
-     reading the sheet. `:not(a):not(b)` sums: .shell + :has(.layout) +
-     .shell__content + :not(.layout) + :not(.meas) is five classes. To beat
-     it from a view sheet you need six, and `scripts/specificity.test.mjs`
-     will now make you write the number down. */
-  .shell:has(.layout) .shell__content > :not(.layout):not(.meas) {
+     THIS SELECTOR IS (0,3,0): .shell__content + :not(.layout) + :not(.meas).
+     `:not(a):not(b)` SUMS its arguments, so it is not (0,1,0). An override
+     from a view sheet needs four classes or it loses silently and renders
+     identically to no override; `scripts/specificity.test.mjs` makes you write
+     the number down. */
+  .shell__content > :not(.layout):not(.meas) {
     max-width: var(--page-col);
-    /* `0 auto`, NOT `auto`. Centring was wrong and this branch was unexercised
-       when it was written — the comment above literally predicted it would be
-       broken when first needed, and the Cockpit was the first view to declare
-       `.layout`. At 3440 the nav grows to --page-wide and the region grid
-       starts at the gutter, so centring a non-grid child put the hero's
-       headline 400px right of the grid beneath it and of the wordmark above
-       it. Everything in a two-region page shares the left edge; only the
-       right edge differs, because only the grid has a rail.
-
-       Note the specificity if you ever override this: `:not(a):not(b)` SUMS,
-       so this selector is (0,5,0), not (0,3,0). A (0,4,0) override loses
-       silently and renders identically to no override at all. */
+    /* `0 auto`, NOT `auto`. The nav is --page-wide and the region grid starts
+       at the gutter, so centring a non-grid child puts its left edge hundreds
+       of pixels right of the wordmark. Everything shares the left edge; only
+       the right edge differs, because only the grid has a rail. */
     margin-inline: 0 auto;
   }
 }

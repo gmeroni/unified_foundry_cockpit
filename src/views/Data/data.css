@@ -33,18 +33,16 @@
 /* The two-region grid                                                     */
 /* ---------------------------------------------------------------------- */
 
-/* NOT `.layout`, AND THE REASON IS THE CONTAINER RATHER THAN THE GRID.
-   AppShell.css grows `.shell__content` to --page-wide (2680) and the top nav
-   with it for any page that declares `.layout`, and caps every other direct
-   child at --page-col with `.shell:has(.layout) .shell__content >
-   :not(.layout):not(.meas)`. On this screen both halves of that are wrong: the
-   page would hold 1764px of content in a 2680 container, and the hero would be
-   capped and left-aligned by that selector while this grid beside it was not —
-   two left edges, which is the exact failure the selector exists to prevent.
-   Without `.layout` the container settles at --page-col plus its gutters, the
-   nav matches it, and 1240 + gap + rail fills it. The breakpoints are the same
-   two literals app.css uses, for the same reason: a custom property cannot
-   appear in a media query's condition. */
+/* NOT `.layout`, AND THE REASON IS THE GRID RATHER THAN THE CONTAINER.
+   The container and the nav are --page-wide at 2560+ on every route, this one
+   included. `.layout` would spend that on a content column and a wide rail;
+   this screen's form column is a pinned 1240 measure, so it declares its own
+   grid. At 2560+ AppShell.css caps this grid, like the hero above it, at
+   --page-col and aligns it left (`.shell__content > :not(.layout):not(.meas)`),
+   so hero, band and grid share ONE left edge, the wordmark's, and 1240 + gap +
+   rail fills the cap. The breakpoints are the same two literals app.css uses,
+   for the same reason: a custom property cannot appear in a media query's
+   condition. */
 .data-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

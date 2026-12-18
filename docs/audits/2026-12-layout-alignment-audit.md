@@ -108,3 +108,22 @@ Fix direction: check the spacing token between hero and first block.
 ## Cleanup
 
 Throwaway `playwright.audit.config.ts` and `e2e/zz-audit.spec.ts` removed after the run.
+
+## After the fix
+
+Decisions: one wide frame on every page at 2560 and up; Data & Settings aligned like every page; the quarter picker moved out of the nav into Team and Project Estimates; Delivery plans loads with its hero. Measured the same way (Chromium headless through the repo's Playwright harness, in-memory store, seeded editor).
+
+| measure                                  | before                                    | after                                |
+| ---------------------------------------- | ----------------------------------------- | ------------------------------------ |
+| nav x / width, `/data` at 3440           | 812.5 / 1800                              | 436.5 / 2552                         |
+| nav x / width, `/demand` at 3440         | 436.5 / 2552                              | 436.5 / 2552                         |
+| Delivery plans link x, `/demand` at 1920 | 734 (picker in the bar)                   | 605.1                                |
+| Delivery plans link x, `/plans` at 1920  | 602                                       | 605.1                                |
+| Data panel left vs h1 left at 1920       | 271.7 vs 271.7 (aligned; not the failure) | 271.7 vs 271.7                       |
+| h1 left, `/data` at 3440                 | 829.5 (wordmark 829.5)                    | 453.5 (wordmark 453.5), as `/demand` |
+
+Two things the first run of the new guard found that the audit had missed. The active link is weight 500 and the others 400, so whichever link was active widened the bar and pushed every link after it about 2 px right (the Delivery plans link read 602.2 on `/plans` and 604.6 on `/demand` even with the picker gone). Each section link now reserves its bold width (`data-text` plus a hidden `::after`, `AppShell.css`), so no link resizes. And at widths between 1240 and 1399, where Data is one column wider than its 1240 measure, `.meas` centred the panels away from the h1; it now aligns left. At 1920 the panels were already on the h1's edge, so that row is unchanged.
+
+Guard: `e2e/frame.spec.ts` (three widths across all seven routes, plus a per-frame sampler across the Estimates to Delivery plans click at 3440). The chromium floor in `playwright.config.ts` goes from 24 to 28.
+
+Not verified: a classic (non-overlay) scrollbar, as in the caveat above.

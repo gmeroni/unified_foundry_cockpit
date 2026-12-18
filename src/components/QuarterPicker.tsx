@@ -1,11 +1,11 @@
-// Quarter picker for the top nav: a calendar mark + the selected quarter,
-// opening a popover of quarters grouped by year.
+// Quarter picker: a calendar mark + the selected quarter, opening a popover of
+// quarters grouped by year. Placed by QuarterScope.tsx in the hero corner of the
+// two pages it scopes (Team, Project Estimates); it is no longer in the top nav.
 //
-// IT IS THE BAR'S ONE FILLED INDIGO PILL, which is an IA statement rather than
+// IT IS THE PAGE'S ONE FILLED INDIGO PILL, which is an IA statement rather than
 // a paint job. Stripi allows exactly one filled pill per band; this is the only
-// control up here that rewrites every figure on the page, and AppShell renders
-// it only inside the quarter-scoped cluster — so the bar's single focal mark
-// appears on the three views the quarter drives and nowhere else.
+// control on these pages that rewrites every figure on them, and it renders only
+// where it does.
 //
 // THE `disabled` PROP IS GONE AND SO IS THE STATIC INDICATOR IT RENDERED. It
 // drew a dashed, greyed pill on Contract & SOW and Data, which is a control

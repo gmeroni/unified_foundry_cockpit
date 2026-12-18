@@ -32,7 +32,8 @@
   margin-bottom: 0;
 }
 
+/* The error banner under the loading/error hero. */
 .plans-status {
-  margin-block: var(--sp-7);
+  margin-block: var(--sp-5);
   color: var(--c-text-muted);
 }

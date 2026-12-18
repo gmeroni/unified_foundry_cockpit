@@ -1,0 +1,155 @@
+// The page frame, in a real browser: the nav and the content column are the same
+// box on every route, at every width, and a client-side navigation never moves
+// them.
+//
+// WHY THIS IS A MEASUREMENT AND NOT A SCREENSHOT. The failures this guards were
+// all of the kind a picture hides: a nav link 132px left on four of six routes
+// (the quarter picker was in the bar on two), a container 752px narrower and
+// 376px further right at 3440 on the two pages with no `.layout`, a Data column
+// centred in a wider column, and a Delivery plans loading frame with no h1 that
+// collapsed the page for ~50ms on every visit. docs/audits/
+// 2026-12-layout-alignment-audit.md has the numbers and the causes.
+//
+// WHAT "THE SAME" MEANS, per DESIGN.md: the `.topnav` box, every nav link, the
+// wordmark, the first h1 and `.shell__content` agree on x (and, for the nav and
+// the container, width) across routes within a pixel, and the h1 starts where
+// the wordmark does. Only x and width: y legitimately differs by page.
+//
+// THE TRANSITION TEST SAMPLES EVERY ANIMATION FRAME rather than the end state,
+// because the loading frame lasted two or three frames and an end-state check is
+// green on a page that jumped and came back.
+//
+// Data is whatever the seed holds; no assertion depends on a figure.
+
+import type { Page } from '@playwright/test';
+import { expect, gotoRoute, landmark, test } from './fixtures';
+import { NAV_LABEL, ROUTE_NAMES, routeUrl, type RouteName } from './routes';
+
+const WIDTHS = [
+  { width: 1280, height: 800 },
+  { width: 1920, height: 1080 },
+  { width: 3440, height: 1440 },
+] as const;
+
+/** Every route, including the roster view of the Team page. */
+const FRAME_ROUTES: readonly RouteName[] = ROUTE_NAMES;
+
+interface Frame {
+  navX: number;
+  navW: number;
+  linkXs: number[];
+  wordmarkX: number;
+  h1X: number;
+  contentX: number;
+  contentW: number;
+}
+
+/** boundingBox() throughout: tsconfig.node.json gives e2e/ no DOM lib, so a spec cannot
+ *  reach for `document` inside a callback. The page is at scroll 0 when measured. */
+async function box(page: Page, selector: string) {
+  const b = await page.locator(selector).first().boundingBox();
+  if (!b) throw new Error(`frame element missing: ${selector}`);
+  return b;
+}
+
+async function measure(page: Page): Promise<Frame> {
+  const nav = await box(page, '.topnav');
+  const content = await box(page, '.shell__content');
+  const links = page.locator('.topnav__link');
+  const linkXs: number[] = [];
+  for (let i = 0; i < (await links.count()); i++) {
+    const b = await links.nth(i).boundingBox();
+    if (b) linkXs.push(b.x);
+  }
+  return {
+    navX: nav.x,
+    navW: nav.width,
+    linkXs,
+    wordmarkX: (await box(page, '.topnav__brand')).x,
+    h1X: (await box(page, '.shell__content h1')).x,
+    contentX: content.x,
+    contentW: content.width,
+  };
+}
+
+function expectSame(a: Frame, b: Frame, label: string) {
+  const close = (x: number, y: number, what: string) =>
+    expect(Math.abs(x - y), `${label}: ${what} (${x} vs ${y})`).toBeLessThanOrEqual(1);
+  close(a.navX, b.navX, 'nav x');
+  close(a.navW, b.navW, 'nav width');
+  close(a.wordmarkX, b.wordmarkX, 'wordmark x');
+  close(a.h1X, b.h1X, 'h1 x');
+  close(a.contentX, b.contentX, 'content x');
+  close(a.contentW, b.contentW, 'content width');
+  expect(a.linkXs.length, `${label}: nav link count`).toBe(b.linkXs.length);
+  a.linkXs.forEach((x, i) => close(x, b.linkXs[i] ?? Number.NaN, `nav link ${i} x`));
+}
+
+for (const size of WIDTHS) {
+  test(`the frame is identical on every route at ${size.width}px`, async ({ page }) => {
+    await page.setViewportSize(size);
+
+    let first: { route: RouteName; frame: Frame } | null = null;
+    for (const route of FRAME_ROUTES) {
+      await gotoRoute(page, route);
+      const frame = await measure(page);
+
+      // The headline starts where the wordmark does (DESIGN.md), on every page.
+      expect(
+        Math.abs(frame.h1X - frame.wordmarkX),
+        `${route}: h1 x ${frame.h1X} vs wordmark x ${frame.wordmarkX}`,
+      ).toBeLessThanOrEqual(1);
+
+      if (!first) first = { route, frame };
+      else expectSame(first.frame, frame, `${first.route} vs ${route}`);
+    }
+  });
+}
+
+test('a client-side click to Delivery plans never moves the nav or the h1', async ({ page }) => {
+  await page.setViewportSize({ width: 3440, height: 1440 });
+  // Visit it once first: under `next dev` the first hit compiles the route, and
+  // a click that waits seconds for that would sample a page that has not moved.
+  await gotoRoute(page, 'plans');
+  await gotoRoute(page, 'demand');
+
+  // A string, not a function: see box() above. One record per animation frame.
+  await page.evaluate(`(() => {
+    window.__frames = [];
+    window.__run = true;
+    const tick = () => {
+      const nav = document.querySelector('.topnav')?.getBoundingClientRect();
+      const h1 = document.querySelector('.shell__content h1')?.getBoundingClientRect();
+      const content = document.querySelector('.shell__content')?.getBoundingClientRect();
+      window.__frames.push({
+        nav: nav ? [nav.x, nav.width] : [],
+        h1: h1 ? h1.x : null,
+        content: content ? [content.x, content.width] : [],
+      });
+      if (window.__run) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })()`);
+
+  await page.getByRole('link', { name: NAV_LABEL.plans, exact: true }).click();
+  await expect(landmark(page, 'plans')).toBeVisible();
+  // Past the loading frame, the focus move and the entrance animation (260ms).
+  await page.waitForTimeout(1200);
+
+  const frames = (await page.evaluate(
+    '(() => { window.__run = false; return window.__frames; })()',
+  )) as { nav: number[]; h1: number | null; content: number[] }[];
+
+  expect(frames.length, 'the sampler saw frames').toBeGreaterThan(20);
+  const [ref] = frames;
+  if (!ref) throw new Error('no frames sampled');
+  frames.forEach((f, i) => {
+    expect(f.h1, `frame ${i}: the page has an h1`).not.toBeNull();
+    expect(f.nav, `frame ${i}: nav x/width`).toEqual(ref.nav);
+    expect(f.content, `frame ${i}: content x/width`).toEqual(ref.content);
+    expect(f.h1, `frame ${i}: h1 x`).toBe(ref.h1);
+  });
+
+  // The route's own URL, so this proved the click and not a no-op.
+  expect(page.url().endsWith(routeUrl('plans'))).toBe(true);
+});

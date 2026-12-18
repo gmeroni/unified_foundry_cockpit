@@ -38,10 +38,10 @@
 // is TODAY, once, and handed to the model — which Work Orders are archived is a
 // fact about the date, and the model stays pure by being told it.
 //
-// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css widens the
-// container past 1800 only for a page that declares a second region, with
-// `.shell:has(.layout) .shell__content > :not(.layout)` — a DIRECT-CHILD
-// selector at (0,5,0), so a wrapping <div> would absorb it and cancel the
+// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css caps every non-grid child at 1800 in a 2680
+// container, with
+// `.shell__content > :not(.layout)` — a DIRECT-CHILD
+// selector at (0,3,0), so a wrapping <div> would absorb it and cancel the
 // ultrawide behaviour. The rhythm between the blocks is margin, in page.css.
 
 import { useMemo } from 'react';
