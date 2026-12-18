@@ -416,6 +416,238 @@ CREATE TABLE app_user (
 );
 
 -- ---------------------------------------------------------------------------
+-- Per-module permissions (0010). A second axis beside app_user.role: the role
+-- still decides the cockpit, this decides each other module (today: timelines).
+-- An absent row means none. OUTSIDE CLEAR_ORDER like app_user, so no autosave
+-- can erase a grant; the FK cascade is safe because app_user is never cleared.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE user_module_permission (
+  sub        text NOT NULL REFERENCES app_user (sub) ON DELETE CASCADE,
+  module     text NOT NULL,
+  level      text NOT NULL,
+  updated_at text NOT NULL,
+  updated_by text,
+  CONSTRAINT user_module_permission_pkey PRIMARY KEY (sub, module),
+  CONSTRAINT user_module_permission_module_known CHECK (module IN ('timelines')),
+  CONSTRAINT user_module_permission_level_known CHECK (level IN ('none', 'read', 'write'))
+);
+
+-- ---------------------------------------------------------------------------
+-- Timelines (0011): planning boards, rows, dependencies, baselines, people,
+-- quotation links and the change feed. ALL OUTSIDE THE SNAPSHOT and outside
+-- CLEAR_ORDER -- written row by row through /api/timelines under a per-board
+-- row lock, never by writeSnapshot. db/migrations/0011_timelines.sql carries
+-- the whole argument (one row table for three levels, no FK to project, names
+-- but never addresses, rev counters for the change feed, tenths of a man-day).
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE tl_workspace (
+  id           text    PRIMARY KEY,
+  rev          integer NOT NULL DEFAULT 0,
+  timezone     text    NOT NULL DEFAULT 'Europe/Rome',
+  ado_base_url text,
+  updated_at   text    NOT NULL,
+  CONSTRAINT tl_workspace_singleton CHECK (id = 'default'),
+  CONSTRAINT tl_workspace_rev_non_negative CHECK (rev >= 0)
+);
+
+INSERT INTO tl_workspace (id, rev, timezone, ado_base_url, updated_at)
+VALUES ('default', 0, 'Europe/Rome', NULL, '1970-01-01T00:00:00.000Z');
+
+CREATE TABLE tl_area (
+  id         text    PRIMARY KEY,
+  name       text    NOT NULL,
+  position   integer NOT NULL,
+  created_at text    NOT NULL,
+  updated_at text    NOT NULL,
+  CONSTRAINT tl_area_name_trimmed CHECK (name <> '' AND name = btrim(name) AND char_length(name) <= 120)
+);
+
+CREATE UNIQUE INDEX tl_area_name_lower_key ON tl_area (lower(name));
+
+CREATE TABLE tl_person (
+  id          text    PRIMARY KEY,
+  name        text    NOT NULL,
+  full_name   text,
+  area_id     text,
+  role        text,
+  kind        text    NOT NULL DEFAULT 'member',
+  color       text,
+  active      boolean NOT NULL DEFAULT true,
+  legacy_name text,
+  created_at  text    NOT NULL,
+  updated_at  text    NOT NULL,
+  CONSTRAINT tl_person_name_trimmed CHECK (name <> '' AND name = btrim(name) AND char_length(name) <= 120),
+  CONSTRAINT tl_person_kind_known CHECK (kind IN ('member', 'vendor'))
+);
+
+CREATE UNIQUE INDEX tl_person_name_lower_key ON tl_person (lower(name));
+
+CREATE TABLE tl_budget_group (
+  id                text    PRIMARY KEY,
+  name              text    NOT NULL,
+  planned_md_tenths integer,
+  created_at        text    NOT NULL,
+  updated_at        text    NOT NULL,
+  CONSTRAINT tl_budget_group_name_trimmed CHECK (name <> '' AND name = btrim(name) AND char_length(name) <= 120),
+  CONSTRAINT tl_budget_group_md_non_negative CHECK (planned_md_tenths IS NULL OR planned_md_tenths >= 0)
+);
+
+CREATE TABLE tl_board (
+  id                text    PRIMARY KEY,
+  name              text    NOT NULL,
+  lead_id           text,
+  planned_md_tenths integer,
+  budget_group_id   text,
+  dependency_mode   text    NOT NULL DEFAULT 'flexible',
+  working_days      integer NOT NULL DEFAULT 31,
+  ado_feature_id    integer,
+  ado_area_path     text,
+  position          integer NOT NULL,
+  rev               integer NOT NULL DEFAULT 0,
+  legacy_id         text    UNIQUE,
+  archived_at       text,
+  deleted_at        text,
+  deleted_by        text,
+  created_at        text    NOT NULL,
+  created_by        text,
+  updated_at        text    NOT NULL,
+  CONSTRAINT tl_board_name_trimmed CHECK (name <> '' AND name = btrim(name) AND char_length(name) <= 255),
+  CONSTRAINT tl_board_md_non_negative CHECK (planned_md_tenths IS NULL OR planned_md_tenths >= 0),
+  CONSTRAINT tl_board_dependency_mode_known CHECK (dependency_mode IN ('none', 'flexible', 'strict')),
+  CONSTRAINT tl_board_working_days_mask CHECK (working_days BETWEEN 1 AND 127),
+  CONSTRAINT tl_board_ado_feature_positive CHECK (ado_feature_id IS NULL OR ado_feature_id > 0),
+  CONSTRAINT tl_board_rev_non_negative CHECK (rev >= 0)
+);
+
+CREATE TABLE tl_row (
+  id              text    PRIMARY KEY,
+  board_id        text    NOT NULL REFERENCES tl_board (id) ON DELETE CASCADE,
+  parent_id       text    REFERENCES tl_row (id) ON DELETE CASCADE,
+  level           integer NOT NULL,
+  position        integer NOT NULL,
+  num             integer NOT NULL,
+  name            text    NOT NULL DEFAULT '',
+  color           text,
+  owner_id        text,
+  co_owner_id     text,
+  status          text    NOT NULL DEFAULT 'not-started',
+  status_override text,
+  start_date      date,
+  end_date        date,
+  pct             integer NOT NULL DEFAULT 0,
+  effort_tenths   integer,
+  milestone       boolean NOT NULL DEFAULT false,
+  tags            text    NOT NULL DEFAULT '',
+  ado_id          integer,
+  ado_snapshot    text,
+  legacy_id       text,
+  updated_rev     integer NOT NULL DEFAULT 0,
+  deleted_at      text,
+  deleted_by      text,
+  created_at      text    NOT NULL,
+  updated_at      text    NOT NULL,
+  CONSTRAINT tl_row_level_range CHECK (level BETWEEN 1 AND 3),
+  CONSTRAINT tl_row_level_parent CHECK ((level = 1) = (parent_id IS NULL)),
+  CONSTRAINT tl_row_num_positive CHECK (num > 0),
+  CONSTRAINT tl_row_name_length CHECK (char_length(name) <= 255),
+  CONSTRAINT tl_row_status_known CHECK (status IN ('not-started', 'in-progress', 'done', 'on-hold')),
+  CONSTRAINT tl_row_status_override_known CHECK (status_override IS NULL OR status_override IN ('not-started', 'in-progress', 'done', 'on-hold')),
+  CONSTRAINT tl_row_dates_ordered CHECK (start_date IS NULL OR end_date IS NULL OR start_date <= end_date),
+  CONSTRAINT tl_row_pct_range CHECK (pct BETWEEN 0 AND 100),
+  CONSTRAINT tl_row_effort_scale CHECK (effort_tenths IS NULL OR effort_tenths IN (0, 5) OR (effort_tenths BETWEEN 10 AND 300 AND effort_tenths % 10 = 0)),
+  CONSTRAINT tl_row_ado_positive CHECK (ado_id IS NULL OR ado_id > 0),
+  CONSTRAINT tl_row_tags_length CHECK (char_length(tags) <= 2000)
+);
+
+CREATE UNIQUE INDEX tl_row_board_num_key ON tl_row (board_id, num) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX tl_row_board_legacy_key ON tl_row (board_id, legacy_id) WHERE legacy_id IS NOT NULL;
+CREATE INDEX tl_row_board_parent_idx ON tl_row (board_id, parent_id, position);
+CREATE INDEX tl_row_parent_idx ON tl_row (parent_id);
+
+CREATE TABLE tl_dependency (
+  id          text    PRIMARY KEY,
+  board_id    text    NOT NULL REFERENCES tl_board (id) ON DELETE CASCADE,
+  pred_id     text    NOT NULL REFERENCES tl_row (id) ON DELETE CASCADE,
+  succ_id     text    NOT NULL REFERENCES tl_row (id) ON DELETE CASCADE,
+  type        text    NOT NULL DEFAULT 'FS',
+  lag_days    integer NOT NULL DEFAULT 0,
+  updated_rev integer NOT NULL DEFAULT 0,
+  created_at  text    NOT NULL,
+  updated_at  text    NOT NULL,
+  CONSTRAINT tl_dependency_pair_key UNIQUE (pred_id, succ_id),
+  CONSTRAINT tl_dependency_not_self CHECK (pred_id <> succ_id),
+  CONSTRAINT tl_dependency_type_known CHECK (type IN ('FS', 'SS', 'FF', 'SF')),
+  CONSTRAINT tl_dependency_lag_range CHECK (lag_days BETWEEN -365 AND 365)
+);
+
+CREATE INDEX tl_dependency_board_idx ON tl_dependency (board_id);
+CREATE INDEX tl_dependency_succ_idx ON tl_dependency (succ_id);
+
+CREATE TABLE tl_baseline (
+  id         text PRIMARY KEY,
+  board_id   text NOT NULL REFERENCES tl_board (id) ON DELETE CASCADE,
+  name       text NOT NULL,
+  created_at text NOT NULL,
+  created_by text,
+  CONSTRAINT tl_baseline_name_trimmed CHECK (name <> '' AND name = btrim(name) AND char_length(name) <= 120)
+);
+
+CREATE INDEX tl_baseline_board_idx ON tl_baseline (board_id);
+
+CREATE TABLE tl_baseline_row (
+  baseline_id   text    NOT NULL REFERENCES tl_baseline (id) ON DELETE CASCADE,
+  row_id        text    NOT NULL,
+  start_date    date,
+  end_date      date,
+  effort_tenths integer,
+  status        text    NOT NULL,
+  pct           integer NOT NULL,
+  CONSTRAINT tl_baseline_row_pkey PRIMARY KEY (baseline_id, row_id)
+);
+
+CREATE TABLE tl_board_quotation (
+  board_id   text    NOT NULL REFERENCES tl_board (id) ON DELETE CASCADE,
+  project_id text    NOT NULL,
+  position   integer NOT NULL,
+  linked_at  text    NOT NULL,
+  linked_by  text,
+  CONSTRAINT tl_board_quotation_pkey PRIMARY KEY (board_id, project_id),
+  CONSTRAINT tl_board_quotation_project_trimmed CHECK (project_id <> '' AND project_id = btrim(project_id))
+);
+
+CREATE INDEX tl_board_quotation_project_idx ON tl_board_quotation (project_id);
+
+CREATE TABLE tl_change (
+  scope     text    NOT NULL,
+  scope_id  text    NOT NULL,
+  rev       integer NOT NULL,
+  seq       integer NOT NULL,
+  at        text    NOT NULL,
+  actor     text,
+  entity    text    NOT NULL,
+  entity_id text    NOT NULL,
+  op        text    NOT NULL,
+  diff      jsonb   NOT NULL,
+  CONSTRAINT tl_change_pkey PRIMARY KEY (scope, scope_id, rev, seq),
+  CONSTRAINT tl_change_scope_known CHECK (scope IN ('board', 'workspace'))
+);
+
+CREATE INDEX tl_change_entity_idx ON tl_change (scope_id, entity_id);
+CREATE INDEX tl_change_at_idx ON tl_change (at);
+
+CREATE TABLE tl_op (
+  op_id      text  PRIMARY KEY,
+  scope      text  NOT NULL,
+  scope_id   text  NOT NULL,
+  applied_at text  NOT NULL,
+  result     jsonb NOT NULL
+);
+
+CREATE INDEX tl_op_applied_at_idx ON tl_op (applied_at);
+
+-- ---------------------------------------------------------------------------
 -- Migration bookkeeping. Created by the runner before the first migration, so
 -- it is declared IF NOT EXISTS here too -- this file documents the whole store.
 -- ---------------------------------------------------------------------------

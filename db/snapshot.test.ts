@@ -384,6 +384,32 @@ describe('CLEAR_ORDER', () => {
     app_user: 'the Auth0 sub -> role map; owned by migration 0003, and autosave would empty it',
     source_import:
       'imported plan and DevOps files; migration 0008. Append-only, and Import or a stale tab must not erase them',
+    user_module_permission:
+      'per-module grants beside app_user.role; migration 0010, and autosave would erase every grant',
+    tl_workspace:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_area:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_person:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_budget_group:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_board:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_row:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_dependency:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_baseline:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_baseline_row:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_board_quotation:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_change:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_op:
+      'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
   };
 
   it('clears every table that IS part of the snapshot', async () => {
@@ -404,6 +430,15 @@ describe('CLEAR_ORDER', () => {
     // it is the one whose failure is catastrophic and silent. A reviewer
     // skimming this file should see the sentence.
     expect(CLEAR_ORDER).not.toContain('app_user');
+  });
+
+  it('does NOT clear any Timelines table or module grant', () => {
+    // Timelines is edited row by row by several people at once; a whole-snapshot
+    // write that cleared it would erase everybody else's plan on every autosave.
+    for (const table of CLEAR_ORDER) {
+      expect(table.startsWith('tl_')).toBe(false);
+    }
+    expect(CLEAR_ORDER).not.toContain('user_module_permission');
   });
 
   it('survives a real write with a role in the table', async () => {

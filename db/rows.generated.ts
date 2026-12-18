@@ -189,6 +189,161 @@ export interface DbSow {
   end_date: string | null;
 }
 
+export interface DbTlArea {
+  id: string;
+  name: string;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbTlBaseline {
+  id: string;
+  board_id: string;
+  name: string;
+  created_at: string;
+  created_by: string | null;
+}
+
+export interface DbTlBaselineRow {
+  baseline_id: string;
+  row_id: string;
+  start_date: string | null;
+  end_date: string | null;
+  effort_tenths: number | null;
+  status: string;
+  pct: number;
+}
+
+export interface DbTlBoard {
+  id: string;
+  name: string;
+  lead_id: string | null;
+  planned_md_tenths: number | null;
+  budget_group_id: string | null;
+  dependency_mode: string;
+  working_days: number;
+  ado_feature_id: number | null;
+  ado_area_path: string | null;
+  position: number;
+  rev: number;
+  legacy_id: string | null;
+  archived_at: string | null;
+  deleted_at: string | null;
+  deleted_by: string | null;
+  created_at: string;
+  created_by: string | null;
+  updated_at: string;
+}
+
+export interface DbTlBoardQuotation {
+  board_id: string;
+  project_id: string;
+  position: number;
+  linked_at: string;
+  linked_by: string | null;
+}
+
+export interface DbTlBudgetGroup {
+  id: string;
+  name: string;
+  planned_md_tenths: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbTlChange {
+  scope: string;
+  scope_id: string;
+  rev: number;
+  seq: number;
+  at: string;
+  actor: string | null;
+  entity: string;
+  entity_id: string;
+  op: string;
+  diff: unknown;
+}
+
+export interface DbTlDependency {
+  id: string;
+  board_id: string;
+  pred_id: string;
+  succ_id: string;
+  type: string;
+  lag_days: number;
+  updated_rev: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbTlOp {
+  op_id: string;
+  scope: string;
+  scope_id: string;
+  applied_at: string;
+  result: unknown;
+}
+
+export interface DbTlPerson {
+  id: string;
+  name: string;
+  full_name: string | null;
+  area_id: string | null;
+  role: string | null;
+  kind: string;
+  color: string | null;
+  active: boolean;
+  legacy_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbTlRow {
+  id: string;
+  board_id: string;
+  parent_id: string | null;
+  level: number;
+  position: number;
+  num: number;
+  name: string;
+  color: string | null;
+  owner_id: string | null;
+  co_owner_id: string | null;
+  status: string;
+  status_override: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  pct: number;
+  effort_tenths: number | null;
+  milestone: boolean;
+  tags: string;
+  ado_id: number | null;
+  ado_snapshot: string | null;
+  legacy_id: string | null;
+  updated_rev: number;
+  deleted_at: string | null;
+  deleted_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbTlWorkspace {
+  id: string;
+  rev: number;
+  timezone: string;
+  ado_base_url: string | null;
+  updated_at: string;
+}
+
+export interface DbUserModulePermission {
+  sub: string;
+  module: string;
+  level: string;
+  updated_at: string;
+  updated_by: string | null;
+}
+
 /** Every table in the schema, keyed by its SQL name. */
 export interface TableRows {
   allocation: DbAllocation;
@@ -215,4 +370,17 @@ export interface TableRows {
   skill_profile: DbSkillProfile;
   source_import: DbSourceImport;
   sow: DbSow;
+  tl_area: DbTlArea;
+  tl_baseline: DbTlBaseline;
+  tl_baseline_row: DbTlBaselineRow;
+  tl_board: DbTlBoard;
+  tl_board_quotation: DbTlBoardQuotation;
+  tl_budget_group: DbTlBudgetGroup;
+  tl_change: DbTlChange;
+  tl_dependency: DbTlDependency;
+  tl_op: DbTlOp;
+  tl_person: DbTlPerson;
+  tl_row: DbTlRow;
+  tl_workspace: DbTlWorkspace;
+  user_module_permission: DbUserModulePermission;
 }
