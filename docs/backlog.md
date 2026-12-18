@@ -472,3 +472,22 @@ building it.
   group-aware rule into the shared engine so the picker stops offering it.
 - **XLSX export** is F2. **In-app import wizard** is F3. They are repeated here
   because the first thing a user asks is whether they exist.
+- **Smaller gaps left in the v1 surfaces.** None blocks a planner's day; each was
+  judged and left:
+  - a "Retry now" on the save pill (the queue retries on its own backoff);
+  - a bulk "add tag" in the selection bar (bulk set replaces tags today);
+  - screens for deleted items (trash) and for workspace settings beyond time zone,
+    DevOps base URL and budget groups;
+  - pruning people a board no longer references from the client's known-person set;
+  - moving focus sensibly when a permission downgrade removes the focused control;
+  - hovering a row highlights it in both panes (only the pane under the pointer today);
+  - "Change colour" on a group's row menu (the colour is set in the drawer);
+  - the DevOps column is empty until a cockpit reader opens the commercial panel;
+  - a person picker that hides the owner when choosing the co-owner;
+  - holding toasts while the item drawer is open (design §6.1).
+- **A cockpit bug found on the way, outside this module.** In
+  `src/styles/recipes.css` (`.rail`) and `src/views/Contract/contract.css` (`.ct-hb`),
+  re-pointing `--c-hatch` ink or gap on the element does nothing, because a custom
+  property that references others resolves where it is declared, not where it is
+  used. _Fix:_ declare the hatch gradient on the element (or register the parts with
+  `@property` and compose them there).
