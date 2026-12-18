@@ -17,7 +17,7 @@
 // `canLink` with no links shows "Link a quotation", which calls `onLink`: the
 // board frame owns the picker dialog.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui';
 import { useBoard, useUserPrefs } from '@/state/timelines';
 import { CommercialPanel } from './CommercialPanel';
@@ -40,6 +40,24 @@ export function CommercialStrip({ boardId, canLink, onLink }: CommercialStripPro
   const { prefs } = useUserPrefs(sub);
   const res = useCommercial(boardId, cockpit);
   const [open, setOpen] = useState(false);
+
+  // REFETCH WHEN THE LINKS CHANGE, AND ONLY ONCE THE CHANGE IS SAVED. The figures are
+  // computed server-side from the saved links, and the resource above fetches once per
+  // board, so linking or unlinking a quotation left the strip showing the old answer until
+  // a reload (found by e2e/timelines-commercial.spec.ts). The link is applied here at once
+  // and saved a moment later; asking before the save lands would fetch the old links again,
+  // hence the `pending === 0` gate.
+  const linkKey = useBoard((s) => s.links.map((l) => l.projectId).join(','));
+  const saved = useBoard((s) => s.save.pending === 0);
+  // Null when this strip mounted mid-save (a first link mounts it): its first fetch may
+  // have missed the link, so the first settled state refetches too.
+  const fetchedFor = useRef<string | null>(saved ? linkKey : null);
+  const { reload } = res;
+  useEffect(() => {
+    if (!saved || fetchedFor.current === linkKey) return;
+    fetchedFor.current = linkKey;
+    reload();
+  }, [saved, linkKey, reload]);
 
   if (!cockpit || res.status === 'idle' || res.status === 'loading') return null;
   if (res.status === 'error') {

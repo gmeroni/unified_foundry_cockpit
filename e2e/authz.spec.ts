@@ -49,7 +49,7 @@
 // nothing else would and every later test would then fail as a revoked user.
 
 import type { APIRequestContext } from '@playwright/test';
-import { E2E_SUBS, sessionRequest, STORAGE_STATE } from './auth';
+import { E2E_MODULE_PERSONAS, E2E_SUBS, sessionRequest, STORAGE_STATE } from './auth';
 import { expect, gotoRoute, landmark, readState, test, writeState } from './fixtures';
 import {
   ADMIN_URL,
@@ -312,7 +312,10 @@ test.describe('an admin', () => {
     const { users } = (await listing.json()) as UserListing;
 
     const bySub = new Map(users.map((user) => [user.sub, user]));
-    expect([...bySub.keys()].sort()).toEqual(Object.values(E2E_SUBS).sort());
+    // THE FOUR ROLE IDENTITIES AND THE TWO TIMELINES PERSONAS auth.setup.ts also seeds
+    // (e2e/auth.ts E2E_MODULE_PERSONAS): the panel lists everyone, so the set is six.
+    const personaSubs = Object.values(E2E_MODULE_PERSONAS).map((p) => p.sub);
+    expect([...bySub.keys()].sort()).toEqual([...Object.values(E2E_SUBS), ...personaSubs].sort());
 
     for (const [role, sub] of Object.entries(E2E_SUBS) as [Role, string][]) {
       const user = bySub.get(sub);

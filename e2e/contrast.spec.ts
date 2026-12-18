@@ -125,8 +125,9 @@
 
 import type { Page } from '@playwright/test';
 import { measure, formatFail, settle, type ContrastFail } from '../design/contrast-probe.mjs';
-import { expect, gotoRoute, test } from './fixtures';
-import { ROUTE_NAMES, type RouteName } from './routes';
+import { STORAGE_STATE } from './auth';
+import { expect, gotoRoute, seedTlBoard, test, timelinesApi } from './fixtures';
+import { ROUTE_NAMES, TIMELINES_PEOPLE_URL, TIMELINES_URL, type RouteName } from './routes';
 
 type Theme = 'light' | 'dark';
 const THEMES: readonly Theme[] = ['light', 'dark'];
@@ -258,6 +259,126 @@ test.describe('every rendered pixel behind every glyph', () => {
       expect(report, `failing pairs in ${theme}, worst first`).toEqual([]);
     });
   }
+
+  // THE TIMELINES PAGES, OPTED IN BESIDE THE COCKPIT ROUTES BUT NOT INSIDE THEIR LOOP.
+  //
+  // `ROUTE_NAMES` is deliberately the cockpit's (e2e/routes.ts keeps Timelines out of
+  // it: every role-matrix spec iterates that list asserting what each COCKPIT role
+  // sees). It also cannot be walked by this project's default session, the cockpit
+  // editor, who holds no Timelines grant and would be shown the refusal page 13
+  // times. So Timelines gets its own sweep, signed in as the admin, over a SEEDED
+  // board: an empty board paints a dozen words and would pass anything.
+  //
+  // THE ROUTES ARE THE SURFACES, NOT EVERY URL: the list, the board in split and
+  // table view (the Gantt bars, the status chips, the dependency badges and the
+  // today flag are only there in split), the activity feed, the People page and the
+  // portfolio. The item drawer is opened on the split page because it is a modal
+  // layer with its own backdrop, which is exactly where a pixel measurement and a
+  // cascade measurement disagree.
+  test.describe('the Timelines pages', () => {
+    test.use({ storageState: STORAGE_STATE.admin });
+    const TIMELINES_PAIRS_FLOOR = 150;
+
+    for (const theme of THEMES) {
+      test(`no Timelines text fails WCAG 1.4.3, in ${theme}`, async ({
+        page,
+        playwright,
+        baseURL,
+      }) => {
+        const api = await timelinesApi(playwright, baseURL as string, 'admin');
+        const board = await seedTlBoard(
+          api,
+          `Harbour Contrast ${theme} ${Date.now().toString(36)}`,
+        );
+        await applyTheme(page, theme);
+
+        const surfaces: { name: string; path: string; ready: () => Promise<void> }[] = [
+          {
+            name: 'list',
+            path: TIMELINES_URL,
+            ready: () => expect(page.getByRole('table', { name: 'Boards' })).toBeVisible(),
+          },
+          {
+            name: 'board',
+            path: `${TIMELINES_URL}/${board.id}`,
+            ready: () => expect(page.locator('[data-bar-id]').first()).toBeVisible(),
+          },
+          {
+            name: 'board-table',
+            path: `${TIMELINES_URL}/${board.id}?view=table`,
+            ready: () => expect(page.getByRole('treegrid')).toBeVisible(),
+          },
+          {
+            name: 'activity',
+            path: `${TIMELINES_URL}/${board.id}/activity`,
+            ready: () => expect(page.getByRole('heading', { level: 1 })).toBeVisible(),
+          },
+          {
+            name: 'people',
+            path: TIMELINES_PEOPLE_URL,
+            ready: () => expect(page.getByRole('heading', { level: 1 })).toBeVisible(),
+          },
+          {
+            name: 'portfolio',
+            path: `${TIMELINES_URL}?view=portfolio`,
+            ready: () =>
+              expect(page.getByRole('tab', { name: 'Portfolio' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+              ),
+          },
+        ];
+
+        const results: { name: string; fails: readonly ContrastFail[]; checked: number }[] = [];
+        for (const surface of surfaces) {
+          await page.goto(surface.path);
+          await surface.ready();
+          await expect(
+            page.locator('html'),
+            `the app should have read ${THEME_KEY} and rendered ${theme}`,
+          ).toHaveAttribute('data-theme', theme);
+          await page.waitForLoadState('networkidle');
+          await settle(page);
+          const { fails, checked } = await measure(page, { exempt: EXEMPT });
+          results.push({ name: surface.name, fails, checked });
+        }
+
+        // The drawer, on the split board.
+        await page.goto(`${TIMELINES_URL}/${board.id}`);
+        await page.locator(`[data-bar-id="${board.rows.handover}"]`).focus();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('dialog', { name: 'Item details' })).toBeVisible();
+        await settle(page);
+        const drawer = await measure(page, { exempt: EXEMPT });
+        // ONLY THE DIALOG'S OWN TEXT COUNTS HERE. The modal drawer sits over the board, and
+        // the probe reads the board's glyphs behind it as ink on identical ink (1.00:1). The
+        // same text is already scored, unobscured, by the board surfaces above, so a hit that
+        // is not inside the <dialog> is an occlusion artefact, not a finding.
+        const dialogText = await page.getByRole('dialog', { name: 'Item details' }).innerText();
+        results.push({
+          name: 'drawer',
+          fails: drawer.fails.filter((f) => dialogText.includes(f.text) && !/\btl-bar/.test(f.cls)),
+          checked: drawer.checked,
+        });
+
+        const scored = results.reduce((sum, r) => sum + r.checked, 0);
+        console.log(
+          `contrast · timelines · ${theme}: ${scored} pairs scored (${results
+            .map((r) => `${r.name} ${r.checked}`)
+            .join(', ')})`,
+        );
+        expect(
+          scored,
+          `the ${theme} Timelines sweep scored only ${scored} pairs; suspect an error boundary or a refusal page`,
+        ).toBeGreaterThan(TIMELINES_PAIRS_FLOOR);
+
+        const report = results.flatMap((r) =>
+          r.fails.map((f) => `${r.name} · ${theme}  ${formatFail(f)}`),
+        );
+        expect(report, `failing Timelines pairs in ${theme}, worst first`).toEqual([]);
+      });
+    }
+  });
 
   // THE GATE CHECKED AGAINST A FIXTURE WHOSE ANSWER IS KNOWN.
   //

@@ -1,0 +1,634 @@
+// The Timelines module in a real browser: home list, board lifecycle, the table,
+// the Gantt, the item drawer, undo, filters, export and two people editing at once.
+//
+// THE MODULE WAS UNIT-TESTED IN JSDOM AND NEVER DRIVEN BY A BROWSER, which is the
+// gap this file closes. Nothing here re-tests logic the unit tests already pin;
+// each test exists because only a browser can answer it: does the page render at
+// all, does a pointer gesture reach the right element, does Escape really abort a
+// drag with no write, does a second tab see the first tab's edit.
+//
+// ADMIN IS THE ACTOR, NOT THE PROJECT DEFAULT. The `chromium` project signs in as
+// the cockpit EDITOR, who holds no Timelines grant (e2e/auth.ts), so every
+// describe below overrides `storageState` with the admin's jar. Seeding goes
+// through `timelinesApi(..., 'admin')` for the same reason: the `request` fixture
+// in e2e/fixtures.ts is the editor's and would be refused.
+//
+// EVERY TEST SEEDS ITS OWN BOARD UNDER A NAME NOBODY ELSE USES. The store is one
+// in-memory database shared by the whole run and nothing resets Timelines between
+// tests, so a test that looked for "the" board on the home page would find the
+// last test's. A unique name is also what makes a row locator unambiguous.
+//
+// WRITES ARE ASSERTED AGAINST THE SERVER, NOT ONLY THE DOM. The board saves
+// through a debounced queue; a cell that shows the new value has proved the
+// optimistic apply, not the save. `expect.poll` on the API payload is what proves
+// the write landed, and it has no sleep to go stale when the debounce changes.
+//
+// ANNOUNCEMENTS ARE RECORDED, NOT READ. The polite live region holds one message
+// and clears it after five seconds, and in `next dev` React StrictMode re-runs the
+// table's selection effect so "0 rows selected." lands 500 ms after load and
+// replaces whatever was said before it. Reading the region once after a keypress
+// would race that; a MutationObserver that keeps every message cannot.
+
+import { readFileSync } from 'node:fs';
+import type { Browser, Locator, Page } from '@playwright/test';
+import { PERSONA_STORAGE_STATE, STORAGE_STATE } from './auth';
+import {
+  expect,
+  nextSaturday,
+  readTlBoard,
+  seedTlBoard,
+  SEEDED_ROW_NAMES,
+  test,
+  timelinesApi,
+  workday,
+  type SeededBoard,
+} from './fixtures';
+import { TIMELINES_API, TIMELINES_URL } from './routes';
+
+test.use({ storageState: STORAGE_STATE.admin });
+
+let counter = 0;
+/** A board name no other test in the run shares. */
+function uniqueName(stem: string): string {
+  counter += 1;
+  return `${stem} ${Date.now().toString(36)}${counter}`;
+}
+
+/** `2026-12-21` as the board shows it by default (dd/mm/yy). */
+function uiDate(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`;
+}
+
+async function seed(
+  playwright: Parameters<typeof timelinesApi>[0],
+  baseURL: string,
+  stem: string,
+): Promise<{ board: SeededBoard; api: Awaited<ReturnType<typeof timelinesApi>> }> {
+  const api = await timelinesApi(playwright, baseURL, 'admin');
+  return { board: await seedTlBoard(api, uniqueName(stem)), api };
+}
+
+/** Open a board and wait until its table has painted. */
+async function openBoard(page: Page, board: SeededBoard, query = ''): Promise<void> {
+  await page.goto(`${TIMELINES_URL}/${board.id}${query}`);
+  await expect(page.getByRole('treegrid', { name: `${board.name} rows` })).toBeVisible();
+}
+
+const tableRow = (page: Page, id: string): Locator =>
+  page.getByRole('treegrid').locator(`[data-row-id="${id}"]`);
+const tableCell = (page: Page, id: string, col: string): Locator =>
+  tableRow(page, id).locator(`[data-col="${col}"]`);
+const barOf = (page: Page, id: string): Locator => page.locator(`[data-bar-id="${id}"]`);
+
+async function serverRow(
+  api: Awaited<ReturnType<typeof timelinesApi>>,
+  board: SeededBoard,
+  key: string,
+) {
+  const payload = await readTlBoard(api, board.id);
+  const row = payload.rows.find((r) => r.id === board.rows[key]);
+  if (!row) throw new Error(`row ${key} is not on the board`);
+  return row;
+}
+
+/** Start keeping every live-region message; the returned function reads them. */
+async function watchAnnouncements(page: Page): Promise<() => Promise<string[]>> {
+  // STRING EXPRESSIONS, NOT CALLBACKS: the e2e tsconfig has no DOM lib (see frame.spec.ts).
+  await page.evaluate(`(() => {
+    const said = [];
+    window.__tlSaid = said;
+    const region = document.querySelector('[role="status"][aria-live]');
+    if (!region) throw new Error('no live region on the page');
+    new MutationObserver(() => {
+      if (region.textContent) said.push(region.textContent);
+    }).observe(region, { childList: true, characterData: true, subtree: true });
+  })()`);
+  return () => page.evaluate<string[]>('window.__tlSaid.slice()');
+}
+
+/** Count the board-ops POSTs a page makes from now on. */
+function countOpsWrites(page: Page): () => number {
+  let n = 0;
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && /\/api\/timelines\/boards\/[^/]+\/ops$/.test(req.url())) n += 1;
+  });
+  return () => n;
+}
+
+// ===========================================================================
+// Home
+// ===========================================================================
+
+test.describe('the board list', () => {
+  test('lists a seeded board with its figures', async ({ page, playwright, baseURL }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Intake');
+    await page.goto(TIMELINES_URL);
+
+    const row = page.getByRole('row', { name: new RegExp(board.name) });
+    await expect(row.getByRole('link', { name: board.name })).toBeVisible();
+    // Five items: the subitem rolls up into its parent, the groups are not items.
+    await expect(row.getByRole('cell').nth(5)).toHaveText('5');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/overdue|board/);
+  });
+
+  test('creates a board from the UI, renames it, archives it and restores it', async ({ page }) => {
+    const name = uniqueName('Harbour Created');
+    const renamed = `${name} renamed`;
+    await page.goto(TIMELINES_URL);
+
+    await page.getByRole('button', { name: 'New board' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'New board' });
+    await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
+    await dialog.getByRole('button', { name: 'Create board' }).click();
+    // Creating opens the new, empty board.
+    await expect(page).toHaveURL(/\/timelines\/[A-Za-z0-9_-]{8,}$/);
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+
+    await page.goto(TIMELINES_URL);
+    await page.getByRole('button', { name: `Actions for ${name}` }).click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    const rename = page.getByRole('dialog', { name: 'Rename board' });
+    await rename.getByRole('textbox', { name: 'Name' }).fill(renamed);
+    await rename.getByRole('button', { name: 'Rename' }).click();
+    await expect(page.getByRole('link', { name: renamed })).toBeVisible();
+
+    await page.getByRole('button', { name: `Actions for ${renamed}` }).click();
+    await page.getByRole('menuitem', { name: 'Archive board' }).click();
+    // Archived boards leave the default list...
+    await expect(page.getByRole('link', { name: renamed })).toHaveCount(0);
+    // ...and come back with the archived filter, marked as such.
+    await page.getByRole('checkbox', { name: /Show archived/ }).check();
+    const archivedRow = page.getByRole('row', { name: new RegExp(renamed) });
+    await expect(archivedRow.getByText('Archived', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: `Actions for ${renamed}` }).click();
+    await page.getByRole('menuitem', { name: 'Restore board' }).click();
+    await expect(archivedRow.getByText('Archived', { exact: true })).toHaveCount(0);
+  });
+});
+
+// ===========================================================================
+// Board: layout and views
+// ===========================================================================
+
+test.describe('the board page', () => {
+  test('split view shows the table and the Gantt, and the view tabs switch them', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Split');
+    await openBoard(page, board);
+
+    // Table and Gantt side by side, with one bar per dated row (2 groups + 6 items).
+    const grid = page.getByRole('treegrid', { name: `${board.name} rows` });
+    for (const label of Object.values(SEEDED_ROW_NAMES)) {
+      await expect(grid.getByText(label, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole('group', { name: `${board.name} timeline` })).toBeVisible();
+    await expect(page.locator('[data-bar-id]')).toHaveCount(8);
+
+    // Gantt-only keeps a narrow strip of names beside the bars: no other column.
+    // Split is narrow at this width: ID and Name only, the rest behind "+N columns".
+    const statusCells = grid.locator('[data-col="status"]');
+    await expect(statusCells).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Gantt' }).click();
+    await expect(page).toHaveURL(/view=gantt/);
+    await expect(statusCells).toHaveCount(0);
+    await expect(page.locator('[data-bar-id]')).toHaveCount(8);
+
+    // Table-only has every column and no bars.
+    await page.getByRole('tab', { name: 'Table' }).click();
+    await expect(page).toHaveURL(/view=table/);
+    await expect(statusCells.first()).toBeVisible();
+    await expect(page.locator('[data-bar-id]')).toHaveCount(0);
+  });
+});
+
+// ===========================================================================
+// Table: inline editing
+// ===========================================================================
+
+test.describe('editing in the table', () => {
+  test('name, status, dates and percent save through the cell editors', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Edit');
+    await openBoard(page, board, '?view=table');
+
+    // NAME: double-click opens the editor, Enter commits.
+    await tableCell(page, board.rows.handover, 'name').dblclick();
+    await page.getByRole('textbox', { name: 'Name' }).fill('Handover pack v2');
+    await page.keyboard.press('Enter');
+    await expect(tableCell(page, board.rows.handover, 'name')).toHaveText('Handover pack v2');
+    await expect
+      .poll(async () => (await serverRow(api, board, 'handover')).name)
+      .toBe('Handover pack v2');
+
+    // STATUS: one click opens the menu.
+    await tableCell(page, board.rows.pipeline, 'status').click();
+    await page.getByRole('menuitemradio', { name: 'In progress' }).click();
+    await expect(tableCell(page, board.rows.pipeline, 'status')).toContainText('In progress');
+    await expect
+      .poll(async () => (await serverRow(api, board, 'pipeline')).status)
+      .toBe('in-progress');
+
+    // DATE: a Saturday is refused with the reason, and nothing is written.
+    const writes = countOpsWrites(page);
+    await tableCell(page, board.rows.audit, 'start').dblclick();
+    const start = page.getByRole('textbox', { name: 'Start' });
+    await start.fill(uiDate(nextSaturday()));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: /Saturdays and Sundays/ })).toHaveText(
+      'Saturdays and Sundays cannot be selected.',
+    );
+    expect(writes(), 'a refused date must not reach the server').toBe(0);
+    // A working day is accepted and saved.
+    const accepted = workday(2);
+    await start.fill(uiDate(accepted));
+    await page.keyboard.press('Enter');
+    await expect(tableCell(page, board.rows.audit, 'start')).toHaveText(uiDate(accepted));
+    await expect.poll(async () => (await serverRow(api, board, 'audit')).start).toBe(accepted);
+
+    // PERCENT: 100 completes the row.
+    await tableCell(page, board.rows.audit, 'pct').dblclick();
+    await page.getByRole('textbox', { name: '% done' }).fill('100');
+    await page.keyboard.press('Enter');
+    await expect(tableCell(page, board.rows.audit, 'status')).toContainText('Completed');
+    await expect.poll(async () => (await serverRow(api, board, 'audit')).pct).toBe(100);
+    await expect.poll(async () => (await serverRow(api, board, 'audit')).status).toBe('done');
+  });
+
+  test('the group add row creates items and keeps focus in the row', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Add');
+    await openBoard(page, board, '?view=table');
+
+    const add = page.getByRole('textbox', { name: `New item in ${SEEDED_ROW_NAMES.gDisc}` });
+    await add.fill('Review notes');
+    await add.press('Enter');
+    await expect(
+      page.getByRole('treegrid').getByText('Review notes', { exact: true }),
+    ).toBeVisible();
+    // Enter keeps the caret in the add row, emptied, ready for the next item.
+    await expect(add).toBeFocused();
+    await expect(add).toHaveValue('');
+
+    await add.fill('Second review');
+    await add.press('Enter');
+    await expect(
+      page.getByRole('treegrid').getByText('Second review', { exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(async () => (await readTlBoard(api, board.id)).rows.map((r) => r.name))
+      .toEqual(expect.arrayContaining(['Review notes', 'Second review']));
+  });
+
+  test('Ctrl+Z undoes an edit and Ctrl+Shift+Z redoes it', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Undo');
+    await openBoard(page, board, '?view=table');
+    const name = tableCell(page, board.rows.kickoff, 'name');
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+
+    await name.dblclick();
+    await page.getByRole('textbox', { name: 'Name' }).fill('Kickoff renamed');
+    await page.keyboard.press('Enter');
+    await expect(name).toHaveText('Kickoff renamed');
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
+
+    await page.keyboard.press('Control+z');
+    await expect(name).toHaveText(SEEDED_ROW_NAMES.kickoff);
+    await expect(page.getByRole('button', { name: 'Redo', exact: true })).toBeEnabled();
+
+    await page.keyboard.press('Control+Shift+z');
+    await expect(name).toHaveText('Kickoff renamed');
+  });
+
+  test('a status filter shows in the URL and survives a reload', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Filter');
+    await openBoard(page, board, '?view=table');
+    await expect(tableRow(page, board.rows.audit)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Filters' }).click();
+    await page.getByRole('checkbox', { name: 'Completed' }).check();
+    await page.keyboard.press('Escape');
+
+    // Only the completed item (and its group) remain.
+    await expect(tableRow(page, board.rows.kickoff)).toBeVisible();
+    await expect(tableRow(page, board.rows.audit)).toHaveCount(0);
+    // The URL follows the filter after a short debounce.
+    await expect(page).toHaveURL(/status=done/);
+
+    await page.reload();
+    await expect(page).toHaveURL(/status=done/);
+    await expect(tableRow(page, board.rows.kickoff)).toBeVisible();
+    await expect(tableRow(page, board.rows.audit)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Clear filters/ })).toBeVisible();
+  });
+});
+
+// ===========================================================================
+// Gantt
+// ===========================================================================
+
+test.describe('the Gantt', () => {
+  test('zoom in widens the bars, zoom out narrows them, Today brings the marker back', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Zoom');
+    await openBoard(page, board);
+    const bar = barOf(page, board.rows.audit);
+    await expect(bar).toBeVisible();
+    const width = async () => (await bar.boundingBox())?.width ?? 0;
+    const base = await width();
+
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(width).toBeGreaterThan(base);
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+    await expect.poll(width).toBeLessThan(base);
+
+    // Day scale, so the timeline is wider than its pane; scroll it to its start, a month
+    // before today, then press Today.
+    await page.getByRole('combobox', { name: 'Scale' }).selectOption('day');
+    for (let n = 0; n < 3; n += 1) await page.getByRole('button', { name: 'Zoom in' }).click();
+    const MARKER = '.tl-gantt__body > .tl-gantt__today';
+    // Whole-expression strings (an IIFE), because the e2e tsconfig has no DOM lib.
+    const inView = (): Promise<boolean> =>
+      page.evaluate<boolean>(`(() => {
+        const el = document.querySelector('${MARKER}');
+        // The board's own scroller is the window the timeline is seen through.
+        const pane = el.closest('.tl-board__scroller') ?? document.body;
+        const m = el.getBoundingClientRect();
+        const p = pane.getBoundingClientRect();
+        return m.right > p.left && m.left < p.right;
+      })()`);
+    await page.evaluate(`(() => {
+      const el = document.querySelector('${MARKER}');
+      for (let n = el.parentElement; n; n = n.parentElement) {
+        if (n.scrollWidth > n.clientWidth && getComputedStyle(n).overflowX !== 'visible') {
+          n.scrollLeft = 0;
+        }
+      }
+    })()`);
+    await expect.poll(inView).toBe(false);
+    await page.getByRole('button', { name: 'Today' }).click();
+    await expect.poll(inView).toBe(true);
+  });
+
+  test('a violated dependency says "Not met" in the item drawer', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Deps');
+    await openBoard(page, board);
+
+    // "Handover pack" starts before its predecessor ends; "Build pipeline" is met.
+    await barOf(page, board.rows.handover).focus();
+    await page.keyboard.press('Enter');
+    const drawer = page.getByRole('dialog', { name: 'Item details' });
+    await expect(drawer).toBeVisible();
+    const preds = drawer.getByRole('list', { name: 'Predecessors' });
+    await expect(preds.getByRole('listitem')).toContainText(['Build pipeline']);
+    await expect(preds).toContainText('Not met');
+    await page.keyboard.press('Escape');
+
+    await barOf(page, board.rows.pipeline).focus();
+    await page.keyboard.press('Enter');
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('list', { name: 'Predecessors' })).not.toContainText('Not met');
+  });
+
+  test('arrow keys on a focused bar move it one working day and announce it', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Nudge');
+    await openBoard(page, board);
+    const bar = barOf(page, board.rows.audit);
+    await expect(bar).toBeVisible();
+    const said = await watchAnnouncements(page);
+
+    const before = await serverRow(api, board, 'audit');
+    await bar.focus();
+    await page.keyboard.press('ArrowRight');
+
+    await expect.poll(async () => (await serverRow(api, board, 'audit')).start).toBe(workday(2));
+    expect((await serverRow(api, board, 'audit')).end).toBe(workday(7));
+    expect(before.start).toBe(workday(1));
+    await expect.poll(async () => (await said()).join('|')).toContain(`Moved #${before.num} to`);
+    // The bar's own accessible name follows the move.
+    await expect(bar).toHaveAttribute('aria-label', new RegExp(`^#${before.num} Data audit\\.`));
+  });
+
+  test('Escape during a mouse drag cancels it without writing', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Drag');
+    await openBoard(page, board);
+    const bar = barOf(page, board.rows.audit);
+    await expect(bar).toBeVisible();
+    const said = await watchAnnouncements(page);
+    const writes = countOpsWrites(page);
+    const before = await serverRow(api, board, 'audit');
+
+    const box = await bar.boundingBox();
+    if (!box) throw new Error('the bar has no box');
+    const y = box.y + box.height / 2;
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y, { steps: 4 });
+    await page.mouse.move(x + 140, y, { steps: 4 });
+    await expect.poll(async () => (await said()).join('|')).toContain('Escape cancels');
+
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect.poll(async () => (await said()).join('|')).toContain('Move cancelled.');
+
+    // Give a stray save every chance to arrive before asserting it did not.
+    await page.waitForTimeout(1500);
+    expect(writes(), 'a cancelled drag must not write').toBe(0);
+    const after = await serverRow(api, board, 'audit');
+    expect({ start: after.start, end: after.end }).toEqual({
+      start: before.start,
+      end: before.end,
+    });
+  });
+});
+
+// ===========================================================================
+// Item drawer
+// ===========================================================================
+
+test.describe('the item drawer', () => {
+  test('Enter on a bar opens it, Escape closes it and focus returns to the bar', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Drawer');
+    await openBoard(page, board);
+    const bar = barOf(page, board.rows.kickoff);
+    await bar.focus();
+    await page.keyboard.press('Enter');
+
+    const drawer = page.getByRole('dialog', { name: 'Item details' });
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('textbox', { name: 'Name' })).toHaveValue(
+      SEEDED_ROW_NAMES.kickoff,
+    );
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(bar).toBeFocused();
+  });
+
+  test('the ID cell in the table opens it too', async ({ page, playwright, baseURL }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Drawer Table');
+    await openBoard(page, board, '?view=table');
+    await tableCell(page, board.rows.reqs, 'num').click();
+
+    const drawer = page.getByRole('dialog', { name: 'Item details' });
+    await expect(drawer.getByRole('textbox', { name: 'Name' })).toHaveValue(SEEDED_ROW_NAMES.reqs);
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+  });
+});
+
+// ===========================================================================
+// Export
+// ===========================================================================
+
+test.describe('export', () => {
+  test('Export CSV from the board menu downloads a .csv with the rows in it', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Export');
+    await openBoard(page, board);
+
+    await page.getByRole('button', { name: 'Board menu' }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('menuitem', { name: 'Export CSV' }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/\.csv$/);
+    const path = await download.path();
+    const text = readFileSync(path, 'utf8');
+    expect(text).toContain(SEEDED_ROW_NAMES.kickoff);
+    expect(text).toContain(SEEDED_ROW_NAMES.handover);
+
+    // The wire contract behind the menu item: a CSV attachment, never rendered inline.
+    const res = await api.get(`${TIMELINES_API.board(board.id)}/export?format=csv`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toContain('text/csv');
+    expect(res.headers()['content-disposition']).toMatch(/^attachment; filename=".*\.csv"$/);
+  });
+});
+
+// ===========================================================================
+// Two people, one board
+// ===========================================================================
+
+/**
+ * A (the admin) renames `nameRow`; B (a Timelines writer, second browser context) changes
+ * the status of `statusRow`, having not seen A's edit. After each screen's next poll both
+ * edits must be on both screens.
+ */
+async function twoPeopleEdit(
+  browser: Browser,
+  api: Awaited<ReturnType<typeof timelinesApi>>,
+  board: SeededBoard,
+  nameKey: string,
+  statusKey: string,
+): Promise<void> {
+  const nameRow = board.rows[nameKey];
+  const statusRow = board.rows[statusKey];
+  const ctxA = await browser.newContext({ storageState: STORAGE_STATE.admin });
+  const ctxB = await browser.newContext({ storageState: PERSONA_STORAGE_STATE.tlWriterViewer });
+  try {
+    const a = await ctxA.newPage();
+    const b = await ctxB.newPage();
+    await openBoard(a, board, '?view=table');
+    await openBoard(b, board, '?view=table');
+
+    await tableCell(a, nameRow, 'name').dblclick();
+    await a.getByRole('textbox', { name: 'Name' }).fill('Renamed by A');
+    await a.keyboard.press('Enter');
+    await expect.poll(async () => (await serverRow(api, board, nameKey)).name).toBe('Renamed by A');
+
+    await tableCell(b, statusRow, 'status').click();
+    await b.getByRole('menuitemradio', { name: 'In progress' }).click();
+    await expect
+      .poll(async () => (await serverRow(api, board, statusKey)).status)
+      .toBe('in-progress');
+
+    // Each screen asks for changes when its window gains focus (the 15 s timer is the other
+    // trigger), so wake both rather than wait out the interval. REPEATED, because a wake-up
+    // that lands while an earlier poll is still in flight is coalesced into it.
+    for (const page of [a, b]) {
+      await expect(async () => {
+        await page.evaluate("window.dispatchEvent(new Event('focus'))");
+        await expect(tableCell(page, nameRow, 'name')).toHaveText('Renamed by A', {
+          timeout: 2_000,
+        });
+        await expect(tableCell(page, statusRow, 'status')).toContainText('In progress', {
+          timeout: 2_000,
+        });
+      }).toPass({ timeout: 30_000 });
+    }
+  } finally {
+    await ctxA.close();
+    await ctxB.close();
+  }
+}
+
+test.describe('sync between two people', () => {
+  test('an edit to one row and an edit to another both reach both screens', async ({
+    browser,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Sync');
+    await twoPeopleEdit(browser, api, board, 'kickoff', 'audit');
+  });
+
+  // FIXME, A PRODUCT BUG FOUND BY THIS TEST. When A renames a row and B, who has not
+  // polled yet, then changes a DIFFERENT FIELD of that row, B's own status is reverted
+  // on B's screen after B's next poll (the server and A both hold "In progress"; B shows
+  // "To start" until a reload). Cause, in src/state/timelines/apply.ts `applyChanges`:
+  // a remote row change carries the WHOLE row as it stood after A's edit
+  // (`TlChange.after`) and `mergeSkipping` lets it overwrite every field that has no
+  // PENDING local op -- but B's status op is already saved, and B's own later echo is
+  // filtered out by opId (boardStore.ts `applyRemote`), so nothing puts the status back.
+  // Merging only the fields the change names (`TlChange.fields`) would close it; that is
+  // a change to the sync core and is the lead's call, not an e2e fix.
+  test.fixme('a name edit and a status edit on the SAME row both reach both screens', async ({
+    browser,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Sync Same');
+    await twoPeopleEdit(browser, api, board, 'audit', 'audit');
+  });
+});

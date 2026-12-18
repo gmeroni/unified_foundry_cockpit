@@ -1,0 +1,476 @@
+// Who may open Timelines, who may change it, and what each of them is shown.
+//
+// THIS IS THE SECOND PERMISSION AXIS. e2e/authz.spec.ts proves the cockpit's four
+// roles; Timelines is decided by a MODULE GRANT (none | read | write) held beside
+// the role, and the two can disagree in the ways that matter: a cockpit `pending`
+// user with a Timelines grant is a legitimate Timelines-only person, and a cockpit
+// `editor` with no grant is locked out of a module they can see a link to
+// elsewhere. The five identities below are the corners of that matrix.
+//
+//   admin             admin      -- write everywhere, the grant is implicit
+//   editor            editor     -- Timelines NONE: the "no grant" corner
+//   tlWriterViewer    viewer     -- Timelines WRITE: may edit, may read the cockpit
+//   tlReaderPending   pending    -- Timelines READ:  no cockpit at all
+//   revoked           (a live tlWriterViewer, revoked mid-test)
+//
+// WHAT "REFUSED" LOOKS LIKE, READ OFF THE CODE AND NOT GUESSED. A page is decided by
+// `modulePageOutcome` in server/auth/module-access.ts: a signed-in user below the
+// level gets an in-place refusal (`forbidden`, an h1 on the same URL) UNLESS their
+// cockpit role is `pending`, who is redirected to /no-access instead -- a pending
+// user needs a destination and their own identifier, not a sentence about a grant.
+// An API route answers 403 for the same people and 401 only for a stranger.
+//
+// ROLE CHANGES ARE PUT BACK IN A `finally`. The revoke and grant cases mutate rows
+// every later test reads. Nothing else would restore them, and one stuck revocation
+// turns a single failure into a red file whose cause is three tests earlier -- the
+// same rule e2e/authz.spec.ts states for its own revoke case.
+//
+// THE SEEDED BOARD IS CREATED THROUGH THE ADMIN'S API SESSION, never through a
+// persona under test: a test about what a reader may not do must not depend on the
+// reader being able to set the stage.
+
+import type { APIRequestContext, APIResponse, Page } from '@playwright/test';
+import {
+  E2E_MODULE_PERSONAS,
+  E2E_SUBS,
+  PERSONA_STORAGE_STATE,
+  sessionRequest,
+  STORAGE_STATE,
+} from './auth';
+import { expect, readTlBoard, seedTlBoard, test, timelinesApi, tlId } from './fixtures';
+import { ADMIN_URL, ADMIN_USERS_URL, NO_ACCESS_PATH, TIMELINES_API, TIMELINES_URL } from './routes';
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' } as const;
+
+type Who = 'admin' | 'editor' | 'tlWriterViewer' | 'tlReaderPending';
+
+/** What the Timelines routes answer, per identity -- the matrix, as data. */
+const BOARDS_LIST: Record<Who, number> = {
+  admin: 200,
+  editor: 403,
+  tlWriterViewer: 200,
+  tlReaderPending: 200,
+};
+const COMMERCIAL: Record<Who, number> = {
+  admin: 200,
+  editor: 403,
+  tlWriterViewer: 200,
+  // Timelines read is not enough: the commercial figures are cockpit data, and a
+  // pending cockpit role reads none of it.
+  tlReaderPending: 403,
+};
+const QUOTATIONS: Record<Who, number> = {
+  admin: 200,
+  editor: 403,
+  tlWriterViewer: 200,
+  // Needs Timelines WRITE and a cockpit viewer; this one has neither.
+  tlReaderPending: 403,
+};
+
+const WHO: readonly Who[] = ['admin', 'editor', 'tlWriterViewer', 'tlReaderPending'];
+
+function apiFor(
+  playwright: Parameters<typeof timelinesApi>[0],
+  baseURL: string,
+  who: Who,
+): Promise<APIRequestContext> {
+  return timelinesApi(playwright, baseURL, who);
+}
+
+/** A board with rows, made by the admin, and the admin's session to inspect it with. */
+async function seeded(playwright: Parameters<typeof timelinesApi>[0], baseURL: string) {
+  const admin = await timelinesApi(playwright, baseURL, 'admin');
+  const board = await seedTlBoard(admin, `Harbour Access ${Date.now().toString(36)}`);
+  return { admin, board };
+}
+
+/** A write that is valid on the wire and would change the board if it were let through. */
+function renameBody(): string {
+  return JSON.stringify({
+    opId: tlId('rn'),
+    baseRev: 0,
+    ops: [
+      { kind: 'board.update', fields: { name: { from: 'x', to: 'Renamed by the wrong person' } } },
+    ],
+  });
+}
+
+async function expectStatus(res: APIResponse, expected: number, what: string): Promise<void> {
+  expect(res.status(), what).toBe(expected);
+  if (expected === 403) {
+    // 403 and not 401: the session was read, and the person is refused. A 401 would be
+    // the browser's cue to start a sign-in that loops for somebody already signed in.
+    expect(res.status()).not.toBe(401);
+  }
+}
+
+// ===========================================================================
+// The pages
+// ===========================================================================
+
+test.describe('the /timelines page', () => {
+  const reaches: [string, string][] = [
+    ['admin', STORAGE_STATE.admin],
+    ['tlWriterViewer', PERSONA_STORAGE_STATE.tlWriterViewer],
+    ['tlReaderPending', PERSONA_STORAGE_STATE.tlReaderPending],
+  ];
+
+  for (const [who, storageState] of reaches) {
+    test.describe(`as ${who}`, () => {
+      test.use({ storageState });
+
+      test('is reached', async ({ page }) => {
+        await page.goto(TIMELINES_URL);
+        await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
+        await expect(page.getByRole('navigation', { name: 'Timelines' })).toBeVisible();
+        await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();
+      });
+    });
+  }
+
+  test.describe('as an editor with no Timelines grant', () => {
+    test.use({ storageState: STORAGE_STATE.editor });
+
+    test('is refused where they stand, with a way back to the cockpit', async ({ page }) => {
+      await page.goto(TIMELINES_URL);
+
+      // In place, not a redirect: a cockpit role of viewer or above is `forbidden`.
+      await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
+      await expect(
+        page.getByRole('heading', { name: 'Timelines needs an access grant' }),
+      ).toBeVisible();
+      await expect(page.getByRole('table', { name: 'Boards' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Back to the cockpit' })).toBeVisible();
+    });
+  });
+
+  test.describe('as a cockpit pending user with no grant', () => {
+    test.use({ storageState: STORAGE_STATE.pending });
+
+    test('is sent to the approval page, not shown a refusal about a grant', async ({ page }) => {
+      await page.goto(TIMELINES_URL);
+      await expect(page).toHaveURL(new RegExp(`${NO_ACCESS_PATH}$`));
+      await expect(page.getByRole('table', { name: 'Boards' })).toHaveCount(0);
+    });
+  });
+});
+
+test.describe('a Timelines-only person on /no-access', () => {
+  test.use({ storageState: PERSONA_STORAGE_STATE.tlReaderPending });
+
+  test('is told they have access, and the link opens Timelines', async ({ page }) => {
+    await page.goto(NO_ACCESS_PATH);
+    await expect(page.getByRole('heading', { name: 'You have access to Timelines' })).toBeVisible();
+    await page.getByRole('link', { name: 'Open Timelines' }).click();
+    await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
+    await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();
+  });
+});
+
+test.describe('a revoked person who held a grant', () => {
+  test.use({ storageState: PERSONA_STORAGE_STATE.tlWriterViewer });
+
+  test('loses Timelines on the next request, page and API alike', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const origin = baseURL as string;
+    const admin = await sessionRequest(playwright, origin, 'admin');
+    const writer = await timelinesApi(playwright, origin, 'tlWriterViewer');
+    const sub = E2E_MODULE_PERSONAS.tlWriterViewer.sub;
+    try {
+      expect((await writer.get(TIMELINES_API.boards)).status(), 'alive').toBe(200);
+
+      const revoked = await admin.patch(ADMIN_USERS_URL, {
+        headers: JSON_HEADERS,
+        data: JSON.stringify({ sub, revoked: true }),
+      });
+      expect(revoked.status()).toBe(200);
+
+      // THE SAME COOKIE, the very next request: a grant is not a cache.
+      await expectStatus(await writer.get(TIMELINES_API.boards), 403, 'boards after revocation');
+      await page.goto(TIMELINES_URL);
+      await expect(page).toHaveURL(new RegExp(`${NO_ACCESS_PATH}$`));
+      await expect(
+        page.getByRole('heading', { name: 'Your access to this deployment was revoked' }),
+      ).toBeVisible();
+    } finally {
+      const restored = await admin.patch(ADMIN_USERS_URL, {
+        headers: JSON_HEADERS,
+        data: JSON.stringify({ sub, revoked: false }),
+      });
+      expect(restored.status(), 'restoring the Timelines writer after revocation').toBe(200);
+      await writer.dispose();
+      await admin.dispose();
+    }
+  });
+});
+
+// ===========================================================================
+// The API matrix
+// ===========================================================================
+
+test.describe('the Timelines API', () => {
+  test('GET /boards: 200 for any grant, 403 for none, 401 for a stranger', async ({
+    playwright,
+    baseURL,
+  }) => {
+    for (const who of WHO) {
+      const api = await apiFor(playwright, baseURL as string, who);
+      await expectStatus(await api.get(TIMELINES_API.boards), BOARDS_LIST[who], `${who} boards`);
+      await api.dispose();
+    }
+    const stranger = await playwright.request.newContext({ baseURL: baseURL as string });
+    await expectStatus(await stranger.get(TIMELINES_API.boards), 401, 'a stranger');
+    await stranger.dispose();
+  });
+
+  test('POST /ops is refused for a reader, and the board is not touched', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const { admin, board } = await seeded(playwright, baseURL as string);
+    const before = await readTlBoard(admin, board.id);
+
+    const reader = await apiFor(playwright, baseURL as string, 'tlReaderPending');
+    const res = await reader.post(TIMELINES_API.ops(board.id), {
+      headers: JSON_HEADERS,
+      data: renameBody(),
+    });
+    await expectStatus(res, 403, 'a reader writing ops');
+    // NOT 400: a 400 would mean the body reached the parser, so the grant check had not run.
+    expect(res.status()).not.toBe(400);
+    await reader.dispose();
+
+    const after = await readTlBoard(admin, board.id);
+    expect(after.board.name).toBe(before.board.name);
+    expect(after.rev).toBe(before.rev);
+  });
+
+  test('POST /ops and POST /boards are refused for an editor with no grant', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seeded(playwright, baseURL as string);
+    const editor = await apiFor(playwright, baseURL as string, 'editor');
+    await expectStatus(
+      await editor.post(TIMELINES_API.ops(board.id), { headers: JSON_HEADERS, data: renameBody() }),
+      403,
+      'a cockpit editor with no grant writing ops',
+    );
+    await expectStatus(
+      await editor.post(TIMELINES_API.boards, {
+        headers: JSON_HEADERS,
+        data: JSON.stringify({ opId: tlId('mk'), name: 'Not allowed' }),
+      }),
+      403,
+      'a cockpit editor with no grant creating a board',
+    );
+    await editor.dispose();
+  });
+
+  test('a writer can write ops', async ({ playwright, baseURL }) => {
+    const { admin, board } = await seeded(playwright, baseURL as string);
+    const writer = await apiFor(playwright, baseURL as string, 'tlWriterViewer');
+    const res = await writer.post(TIMELINES_API.ops(board.id), {
+      headers: JSON_HEADERS,
+      data: JSON.stringify({
+        opId: tlId('rn'),
+        baseRev: 0,
+        ops: [
+          {
+            kind: 'board.update',
+            fields: { name: { from: board.name, to: `${board.name} (renamed)` } },
+          },
+        ],
+      }),
+    });
+    await expectStatus(res, 200, 'a writer writing ops');
+    expect((await readTlBoard(admin, board.id)).board.name).toBe(`${board.name} (renamed)`);
+    await writer.dispose();
+  });
+
+  test('GET /commercial needs the cockpit as well as Timelines', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seeded(playwright, baseURL as string);
+    for (const who of WHO) {
+      const api = await apiFor(playwright, baseURL as string, who);
+      await expectStatus(
+        await api.get(TIMELINES_API.commercial(board.id)),
+        COMMERCIAL[who],
+        `${who} commercial`,
+      );
+      await api.dispose();
+    }
+  });
+
+  test('GET /quotations needs Timelines write and a cockpit viewer', async ({
+    playwright,
+    baseURL,
+  }) => {
+    for (const who of WHO) {
+      const api = await apiFor(playwright, baseURL as string, who);
+      await expectStatus(
+        await api.get(`${TIMELINES_API.quotations}?q=`),
+        QUOTATIONS[who],
+        `${who} quotations`,
+      );
+      await api.dispose();
+    }
+  });
+});
+
+// ===========================================================================
+// What a reader is shown
+// ===========================================================================
+
+/** The controls that only a writer is offered, counted on the open board page. */
+async function editControls(page: Page): Promise<Record<string, number>> {
+  return {
+    newItem: await page.getByRole('button', { name: 'New item' }).count(),
+    addGroup: await page.getByRole('button', { name: 'Add group' }).count(),
+    addRow: await page.getByRole('textbox', { name: /^New item in / }).count(),
+    grips: await page.getByRole('button', { name: 'Drag to move' }).count(),
+    editableBars: await page.locator('[data-bar-id][data-editable]').count(),
+    barHandles: await page.locator('[data-handle]').count(),
+  };
+}
+
+test.describe('what a reader is shown on a board', () => {
+  test.describe('as a reader', () => {
+    test.use({ storageState: PERSONA_STORAGE_STATE.tlReaderPending });
+
+    test('has no edit controls in the DOM', async ({ page, playwright, baseURL }) => {
+      const { board } = await seeded(playwright, baseURL as string);
+      await page.goto(`${TIMELINES_URL}/${board.id}`);
+      await expect(page.getByRole('treegrid', { name: `${board.name} rows` })).toBeVisible();
+      // Bars are there to read...
+      await expect(page.locator('[data-bar-id]')).toHaveCount(8);
+
+      // ...but nothing to grab, add or drag. Absent, not merely disabled.
+      expect(await editControls(page)).toEqual({
+        newItem: 0,
+        addGroup: 0,
+        addRow: 0,
+        grips: 0,
+        editableBars: 0,
+        barHandles: 0,
+      });
+    });
+
+    test('has no New board button on the list', async ({ page }) => {
+      await page.goto(TIMELINES_URL);
+      await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'New board' })).toHaveCount(0);
+    });
+  });
+
+  test.describe('as a writer (the control)', () => {
+    test.use({ storageState: PERSONA_STORAGE_STATE.tlWriterViewer });
+
+    test('has every one of those controls', async ({ page, playwright, baseURL }) => {
+      const { board } = await seeded(playwright, baseURL as string);
+      await page.goto(`${TIMELINES_URL}/${board.id}`);
+      await expect(page.getByRole('treegrid', { name: `${board.name} rows` })).toBeVisible();
+      await expect(page.locator('[data-bar-id]')).toHaveCount(8);
+
+      const counts = await editControls(page);
+      for (const [name, n] of Object.entries(counts)) {
+        expect(n, `a writer should be offered ${name}`).toBeGreaterThan(0);
+      }
+    });
+  });
+});
+
+// ===========================================================================
+// The cockpit's link to Timelines
+// ===========================================================================
+
+test.describe('the Timelines link in the cockpit nav', () => {
+  const link = (page: Page) =>
+    page.getByRole('banner').getByRole('link', { name: 'Timelines', exact: true });
+
+  test.describe('as an admin', () => {
+    test.use({ storageState: STORAGE_STATE.admin });
+    test('is offered', async ({ page }) => {
+      await page.goto('/');
+      await expect(link(page)).toBeVisible();
+      await link(page).click();
+      await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
+    });
+  });
+
+  test.describe('as a viewer with a Timelines grant', () => {
+    test.use({ storageState: PERSONA_STORAGE_STATE.tlWriterViewer });
+    test('is offered', async ({ page }) => {
+      await page.goto('/');
+      await expect(link(page)).toBeVisible();
+    });
+  });
+
+  test.describe('as an editor with no grant', () => {
+    test.use({ storageState: STORAGE_STATE.editor });
+    test('is not offered', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.getByRole('banner')).toBeVisible();
+      await expect(link(page)).toHaveCount(0);
+    });
+  });
+});
+
+// ===========================================================================
+// Granting a level
+// ===========================================================================
+
+test.describe('an admin granting a Timelines level', () => {
+  test.use({ storageState: STORAGE_STATE.admin });
+
+  test('takes effect for that person on their next request', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // THE SEEDED VIEWER IS THE SUBJECT: no other test in this file or in authz.spec.ts
+    // assumes anything about its Timelines level, and it starts at none.
+    const origin = baseURL as string;
+    const sub = E2E_SUBS.viewer;
+    const viewer = await sessionRequest(playwright, origin, 'viewer');
+    const admin = await sessionRequest(playwright, origin, 'admin');
+    try {
+      await expectStatus(await viewer.get(TIMELINES_API.boards), 403, 'before the grant');
+
+      await page.goto(ADMIN_URL);
+      const select = page.getByRole('combobox', { name: `Timelines level for ${sub}` });
+      await select.selectOption('read');
+      const patched = page.waitForResponse(
+        (res) => res.url().endsWith(ADMIN_USERS_URL) && res.request().method() === 'PATCH',
+      );
+      await page.getByRole('button', { name: `Apply Timelines level for ${sub}` }).click();
+      expect((await patched).status()).toBe(200);
+
+      // The same session, no sign-in in between.
+      await expectStatus(await viewer.get(TIMELINES_API.boards), 200, 'after the grant');
+      // Read is read: the same person still cannot write.
+      await expectStatus(
+        await viewer.post(TIMELINES_API.boards, {
+          headers: JSON_HEADERS,
+          data: JSON.stringify({ opId: tlId('mk'), name: 'Still not allowed' }),
+        }),
+        403,
+        'a reader creating a board',
+      );
+    } finally {
+      const restored = await admin.patch(ADMIN_USERS_URL, {
+        headers: JSON_HEADERS,
+        data: JSON.stringify({ sub, timelines: 'none' }),
+      });
+      expect(restored.status(), 'putting the viewer back to no Timelines access').toBe(200);
+      await expectStatus(await viewer.get(TIMELINES_API.boards), 403, 'after the grant is removed');
+      await viewer.dispose();
+      await admin.dispose();
+    }
+  });
+});

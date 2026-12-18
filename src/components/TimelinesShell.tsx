@@ -18,7 +18,7 @@
 // when the cockpit role is at least viewer. Both are courtesies: /timelines/people
 // and / each re-check on the server, so a flipped prop gets a refusal, not data.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -32,6 +32,20 @@ const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
+
+const themeListeners = new Set<() => void>();
+
+function subscribeTheme(listener: () => void): () => void {
+  themeListeners.add(listener);
+  return () => {
+    themeListeners.delete(listener);
+  };
+}
+
+function chooseTheme(pref: ThemePref): void {
+  applyTheme(pref);
+  themeListeners.forEach((listener) => listener());
+}
 
 function initialTheme(): ThemePref {
   const stored = localStorage.getItem(THEME_KEY);
@@ -64,12 +78,13 @@ export interface TimelinesShellProps {
 }
 
 export function TimelinesShell({ children, canWrite, canReadCockpit }: TimelinesShellProps) {
-  const [theme, setTheme] = useState<ThemePref>(initialTheme);
+  // READ THROUGH useSyncExternalStore, NOT A LAZY useState INITIALISER. This shell is
+  // server-rendered (AppShell loads with ssr:false, which is why it can read localStorage
+  // up front), and `localStorage.getItem` in the initialiser threw "localStorage is not
+  // defined", so every Timelines page answered 500 before the client recovered. The
+  // server snapshot is 'system'; the client re-reads after hydration.
+  const theme = useSyncExternalStore(subscribeTheme, initialTheme, () => 'system' as ThemePref);
   const pathname = usePathname();
-
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
 
   const mainRef = useRef<HTMLElement>(null);
   const focusedPath = useRef(pathname);
@@ -133,7 +148,7 @@ export function TimelinesShell({ children, canWrite, canReadCockpit }: Timelines
             id="topnav-theme"
             className="topnav__theme"
             value={theme}
-            onChange={(e) => setTheme(e.target.value as ThemePref)}
+            onChange={(e) => chooseTheme(e.target.value as ThemePref)}
           >
             {THEME_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
