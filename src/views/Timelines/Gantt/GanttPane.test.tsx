@@ -1,0 +1,247 @@
+// The Gantt pane over a real board store and a fake server: bars render from
+// the row model, a reader gets no edit affordance in the DOM, the keyboard
+// nudge writes through setDates, and Escape cancels a drag with no write.
+// Names are invented.
+
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useMemo, useRef } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { onAnnounce } from '@/components/announce';
+import type { TlAccess } from '@/domain/timelines';
+import {
+  BoardProvider,
+  WorkspaceProvider,
+  createWorkspaceStore,
+  defaultViewPrefs,
+} from '@/state/timelines';
+import type { ViewPrefs } from '@/state/timelines';
+import { dep, leaf, loadedStore, row, wd } from '@/state/timelines/testkit';
+import type { Harness } from '@/state/timelines/testkit';
+import { useRowModel } from '../Board/useRowModel';
+import type { GanttApi } from './ganttApi';
+import { GanttPane } from './GanttPane';
+
+const READ: TlAccess = { level: 'read', cockpit: false, admin: false, sub: 'u1' };
+
+const rows = () => [
+  row({ id: 'g', level: 1, num: 1, name: 'Discovery' }),
+  leaf('a', 'g', 0, 4, { num: 2, name: 'Quay wall' }),
+  leaf('b', 'g', 5, 7, { num: 3, name: 'Harbour intake' }),
+];
+
+interface PaneHarnessProps {
+  canEdit: boolean;
+  setPrefs(patch: Partial<ViewPrefs>): void;
+  onOpenItem(id: string): void;
+  apiRef: { current: GanttApi | null };
+}
+
+function PaneHarness({ canEdit, setPrefs, onOpenItem, apiRef }: PaneHarnessProps) {
+  const prefs = useMemo(() => defaultViewPrefs(), []);
+  const model = useRowModel(prefs, canEdit);
+  const scroller = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={scroller}>
+      <GanttPane
+        model={model}
+        prefs={prefs}
+        setPrefs={setPrefs}
+        canEdit={canEdit}
+        scroller={scroller}
+        tableWidth={0}
+        onOpenItem={onOpenItem}
+        apiRef={apiRef}
+      />
+    </div>
+  );
+}
+
+async function mount(h: Harness, canEdit: boolean) {
+  const ws = createWorkspaceStore({ api: h.server.api, bus: h.bus });
+  await ws.getState().load();
+  const setPrefs = vi.fn();
+  const onOpenItem = vi.fn();
+  const apiRef: { current: GanttApi | null } = { current: null };
+  const view = render(
+    <WorkspaceProvider store={ws}>
+      <BoardProvider boardId="b1" store={h.store} sync={false}>
+        <PaneHarness
+          canEdit={canEdit}
+          setPrefs={setPrefs}
+          onOpenItem={onOpenItem}
+          apiRef={apiRef}
+        />
+      </BoardProvider>
+    </WorkspaceProvider>,
+  );
+  return { ...view, setPrefs, onOpenItem, apiRef };
+}
+
+/** A pointer event jsdom can carry: a MouseEvent under a pointer type name. */
+function pointer(target: Element, type: string, clientX: number, clientY = 10) {
+  const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY, button: 0 });
+  Object.defineProperty(e, 'pointerId', { value: 1 });
+  Object.defineProperty(e, 'isPrimary', { value: true });
+  act(() => {
+    target.dispatchEvent(e);
+  });
+}
+
+function bar(container: HTMLElement, id: string): HTMLElement {
+  const el = container.querySelector<HTMLElement>(`[data-bar-id="${id}"]`);
+  if (!el) throw new Error(`no bar for ${id}`);
+  return el;
+}
+
+/** Let the store's send queue post and settle inside act (it is promise-driven). */
+async function settle() {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('GanttPane: rendering', () => {
+  it('draws a bar per dated leaf, a summary bracket for the group, and the arrow between them', async () => {
+    const h = await loadedStore(rows(), [dep('a', 'b')]);
+    const { container } = await mount(h, true);
+    expect(screen.getByRole('group', { name: 'Harbour Intake timeline' })).toBeInTheDocument();
+    const a = screen.getByRole('button', { name: /^#2 Quay wall\./ });
+    expect(a).toHaveClass('tl-bar', 'tl-bar--todo');
+    expect(a).toHaveAttribute('aria-roledescription', 'task bar');
+    expect(screen.getByRole('button', { name: /^#3 Harbour intake\./ })).toHaveClass('tl-bar');
+    expect(bar(container, 'g')).toHaveClass('tl-bracket', 'tl-bracket--group');
+    expect(container.querySelectorAll('.tl-gantt__arrows [data-link]')).toHaveLength(1);
+    expect(container.querySelector('.tl-gantt__head')).toBeInTheDocument();
+  });
+
+  it('gives exactly one bar the roving tab stop', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const stops = [...container.querySelectorAll('[data-bar-id]')].filter(
+      (el) => el.getAttribute('tabindex') === '0',
+    );
+    expect(stops).toHaveLength(1);
+  });
+
+  it('a writer gets resize and link handles on leaves, none on the group bracket', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    expect(bar(container, 'a').querySelectorAll('[data-handle]')).toHaveLength(3);
+    expect(bar(container, 'a')).toHaveAttribute('data-editable');
+    expect(bar(container, 'g').querySelector('[data-handle]')).toBeNull();
+    expect(bar(container, 'g')).not.toHaveAttribute('data-editable');
+  });
+
+  it('a reader gets bars and no edit affordance in the DOM', async () => {
+    const h = await loadedStore(rows(), [], {}, { access: READ });
+    const { container } = await mount(h, false);
+    expect(container.querySelectorAll('[data-bar-id]')).toHaveLength(3);
+    expect(container.querySelector('[data-handle]')).toBeNull();
+    expect(container.querySelector('[data-editable]')).toBeNull();
+    expect(container.querySelector('p.tl-gantt__sr')).toBeNull();
+    expect(bar(container, 'a')).not.toHaveAttribute('aria-describedby');
+  });
+});
+
+describe('GanttPane: keyboard', () => {
+  it('ArrowRight moves the focused bar one working day through setDates and says so', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const said: string[] = [];
+    const off = onAnnounce((m) => said.push(m));
+    const a = bar(container, 'a');
+    act(() => a.focus());
+    fireEvent.keyDown(a, { key: 'ArrowRight' });
+    off();
+    await settle();
+    const r = h.store.getState().rows.get('a');
+    expect(r?.start).toBe(wd(1));
+    expect(r?.end).toBe(wd(5));
+    expect(said).toContainEqual(expect.stringMatching(/^Moved #2 to /));
+  });
+
+  it('Shift+ArrowLeft shortens the end by a working day', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    fireEvent.keyDown(bar(container, 'a'), { key: 'ArrowLeft', shiftKey: true });
+    await settle();
+    const r = h.store.getState().rows.get('a');
+    expect(r?.start).toBe(wd(0));
+    expect(r?.end).toBe(wd(3));
+  });
+
+  it('Enter opens the item; a reader’s arrows write nothing', async () => {
+    const h = await loadedStore(rows(), [], {}, { access: READ });
+    const { container, onOpenItem } = await mount(h, false);
+    fireEvent.keyDown(bar(container, 'a'), { key: 'Enter' });
+    expect(onOpenItem).toHaveBeenCalledWith('a');
+    fireEvent.keyDown(bar(container, 'a'), { key: 'ArrowRight' });
+    expect(h.store.getState().rows.get('a')?.start).toBe(wd(0));
+  });
+});
+
+describe('GanttPane: drag', () => {
+  it('Escape cancels a drag: the bar goes back, nothing is written, dragging is cleared', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const a = bar(container, 'a');
+    const before = { left: a.style.left, width: a.style.width };
+    pointer(a, 'pointerdown', 100);
+    pointer(a, 'pointermove', 160);
+    expect(h.store.getState().dragging).toBe(true);
+    expect(a).toHaveAttribute('data-dragging');
+    expect(a.style.left).not.toBe(before.left);
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(a.style.left).toBe(before.left);
+    expect(a.style.width).toBe(before.width);
+    expect(a).not.toHaveAttribute('data-dragging');
+    expect(h.store.getState().dragging).toBe(false);
+    expect(h.store.getState().rows.get('a')?.start).toBe(wd(0));
+    expect(h.server.posted).toHaveLength(0);
+    // The release after a cancel commits nothing either.
+    pointer(a, 'pointerup', 160);
+    expect(h.store.getState().rows.get('a')?.start).toBe(wd(0));
+  });
+
+  it('a drag released past the threshold commits the snapped dates', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const a = bar(container, 'a');
+    pointer(a, 'pointerdown', 100);
+    pointer(a, 'pointermove', 170); // 70px at 10px a day: 7 calendar days
+    pointer(a, 'pointerup', 170);
+    await settle();
+    const r = h.store.getState().rows.get('a');
+    expect(r?.start).toBe(wd(5));
+    expect(r?.end).toBe(wd(9));
+    expect(h.store.getState().dragging).toBe(false);
+  });
+
+  it('a press that never passes 4px is a click, not a move', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const a = bar(container, 'a');
+    pointer(a, 'pointerdown', 100);
+    pointer(a, 'pointermove', 102);
+    pointer(a, 'pointerup', 102);
+    expect(h.store.getState().dragging).toBe(false);
+    expect(h.store.getState().rows.get('a')?.start).toBe(wd(0));
+  });
+});
+
+describe('GanttPane: api', () => {
+  it('exposes the five GanttApi calls on apiRef', async () => {
+    const h = await loadedStore(rows());
+    const { apiRef } = await mount(h, true);
+    expect(apiRef.current).not.toBeNull();
+    for (const k of ['scrollToToday', 'goToDate', 'fit', 'zoomIn', 'zoomOut'] as const) {
+      expect(typeof apiRef.current?.[k]).toBe('function');
+    }
+  });
+});

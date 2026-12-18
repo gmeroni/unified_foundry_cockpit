@@ -54,6 +54,7 @@
     "src/engine/devopsMatch.test.ts",
     "src/engine/burn.test.ts",
     "src/components/ui/primitiveContrast.test.ts",
-    "src/views/Roadmap/roadmapLabelContrast.test.ts"
+    "src/views/Roadmap/roadmapLabelContrast.test.ts",
+    "src/views/Timelines/Gantt/legend.test.ts"
   ]
 }
