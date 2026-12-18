@@ -1,0 +1,499 @@
+// The table pane over a real board store with a fake server: structure and
+// geometry, the roving keyboard grid, inline edits through the store's commands
+// (and their refusals), selection, collapse, sort, add rows, the row menu and the
+// read-only state. People and rows are invented.
+
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import type { TlPerson, TlRow } from '@/domain/timelines';
+import {
+  BoardProvider,
+  WorkspaceProvider,
+  createWorkspaceStore,
+  defaultViewPrefs,
+} from '@/state/timelines';
+import type { ViewMode, ViewPrefs } from '@/state/timelines';
+import { loadedStore, leaf, row, WRITE } from '@/state/timelines/testkit';
+import { wd } from '@/engine/timelines/testkit';
+import { useRowModel } from '../Board/useRowModel';
+import { TablePane } from './TablePane';
+
+const person = (id: string, name: string): TlPerson => ({
+  id,
+  name,
+  fullName: null,
+  areaId: null,
+  role: null,
+  kind: 'member',
+  color: null,
+  active: true,
+});
+
+function fixture(): TlRow[] {
+  return [
+    row({ id: 'g', level: 1, num: 1, position: 1000, name: 'Discovery Phase' }),
+    leaf('a', 'g', 0, 2, {
+      num: 2,
+      position: 1000,
+      name: 'Quay wall',
+      ownerId: 'p1',
+      status: 'in-progress',
+      pct: 50,
+    }),
+    leaf('b', 'g', 3, 4, { num: 3, position: 2000, name: 'Pier survey', tags: ['harbour'] }),
+    row({ id: 'h', level: 1, num: 4, position: 2000, name: 'Build Phase' }),
+  ];
+}
+
+interface MountOpts {
+  level?: 'write' | 'read';
+  layout?: ViewMode;
+  prefs?: Partial<ViewPrefs>;
+  width?: number;
+}
+
+function Host({
+  canEdit,
+  layout,
+  initial,
+  width,
+  onOpen,
+  capture,
+}: {
+  canEdit: boolean;
+  layout: ViewMode;
+  initial: ViewPrefs;
+  width: number;
+  onOpen: (id: string) => void;
+  capture: (p: ViewPrefs) => void;
+}) {
+  const [prefs, setPrefs] = useState(initial);
+  capture(prefs);
+  const model = useRowModel(prefs, canEdit);
+  return (
+    <div className="tl-root">
+      <TablePane
+        model={model}
+        prefs={prefs}
+        setPrefs={(p) => setPrefs((s) => ({ ...s, ...p }))}
+        layout={layout}
+        width={width}
+        canEdit={canEdit}
+        boardName="Harbour Intake"
+        onOpenItem={onOpen}
+      />
+    </div>
+  );
+}
+
+async function mount(opts: MountOpts = {}) {
+  const level = opts.level ?? 'write';
+  const h = await loadedStore(fixture(), [], {}, { access: { ...WRITE, level } });
+  h.server.workspace.people = [person('p1', 'Person A'), person('p2', 'Person B')];
+  const ws = createWorkspaceStore({ api: h.server.api, bus: h.bus });
+  await ws.getState().load();
+  const onOpen = vi.fn();
+  let latest: ViewPrefs = { ...defaultViewPrefs(), hiddenColumns: [], ...opts.prefs };
+  const utils = render(
+    <WorkspaceProvider store={ws}>
+      <BoardProvider boardId="b1" store={h.store} sync={false}>
+        <Host
+          canEdit={level === 'write'}
+          layout={opts.layout ?? 'table'}
+          initial={latest}
+          width={opts.width ?? 1400}
+          onOpen={onOpen}
+          capture={(p) => {
+            latest = p;
+          }}
+        />
+      </BoardProvider>
+    </WorkspaceProvider>,
+  );
+  const user = userEvent.setup();
+  return { h, user, onOpen, prefs: () => latest, ...utils };
+}
+
+const rowEl = (id: string): HTMLElement =>
+  document.querySelector(`[data-row-id="${id}"]`) as HTMLElement;
+const cell = (id: string, col: string): HTMLElement =>
+  rowEl(id).querySelector(`[data-nav-col="${col}"]`) as HTMLElement;
+const rowName = (h: Awaited<ReturnType<typeof mount>>['h'], id: string): string | undefined =>
+  h.store.getState().rows.get(id)?.name;
+
+describe('structure', () => {
+  it('is a labelled treegrid with leveled, counted, expandable rows', async () => {
+    await mount();
+    const grid = screen.getByRole('treegrid', { name: 'Harbour Intake rows' });
+    expect(grid).toHaveAttribute('aria-rowcount');
+    expect(rowEl('g')).toHaveAttribute('aria-level', '1');
+    expect(rowEl('g')).toHaveAttribute('aria-expanded', 'true');
+    expect(rowEl('g')).toHaveAttribute('aria-posinset', '1');
+    expect(rowEl('g')).toHaveAttribute('aria-setsize', '2');
+    expect(rowEl('a')).toHaveAttribute('aria-level', '2');
+    expect(rowEl('a')).toHaveAttribute('aria-setsize', '2');
+    expect(rowEl('a')).not.toHaveAttribute('aria-expanded');
+    expect(rowEl('a')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('renders each entry at exactly its model height', async () => {
+    await mount();
+    expect(rowEl('g').style.height).toBe('36px');
+    expect(rowEl('a').style.height).toBe('32px');
+    const rows = [...document.querySelectorAll<HTMLElement>('.tl-tbody > [role="row"]')];
+    // g, a, b, add, footer, h (leaf group: add + footer), add-group
+    expect(rows.map((r) => r.style.height)).toEqual([
+      '36px',
+      '32px',
+      '32px',
+      '32px',
+      '32px',
+      '36px',
+      '32px',
+      '32px',
+      '32px',
+    ]);
+  });
+
+  it('shows the header with sort buttons and one roving stop', async () => {
+    await mount();
+    expect(screen.getByRole('button', { name: 'Owner' })).toBeInTheDocument();
+    const stops = document.querySelectorAll('[tabindex="0"]');
+    expect(stops).toHaveLength(1);
+    expect((stops[0] as HTMLElement).dataset.navRow).toBe('r:g');
+  });
+
+  it('shows only the Name column in the Gantt-only layout', async () => {
+    await mount({ layout: 'gantt', width: 400 });
+    expect(cell('a', 'name')).toBeInTheDocument();
+    expect(rowEl('a').querySelector('[data-nav-col="owner"]')).toBeNull();
+  });
+
+  it('fits columns to a split pane and offers the rest', async () => {
+    await mount({ layout: 'split', width: 520 });
+    expect(screen.getByRole('button', { name: /^\+\d+ columns?$/ })).toBeInTheDocument();
+  });
+
+  it('highlights the search text in names', async () => {
+    await mount({ prefs: { filter: { text: 'quay' } } });
+    const mark = within(cell('a', 'name')).getByText('Quay', { selector: 'mark' });
+    expect(mark).toBeInTheDocument();
+  });
+
+  it('shows the filtered-empty state with a way out', async () => {
+    const { user, prefs } = await mount({ prefs: { filter: { text: 'zzzz' } } });
+    expect(screen.getByText('No rows match these filters')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show all rows' }));
+    expect(prefs().filter).toEqual({});
+  });
+});
+
+describe('keyboard grid', () => {
+  it('moves between rows and cells with the arrow keys', async () => {
+    const { user } = await mount();
+    cell('g', 'name').focus();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(cell('a', 'name'));
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(cell('a', 'owner'));
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(cell('g', 'owner'));
+    // Exactly one roving stop follows focus.
+    expect(document.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+    expect(cell('g', 'owner')).toHaveAttribute('tabindex', '0');
+  });
+
+  it('opens the drawer on Enter from the ID cell', async () => {
+    const { user, onOpen } = await mount();
+    cell('a', 'num').focus();
+    await user.keyboard('{Enter}');
+    expect(onOpen).toHaveBeenCalledWith('a');
+  });
+
+  it('toggles selection with Space and selects everything with Ctrl+A', async () => {
+    const { user, h } = await mount();
+    cell('a', 'name').focus();
+    await user.keyboard(' ');
+    expect(rowEl('a')).toHaveAttribute('aria-selected', 'true');
+    expect(h.store.getState().selection.has('a')).toBe(true);
+    await user.keyboard('{Control>}a{/Control}');
+    expect(h.store.getState().selection.size).toBe(4);
+    expect(rowEl('b')).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Escape}');
+    expect(h.store.getState().selection.size).toBe(0);
+  });
+
+  it('collapses and expands a container with the arrow keys on its name cell', async () => {
+    const { user, prefs } = await mount();
+    cell('g', 'name').focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(prefs().collapsed).toEqual(['g']);
+    expect(rowEl('a')).toBeNull();
+    await user.keyboard('{ArrowRight}');
+    expect(prefs().collapsed).toEqual([]);
+    expect(rowEl('a')).not.toBeNull();
+  });
+
+  it('moves a row down with Alt+ArrowDown and keeps focus on it', async () => {
+    const { user, h } = await mount();
+    cell('a', 'name').focus();
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    const kids = h.store.getState().tree.children.get('g') as TlRow[];
+    expect(kids.map((r) => r.id)).toEqual(['b', 'a']);
+    await waitFor(() => expect(document.activeElement).toBe(cell('a', 'name')));
+  });
+
+  it('indents with Alt+Shift+ArrowRight', async () => {
+    const { user, h } = await mount();
+    cell('b', 'name').focus();
+    await user.keyboard('{Alt>}{Shift>}{ArrowRight}{/Shift}{/Alt}');
+    expect(h.store.getState().rows.get('b')?.parentId).toBe('a');
+  });
+});
+
+describe('editing', () => {
+  it('edits a name on Enter and commits through the store', async () => {
+    const { user, h } = await mount();
+    cell('a', 'name').focus();
+    await user.keyboard('{Enter}');
+    const input = screen.getByRole('textbox', { name: 'Name' });
+    expect(input).toHaveFocus();
+    await user.clear(input);
+    await user.type(input, 'Quay wall survey{Enter}');
+    expect(rowName(h, 'a')).toBe('Quay wall survey');
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    // Focus stays in the grid, on the same cell.
+    expect(document.activeElement).toBe(cell('a', 'name'));
+  });
+
+  it('replaces the value when typing a character on a cell', async () => {
+    const { user, h } = await mount();
+    cell('b', 'name').focus();
+    await user.keyboard('X');
+    const input = screen.getByRole('textbox', { name: 'Name' });
+    expect(input).toHaveValue('X');
+    await user.keyboard('yz{Enter}');
+    expect(rowName(h, 'b')).toBe('Xyz');
+  });
+
+  it('cancels on Escape without writing', async () => {
+    const { user, h } = await mount();
+    cell('a', 'name').focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard('changed{Escape}');
+    expect(rowName(h, 'a')).toBe('Quay wall');
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    expect(document.activeElement).toBe(cell('a', 'name'));
+  });
+
+  it('refuses an empty name inline and keeps the editor open', async () => {
+    const { user, h } = await mount();
+    cell('a', 'name').focus();
+    await user.keyboard('{Enter}');
+    const input = screen.getByRole('textbox', { name: 'Name' });
+    await user.clear(input);
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('Every row needs a name.');
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeInTheDocument();
+    expect(rowName(h, 'a')).toBe('Quay wall');
+  });
+
+  it('shows the store refusal on the cell when an end date precedes the start', async () => {
+    const { user, h } = await mount();
+    cell('a', 'end').focus();
+    await user.keyboard('{Enter}');
+    const input = screen.getByRole('textbox', { name: 'End' });
+    await user.clear(input);
+    await user.type(input, '2020-01-06{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The end date cannot be before the start date.',
+    );
+    expect(h.store.getState().rows.get('a')?.end).toBe(wd(2));
+  });
+
+  it('refuses a weekend date with the section 11.7 sentence', async () => {
+    const { user } = await mount();
+    cell('a', 'start').focus();
+    await user.keyboard('{Enter}');
+    const input = screen.getByRole('textbox', { name: 'Start' });
+    await user.clear(input);
+    await user.type(input, '2026-03-07{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Saturdays and Sundays cannot be selected.',
+    );
+  });
+
+  it('sets the percent in steps of five', async () => {
+    const { user, h } = await mount();
+    cell('b', 'pct').focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard('{ArrowUp}{ArrowUp}{Enter}');
+    expect(h.store.getState().rows.get('b')?.pct).toBe(10);
+  });
+
+  it('picks a status from the menu and writes it through the store', async () => {
+    const { user, h } = await mount();
+    await user.click(cell('a', 'status'));
+    const menu = await screen.findByRole('menu', { name: 'Status' });
+    await user.click(within(menu).getByRole('menuitemradio', { name: /Completed/ }));
+    const r = h.store.getState().rows.get('a') as TlRow;
+    expect(r.status).toBe('done');
+  });
+
+  it('picks an owner from the people list', async () => {
+    const { user, h } = await mount();
+    await user.click(cell('b', 'owner'));
+    const list = await screen.findByRole('listbox', { name: 'Owner' });
+    await user.click(within(list).getByRole('option', { name: /Person B/ }));
+    expect(h.store.getState().rows.get('b')?.ownerId).toBe('p2');
+  });
+
+  it('shows derived container values read-only', async () => {
+    const { user } = await mount();
+    const start = cell('g', 'start');
+    expect(start).toHaveAttribute('title', 'Calculated from sub-items');
+    expect(start).toHaveAttribute('aria-readonly', 'true');
+    start.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('textbox', { name: 'Start' })).toBeNull();
+  });
+});
+
+describe('selection, collapse, sort, add', () => {
+  it('selects with the row checkbox, Ctrl+click toggles and Shift+click extends', async () => {
+    const { user, h } = await mount();
+    await user.click(within(rowEl('a')).getByRole('checkbox', { name: 'Select Quay wall' }));
+    expect(h.store.getState().selection.has('a')).toBe(true);
+    await user.keyboard('{Shift>}');
+    await user.click(within(rowEl('h')).getByRole('checkbox', { name: 'Select Build Phase' }));
+    await user.keyboard('{/Shift}');
+    expect(h.store.getState().selection.size).toBe(4 - 1);
+  });
+
+  it('collapses a group from its chevron and records it in the prefs', async () => {
+    const { user, prefs } = await mount();
+    await user.click(screen.getByRole('button', { name: 'Collapse Discovery Phase' }));
+    expect(prefs().collapsed).toEqual(['g']);
+    expect(rowEl('a')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Expand Discovery Phase' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('cycles sort ascending, descending, off and sets aria-sort', async () => {
+    const { user, prefs } = await mount();
+    await user.click(screen.getByRole('button', { name: 'Name' }));
+    expect(prefs().sort).toEqual({ column: 'name', direction: 'asc' });
+    expect(screen.getByRole('columnheader', { name: /Name/ })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await user.click(screen.getByRole('button', { name: 'Name' }));
+    expect(prefs().sort?.direction).toBe('desc');
+    await user.click(screen.getByRole('button', { name: 'Name' }));
+    expect(prefs().sort).toBeNull();
+  });
+
+  it('disables the grip while sorted and says why', async () => {
+    const { user } = await mount();
+    await user.click(screen.getByRole('button', { name: 'Name' }));
+    const grips = screen.getAllByRole('button', { name: 'Drag to move' });
+    expect(grips[0]).toHaveAttribute('aria-disabled', 'true');
+    expect(grips[0]).toHaveAttribute('title', 'Turn off sorting to drag rows');
+  });
+
+  it('adds an item from the group add row and keeps focus there', async () => {
+    const { user, h } = await mount();
+    const input = screen.getByRole('textbox', { name: 'New item in Discovery Phase' });
+    await user.type(input, 'Berth survey{Enter}');
+    const added = [...h.store.getState().rows.values()].find((r) => r.name === 'Berth survey');
+    expect(added?.parentId).toBe('g');
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+  });
+
+  it('toggles columns from the Columns menu', async () => {
+    const { user, prefs } = await mount();
+    await user.click(screen.getByRole('button', { name: 'Columns' }));
+    const menu = await screen.findByRole('menu', { name: 'Columns' });
+    await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' }));
+    expect(prefs().hiddenColumns).toContain('owner');
+    expect(screen.queryByRole('button', { name: 'Owner' })).toBeNull();
+  });
+});
+
+describe('row menu', () => {
+  it('opens on right-click and deletes the row', async () => {
+    const { user, h } = await mount();
+    await user.pointer({ keys: '[MouseRight]', target: rowEl('b') });
+    const menu = await screen.findByRole('menu', { name: 'Row menu' });
+    expect(within(menu).getByRole('menuitem', { name: /Open details/ })).toBeInTheDocument();
+    await user.click(within(menu).getByRole('menuitem', { name: /^Delete/ }));
+    await waitFor(() =>
+      expect(h.store.getState().rows.get('b')?.deletedAt ?? 'gone').not.toBeNull(),
+    );
+    expect(rowEl('b')).toBeNull();
+  });
+
+  it('opens from Shift+F10 and returns focus to the cell on Escape', async () => {
+    const { user } = await mount();
+    cell('a', 'name').focus();
+    await user.keyboard('{Shift>}{F10}{/Shift}');
+    await screen.findByRole('menu', { name: 'Row menu' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(document.activeElement).toBe(cell('a', 'name'));
+  });
+
+  it('offers Open details from the row menu button', async () => {
+    const { user, onOpen } = await mount();
+    await user.click(screen.getByRole('button', { name: 'Row menu for Quay wall' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Open details/ }));
+    expect(onOpen).toHaveBeenCalledWith('a');
+  });
+});
+
+describe('read-only access', () => {
+  it('renders no grips, no add rows and no editors, but keeps selection and the menu', async () => {
+    const { user, h } = await mount({ level: 'read' });
+    expect(screen.queryByRole('button', { name: 'Drag to move' })).toBeNull();
+    expect(screen.queryByPlaceholderText('Add item')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add group' })).toBeNull();
+    cell('a', 'name').focus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    await user.keyboard(' ');
+    expect(h.store.getState().selection.has('a')).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Row menu for Quay wall' }));
+    const menu = await screen.findByRole('menu', { name: 'Row menu' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((m) => m.textContent),
+    ).toEqual([expect.stringContaining('Open details'), expect.stringContaining('Copy')]);
+  });
+
+  it('shows the reader empty state on an empty board', async () => {
+    const h = await loadedStore([], [], {}, { access: { ...WRITE, level: 'read' } });
+    const ws = createWorkspaceStore({ api: h.server.api, bus: h.bus });
+    await ws.getState().load();
+    render(
+      <WorkspaceProvider store={ws}>
+        <BoardProvider boardId="b1" store={h.store} sync={false}>
+          <Host
+            canEdit={false}
+            layout="table"
+            initial={defaultViewPrefs()}
+            width={1000}
+            onOpen={vi.fn()}
+            capture={() => undefined}
+          />
+        </BoardProvider>
+      </WorkspaceProvider>,
+    );
+    expect(screen.getByText('This board is empty')).toBeInTheDocument();
+  });
+});

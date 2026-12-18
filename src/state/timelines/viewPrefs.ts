@@ -58,7 +58,7 @@ export function defaultViewPrefs(): ViewPrefs {
     scale: 'week',
     zoom: 1,
     splitWidth: 480,
-    hiddenColumns: ['sprint', 'devops', 'coOwner'],
+    hiddenColumns: ['ado', 'sprint', 'devops'],
     columnWidths: {},
     collapsed: [],
     filter: {},

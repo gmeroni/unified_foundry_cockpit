@@ -1,0 +1,103 @@
+'use client';
+
+/**
+ * The Columns show/hide menu (design.md section 5.2): a checkbox row per
+ * toggleable column. ID and Name are frozen and not listed. Changes apply live.
+ */
+
+import { useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import type { ColumnKey } from '@/state/timelines';
+import { Popup } from '../ui/Popup';
+import { toggleableColumns } from './columns';
+
+export interface ColumnsMenuProps {
+  anchor: HTMLElement;
+  hidden: readonly ColumnKey[];
+  cockpit: boolean;
+  onChange(hidden: ColumnKey[]): void;
+  onClose(): void;
+}
+
+export function ColumnsMenu({ anchor, hidden, cockpit, onChange, onClose }: ColumnsMenuProps) {
+  const cols = toggleableColumns({ cockpit });
+  const off = new Set(hidden);
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [active, setActive] = useState(0);
+
+  const toggle = (key: ColumnKey): void => {
+    const next = new Set(off);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    onChange([...next]);
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    const move = (i: number): void => {
+      const k = Math.max(0, Math.min(cols.length - 1, i));
+      setActive(k);
+      refs.current[k]?.focus();
+    };
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      move(active + 1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      move(active - 1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      move(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      move(cols.length - 1);
+    }
+  };
+
+  return (
+    <Popup
+      anchor={anchor}
+      onClose={onClose}
+      role="menu"
+      label="Columns"
+      className="tl-menu"
+      width={220}
+    >
+      {/* The row buttons are the interactive elements; this wrapper only routes keys. */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+      <div className="tl-menu__list" onKeyDown={onKeyDown}>
+        {cols.map((c, i) => (
+          <button
+            key={c.key}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={!off.has(c.key)}
+            tabIndex={i === active ? 0 : -1}
+            // eslint-disable-next-line jsx-a11y/no-autofocus
+            autoFocus={i === 0}
+            className="tl-menu__item focus-ring-inset"
+            onClick={() => toggle(c.key)}
+          >
+            <span className={'tl-check' + (!off.has(c.key) ? ' is-on' : '')} aria-hidden="true">
+              {!off.has(c.key) ? (
+                <svg width="12" height="12" viewBox="0 0 16 16">
+                  <path
+                    d="M3.5 8.5l3 3 6-7"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              ) : null}
+            </span>
+            <span className="tl-menu__text">{c.label}</span>
+          </button>
+        ))}
+      </div>
+    </Popup>
+  );
+}
