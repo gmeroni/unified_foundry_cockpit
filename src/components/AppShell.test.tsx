@@ -95,6 +95,28 @@ describe('AppShell', () => {
     expect(link).toHaveAttribute('href', '/admin');
   });
 
+  it('offers a Timelines link only when told, inside the tools cluster and not a second nav', () => {
+    render(
+      <SelectedQuarterProvider>
+        <AppShell>{null}</AppShell>
+      </SelectedQuarterProvider>,
+    );
+    expect(screen.queryByRole('link', { name: 'Timelines' })).not.toBeInTheDocument();
+
+    cleanup();
+
+    render(
+      <SelectedQuarterProvider>
+        <AppShell canSeeTimelines>{null}</AppShell>
+      </SelectedQuarterProvider>,
+    );
+    expect(screen.getByRole('link', { name: 'Timelines' })).toHaveAttribute('href', '/timelines');
+    // One navigation landmark, whatever the links offered.
+    expect(screen.getAllByRole('navigation')).toHaveLength(1);
+    // And not an Admin link just because Timelines is offered.
+    expect(screen.queryByRole('link', { name: /administration/i })).not.toBeInTheDocument();
+  });
+
   it('theme is three-state: System removes the stored choice and the attribute', async () => {
     const user = userEvent.setup();
     renderShell();

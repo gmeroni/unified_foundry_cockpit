@@ -38,6 +38,7 @@ const AppTree = dynamic(() => import('./app-tree'), {
 export function AppProviders({
   boot,
   isAdmin,
+  canSeeTimelines,
   children,
 }: {
   boot: LoadedSnapshot;
@@ -46,10 +47,11 @@ export function AppProviders({
   // `/admin` re-derives the answer for itself, so a browser that flips this
   // to `true` in devtools gets a link to a page that refuses it.
   isAdmin: boolean;
+  canSeeTimelines: boolean;
   children: ReactNode;
 }) {
   return (
-    <AppTree boot={boot} isAdmin={isAdmin}>
+    <AppTree boot={boot} isAdmin={isAdmin} canSeeTimelines={canSeeTimelines}>
       {children}
     </AppTree>
   );

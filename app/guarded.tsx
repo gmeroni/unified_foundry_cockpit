@@ -41,10 +41,13 @@
 
 import { redirect } from 'next/navigation';
 import { pageOutcome } from '../server/auth/access.ts';
-import { cockpitPageAccess } from '../server/auth/guard.ts';
+import { cockpitPageAccess, openStore } from '../server/auth/guard.ts';
+import { canReadCockpit, moduleLevelOf, modulePageOutcome } from '../server/auth/module-access.ts';
+import { timelinesPageAccess } from '../server/auth/module-guard.ts';
 import type { Access } from '../server/auth/access.ts';
+import type { ModuleId, ModuleLevel } from '../db/modules.ts';
 import type { Requirement } from '../db/roles.ts';
-import { AccessRefused, AccessUnavailable } from './access-refused';
+import { AccessRefused, AccessRefusedModule, AccessUnavailable } from './access-refused';
 
 /**
  * Render `children` only if this request's access meets `required`.
@@ -78,6 +81,47 @@ export async function Guarded({
       return null;
     case 'forbidden':
       return <AccessRefused required={required} />;
+    case 'unavailable':
+      return <AccessUnavailable />;
+  }
+}
+
+/**
+ * The module variant: render `children` only if this request holds at least
+ * `level` on `module`.
+ *
+ * THE SAME FOUR-WAY SWITCH, ON modulePageOutcome. It differs from `Guarded` in
+ * the one place that matters: a `pending` user with a sufficient grant is
+ * allowed, where pageOutcome would send them to /no-access. A person with no
+ * grant still lands there if pending, or is refused in place otherwise.
+ *
+ * THE LEVEL IS READ HERE, AFTER THE ACCESS AND ONLY FOR A SIGNED-IN REQUEST
+ * (moduleLevelOf opens the store for nothing else), so an anonymous request
+ * costs no grant query. `access` is injectable for the same two reasons as
+ * `Guarded`'s; it defaults to the Timelines page decision.
+ */
+export async function GuardedModule({
+  module,
+  level,
+  children,
+  access,
+}: {
+  module: ModuleId;
+  level: Exclude<ModuleLevel, 'none'>;
+  children: React.ReactNode;
+  access?: Promise<Access>;
+}): Promise<React.ReactNode> {
+  const resolved = await (access ?? timelinesPageAccess());
+  const held = await moduleLevelOf(resolved, module, openStore);
+  const outcome = modulePageOutcome(resolved, held, level);
+  switch (outcome.kind) {
+    case 'allow':
+      return children;
+    case 'redirect':
+      redirect(outcome.to);
+      return null;
+    case 'forbidden':
+      return <AccessRefusedModule module={module} canReadCockpit={canReadCockpit(resolved)} />;
     case 'unavailable':
       return <AccessUnavailable />;
   }

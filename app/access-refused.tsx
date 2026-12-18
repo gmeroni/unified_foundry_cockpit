@@ -35,6 +35,7 @@
 // one is critical.
 
 import Link from 'next/link';
+import type { ModuleId } from '../db/modules.ts';
 import type { Requirement } from '../db/roles.ts';
 import { StatePage } from './state-page';
 
@@ -80,6 +81,46 @@ export function AccessRefused({
             Back to the cockpit
           </Link>
         </div>
+      </section>
+    </StatePage>
+  );
+}
+
+/** What a module is called to the person refused it. One entry per ModuleId. */
+const MODULE_NAME: Record<ModuleId, string> = { timelines: 'Timelines' };
+
+/**
+ * A signed-in account asking for a module it has no grant on.
+ *
+ * SAME REGISTER AS `AccessRefused`: a fact, not a failure, and no word about
+ * approval or about who the administrators are. The way out depends on what the
+ * reader may see: the cockpit link appears ONLY when their role reads it, so a
+ * Timelines-only account is not sent to a page that would refuse them again.
+ */
+export function AccessRefusedModule({
+  module,
+  canReadCockpit,
+  landmark = true,
+}: {
+  module: ModuleId;
+  canReadCockpit: boolean;
+  landmark?: boolean;
+}) {
+  return (
+    <StatePage landmark={landmark}>
+      <section className="card state-panel">
+        <p className="eyebrow state-panel__kind">Not you</p>
+        <h1 className="state-panel__h">{MODULE_NAME[module]} needs an access grant</h1>
+        <p className="state-panel__p">
+          You don&rsquo;t have access to {MODULE_NAME[module]}. Ask an admin to grant it.
+        </p>
+        {canReadCockpit ? (
+          <div className="state-panel__cta">
+            <Link className="ui-btn ui-btn--sm ui-btn--primary" href="/">
+              Back to the cockpit
+            </Link>
+          </div>
+        ) : null}
       </section>
     </StatePage>
   );
