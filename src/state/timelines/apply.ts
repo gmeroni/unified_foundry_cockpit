@@ -16,8 +16,9 @@
 // them back, so a delete's inverse is a restore FOLLOWED BY the dep.create ops
 // for the links the delete took with it.
 //
-// FIELD-LEVEL MERGE (applyChanges). A remote change replaces an entity with the
-// server's `after`, except for the fields in `skip`: the fields a local batch has
+// FIELD-LEVEL MERGE (applyChanges). A remote create or restore replaces an
+// entity with the server's `after`; an update or move takes from `after` only
+// the fields the change names. Either way the fields in `skip` are left alone: the fields a local batch has
 // pending or in flight. Those keep the local value and the change goes on a held
 // list, re-applied when the batch resolves, minus the fields our own batch won.
 // Without that, a poll landing mid-save would flicker an edit back to its old
@@ -426,22 +427,45 @@ export function pendingKeys(ops: readonly TlBoardOp[]): Set<string> {
 
 const PLACE_FIELDS = new Set(['parentId', 'level', 'position']);
 
+// BOOKKEEPING KEYS ride along with every partial update: they say which batch
+// last touched the entity, not what the user changed.
+const BOOKKEEPING = ['updatedRev', 'rev', 'updatedAt'] as const;
+
+/** The keys a change rewrote: its `fields` for an update or a move, null (all) otherwise. */
+export function changedKeys(c: TlChange): readonly string[] | null {
+  return c.op === 'update' || c.op === 'move' ? Object.keys(c.fields) : null;
+}
+
 function mergeSkipping<T extends object>(
   cur: T,
   after: T,
   prefix: string,
   skip: ReadonlySet<string>,
+  keys: readonly string[] | null,
   isRow = false,
 ): { merged: T; held: boolean } {
-  const merged = { ...after } as unknown as Loose;
-  let held = false;
   const curLoose = cur as Loose;
-  for (const k of Object.keys(after)) {
+  const afterLoose = after as Loose;
+  // AN UPDATE TOUCHES ONLY ITS OWN FIELDS. `after` is the whole entity as the
+  // server held it after that batch, which can predate a later batch of ours whose
+  // echo we skip by opId. Copying all of `after` would put back the value our own
+  // confirmed edit replaced (A renames a row, B sets its status, B's poll reads
+  // A's change and B's status reverts). So start from what we have and take only
+  // the fields the change names.
+  const merged = (keys === null ? { ...after } : { ...cur }) as Loose;
+  let held = false;
+  for (const k of keys ?? Object.keys(after)) {
+    if (!(k in afterLoose)) continue;
     const fk = isRow && PLACE_FIELDS.has(k) ? 'place' : k;
     if (skip.has(`${prefix}:${fk}`)) {
       merged[k] = curLoose[k];
       held = true;
+    } else {
+      merged[k] = afterLoose[k];
     }
+  }
+  if (keys !== null) {
+    for (const k of BOOKKEEPING) if (k in afterLoose) merged[k] = afterLoose[k];
   }
   return { merged: merged as T, held };
 }
@@ -484,6 +508,7 @@ export function applyChanges(
           after,
           `row:${c.entityId}`,
           skip,
+          changedKeys(c),
           true,
         );
         out.rows.set(cur.id, merged);
@@ -505,7 +530,13 @@ export function applyChanges(
           out.deps.set(after.id, after);
           break;
         }
-        const { merged, held: wasHeld } = mergeSkipping(cur, after, `dep:${c.entityId}`, skip);
+        const { merged, held: wasHeld } = mergeSkipping(
+          cur,
+          after,
+          `dep:${c.entityId}`,
+          skip,
+          changedKeys(c),
+        );
         out.deps.set(cur.id, merged);
         if (wasHeld) held.push(c);
         break;
@@ -517,7 +548,13 @@ export function applyChanges(
           held.push(c);
           break;
         }
-        const { merged, held: wasHeld } = mergeSkipping(out.board, after, 'board', skip);
+        const { merged, held: wasHeld } = mergeSkipping(
+          out.board,
+          after,
+          'board',
+          skip,
+          changedKeys(c),
+        );
         out.board = merged;
         if (wasHeld) held.push(c);
         break;

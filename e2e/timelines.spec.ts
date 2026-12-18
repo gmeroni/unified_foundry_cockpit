@@ -613,17 +613,11 @@ test.describe('sync between two people', () => {
     await twoPeopleEdit(browser, api, board, 'kickoff', 'audit');
   });
 
-  // FIXME, A PRODUCT BUG FOUND BY THIS TEST. When A renames a row and B, who has not
-  // polled yet, then changes a DIFFERENT FIELD of that row, B's own status is reverted
-  // on B's screen after B's next poll (the server and A both hold "In progress"; B shows
-  // "To start" until a reload). Cause, in src/state/timelines/apply.ts `applyChanges`:
-  // a remote row change carries the WHOLE row as it stood after A's edit
-  // (`TlChange.after`) and `mergeSkipping` lets it overwrite every field that has no
-  // PENDING local op -- but B's status op is already saved, and B's own later echo is
-  // filtered out by opId (boardStore.ts `applyRemote`), so nothing puts the status back.
-  // Merging only the fields the change names (`TlChange.fields`) would close it; that is
-  // a change to the sync core and is the lead's call, not an e2e fix.
-  test.fixme('a name edit and a status edit on the SAME row both reach both screens', async ({
+  // THE SAME ROW, TWO FIELDS. A renames a row and B, who has not polled yet, changes
+  // its status. A's feed entry carries the whole row as it stood before B's edit, so
+  // the client must take only the fields the entry names (apply.ts `mergeSkipping`),
+  // or B's confirmed status reverts on B's own screen after the next poll.
+  test('a name edit and a status edit on the SAME row both reach both screens', async ({
     browser,
     playwright,
     baseURL,

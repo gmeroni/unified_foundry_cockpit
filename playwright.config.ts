@@ -154,7 +154,7 @@ const DISPOSABLE_AUTH = {
  */
 const FLOORS: Readonly<Record<string, number>> = {
   setup: 1,
-  chromium: 49,
+  chromium: 50,
   'chromium-authz': 46,
   'chromium-unauthenticated': 15,
   'real-auth': 1,

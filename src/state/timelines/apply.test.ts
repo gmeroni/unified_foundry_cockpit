@@ -143,6 +143,39 @@ describe('remote changes and the field-level merge', () => {
     expect(held).toHaveLength(1);
   });
 
+  it('an update takes only the fields it names, so an older snapshot cannot undo a newer edit', () => {
+    // B set pct to 80 and the save is confirmed (its echo is skipped by opId). A's
+    // rename was committed before it, so A's `after` still carries the old pct.
+    const mine = applyOps(base(), [upd('a', 'pct', base().rows.get('a')!.pct, 80)], CTX).entities;
+    const rename = change({
+      entity: 'row',
+      entityId: 'a',
+      fields: { name: { from: 'Quay wall', to: 'Quay A' } },
+      after: { ...(base().rows.get('a') as TlRow), name: 'Quay A', updatedRev: 5 },
+    });
+    const { entities, held } = applyChanges(mine, [rename], new Set(), CTX);
+    expect(entities.rows.get('a')).toMatchObject({ name: 'Quay A', pct: 80, updatedRev: 5 });
+    expect(held).toHaveLength(0);
+  });
+
+  it('a create still takes the whole entity', () => {
+    const cur = base().rows.get('a') as TlRow;
+    const { entities } = applyChanges(
+      base(),
+      [
+        change({
+          entity: 'row',
+          entityId: 'n1',
+          op: 'create',
+          after: { ...cur, id: 'n1', num: 99 },
+        }),
+      ],
+      new Set(),
+      CTX,
+    );
+    expect(entities.rows.get('n1')).toMatchObject({ id: 'n1', num: 99, name: cur.name });
+  });
+
   it('holds a whole-entity change for a row with a pending delete', () => {
     const skip = pendingKeys([{ kind: 'row.delete', id: 'a' }]);
     const { held } = applyChanges(base(), [remote('a', { name: 'x' })], skip, CTX);

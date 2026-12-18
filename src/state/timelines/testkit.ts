@@ -85,17 +85,29 @@ export function result(over: Partial<TlOpResult> & { rev: number }): TlOpResult 
   return { applied: [], conflicts: [], rejected: [], assigned: [], replayed: false, ...over };
 }
 
+/**
+ * A feed entry. An update or move with no `fields` given reports every field of
+ * `after` as changed, which is what a test that only cares about the new values
+ * means; pass `fields` to say exactly which ones the server rewrote.
+ */
 export function change(
   over: Partial<TlChange> & Pick<TlChange, 'entity' | 'entityId' | 'after'>,
 ): TlChange {
+  const op = over.op ?? 'update';
+  const all =
+    (op === 'update' || op === 'move') && over.after !== null && typeof over.after === 'object'
+      ? Object.fromEntries(
+          Object.entries(over.after as object).map(([k, v]) => [k, { from: null, to: v }]),
+        )
+      : {};
   return {
     rev: 2,
     seq: 1,
     at: '2026-03-04T10:00:00.000Z',
     opId: 'remote-op',
     actor: 'u2',
-    op: 'update',
-    fields: {},
+    op,
+    fields: all,
     ...over,
   };
 }

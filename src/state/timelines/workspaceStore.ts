@@ -34,6 +34,7 @@ import type {
 } from '@/domain/timelines';
 import { newId as nanoId } from '@/lib/ids';
 import { createTimelinesApi, toFailure } from './api';
+import { changedKeys } from './apply';
 import type { FetchFn, TimelinesApi } from './api';
 import { timelinesEvents } from './events';
 import type { TimelinesEventBus } from './events';
@@ -142,11 +143,17 @@ function mergeEntity<T extends object>(
   after: T,
   prefix: string,
   skip: ReadonlySet<string>,
+  keys: readonly string[] | null,
 ): T {
   if (!cur) return after;
-  const out = { ...after } as unknown as Loose;
-  for (const k of Object.keys(after)) {
-    if (skip.has(`${prefix}:${k}`)) out[k] = (cur as unknown as Loose)[k];
+  // AN UPDATE TOUCHES ONLY ITS OWN FIELDS: copying the whole `after` would put
+  // back a value our own later, echo-skipped edit replaced (see apply.ts).
+  const curLoose = cur as unknown as Loose;
+  const afterLoose = after as unknown as Loose;
+  const out = (keys === null ? { ...after } : { ...cur }) as unknown as Loose;
+  for (const k of keys ?? Object.keys(after)) {
+    if (!(k in afterLoose)) continue;
+    out[k] = skip.has(`${prefix}:${k}`) ? curLoose[k] : afterLoose[k];
   }
   return out as unknown as T;
 }
@@ -163,7 +170,10 @@ export function applyWorkspaceChanges(
         if (c.after === null) d.people.delete(c.entityId);
         else {
           const p = c.after as TlPerson;
-          d.people.set(p.id, mergeEntity(d.people.get(p.id), p, `person:${p.id}`, skip));
+          d.people.set(
+            p.id,
+            mergeEntity(d.people.get(p.id), p, `person:${p.id}`, skip, changedKeys(c)),
+          );
         }
         break;
       }
@@ -180,7 +190,13 @@ export function applyWorkspaceChanges(
       }
       case 'settings':
         if (c.after !== null)
-          d.settings = mergeEntity(d.settings, c.after as TlWorkspaceSettings, 'settings:', skip);
+          d.settings = mergeEntity(
+            d.settings,
+            c.after as TlWorkspaceSettings,
+            'settings:',
+            skip,
+            changedKeys(c),
+          );
         break;
       default:
         break;
