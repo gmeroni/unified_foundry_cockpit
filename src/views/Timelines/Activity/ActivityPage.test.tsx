@@ -1,0 +1,116 @@
+// ActivityPage over a stubbed fetch: the h1 count, coalesced lines, the row
+// filter's request, the empty state and the error state with Retry.
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WorkspaceProvider, createWorkspaceStore } from '@/state/timelines';
+import { fakeServer, leaf, payloadOf, row } from '@/state/timelines/testkit';
+import { ActivityPage } from './ActivityPage';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
+
+const iso = (d: Date) => d.toISOString();
+const now = new Date();
+
+function entry(minutesAgo: number, to: number, from: number, seq: number) {
+  return {
+    rev: 100 - seq,
+    seq,
+    at: iso(new Date(now.getTime() - minutesAgo * 60_000)),
+    opId: `o${seq}`,
+    actor: 'u2',
+    actorName: 'Person B',
+    entity: 'row',
+    entityId: 'a',
+    op: 'update',
+    fields: { pct: { from, to } },
+    after: null,
+  };
+}
+
+async function mount(activity: () => Response) {
+  const server = fakeServer(
+    payloadOf([
+      row({ id: 'g', level: 1, num: 1 }),
+      leaf('a', 'g', 0, 3, { num: 2, name: 'Quay wall' }),
+    ]),
+  );
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes('/activity')) return activity();
+    if (url.endsWith('/access')) {
+      return new Response(
+        JSON.stringify({ level: 'write', cockpit: true, admin: false, sub: 'u1' }),
+        { status: 200 },
+      );
+    }
+    return new Response(JSON.stringify(server.board), { status: 200 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const ws = createWorkspaceStore({ api: server.api });
+  await ws.getState().load();
+  render(
+    <WorkspaceProvider store={ws}>
+      <ActivityPage boardId="b1" />
+    </WorkspaceProvider>,
+  );
+  return fetchMock;
+}
+
+describe('ActivityPage', () => {
+  it('lists coalesced changes under a counted heading', async () => {
+    await mount(
+      () =>
+        new Response(
+          JSON.stringify({ entries: [entry(1, 60, 20, 2), entry(3, 20, 0, 1)], nextCursor: null }),
+          { status: 200 },
+        ),
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '1 change in the last 7 days' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/changed % done on/)).toBeInTheDocument();
+    expect(screen.getByText('0%')).toBeInTheDocument();
+    expect(screen.getByText('60%')).toBeInTheDocument();
+  });
+
+  it('asks for one row when the row filter is set', async () => {
+    const fetchMock = await mount(
+      () => new Response(JSON.stringify({ entries: [], nextCursor: null }), { status: 200 }),
+    );
+    expect(await screen.findByText('No changes in this range')).toBeInTheDocument();
+    await screen.findByRole('option', { name: '#2 Quay wall' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Row' }), { target: { value: 'a' } });
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/activity?row=a'))).toBe(true),
+    );
+    expect(window.location.search).toContain('row=a');
+  });
+
+  it('says what happened on a failure and offers Retry', async () => {
+    let fail = true;
+    await mount(() =>
+      fail
+        ? new Response('', { status: 500 })
+        : new Response(JSON.stringify({ entries: [], nextCursor: null }), { status: 200 }),
+    );
+    expect(await screen.findByText(/The activity did not load/)).toBeInTheDocument();
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No changes in this range')).toBeInTheDocument();
+  });
+
+  it('shows Show older changes when a next page exists', async () => {
+    await mount(
+      () =>
+        new Response(JSON.stringify({ entries: [entry(1, 60, 20, 1)], nextCursor: '1:1' }), {
+          status: 200,
+        }),
+    );
+    // The 7-day range pages on until the cut-off or the end; with a stuck cursor it stops at the cap.
+    expect(await screen.findByRole('button', { name: 'Show older changes' })).toBeInTheDocument();
+  });
+});

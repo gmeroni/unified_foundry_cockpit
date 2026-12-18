@@ -1,0 +1,155 @@
+// The item drawer over a real board store and a fake server: writers edit, readers
+// read, containers are calculated, dependencies go through the store.
+
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BoardProvider, WorkspaceProvider, createWorkspaceStore } from '@/state/timelines';
+import { WRITE, dep, leaf, loadedStore, row } from '@/state/timelines/testkit';
+import { ItemDrawer } from './ItemDrawer';
+
+afterEach(cleanup);
+
+const READ = { ...WRITE, level: 'read' as const };
+
+const rows = () => [
+  row({ id: 'g', level: 1, num: 1, name: 'Foundations' }),
+  leaf('a', 'g', 5, 8, {
+    num: 2,
+    name: 'Quay wall',
+    status: 'in-progress',
+    pct: 40,
+    effortTenths: 50,
+  }),
+  leaf('b', 'g', 0, 2, { num: 3, name: 'Dredging' }),
+];
+
+async function mount(
+  ui: (store: Awaited<ReturnType<typeof loadedStore>>) => ReactNode,
+  opts: { read?: boolean; deps?: ReturnType<typeof dep>[] } = {},
+) {
+  const h = await loadedStore(rows(), opts.deps ?? [], {}, opts.read ? { access: READ } : {});
+  const ws = createWorkspaceStore({ api: h.server.api });
+  await ws.getState().load();
+  const view = render(
+    <WorkspaceProvider store={ws}>
+      <BoardProvider boardId="b1" store={h.store} sync={false}>
+        {ui(h)}
+      </BoardProvider>
+    </WorkspaceProvider>,
+  );
+  return { h, ...view };
+}
+
+describe('ItemDrawer', () => {
+  it('renders nothing for a null row', async () => {
+    await mount(() => <ItemDrawer rowId={null} onClose={() => undefined} canEdit />);
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
+
+  it('lets a writer edit a field through the store', async () => {
+    const { h } = await mount(() => <ItemDrawer rowId="a" onClose={() => undefined} canEdit />);
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    expect(name).toHaveValue('Quay wall');
+    fireEvent.change(name, { target: { value: 'Quay wall east' } });
+    fireEvent.blur(name);
+    expect(h.store.getState().rows.get('a')?.name).toBe('Quay wall east');
+    await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+
+  it('shows a store refusal on the status line', async () => {
+    await mount(() => <ItemDrawer rowId="a" onClose={() => undefined} canEdit />);
+    const pct = screen.getByRole('spinbutton', { name: 'Percent done' });
+    fireEvent.change(pct, { target: { value: '140' } });
+    fireEvent.blur(pct);
+    expect(screen.getByRole('status')).toHaveTextContent('Use a value from 0 to 100.');
+  });
+
+  it('gives a reader text and no edit controls', async () => {
+    await mount(() => <ItemDrawer rowId="a" onClose={() => undefined} canEdit={false} />, {
+      read: true,
+    });
+    expect(screen.getByRole('heading', { level: 1, name: 'Quay wall' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Add predecessor' })).toBeNull();
+    expect(screen.getByText('40%')).toBeInTheDocument();
+    expect(screen.getByText('5 MD')).toBeInTheDocument();
+  });
+
+  it("shows a container's derived fields disabled with the note", async () => {
+    await mount(() => <ItemDrawer rowId="g" onClose={() => undefined} canEdit />);
+    expect(screen.getByText('Calculated from sub-items')).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Percent done' })).toBeDisabled();
+    // DateInput renders a disabled date as text, not an input.
+    expect(screen.queryByLabelText('Start')).toBeNull();
+    expect(screen.getByText('02/03/26')).toBeInTheDocument();
+  });
+
+  it('adds a predecessor through the store', async () => {
+    const { h } = await mount(() => <ItemDrawer rowId="a" onClose={() => undefined} canEdit />);
+    const picker = screen.getByRole('combobox', { name: 'Add predecessor' });
+    fireEvent.change(picker, { target: { value: 'b' } });
+    const deps = [...h.store.getState().deps.values()];
+    expect(deps).toHaveLength(1);
+    expect(deps[0]).toMatchObject({ predId: 'b', succId: 'a', type: 'FS', lagDays: 0 });
+    expect(screen.getByRole('list', { name: 'Predecessors' })).toHaveTextContent('#3');
+    await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+
+  it('edits type and lag, removes, and says "Not met" on a violated link', async () => {
+    // a runs after b's dates, so b -> a is met; reverse it so a -> b is violated.
+    const { h } = await mount(() => <ItemDrawer rowId="b" onClose={() => undefined} canEdit />, {
+      deps: [dep('a', 'b')],
+    });
+    const list = screen.getByRole('list', { name: 'Predecessors' });
+    expect(within(list).getByText('Not met')).toBeInTheDocument();
+
+    fireEvent.change(within(list).getByRole('combobox'), { target: { value: 'SS' } });
+    expect(h.store.getState().deps.get('a>b')?.type).toBe('SS');
+
+    fireEvent.click(within(list).getByRole('button', { name: 'Increase lag by 1' }));
+    expect(h.store.getState().deps.get('a>b')?.lagDays).toBe(1);
+
+    fireEvent.click(within(list).getByRole('button', { name: /^Remove link to #2/ }));
+    expect(h.store.getState().deps.size).toBe(0);
+    await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+
+  it('loads the item activity on the Activity tab', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            entries: [
+              {
+                rev: 3,
+                seq: 1,
+                at: '2026-03-04T10:00:00.000Z',
+                opId: 'o1',
+                actor: 'u2',
+                actorName: 'Person B',
+                entity: 'row',
+                entityId: 'a',
+                op: 'update',
+                fields: { pct: { from: 0, to: 40 } },
+                after: null,
+              },
+            ],
+            nextCursor: null,
+          }),
+          { status: 200 },
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await mount(() => <ItemDrawer rowId="a" onClose={() => undefined} canEdit />);
+      fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+      await screen.findByText(/changed % done on/);
+      const url = (fetchMock.mock.calls[0] as unknown as [string])[0];
+      expect(url).toContain('/api/timelines/boards/b1/activity?row=a');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
