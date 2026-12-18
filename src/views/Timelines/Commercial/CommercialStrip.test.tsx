@@ -123,7 +123,7 @@ describe('CommercialStrip', () => {
     vi.stubGlobal('fetch', respond(200, payload(null)));
     await mount();
     expect(await screen.findByText('No DevOps extract imported yet')).toBeInTheDocument();
-    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText('0 MD')).toBeNull();
   });
 

@@ -9,6 +9,7 @@ import {
   figures,
   headline,
   panelFigures,
+  quotedMd,
   woText,
 } from './commercialModel';
 
@@ -148,6 +149,26 @@ describe('figures', () => {
     expect(unset.find((x) => x.label === 'Planned MD')?.note).toBe(
       '2 items have no estimate, so Planned and Earned undercount.',
     );
+  });
+});
+
+describe('quotedMd', () => {
+  it('reads the quotations themselves when no DevOps extract gives a burn block', () => {
+    expect(quotedMd(commercial(null))).toBe(120);
+    expect(figures(commercial(null))[0].value).toBe('120 MD');
+  });
+
+  it('is null, not 0, when no linked quotation is priced', () => {
+    const c = commercial(null);
+    c.quotations[0] = { ...c.quotations[0], quotedMd: null };
+    expect(quotedMd(c)).toBeNull();
+    expect(
+      quotedMd({ ...c, quotations: [{ ...c.quotations[0], quotedMd: 50, missing: true }] }),
+    ).toBeNull();
+  });
+
+  it('prefers the delivery group total when there is a burn block', () => {
+    expect(quotedMd(commercial(burn({ quotedMd: 200 })))).toBe(200);
   });
 });
 

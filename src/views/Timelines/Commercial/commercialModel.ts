@@ -89,6 +89,18 @@ export function rateSourceText(src: Burn['rateSource']): string {
 export const linkedCount = (c: TlCommercial): number =>
   c.quotations.filter((q) => !q.missing).length;
 
+/**
+ * Quoted man-days. QUOTED DOES NOT DEPEND ON DEVOPS: the burn block carries the
+ * delivery group's total, but with no extract imported there is no burn block, and
+ * the linked quotations still have their own priced figure. Null only when none
+ * of them is priced.
+ */
+export function quotedMd(c: TlCommercial): number | null {
+  if (c.burn) return c.burn.quotedMd;
+  const priced = c.quotations.filter((q) => !q.missing && q.quotedMd !== null);
+  return priced.length === 0 ? null : priced.reduce((s, q) => s + (q.quotedMd ?? 0), 0);
+}
+
 /** The five supporting figures of the strip. */
 export function figures(c: TlCommercial): Figure[] {
   const b = c.burn;
@@ -98,7 +110,7 @@ export function figures(c: TlCommercial): Figure[] {
     {
       key: 'quoted',
       label: 'Quoted',
-      value: mdText(b?.quotedMd ?? null),
+      value: mdText(quotedMd(c)),
       source: `from ${n} linked ${n === 1 ? 'quotation' : 'quotations'}`,
       reason: 'not priced yet',
     },
@@ -187,7 +199,7 @@ export function panelFigures(c: TlCommercial, fmt: DateFormat): PanelFigure[] {
   const date = (iso: string | null | undefined): string => (iso ? formatDate(iso, fmt) : DASH);
   const p = c.plan;
   return [
-    { label: 'Quoted MD', value: mdText(b?.quotedMd ?? null), reason: 'not priced yet' },
+    { label: 'Quoted MD', value: mdText(quotedMd(c)), reason: 'not priced yet' },
     {
       label: 'Quoted €',
       value: eur === null ? DASH : `€${Math.round(eur).toLocaleString('en-GB')}`,
