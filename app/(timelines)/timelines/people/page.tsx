@@ -5,7 +5,9 @@
 
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { EmptyState } from '@/components/ui';
+// The component file, not the barrel: the barrel re-exports client-only modules
+// (Toast uses state) and this is a server component.
+import { EmptyState } from '@/components/ui/EmptyState';
 import { PeoplePage } from '@/views/Timelines/People/PeoplePage';
 import { refuseUnless } from '../../guard-page';
 import { timelinesPageAccess } from '../../../../server/auth/module-guard.ts';
