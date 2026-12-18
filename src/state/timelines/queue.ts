@@ -14,6 +14,10 @@
 // FAILURES SPLIT THREE WAYS.
 //   retry   network, 503, 5xx: the work is safe in the queue; wait and try again.
 //           Only a network failure reads as 'offline'; a sick server is 'error'.
+//           A network failure or a 503 retries for as long as it takes. Any other
+//           5xx gets SERVER_ATTEMPTS tries and is then dropped like a 400: a batch
+//           that hits a server bug fails the same way every time, and retrying
+//           it forever held every later edit behind it with "Saving..." showing.
 //   halt    401 (signed out) and 403 (permission changed): sending more would
 //           only be refused. The queue keeps its batches and stops until
 //           resume(); the store decides what to do (sign in again, drop edits).
@@ -26,6 +30,9 @@
 import type { TlOpResult } from '@/domain/timelines';
 import { toFailure } from './api';
 import type { SaveState, TimelinesFailure } from './types';
+
+/** Tries for a batch the server keeps answering with a 5xx other than 503. */
+export const SERVER_ATTEMPTS = 5;
 
 export interface QueueItem {
   opId: string;
@@ -131,6 +138,13 @@ export function createOpQueue<B extends QueueItem>(cfg: QueueConfig<B>): OpQueue
         case 'network':
         case 'unavailable':
         case 'server': {
+          if (failure.code === 'server' && attempt + 1 >= SERVER_ATTEMPTS) {
+            items = items.filter((b) => b !== batch);
+            attempt = 0;
+            failing = null;
+            cfg.onDropped(batch, failure);
+            break;
+          }
           const wasOffline = failing === 'offline';
           failing = failure.code === 'network' ? 'offline' : 'error';
           const delay = Math.min(base * 2 ** attempt, max);

@@ -32,6 +32,11 @@
 -- "stores no people". Who made a change is tl_change.actor, an app_user sub,
 -- resolved to a display name when read.
 --
+-- OWNERS, CO-OWNERS AND LEADS ARE KEYS TO tl_person, ON DELETE SET NULL. A board
+-- batch checks a person exists without locking the workspace, so a person.delete
+-- racing an assignment could otherwise leave a row naming nobody; the key turns
+-- that race into an empty owner the next poll shows, never a dangling id.
+--
 -- CONCURRENCY. tl_board.rev and tl_workspace.rev are counters bumped once per
 -- committed batch while the batch holds that row FOR UPDATE, so commit order and
 -- rev order are the same order and a poller reading `rev > n` never skips a
@@ -105,7 +110,7 @@ CREATE TABLE tl_budget_group (
 CREATE TABLE tl_board (
   id                text    PRIMARY KEY,
   name              text    NOT NULL,
-  lead_id           text,
+  lead_id           text    REFERENCES tl_person (id) ON DELETE SET NULL,
   planned_md_tenths integer,
   budget_group_id   text,
   dependency_mode   text    NOT NULL DEFAULT 'flexible',
@@ -138,8 +143,8 @@ CREATE TABLE tl_row (
   num             integer NOT NULL,
   name            text    NOT NULL DEFAULT '',
   color           text,
-  owner_id        text,
-  co_owner_id     text,
+  owner_id        text    REFERENCES tl_person (id) ON DELETE SET NULL,
+  co_owner_id     text    REFERENCES tl_person (id) ON DELETE SET NULL,
   status          text    NOT NULL DEFAULT 'not-started',
   status_override text,
   start_date      date,

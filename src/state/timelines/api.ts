@@ -7,7 +7,8 @@
 // hook module; importing it would couple the Timelines client to the cockpit
 // store's file. The table is eight lines; the house pattern is the contract:
 // 401 unauthenticated, 403 forbidden, 404 not-found, 413 too-large, 400
-// invalid, 503 unavailable, any other status server, a throw network.
+// invalid, 409 invalid (a reused batch id: resending cannot help), 503
+// unavailable, any other status server, a throw network.
 //
 // FETCH IS INJECTED AND LOOKED UP LATE. `createTimelinesApi(fetchFn)` defaults
 // to a wrapper that reads `globalThis.fetch` per call, so a test can stub the
@@ -51,7 +52,7 @@ export function codeFor(status: number): TimelinesFailureCode {
   if (status === 403) return 'forbidden';
   if (status === 404) return 'not-found';
   if (status === 413) return 'too-large';
-  if (status === 400) return 'invalid';
+  if (status === 400 || status === 409) return 'invalid';
   if (status === 503) return 'unavailable';
   return 'server';
 }

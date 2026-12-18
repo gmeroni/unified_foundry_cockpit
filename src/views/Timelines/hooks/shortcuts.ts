@@ -40,6 +40,10 @@ export interface KeyInput {
   typing: boolean;
   /** Another handler already used this event. */
   defaultPrevented?: boolean;
+  /** A dialog, drawer or menu is open: the board behind it is not the target. */
+  layered?: boolean;
+  /** The person has highlighted text: Ctrl+C / Ctrl+X belong to the browser. */
+  textSelected?: boolean;
 }
 
 export interface ShortcutContext {
@@ -49,7 +53,7 @@ export interface ShortcutContext {
 }
 
 export function resolveShortcut(k: KeyInput, ctx: ShortcutContext): ShortcutAction | null {
-  if (k.typing || k.defaultPrevented) return null;
+  if (k.typing || k.defaultPrevented || k.layered) return null;
   const mod = k.ctrlKey || k.metaKey;
   const key = k.key.length === 1 ? k.key.toLowerCase() : k.key;
 
@@ -57,8 +61,10 @@ export function resolveShortcut(k: KeyInput, ctx: ShortcutContext): ShortcutActi
     if (key === 'z') return k.shiftKey ? 'redo' : 'undo';
     if (key === 'y' && !k.shiftKey) return 'redo';
     if (key === 'g' && !k.shiftKey) return 'collapse-all';
-    if (key === 'c' && !k.shiftKey) return ctx.hasSelection ? 'copy' : null;
-    if (key === 'x' && !k.shiftKey) return ctx.hasSelection && ctx.canEdit ? 'cut' : null;
+    if (key === 'c' && !k.shiftKey) return ctx.hasSelection && !k.textSelected ? 'copy' : null;
+    if (key === 'x' && !k.shiftKey) {
+      return ctx.hasSelection && ctx.canEdit && !k.textSelected ? 'cut' : null;
+    }
     if (key === 'v' && !k.shiftKey) return ctx.canEdit ? 'paste' : null;
     if (key === 'd' && !k.shiftKey) return ctx.hasSelection && ctx.canEdit ? 'duplicate' : null;
     return null;
@@ -69,6 +75,19 @@ export function resolveShortcut(k: KeyInput, ctx: ShortcutContext): ShortcutActi
   if (k.key === '/' && !k.shiftKey) return 'search';
   if (k.key === '?') return 'help';
   return null;
+}
+
+/**
+ * True while something layered over the board owns the keyboard: an open dialog
+ * (the item drawer and every Modal are <dialog>), or a target inside a menu.
+ * Delete or Ctrl+Z pressed there must never reach the rows behind it.
+ */
+export function isLayered(target: EventTarget | null, doc: Document): boolean {
+  if (doc.querySelector('dialog[open]') !== null) return true;
+  if (!(target instanceof Element)) return false;
+  return (
+    target.closest('[role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"]') !== null
+  );
 }
 
 /** True for a target whose keys belong to itself. */

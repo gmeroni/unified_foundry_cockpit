@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TlOpResult } from '@/domain/timelines';
 import { TimelinesApiError } from './api';
-import { createOpQueue } from './queue';
+import { SERVER_ATTEMPTS, createOpQueue } from './queue';
 import type { QueueStatus } from './queue';
 import type { TimelinesFailureCode } from './types';
 import { result } from './testkit';
@@ -167,6 +167,32 @@ describe('op queue', () => {
     await q.idle();
     expect(log.dropped).toEqual(['bad']);
     expect(log.results).toEqual(['good']);
+  });
+
+  it('drops a batch after SERVER_ATTEMPTS 5xx answers so later edits still save', async () => {
+    const { q, calls, log } = setup((b) => {
+      if (b.opId === 'buggy') throw fail('server', 500);
+      return ok();
+    });
+    q.enqueue({ opId: 'buggy', ops: [1] });
+    q.enqueue({ opId: 'next', ops: [2] });
+    await vi.advanceTimersByTimeAsync(120_000);
+    await q.idle();
+    expect(calls.filter((c) => c.opId === 'buggy')).toHaveLength(SERVER_ATTEMPTS);
+    expect(log.dropped).toEqual(['buggy']);
+    expect(log.results).toEqual(['next']);
+  });
+
+  it('keeps retrying a network failure without a cap', async () => {
+    const { q, calls } = setup(() => {
+      throw fail('network');
+    });
+    q.enqueue({ opId: 'x1', ops: [1] });
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(calls.length).toBeGreaterThan(SERVER_ATTEMPTS);
+    expect(q.pending()).toBe(1);
+    q.clear();
+    await q.idle();
   });
 
   it('clear() forgets everything unresolved', async () => {

@@ -78,3 +78,16 @@ describe('resolveShortcut', () => {
     expect(resolveShortcut(key('z', { ctrlKey: true, altKey: true }), writer)).toBeNull();
   });
 });
+
+describe('layers and text selection', () => {
+  it('ignores every shortcut while a dialog or menu owns the keyboard', () => {
+    expect(resolveShortcut(key('Delete', { layered: true }), writer)).toBeNull();
+    expect(resolveShortcut(key('z', { ctrlKey: true, layered: true }), writer)).toBeNull();
+  });
+
+  it('leaves Ctrl+C and Ctrl+X to the browser when text is highlighted', () => {
+    expect(resolveShortcut(key('c', { ctrlKey: true, textSelected: true }), writer)).toBeNull();
+    expect(resolveShortcut(key('x', { ctrlKey: true, textSelected: true }), writer)).toBeNull();
+    expect(resolveShortcut(key('c', { ctrlKey: true }), writer)).toBe('copy');
+  });
+});

@@ -6,9 +6,14 @@
 // KEYDOWN ON THE DOCUMENT, in the bubble phase, so a pane's own handler runs first
 // and can claim a key with preventDefault; the resolver skips claimed events. A
 // handled shortcut is preventDefault-ed here so the browser does not also act.
+//
+// NOTHING FIRES THROUGH A LAYER. While a dialog, the drawer or a menu is open the
+// board behind it is not what the person is pointing at: Delete on the drawer's
+// Close button deleted the selected row until this check. Highlighted text keeps
+// Ctrl+C and Ctrl+X for the browser.
 
 import { useEffect, useRef } from 'react';
-import { isTypingTarget, resolveShortcut } from './shortcuts';
+import { isLayered, isTypingTarget, resolveShortcut } from './shortcuts';
 import type { ShortcutAction, ShortcutContext } from './shortcuts';
 
 export type ShortcutHandlers = Partial<Record<ShortcutAction, () => void>>;
@@ -32,6 +37,8 @@ export function useBoardShortcuts(handlers: ShortcutHandlers, ctx: ShortcutConte
           altKey: e.altKey,
           typing: isTypingTarget(e.target),
           defaultPrevented: e.defaultPrevented,
+          layered: isLayered(e.target, document),
+          textSelected: (window.getSelection()?.toString() ?? '') !== '',
         },
         c,
       );
