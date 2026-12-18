@@ -50,9 +50,10 @@ claim:
 Six surfaces: **Team**, one page with a view switch between the skill × month
 supply-minus-demand heatmap and the editable weekly FTE roster (`/capacity` now
 redirects to its roster view); project estimate cards with role × month grids and
-live €; **Delivery plans**, a read-only view of imported project plans and DevOps
-effort, with quotations linked to plans many-to-many and burn and forecast in
-man-days per delivery group; a packed-lane roadmap over the full horizon, cut where
+live €; **Delivery plans**, DevOps effort read against the quotations: burn and headroom
+in man-days per project name, and a mapping of project names to DevOps tags
+(planning — plan exports, a Gantt, quotation-to-plan links — is parked until a
+better planner is built); a packed-lane roadmap over the full horizon, cut where
 the contract stops; a contract page where contracted + net pipeline must foot to a
 portfolio total; and settings.
 
@@ -79,12 +80,14 @@ is using; this is a settled rule with a recorded bug behind it.
   ever disagree, the endpoint decides.
 - **FTE averages over months, never sums.** Restated in six places in the code.
 - **"Not priced yet" is an em dash, never €0.**
-- **Delivery plans are imported, never edited.** An editor uploads the planning
-  tool's HTML export and the DevOps CSV on the Plans page; each import is a dated,
+- **Delivery plans are imported, never edited.** An editor uploads the DevOps CSV
+  (and, with planning on, the planning tool's HTML export) on the Plans page; each import is a dated,
   append-only snapshot outside `/api/state`. The server rebuilds every payload from
   whitelisted fields and stores no people: owners, leads, Assigned To and emails are
   dropped. DevOps effort is attributable only to a project **name**, so tranches that
-  share a name share one delivery group. Only User Stories count.
+  share a name share one delivery group. Only User Stories count. DevOps Effort is
+  **story points**; one global factor in Data & Settings converts it to man-days
+  before any figure is shown.
 - **Archived ≠ descoped.** Descoped was priced and cut, so its client estimate
   lands as a negative adjustment. Archived contributes nothing in either direction.
 - **No figure from the rate card is quoted in the repository.** The committed demo

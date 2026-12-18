@@ -241,7 +241,7 @@ export function NameNode({
           <ChevronIcon dir="right" size={16} />
         </span>
         <span className="mp-nm__n">{band.name}</span>
-        <span className="mp-nm__s num">
+        <span className="mp-nm__s">
           {quoted}
           {band.idle ? <i> · no DevOps work</i> : null}
         </span>

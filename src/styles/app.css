@@ -246,9 +246,16 @@ h3 {
   }
 }
 
+/* The first track is the hero's CONTENT width, not its box: `.layout` carries
+   `.page-inset` (components/ui/page.css declares --pg-inset on the same
+   element), so a whole --page-col track ran 17px past the hero's outer edge and
+   34px past the inner edge the section heads sit on. The 0px fallback keeps a
+   `.layout` without the inset at the full column. e2e/frame.spec.ts guards it. */
 @media (min-width: 2560px) {
   .layout {
-    grid-template-columns: minmax(0, var(--page-col)) minmax(var(--rail-w), 1fr);
+    grid-template-columns:
+      minmax(0, calc(var(--page-col) - 2 * var(--pg-inset, 0px)))
+      minmax(var(--rail-w), 1fr);
     gap: var(--sp-8);
   }
 }

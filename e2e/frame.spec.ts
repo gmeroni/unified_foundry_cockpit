@@ -153,3 +153,31 @@ test('a client-side click to Delivery plans never moves the nav or the h1', asyn
   // The route's own URL, so this proved the click and not a no-op.
   expect(page.url().endsWith(routeUrl('plans'))).toBe(true);
 });
+
+// THE CONTENT COLUMN ENDS WHERE THE HERO'S CONTENT DOES. Past 2560 `.layout`'s
+// first track was a whole `--page-col` inside a box that also carries the 17px
+// `.page-inset`, so a two-region page's table ran 17px past the hero's outer edge
+// and 34px past the inner edge the Import button and the section heads sit on.
+// The hero is the reference because it is the cap every other row honours.
+test('at 3440 a two-region page keeps its content column inside the hero', async ({ page }) => {
+  await page.setViewportSize({ width: 3440, height: 1440 });
+  let checked = 0;
+  for (const route of FRAME_ROUTES) {
+    await gotoRoute(page, route);
+    const layout = page.locator('.shell__content > .layout.page-inset').first();
+    const hero = page.locator('.shell__content .hero').first();
+    if ((await layout.count()) === 0 || (await hero.count()) === 0) continue;
+    const main = await layout.locator(':scope > :first-child').boundingBox();
+    const h = await hero.boundingBox();
+    if (!main || !h) continue;
+    const mainRight = main.x + main.width;
+    const heroRight = h.x + h.width;
+    // 17px is `.page-inset`'s --pg-inset (components/ui/page.css).
+    expect(
+      mainRight,
+      `${route}: content column right ${mainRight} vs hero inner right ${heroRight - 17}`,
+    ).toBeLessThanOrEqual(heroRight - 17 + 1);
+    checked += 1;
+  }
+  expect(checked, 'some route has a two-region layout under a hero').toBeGreaterThan(0);
+});

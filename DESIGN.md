@@ -428,7 +428,12 @@ instrument.
 > sticky row label to a trailing total.
 
 `.layout` — content, then a rail at 1400, then a wider rail at 2560 with content
-capped at 1800. `.band__cols` — copy left, figures right, same 1800 cap, for any
+capped at 1800. **The frame never depends on what a page holds**: at 2560+ every
+route takes the wide frame (`--page-wide`) and anything that is not a two-region
+grid caps at 1800 and aligns left, leaving the right empty. It used to widen
+only for a page containing `.layout`, so Data & Settings, the plans timeline and
+the plans loading state rendered 752px narrower and 376px further right than
+the page before them (docs/audits/2026-12-layout-alignment-audit.md). `.band__cols` — copy left, figures right, same 1800 cap, for any
 band **outside** `.layout` that holds a table. `.meas` — 1240, for a reference
 table, because a token table is not a data grid.
 
@@ -505,7 +510,13 @@ finishes_. One such landmark hid 378 pairs per theme for a day.
 The nav box is identical on every screen at every width — chrome that changes
 between screens reads as a different site, which is a worse failure than an
 imperfect seam on one page. Data & Settings keeps a narrow body measure _and_ a
-full-width nav.
+full-width nav, and its body starts at the same left edge as every other page.
+Nothing in the nav may depend on the route: the quarter picker used to sit in it
+on the two quarter views only, and every link after it jumped 132px under the
+cursor on the others. It now sits in the Team and Project Estimates heroes, top
+right, level with the eyebrow that names the scope (`QuarterScope`). The active
+link is heavier, so each link reserves its bold width (a hidden `::after` copy)
+or the links after it shift 2px. `e2e/frame.spec.ts` measures all of it.
 
 That produced a better rule than the one it was meant to serve. The original
 was "the wordmark sits at the wrap edge", which held only trivially, because
@@ -514,10 +525,8 @@ that survives is **`wordmark.left === h1.left`** — the wordmark sits above the
 headline, always, and on a narrow-measure page that means the nav's left
 content indents to meet the body while the nav box itself does not move.
 
-Residual, stated rather than discovered later: at 2560+ that puts the wordmark
-~350px right of where it sits on the other screens. The trade is "the nav is a
-different width" for "the nav's left content starts further in". The second is
-smaller, and it is the right trade.
+With one frame on every route the wordmark and the headline share one x on
+every screen, so this rule and the frame rule now say the same thing.
 
 ### A sticky rail needs somewhere to travel
 
@@ -656,7 +665,7 @@ never truncate. Nothing is auto-placed: every item sets its row and column.
 **The view switch** (`SegSwitch`, `.seg-switch`; `.team-head`, `.plans-head`). A
 page that answers one question from two or three sides swaps its body rather
 than stacking it: Team is Gap by skill | Weekly roster, Delivery plans is Burn |
-Timeline | Links. The switch sits on the section claim's row, left-aligned at
+Mapping (plus Timeline | Links while planning is on, `plansFeatures.ts`). The switch sits on the section claim's row, left-aligned at
 every width and wrapping under the claim when it must, never pushed to the far
 edge where a 3440 reader loses it. The choice lives in `?view=` and moves with
 `router.replace(…, { scroll: false })`, so a link opens the view it names and
@@ -683,14 +692,28 @@ phase or hiding done work never moves a bar.
 **The burn-up** (`.pb-chart`, `.pb-line--*`, `.pb-rule--*`). The one dominant
 element of the Burn view: hand-drawn SVG at its measured width (ResizeObserver),
 in the rail from 1400px and above the ledger below it. Series differ by dash, not
-hue: planned is dotted, actual solid, forecast dashed. Backlog and quote are
+hue: actual is solid, and planned (with planning on) dotted. There is no forecast
+line: the user judged backlog and forecast the same question. Backlog and quote are
 horizontal rules labelled in text; today and plan end are vertical rules whose
 labels sit in the top margin, where no rule label can land on them. The figure
 carries a one-sentence text alternative (`chartSummary`) and the stat strip
-under it restates the figures. A forecast is never "early" while stories are
-unsized: a burned backlog with unsized stories reads "sized work done".
+under it restates the figures. Under the strip, "Stories behind these figures"
+lists every story counted, and its SP and MD footers equal the row: the check a
+reader would otherwise do in Excel, where European settings read "0.5" as text.
 
-**The link board** (`.pl-cols`, `.pl-trayscroll`, `.pl-tchip`). Three columns,
+**The mapping** (`.mp-*`, `MappingView`). Project names left, DevOps tags right,
+one BAND per name: the name node and the tags that count under it share a band,
+so each line is a short fan in the gutter and no two lines can cross, at 60 tags
+as at 6. The tags still to place are the first band, dashed. Line kinds differ by
+dash and ink, with a legend: a name tag is solid and locked (a rule never beats a
+name tag), a prefix dashed and labelled, a rule indigo with a grip and Unlink, a
+stale rule dotted amber to a Check node. Connecting changes every later extract,
+so a drop opens a docked confirm bar that states the stories and SP it moves;
+unlinking returns to a state the reader already knew, so it applies at once with
+Undo. Every drag has a keyboard twin (Connect…). Lines are measured from node
+rects in a layout effect and a ResizeObserver.
+
+**The link board** (`.pl-cols`, `.pl-trayscroll`, `.pl-tchip`), parked with planning. Three columns,
 `repeat(auto-fit, minmax(260px, 1fr))`: plans as drop targets, the selected
 plan's links, and the quotation tray. The tray scrolls inside
 `min(70vh, 760px)` and is focusable, so thirty quotations do not make a page and

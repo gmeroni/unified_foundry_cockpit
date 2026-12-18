@@ -3,6 +3,7 @@
 // so a raw story-point figure and a converted one are never the same number).
 
 import { describe, expect, it } from 'vitest';
+import type { DevopsItem } from '@/domain/plan';
 import { story } from './plansFixtures';
 import { MAP_ITEMS, MAP_MD, MAP_PROJECTS, mapModel } from './mappingFixtures';
 import {
@@ -266,6 +267,22 @@ describe('connectPreview', () => {
       'Every story tagged “Recon Rework” counts under Atlas: 2 stories, 21 SP, in this extract and later extracts too.',
     );
     expect(p.detail).toBe('Atlas goes from 17 to 38 SP routed.');
+  });
+
+  it('says how many count through a parent, so the bar can beat the tag row without a mystery', () => {
+    // A Feature carries the tag; one story under it carries other tags only.
+    // The open row counts the stories tagged directly (2); the rule also moves
+    // the child (3), because a story with no name inherits from its parent.
+    const feature: DevopsItem = { ...story('f2', ['Recon Rework'], null), type: 'Feature' };
+    const child: DevopsItem = { ...story('s13', ['Contracts'], 5), parent: 'f2' };
+    const withChild = mapModel({ items: [...MAP_ITEMS, feature, child] });
+    const mm = build(withChild);
+    expect(tag(mm, 'recon rework').stories).toBe(2);
+    const p = connectPreview(withChild, mm, 'Recon Rework', 'Atlas');
+    expect(p).toMatchObject({ stories: 3, sp: 26 });
+    expect(p.detail).toBe(
+      'Atlas goes from 17 to 43 SP routed. 1 of the 3 stories (5 SP) is not tagged “Recon Rework” itself: it counts through a parent that is.',
+    );
   });
 
   it('spells the target as the list does, whatever the caller passed', () => {

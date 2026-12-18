@@ -38,15 +38,20 @@ export function MappingMenu({ tag, at, bands, onPick, onClose }: MappingMenuProp
     input.current?.focus({ preventScroll: true });
   }, []);
 
-  // A press outside closes it. The anchor button's own press is outside too, and
-  // closing there is right: it would otherwise reopen on the click that follows.
+  // A press outside closes it, EXCEPT a press on the tag's own row: its
+  // Connect… button toggles the menu on the click that follows (MappingView's
+  // `connect`), and closing here first would make that click reopen it.
   useEffect(() => {
     const down = (e: PointerEvent) => {
-      if (root.current && e.target instanceof Node && !root.current.contains(e.target)) onClose();
+      if (!root.current || !(e.target instanceof Element)) return;
+      if (root.current.contains(e.target)) return;
+      const row = e.target.closest<HTMLElement>('[data-tagrow]');
+      if (row && row.dataset.tagrow === tag.key) return;
+      onClose();
     };
     document.addEventListener('pointerdown', down);
     return () => document.removeEventListener('pointerdown', down);
-  }, [onClose]);
+  }, [onClose, tag.key]);
 
   const names = [...bands].sort((a, b) => a.name.localeCompare(b.name));
   const shown = names.filter((b) => matchesFind(b.name, query));

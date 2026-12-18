@@ -210,7 +210,7 @@
 /* ---- the map --------------------------------------------------------------- */
 .mp-map {
   position: relative;
-  --mp-cols: minmax(230px, 0.8fr) clamp(96px, 11vw, 200px) minmax(320px, 1.2fr);
+  --mp-cols: minmax(280px, 0.8fr) clamp(96px, 10vw, 200px) minmax(320px, 1.2fr);
   --mp-tg: 22px minmax(0, 1fr) 64px 58px 94px;
 }
 .mp-mh,
@@ -345,10 +345,17 @@ button.mp-nm__h:focus-visible {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+/* The meta takes its own line under the name, in the body face: in a narrow
+   column, mono words beside the name wrapped onto three ragged lines. Figures
+   stay tabular. Under a chevron it lines up with the name, not the chevron. */
 .mp-nm__s {
-  margin-left: auto;
+  flex-basis: 100%;
   font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
   color: var(--c-text-muted);
+}
+button.mp-nm__h .mp-nm__s {
+  padding-left: calc(16px + var(--sp-3));
 }
 .mp-nm__s i {
   font-style: normal;

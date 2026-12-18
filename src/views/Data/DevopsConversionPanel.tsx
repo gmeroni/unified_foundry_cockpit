@@ -81,6 +81,11 @@ export function DevopsConversionPanel({ canEdit = true }: { canEdit?: boolean })
                 setReason(null);
                 inputProps.onChange(e);
               }}
+              onKeyDown={(e) => {
+                // Escape restores the committed value, so its refusal goes too.
+                if (e.key === 'Escape') setReason(null);
+                inputProps.onKeyDown(e);
+              }}
             />
             <span className="dconv__u">man-days</span>
           </span>

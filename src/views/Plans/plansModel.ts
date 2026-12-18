@@ -135,6 +135,12 @@ export interface PlansModel {
   groups: PlanGroupRow[];
   /** Groups whose names are all archived, by label. */
   archived: PlanGroupRow[];
+  /**
+   * Archive entries no group carries any more (the name was renamed, or its last
+   * quotation removed). Listed so they can be restored, and so a name reused
+   * later does not start hidden without a trace.
+   */
+  archivedOrphans: string[];
   /** Man-days per story point, as applied to every MD figure in this model. */
   mdPerSp: number;
   /** PLANNING_ENABLED, so a view reads it from the model it already has. */
@@ -348,6 +354,10 @@ export function buildPlansModel({
   };
 
   const grouped = new Set(rows.flatMap((r) => r.group.nameKeys));
+  const archivedOrphans = (state.burnArchive ?? [])
+    .filter((a) => !grouped.has(projectNameKey(a.projectName)))
+    .map((a) => a.projectName)
+    .sort((a, b) => a.localeCompare(b));
   const orphans = [...efforts.values()]
     .filter((e) => e.stories > 0 && !grouped.has(e.nameKey))
     .map((e) => ({
@@ -367,6 +377,7 @@ export function buildPlansModel({
     report,
     groups: live,
     archived,
+    archivedOrphans,
     mdPerSp,
     planning,
     staleLinks,

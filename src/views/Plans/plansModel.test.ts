@@ -235,6 +235,18 @@ describe('buildPlansModel', () => {
       remainingMD: 2,
     });
     expect(m.orphans).toEqual([]);
+    expect(m.archivedOrphans).toEqual([]);
+  });
+
+  it('lists archive entries no project carries any more, so they can be restored', () => {
+    const m = buildPlansModel({
+      sources: sources(null, devops('2026-12-16', harbourItems)),
+      state: state([], { archive: ['Renamed Away', 'harbour'] }),
+      projectMD,
+      today: '2026-12-17',
+    });
+    expect(m.archivedOrphans).toEqual(['Renamed Away']);
+    expect(m.archived.map((g) => g.label)).toEqual(['Harbour']);
   });
 
   it('converts story points to man-days once, and keeps the points beside them', () => {

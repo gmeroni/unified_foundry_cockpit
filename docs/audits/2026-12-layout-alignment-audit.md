@@ -126,4 +126,6 @@ Two things the first run of the new guard found that the audit had missed. The a
 
 Guard: `e2e/frame.spec.ts` (three widths across all seven routes, plus a per-frame sampler across the Estimates to Delivery plans click at 3440). The chromium floor in `playwright.config.ts` goes from 24 to 28.
 
+A third, from the finish review: past 2560, `.layout`'s first track was a whole `--page-col` inside a box that also carries `.page-inset`, so on every two-region page the content column ended 17 px past the hero's outer edge and 34 px past the inner edge the section heads and the Import button sit on. The track is now `--page-col` minus twice `--pg-inset` (`app.css`), and a fourth guard asserts the column ends at the hero's inner edge at 3440.
+
 Not verified: a classic (non-overlay) scrollbar, as in the caveat above.

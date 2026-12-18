@@ -169,17 +169,20 @@ function GroupBody({
 
 function Archived({
   rows,
+  orphans,
   canEdit,
   onRestore,
 }: {
   rows: PlanGroupRow[];
+  /** Archive entries no project carries any more: restorable, never charted. */
+  orphans: string[];
   canEdit: boolean;
   onRestore: (names: string[]) => void;
 }) {
   return (
     <section className="pb-archived" aria-labelledby="pb-archived-h">
       <h3 className="pb-archived__h" id="pb-archived-h">
-        Archived ({rows.length})
+        Archived ({rows.length + orphans.length})
       </h3>
       <p className="pb-archived__note">Left out of the chart and every total.</p>
       <ul className="pb-archived__list">
@@ -192,6 +195,23 @@ function Archived({
                 className="pb-link"
                 aria-label={`Restore ${r.label}`}
                 onClick={() => onRestore(r.names)}
+              >
+                Restore
+              </button>
+            )}
+          </li>
+        ))}
+        {orphans.map((name) => (
+          <li className="pb-archived__item" key={`orphan:${name}`}>
+            <span className="pb-archived__name">
+              {name} <span className="pb-faint">· no project carries this name now</span>
+            </span>
+            {canEdit && (
+              <button
+                type="button"
+                className="pb-link"
+                aria-label={`Restore ${name}`}
+                onClick={() => onRestore([name])}
               >
                 Restore
               </button>
@@ -325,8 +345,13 @@ export function BurnLedger({
         </div>
       )}
 
-      {model.archived.length > 0 && (
-        <Archived rows={model.archived} canEdit={canEdit} onRestore={onRestore} />
+      {model.archived.length + model.archivedOrphans.length > 0 && (
+        <Archived
+          rows={model.archived}
+          orphans={model.archivedOrphans}
+          canEdit={canEdit}
+          onRestore={onRestore}
+        />
       )}
     </>
   );

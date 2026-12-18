@@ -199,6 +199,9 @@ export function MappingView({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // Escape in a text field clears that field; it does not cancel a rule.
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
       if (dragRef.current?.started) {
         cleanupRef.current?.();
         cleanupRef.current = null;
@@ -273,6 +276,10 @@ export function MappingView({
 
   const connect = (tag: MapTag, anchor: HTMLElement) => {
     if (!canEdit || suppressRef.current) return;
+    if (menu?.key === tag.key) {
+      closeMenu();
+      return;
+    }
     const r = anchor.getBoundingClientRect();
     const h = globalThis.innerHeight ?? 800;
     const top =

@@ -296,6 +296,16 @@ describe('PlanBurn archive', () => {
     expect(screen.getByText('Archived (4)')).toBeInTheDocument();
     expect(screen.queryByRole('img')).toBeNull();
   });
+
+  it('lists an archive entry no project carries any more, with Restore', async () => {
+    const m = build({ archive: ['Lumen', 'Renamed Away'] });
+    const { onRestore } = renderBurn(m, groupId(m, 'Harbour'));
+    const section = screen.getByRole('region', { name: 'Archived (2)' });
+    expect(within(section).getByText(/no project carries this name now/)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(within(section).getByRole('button', { name: 'Restore Renamed Away' }));
+    expect(onRestore).toHaveBeenCalledWith(['Renamed Away']);
+  });
 });
 
 describe('PlanBurn selection', () => {

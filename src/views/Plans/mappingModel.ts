@@ -37,7 +37,9 @@
 //                 unconnected tags is one story, not three, so the header adds
 //                 up to what the matching report says.
 //
-// ORDER: bands follow `model.names` (the standard list, then off-list names);
+// ORDER: bands follow `model.names` (the standard list, then off-list names),
+// except that names with nothing connected go last: thirteen idle names ahead
+// of the first line pushed every real mapping below the fold;
 // inside a band a name tag comes first, then prefixes, then your rules, each by
 // story points, biggest first, so the locked rows sit at the top of a band and
 // the ones an editor made at the bottom.
@@ -186,6 +188,8 @@ interface Agg {
   stories: number;
   sp: number;
   unmatched: number;
+  /** Story points on the unmatched stories carrying the tag. */
+  unmatchedSp: number;
 }
 
 function isLiveStory(it: DevopsItem): boolean {
@@ -274,10 +278,20 @@ function classify(model: PlansModel): Classified {
       const key = projectNameKey(tag);
       if (key === '' || keys.has(key)) continue;
       keys.add(key);
-      const agg = aggs.get(key) ?? { key, tag: tag.trim(), stories: 0, sp: 0, unmatched: 0 };
+      const agg = aggs.get(key) ?? {
+        key,
+        tag: tag.trim(),
+        stories: 0,
+        sp: 0,
+        unmatched: 0,
+        unmatchedSp: 0,
+      };
       agg.stories += 1;
       agg.sp += it.effort ?? 0;
-      if (match.rule === 'unmatched') agg.unmatched += 1;
+      if (match.rule === 'unmatched') {
+        agg.unmatched += 1;
+        agg.unmatchedSp += it.effort ?? 0;
+      }
       aggs.set(key, agg);
     }
     if (match.rule === 'unmatched' && keys.size > 0) {
@@ -286,7 +300,8 @@ function classify(model: PlansModel): Classified {
   }
   // A rule whose tag is on no live story (a Feature's tag, say) still has a row.
   for (const [key, rule] of rules) {
-    if (!aggs.has(key)) aggs.set(key, { key, tag: rule.tag, stories: 0, sp: 0, unmatched: 0 });
+    if (!aggs.has(key))
+      aggs.set(key, { key, tag: rule.tag, stories: 0, sp: 0, unmatched: 0, unmatchedSp: 0 });
   }
 
   const tags: MapTag[] = [];
@@ -342,7 +357,19 @@ function classify(model: PlansModel): Classified {
         connectable: true,
       };
     } else if (agg.unmatched > 0) {
-      tag = { ...base(agg), kind: 'open', node: null, target: null, connectable: true };
+      // ONLY THE STORIES A RULE WOULD MOVE. "Data Foundation" rides on 59
+      // stories, but 35 of them already count under a project by their name
+      // tag, and a rule never beats a name tag: the row says 24, the stories
+      // that would actually move, not 59.
+      tag = {
+        ...base(agg),
+        kind: 'open',
+        stories: agg.unmatched,
+        sp: round1(agg.unmatchedSp),
+        node: null,
+        target: null,
+        connectable: true,
+      };
     } else {
       tag = { ...base(agg), kind: 'ride', node: null, target: null, connectable: true };
     }
@@ -424,7 +451,7 @@ export function buildMapping(
   const idleKeys = new Set((report?.unusedNames ?? []).map((n) => n.key));
 
   const underNode = (node: string) => tags.filter((t) => t.node === node);
-  const bands: NameBand[] = model.names.map((n) => {
+  const allBands: NameBand[] = model.names.map((n) => {
     const quotations = quotationsOf(n.key, projects, projectMD);
     return {
       key: n.key,
@@ -435,6 +462,10 @@ export function buildMapping(
       tags: underNode(nameNodeId(n.key)),
     };
   });
+  const bands = [
+    ...allBands.filter((b) => b.tags.length > 0),
+    ...allBands.filter((b) => b.tags.length === 0),
+  ];
 
   const checkNames = new Map<string, CheckBand>();
   for (const t of tags) {
@@ -596,6 +627,25 @@ export function connectPreview(
   const stories = hit.stories;
   const sp = round1(hit.sp);
 
+  // THROUGH A PARENT. A story with no name tag and no rule tag of its own
+  // inherits from the nearest ancestor that resolves, so a rule on a tag a
+  // Feature carries also moves the Feature's untagged children. The open row
+  // counts only stories tagged directly; without this line the bar's figure
+  // beats the row's and nothing on screen says why.
+  const byId = new Map(items.map((i) => [i.id, i]));
+  let viaStories = 0;
+  let viaSp = 0;
+  for (const m of next.matches) {
+    if (m.rule !== 'inherited' || m.candidates.length === 0) continue;
+    if (projectNameKey(m.candidates[0]) !== key) continue;
+    viaStories += 1;
+    viaSp += byId.get(m.storyId)?.effort ?? 0;
+  }
+  const via =
+    viaStories === 0
+      ? ''
+      : ` ${viaStories} of the ${plural(stories, 'story', 'stories')} (${formatSp(round1(viaSp))} SP) ${viaStories === 1 ? 'is' : 'are'} not tagged “${tag}” ${viaStories === 1 ? 'itself: it counts' : 'themselves: they count'} through a parent that is.`;
+
   const prev = firstRules(model.rules).get(key);
   const prevLabel =
     prev === undefined
@@ -618,7 +668,7 @@ export function connectPreview(
       before: null,
       after: null,
       headline: `${prevLabel}Every story tagged “${tag}” is set aside as not project work: ${amount} ${stories === 1 ? 'is' : 'are'} counted nowhere, in this extract and later extracts too.`,
-      detail: `Nothing is added to any project.${nothing}`,
+      detail: `Nothing is added to any project.${nothing}${via}`,
     };
   }
 
@@ -632,6 +682,6 @@ export function connectPreview(
     before: round1(before),
     after: round1(after),
     headline: `${prevLabel}Every story tagged “${tag}” counts under ${targetName}: ${amount}, in this extract and later extracts too.`,
-    detail: `${targetName} goes from ${formatSp(before)} to ${formatSp(after)} SP routed.${nothing}`,
+    detail: `${targetName} goes from ${formatSp(before)} to ${formatSp(after)} SP routed.${nothing}${via}`,
   };
 }
