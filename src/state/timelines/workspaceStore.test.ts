@@ -55,7 +55,11 @@ describe('workspace store', () => {
     const t = await setup();
     const id = t.store.getState().createPerson({ name: 'Person C', kind: 'vendor' });
     expect(id).toBe('w1');
-    expect(t.store.getState().people.get('w1')).toMatchObject({ name: 'Person C', kind: 'vendor', active: true });
+    expect(t.store.getState().people.get('w1')).toMatchObject({
+      name: 'Person C',
+      kind: 'vendor',
+      active: true,
+    });
     await settle(t);
     expect(t.server.wsPosted[0]).toMatchObject({
       baseRev: 5,
@@ -85,7 +89,9 @@ describe('workspace store', () => {
     t.store.getState().deletePerson('p1', 'p2');
     expect(t.store.getState().people.has('p1')).toBe(false);
     await settle(t);
-    expect(t.server.wsPosted[0].ops).toEqual([{ kind: 'person.delete', id: 'p1', reassignTo: 'p2' }]);
+    expect(t.server.wsPosted[0].ops).toEqual([
+      { kind: 'person.delete', id: 'p1', reassignTo: 'p2' },
+    ]);
   });
 
   it('areas, budget groups and settings', async () => {
@@ -108,7 +114,10 @@ describe('workspace store', () => {
   it('adopts the server value on a field conflict', async () => {
     const t = await setup();
     t.server.onWsOps = () =>
-      result({ rev: 6, conflicts: [{ opIndex: 0, field: 'name', server: 'Person Theirs', reason: 'changed' }] });
+      result({
+        rev: 6,
+        conflicts: [{ opIndex: 0, field: 'name', server: 'Person Theirs', reason: 'changed' }],
+      });
     t.store.getState().updatePerson('p1', { name: 'Person Mine' });
     await vi.waitFor(() => expect(t.store.getState().people.get('p1')?.name).toBe('Person Theirs'));
     expect(t.events).toContainEqual({ kind: 'conflict', field: 'name', rowName: null });
@@ -116,11 +125,15 @@ describe('workspace store', () => {
 
   it('refetches after a rejected op', async () => {
     const t = await setup();
-    t.server.onWsOps = () => result({ rev: 5, rejected: [{ opIndex: 0, reason: 'Only an admin can change settings.' }] });
+    t.server.onWsOps = () =>
+      result({ rev: 5, rejected: [{ opIndex: 0, reason: 'Only an admin can change settings.' }] });
     t.store.getState().updateSettings({ timezone: 'UTC' });
     expect(t.store.getState().settings.timezone).toBe('UTC');
     await vi.waitFor(() => expect(t.store.getState().settings.timezone).toBe('Europe/Rome'));
-    expect(t.events).toContainEqual({ kind: 'rejected', reason: 'Only an admin can change settings.' });
+    expect(t.events).toContainEqual({
+      kind: 'rejected',
+      reason: 'Only an admin can change settings.',
+    });
   });
 
   it('applies remote changes but keeps a field with a local edit in flight', async () => {
@@ -133,8 +146,17 @@ describe('workspace store', () => {
       rev: 7,
       reset: false,
       changes: [
-        change({ entity: 'person', entityId: 'p1', after: { ...person('p1', 'Person Remote'), role: 'Architect' } }),
-        change({ entity: 'person', entityId: 'p3', op: 'create', after: person('p3', 'Person New') }),
+        change({
+          entity: 'person',
+          entityId: 'p1',
+          after: { ...person('p1', 'Person Remote'), role: 'Architect' },
+        }),
+        change({
+          entity: 'person',
+          entityId: 'p3',
+          op: 'create',
+          after: person('p3', 'Person New'),
+        }),
       ],
     });
     await t.store.getState().sync();

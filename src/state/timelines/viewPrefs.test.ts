@@ -20,7 +20,9 @@ import {
 } from './viewPrefs';
 import type { PrefsStorage } from './viewPrefs';
 
-function storage(initial: Record<string, string> = {}): PrefsStorage & { data: Record<string, string> } {
+function storage(
+  initial: Record<string, string> = {},
+): PrefsStorage & { data: Record<string, string> } {
   const data = { ...initial };
   return {
     data,
@@ -46,6 +48,7 @@ describe('defaults', () => {
       showDependencies: true,
       showCritical: false,
       baselineId: null,
+      scroll: {},
     });
     expect(defaultUserPrefs().dateFormat).toBe('dmy2');
   });
@@ -64,9 +67,18 @@ describe('validation on read', () => {
   });
 
   it('clamps zoom and split width', () => {
-    expect(sanitizeViewPrefs({ zoom: 40, splitWidth: 9000 })).toMatchObject({ zoom: 8, splitWidth: 640 });
-    expect(sanitizeViewPrefs({ zoom: 0.01, splitWidth: 3 })).toMatchObject({ zoom: 0.4, splitWidth: 160 });
-    expect(sanitizeViewPrefs({ zoom: 'big', splitWidth: NaN })).toMatchObject({ zoom: 1, splitWidth: 480 });
+    expect(sanitizeViewPrefs({ zoom: 40, splitWidth: 9000 })).toMatchObject({
+      zoom: 8,
+      splitWidth: 640,
+    });
+    expect(sanitizeViewPrefs({ zoom: 0.01, splitWidth: 3 })).toMatchObject({
+      zoom: 0.4,
+      splitWidth: 160,
+    });
+    expect(sanitizeViewPrefs({ zoom: 'big', splitWidth: NaN })).toMatchObject({
+      zoom: 1,
+      splitWidth: 480,
+    });
   });
 
   it('drops unknown columns everywhere', () => {
@@ -85,13 +97,36 @@ describe('validation on read', () => {
   });
 
   it('checks each field on its own', () => {
-    const p = sanitizeViewPrefs({ view: 'nonsense', scale: 'month', showCritical: 'yes', collapsed: ['g', 4], baselineId: 7 });
-    expect(p).toMatchObject({ view: 'split', scale: 'month', showCritical: false, collapsed: ['g'], baselineId: null });
+    const p = sanitizeViewPrefs({
+      view: 'nonsense',
+      scale: 'month',
+      showCritical: 'yes',
+      collapsed: ['g', 4],
+      baselineId: 7,
+    });
+    expect(p).toMatchObject({
+      view: 'split',
+      scale: 'month',
+      showCritical: false,
+      collapsed: ['g'],
+      baselineId: null,
+    });
   });
 
   it('cleans the stored filter', () => {
-    const p = sanitizeViewPrefs({ filter: { text: '  ', owners: ['a', 3], statuses: ['late', 'done', 'bogus'], columns: { status: ['done'], pct: [] } } });
-    expect(p.filter).toEqual({ owners: ['a'], statuses: ['late', 'done'], columns: { status: ['done'] } });
+    const p = sanitizeViewPrefs({
+      filter: {
+        text: '  ',
+        owners: ['a', 3],
+        statuses: ['late', 'done', 'bogus'],
+        columns: { status: ['done'], pct: [] },
+      },
+    });
+    expect(p.filter).toEqual({
+      owners: ['a'],
+      statuses: ['late', 'done'],
+      columns: { status: ['done'] },
+    });
   });
 });
 
@@ -107,7 +142,9 @@ describe('storage', () => {
   });
 
   it('user prefs validate the date format', () => {
-    const s = storage({ [userPrefsKey('u1')]: JSON.stringify({ dateFormat: 'klingon', portfolioCollapsed: ['b1'] }) });
+    const s = storage({
+      [userPrefsKey('u1')]: JSON.stringify({ dateFormat: 'klingon', portfolioCollapsed: ['b1'] }),
+    });
     expect(loadUserPrefs(s, 'u1')).toEqual({ dateFormat: 'dmy2', portfolioCollapsed: ['b1'] });
     saveUserPrefs(s, 'u1', { dateFormat: 'iso', portfolioCollapsed: [] });
     expect(loadUserPrefs(s, 'u1').dateFormat).toBe('iso');
@@ -161,7 +198,10 @@ describe('filter in the URL', () => {
   });
 
   it('prunes people who no longer exist, keeping "unassigned"', () => {
-    const f = pruneFilter({ owners: ['p1', 'gone', ''], coOwners: ['gone'], text: 'x' }, new Set(['p1']));
+    const f = pruneFilter(
+      { owners: ['p1', 'gone', ''], coOwners: ['gone'], text: 'x' },
+      new Set(['p1']),
+    );
     expect(f).toEqual({ owners: ['p1', ''], text: 'x' });
   });
 });

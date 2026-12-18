@@ -57,6 +57,7 @@ import {
   positionBetween,
   toDay,
   workdayCount,
+  workdays,
 } from '@/engine/timelines';
 import type { TlTree } from '@/engine/timelines';
 import { applyOp, flattenInverses, liveNums, placementOf, subtreeOf } from './apply';
@@ -82,8 +83,18 @@ export interface Built {
   /** The state after the ops: what the store adopts optimistically. */
   state: Entities;
   cascadeMoved: number;
+  /** The rows the cascade moved: dates before, link distance from the edit. */
+  cascaded: CascadeInfo[];
+  /** Set when a start edit pushed the row's own end to keep its duration. */
+  endShifted: { rowId: string; end: IsoDate; days: number } | null;
   depsRemoved: number;
   createdIds: string[];
+}
+
+export interface CascadeInfo {
+  id: string;
+  from: readonly [IsoDate | null, IsoDate | null];
+  depth: number;
 }
 
 export interface Refusal {
@@ -150,14 +161,20 @@ function newBuilder(ctx: OpsContext): Builder {
   return b;
 }
 
-function finish(b: Builder, cascadeMoved = 0): Built {
+function finish(
+  b: Builder,
+  cascaded: CascadeInfo[] = [],
+  endShifted: Built['endShifted'] = null,
+): Built {
   return {
     ok: true,
     ops: b.ops,
     inverses: b.inverses,
     inverse: flattenInverses(b.inverses),
     state: b.state,
-    cascadeMoved,
+    cascadeMoved: cascaded.length,
+    cascaded,
+    endShifted,
     depsRemoved: b.removed,
     createdIds: b.created,
   };
@@ -332,9 +349,14 @@ interface DateChange {
 }
 
 /** The row.update ops the board's dependency mode adds after these date changes. */
-function cascadeOps(ctx: OpsContext, changed: DateChange[]): TlBoardOp[] {
+function cascadeOps(
+  ctx: OpsContext,
+  changed: DateChange[],
+): { ops: TlBoardOp[]; info: CascadeInfo[] } {
   const board = ctx.state.board;
-  if (!board || board.dependencyMode === 'none' || changed.length === 0) return [];
+  if (!board || board.dependencyMode === 'none' || changed.length === 0) {
+    return { ops: [], info: [] };
+  }
   const { patches } = cascade({
     tree: ctx.tree,
     deps: [...ctx.state.deps.values()],
@@ -342,14 +364,29 @@ function cascadeOps(ctx: OpsContext, changed: DateChange[]): TlBoardOp[] {
     mask: board.workingDays,
     changed,
   });
+  // DEPTH IS LINK DISTANCE FROM THE EDIT, for the ripple's stagger. Patches
+  // arrive in the engine's order; a successor seen before its predecessor
+  // falls back to 1, which only shortens its delay.
+  const deps = [...ctx.state.deps.values()];
+  const depth = new Map<string, number>(changed.map((c) => [c.id, 0]));
   const out: TlBoardOp[] = [];
+  const info: CascadeInfo[] = [];
   for (const p of patches) {
     const row = ctx.state.rows.get(p.id);
     if (!row) continue;
     const op = rowUpdateOp(row, { start: p.start, end: p.end });
-    if (op) out.push(op);
+    if (!op) continue;
+    let d = 1;
+    for (const dep of deps) {
+      if (dep.succId !== p.id) continue;
+      const pd = depth.get(dep.predId);
+      if (pd !== undefined) d = Math.max(d, pd + 1);
+    }
+    depth.set(p.id, d);
+    out.push(op);
+    info.push({ id: row.id, from: [row.start, row.end], depth: d });
   }
-  return out;
+  return { ops: out, info };
 }
 
 function envOf(ctx: OpsContext, rowId: string | null): FieldEnv {
@@ -367,6 +404,7 @@ function editRows(
   const changed: DateChange[] = [];
   const refusals: string[] = [];
   const seen = new Set<string>();
+  let endShifted: Built['endShifted'] = null;
   for (const id of ids) {
     if (seen.has(id)) continue;
     seen.add(id);
@@ -375,12 +413,32 @@ function editRows(
       if (!skipRefused) return refuse(REFUSAL.gone);
       continue;
     }
-    const { patch, refusals: r } = computeRowPatch(envOf(ctx, id), row, ctx.tree.isLeaf(id), fields);
+    const { patch, refusals: r } = computeRowPatch(
+      envOf(ctx, id),
+      row,
+      ctx.tree.isLeaf(id),
+      fields,
+    );
     refusals.push(...r);
     if (r.length > 0 && !skipRefused) return refuse(r[0]);
     const op = rowUpdateOp(row, patch);
     if (!op) continue;
     b.push(op);
+    if (
+      ids.length === 1 &&
+      'start' in fields &&
+      !('end' in fields) &&
+      patch.end !== undefined &&
+      patch.end !== null &&
+      row.end !== null &&
+      patch.end !== row.end
+    ) {
+      endShifted = {
+        rowId: id,
+        end: patch.end,
+        days: workdays(toDay(row.end), toDay(patch.end), ctx.state.board?.workingDays ?? 31),
+      };
+    }
     if ('start' in patch || 'end' in patch) {
       changed.push({
         id,
@@ -390,9 +448,9 @@ function editRows(
     }
   }
   if (b.ops.length === 0 && refusals.length > 0) return refuse(refusals[0]);
-  const extra = cascadeOps(ctx, changed);
-  for (const op of extra) b.push(op);
-  return finish(b, extra.length);
+  const cas = cascadeOps(ctx, changed);
+  for (const op of cas.ops) b.push(op);
+  return finish(b, cas.info, endShifted);
 }
 
 export function buildUpdateField<K extends keyof TlRowEditable>(
@@ -438,9 +496,9 @@ export function buildSetDates(
   const op = rowUpdateOp(row, { start: s, end: e });
   if (!op) return finish(b);
   b.push(op);
-  const extra = cascadeOps(ctx, [{ id: rowId, start: s, end: e }]);
-  for (const x of extra) b.push(x);
-  return finish(b, extra.length);
+  const cas = cascadeOps(ctx, [{ id: rowId, start: s, end: e }]);
+  for (const x of cas.ops) b.push(x);
+  return finish(b, cas.info);
 }
 
 export function buildShiftDates(
@@ -467,9 +525,9 @@ export function buildShiftDates(
     }
   }
   if (changed.length === 0) return refuse('There are no dated rows to shift.');
-  const extra = cascadeOps(ctx, changed);
-  for (const x of extra) b.push(x);
-  return finish(b, extra.length);
+  const cas = cascadeOps(ctx, changed);
+  for (const x of cas.ops) b.push(x);
+  return finish(b, cas.info);
 }
 
 // ---------------------------------------------------------------------------
@@ -614,7 +672,10 @@ export function buildMoveRow(
   const pl = parentLevel(ctx.state, parentId);
   if (pl === null) return refuse(REFUSAL.gone);
   if (pl + 1 !== level) return refuse(REFUSAL.depth);
-  if (parentId !== null && (parentId === rowId || ctx.tree.descendantsOf(rowId).some((d) => d.id === parentId))) {
+  if (
+    parentId !== null &&
+    (parentId === rowId || ctx.tree.descendantsOf(rowId).some((d) => d.id === parentId))
+  ) {
     return refuse('A row cannot be moved inside itself.');
   }
   if (level + subtreeHeight(ctx, rowId) > 3) return refuse(REFUSAL.depth);
@@ -680,7 +741,8 @@ export function buildIndent(ctx: OpsContext, rowId: string): BuildResult {
 export function buildOutdent(ctx: OpsContext, rowId: string): BuildResult {
   const row = ctx.state.rows.get(rowId);
   if (!row) return refuse(REFUSAL.gone);
-  if (row.level === 1 || row.parentId === null) return refuse('This row is already at the top level.');
+  if (row.level === 1 || row.parentId === null)
+    return refuse('This row is already at the top level.');
   const parent = ctx.state.rows.get(row.parentId);
   if (!parent) return refuse(REFUSAL.gone);
   const uncles = sortedSiblings(ctx.state.rows, parent.parentId, new Set());

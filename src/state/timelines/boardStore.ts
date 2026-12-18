@@ -157,10 +157,9 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
 
   const emptyTree = buildTree([]);
 
-  function derive(showCritical: boolean): Pick<
-    BoardState,
-    'tree' | 'derived' | 'violated' | 'critical' | 'today'
-  > {
+  function derive(
+    showCritical: boolean,
+  ): Pick<BoardState, 'tree' | 'derived' | 'violated' | 'critical' | 'today'> {
     const mask = entities.board?.workingDays ?? MON_TO_FRI;
     const today = localIso(now());
     if (
@@ -182,7 +181,12 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
     }
     let critical: Set<string> | null = null;
     if (showCritical) {
-      if (!critMemo || critMemo.tree !== memo.tree || critMemo.deps !== entities.deps || critMemo.mask !== mask) {
+      if (
+        !critMemo ||
+        critMemo.tree !== memo.tree ||
+        critMemo.deps !== entities.deps ||
+        critMemo.mask !== mask
+      ) {
         critMemo = {
           tree: memo.tree,
           deps: entities.deps,
@@ -209,10 +213,13 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
     /** Entities, memoised derivations and pruned selection, pushed into the store. */
     function publish(extra: Partial<BoardState> = {}): void {
       const s = get();
-      const showCritical = extra.critical !== undefined ? extra.critical !== null : s.critical !== null;
+      const showCritical =
+        extra.critical !== undefined ? extra.critical !== null : s.critical !== null;
       const d = derive(showCritical);
       const prune = (ids: ReadonlySet<string>): ReadonlySet<string> =>
-        [...ids].every((id) => d.tree.byId.has(id)) ? ids : new Set([...ids].filter((id) => d.tree.byId.has(id)));
+        [...ids].every((id) => d.tree.byId.has(id))
+          ? ids
+          : new Set([...ids].filter((id) => d.tree.byId.has(id)));
       set({
         board: entities.board,
         rows: entities.rows,
@@ -277,8 +284,20 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
 
         publish({ rev: nextRev });
         for (const n of r.notes) {
-          if (n.kind === 'conflict') bus.emit({ kind: 'conflict', field: n.field, rowName: n.rowName });
-          else if (n.kind === 'rejected') bus.emit({ kind: 'rejected', reason: n.reason });
+          if (n.kind === 'conflict') {
+            const { rowId, field, mine } = n;
+            bus.emit({
+              kind: 'conflict',
+              field,
+              rowName: n.rowName,
+              retry:
+                rowId !== undefined && field !== null && mine !== undefined
+                  ? () => {
+                      get().updateField(rowId, field as keyof TlRowEditable, mine as never);
+                    }
+                  : undefined,
+            });
+          } else if (n.kind === 'rejected') bus.emit({ kind: 'rejected', reason: n.reason });
           else {
             bus.emit({
               kind: 'deleted-elsewhere',
@@ -367,13 +386,31 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       }
       publish();
       if (built.cascadeMoved > 0) {
-        bus.emit({ kind: 'cascade', moved: built.cascadeMoved, undo: () => get().undo() });
+        bus.emit({
+          kind: 'cascade',
+          moved: built.cascadeMoved,
+          rows: built.cascaded,
+          undo: () => get().undo(),
+        });
+      }
+      if (built.endShifted) {
+        const shifted = built.endShifted;
+        bus.emit({
+          kind: 'end-shifted',
+          rowName: entities.rows.get(shifted.rowId)?.name ?? null,
+          end: shifted.end,
+          days: shifted.days,
+          undo: () => get().undo(),
+        });
       }
       if (built.depsRemoved > 0) bus.emit({ kind: 'deps-removed', count: built.depsRemoved });
     }
 
     /** guard + build + commit, as a CommandResult. */
-    function run(build: (ctx: OpsContext) => BuildResult, after?: (b: Built) => void): CommandResult {
+    function run(
+      build: (ctx: OpsContext) => BuildResult,
+      after?: (b: Built) => void,
+    ): CommandResult {
       const g = guard();
       if (g) return g;
       const built = build(opsCtx());
@@ -395,7 +432,8 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
     async function fetchAll(): Promise<void> {
       const [access, payload] = await Promise.all([api.fetchAccess(), api.fetchBoard(boardId)]);
       let e = entitiesFromPayload(payload);
-      for (const b of queue.snapshot()) e = applyOps(e, b.ops, { now: now().toISOString(), rev: payload.rev }).entities;
+      for (const b of queue.snapshot())
+        e = applyOps(e, b.ops, { now: now().toISOString(), rev: payload.rev }).entities;
       entities = e;
       held = [];
       needsSync = false;
@@ -425,7 +463,11 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       needsSync = false;
       publish({ rev: Math.max(get().rev, res.rev) });
       const after = entities.board;
-      if (after && (after.deletedAt || after.archivedAt) && !(before?.deletedAt || before?.archivedAt)) {
+      if (
+        after &&
+        (after.deletedAt || after.archivedAt) &&
+        !(before?.deletedAt || before?.archivedAt)
+      ) {
         bus.emit({ kind: 'board-gone', archived: after.deletedAt === null });
       }
     }
@@ -535,7 +577,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
           commit(built, 'edit');
           return built.createdIds[0];
         }
-        const reason = g ? g.ok ? '' : g.reason : built && !built.ok ? built.reason : '';
+        const reason = g ? (g.ok ? '' : g.reason) : built && !built.ok ? built.reason : '';
         bus.emit({ kind: 'rejected', reason });
         return '';
       },
@@ -581,7 +623,9 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         const payload = await clipboard.read();
         if (!payload) return fail('The clipboard has no rows to paste.');
         const cut = cutIds;
-        const result = run((c) => buildPaste(c, payload, targetId, { cutIds: cut ?? [], keepAdo: cut !== null }));
+        const result = run((c) =>
+          buildPaste(c, payload, targetId, { cutIds: cut ?? [], keepAdo: cut !== null }),
+        );
         if (result.ok) cutIds = null;
         return result;
       },
@@ -628,10 +672,12 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
           if (to === board[k]) continue;
           patch[k] = { from: board[k], to };
         }
-        if ('name' in patch && String(patch.name.to).trim() === '') return fail('A board needs a name.');
+        if ('name' in patch && String(patch.name.to).trim() === '')
+          return fail('A board needs a name.');
         if ('workingDays' in patch) {
           const w = patch.workingDays.to as number;
-          if (!Number.isInteger(w) || w < 1 || w > 127) return fail('Choose at least one working day.');
+          if (!Number.isInteger(w) || w < 1 || w > 127)
+            return fail('Choose at least one working day.');
         }
         if (Object.keys(patch).length === 0) return OK;
         return plain([{ kind: 'board.update', fields: patch as never }]);

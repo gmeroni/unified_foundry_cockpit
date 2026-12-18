@@ -479,7 +479,13 @@ export function applyChanges(
           out.rows.set(after.id, after);
           break;
         }
-        const { merged, held: wasHeld } = mergeSkipping(cur, after, `row:${c.entityId}`, skip, true);
+        const { merged, held: wasHeld } = mergeSkipping(
+          cur,
+          after,
+          `row:${c.entityId}`,
+          skip,
+          true,
+        );
         out.rows.set(cur.id, merged);
         if (wasHeld) held.push(c);
         break;
@@ -548,7 +554,14 @@ export function applyChanges(
 // ---------------------------------------------------------------------------
 
 export type ResolveNote =
-  | { kind: 'conflict'; field: string | null; rowName: string | null }
+  | {
+      kind: 'conflict';
+      field: string | null;
+      rowName: string | null;
+      /** For a row field edit: the row and the value this tab tried to write. */
+      rowId?: string;
+      mine?: unknown;
+    }
   | { kind: 'rejected'; reason: string }
   | { kind: 'deleted-elsewhere'; rowId: string; rowName: string | null };
 
@@ -610,11 +623,12 @@ export function resolveBatch(
     const target = targetOf(op);
     const nameOf = (): string | null =>
       target.entity === 'row'
-        ? (e.rows.get(target.id) ?? e.trash.get(target.id))?.name ?? null
+        ? ((e.rows.get(target.id) ?? e.trash.get(target.id))?.name ?? null)
         : null;
     const rowName = nameOf();
 
-    const isFieldOp = op.kind === 'row.update' || op.kind === 'dep.update' || op.kind === 'board.update';
+    const isFieldOp =
+      op.kind === 'row.update' || op.kind === 'dep.update' || op.kind === 'board.update';
     if (cf.reason === 'changed' && cf.field !== null && isFieldOp) {
       if (target.entity === 'row') {
         const row = e.rows.get(target.id);
@@ -625,7 +639,14 @@ export function resolveBatch(
       } else if (e.board) {
         e.board = { ...e.board, [cf.field]: cf.server } as TlBoard;
       }
-      notes.push({ kind: 'conflict', field: cf.field, rowName });
+      if (op.kind === 'row.update') {
+        const lost = (op.fields as Record<string, { from: unknown; to: unknown } | undefined>)[
+          cf.field
+        ];
+        notes.push({ kind: 'conflict', field: cf.field, rowName, rowId: op.id, mine: lost?.to });
+      } else {
+        notes.push({ kind: 'conflict', field: cf.field, rowName });
+      }
       continue;
     }
 
@@ -642,7 +663,8 @@ export function resolveBatch(
     const srv = cf.server;
     if (typeof srv === 'object' && srv !== null && 'id' in srv) {
       if (target.entity === 'row' && e.rows.has(target.id)) e.rows.set(target.id, srv as TlRow);
-      if (target.entity === 'dep' && e.deps.has(target.id)) e.deps.set(target.id, srv as TlDependency);
+      if (target.entity === 'dep' && e.deps.has(target.id))
+        e.deps.set(target.id, srv as TlDependency);
     }
     notes.push({ kind: 'conflict', field: cf.field, rowName });
   }

@@ -95,8 +95,12 @@ describe('field rules', () => {
   });
 
   it('refuses an end before the start and an impossible date', () => {
-    expect(reason(buildUpdateField(ctxFor(board()), 'a', 'end', wd(-1)))).toBe(REFUSAL.endBeforeStart);
-    expect(reason(buildUpdateField(ctxFor(board()), 'a', 'end', '2026-02-30'))).toBe(REFUSAL.badDate);
+    expect(reason(buildUpdateField(ctxFor(board()), 'a', 'end', wd(-1)))).toBe(
+      REFUSAL.endBeforeStart,
+    );
+    expect(reason(buildUpdateField(ctxFor(board()), 'a', 'end', '2026-02-30'))).toBe(
+      REFUSAL.badDate,
+    );
   });
 
   it('allows clearing a date', () => {
@@ -118,7 +122,9 @@ describe('field rules', () => {
 
   it('effort only on levels 2 and 3, and only on the scale', () => {
     const rows = [row({ id: 'g1', level: 1 }), row({ id: 'x', level: 1 })];
-    expect(reason(buildUpdateField(ctxFor(rows), 'x', 'effortTenths', 10))).toBe(REFUSAL.effortLevel);
+    expect(reason(buildUpdateField(ctxFor(rows), 'x', 'effortTenths', 10))).toBe(
+      REFUSAL.effortLevel,
+    );
     const c = ctxFor(board());
     expect(reason(buildUpdateField(c, 'a', 'effortTenths', 7))).toBe(REFUSAL.effortScale);
     expect(reason(buildUpdateField(c, 'a', 'effortTenths', 310))).toBe(REFUSAL.effortScale);
@@ -161,7 +167,11 @@ describe('field rules', () => {
   it('bulk set skips rows that refuse a field and reports when none take it', () => {
     const c = ctxFor(board());
     const b = ok(buildBulkSet(c, ['g', 'a', 'b'], { status: 'on-hold' }));
-    expect(updates(b).map((o) => o.id).sort()).toEqual(['a', 'b']);
+    expect(
+      updates(b)
+        .map((o) => o.id)
+        .sort(),
+    ).toEqual(['a', 'b']);
     expect(reason(buildBulkSet(c, ['g'], { status: 'on-hold' }))).toBe(REFUSAL.container);
   });
 });
@@ -193,11 +203,9 @@ describe('dependency cascade through the builders', () => {
   });
 
   it('strict: moving earlier pulls the chain back', () => {
-    const c = ctxFor(
-      [leaf('A', null, 2, 3), leaf('B', null, 4, 5)],
-      [dep('A', 'B')],
-      { dependencyMode: 'strict' },
-    );
+    const c = ctxFor([leaf('A', null, 2, 3), leaf('B', null, 4, 5)], [dep('A', 'B')], {
+      dependencyMode: 'strict',
+    });
     const b = ok(buildSetDates(c, 'A', wd(0), wd(1)));
     expect(rowOf(b, 'B')).toMatchObject({ start: wd(2), end: wd(3) });
   });
@@ -249,7 +257,9 @@ describe('rows and structure', () => {
     ];
     const b = ok(buildAddRow(ctxFor(rows), { parentId: 'g', level: 2, name: 'Pier survey' }));
     const create = b.ops.find((o) => o.kind === 'row.create');
-    expect(create).toMatchObject({ row: { id: 'n1', num: 3, name: 'Pier survey', parentId: 'g', level: 2 } });
+    expect(create).toMatchObject({
+      row: { id: 'n1', num: 3, name: 'Pier survey', parentId: 'g', level: 2 },
+    });
     expect(b.createdIds).toEqual(['n1']);
   });
 
@@ -307,7 +317,12 @@ describe('rows and structure', () => {
     const c = ctxFor(board());
     const ind = ok(buildIndent(c, 'b'));
     expect(rowOf(ind, 'b')).toMatchObject({ parentId: 'a', level: 3 });
-    const out = ok(buildOutdent(ctxFor([...board().slice(0, 2), { ...board()[2], parentId: 'a', level: 3 }]), 'b'));
+    const out = ok(
+      buildOutdent(
+        ctxFor([...board().slice(0, 2), { ...board()[2], parentId: 'a', level: 3 }]),
+        'b',
+      ),
+    );
     expect(rowOf(out, 'b')).toMatchObject({ parentId: 'g', level: 2 });
     expect(rowOf(out, 'b').position).toBeGreaterThan(rowOf(out, 'a').position);
     expect(reason(buildOutdent(c, 'g'))).toContain('top level');
@@ -392,7 +407,9 @@ describe('paste', () => {
     const c = ctxFor(rows(), [dep('c1', 'c2'), dep('c1', 'd1')]);
     const clip = collectClip(c, ['c1', 'c2']) as NonNullable<ReturnType<typeof collectClip>>;
     const b = ok(buildPaste(c, clip, 'h'));
-    const creates = b.ops.filter((o) => o.kind === 'row.create') as { row: { level: number; parentId: string | null } }[];
+    const creates = b.ops.filter((o) => o.kind === 'row.create') as {
+      row: { level: number; parentId: string | null };
+    }[];
     expect(creates.map((o) => o.row.level)).toEqual([1, 1]);
     expect(creates.every((o) => o.row.parentId === null)).toBe(true);
   });
@@ -410,7 +427,9 @@ describe('paste', () => {
     const clip = collectClip(c, ['g']) as NonNullable<ReturnType<typeof collectClip>>;
     // Pasting a 2-level subtree after a level-2 item: roots must stay at level 1 or 2.
     const b = ok(buildPaste(c, clip, 'd1'));
-    const lv = (b.ops.filter((o) => o.kind === 'row.create') as { row: { level: number } }[]).map((o) => o.row.level);
+    const lv = (b.ops.filter((o) => o.kind === 'row.create') as { row: { level: number } }[]).map(
+      (o) => o.row.level,
+    );
     expect(Math.max(...lv)).toBeLessThanOrEqual(3);
     expect(lv[0]).toBe(2);
     expect(lv[1]).toBe(3);
@@ -420,9 +439,15 @@ describe('paste', () => {
     const c = ctxFor(rows());
     const clip = collectClip(c, ['c1']) as NonNullable<ReturnType<typeof collectClip>>;
     const copyPaste = ok(buildPaste(c, clip, 'd1'));
-    expect((copyPaste.ops.find((o) => o.kind === 'row.create') as { row: { adoId: number | null } }).row.adoId).toBeNull();
+    expect(
+      (copyPaste.ops.find((o) => o.kind === 'row.create') as { row: { adoId: number | null } }).row
+        .adoId,
+    ).toBeNull();
     const cutPaste = ok(buildPaste(c, clip, 'd1', { cutIds: ['c1'], keepAdo: true }));
-    expect((cutPaste.ops.find((o) => o.kind === 'row.create') as { row: { adoId: number | null } }).row.adoId).toBe(90);
+    expect(
+      (cutPaste.ops.find((o) => o.kind === 'row.create') as { row: { adoId: number | null } }).row
+        .adoId,
+    ).toBe(90);
     expect(cutPaste.ops[0]).toMatchObject({ kind: 'row.delete', id: 'c1' });
     expect(cutPaste.state.rows.has('c1')).toBe(false);
   });
@@ -430,7 +455,9 @@ describe('paste', () => {
   it('never pastes a cut subtree inside itself', () => {
     const c = ctxFor(rows());
     const clip = collectClip(c, ['g']) as NonNullable<ReturnType<typeof collectClip>>;
-    expect(reason(buildPaste(c, clip, 'c1', { cutIds: ['g'], keepAdo: true }))).toContain('inside themselves');
+    expect(reason(buildPaste(c, clip, 'c1', { cutIds: ['g'], keepAdo: true }))).toContain(
+      'inside themselves',
+    );
   });
 
   it('pastes at the end of the board when there is no target', () => {
@@ -446,7 +473,9 @@ describe('paste', () => {
     const c = ctxFor(rows());
     const clip = collectClip(c, ['c1', 'c2']) as NonNullable<ReturnType<typeof collectClip>>;
     const b = ok(buildPaste(c, clip, 'h'));
-    const nums = (b.ops.filter((o) => o.kind === 'row.create') as { row: { num: number } }[]).map((o) => o.row.num);
+    const nums = (b.ops.filter((o) => o.kind === 'row.create') as { row: { num: number } }[]).map(
+      (o) => o.row.num,
+    );
     expect(nums).toEqual([6, 7]);
   });
 });
@@ -464,7 +493,10 @@ describe('dependencies', () => {
   it('builds a link with a client id', () => {
     const c = ctxFor(board());
     const b = ok(buildAddDependency(c, 'a', 'b', 'SS', 2));
-    expect(b.ops[0]).toMatchObject({ kind: 'dep.create', dep: { id: 'n1', type: 'SS', lagDays: 2 } });
+    expect(b.ops[0]).toMatchObject({
+      kind: 'dep.create',
+      dep: { id: 'n1', type: 'SS', lagDays: 2 },
+    });
   });
 });
 

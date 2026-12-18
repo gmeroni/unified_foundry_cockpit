@@ -4,16 +4,33 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TlRow } from '@/domain/timelines';
+import { addWork, fromDay, toDay } from '@/engine/timelines';
 import { TimelinesApiError } from './api';
 import { createBoardStore } from './boardStore';
 import { createEventBus } from './events';
 import type { Harness } from './testkit';
-import { change, dep, fakeServer, leaf, loadedStore, payloadOf, result, row, WRITE } from './testkit';
+import {
+  change,
+  dep,
+  fakeServer,
+  leaf,
+  loadedStore,
+  payloadOf,
+  result,
+  row,
+  WRITE,
+} from './testkit';
 
 function fixture(): TlRow[] {
   return [
     row({ id: 'g', level: 1, num: 1, position: 1000 }),
-    leaf('a', 'g', 0, 2, { num: 2, position: 1000, name: 'Quay wall', status: 'in-progress', pct: 50 }),
+    leaf('a', 'g', 0, 2, {
+      num: 2,
+      position: 1000,
+      name: 'Quay wall',
+      status: 'in-progress',
+      pct: 50,
+    }),
     leaf('b', 'g', 3, 4, { num: 3, position: 2000, name: 'Pier survey' }),
   ];
 }
@@ -29,7 +46,13 @@ const rejects = (code: 'network' | 'unauthenticated' | 'forbidden', status: numb
 
 function remoteName(id: string, name: string, rev: number) {
   const cur = fixture().find((r) => r.id === id) as TlRow;
-  return change({ entity: 'row', entityId: id, rev, after: { ...cur, name }, opId: `remote-${rev}` });
+  return change({
+    entity: 'row',
+    entityId: id,
+    rev,
+    after: { ...cur, name },
+    opId: `remote-${rev}`,
+  });
 }
 
 afterEach(() => vi.useRealTimers());
@@ -48,12 +71,19 @@ describe('loading and deriving', () => {
   });
 
   it('reports a missing board and a failed load', async () => {
-    for (const [code, status, want] of [['not-found', 404, 'missing'], ['server', 500, 'error']] as const) {
+    for (const [code, status, want] of [
+      ['not-found', 404, 'missing'],
+      ['server', 500, 'error'],
+    ] as const) {
       const server = fakeServer(payloadOf(fixture()));
       server.api.fetchBoard = async () => {
         throw new TimelinesApiError({ code, status, message: 'nope' });
       };
-      const store = createBoardStore('b1', { api: server.api, bus: createEventBus(), clipboard: null });
+      const store = createBoardStore('b1', {
+        api: server.api,
+        bus: createEventBus(),
+        clipboard: null,
+      });
       await store.getState().load();
       expect(store.getState().status).toBe(want);
       expect(store.getState().failure).toMatchObject({ code, status });
@@ -80,7 +110,10 @@ describe('optimistic edits and the queue', () => {
     expect(state(h).save).toMatchObject({ state: 'saving', pending: 1 });
     await settle(h);
     expect(h.server.posted).toHaveLength(1);
-    expect(h.server.posted[0]).toMatchObject({ baseRev: 1, ops: [{ kind: 'row.update', id: 'b' }] });
+    expect(h.server.posted[0]).toMatchObject({
+      baseRev: 1,
+      ops: [{ kind: 'row.update', id: 'b' }],
+    });
     expect(state(h).rev).toBe(2);
     expect(state(h).save.state).toBe('saved');
     expect(h.events.some((e) => e.kind === 'saved')).toBe(true);
@@ -96,29 +129,52 @@ describe('optimistic edits and the queue', () => {
   });
 
   it('puts the cascade in the same batch and announces it with an undo', async () => {
-    const h = await loadedStore([leaf('A', null, 0, 2, { num: 1 }), leaf('B', null, 3, 5, { num: 2 })], [dep('A', 'B')]);
+    const h = await loadedStore(
+      [leaf('A', null, 0, 2, { num: 1 }), leaf('B', null, 3, 5, { num: 2 })],
+      [dep('A', 'B')],
+    );
     state(h).updateField('A', 'end', '2026-03-09'); // wd(5)
     await settle(h);
     expect(h.server.posted[0].ops).toHaveLength(2);
     const ev = h.events.find((e) => e.kind === 'cascade');
-    expect(ev).toMatchObject({ kind: 'cascade', moved: 1 });
+    expect(ev).toMatchObject({ kind: 'cascade', moved: 1, rows: [{ id: 'B', depth: 1 }] });
     expect(rowOf(h, 'B').start).toBe('2026-03-10');
+  });
+
+  it('a start past the end shifts the end and announces it with an undo', async () => {
+    const h = await loadedStore(fixture());
+    const before = rowOf(h, 'b');
+    const newStart = fromDay(addWork(toDay(before.end as string), 2));
+    state(h).updateField('b', 'start', newStart);
+    await settle(h);
+    const ev = h.events.find((e) => e.kind === 'end-shifted');
+    expect(ev).toMatchObject({ kind: 'end-shifted', rowName: 'Pier survey' });
+    expect(rowOf(h, 'b').end! > (before.end as string)).toBe(true);
+    expect(ev && ev.kind === 'end-shifted' ? ev.days : 0).toBeGreaterThan(0);
   });
 
   it('a conflicted field adopts the server value and says so', async () => {
     const h = await loadedStore(fixture());
     h.server.onOps = () =>
-      result({ rev: 2, conflicts: [{ opIndex: 0, field: 'name', server: 'Pier theirs', reason: 'changed' }] });
+      result({
+        rev: 2,
+        conflicts: [{ opIndex: 0, field: 'name', server: 'Pier theirs', reason: 'changed' }],
+      });
     state(h).updateField('b', 'name', 'Pier mine');
     await settle(h);
     expect(rowOf(h, 'b').name).toBe('Pier theirs');
-    expect(h.events).toContainEqual({ kind: 'conflict', field: 'name', rowName: 'Pier mine' });
+    expect(h.events).toContainEqual(
+      expect.objectContaining({ kind: 'conflict', field: 'name', rowName: 'Pier mine' }),
+    );
+    const cf = h.events.find((e) => e.kind === 'conflict');
+    expect(cf && cf.kind === 'conflict' ? typeof cf.retry : 'none').toBe('function');
     expect(state(h).canUndo).toBe(false);
   });
 
   it('a rejected op rolls back and announces the server sentence', async () => {
     const h = await loadedStore(fixture());
-    h.server.onOps = () => result({ rev: 1, rejected: [{ opIndex: 0, reason: 'That name is taken.' }] });
+    h.server.onOps = () =>
+      result({ rev: 1, rejected: [{ opIndex: 0, reason: 'That name is taken.' }] });
     state(h).updateField('b', 'name', 'Quay wall');
     expect(rowOf(h, 'b').name).toBe('Quay wall');
     await settle(h);
@@ -189,7 +245,9 @@ describe('optimistic edits and the queue', () => {
     h.server.access = { ...WRITE, level: 'read' };
     const before = h.server.accessCalls;
     state(h).updateField('b', 'name', 'Pier survey B');
-    await vi.waitFor(() => expect(h.events.some((e) => e.kind === 'permission-changed')).toBe(true));
+    await vi.waitFor(() =>
+      expect(h.events.some((e) => e.kind === 'permission-changed')).toBe(true),
+    );
     expect(h.events).toContainEqual({ kind: 'permission-changed', level: 'read' });
     expect(h.server.accessCalls).toBeGreaterThan(before);
     await vi.waitFor(() => expect(state(h).access.level).toBe('read'));
@@ -197,9 +255,16 @@ describe('optimistic edits and the queue', () => {
   });
 
   it('splits a batch over 500 ops into server-sized posts, still one undo step', async () => {
-    const rows = Array.from({ length: 600 }, (_, i) => leaf(`r${i}`, null, 0, 1, { num: i + 1, position: (i + 1) * 1000 }));
+    const rows = Array.from({ length: 600 }, (_, i) =>
+      leaf(`r${i}`, null, 0, 1, { num: i + 1, position: (i + 1) * 1000 }),
+    );
     const h = await loadedStore(rows, [], { dependencyMode: 'none' });
-    expect(state(h).shiftDates(rows.map((r) => r.id), 1)).toEqual({ ok: true });
+    expect(
+      state(h).shiftDates(
+        rows.map((r) => r.id),
+        1,
+      ),
+    ).toEqual({ ok: true });
     await settle(h);
     expect(h.server.posted.map((p) => p.ops.length)).toEqual([500, 100]);
     state(h).undo();
@@ -228,7 +293,10 @@ describe('undo and redo', () => {
   });
 
   it('one batch is one step: a cascade undoes with its edit', async () => {
-    const h = await loadedStore([leaf('A', null, 0, 2, { num: 1 }), leaf('B', null, 3, 5, { num: 2 })], [dep('A', 'B')]);
+    const h = await loadedStore(
+      [leaf('A', null, 0, 2, { num: 1 }), leaf('B', null, 3, 5, { num: 2 })],
+      [dep('A', 'B')],
+    );
     state(h).updateField('A', 'end', '2026-03-09');
     state(h).undo();
     expect(rowOf(h, 'A').end).toBe('2026-03-04');
@@ -251,7 +319,11 @@ describe('undo and redo', () => {
     const h = await loadedStore(fixture());
     state(h).updateField('a', 'name', 'Quay A');
     await settle(h);
-    h.server.onChanges = () => ({ rev: 3, reset: false, changes: [remoteName('b', 'Pier remote', 3)] });
+    h.server.onChanges = () => ({
+      rev: 3,
+      reset: false,
+      changes: [remoteName('b', 'Pier remote', 3)],
+    });
     await state(h).sync();
     expect(rowOf(h, 'b').name).toBe('Pier remote');
     expect(state(h).canUndo).toBe(true);
@@ -265,24 +337,33 @@ describe('undo and redo', () => {
     const h = await loadedStore(fixture());
     state(h).updateField('a', 'name', 'Quay A');
     await settle(h);
-    h.server.onChanges = () => ({ rev: 3, reset: false, changes: [remoteName('a', 'Quay remote', 3)] });
+    h.server.onChanges = () => ({
+      rev: 3,
+      reset: false,
+      changes: [remoteName('a', 'Quay remote', 3)],
+    });
     await state(h).sync();
     expect(rowOf(h, 'a').name).toBe('Quay remote');
 
     h.server.onOps = () =>
-      result({ rev: 3, conflicts: [{ opIndex: 0, field: 'name', server: 'Quay remote', reason: 'changed' }] });
+      result({
+        rev: 3,
+        conflicts: [{ opIndex: 0, field: 'name', server: 'Quay remote', reason: 'changed' }],
+      });
     state(h).undo();
     expect(rowOf(h, 'a').name).toBe('Quay wall'); // optimistic
     await settle(h);
     expect(rowOf(h, 'a').name).toBe('Quay remote');
-    expect(h.events).toContainEqual({ kind: 'conflict', field: 'name', rowName: 'Quay wall' });
+    expect(h.events).toContainEqual(
+      expect.objectContaining({ kind: 'conflict', field: 'name', rowName: 'Quay wall' }),
+    );
     expect(state(h).canUndo).toBe(false);
     expect(state(h).canRedo).toBe(false);
   });
 });
 
 describe('sync', () => {
-  it('skips this tab\'s own echoes by opId', async () => {
+  it("skips this tab's own echoes by opId", async () => {
     const h = await loadedStore(fixture());
     state(h).updateField('b', 'name', 'Pier survey B');
     await settle(h);
@@ -291,7 +372,15 @@ describe('sync', () => {
     h.server.onChanges = () => ({
       rev: 2,
       reset: false,
-      changes: [change({ entity: 'row', entityId: 'b', opId: own, rev: 2, after: { ...cur, name: 'stale echo' } })],
+      changes: [
+        change({
+          entity: 'row',
+          entityId: 'b',
+          opId: own,
+          rev: 2,
+          after: { ...cur, name: 'stale echo' },
+        }),
+      ],
     });
     await state(h).sync();
     expect(rowOf(h, 'b').name).toBe('Pier survey B');
@@ -308,7 +397,14 @@ describe('sync', () => {
     h.server.onChanges = () => ({
       rev: 3,
       reset: false,
-      changes: [change({ entity: 'row', entityId: 'a', rev: 3, after: { ...cur, name: 'Quay remote', pct: 70 } })],
+      changes: [
+        change({
+          entity: 'row',
+          entityId: 'a',
+          rev: 3,
+          after: { ...cur, name: 'Quay remote', pct: 70 },
+        }),
+      ],
     });
     await state(h).sync();
     expect(rowOf(h, 'a')).toMatchObject({ name: 'Quay local', pct: 70 });
@@ -329,10 +425,17 @@ describe('sync', () => {
     h.server.onChanges = () => ({
       rev: 3,
       reset: false,
-      changes: [change({ entity: 'row', entityId: 'a', rev: 3, after: { ...cur, name: 'Quay remote' } })],
+      changes: [
+        change({ entity: 'row', entityId: 'a', rev: 3, after: { ...cur, name: 'Quay remote' } }),
+      ],
     });
     await state(h).sync();
-    release?.(result({ rev: 3, conflicts: [{ opIndex: 0, field: 'name', server: 'Quay remote', reason: 'changed' }] }));
+    release?.(
+      result({
+        rev: 3,
+        conflicts: [{ opIndex: 0, field: 'name', server: 'Quay remote', reason: 'changed' }],
+      }),
+    );
     await settle(h);
     expect(rowOf(h, 'a').name).toBe('Quay remote');
   });
@@ -371,7 +474,13 @@ describe('sync', () => {
     h.server.onChanges = () => ({
       rev: 2,
       reset: false,
-      changes: [change({ entity: 'board', entityId: 'b1', after: { ...board, archivedAt: '2026-03-04T11:00:00.000Z' } })],
+      changes: [
+        change({
+          entity: 'board',
+          entityId: 'b1',
+          after: { ...board, archivedAt: '2026-03-04T11:00:00.000Z' },
+        }),
+      ],
     });
     await state(h).sync();
     expect(h.events).toContainEqual({ kind: 'board-gone', archived: true });
@@ -445,9 +554,16 @@ describe('clipboard commands', () => {
   });
 
   it('pastes nothing from a clipboard that holds foreign text', async () => {
-    const h = await loadedStore(fixture(), [], {}, {
-      deps: { clipboard: { writeText: async () => undefined, readText: async () => 'just a sentence' } },
-    });
+    const h = await loadedStore(
+      fixture(),
+      [],
+      {},
+      {
+        deps: {
+          clipboard: { writeText: async () => undefined, readText: async () => 'just a sentence' },
+        },
+      },
+    );
     const r = await state(h).paste('b');
     expect(r.ok).toBe(false);
     expect(state(h).rows.size).toBe(3);
@@ -492,10 +608,19 @@ describe('performance', () => {
     for (let g = 0; g < 10; g += 1) {
       rows.push(row({ id: `g${g}`, level: 1, num: rows.length + 1, position: (g + 1) * 1000 }));
       for (let i = 0; i < 49; i += 1) {
-        rows.push(leaf(`l${g}-${i}`, `g${g}`, i % 20, (i % 20) + 2, { num: rows.length + 1, position: (i + 1) * 1000 }));
+        rows.push(
+          leaf(`l${g}-${i}`, `g${g}`, i % 20, (i % 20) + 2, {
+            num: rows.length + 1,
+            position: (i + 1) * 1000,
+          }),
+        );
       }
     }
-    const links = rows.filter((r) => r.level === 2).slice(0, 200).map((r, i, all) => (i > 0 ? dep(all[i - 1].id, r.id) : null)).filter((d) => d !== null);
+    const links = rows
+      .filter((r) => r.level === 2)
+      .slice(0, 200)
+      .map((r, i, all) => (i > 0 ? dep(all[i - 1].id, r.id) : null))
+      .filter((d) => d !== null);
     const h = await loadedStore(rows, links, { dependencyMode: 'none' });
     state(h).setShowCritical(true);
     const t0 = performance.now();

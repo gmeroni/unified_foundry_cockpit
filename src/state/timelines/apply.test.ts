@@ -33,7 +33,15 @@ describe('applyOps', () => {
 
   it('delete moves the subtree to trash and takes its links; the inverse restores them', () => {
     const e = base();
-    e.deps.set('d1', { id: 'd1', boardId: 'b1', predId: 'a', succId: 'b', type: 'FS', lagDays: 1, updatedRev: 1 });
+    e.deps.set('d1', {
+      id: 'd1',
+      boardId: 'b1',
+      predId: 'a',
+      succId: 'b',
+      type: 'FS',
+      lagDays: 1,
+      updatedRev: 1,
+    });
     const { entities, inverses, dropped } = applyOps(e, [{ kind: 'row.delete', id: 'g' }], CTX);
     expect(entities.rows.size).toBe(0);
     expect(entities.trash.size).toBe(3);
@@ -78,7 +86,10 @@ describe('applyOps', () => {
   });
 
   it('create is idempotent on the id', () => {
-    const op: TlBoardOp = { kind: 'row.create', row: { id: 'n', parentId: null, level: 1, position: 1 } };
+    const op: TlBoardOp = {
+      kind: 'row.create',
+      row: { id: 'n', parentId: null, level: 1, position: 1 },
+    };
     const once = applyOps(base(), [op], CTX).entities;
     const twice = applyOps(once, [op], CTX).entities;
     expect(twice.rows.size).toBe(once.rows.size);
@@ -89,7 +100,12 @@ describe('pendingKeys', () => {
   it('names fields, places and whole entities', () => {
     const keys = pendingKeys([
       upd('a', 'name', 'x', 'y'),
-      { kind: 'row.move', id: 'b', from: { parentId: null, level: 1, position: 1 }, to: { parentId: null, level: 1, position: 2 } },
+      {
+        kind: 'row.move',
+        id: 'b',
+        from: { parentId: null, level: 1, position: 1 },
+        to: { parentId: null, level: 1, position: 2 },
+      },
       { kind: 'row.delete', id: 'c' },
       { kind: 'dep.delete', id: 'd' },
     ]);
@@ -104,7 +120,12 @@ describe('remote changes and the field-level merge', () => {
   };
 
   it('applies a remote update', () => {
-    const { entities, held } = applyChanges(base(), [remote('a', { name: 'Quay east' })], new Set(), CTX);
+    const { entities, held } = applyChanges(
+      base(),
+      [remote('a', { name: 'Quay east' })],
+      new Set(),
+      CTX,
+    );
     expect(entities.rows.get('a')?.name).toBe('Quay east');
     expect(held).toHaveLength(0);
   });
@@ -136,14 +157,42 @@ describe('remote changes and the field-level merge', () => {
 
   it('applies remote create, delete, restore and dependency changes', () => {
     const fresh = leaf('n', 'g', 5, 6, { num: 9 });
-    let e = applyChanges(base(), [change({ entity: 'row', entityId: 'n', op: 'create', after: fresh })], new Set(), CTX).entities;
+    let e = applyChanges(
+      base(),
+      [change({ entity: 'row', entityId: 'n', op: 'create', after: fresh })],
+      new Set(),
+      CTX,
+    ).entities;
     expect(e.rows.has('n')).toBe(true);
-    e = applyChanges(e, [change({ entity: 'row', entityId: 'n', op: 'delete', after: null })], new Set(), CTX).entities;
+    e = applyChanges(
+      e,
+      [change({ entity: 'row', entityId: 'n', op: 'delete', after: null })],
+      new Set(),
+      CTX,
+    ).entities;
     expect(e.rows.has('n')).toBe(false);
-    e = applyChanges(e, [change({ entity: 'row', entityId: 'n', op: 'restore', after: fresh })], new Set(), CTX).entities;
+    e = applyChanges(
+      e,
+      [change({ entity: 'row', entityId: 'n', op: 'restore', after: fresh })],
+      new Set(),
+      CTX,
+    ).entities;
     expect(e.rows.has('n')).toBe(true);
-    const d = { id: 'd', boardId: 'b1', predId: 'a', succId: 'b', type: 'FS' as const, lagDays: 0, updatedRev: 2 };
-    e = applyChanges(e, [change({ entity: 'dependency', entityId: 'd', op: 'create', after: d })], new Set(), CTX).entities;
+    const d = {
+      id: 'd',
+      boardId: 'b1',
+      predId: 'a',
+      succId: 'b',
+      type: 'FS' as const,
+      lagDays: 0,
+      updatedRev: 2,
+    };
+    e = applyChanges(
+      e,
+      [change({ entity: 'dependency', entityId: 'd', op: 'create', after: d })],
+      new Set(),
+      CTX,
+    ).entities;
     expect(e.deps.has('d')).toBe(true);
   });
 });
@@ -161,12 +210,19 @@ describe('resolveBatch', () => {
     const r = resolveBatch(
       entities,
       batch,
-      result({ rev: 6, applied: [1], conflicts: [{ opIndex: 0, field: 'name', server: 'Quay theirs', reason: 'changed' }] }),
+      result({
+        rev: 6,
+        applied: [1],
+        conflicts: [{ opIndex: 0, field: 'name', server: 'Quay theirs', reason: 'changed' }],
+      }),
       CTX,
     );
     expect(r.entities.rows.get('a')?.name).toBe('Quay theirs');
     expect(r.entities.rows.get('b')?.pct).toBe(50);
-    expect(r.notes).toEqual([{ kind: 'conflict', field: 'name', rowName: 'Quay local' }]);
+    expect(r.notes).toEqual([
+      expect.objectContaining({ kind: 'conflict', field: 'name', rowName: 'Quay local' }),
+    ]);
+    expect(r.notes[0]).toHaveProperty('mine');
     expect([...r.failed]).toEqual([0]);
     expect([...r.appliedKeys]).toEqual(['row:b:pct']);
   });
@@ -176,7 +232,11 @@ describe('resolveBatch', () => {
     const r = resolveBatch(
       entities,
       batch,
-      result({ rev: 6, applied: [0], rejected: [{ opIndex: 1, reason: 'Progress is out of range.' }] }),
+      result({
+        rev: 6,
+        applied: [0],
+        rejected: [{ opIndex: 1, reason: 'Progress is out of range.' }],
+      }),
       CTX,
     );
     expect(r.entities.rows.get('b')?.pct).toBe(0);
@@ -189,7 +249,11 @@ describe('resolveBatch', () => {
     const r = resolveBatch(
       entities,
       batch,
-      result({ rev: 6, applied: [1], conflicts: [{ opIndex: 0, field: null, server: null, reason: 'deleted' }] }),
+      result({
+        rev: 6,
+        applied: [1],
+        conflicts: [{ opIndex: 0, field: null, server: null, reason: 'deleted' }],
+      }),
       CTX,
     );
     expect(r.entities.rows.has('a')).toBe(false);
@@ -210,7 +274,9 @@ describe('resolveBatch', () => {
   });
 
   it('takes server-assigned numbers', () => {
-    const create: TlBoardOp[] = [{ kind: 'row.create', row: { id: 'n', parentId: 'g', level: 2, position: 9, num: 4 } }];
+    const create: TlBoardOp[] = [
+      { kind: 'row.create', row: { id: 'n', parentId: 'g', level: 2, position: 9, num: 4 } },
+    ];
     const { entities, inverses } = applyOps(base(), create, CTX);
     const r = resolveBatch(
       entities,

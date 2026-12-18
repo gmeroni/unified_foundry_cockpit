@@ -66,6 +66,7 @@ export function defaultViewPrefs(): ViewPrefs {
     showDependencies: true,
     showCritical: false,
     baselineId: null,
+    scroll: {},
   };
 }
 
@@ -110,6 +111,20 @@ function sanitizeFilter(raw: unknown): TlFilter {
   return out;
 }
 
+/** Keeps finite, non-negative offsets under short keys; at most 50 entries. */
+function sanitizeScroll(raw: unknown): Partial<Record<string, number>> {
+  const out: Partial<Record<string, number>> = {};
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out;
+  let n = 0;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (n >= 50) break;
+    if (k.length > 40 || typeof v !== 'number' || !Number.isFinite(v) || v < 0) continue;
+    out[k] = Math.round(v);
+    n += 1;
+  }
+  return out;
+}
+
 export function sanitizeViewPrefs(raw: unknown): ViewPrefs {
   const d = defaultViewPrefs();
   if (!isRecord(raw)) return d;
@@ -121,10 +136,17 @@ export function sanitizeViewPrefs(raw: unknown): ViewPrefs {
     }
   }
   let sort: SortState | null = null;
-  if (isRecord(raw.sort) && isColumn(raw.sort.column) && (raw.sort.direction === 'asc' || raw.sort.direction === 'desc')) {
+  if (
+    isRecord(raw.sort) &&
+    isColumn(raw.sort.column) &&
+    (raw.sort.direction === 'asc' || raw.sort.direction === 'desc')
+  ) {
     sort = { column: raw.sort.column, direction: raw.sort.direction };
   }
-  const zoom = typeof raw.zoom === 'number' && Number.isFinite(raw.zoom) ? clamp(raw.zoom, ZOOM_MIN, ZOOM_MAX) : d.zoom;
+  const zoom =
+    typeof raw.zoom === 'number' && Number.isFinite(raw.zoom)
+      ? clamp(raw.zoom, ZOOM_MIN, ZOOM_MAX)
+      : d.zoom;
   const split =
     typeof raw.splitWidth === 'number' && Number.isFinite(raw.splitWidth)
       ? clamp(raw.splitWidth, SPLIT_MIN, SPLIT_MAX)
@@ -142,9 +164,11 @@ export function sanitizeViewPrefs(raw: unknown): ViewPrefs {
     collapsed: strings(raw.collapsed),
     filter: sanitizeFilter(raw.filter),
     sort,
-    showDependencies: typeof raw.showDependencies === 'boolean' ? raw.showDependencies : d.showDependencies,
+    showDependencies:
+      typeof raw.showDependencies === 'boolean' ? raw.showDependencies : d.showDependencies,
     showCritical: typeof raw.showCritical === 'boolean' ? raw.showCritical : d.showCritical,
     baselineId: typeof raw.baselineId === 'string' ? raw.baselineId : null,
+    scroll: sanitizeScroll(raw.scroll),
   };
 }
 
@@ -152,7 +176,9 @@ export function sanitizeUserPrefs(raw: unknown): UserPrefs {
   const d = defaultUserPrefs();
   if (!isRecord(raw)) return d;
   return {
-    dateFormat: DATE_FORMATS.includes(raw.dateFormat as DateFormat) ? (raw.dateFormat as DateFormat) : d.dateFormat,
+    dateFormat: DATE_FORMATS.includes(raw.dateFormat as DateFormat)
+      ? (raw.dateFormat as DateFormat)
+      : d.dateFormat,
     portfolioCollapsed: strings(raw.portfolioCollapsed),
   };
 }
@@ -181,11 +207,18 @@ function writeJson(storage: PrefsStorage | null, key: string, value: unknown): v
   }
 }
 
-export const loadViewPrefs = (storage: PrefsStorage | null, sub: string, boardId: string): ViewPrefs =>
-  sanitizeViewPrefs(readJson(storage, viewPrefsKey(sub, boardId)));
+export const loadViewPrefs = (
+  storage: PrefsStorage | null,
+  sub: string,
+  boardId: string,
+): ViewPrefs => sanitizeViewPrefs(readJson(storage, viewPrefsKey(sub, boardId)));
 
-export const saveViewPrefs = (storage: PrefsStorage | null, sub: string, boardId: string, prefs: ViewPrefs): void =>
-  writeJson(storage, viewPrefsKey(sub, boardId), prefs);
+export const saveViewPrefs = (
+  storage: PrefsStorage | null,
+  sub: string,
+  boardId: string,
+  prefs: ViewPrefs,
+): void => writeJson(storage, viewPrefsKey(sub, boardId), prefs);
 
 export const loadUserPrefs = (storage: PrefsStorage | null, sub: string): UserPrefs =>
   sanitizeUserPrefs(readJson(storage, userPrefsKey(sub)));
@@ -206,7 +239,14 @@ export function filterToSearchParams(filter: TlFilter, base?: URLSearchParams): 
   const out = new URLSearchParams();
   if (base) {
     for (const [k, v] of base) {
-      if (k === 'q' || k === 'owner' || k === 'coowner' || k === 'status' || k.startsWith(COL_PREFIX)) continue;
+      if (
+        k === 'q' ||
+        k === 'owner' ||
+        k === 'coowner' ||
+        k === 'status' ||
+        k.startsWith(COL_PREFIX)
+      )
+        continue;
       out.append(k, v);
     }
   }
@@ -222,7 +262,8 @@ export function filterToSearchParams(filter: TlFilter, base?: URLSearchParams): 
 
 export function hasFilterParams(params: URLSearchParams): boolean {
   for (const k of params.keys()) {
-    if (k === 'q' || k === 'owner' || k === 'coowner' || k === 'status' || k.startsWith(COL_PREFIX)) return true;
+    if (k === 'q' || k === 'owner' || k === 'coowner' || k === 'status' || k.startsWith(COL_PREFIX))
+      return true;
   }
   return false;
 }

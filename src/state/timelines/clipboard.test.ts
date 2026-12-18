@@ -54,18 +54,50 @@ describe('payload', () => {
   it.each([
     ['plain text', 'hello there'],
     ['other json', '{"a":1}'],
-    ['a future version', JSON.stringify({ kind: 'timelines-rows', v: 2, rows: [clipRow()], deps: [] })],
+    [
+      'a future version',
+      JSON.stringify({ kind: 'timelines-rows', v: 2, rows: [clipRow()], deps: [] }),
+    ],
     ['no rows', JSON.stringify({ kind: 'timelines-rows', v: 1, rows: [], deps: [] })],
-    ['a bad level', JSON.stringify({ kind: 'timelines-rows', v: 1, rows: [clipRow({ level: 7 as never })], deps: [] })],
-    ['a bad status', JSON.stringify({ kind: 'timelines-rows', v: 1, rows: [clipRow({ status: 'x' as never })], deps: [] })],
+    [
+      'a bad level',
+      JSON.stringify({
+        kind: 'timelines-rows',
+        v: 1,
+        rows: [clipRow({ level: 7 as never })],
+        deps: [],
+      }),
+    ],
+    [
+      'a bad status',
+      JSON.stringify({
+        kind: 'timelines-rows',
+        v: 1,
+        rows: [clipRow({ status: 'x' as never })],
+        deps: [],
+      }),
+    ],
     [
       'a child before its parent',
-      JSON.stringify({ kind: 'timelines-rows', v: 1, rows: [clipRow({ key: 'c', parentKey: 'p' }), clipRow({ key: 'p' })], deps: [] }),
+      JSON.stringify({
+        kind: 'timelines-rows',
+        v: 1,
+        rows: [clipRow({ key: 'c', parentKey: 'p' }), clipRow({ key: 'p' })],
+        deps: [],
+      }),
     ],
-    ['a duplicate key', JSON.stringify({ kind: 'timelines-rows', v: 1, rows: [clipRow(), clipRow()], deps: [] })],
+    [
+      'a duplicate key',
+      JSON.stringify({ kind: 'timelines-rows', v: 1, rows: [clipRow(), clipRow()], deps: [] }),
+    ],
     [
       'a bad link type',
-      JSON.stringify({ kind: 'timelines-rows', v: 1, rows: [clipRow()], deps: [{ predId: 'a', succId: 'b', type: 'XX', lagDays: 0 }] }),
+      JSON.stringify({
+        kind: 'timelines-rows',
+        v: 1,
+        rows: [clipRow()],
+        deps: [{ predId: 'a', succId: 'b', type: 'XX', lagDays: 0 }],
+      }),
     ],
   ])('pastes nothing from %s', (_name, text) => {
     expect(parsePayload(text)).toBeNull();

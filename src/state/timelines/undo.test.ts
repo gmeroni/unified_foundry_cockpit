@@ -74,6 +74,8 @@ describe('history', () => {
   });
 
   it('chunk cuts at the server limit', () => {
-    expect(chunk(Array.from({ length: 1001 }, (_, i) => i)).map((c) => c.length)).toEqual([500, 500, 1]);
+    expect(chunk(Array.from({ length: 1001 }, (_, i) => i)).map((c) => c.length)).toEqual([
+      500, 500, 1,
+    ]);
   });
 });

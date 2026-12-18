@@ -55,8 +55,8 @@ describe('op queue', () => {
 
   it('sends one batch at a time, in order', async () => {
     let release: (() => void) | undefined;
-    const { q, calls, log } = setup(
-      (b) => (b.opId === 'x1' ? new Promise((r) => (release = () => r(ok()))) : ok()),
+    const { q, calls, log } = setup((b) =>
+      b.opId === 'x1' ? new Promise((r) => (release = () => r(ok()))) : ok(),
     );
     q.enqueue({ opId: 'x1', ops: [1] });
     q.enqueue({ opId: 'x2', ops: [2] });

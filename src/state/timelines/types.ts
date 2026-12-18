@@ -98,6 +98,8 @@ export interface ViewPrefs {
   showDependencies: boolean;
   showCritical: boolean;
   baselineId: string | null;
+  /** Horizontal scroll per `${view}:${scale}:${zoom}`, in px. Restored on return. */
+  scroll: Partial<Record<string, number>>;
 }
 
 /** Per user, across boards. */
@@ -268,10 +270,23 @@ export type WorkspaceStore = WorkspaceState & WorkspaceCommands;
 
 /** Everything a view announces through toasts. src/views subscribes. */
 export type TimelinesEvent =
-  | { kind: 'conflict'; field: string | null; rowName: string | null }
+  | {
+      kind: 'conflict';
+      field: string | null;
+      rowName: string | null;
+      /** Re-applies the value this tab lost, over the server's. Absent when not a field edit. */
+      retry?: () => void;
+    }
   | { kind: 'deleted-elsewhere'; rowName: string | null; restore: () => void }
   | { kind: 'rejected'; reason: string }
-  | { kind: 'cascade'; moved: number; undo: () => void }
+  | {
+      kind: 'cascade';
+      moved: number;
+      /** Each moved row's dates before the move and its link distance from the edit (1 = direct successor). */
+      rows: readonly { id: string; from: readonly [string | null, string | null]; depth: number }[];
+      undo: () => void;
+    }
+  | { kind: 'end-shifted'; rowName: string | null; end: string; days: number; undo: () => void }
   | { kind: 'deps-removed'; count: number }
   | { kind: 'deleted'; count: number; undo: () => void }
   | { kind: 'saved' }
