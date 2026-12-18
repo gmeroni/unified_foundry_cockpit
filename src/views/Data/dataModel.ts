@@ -56,15 +56,16 @@ import { projectNameKey, projectNameReport } from '@/derive/projectNames';
 import { formatMoney } from '@/lib/format';
 import { countWord, plural } from '@/lib/words';
 
-/** The six panels, in page order. The ToC, the eyebrow's count and the
+/** The seven panels, in page order. The ToC, the eyebrow's count and the
  *  anchors all read this, so a seventh panel cannot arrive half-registered. */
 export const PANELS = [
   { id: 'skills', n: '01', title: 'Skill profiles' },
   { id: 'rates', n: '02', title: 'Rate card' },
-  { id: 'days', n: '03', title: 'Business days' },
-  { id: 'wo', n: '04', title: 'Work Order registry' },
-  { id: 'names', n: '05', title: 'Project names' },
-  { id: 'dataset', n: '06', title: 'Dataset' },
+  { id: 'devops-conversion', n: '03', title: 'DevOps conversion' },
+  { id: 'days', n: '04', title: 'Business days' },
+  { id: 'wo', n: '05', title: 'Work Order registry' },
+  { id: 'names', n: '06', title: 'Project names' },
+  { id: 'dataset', n: '07', title: 'Dataset' },
 ] as const;
 
 export type PanelId = (typeof PANELS)[number]['id'];

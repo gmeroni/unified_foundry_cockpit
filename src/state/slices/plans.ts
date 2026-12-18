@@ -21,6 +21,13 @@
 // is an open string, a rule to a name that no longer exists is shown as stale by
 // the view, and removing a project prunes no rule (`withProjects` leaves them).
 //
+// DELIVERY SETTINGS (schema v16): `deliveryConfig.mdPerSp`, the man-days one DevOps
+// story point is worth (ONE global factor), and `burnArchive`, the project names whose
+// burn line is hidden. Archiving hides and deletes nothing. `setMdPerSp` refuses a
+// non-finite or non-positive value; `archiveBurnName` upserts and `restoreBurnName`
+// removes, both by KEY (`projectNameKey`), and all three return the SAME state when
+// nothing changes.
+//
 // The other half of the link invariant -- removing a project removes its links --
 // is in `withProjects` (./shared.ts), so it holds on every path that drops one.
 
@@ -42,6 +49,12 @@ export interface PlansSlice {
   setTagRule: (tag: string, projectName: string | null) => void;
   /** Remove the ruling on a tag, by key. No-op when there is none. */
   removeTagRule: (tag: string) => void;
+  /** Set the story-point -> man-day factor. Refused (no change) when not finite or <= 0; no-op when equal. */
+  setMdPerSp: (value: number) => void;
+  /** Hide a project name's burn line. Upsert by key; no-op on a blank name or one already archived. */
+  archiveBurnName: (name: string) => void;
+  /** Show a project name's burn line again, by key. No-op when it is not archived. */
+  restoreBurnName: (name: string) => void;
 }
 
 export const createPlansSlice: Slice<PlansSlice> = (set) => ({
@@ -97,5 +110,38 @@ export const createPlansSlice: Slice<PlansSlice> = (set) => ({
       return tagRules.length === state.data.tagRules.length
         ? state
         : { data: touch(state.data, { tagRules }) };
+    }),
+
+  setMdPerSp: (value) =>
+    set((state) => {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return state;
+      if (state.data.deliveryConfig.mdPerSp === value) return state;
+      return { data: touch(state.data, { deliveryConfig: { mdPerSp: value } }) };
+    }),
+
+  archiveBurnName: (name) =>
+    set((state) => {
+      const projectName = normaliseProjectName(name);
+      if (projectName === '') return state;
+      const key = projectNameKey(projectName);
+      const at = state.data.burnArchive.findIndex((b) => projectNameKey(b.projectName) === key);
+      if (at === -1) {
+        return {
+          data: touch(state.data, { burnArchive: [...state.data.burnArchive, { projectName }] }),
+        };
+      }
+      // Already archived: keep the stored spelling and position (idempotent).
+      return state;
+    }),
+
+  restoreBurnName: (name) =>
+    set((state) => {
+      const key = projectNameKey(name);
+      const burnArchive = state.data.burnArchive.filter(
+        (b) => projectNameKey(b.projectName) !== key,
+      );
+      return burnArchive.length === state.data.burnArchive.length
+        ? state
+        : { data: touch(state.data, { burnArchive }) };
     }),
 });

@@ -44,7 +44,7 @@
 /* Vertical rhythm between page blocks                                     */
 /* ---------------------------------------------------------------------- */
 /* MARGIN AND NOT A FLEX GAP, because a view returns a FRAGMENT:
-   `.shell:has(.layout) .shell__content > :not(.layout):not(.meas)` is a
+   `.shell__content > :not(.layout):not(.meas)` is a
    direct-child selector, so a wrapper <section> would absorb it and cap the
    rail grid at 1800 on a 3440 screen.
    ONE DIRECTION ONLY — a trailing margin on the hero AND a leading one on the

@@ -1,0 +1,2513 @@
+<!doctype html>
+<!--
+  10-mapping, in the STRIPI language. The "Mapping" view of Delivery plans: which
+  DevOps tag counts under which estimate project name. It replaces the Links
+  view's DevOps matching report and TagRuleForm, and takes the Burn | Mapping
+  switch. A WORKING SURFACE (Operate): compact hero, the instrument directly under
+  it, keylines not shadows, one dominant element (the diagram), indigo = interactive.
+
+  THE DIAGRAM IS BANDS, NOT TWO FREE COLUMNS. One band per project name: the name
+  node on the left, the tags that count under it stacked on the right in the same
+  band, and the line between them is a short fan in the gutter. Because a tag has
+  at most ONE target and every tag sits inside its target's band, LINES CANNOT
+  CROSS. That is by construction, not by a sorting heuristic, and it holds at 60
+  tags. The cost is that the right column is as tall as the tags, not as the names;
+  a search box and the not-connected group at the top answer that.
+
+  NOT CONNECTED TAGS are the work, so they sit in the first band, under a count,
+  with no left node: nothing to draw until the editor decides. Ride-along tags
+  (on stories already matched by a name tag) are behind "Show all tags" and end up
+  in the last band, muted. They never carry a line.
+
+  LINE KINDS (colour is never the only channel):
+    Name tag   solid grey line, closed lock in the tag's handle slot. Locked.
+    Prefix     dashed grey line, the word "prefix" on it. Not removable here.
+    Your rule  indigo line, grip handle, an Unlink button. Removable.
+    Stale rule dotted amber line to a "Check" node, "Check" chip on the tag. Removable.
+  "Not project work" is a node of its own at the foot of the names; a rule to it
+  is drawn as a rule.
+
+  CONFIRM, NOT UNDO, FOR CONNECTING. A rule rewrites what Burn counts, now and in
+  every later extract; the preview ("9 stories, 71 SP ... Atlas Ledger 372 -> 443
+  SP") is the thing the editor was missing when they stopped trusting the
+  numbers, so it is shown BEFORE it is stored. It is a docked bar, not a modal:
+  the diagram stays visible and the dashed preview line is in it. Removing a rule
+  is the opposite: it returns to a state the editor knows, so it applies at once
+  and offers Undo.
+
+  KEYBOARD: Tab to a tag, Enter selects it, "Connect..." opens a name list with a
+  filter (arrows, Enter), the same confirm bar appears with focus on Save. Up/Down
+  move between tags. Esc cancels a drag, a menu or a pending rule.
+
+  VIEWER: same picture, no grips, no buttons, no hint. Locks stay (they say why).
+
+  STATES (mockbar, or the #hash): editor viewer drag confirm alltags empty clear.
+  Every figure is invented. Every number on the page is derived from the DATA
+  block in the script, so the hero, the group header, the rail and the confirm
+  text always foot with the diagram.
+
+  Page-local CSS below. Nav, hero, mesh, figs, bands, buttons, rail and tokens are
+  stripi.css.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery plans, Mapping — Stripi language</title>
+    <link rel="stylesheet" href="stripi.css" />
+    <style>
+      [hidden] {
+        display: none !important;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      /* ═══ HERO FIGURES: three ═══════════════════════════════════════════ */
+      .hero--compact .hero__cols .figs.figs--3,
+      .figs.figs--3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .figs--3 .fig {
+        padding: 20px 20px 18px;
+      }
+      .figs--3 .fig__n {
+        min-height: 2.6em;
+      }
+
+      /* ═══ SECTION HEAD + SEG-SWITCH (as 09) ═════════════════════════════ */
+      .fhead {
+        display: grid;
+        gap: var(--sp-m);
+        margin-bottom: var(--sp-l);
+      }
+      @media (min-width: 1400px) {
+        .fhead {
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: end;
+          gap: var(--sp-xl);
+        }
+      }
+      .seg-switch {
+        display: inline-flex;
+        justify-self: start;
+        padding: 3px;
+        border-radius: var(--pill);
+        background: var(--canvas-soft);
+        border: var(--keyline);
+      }
+      .seg-switch button {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--ink-2);
+        font: inherit;
+        font-size: 14px;
+        line-height: 1;
+        padding: 9px 20px;
+        border-radius: var(--pill);
+        cursor: pointer;
+      }
+      .seg-switch button:hover {
+        color: var(--ink);
+      }
+      .seg-switch button[aria-selected='true'] {
+        background: var(--canvas);
+        color: var(--primary);
+        font-weight: 500;
+        box-shadow: inset 0 0 0 1px var(--hairline-input);
+      }
+
+      /* ═══ THE MAIN COLUMN ═══════════════════════════════════════════════
+         The diagram is capped: a name's own tags must stay within one
+         fixation of the name. Past 2560 it may widen, because the tag column
+         is where the numbers are and they need air, not more line length. */
+      .mapcol {
+        min-width: 0;
+        max-width: 1240px;
+      }
+      @media (min-width: 2560px) {
+        .mapcol {
+          max-width: 1560px;
+        }
+      }
+
+      /* legend: the marks are the page's own marks, drawn as the lines are */
+      .leg {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--sp-s) var(--sp-l);
+        margin-bottom: var(--sp-m);
+      }
+      .leg__i {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--sp-s);
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .leg svg {
+        width: 34px;
+        height: 12px;
+        flex: none;
+        overflow: visible;
+      }
+      .leg__n {
+        flex: 1 1 100%;
+        font-size: 13px;
+        color: var(--ink-mute);
+      }
+
+      .tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--sp-s) var(--sp-m);
+        margin-bottom: var(--sp-m);
+      }
+      .tools__sp {
+        flex: 1 1 0;
+      }
+      .search {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--sp-s);
+        min-width: 260px;
+        padding: 0 12px;
+        border: var(--keyline-strong);
+        border-radius: var(--pill);
+        background: var(--canvas);
+        color: var(--ink-mute);
+      }
+      .search:focus-within {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+      }
+      .search input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        padding: 9px 0;
+      }
+      .search input::placeholder {
+        color: var(--ink-mute);
+      }
+      .sw {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        border: 0;
+        background: transparent;
+        color: var(--ink-2);
+        font: inherit;
+        font-size: 14px;
+        padding: 6px 0;
+        cursor: pointer;
+      }
+      .sw__t {
+        position: relative;
+        width: 34px;
+        height: 20px;
+        border-radius: var(--pill);
+        background: var(--canvas);
+        box-shadow: inset 0 0 0 1px var(--hairline-input);
+        flex: none;
+      }
+      .sw__t::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--hairline-input);
+        transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .sw[aria-checked='true'] .sw__t {
+        background: var(--primary);
+        box-shadow: none;
+      }
+      .sw[aria-checked='true'] .sw__t::after {
+        transform: translateX(14px);
+        background: var(--on-solid, #fff);
+      }
+      .ro {
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+
+      /* ═══ THE MAP ═══════════════════════════════════════════════════════ */
+      .map {
+        position: relative;
+        --cols: minmax(230px, 0.8fr) clamp(96px, 11vw, 200px) minmax(320px, 1.2fr);
+        --tg: 22px minmax(0, 1fr) 64px 58px 94px;
+      }
+      .mh,
+      .bd {
+        display: grid;
+        grid-template-columns: var(--cols);
+      }
+      .mh {
+        align-items: end;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--hairline);
+        font-size: 13px;
+        color: var(--ink-mute);
+        letter-spacing: -0.2px;
+      }
+      .mh__l {
+        grid-column: 1;
+      }
+      .mh__r {
+        grid-column: 3;
+        display: grid;
+        grid-template-columns: var(--tg);
+        gap: 8px;
+        padding: 0 8px;
+      }
+      .mh__r b,
+      .mh__l b {
+        font-weight: 400;
+        font-size: 18px;
+        color: var(--ink);
+        letter-spacing: 0;
+        margin-right: 8px;
+      }
+      .mh__r b {
+        grid-column: 1 / 3;
+      }
+      .mh__r span {
+        text-align: right;
+      }
+      .bd {
+        margin-top: 10px;
+      }
+      .bd__l {
+        grid-column: 1;
+        min-width: 0;
+        position: relative;
+        z-index: 2;
+      }
+      .bd__r {
+        grid-column: 3;
+        min-width: 0;
+        position: relative;
+        z-index: 2;
+      }
+      .bd--todo {
+        margin-top: 14px;
+      }
+      .bd--ride {
+        margin-top: 22px;
+      }
+
+      /* name node */
+      .nm {
+        border: var(--keyline-strong);
+        border-radius: var(--r-md);
+        background: var(--canvas);
+      }
+      .nm__h {
+        appearance: none;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        width: 100%;
+        min-height: 36px;
+        padding: 5px 10px 5px 8px;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        text-align: left;
+        cursor: pointer;
+        border-radius: var(--r-md);
+      }
+      .nm__c {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        color: var(--ink-mute);
+        transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .nm__h[aria-expanded='true'] .nm__c {
+        transform: rotate(90deg);
+      }
+      .nm__n {
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .nm__s {
+        margin-left: auto;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .nm__s i {
+        font-style: normal;
+        color: var(--ink-mute);
+      }
+      .nm__q {
+        list-style: none;
+        margin: 0;
+        padding: 2px 10px 8px 34px;
+      }
+      .nm__q li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 48px 64px;
+        gap: 8px;
+        padding: 4px 0;
+        font-size: 13px;
+        color: var(--ink-2);
+        border-top: 1px solid var(--hairline);
+      }
+      .nm__q li span:nth-child(3) {
+        text-align: right;
+      }
+      .nm--npw {
+        border-style: dashed;
+      }
+      .nm--npw .nm__h,
+      .nm--stale .nm__h {
+        cursor: default;
+        padding-left: 10px;
+      }
+      .nm--stale {
+        border-style: dashed;
+        border-color: var(--warn);
+      }
+      .chk {
+        flex: none;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        padding: 2px 8px;
+        border-radius: var(--pill);
+        color: var(--warn);
+        box-shadow: inset 0 0 0 1px var(--warn);
+      }
+      .nm.is-target {
+        outline: 1px dashed var(--primary);
+        outline-offset: 2px;
+        background: color-mix(in srgb, var(--primary) 4%, var(--canvas));
+      }
+      .nm.is-over,
+      .nm.is-pend {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+        background: color-mix(in srgb, var(--primary) 12%, var(--canvas));
+      }
+      .nm.is-rel,
+      .tg.is-rel {
+        background: color-mix(in srgb, var(--primary) 8%, var(--canvas));
+      }
+      .hint {
+        padding: 10px 12px;
+        border: 1px dashed var(--hairline-input);
+        border-radius: var(--r-md);
+        font-size: 13px;
+        color: var(--ink-2);
+        max-width: 34ch;
+      }
+
+      /* tag rows */
+      .tgs {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .tg {
+        display: grid;
+        grid-template-columns: var(--tg);
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+        margin-bottom: 4px;
+        padding: 0 8px;
+        border: var(--keyline);
+        border-radius: var(--r-md);
+        background: var(--canvas);
+        font-size: 14px;
+      }
+      .tgs > li:last-child .tg {
+        margin-bottom: 0;
+      }
+      .tg__i {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        color: var(--ink-mute);
+      }
+      .tg__i svg {
+        width: 14px;
+        height: 14px;
+      }
+      .tg[data-drag] {
+        touch-action: none;
+      }
+      .tg[data-drag] .tg__i {
+        cursor: grab;
+      }
+      .tg__n {
+        appearance: none;
+        min-width: 0;
+        padding: 6px 0;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        text-align: left;
+        overflow-wrap: anywhere;
+        cursor: default;
+      }
+      .tg[data-drag] .tg__n {
+        cursor: grab;
+      }
+      .tg__n .chk {
+        margin-left: 8px;
+        vertical-align: 1px;
+      }
+      .tg__v {
+        text-align: right;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .tg__a {
+        text-align: right;
+      }
+      .tg--todo {
+        border: 1px dashed var(--hairline-input);
+        background: color-mix(in srgb, var(--warn) 6%, var(--canvas));
+      }
+      .tg--ride {
+        background: var(--canvas-soft);
+      }
+      .tg--ride .tg__n,
+      .tg--ride .tg__v {
+        color: var(--ink-2);
+      }
+      .tg.is-sel {
+        box-shadow: 0 0 0 2px var(--primary);
+      }
+      .tg.is-drag {
+        opacity: 0.4;
+      }
+      .tg.is-pend {
+        box-shadow: 0 0 0 2px var(--primary);
+        background: color-mix(in srgb, var(--primary) 10%, var(--canvas));
+      }
+      .tg.is-flash {
+        animation: flash 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      @keyframes flash {
+        0% {
+          box-shadow: 0 0 0 3px var(--primary);
+          background: color-mix(in srgb, var(--primary) 22%, var(--canvas));
+        }
+        100% {
+          box-shadow: 0 0 0 0 transparent;
+        }
+      }
+      .mb {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--primary);
+        font: inherit;
+        font-size: 13px;
+        line-height: 1;
+        padding: 6px 11px;
+        border-radius: var(--pill);
+        box-shadow: inset 0 0 0 1px var(--hairline-input);
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .mb:hover {
+        background: color-mix(in srgb, var(--primary) 10%, var(--canvas));
+      }
+      /* Connect / Change appear on hover, focus and selection, except in the
+         not-connected group, where they ARE the work and stay visible. The
+         buttons are in the DOM and focusable either way. */
+      .tg:not(.tg--todo):not(.is-sel) .mb--c {
+        opacity: 0;
+      }
+      .tg:hover .mb--c,
+      .tg:focus-within .mb--c,
+      .mb--c:focus-visible {
+        opacity: 1 !important;
+      }
+      .grp {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 10px;
+        margin: 0 0 8px;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--ink);
+      }
+      .grp span {
+        font-weight: 400;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+
+      /* lines */
+      .lines {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+        z-index: 3;
+      }
+      .ln {
+        fill: none;
+        stroke-width: 1.5;
+        transition: opacity 0.12s;
+      }
+      .ln--name {
+        stroke: var(--hairline-input);
+      }
+      .ln--prefix {
+        stroke: var(--ink-mute);
+        stroke-dasharray: 6 4;
+      }
+      .ln--rule {
+        stroke: var(--primary);
+        stroke-width: 2.5;
+      }
+      .ln--stale {
+        stroke: var(--warn);
+        stroke-width: 2.5;
+        stroke-dasharray: 1 5;
+        stroke-linecap: round;
+      }
+      .ln--pend,
+      .ln--drag {
+        stroke: var(--primary);
+        stroke-width: 2.5;
+        stroke-dasharray: 3 5;
+      }
+      .ln--drag {
+        stroke-dasharray: none;
+      }
+      .pt--name {
+        fill: var(--hairline-input);
+      }
+      .pt--prefix {
+        fill: var(--ink-mute);
+      }
+      .pt--rule,
+      .pt--pend,
+      .pt--drag {
+        fill: var(--primary);
+      }
+      .pt--stale {
+        fill: var(--warn);
+      }
+      .map.has-hot .ln.is-dim,
+      .map.has-hot .pt.is-dim {
+        opacity: 0.22;
+      }
+      .map.has-hot .ln.is-hot.ln--name {
+        stroke: var(--ink-2);
+        stroke-width: 2.5;
+      }
+      .map.has-hot .ln.is-hot {
+        stroke-width: 3;
+      }
+      .ltxt {
+        font-size: 11px;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        fill: var(--ink-2);
+        paint-order: stroke;
+        stroke: var(--canvas);
+        stroke-width: 5px;
+        stroke-linejoin: round;
+        text-anchor: middle;
+      }
+      .ltxt--stale {
+        fill: var(--warn);
+      }
+
+      .ghost {
+        position: fixed;
+        z-index: 60;
+        pointer-events: none;
+        left: 0;
+        top: 0;
+        display: grid;
+        gap: 2px;
+        max-width: 300px;
+        padding: 8px 12px;
+        border-radius: var(--r-md);
+        background: var(--canvas);
+        box-shadow:
+          0 0 0 2px var(--primary),
+          var(--sh-2);
+        font-size: 14px;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .ghost small {
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--ink-2);
+      }
+      body.is-dragging {
+        cursor: grabbing;
+        user-select: none;
+      }
+      body.is-dragging * {
+        cursor: grabbing !important;
+      }
+
+      /* confirm / undo bar. Docked to the foot of the diagram column, sticky to
+         the viewport while the diagram is taller than the screen. */
+      .mapbar {
+        position: sticky;
+        bottom: 16px;
+        z-index: 30;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--sp-s) var(--sp-l);
+        margin-top: var(--sp-l);
+        padding: 14px 16px;
+        border: 1px solid var(--primary);
+        border-radius: var(--r-lg);
+        background: var(--canvas);
+        box-shadow: var(--sh-2);
+      }
+      .mapbar__t {
+        flex: 1 1 320px;
+        font-size: 15px;
+        line-height: 1.4;
+        color: var(--ink);
+      }
+      .mapbar__t small {
+        display: block;
+        margin-top: 2px;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .mapbar__a {
+        display: flex;
+        gap: var(--sp-s);
+      }
+
+      /* the "Connect to..." menu: a popover, in the top layer */
+      .menu {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        width: 300px;
+        max-height: min(420px, 70vh);
+        padding: 0;
+        border: var(--keyline-strong);
+        border-radius: var(--r-lg);
+        background: var(--canvas);
+        color: var(--ink);
+        box-shadow: var(--sh-2);
+        overflow: hidden;
+      }
+      .menu:popover-open {
+        display: flex;
+        flex-direction: column;
+      }
+      .menu__h {
+        padding: 12px 14px 8px;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .menu__h b {
+        font-weight: 500;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+      .menu input {
+        margin: 0 12px 8px;
+        padding: 8px 10px;
+        border: var(--keyline-strong);
+        border-radius: var(--r-sm);
+        background: var(--canvas);
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+      }
+      .menu ul {
+        list-style: none;
+        margin: 0;
+        padding: 0 6px 6px;
+        overflow: auto;
+      }
+      .menu li button {
+        appearance: none;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: var(--r-sm);
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        text-align: left;
+        cursor: pointer;
+      }
+      .menu li button:hover,
+      .menu li button:focus-visible {
+        background: color-mix(in srgb, var(--primary) 10%, var(--canvas));
+      }
+      .menu li button small {
+        color: var(--ink-mute);
+        font-size: 12px;
+      }
+      .menu li.sep {
+        margin-top: 4px;
+        padding-top: 4px;
+        border-top: 1px solid var(--hairline);
+      }
+
+      /* ═══ THE RAIL ══════════════════════════════════════════════════════ */
+      .rs {
+        display: grid;
+        gap: var(--sp-m);
+        align-content: start;
+      }
+      .rail .rail__b {
+        margin-top: 14px;
+      }
+      .card {
+        padding: 18px 20px;
+        border: var(--keyline);
+        border-radius: var(--r-lg);
+        background: var(--canvas);
+      }
+      .card h4 {
+        margin: 0 0 4px;
+        font-size: 15px;
+        font-weight: 500;
+      }
+      .card > p {
+        margin: 0 0 8px;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .rl {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .rl li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 10px;
+        padding: 8px 0;
+        border-top: 1px solid var(--hairline);
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .rl li:first-child {
+        border-top: 0;
+      }
+      .rl__m {
+        flex: 1 1 160px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .rl__m b {
+        font-weight: 500;
+        color: var(--ink);
+      }
+      .rl__n {
+        color: var(--ink-2);
+      }
+      .rl__tot {
+        border-top: 1px solid var(--ink-mute) !important;
+        color: var(--ink) !important;
+      }
+      .rl .mb {
+        padding: 4px 10px;
+      }
+      .more {
+        margin: 6px 0 0;
+        font-size: 13px;
+        color: var(--ink-mute);
+      }
+
+      /* empty */
+      .empty {
+        max-width: 640px;
+        padding: var(--sp-xl);
+        border: 1px dashed var(--hairline-input);
+        border-radius: var(--r-lg);
+      }
+      .empty h3 {
+        font-size: 22px;
+        font-weight: 300;
+        letter-spacing: -0.22px;
+      }
+      .empty p {
+        margin-top: 10px;
+        font-size: 15px;
+        color: var(--ink-2);
+        max-width: 56ch;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 18px;
+      }
+      .chips span {
+        padding: 4px 10px;
+        border-radius: var(--pill);
+        box-shadow: inset 0 0 0 1px var(--hairline);
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+
+      /* VIEWER: the same picture, no way to change it */
+      body[data-mode='viewer'] .ed {
+        display: none !important;
+      }
+      body[data-mode='viewer'] .tg[data-drag] {
+        touch-action: auto;
+      }
+      body[data-mode='viewer'] .tg__n {
+        cursor: default;
+      }
+      body:not([data-mode='viewer']) .vw {
+        display: none !important;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .tg.is-flash {
+          animation: none;
+        }
+        .nm__c,
+        .sw__t::after,
+        .ln {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body data-mode="editor">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-grip" viewBox="0 0 14 14">
+        <g fill="currentColor">
+          <circle cx="4.5" cy="3" r="1.15" />
+          <circle cx="9.5" cy="3" r="1.15" />
+          <circle cx="4.5" cy="7" r="1.15" />
+          <circle cx="9.5" cy="7" r="1.15" />
+          <circle cx="4.5" cy="11" r="1.15" />
+          <circle cx="9.5" cy="11" r="1.15" />
+        </g>
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 14 14">
+        <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <rect x="2.75" y="6.25" width="8.5" height="6" rx="1.5" />
+          <path d="M4.75 6.25V4.5a2.25 2.25 0 0 1 4.5 0v1.75" />
+        </g>
+      </symbol>
+      <symbol id="i-chev" viewBox="0 0 16 16">
+        <path
+          d="M6 3.5 10.5 8 6 12.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 14 14">
+        <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <circle cx="6" cy="6" r="4.25" />
+          <path d="m9.2 9.2 3 3" />
+        </g>
+      </symbol>
+    </svg>
+
+    <header class="hero hero--compact">
+      <div class="wrap">
+        <nav class="nav">
+          <span class="mark">Unified <b>Foundry</b></span>
+          <span class="nav__links">
+            <a href="index-stripi.html">Overview</a><a href="02-capacity-stripi.html">Team</a>
+            <a href="03-estimates-stripi.html">Estimates</a>
+            <a href="04-roadmap-stripi.html">Roadmap</a>
+            <a href="09-plans-stripi.html" aria-current="page">Plans</a>
+            <a href="05-contract-stripi.html">Contract</a><a href="06-data-stripi.html">Data</a>
+          </span>
+          <span class="nav__end">
+            <span class="meta num">Plans 3 Dec · DevOps 16 Dec · saved 09:42</span>
+          </span>
+        </nav>
+        <div class="hero__cols" id="hero"></div>
+      </div>
+    </header>
+
+    <section class="band">
+      <div class="wrap">
+        <div class="fhead">
+          <div>
+            <h2 class="h2" id="h2"></h2>
+            <p class="band__d" id="h2d"></p>
+          </div>
+          <div class="seg-switch" role="tablist" aria-label="Delivery plans view">
+            <button
+              role="tab"
+              aria-selected="false"
+              onclick="location.href = '09-plans-stripi.html#burn'"
+            >
+              Burn
+            </button>
+            <button role="tab" aria-selected="true">Mapping</button>
+          </div>
+        </div>
+
+        <div class="layout" id="live">
+          <div class="mapcol">
+            <div class="leg" id="leg">
+              <span class="leg__i"
+                ><svg viewBox="0 0 34 12" aria-hidden="true">
+                  <path
+                    d="M0 6H34"
+                    stroke="var(--hairline-input)"
+                    stroke-width="1.5"
+                    fill="none"
+                  /></svg
+                >Name tag, locked</span
+              >
+              <span class="leg__i"
+                ><svg viewBox="0 0 34 12" aria-hidden="true">
+                  <path
+                    d="M0 6H34"
+                    stroke="var(--ink-mute)"
+                    stroke-width="1.5"
+                    stroke-dasharray="6 4"
+                    fill="none"
+                  /></svg
+                >Prefix of a name</span
+              >
+              <span class="leg__i"
+                ><svg viewBox="0 0 34 12" aria-hidden="true">
+                  <path d="M0 6H34" stroke="var(--primary)" stroke-width="2.5" fill="none" /></svg
+                >Your rule</span
+              >
+              <span class="leg__i"
+                ><svg viewBox="0 0 34 12" aria-hidden="true">
+                  <path
+                    d="M1 6H33"
+                    stroke="var(--warn)"
+                    stroke-width="2.5"
+                    stroke-dasharray="1 5"
+                    stroke-linecap="round"
+                    fill="none"
+                  /></svg
+                >Check: the name is gone</span
+              >
+              <span class="leg__n"
+                >A tag counts under one name. Its stories and story points (SP) are at the
+                tag.</span
+              >
+            </div>
+
+            <div class="tools">
+              <label class="search">
+                <svg width="14" height="14" aria-hidden="true"><use href="#i-search" /></svg>
+                <span class="sr">Find a tag or project name</span>
+                <input
+                  id="q"
+                  type="search"
+                  placeholder="Find a tag or project name"
+                  autocomplete="off"
+                />
+              </label>
+              <button class="sw" id="sw" role="switch" aria-checked="false">
+                <span class="sw__t" aria-hidden="true"></span><span id="swl">Show all tags</span>
+              </button>
+              <span class="tools__sp"></span>
+              <span class="ro vw">Read-only. Editors connect tags; you see the same picture.</span>
+            </div>
+
+            <div
+              class="map"
+              id="map"
+              role="group"
+              aria-label="DevOps tags and the project names they count under"
+            ></div>
+
+            <div class="mapbar" id="bar" hidden></div>
+          </div>
+
+          <aside>
+            <div class="rs" id="rail"></div>
+          </aside>
+        </div>
+
+        <div id="emptyview" hidden>
+          <div class="layout">
+            <div class="mapcol">
+              <div class="empty">
+                <h3>No DevOps extract yet</h3>
+                <p>
+                  The 20 project names below are ready. Import a DevOps extract and every tag it
+                  carries appears here, with the name it counts under or a place in the
+                  not-connected group.
+                </p>
+                <div class="cta ed"><button class="btn btn--p">Import DevOps extract</button></div>
+                <div class="chips" id="chips"></div>
+              </div>
+            </div>
+            <aside><div class="rs" id="rail2"></div></aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="wrap">Unified Foundry · delivery plans · mapping · every figure is invented</div>
+    </footer>
+
+    <div class="menu" id="menu" popover="auto" aria-label="Connect to"></div>
+    <div class="sr" id="live-r" role="status" aria-live="polite"></div>
+
+    <div class="mockbar">
+      <button data-go="editor">Editor</button>
+      <button data-go="viewer">Viewer</button>
+      <button data-go="drag">Drag</button>
+      <button data-go="confirm">Confirm</button>
+      <button data-go="alltags">All tags</button>
+      <button data-go="empty">Empty</button>
+      <button data-go="clear">All clear</button>
+      <button onclick="document.documentElement.dataset.theme = 'light'">Light</button>
+      <button onclick="document.documentElement.dataset.theme = 'dark'">Dark</button>
+    </div>
+
+    <script>
+      /* ═══ DATA. Invented. Everything on the page is derived from this. ═══ */
+      var NPW = 'Not project work';
+      function q(m, wo, md) {
+        return { m: m, wo: wo, md: md };
+      }
+      var NAMES = {
+        'Atlas Ledger': [q('Jan–Jun 2026', 'WO03', 64), q('Jul–Dec 2026', 'WO07', 40)],
+        'Basalt Ingest': [q('Feb–Aug 2026', 'WO02', 120)],
+        'Cinder Portal': [q('Jan–Mar 2026', 'WO01', 38), q('Apr–Sep 2026', 'WO04', 76)],
+        'Copper Mesh': [q('Mar–Jun 2026', 'WO05', 30)],
+        'Ember Reports': [q('Jan–Dec 2026', 'WO03', 96)],
+        'Granite Rules': [q('May–Oct 2026', 'WO06', 52)],
+        'Harbor Sync': [
+          q('Jan–Jun 2026', 'WO03', 140),
+          q('Jul–Dec 2026', 'WO07', 96),
+          q('Oct 2026–Mar 2027', 'WO09', 58),
+        ],
+        'Juniper Auth': [q('Apr–Jul 2026', 'WO04', 34)],
+        'Kestrel Notify': [q('Jun–Sep 2026', 'WO06', 28)],
+        'Lattice Graph': [q('Feb–Jun 2026', 'WO02', 44)],
+        'Mosaic Intake': [q('Jan–May 2026', 'WO01', 52), q('Jun–Dec 2026', 'WO06', 60)],
+        'Nimbus Archive': [q('Mar–Aug 2026', 'WO05', 40)],
+        'Orchid Search': [q('Apr–Sep 2026', 'WO04', 46)],
+        'Pylon Billing': [q('Jan–Jul 2026', 'WO03', 150), q('Aug–Dec 2026', 'WO07', 72)],
+        'Quarry BI': [q('Jan–Dec 2026', 'WO03', 108)],
+        'Sable Portal': [q('Jul–Nov 2026', 'WO07', 58)],
+        'Saffron CRM': [q('Feb–Jul 2026', 'WO02', 80)],
+        'Tidewater API': [q('Jan–Aug 2026', 'WO03', 92)],
+        'Verdant Sync': [q('Sep–Dec 2026', 'WO08', 24)],
+        'Willow Forms': [q('Mar–May 2026', 'WO05', 18)],
+      };
+      var NAME_LIST = Object.keys(NAMES).sort();
+
+      /* [tag, stories, sp]; the not-connected tags take theirs from SETS below */
+      var TAGS = [
+        ['HARBOR SYNC', 26, 203],
+        ['Atlas Ledger', 31, 244],
+        ['QUARRY BI', 18, 131],
+        ['Cinder Portal', 22, 176],
+        ['mosaic intake', 14, 98],
+        ['Tidewater API', 19, 152],
+        ['Pylon Billing', 27, 216],
+        ['Orchid Search', 12, 84],
+        ['Kestrel Notify', 9, 61],
+        ['Saffron CRM', 16, 118],
+        ['Nimbus Archive', 11, 79],
+        ['Ember Reports', 20, 150],
+        ['Juniper Auth', 8, 52],
+        ['Basalt Ingest', 24, 190],
+        ['Willow Forms', 7, 41],
+        ['Granite Rules', 13, 97],
+        ['Lattice Graph', 10, 70],
+        ['Sable Portal', 15, 112],
+        ['HARBOR SYNC DATA VIZ', 17, 129],
+        ['Atlas Ledger Recon', 12, 95],
+        ['QUARRY BI DASHBOARDS', 9, 66],
+        ['Tidewater API Edge', 10, 81],
+        ['Pylon Billing Migration', 14, 118],
+        ['Harbor Mobile', 11, 86],
+        ['Ledger Close', 6, 44],
+        ['Cinder Search UX', 5, 37],
+        ['Intake OCR', 7, 53],
+        ['Legacy Cleanup', 8, 34],
+        ['Platform Ops', 5, 21],
+        ['Cobalt Intake Rework', 4, 30],
+        ['Reconciliation Rework'],
+        ['Data Contracts'],
+        ['Wave 2 Rollout'],
+        ['Compliance Q4'],
+        ['Tidewater Mobile'],
+        ['Spike'],
+        ['Retro Fixes'],
+        ['Data Foundation', 61, 480, 1],
+        ['Q1 Wave', 38, 301, 1],
+        ['Platform', 44, 352, 1],
+        ['Sprint 14', 29, 224, 1],
+        ['Tech Debt', 17, 122, 1],
+        ['Security', 12, 96, 1],
+        ['Reporting', 21, 160, 1],
+      ];
+      /* stories whose tags match no project, by SET of tags (stories, SP). The rows
+         partition the stories: a story with two unconnected tags is one row. */
+      var SETS = [
+        [['Reconciliation Rework', 'Data Contracts'], 4, 33],
+        [['Reconciliation Rework'], 5, 38],
+        [['Data Contracts'], 2, 19],
+        [['Wave 2 Rollout', 'Compliance Q4'], 3, 22],
+        [['Wave 2 Rollout'], 5, 42],
+        [['Compliance Q4'], 1, 6],
+        [['Tidewater Mobile'], 5, 39],
+        [['Spike', 'Retro Fixes'], 2, 8],
+        [['Spike'], 1, 5],
+      ];
+      var AMBIG0 = [
+        ['Harbor Sync', 'Atlas Ledger', 2],
+        ['Quarry BI', 'Ember Reports', 1],
+      ];
+      var RULES0 = {
+        'Harbor Mobile': 'Harbor Sync',
+        'Ledger Close': 'Atlas Ledger',
+        'Cinder Search UX': 'Orchid Search',
+        'Intake OCR': 'Mosaic Intake',
+        'Legacy Cleanup': NPW,
+        'Platform Ops': NPW,
+        'Cobalt Intake Rework': 'Cobalt Intake',
+      };
+
+      var T = {}; /* tag -> {tag, stories, sp, ride} */
+      TAGS.forEach(function (r) {
+        T[r[0]] = { tag: r[0], stories: r[1] || 0, sp: r[2] || 0, ride: !!r[3] };
+      });
+      SETS.forEach(function (s) {
+        s[0].forEach(function (t) {
+          T[t].stories += s[1];
+          T[t].sp += s[2];
+        });
+      });
+      var TAG_LIST = Object.keys(T);
+
+      /* ═══ STATE ═══ */
+      var S, rules, ambig, untagged;
+      function reset() {
+        S = {
+          mode: 'editor',
+          showAll: false,
+          filter: '',
+          sel: null,
+          expanded: { 'Harbor Sync': true },
+          pending: null,
+          toast: null,
+          drag: null,
+          extract: true,
+        };
+        rules = JSON.parse(JSON.stringify(RULES0));
+        ambig = AMBIG0.slice();
+        untagged = 5;
+      }
+
+      /* ═══ ROUTING: what the engine does with a tag ═══ */
+      var lowerNames = {};
+      NAME_LIST.forEach(function (n) {
+        lowerNames[n.toLowerCase()] = n;
+      });
+      function route(tag) {
+        var l = tag.toLowerCase();
+        if (lowerNames[l]) return { kind: 'name', target: lowerNames[l] };
+        var best = null;
+        NAME_LIST.forEach(function (n) {
+          if (l.indexOf(n.toLowerCase() + ' ') === 0 && (!best || n.length > best.length)) best = n;
+        });
+        if (best) return { kind: 'prefix', target: best };
+        if (rules[tag] !== undefined) {
+          var t = rules[tag];
+          if (t === NPW) return { kind: 'rule', target: NPW };
+          if (NAMES[t]) return { kind: 'rule', target: t };
+          return { kind: 'stale', target: t };
+        }
+        return { kind: T[tag].ride ? 'ride' : 'none', target: null };
+      }
+      function plural(n, a, b) {
+        return n + ' ' + (n === 1 ? a : b || (/y$/.test(a) ? a.slice(0, -1) + 'ies' : a + 's'));
+      }
+      function fmt(n) {
+        return Math.round(n).toLocaleString('en-US');
+      }
+      function esc(s) {
+        return String(s).replace(/[&<>"]/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+      }
+      function nameStats(n) {
+        var qs = NAMES[n],
+          md = 0;
+        qs.forEach(function (x) {
+          md += x.md;
+        });
+        return { q: qs.length, md: md };
+      }
+      function routedSp(target) {
+        var sp = 0;
+        TAG_LIST.forEach(function (t) {
+          if (route(t).target === target && route(t).kind !== 'stale') sp += T[t].sp;
+        });
+        return sp;
+      }
+      function model() {
+        var m = {
+          todo: [],
+          ride: [],
+          by: {},
+          stale: {},
+          npw: [],
+          connected: 0,
+          shown: 0,
+          unused: [],
+        };
+        TAG_LIST.forEach(function (t) {
+          var r = route(t);
+          if (r.kind === 'none') m.todo.push(t);
+          else if (r.kind === 'ride') m.ride.push(t);
+          else if (r.kind === 'stale') (m.stale[r.target] = m.stale[r.target] || []).push(t);
+          else if (r.target === NPW) m.npw.push(t);
+          else (m.by[r.target] = m.by[r.target] || []).push(t);
+        });
+        var rank = { name: 0, prefix: 1, rule: 2 };
+        function order(a, b) {
+          return rank[route(a).kind] - rank[route(b).kind] || T[b].sp - T[a].sp;
+        }
+        Object.keys(m.by).forEach(function (k) {
+          m.by[k].sort(order);
+        });
+        m.todo.sort(function (a, b) {
+          return T[b].sp - T[a].sp;
+        });
+        m.ride.sort(function (a, b) {
+          return T[b].sp - T[a].sp;
+        });
+        m.shown = TAG_LIST.length - m.ride.length;
+        m.connected =
+          m.shown -
+          m.todo.length -
+          Object.keys(m.stale).reduce(function (n, k) {
+            return n + m.stale[k].length;
+          }, 0);
+        NAME_LIST.forEach(function (n) {
+          if (!m.by[n]) m.unused.push(n);
+        });
+        /* stories that match no project: the sets none of whose tags is routed */
+        var st = 0,
+          sp = 0;
+        SETS.forEach(function (s) {
+          var routed = s[0].some(function (t) {
+            var k = route(t).kind;
+            return k === 'rule' || k === 'name' || k === 'prefix';
+          });
+          if (!routed) {
+            st += s[1];
+            sp += s[2];
+          }
+        });
+        m.uStories = st;
+        m.uSp = sp;
+        return m;
+      }
+
+      /* ═══ HERO + HEADINGS + RAIL ═══ */
+      var M;
+      function heroHTML() {
+        if (!S.extract) {
+          return (
+            '<div><p class="eyebrow">Mapping · 20 names · nothing imported</p>' +
+            '<h1 class="h1">Import a DevOps extract to map its tags.</h1>' +
+            '<p class="lede">Every quotation is already grouped by project name. The page fills in the moment an extract lands; the tag rules you made earlier are kept and apply to it.</p>' +
+            '<div class="cta"><button class="btn btn--p ed">Import</button></div></div>'
+          );
+        }
+        var n = M.todo.length;
+        var staleN = Object.keys(M.stale).length;
+        var h1, lede;
+        if (n === 0 && staleN === 0) {
+          h1 = 'Every DevOps tag counts under a project.';
+          lede =
+            'All ' +
+            M.shown +
+            ' tags that carry weight are connected or set aside. ' +
+            (M.unused.length
+              ? plural(M.unused.length, 'project name has', 'project names have') +
+                ' no DevOps work yet.'
+              : '');
+        } else {
+          h1 = n + ' DevOps ' + (n === 1 ? 'tag counts' : 'tags count') + ' under no project.';
+          lede =
+            plural(M.uStories, 'story') +
+            ' and ' +
+            fmt(M.uSp) +
+            ' SP carry no project name, so no delivery group burns them. Drag a tag onto the project name it belongs to, or set it aside as not project work.';
+        }
+        var cta = n
+          ? '<a class="link" href="#todo" data-jump="todo">Start with ' + esc(M.todo[0]) + ' →</a>'
+          : '';
+        return (
+          '<div><p class="eyebrow">Mapping · 20 names · DevOps 16 Dec</p>' +
+          '<h1 class="h1">' +
+          h1 +
+          '</h1><p class="lede">' +
+          lede +
+          '</p>' +
+          '<div class="cta"><button class="btn btn--p ed">Import</button>' +
+          cta +
+          '</div></div>' +
+          '<div class="figs figs--3">' +
+          '<div class="fig fig--lead"><div class="fig__k">Tags connected</div><div class="fig__v num">' +
+          M.connected +
+          ' of ' +
+          M.shown +
+          '</div><div class="fig__n">' +
+          (staleN ? plural(staleN, 'rule needs', 'rules need') + ' a look' : 'none need a look') +
+          '</div><div class="bar"><i style="width:' +
+          Math.round((100 * M.connected) / M.shown) +
+          '%;background:#fff"></i></div></div>' +
+          '<div class="fig"><div class="fig__k">Stories not counted</div><div class="fig__v num' +
+          (M.uStories ? ' fig__v--neg' : '') +
+          '">' +
+          M.uStories +
+          '</div><div class="fig__n">' +
+          fmt(M.uSp) +
+          ' SP in ' +
+          plural(n, 'tag') +
+          '</div></div>' +
+          '<div class="fig"><div class="fig__k">Names with no DevOps work</div><div class="fig__v num">' +
+          M.unused.length +
+          '</div><div class="fig__n">of 20 project names</div></div>' +
+          '</div>'
+        );
+      }
+      function railHTML() {
+        var out = '';
+        var n = M.todo.length;
+        if (!S.extract) {
+          return rulesCard(false);
+        }
+        out +=
+          '<div class="rail"><h3>' +
+          (n
+            ? plural(n, 'tag counts', 'tags count') + ' under no project'
+            : 'Nothing is left unmatched') +
+          '</h3>' +
+          '<p>' +
+          (n
+            ? plural(M.uStories, 'story') +
+              ' and ' +
+              fmt(M.uSp) +
+              ' SP are in no delivery group. Stories that share tags are counted once.'
+            : 'Every story with a tag that names or maps to a project is counted. Rules apply to later extracts too.') +
+          '</p>' +
+          (n
+            ? '<button class="btn btn--s rail__b ed" data-jump="todo">Go to the first one</button>'
+            : '') +
+          '</div>';
+        if (n) {
+          out +=
+            '<div class="card"><h4>Tags that match no project</h4><p>One row per set of tags, with its stories.</p><ul class="rl">';
+          var sh = 0,
+            ssp = 0;
+          SETS.forEach(function (s) {
+            var none = s[0].every(function (t) {
+              return route(t).kind === 'none';
+            });
+            if (!none) return;
+            sh += s[1];
+            ssp += s[2];
+            out +=
+              '<li><span class="rl__m"><b>' +
+              s[0].map(esc).join('</b> + <b>') +
+              '</b></span><span class="rl__n num">' +
+              plural(s[1], 'story') +
+              ' · ' +
+              s[2] +
+              ' SP</span></li>';
+          });
+          out +=
+            '<li class="rl__tot"><span class="rl__m">Total</span><span class="rl__n num">' +
+            plural(sh, 'story') +
+            ' · ' +
+            ssp +
+            ' SP</span></li></ul>';
+          out +=
+            '<p class="more">' +
+            plural(untagged, 'story', 'stories') +
+            ' have no tag at all. Fix them in DevOps.</p></div>';
+        } else if (untagged) {
+          out +=
+            '<div class="card"><h4>Stories with no tag</h4><p>' +
+            plural(untagged, 'story', 'stories') +
+            ' carry no tag at all. Fix them in DevOps.</p></div>';
+        }
+        if (ambig.length) {
+          out +=
+            '<div class="card"><h4>Ambiguous stories</h4><p>Two project names on one story: it counts for neither. Drop one tag in DevOps.</p><ul class="rl">';
+          ambig.forEach(function (a) {
+            out +=
+              '<li><span class="rl__m"><b>' +
+              esc(a[0]) +
+              '</b> and <b>' +
+              esc(a[1]) +
+              '</b></span><span class="rl__n num">' +
+              plural(a[2], 'story', 'stories') +
+              '</span></li>';
+          });
+          out += '</ul></div>';
+        }
+        if (M.unused.length) {
+          out +=
+            '<div class="card"><h4>Names with no DevOps work</h4><p>No tag counts under these yet.</p><ul class="rl">';
+          M.unused.forEach(function (u) {
+            out +=
+              '<li><span class="rl__m"><b>' +
+              esc(u) +
+              '</b></span><span class="rl__n num">' +
+              nameStats(u).md +
+              ' MD quoted</span></li>';
+          });
+          out += '</ul></div>';
+        }
+        out += rulesCard(true);
+        return out;
+      }
+      function rulesCard(withNums) {
+        var keys = Object.keys(rules);
+        if (!keys.length) return '';
+        var o =
+          '<div class="card"><h4>Your tag rules</h4><p>A rule never beats a name tag. It applies to every extract.</p><ul class="rl">';
+        keys.forEach(function (t) {
+          var r = route(t);
+          var st = r.kind === 'stale';
+          o +=
+            '<li><span class="rl__m">' +
+            (st ? '<span class="chk">Check</span> ' : '') +
+            '<b>' +
+            esc(t) +
+            '</b> counts as <b>' +
+            esc(rules[t]) +
+            '</b>' +
+            (st ? '. No project has this name; the rule decides nothing.' : '') +
+            '</span>' +
+            (withNums && !st
+              ? '<span class="rl__n num">' +
+                plural(T[t].stories, 'story', 'stories') +
+                ' · ' +
+                T[t].sp +
+                ' SP</span>'
+              : '') +
+            '<button class="mb ed" data-unlink="' +
+            esc(t) +
+            '" aria-label="Remove the rule for ' +
+            esc(t) +
+            '">Remove</button></li>';
+        });
+        return o + '</ul></div>';
+      }
+
+      /* ═══ MAP ═══ */
+      var mapEl = document.getElementById('map');
+      function matches(s) {
+        return !S.filter || s.toLowerCase().indexOf(S.filter.toLowerCase()) >= 0;
+      }
+      function tagRow(t, grp) {
+        var r = route(t),
+          v = T[t];
+        var ed = r.kind === 'none' || r.kind === 'rule' || r.kind === 'stale' || r.kind === 'ride';
+        var icon =
+          r.kind === 'name'
+            ? '<span class="tg__i" title="Named like the project. Locked: a rule never beats a name tag."><svg aria-hidden="true"><use href="#i-lock"/></svg><span class="sr">Locked</span></span>'
+            : r.kind === 'prefix'
+              ? '<span class="tg__i" title="Counts for ' +
+                esc(r.target) +
+                ' because it starts with its name."></span>'
+              : ed
+                ? '<span class="tg__i ed" aria-hidden="true"><svg><use href="#i-grip"/></svg></span><span class="tg__i vw" aria-hidden="true"></span>'
+                : '';
+        if (ed)
+          icon =
+            '<span class="tg__i ed" aria-hidden="true"><svg><use href="#i-grip"/></svg></span>' +
+            '<span class="tg__i vw" aria-hidden="true"></span>';
+        var what =
+          r.kind === 'none'
+            ? 'not connected'
+            : r.kind === 'name'
+              ? 'name tag, locked'
+              : r.kind === 'prefix'
+                ? 'prefix of ' + r.target
+                : r.kind === 'rule'
+                  ? 'your rule, counts as ' + r.target
+                  : r.kind === 'stale'
+                    ? 'rule needs a look, ' + r.target + ' is gone'
+                    : 'rides on stories already matched';
+        var label =
+          t + ', ' + what + ', ' + plural(v.stories, 'story', 'stories') + ', ' + v.sp + ' SP';
+        var btns = '';
+        if (r.kind === 'none' || r.kind === 'ride')
+          btns =
+            '<button class="mb mb--c ed" data-connect="' +
+            esc(t) +
+            '" aria-label="Connect ' +
+            esc(t) +
+            ' to a project name">Connect…</button>';
+        else if (r.kind === 'rule' || r.kind === 'stale')
+          btns =
+            '<button class="mb ed" data-unlink="' +
+            esc(t) +
+            '" aria-label="Remove the rule for ' +
+            esc(t) +
+            '">Unlink</button>';
+        var cls =
+          'tg' +
+          (grp === 'todo' ? ' tg--todo' : '') +
+          (grp === 'ride' ? ' tg--ride' : '') +
+          (S.sel === t ? ' is-sel' : '') +
+          (S.pending && S.pending.tag === t ? ' is-pend' : '') +
+          (S.drag && S.drag.key === t ? ' is-drag' : '');
+        return (
+          '<li><div class="' +
+          cls +
+          '" data-tag="' +
+          esc(t) +
+          '" data-kind="' +
+          r.kind +
+          '" data-target="' +
+          esc(r.target || '') +
+          '"' +
+          (ed ? ' data-drag' : '') +
+          '>' +
+          icon +
+          '<button class="tg__n" data-main aria-pressed="' +
+          (S.sel === t) +
+          '" aria-label="' +
+          esc(label) +
+          '">' +
+          esc(t) +
+          (r.kind === 'stale' ? '<span class="chk">Check</span>' : '') +
+          '</button>' +
+          '<span class="tg__v num">' +
+          v.stories +
+          '</span><span class="tg__v num">' +
+          v.sp +
+          '</span><span class="tg__a">' +
+          btns +
+          '</span></div></li>'
+        );
+      }
+      function nameNode(n) {
+        var st = nameStats(n),
+          open = !!S.expanded[n];
+        var id = 'q-' + n.replace(/\W/g, '');
+        var routed = (M.by[n] || []).length;
+        var s =
+          plural(st.q, 'quotation') +
+          ' · ' +
+          st.md +
+          ' MD' +
+          (routed ? '' : ' <i>· no DevOps work</i>');
+        var h =
+          '<div class="nm" data-name="' +
+          esc(n) +
+          '" data-drop="' +
+          esc(n) +
+          '"><button class="nm__h" aria-expanded="' +
+          open +
+          '" aria-controls="' +
+          id +
+          '" data-toggle="' +
+          esc(n) +
+          '">' +
+          '<svg class="nm__c" aria-hidden="true"><use href="#i-chev"/></svg><span class="nm__n">' +
+          esc(n) +
+          '</span><span class="nm__s num">' +
+          s +
+          '</span></button>';
+        h += '<ul class="nm__q" id="' + id + '"' + (open ? '' : ' hidden') + '>';
+        NAMES[n].forEach(function (x) {
+          h +=
+            '<li><span>' +
+            x.m +
+            '</span><span>' +
+            x.wo +
+            '</span><span class="num">' +
+            x.md +
+            ' MD</span></li>';
+        });
+        return h + '</ul></div>';
+      }
+      function band(left, tags, grp, extra) {
+        return (
+          '<div class="bd' +
+          (extra ? ' ' + extra : '') +
+          '"><div class="bd__l">' +
+          left +
+          '</div><div class="bd__r"><ul class="tgs" role="list">' +
+          tags
+            .map(function (t) {
+              return tagRow(t, grp);
+            })
+            .join('') +
+          '</ul></div></div>'
+        );
+      }
+      function drawMap() {
+        var h =
+          '<div class="mh"><div class="mh__l"><b>Project names</b>' +
+          NAME_LIST.length +
+          '</div>' +
+          '<div class="mh__r"><b>DevOps tags</b><span>Stories</span><span>SP</span><span></span></div></div>';
+        var anyTodo = M.todo.filter(matches).length;
+        if (M.todo.length && (anyTodo || !S.filter)) {
+          h +=
+            '<div class="bd bd--todo" id="todo"><div class="bd__l"><div class="hint ed">Drag a tag onto a project name, or select it and choose Connect…</div></div><div class="bd__r">' +
+            '<h3 class="grp">Not connected <span class="num">' +
+            plural(M.todo.length, 'tag') +
+            ' · ' +
+            plural(M.uStories, 'story', 'stories') +
+            ' · ' +
+            fmt(M.uSp) +
+            ' SP</span></h3><ul class="tgs" role="list">' +
+            M.todo
+              .filter(matches)
+              .map(function (t) {
+                return tagRow(t, 'todo');
+              })
+              .join('') +
+            '</ul></div></div>';
+        }
+        var shown = 0;
+        NAME_LIST.forEach(function (n) {
+          var ts = M.by[n] || [];
+          if (S.filter && !matches(n) && !ts.some(matches)) return;
+          shown++;
+          h += band(
+            nameNode(n),
+            ts.filter(function (t) {
+              return !S.filter || matches(n) || matches(t);
+            }),
+            'by',
+          );
+        });
+        Object.keys(M.stale).forEach(function (n) {
+          h += band(
+            '<div class="nm nm--stale" data-name="' +
+              esc(n) +
+              '"><div class="nm__h"><span class="chk">Check</span><span class="nm__n">' +
+              esc(n) +
+              '</span><span class="nm__s">No project has this name</span></div></div>',
+            M.stale[n],
+            'by',
+          );
+        });
+        if (M.npw.length || true) {
+          h += band(
+            '<div class="nm nm--npw" data-name="' +
+              esc(NPW) +
+              '" data-drop="' +
+              esc(NPW) +
+              '"><div class="nm__h"><span class="nm__n">' +
+              NPW +
+              '</span><span class="nm__s">counted nowhere, on purpose</span></div></div>',
+            M.npw,
+            'by',
+          );
+        }
+        if (S.showAll && M.ride.length) {
+          h +=
+            '<div class="bd bd--ride"><div class="bd__l"><div class="hint">Ride along on stories a name tag already matches. Nothing to do.</div></div><div class="bd__r"><h3 class="grp">Ride-along tags <span class="num">' +
+            plural(M.ride.length, 'tag') +
+            '</span></h3><ul class="tgs" role="list">' +
+            M.ride
+              .filter(matches)
+              .map(function (t) {
+                return tagRow(t, 'ride');
+              })
+              .join('') +
+            '</ul></div></div>';
+        }
+        h += '<svg class="lines" id="lines" aria-hidden="true"></svg>';
+        mapEl.innerHTML = h;
+        document.getElementById('swl').innerHTML = S.showAll
+          ? 'Show all tags'
+          : 'Show all tags <span style="color:var(--ink-mute)">· ' +
+            M.ride.length +
+            ' ride along</span>';
+        document.getElementById('sw').setAttribute('aria-checked', String(S.showAll));
+        lines();
+      }
+
+      /* ═══ LINES. Measured from the DOM; redrawn on resize and on every change. ═══ */
+      function curve(x1, y1, x2, y2) {
+        var dx = (x2 - x1) * 0.5;
+        return (
+          'M' +
+          x1 +
+          ',' +
+          y1 +
+          'C' +
+          (x1 + dx) +
+          ',' +
+          y1 +
+          ' ' +
+          (x2 - dx) +
+          ',' +
+          y2 +
+          ' ' +
+          x2 +
+          ',' +
+          y2
+        );
+      }
+      function portName(el, box) {
+        var h = el.querySelector('.nm__h') || el;
+        var r = el.getBoundingClientRect(),
+          hr = h.getBoundingClientRect();
+        return { x: r.right - box.left, y: hr.top + Math.min(hr.height, 36) / 2 - box.top };
+      }
+      function portTag(el, box) {
+        var r = el.getBoundingClientRect();
+        return { x: r.left - box.left, y: r.top + r.height / 2 - box.top };
+      }
+      var lastPtr = null;
+      function lines() {
+        var svg = document.getElementById('lines');
+        if (!svg) return;
+        var box = mapEl.getBoundingClientRect();
+        var o = '';
+        var nodes = {};
+        mapEl.querySelectorAll('.nm[data-name]').forEach(function (e) {
+          nodes[e.dataset.name] = e;
+        });
+        mapEl.querySelectorAll('.tg[data-target]').forEach(function (row) {
+          var tgt = row.dataset.target;
+          if (!tgt || !nodes[tgt]) return;
+          var kind = row.dataset.kind;
+          var a = portName(nodes[tgt], box),
+            b = portTag(row, box);
+          var pend = S.pending && S.pending.tag === row.dataset.tag;
+          o +=
+            '<path class="ln ln--' +
+            kind +
+            (pend ? ' is-gone' : '') +
+            '" data-tag="' +
+            esc(row.dataset.tag) +
+            '" data-target="' +
+            esc(tgt) +
+            '" d="' +
+            curve(a.x, a.y, b.x, b.y) +
+            '"/>';
+          o +=
+            '<circle class="pt pt--' +
+            kind +
+            '" data-target="' +
+            esc(tgt) +
+            '" data-tag="' +
+            esc(row.dataset.tag) +
+            '" cx="' +
+            a.x +
+            '" cy="' +
+            a.y +
+            '" r="3.5"/><circle class="pt pt--' +
+            kind +
+            '" data-target="' +
+            esc(tgt) +
+            '" data-tag="' +
+            esc(row.dataset.tag) +
+            '" cx="' +
+            b.x +
+            '" cy="' +
+            b.y +
+            '" r="3.5"/>';
+          if (kind === 'prefix' || kind === 'stale') {
+            o +=
+              '<text class="ltxt ' +
+              (kind === 'stale' ? 'ltxt--stale' : '') +
+              '" x="' +
+              (a.x + b.x) / 2 +
+              '" y="' +
+              ((a.y + b.y) / 2 + 4) +
+              '">' +
+              (kind === 'stale' ? 'check' : 'prefix') +
+              '</text>';
+          }
+        });
+        /* pending preview, and a drag in progress */
+        var src = S.pending ? S.pending.tag : S.drag ? S.drag.key : null;
+        var dst = S.pending ? S.pending.target : S.drag ? S.drag.over : null;
+        if (src) {
+          var row = mapEl.querySelector('.tg[data-tag="' + CSS.escape(src) + '"]');
+          if (row) {
+            var b2 = portTag(row, box),
+              a2;
+            if (dst && nodes[dst]) a2 = portName(nodes[dst], box);
+            else if (S.drag && lastPtr) a2 = { x: lastPtr.x - box.left, y: lastPtr.y - box.top };
+            if (a2) {
+              var c = S.drag ? 'drag' : 'pend';
+              o +=
+                '<path class="ln ln--' +
+                c +
+                '" d="' +
+                curve(a2.x, a2.y, b2.x, b2.y) +
+                '"/><circle class="pt pt--' +
+                c +
+                '" cx="' +
+                b2.x +
+                '" cy="' +
+                b2.y +
+                '" r="4"/>' +
+                (dst
+                  ? '<circle class="pt pt--' + c + '" cx="' + a2.x + '" cy="' + a2.y + '" r="4"/>'
+                  : '');
+            }
+          }
+        }
+        svg.innerHTML = o;
+        paintHot();
+      }
+
+      /* ═══ HOT: hover or focus a name, a tag or its line and the pair lights up ═══ */
+      var hot = null; /* {name} or {tag} */
+      function paintHot() {
+        mapEl.classList.toggle('has-hot', !!hot);
+        mapEl.querySelectorAll('.is-rel').forEach(function (e) {
+          e.classList.remove('is-rel');
+        });
+        mapEl.querySelectorAll('.is-dim,.is-hot').forEach(function (e) {
+          e.classList.remove('is-dim', 'is-hot');
+        });
+        if (!hot) return;
+        var target =
+          hot.name ||
+          (hot.tag &&
+            (mapEl.querySelector('.tg[data-tag="' + CSS.escape(hot.tag) + '"]') || { dataset: {} })
+              .dataset.target);
+        mapEl.querySelectorAll('#lines .ln,#lines .pt').forEach(function (e) {
+          var on = hot.name ? e.dataset.target === hot.name : e.dataset.tag === hot.tag;
+          if (e.dataset.tag === undefined && e.dataset.target === undefined) return;
+          e.classList.add(on ? 'is-hot' : 'is-dim');
+        });
+        if (hot.name) {
+          mapEl
+            .querySelectorAll('.tg[data-target="' + CSS.escape(hot.name) + '"]')
+            .forEach(function (e) {
+              e.classList.add('is-rel');
+            });
+          var n = mapEl.querySelector('.nm[data-name="' + CSS.escape(hot.name) + '"]');
+          if (n) n.classList.add('is-rel');
+        } else if (target) {
+          var nn = mapEl.querySelector('.nm[data-name="' + CSS.escape(target) + '"]');
+          if (nn) nn.classList.add('is-rel');
+        }
+      }
+      mapEl.addEventListener('mouseover', function (e) {
+        setHot(e.target);
+      });
+      mapEl.addEventListener('focusin', function (e) {
+        setHot(e.target);
+      });
+      mapEl.addEventListener('mouseleave', function () {
+        if (!S.drag) {
+          hot = null;
+          paintHot();
+        }
+      });
+      mapEl.addEventListener('focusout', function () {
+        hot = null;
+        paintHot();
+      });
+      function setHot(el) {
+        if (S.drag) return;
+        var nm = el.closest && el.closest('.nm[data-name]');
+        var tg = el.closest && el.closest('.tg[data-tag]');
+        var next = nm ? { name: nm.dataset.name } : tg ? { tag: tg.dataset.tag } : null;
+        if (JSON.stringify(next) !== JSON.stringify(hot)) {
+          hot = next;
+          paintHot();
+        }
+      }
+
+      /* ═══ BAR: confirm and undo ═══ */
+      var barEl = document.getElementById('bar');
+      function preview(tag, target) {
+        var v = T[tag],
+          prev = rules[tag];
+        var pre =
+          prev !== undefined
+            ? 'Moves from ' + (prev === NPW ? 'not project work' : prev) + '. '
+            : '';
+        if (target === NPW) {
+          return {
+            a:
+              pre +
+              'Every story tagged “' +
+              tag +
+              '” is set aside as not project work: ' +
+              plural(v.stories, 'story', 'stories') +
+              ', ' +
+              v.sp +
+              ' SP are counted nowhere, in this extract and later extracts too.',
+            b: 'Nothing is added to any project.',
+          };
+        }
+        var before = routedSp(target) - (route(tag).target === target ? v.sp : 0);
+        return {
+          a:
+            pre +
+            'Every story tagged “' +
+            tag +
+            '” counts under ' +
+            target +
+            ': ' +
+            plural(v.stories, 'story', 'stories') +
+            ', ' +
+            v.sp +
+            ' SP, in this extract and later extracts too.',
+          b: target + ' goes from ' + fmt(before) + ' to ' + fmt(before + v.sp) + ' SP routed.',
+        };
+      }
+      function drawBar() {
+        if (S.pending) {
+          var p = preview(S.pending.tag, S.pending.target);
+          barEl.hidden = false;
+          barEl.setAttribute('role', 'group');
+          barEl.setAttribute('aria-label', 'Confirm tag rule');
+          barEl.innerHTML =
+            '<p class="mapbar__t">' +
+            esc(p.a) +
+            '<small>' +
+            esc(p.b) +
+            '</small></p><div class="mapbar__a"><button class="btn btn--p btn--sm" id="save">Save rule</button><button class="btn btn--s btn--sm" id="cancel">Cancel</button></div>';
+        } else if (S.toast) {
+          barEl.hidden = false;
+          barEl.setAttribute('role', 'status');
+          barEl.removeAttribute('aria-label');
+          barEl.innerHTML =
+            '<p class="mapbar__t">' +
+            esc(S.toast.text) +
+            '</p><div class="mapbar__a"><button class="btn btn--s btn--sm" id="undo">Undo</button><button class="btn btn--s btn--sm" id="dismiss" aria-label="Dismiss">Dismiss</button></div>';
+        } else {
+          barEl.hidden = true;
+          barEl.innerHTML = '';
+        }
+      }
+      function announce(t) {
+        document.getElementById('live-r').textContent = t;
+      }
+
+      function openPending(tag, target, focusSave) {
+        closeMenu();
+        S.pending = { tag: tag, target: target };
+        S.toast = null;
+        S.sel = tag;
+        refresh();
+        var tn = mapEl.querySelector('.nm[data-name="' + CSS.escape(target) + '"]');
+        if (tn) tn.classList.add('is-pend');
+        if (focusSave !== false) {
+          var sv = document.getElementById('save');
+          if (sv) sv.focus({ preventScroll: true });
+        }
+      }
+      function save() {
+        var p = S.pending;
+        if (!p) return;
+        var prev = rules[p.tag];
+        rules[p.tag] = p.target;
+        S.pending = null;
+        S.toast = {
+          text:
+            'Rule saved. “' +
+            p.tag +
+            '” counts ' +
+            (p.target === NPW ? 'as not project work.' : 'under ' + p.target + '.'),
+          undo: { tag: p.tag, prev: prev },
+        };
+        refresh();
+        landOn(p.tag);
+        announce(S.toast.text);
+      }
+      function cancel() {
+        var p = S.pending;
+        if (!p) return;
+        S.pending = null;
+        refresh();
+        focusTag(p.tag);
+      }
+      function unlink(tag) {
+        var prev = rules[tag];
+        if (prev === undefined) return;
+        delete rules[tag];
+        S.pending = null;
+        S.toast = {
+          text:
+            'Rule removed. Stories tagged “' +
+            tag +
+            '” are ' +
+            (prev === NPW
+              ? 'counted again where a name matches.'
+              : 'no longer counted under ' + prev + '.'),
+          undo: { tag: tag, prev: prev },
+        };
+        refresh();
+        landOn(tag);
+        announce(S.toast.text);
+      }
+      function undo() {
+        if (!S.toast) return;
+        var u = S.toast.undo;
+        if (u.prev === undefined) delete rules[u.tag];
+        else rules[u.tag] = u.prev;
+        S.toast = null;
+        refresh();
+        landOn(u.tag);
+      }
+      function focusTag(t) {
+        var r = mapEl.querySelector('.tg[data-tag="' + CSS.escape(t) + '"] [data-main]');
+        if (r) r.focus({ preventScroll: true });
+      }
+      function landOn(t) {
+        var row = mapEl.querySelector('.tg[data-tag="' + CSS.escape(t) + '"]');
+        if (!row) return;
+        var r = row.getBoundingClientRect();
+        if (r.top < 80 || r.bottom > innerHeight - 140)
+          row.scrollIntoView({ block: 'center', behavior: 'auto' });
+        row.classList.add('is-flash');
+        focusTag(t);
+      }
+
+      /* ═══ MENU: the keyboard path ═══ */
+      var menu = document.getElementById('menu');
+      var menuTag = null;
+      function openMenu(tag, anchor) {
+        menuTag = tag;
+        S.sel = tag;
+        var cur = route(tag).target;
+        var o =
+          '<div class="menu__h">Count <b>“' +
+          esc(tag) +
+          '”</b> under</div><input id="mq" type="search" placeholder="Find a project name" aria-label="Find a project name" autocomplete="off"><ul id="ml">';
+        NAME_LIST.forEach(function (n) {
+          o +=
+            '<li data-n="' +
+            esc(n.toLowerCase()) +
+            '"><button data-pick="' +
+            esc(n) +
+            '">' +
+            esc(n) +
+            '<small>' +
+            (cur === n ? 'current' : plural(NAMES[n].length, 'quotation')) +
+            '</small></button></li>';
+        });
+        o +=
+          '<li class="sep" data-n="' +
+          NPW.toLowerCase() +
+          '"><button data-pick="' +
+          NPW +
+          '">' +
+          NPW +
+          '<small>' +
+          (cur === NPW ? 'current' : 'set aside') +
+          '</small></button></li></ul>';
+        menu.innerHTML = o;
+        var r = anchor.getBoundingClientRect();
+        var w = 300,
+          left = Math.max(12, Math.min(r.right - w, innerWidth - w - 12));
+        var top = r.bottom + 6;
+        if (top + 420 > innerHeight)
+          top = Math.max(12, r.top - 6 - Math.min(420, innerHeight * 0.7));
+        menu.style.left = left + 'px';
+        menu.style.top = top + 'px';
+        menu.showPopover();
+        document.getElementById('mq').focus();
+      }
+      function closeMenu() {
+        if (menu.matches(':popover-open')) menu.hidePopover();
+      }
+      menu.addEventListener('input', function (e) {
+        if (e.target.id !== 'mq') return;
+        var v = e.target.value.toLowerCase();
+        menu.querySelectorAll('#ml li').forEach(function (li) {
+          li.hidden = v && li.dataset.n.indexOf(v) < 0;
+        });
+      });
+      menu.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-pick]');
+        if (!b) return;
+        var tag = menuTag,
+          tgt = b.dataset.pick;
+        closeMenu();
+        if (route(tag).target === tgt) {
+          focusTag(tag);
+          return;
+        }
+        openPending(tag, tgt);
+        var tn = mapEl.querySelector('.nm[data-name="' + CSS.escape(tgt) + '"]');
+        if (tn) {
+          var r = tn.getBoundingClientRect();
+          if (r.top < 60 || r.bottom > innerHeight - 140) tn.scrollIntoView({ block: 'center' });
+        }
+        document.getElementById('save') &&
+          document.getElementById('save').focus({ preventScroll: true });
+      });
+      menu.addEventListener('keydown', function (e) {
+        var items = Array.prototype.slice.call(
+          menu.querySelectorAll('#ml li:not([hidden]) button'),
+        );
+        var i = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          (items[i + 1] || items[0]).focus();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (i <= 0) document.getElementById('mq').focus();
+          else items[i - 1].focus();
+        } else if (e.key === 'Enter' && document.activeElement.id === 'mq' && items[0]) {
+          e.preventDefault();
+          items[0].click();
+        }
+      });
+
+      /* ═══ POINTER DRAG ═══ */
+      var d0 = null,
+        ghost = null,
+        suppressClick = false,
+        raf = 0;
+      mapEl.addEventListener('pointerdown', function (e) {
+        if (document.body.dataset.mode !== 'editor' || e.button !== 0) return;
+        var row = e.target.closest('.tg[data-drag]');
+        if (!row || e.target.closest('.mb')) return;
+        d0 = { key: row.dataset.tag, x: e.clientX, y: e.clientY, id: e.pointerId, row: row };
+      });
+      window.addEventListener('pointermove', function (e) {
+        if (!d0) return;
+        if (!S.drag) {
+          if (Math.hypot(e.clientX - d0.x, e.clientY - d0.y) < 5) return;
+          try {
+            d0.row.setPointerCapture(d0.id);
+          } catch (_) {}
+          beginDrag(d0.key);
+        }
+        dragMove(e.clientX, e.clientY);
+      });
+      window.addEventListener('pointerup', function (e) {
+        if (!d0) return;
+        var wasDrag = !!S.drag;
+        if (wasDrag) {
+          var over = S.drag.over,
+            key = S.drag.key;
+          endDrag();
+          suppressClick = true;
+          setTimeout(function () {
+            suppressClick = false;
+          }, 0);
+          if (over) openPending(key, over);
+        }
+        d0 = null;
+      });
+      window.addEventListener('pointercancel', function () {
+        if (S.drag) endDrag();
+        d0 = null;
+      });
+      function beginDrag(key) {
+        S.drag = { key: key, over: null };
+        S.sel = key;
+        document.body.classList.add('is-dragging');
+        hot = null;
+        paintHot();
+        var v = T[key];
+        ghost = document.createElement('div');
+        ghost.className = 'ghost';
+        ghost.innerHTML =
+          esc(key) +
+          '<small class="num">' +
+          plural(v.stories, 'story', 'stories') +
+          ' · ' +
+          v.sp +
+          ' SP</small>';
+        document.body.appendChild(ghost);
+        mapEl.querySelector('.tg[data-tag="' + CSS.escape(key) + '"]').classList.add('is-drag');
+        mapEl.querySelectorAll('.nm[data-drop]').forEach(function (n) {
+          n.classList.add('is-target');
+        });
+        mapEl.querySelectorAll('.nm.is-pend').forEach(function (n) {
+          n.classList.remove('is-pend');
+        });
+        autoscroll();
+      }
+      function dragMove(x, y) {
+        lastPtr = { x: x, y: y, cx: x, cy: y };
+        ghost.style.transform = 'translate(' + (x + 14) + 'px,' + (y + 10) + 'px)';
+        var el = document.elementFromPoint(x, y);
+        var nm = el && el.closest && el.closest('.nm[data-drop]');
+        var over = nm ? nm.dataset.drop : null;
+        if (over !== S.drag.over) {
+          mapEl.querySelectorAll('.nm.is-over').forEach(function (n) {
+            n.classList.remove('is-over');
+          });
+          if (nm) nm.classList.add('is-over');
+          S.drag.over = over;
+        }
+        lines();
+      }
+      function autoscroll() {
+        cancelAnimationFrame(raf);
+        (function step() {
+          if (!S.drag || S.drag.sim) return;
+          var y = lastPtr ? lastPtr.cy : 0;
+          var dy = y < 90 ? -16 : y > innerHeight - 90 ? 16 : 0;
+          if (dy && lastPtr) {
+            scrollBy(0, dy);
+            dragMove(lastPtr.cx, lastPtr.cy);
+          }
+          raf = requestAnimationFrame(step);
+        })();
+      }
+      function endDrag() {
+        cancelAnimationFrame(raf);
+        if (ghost) ghost.remove();
+        ghost = null;
+        document.body.classList.remove('is-dragging');
+        S.drag = null;
+        mapEl.querySelectorAll('.is-over,.is-target,.is-drag').forEach(function (n) {
+          n.classList.remove('is-over', 'is-target', 'is-drag');
+        });
+        lines();
+      }
+      window.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (S.drag) {
+          endDrag();
+          d0 = null;
+        } else if (S.pending) cancel();
+      });
+
+      /* ═══ CLICKS AND KEYS ═══ */
+      document.addEventListener('click', function (e) {
+        if (suppressClick) {
+          suppressClick = false;
+          return;
+        }
+        var t = e.target;
+        var g = t.closest('[data-go]');
+        if (g) return setState(g.dataset.go);
+        var jump = t.closest('[data-jump]');
+        if (jump) {
+          e.preventDefault();
+          var f = mapEl.querySelector('#todo [data-main]');
+          if (f) {
+            f.scrollIntoView({ block: 'center' });
+            f.focus({ preventScroll: true });
+          }
+          return;
+        }
+        var tog = t.closest('[data-toggle]');
+        if (tog && !t.closest('.nm--npw')) {
+          var n = tog.dataset.toggle;
+          S.expanded[n] = !S.expanded[n];
+          refresh();
+          var b = mapEl.querySelector('[data-toggle="' + CSS.escape(n) + '"]');
+          if (b) b.focus({ preventScroll: true });
+          return;
+        }
+        var main = t.closest('[data-main]');
+        if (main) {
+          var tg = main.closest('.tg').dataset.tag;
+          S.sel = S.sel === tg ? null : tg;
+          refresh();
+          focusTag(tg);
+          return;
+        }
+        var con = t.closest('[data-connect]');
+        if (con) return openMenu(con.dataset.connect, con);
+        var ul = t.closest('[data-unlink]');
+        if (ul) return unlink(ul.dataset.unlink);
+        if (t.closest('#save')) return save();
+        if (t.closest('#cancel')) return cancel();
+        if (t.closest('#undo')) return undo();
+        if (t.closest('#dismiss')) {
+          S.toast = null;
+          refresh();
+          return;
+        }
+        if (t.closest('#sw')) {
+          S.showAll = !S.showAll;
+          refresh();
+          return;
+        }
+      });
+      document.addEventListener('keydown', function (e) {
+        var m = e.target.closest && e.target.closest('[data-main]');
+        if (m && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+          e.preventDefault();
+          var all = Array.prototype.slice.call(mapEl.querySelectorAll('[data-main]'));
+          var nx = all[all.indexOf(m) + (e.key === 'ArrowDown' ? 1 : -1)];
+          if (nx) nx.focus();
+        }
+        if (m && e.key === 'Enter' && document.body.dataset.mode === 'editor') {
+          /* Enter selects (the click handler does that); "c" opens Connect directly */
+        }
+        if (
+          m &&
+          e.key.toLowerCase() === 'c' &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          document.body.dataset.mode === 'editor'
+        ) {
+          var b = m.closest('.tg').querySelector('[data-connect]');
+          if (b) {
+            e.preventDefault();
+            openMenu(b.dataset.connect, b);
+          }
+        }
+      });
+      document.getElementById('q').addEventListener('input', function (e) {
+        S.filter = e.target.value.trim();
+        refresh();
+      });
+
+      /* ═══ RENDER ═══ */
+      function refresh() {
+        M = model();
+        document.getElementById('hero').innerHTML = heroHTML();
+        var n = M.todo.length;
+        document.getElementById('h2').textContent = !S.extract
+          ? 'Nothing to map until a DevOps extract is imported'
+          : n
+            ? plural(n, 'DevOps tag still counts', 'DevOps tags still count') + ' under no project'
+            : 'Every DevOps tag counts under a project';
+        document.getElementById('h2d').textContent = S.extract
+          ? 'Each tag counts under one project name. Lines show where; name tags are locked, prefixes follow the name, your rules can be changed.'
+          : 'Your tag rules are kept and apply to the next extract.';
+        document.getElementById('live').hidden = !S.extract;
+        document.getElementById('emptyview').hidden = S.extract;
+        document.getElementById('rail2').innerHTML = rulesCard(false);
+        if (S.extract) {
+          document.getElementById('rail').innerHTML = railHTML();
+          drawMap();
+          drawBar();
+        } else {
+          document.getElementById('chips').innerHTML = NAME_LIST.map(function (x) {
+            return '<span>' + esc(x) + '</span>';
+          }).join('');
+        }
+        document.body.dataset.mode = S.mode;
+      }
+
+      function setState(s) {
+        reset();
+        closeMenu();
+        if (S.drag) endDrag();
+        document.getElementById('q').value = '';
+        if (['editor', 'viewer', 'drag', 'confirm', 'alltags', 'empty', 'clear'].indexOf(s) < 0)
+          s = 'editor';
+        history.replaceState(null, '', '#' + s);
+        if (s === 'viewer') S.mode = 'viewer';
+        if (s === 'alltags') S.showAll = true;
+        if (s === 'empty') S.extract = false;
+        if (s === 'clear') {
+          rules['Reconciliation Rework'] = 'Atlas Ledger';
+          rules['Data Contracts'] = 'Atlas Ledger';
+          rules['Wave 2 Rollout'] = 'Mosaic Intake';
+          rules['Compliance Q4'] = NPW;
+          rules['Tidewater Mobile'] = 'Tidewater API';
+          rules['Spike'] = NPW;
+          rules['Retro Fixes'] = NPW;
+          rules['Cobalt Intake Rework'] = NPW;
+          ambig = [];
+          untagged = 0;
+        }
+        refresh();
+        if (s === 'confirm') openPending('Reconciliation Rework', 'Atlas Ledger', false);
+        if (s === 'drag') {
+          requestAnimationFrame(function () {
+            S.drag = { key: 'Reconciliation Rework', over: 'Atlas Ledger', sim: true };
+            S.sel = 'Reconciliation Rework';
+            window.scrollTo(0, mapEl.getBoundingClientRect().top + scrollY - 60);
+            var nm = mapEl.querySelector('.nm[data-name="Atlas Ledger"]');
+            var r = nm.getBoundingClientRect();
+            ghost = document.createElement('div');
+            ghost.className = 'ghost';
+            var v = T['Reconciliation Rework'];
+            ghost.innerHTML =
+              'Reconciliation Rework<small class="num">' +
+              plural(v.stories, 'story', 'stories') +
+              ' · ' +
+              v.sp +
+              ' SP</small>';
+            document.body.appendChild(ghost);
+            document.body.classList.add('is-dragging');
+            var x = r.left + 60,
+              y = r.top + 18;
+            lastPtr = { x: x, y: y, cx: x, cy: y };
+            ghost.style.transform = 'translate(' + (x + 14) + 'px,' + (y + 10) + 'px)';
+            mapEl.querySelectorAll('.nm[data-drop]').forEach(function (n) {
+              n.classList.add('is-target');
+            });
+            nm.classList.add('is-over');
+            mapEl.querySelector('.tg[data-tag="Reconciliation Rework"]').classList.add('is-drag');
+            lines();
+          });
+        }
+        requestAnimationFrame(lines);
+      }
+
+      reset();
+      new ResizeObserver(function () {
+        requestAnimationFrame(lines);
+      }).observe(mapEl);
+      window.addEventListener('resize', function () {
+        requestAnimationFrame(lines);
+      });
+      if (document.fonts && document.fonts.ready)
+        document.fonts.ready.then(function () {
+          lines();
+        });
+      setState((location.hash || '#editor').slice(1));
+    </script>
+  </body>
+</html>

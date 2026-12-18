@@ -132,3 +132,46 @@ describe('setTagRule / removeTagRule', () => {
     expect(s().data.tagRules).toHaveLength(1);
   });
 });
+
+describe('setMdPerSp', () => {
+  it('sets the factor, and returns the SAME state when it is unchanged', () => {
+    expect(s().data.deliveryConfig).toEqual({ mdPerSp: 1 });
+    s().setMdPerSp(0.8);
+    expect(s().data.deliveryConfig).toEqual({ mdPerSp: 0.8 });
+    const before = s().data;
+    s().setMdPerSp(0.8);
+    expect(s().data).toBe(before);
+  });
+
+  it('refuses zero, negatives, NaN and Infinity with no state change', () => {
+    const before = s().data;
+    for (const bad of [0, -1, Number.NaN, Infinity, -Infinity]) s().setMdPerSp(bad);
+    expect(s().data).toBe(before);
+  });
+});
+
+describe('archiveBurnName / restoreBurnName', () => {
+  it('archives a normalised name, once, by key', () => {
+    s().archiveBurnName('  VCO   Warehouse ');
+    expect(s().data.burnArchive).toEqual([{ projectName: 'VCO Warehouse' }]);
+    const before = s().data;
+    s().archiveBurnName('vco warehouse');
+    expect(s().data).toBe(before);
+  });
+
+  it('ignores a blank name', () => {
+    const before = s().data;
+    s().archiveBurnName('   ');
+    expect(s().data).toBe(before);
+  });
+
+  it('restores by key, and returns the SAME state when it is not archived', () => {
+    s().archiveBurnName('Lumen');
+    s().archiveBurnName('Other');
+    s().restoreBurnName('LUMEN');
+    expect(s().data.burnArchive).toEqual([{ projectName: 'Other' }]);
+    const before = s().data;
+    s().restoreBurnName('Lumen');
+    expect(s().data).toBe(before);
+  });
+});

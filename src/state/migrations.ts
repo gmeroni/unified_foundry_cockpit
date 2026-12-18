@@ -440,6 +440,28 @@ function migrateV14toV15(s: RawState): RawState {
 }
 
 /**
+ * v15 -> v16: the DevOps story-point conversion, `deliveryConfig`, starts at 1
+ * man-day per story point, and the archive of hidden burn lines, `burnArchive`,
+ * starts EMPTY.
+ *
+ * Nothing is derivable: no file before v16 recorded either. Factor 1 is the one
+ * value that changes no number -- a story point read as a man-day, which is what
+ * Delivery plans did before the factor existed -- and is the row
+ * db/migrations/0009_delivery_settings.sql inserts and db/sqliteSource.ts
+ * presents. SUPPLIED rather than left absent, as v14 and v15's were: the object
+ * and the collection are both required (validateAppState, db/wire.ts). Each is
+ * supplied on its own: a file that already carries one keeps it, and
+ * validateAppState judges it.
+ */
+function migrateV15toV16(s: RawState): RawState {
+  if (s.deliveryConfig !== undefined && s.burnArchive !== undefined) return s;
+  const out = { ...s };
+  if (out.deliveryConfig === undefined) out.deliveryConfig = { mdPerSp: 1 };
+  if (out.burnArchive === undefined) out.burnArchive = [];
+  return out;
+}
+
+/**
  * The ordered migration chain, each step tagged with the version it produces.
  *
  * Every step is also individually idempotent, and until now the chain relied on
@@ -469,6 +491,7 @@ const MIGRATIONS: ReadonlyArray<MigrationStep> = [
   { to: 13, apply: migrateV12toV13 },
   { to: 14, apply: migrateV13toV14 },
   { to: 15, apply: migrateV14toV15 },
+  { to: 16, apply: migrateV15toV16 },
 ];
 
 /** A Work Order date that went through a JavaScript Date at UTC midnight and back out as JSON. */

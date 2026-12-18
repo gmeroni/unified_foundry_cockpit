@@ -85,9 +85,14 @@ describe('the hero', () => {
     expect(heroFigures(m)[0]?.value).toBe('—');
   });
 
-  it('asks for a plan export when effort is counted and nothing is over quote', () => {
+  it('says nothing matches when no quotation carries the work', () => {
+    const m = fixtureModel({ plans: null, items: [story('s1', ['No such project'], 5)] });
+    expect(heroClaim(m)).toBe('No quotation matches the DevOps work yet.');
+  });
+
+  it('is the all-clear without a plan export when every backlog fits its quote', () => {
     const m = fixtureModel({ plans: null, items: [story('s1', ['Harbour onboarding'], 5)] });
-    expect(heroClaim(m)).toBe('Forecasts need a plan export.');
+    expect(heroClaim(m)).toBe("Every project's DevOps backlog fits its quotation.");
   });
 
   it('names the worst group when its backlog passes its quote', () => {
@@ -96,18 +101,20 @@ describe('the hero', () => {
       links: [{ projectId: 'l1', planId: 'p-lumen' }],
       md: { l1: 10 },
     });
-    expect(heroClaim(m)).toBe('Lumen analytics is 40 man-\u2060days past its quotation.');
+    expect(heroClaim(m)).toBe(
+      "Lumen analytics's DevOps backlog is 40 man-\u2060days past its quotation.",
+    );
     expect(heroLede(m)?.split(/(?<=\.)\s/).length).toBeLessThanOrEqual(2);
     expect(heroFigures(m)[2]?.negative).toBe(true);
   });
 
-  it('is the all-clear only when a group is read and none is at risk', () => {
+  it('is the all-clear only when a project is read and none is over quote', () => {
     const m = fixtureModel({
       items: [story('s1', ['Lumen analytics'], 10)],
       links: [{ projectId: 'l1', planId: 'p-lumen' }],
     });
-    expect(heroClaim(m)).toBe('Every delivery group is on its plan.');
-    expect(heroEyebrow(m)).toMatch(/1 delivery group · 3 plans · DevOps /);
+    expect(heroClaim(m)).toBe("Every project's DevOps backlog fits its quotation.");
+    expect(heroEyebrow(m)).toMatch(/1 project · 3 plans · DevOps /);
   });
 
   it('dates both imports and names their files', () => {

@@ -23,10 +23,20 @@ export interface DbAppUser {
   revoked_at: string | null;
 }
 
+export interface DbBurnArchive {
+  project_name: string;
+  seq: number;
+}
+
 export interface DbBusinessDayOverride {
   month_key: string;
   business_days: number;
   seq: number;
+}
+
+export interface DbDeliveryConfig {
+  id: number;
+  md_per_sp: number;
 }
 
 export interface DbDevopsTagRule {
@@ -183,7 +193,9 @@ export interface DbSow {
 export interface TableRows {
   allocation: DbAllocation;
   app_user: DbAppUser;
+  burn_archive: DbBurnArchive;
   business_day_override: DbBusinessDayOverride;
+  delivery_config: DbDeliveryConfig;
   devops_tag_rule: DbDevopsTagRule;
   estimate: DbEstimate;
   estimate_month: DbEstimateMonth;

@@ -127,6 +127,7 @@ const COLLECTION_TABLES = {
   project_name: 'projectNames',
   plan_link: 'planLinks',
   devops_tag_rule: 'tagRules',
+  burn_archive: 'burnArchive',
 };
 
 /** snake_case column -> the domain's camelCase field. `md` is an acronym in this domain. */

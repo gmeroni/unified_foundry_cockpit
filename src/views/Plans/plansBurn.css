@@ -1,5 +1,5 @@
-/* Delivery plans, Burn view: the delivery-group ledger, the stat strip and the
-   burn-up chart. Prefix `pb-`. Imported once, by app/globals.css.
+/* Delivery plans, Burn view: the project ledger, the stat strip, the burn-up
+   chart and the stories list. Prefix `pb-`. Imported once, by app/globals.css.
 
    Tokens only: keylines, no shadows, no translucency (the track and tints are
    opaque mixes over the surface). Indigo is the focus ring and nothing else on
@@ -89,14 +89,6 @@
 .pb-group__row > td {
   white-space: nowrap;
 }
-/* (0,2,1). The forecast is words ("sized work done", "no plan end"), not a
-   figure and its unit: it wraps, so at 1920 the column fits beside the rail
-   instead of scrolling out of sight. Its dates carry no-break spaces. */
-.pb-group__row > td.pb-fc,
-.pb-fc > .pb-wk {
-  white-space: normal;
-}
-
 /* Labels in the sans, figures in the mono (`.num` is on the table). */
 .pb-ledger thead th,
 .pb-ledger tbody th,
@@ -120,7 +112,8 @@
 }
 
 /* Beside the chart the ledger has ~930px at every wide viewport (the page caps
-   its width): eight columns fit only if the names give way first. */
+   its width): seven figure columns and the action fit only if the names give
+   way first. */
 .pb-group__name {
   min-inline-size: 13rem;
 }
@@ -210,23 +203,34 @@
   font-weight: 600;
 }
 
-/* The slip: the words carry it ("+3 wk", "on plan"); the ink repeats it. */
-.pb-wk {
-  display: block;
-  font-weight: 600;
+/* Archive / Restore: a quiet text button, the page's link ink, never a chip. */
+.pb-ledger .pb-act {
+  inline-size: 1%;
   white-space: nowrap;
+  padding-inline-start: var(--sp-2);
 }
 
-.pb-wk--late {
-  color: var(--c-deficit);
-}
-
-.pb-wk--early {
-  color: var(--c-surplus);
-}
-
-.pb-wk--even {
+.pb-link {
+  margin: 0;
+  padding: var(--sp-0) var(--sp-1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
   color: var(--c-text-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.pb-link:hover {
+  color: var(--c-text);
+}
+
+.pb-link:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
 }
 
 /* Plan rows: schedule only. */
@@ -437,8 +441,7 @@
   stroke-linejoin: round;
 }
 
-/* Planned: muted, dotted. Actual: body ink, solid, heavy. Forecast: neutral
-   dashes, deficit ink when it lands after the plan's end. */
+/* Planned (planning only): muted, dotted. Actual: body ink, solid, heavy. */
 .pb-line--planned {
   stroke: var(--c-text-muted);
   stroke-width: 2;
@@ -452,29 +455,8 @@
   stroke-linecap: butt;
 }
 
-.pb-line--forecast {
-  stroke: var(--c-neutral);
-  stroke-width: 2.25;
-  stroke-dasharray: 7 5;
-  stroke-linecap: butt;
-}
-
-.pb-line--forecast.is-late {
-  stroke: var(--c-deficit);
-}
-
 .pb-dot--actual {
   fill: var(--c-text);
-}
-
-.pb-dot--forecast {
-  fill: var(--c-bg);
-  stroke: var(--c-neutral);
-  stroke-width: 2;
-}
-
-.pb-dot--forecast.is-late {
-  stroke: var(--c-deficit);
 }
 
 /* Direct labels carry an opaque halo in the page ground, so a label crossing a
@@ -495,15 +477,127 @@
   font-weight: 700;
 }
 
-.pb-lbl--forecast {
-  fill: var(--c-neutral);
-  font-weight: 700;
-}
-
-.pb-lbl--forecast.is-late {
-  fill: var(--c-deficit);
-}
-
 .pb-lbl--rule {
   fill: var(--c-text-muted);
+}
+
+/* ---- archived ---------------------------------------------------------------
+   Under the table, quiet: what was hidden and the way back. */
+.pb-quiet-note {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+
+.pb-archived {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-3);
+  border-top: var(--keyline);
+}
+
+.pb-archived__h {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.pb-archived__note {
+  margin: var(--sp-0) 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+.pb-archived__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pb-archived__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-block: var(--sp-1);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+  border-bottom: var(--keyline);
+}
+
+/* ---- stories behind these figures ---------------------------------------------
+   A native disclosure in the rail under the strip. The table is compact and
+   scrolls sideways in the 400px rail instead of wrapping its figures. */
+.pb-stories {
+  margin-top: var(--sp-4);
+}
+
+.pb-stories__sum {
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.pb-stories__sum:hover {
+  color: var(--c-text);
+}
+
+.pb-stories__sum:focus-visible,
+.pb-stories__scroll:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.pb-stories__scroll {
+  margin-top: var(--sp-2);
+  max-block-size: 22rem;
+  overflow: auto;
+}
+
+.pb-stories__t {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.pb-stories__t th,
+.pb-stories__t td {
+  padding: var(--sp-1) var(--sp-2);
+  text-align: left;
+  vertical-align: baseline;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.pb-stories__t thead th {
+  position: sticky;
+  inset-block-start: 0;
+  font-family: var(--font-sans);
+  color: var(--c-text-faint);
+  background: var(--c-bg);
+  border-bottom: var(--keyline);
+}
+
+.pb-stories__t tbody th {
+  color: var(--c-text-muted);
+}
+
+.pb-stories__t td.pb-stories__title {
+  max-inline-size: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pb-stories__t .pb-r {
+  text-align: right;
+}
+
+.pb-stories__t tfoot th,
+.pb-stories__t tfoot td {
+  border-top: 1px solid var(--c-text);
+  font-weight: 600;
+  color: var(--c-text);
 }

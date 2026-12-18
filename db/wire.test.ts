@@ -596,3 +596,36 @@ describe('the tag rules (schema v15)', () => {
     }
   });
 });
+
+describe('the delivery settings (schema v16)', () => {
+  it('accepts a positive finite factor and an empty or filled archive', () => {
+    expect(parse({ ...valid(), deliveryConfig: { mdPerSp: 0.8 } }).ok).toBe(true);
+    expect(parse({ ...valid(), burnArchive: [] }).ok).toBe(true);
+    expect(parse({ ...valid(), burnArchive: [{ projectName: 'Lumen' }] }).ok).toBe(true);
+  });
+
+  it('refuses a MISSING deliveryConfig or burnArchive, which is a v15 tab about to erase them', () => {
+    const noConfig = valid();
+    delete (noConfig as { deliveryConfig?: unknown }).deliveryConfig;
+    expect(errorsFrom(noConfig)).toContain('deliveryConfig must be an object');
+    const noArchive = valid();
+    delete (noArchive as { burnArchive?: unknown }).burnArchive;
+    expect(errorsFrom(noArchive)).toContain('burnArchive must be an array');
+  });
+
+  it('refuses a factor the CHECK would refuse -- 0, negative, NaN, Infinity -- with a path', () => {
+    for (const mdPerSp of [0, -1, Number.NaN, Infinity, '1']) {
+      expect(errorsFrom({ ...valid(), deliveryConfig: { mdPerSp } })).toContain(
+        'deliveryConfig.mdPerSp must be a finite number > 0',
+      );
+    }
+  });
+
+  it('refuses an empty or untrimmed archived name, with a path', () => {
+    for (const projectName of ['', ' x', 'x ', 42]) {
+      expect(errorsFrom({ ...valid(), burnArchive: [{ projectName }] })).toContain(
+        'burnArchive[0].projectName must be a non-empty string with no surrounding whitespace',
+      );
+    }
+  });
+});

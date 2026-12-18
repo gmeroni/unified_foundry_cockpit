@@ -32,7 +32,7 @@
 // THE PAGE IS A FRAGMENT: hero, head, then the view's own blocks, all direct
 // children of <main>. AppShell.css widens the container past 1800 for a page
 // that declares a second region with a DIRECT-CHILD selector
-// (`.shell:has(.layout) .shell__content > :not(.layout)`), so one wrapper
+// (`.shell__content > :not(.layout)`), so one wrapper
 // around the pieces would cap the rail grid at 1800 on a 3440 screen and quietly
 // cancel the ultrawide behaviour. Both views declare `.layout`, so the cap
 // holds from either.
@@ -43,6 +43,11 @@
 // is what stops the hero and the body disagreeing. Each is memoised on its own
 // inputs; switching views recomputes nothing.
 //
+// THE QUARTER PICKER IS THE FIRST CHILD (QuarterScope.tsx): a zero-height anchor
+// that puts the pill in the hero's top-right corner, the same corner as on
+// Project Estimates. It is also a direct child of <main>, so the cap selector
+// treats it like the hero.
+//
 // A WORKING SURFACE OPENS ON ITS INSTRUMENT (DESIGN.md): the head carrying the
 // switch is one row, directly under the compact hero, and the instrument
 // follows it. The month table that used to sit between them is a card in the
@@ -50,6 +55,7 @@
 
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { QuarterScope } from '@/components/QuarterScope';
 import { SectionHead, SegSwitch } from '@/components/ui';
 import { CapacityRosterBody } from '@/views/Capacity';
 import { useCapacityModel } from '@/views/Capacity/useCapacityModel';
@@ -88,11 +94,17 @@ export function Team() {
   // view says so, and a hero over it would assert a quarter claim about nothing.
   // The roster view is still usable (the Add form), so only the gap is bare.
   if (view === 'gap' && cockpit.skillCount === 0) {
-    return <CockpitGapBody model={cockpit} lastStaffedQuarter={lastStaffedQuarter} />;
+    return (
+      <>
+        <QuarterScope section="Team" bare />
+        <CockpitGapBody model={cockpit} lastStaffedQuarter={lastStaffedQuarter} />
+      </>
+    );
   }
 
   return (
     <>
+      <QuarterScope section="Team" />
       <TeamHero cockpit={cockpit} capacity={capacity} view={view} onViewChange={setView} />
 
       <div className="team-head page-inset">

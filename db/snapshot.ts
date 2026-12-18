@@ -19,13 +19,13 @@
 // microseconds; against Neon it is a network hop, so both directions are shaped
 // to send as few as possible:
 //
-//   read   ONE batch of 18 parameterless SELECTs -> 1 round trip.
+//   read   ONE batch of 20 parameterless SELECTs -> 1 round trip.
 //   write  BEGIN, the THREE lock statements (the `lock_timeout` the bound needs,
 //          the advisory lock, the `FOR UPDATE` read), ONE batch of 18 DELETEs,
 //          then ONE INSERT per non-empty table (`unnest` of column arrays, so
 //          842 rows arrive as 18 statements rather than 842), then COMMIT. 23 at
 //          the outside: 21 was measured rather than counted by eye, and
-//          `project_name` (migration 0007), `plan_link` and `devops_tag_rule` (0008) each added one
+//          `project_name` (migration 0007), `plan_link` and `devops_tag_rule` (0008), `burn_archive` and `delivery_config` (0009) each added one
 //          table -- one more SELECT in the read batch, one more DELETE in its
 //          batch, one more INSERT.
 //
@@ -47,7 +47,9 @@ import { withAdvisoryLock, WRITE_LOCK, WRITE_LOCK_TIMEOUT_MS } from './locks.ts'
 import type { PgConnection, Queryable } from './pg.ts';
 import type {
   DbAllocation,
+  DbBurnArchive,
   DbBusinessDayOverride,
+  DbDeliveryConfig,
   DbDevopsTagRule,
   DbEstimate,
   DbEstimateMonth,
@@ -81,7 +83,7 @@ import type {
   SkillProfile,
   Sow,
 } from '../src/domain/types.ts';
-import type { TagRule } from '../src/domain/plan.ts';
+import type { BurnArchiveEntry, DeliveryConfig, TagRule } from '../src/domain/plan.ts';
 
 /** A snapshot plus the store revision it was read at (for optimistic writes). */
 export interface RevisionedSnapshot {
@@ -123,6 +125,10 @@ const READ_STATEMENTS = [
   'SELECT * FROM plan_link ORDER BY seq',
   // Appended for the same reason, schema v15. Index 17.
   'SELECT * FROM devops_tag_rule ORDER BY seq',
+  // Appended for the same reason, schema v16. Index 18.
+  'SELECT * FROM burn_archive ORDER BY seq',
+  // A singleton, appended for the same reason, schema v16. Index 19.
+  'SELECT * FROM delivery_config WHERE id = 1',
 ] as const;
 
 /** True when the store holds a snapshot (a `meta` row). A migrated-but-empty DB does not. */
@@ -353,6 +359,17 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     projectName: r.project_name,
   }));
 
+  // Index 18: appended after devops_tag_rule (schema v16). Array order is `seq`.
+  const burnArchive: BurnArchiveEntry[] = at<DbBurnArchive>(18).map((r) => ({
+    projectName: r.project_name,
+  }));
+
+  // Index 19: the singleton, appended (schema v16). Migration 0009 inserts the row
+  // and the write path always writes it, so an empty read is a broken database.
+  const delivery = at<DbDeliveryConfig>(19)[0];
+  if (!delivery) throw new Error('assembleSnapshot: `delivery_config` is empty');
+  const deliveryConfig: DeliveryConfig = { mdPerSp: delivery.md_per_sp };
+
   const businessDayOverrides: BusinessDayOverride[] = at<DbBusinessDayOverride>(13).map((r) => ({
     monthKey: r.month_key,
     businessDays: r.business_days,
@@ -385,6 +402,8 @@ export async function assembleSnapshot(db: Queryable): Promise<RevisionedSnapsho
     projectNames,
     planLinks,
     tagRules,
+    deliveryConfig,
+    burnArchive,
     meta: { appName: meta.app_name, createdAt: meta.created_at, updatedAt: meta.updated_at },
   };
 
@@ -421,6 +440,9 @@ export const CLEAR_ORDER = [
   // No foreign key in or out (project names are open strings), so its place is
   // free. Snapshot content: left out, a removed ruling would be back after reload.
   'devops_tag_rule',
+  // No foreign key in or out, like `devops_tag_rule`. Snapshot content: left out, an
+  // archived burn line would be back after reload.
+  'burn_archive',
   'estimate',
   'estimate_row',
   'project_wo',
@@ -445,6 +467,8 @@ export const CLEAR_ORDER = [
   'estimate_month',
   'period_month',
   'rate_config',
+  // A singleton like `rate_config` (schema v16), cleared and re-inserted with it.
+  'delivery_config',
   'meta',
 ] as const;
 
@@ -723,6 +747,16 @@ export async function writeSnapshot(
 
   await insertAll(
     tx,
+    'burn_archive',
+    [
+      ['project_name', TEXT],
+      ['seq', INT],
+    ],
+    data.burnArchive.map((b, seq) => [b.projectName, seq]),
+  );
+
+  await insertAll(
+    tx,
     'business_day_override',
     [
       ['month_key', TEXT],
@@ -768,6 +802,10 @@ export async function writeSnapshot(
       rc.newFlexPremiumRate,
     ],
   );
+
+  await tx.query('INSERT INTO delivery_config (id, md_per_sp) VALUES (1, $1)', [
+    data.deliveryConfig.mdPerSp,
+  ]);
 
   await tx.query(
     `INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_label, revision)

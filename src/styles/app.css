@@ -223,9 +223,10 @@ h3 {
  *             a metre from the value it names. This is what `.data-view` takes
  *             instead of the 880 it used to invent for itself.
  *
- * NOTHING DECLARES `.layout` YET. It is here because the container's ultrawide
- * behaviour is written against it and a rule the container depends on should
- * not be invented by the first view that wants one.
+ * `.layout` IS THE ONLY WAY TO SPEND THE ULTRAWIDE CONTAINER. At 2560+ the
+ * container and the nav are --page-wide on every route (AppShell.css); a page
+ * with a `.layout` spends it, and every other direct child caps at --page-col
+ * and aligns left.
  *
  * 1400 AND 2560 ARE LITERALS AND HAVE TO BE. A custom property cannot appear
  * in a media query's condition, so the breakpoints live where they are used.
@@ -245,9 +246,16 @@ h3 {
   }
 }
 
+/* The first track is the hero's CONTENT width, not its box: `.layout` carries
+   `.page-inset` (components/ui/page.css declares --pg-inset on the same
+   element), so a whole --page-col track ran 17px past the hero's outer edge and
+   34px past the inner edge the section heads sit on. The 0px fallback keeps a
+   `.layout` without the inset at the full column. e2e/frame.spec.ts guards it. */
 @media (min-width: 2560px) {
   .layout {
-    grid-template-columns: minmax(0, var(--page-col)) minmax(var(--rail-w), 1fr);
+    grid-template-columns:
+      minmax(0, calc(var(--page-col) - 2 * var(--pg-inset, 0px)))
+      minmax(var(--rail-w), 1fr);
     gap: var(--sp-8);
   }
 }
@@ -282,11 +290,13 @@ h3 {
   top: calc(var(--nav-dock) + var(--sp-3));
 }
 
-/* Centred, because the container around it is wider than it is at every width
-   above 1240 and a left-aligned measure under a centred nav reads as a mistake. */
+/* LEFT-ALIGNED, NOT CENTRED. The wordmark and the h1 sit on the container's
+   left edge at every width, and a measure centred inside a wider column put the
+   Data page's panels left of or right of that edge depending on the width.
+   Every page starts at the same left edge; the cap only shortens the right. */
 .meas {
   max-width: 1240px;
-  margin-inline: auto;
+  margin-inline: 0 auto;
 }
 
 /* ---- Tag / Badge: FOUR REGISTERS, and the base is one of them --------------

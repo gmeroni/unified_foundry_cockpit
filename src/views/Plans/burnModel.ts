@@ -1,34 +1,34 @@
 // The Burn view's pure derivations: the head claim, the ledger's sections, the
-// stat strip's figures and the chart's geometry. Not in the .tsx files because
-// react-refresh wants component files to export components only, and because
-// every figure here is something a test should be able to pin.
+// stat strip's figures, the stories behind a row and the chart's geometry. Not
+// in the .tsx files because react-refresh wants component files to export
+// components only, and because every figure here is something a test should be
+// able to pin.
 //
-// NOTHING IS RECOMPUTED THAT THE ENGINE ALREADY OWNS. Burned, backlog, rate,
-// forecast, planned and actual all come from `row.totals` (src/engine/burn.ts).
-// This file adds only the readings the engine does not give: how far behind the
-// plan's curve a group is today, what pace its plan needs, and how a slip is
-// worded.
+// NOTHING IS RECOMPUTED THAT THE ENGINE ALREADY OWNS. Burned, backlog, rate and
+// actual come from `row.totals` (src/engine/burn.ts). Every MD figure in the
+// model is already man-days (plansModel.ts applies the SP factor once) and the
+// story points sit beside them in `row.sp`.
 //
-// CHOICES THE SPEC LEAVES OPEN, made here:
+// NO FORECAST. The engine still computes one (a future planner will read it);
+// this view does not show it. "Over quote" -- the DevOps backlog is bigger than
+// the quote -- is the one risk the burn view claims, because it needs no
+// schedule.
 //
-//   * BEHIND PLAN TODAY = planned cumulative at asOf - BURNED MD. Burned is the
-//     effort of DONE stories, not the last point of `totals.actual`: with no
-//     Closed Date column `actual` is empty although stories are done, and
-//     reading it as 0 would call a group that has delivered half its backlog
-//     "behind by half". Planned weeks are Monday buckets holding the whole
-//     week's share, so the value at asOf is interpolated across the week by
-//     calendar days (inclusive), as the curve itself spreads them. Positive =
-//     behind, negative = ahead. Null when the group has no plan curve.
-//   * PLAN NEEDS = remaining / WEEKS LEFT, weeks counted as whole weeks rounded
-//     UP (a plan ending in 3 days has one week left, not zero: dividing by 0
-//     would be a lie and rounding down to 0 weeks is the same one). Remaining 0
-//     needs 0. A plan end already past is `past`: there is no pace that gets
-//     there, and a number would pretend there is.
-//   * A SLIP is whole weeks (the engine rounds); 0 reads "on plan".
+// THE STORIES LIST IS THE CHECK ON THE NUMBERS. `storyRows` returns the stories
+// behind one row with REMOVED ones left out, exactly as the engine leaves them
+// out of the backlog, and `storyTotals` sums the SIZED ones, so the footer equals
+// the row's backlog in SP and in MD. A story with no Effort is listed and counted
+// in the header but is in neither sum.
+//
+// THE CONVERSION NOTE is built here with createElement because the head's `note`
+// is a ReactNode and the link to the setting belongs next to the sentence.
 
-import type { BurnRate, GroupTotals, IsoDate } from '@/domain/plan';
+import { createElement, Fragment } from 'react';
+import Link from 'next/link';
+import type { BurnRate, IsoDate, MatchRule } from '@/domain/plan';
+import { storyProgress } from '@/engine/burn';
 import { formatDate, formatMD } from '@/lib/format';
-import type { PlanGroupRow, PlansModel } from './plansModel';
+import type { PlanGroupRow, PlansModel, StoryLine } from './plansModel';
 import type { ViewHead } from './plansView';
 
 // ---------------------------------------------------------------------------
@@ -42,64 +42,75 @@ export function dayNum(iso: IsoDate): number {
   return Date.UTC(y, m - 1, d) / DAY;
 }
 
-export function isoOf(day: number): IsoDate {
-  return new Date(day * DAY).toISOString().slice(0, 10);
+const r4 = (n: number): number => Math.round(n * 1e4) / 1e4;
+
+/** Where the page's conversion factor is set. */
+export const CONVERSION_HREF = '/data#devops-conversion';
+
+/** A figure to one decimal, no trailing .0 and no unit: the rounding formatMD uses. */
+export function formatNum(n: number): string {
+  return String(Number(n.toFixed(1)));
 }
 
-const r4 = (n: number): number => Math.round(n * 1e4) / 1e4;
+/** Story points: "115.5 SP". */
+export function formatSP(n: number): string {
+  return `${formatNum(n)} SP`;
+}
+
+/** The factor as a person writes it: 1.5, 0.75, never 1.50. */
+const factorText = (n: number): string => String(Number(n.toFixed(2)));
 
 // ---------------------------------------------------------------------------
 // Head
 // ---------------------------------------------------------------------------
 
-/** Quoted groups with something to read: the same set the portfolio counts. */
+/** Quoted rows with something to read: the same set the portfolio counts. */
 export function readRows(model: PlansModel): PlanGroupRow[] {
   return model.groups.filter((r) => r.quoted && !r.quiet);
+}
+
+/** "DevOps effort is story points, counted at 1 SP = 1.5 MD. change" */
+export function conversionNote(mdPerSp: number) {
+  return createElement(
+    Fragment,
+    null,
+    `DevOps effort is story points, counted at 1 SP = ${factorText(mdPerSp)} MD. `,
+    createElement(Link, { href: CONVERSION_HREF }, 'change'),
+  );
 }
 
 export function burnHead(model: PlansModel): ViewHead {
   if (model.devopsImport === null) {
     return {
       title: 'The burn needs a DevOps extract',
-      note: 'Plans give the dates and quotations give the budget. A DevOps extract gives the effort, and fills in burned, remaining and forecast for every group.',
+      note: 'Quotations give the budget. A DevOps extract gives the effort, and fills in burned and remaining for every project.',
     };
   }
   const rows = readRows(model);
   if (rows.length === 0) {
     return {
-      title: 'No delivery group has work to read yet',
-      note: 'Link a quotation to a plan, or tag DevOps stories with a project name, and the group appears here.',
+      title: 'No project has work to read yet',
+      note: 'Tag DevOps stories with a project name, or map a tag to one, and the project appears here.',
     };
   }
-  const behind = rows.filter((r) => (r.totals.forecast.slipWeeks ?? 0) > 0).length;
-  const over = rows.filter((r) => (r.totals.headroomMD ?? 0) < 0).length;
-  const unknown = rows.filter((r) => r.totals.forecast.slipWeeks === null).length;
+  const over = rows.filter((r) => r.overQuote).length;
   const n = rows.length;
+  const title =
+    over === 0
+      ? 'Every project fits its quote'
+      : over === 1
+        ? `1 of ${n} projects is over its quote`
+        : `${over} of ${n} projects are over their quotes`;
 
-  let title: string;
-  if (behind > 0) {
-    title =
-      behind === 1
-        ? `1 of ${n} groups is behind the pace its plan needs`
-        : `${behind} of ${n} groups are behind the pace their plans need`;
-  } else if (unknown === n) {
-    title = 'No group has a forecast yet';
-  } else if (unknown > 0) {
-    title = 'No group with a forecast is behind its plan';
-  } else if (over > 0) {
-    title = `Every group is on its plan's pace, but ${over === 1 ? '1 carries' : `${over} carry`} more backlog than quote`;
-  } else {
-    title = "Every group is on its plan's pace";
-  }
-
-  const bits = [
-    `Burned man-days against the backlog DevOps has sized, as of ${formatDate(model.asOf)}.`,
-  ];
-  if (unknown > 0 && unknown < n) {
-    bits.push(`${unknown} ${unknown === 1 ? 'group has' : 'groups have'} no forecast.`);
-  }
-  bits.push('Select a group to chart it.');
-  return { title, note: bits.join(' ') };
+  return {
+    title,
+    note: createElement(
+      Fragment,
+      null,
+      `Burned man-days against the backlog DevOps has sized, as of ${formatDate(model.asOf)}. Select a project to chart it. `,
+      conversionNote(model.mdPerSp),
+    ),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -107,18 +118,18 @@ export function burnHead(model: PlansModel): ViewHead {
 // ---------------------------------------------------------------------------
 
 export interface LedgerSections {
-  /** Quoted groups to show as rows, in the model's order (worst first). */
+  /** Quoted rows to show, in the model's order (smallest headroom first). */
   rows: PlanGroupRow[];
-  /** Quoted groups with no plan and no DevOps work, folded into one line. */
+  /** Quoted rows with no DevOps work (and no plan), folded into one line. */
   quiet: PlanGroupRow[];
-  /** Plans nobody linked: schedule only. */
+  /** Plans nobody linked: schedule only. Always empty with planning off. */
   notLinked: PlanGroupRow[];
 }
 
 /**
- * Quiet groups fold only when there IS a DevOps extract to be quiet against.
- * Without one every unlinked quotation is trivially "no DevOps work", and
- * folding them would hide the quotes the page promises to keep listing.
+ * Quiet rows fold only when there IS a DevOps extract to be quiet against.
+ * Without one every quotation is trivially "no DevOps work", and folding them
+ * would hide the quotes the page promises to keep listing.
  */
 export function ledgerSections(model: PlansModel): LedgerSections {
   const folds = model.devopsImport !== null;
@@ -126,14 +137,15 @@ export function ledgerSections(model: PlansModel): LedgerSections {
   const quiet: PlanGroupRow[] = [];
   const notLinked: PlanGroupRow[] = [];
   for (const r of model.groups) {
-    if (!r.quoted) notLinked.push(r);
-    else if (r.quiet && folds) quiet.push(r);
+    if (!r.quoted) {
+      if (model.planning) notLinked.push(r);
+    } else if (r.quiet && folds) quiet.push(r);
     else rows.push(r);
   }
   return { rows, quiet, notLinked };
 }
 
-/** "4 quotations with no plan and no DevOps work: A, B, C, D". */
+/** "4 quotations with no DevOps work: A, B, C, D". */
 export function quietLine(quiet: PlanGroupRow[]): { count: number; names: string } {
   const count = quiet.reduce((n, r) => n + r.projects.length, 0);
   return { count, names: quiet.map((r) => r.label).join(', ') };
@@ -143,20 +155,7 @@ export function quietLine(quiet: PlanGroupRow[]): { count: number; names: string
 // Row figures
 // ---------------------------------------------------------------------------
 
-/** "+3 wk", "on plan", "2 wk early", or "—" when there is no forecast or no plan. */
-export function slipLabel(slipWeeks: number | null): string {
-  if (slipWeeks === null) return '—';
-  if (slipWeeks === 0) return 'on plan';
-  return slipWeeks > 0 ? `+${slipWeeks} wk` : `${-slipWeeks} wk early`;
-}
-
-export type SlipTone = 'late' | 'early' | 'even' | 'none';
-export function slipTone(slipWeeks: number | null): SlipTone {
-  if (slipWeeks === null) return 'none';
-  return slipWeeks > 0 ? 'late' : slipWeeks < 0 ? 'early' : 'even';
-}
-
-/** "25 of 88 sized". */
+/** "25 of 88". */
 export function coverageLabel(stories: number, sized: number): string {
   return `${sized} of ${stories}`;
 }
@@ -169,45 +168,13 @@ export function isProvisional(stories: number, sized: number): boolean {
   return stories > 0 && sized / stories < 0.5;
 }
 
-export interface ForecastRead {
-  text: string;
-  tone: SlipTone;
-  sub: string;
-}
-
-/**
- * The forecast as the ledger and the chart's summary say it, or null for "—".
- *
- * A backlog with nothing left is finished only if every story is sized. When
- * stories still carry no Effort, "remaining 0" means the sized work is done and
- * the rest is unknown: "6 wk early" there was a claim the data cannot make, on
- * the same row that is hundreds of man-days over its quote.
- */
-export function forecastRead(totals: GroupTotals): ForecastRead | null {
-  const { finish, slipWeeks, remainingMD } = totals.forecast;
-  if (finish === null) return null;
-  const unsized = totals.effort.stories - totals.effort.sized;
-  if (remainingMD <= 0 && unsized > 0) {
-    return { text: 'sized work done', tone: 'none', sub: `${unsized} unsized` };
-  }
-  // No-break spaces: the forecast cell wraps its words, never a date.
-  const date = formatDate(finish).replace(/ /g, '\u00a0');
-  if (slipWeeks === null) return { text: date, tone: 'none', sub: 'no plan end' };
-  const prov = isProvisional(totals.effort.stories, totals.effort.sized);
-  return {
-    text: slipLabel(slipWeeks),
-    tone: slipTone(slipWeeks),
-    sub: prov ? `${date} · provisional` : date,
-  };
-}
-
 export interface DoneTotal {
   done: number;
   total: number;
   pct: number;
 }
 
-/** A plan's leaf tasks, done of total. `pct` is whole-number, 0 for no leaves. */
+/** A plan's leaf tasks, done of total. `pct` is whole-number, 0 for no leaves. Planning only. */
 export function leafProgress(plan: PlanGroupRow['plans'][number]): DoneTotal {
   const leaves = plan.tasks.filter((t) => t.leaf);
   const done = leaves.filter((t) => t.status === 'done').length;
@@ -218,7 +185,7 @@ export function leafProgress(plan: PlanGroupRow['plans'][number]): DoneTotal {
   };
 }
 
-/** The latest end among a plan's leaves, or null. */
+/** The latest end among a plan's leaves, or null. Planning only. */
 export function planEndOf(plan: PlanGroupRow['plans'][number]): IsoDate | null {
   let end: IsoDate | null = null;
   for (const t of plan.tasks)
@@ -227,9 +194,10 @@ export function planEndOf(plan: PlanGroupRow['plans'][number]): IsoDate | null {
 }
 
 /**
- * The footer's "All groups". Backlog, burned, stories and sized are the
- * portfolio's own; the quote and in-flight totals are summed over the same set
- * of groups (quoted, not quiet) because the portfolio does not carry them.
+ * The footer's "All projects". Backlog, burned, stories, sized and the over-quote
+ * count are the portfolio's own; the quote and in-flight totals are summed over
+ * the same set of rows (quoted, not quiet) because the portfolio does not carry
+ * them.
  */
 export function portfolioFigures(model: PlansModel) {
   const rows = readRows(model);
@@ -237,7 +205,7 @@ export function portfolioFigures(model: PlansModel) {
   const quotedMD = r4(rows.reduce((s, r) => s + (r.totals.quotedMD ?? 0), 0));
   return {
     groups: p.groups,
-    atRisk: p.atRisk,
+    overQuote: p.overQuote,
     stories: p.stories,
     sized: p.sized,
     quotedMD,
@@ -254,28 +222,56 @@ export function hasEffort(model: PlansModel, row: PlanGroupRow): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// The stories behind a row
+// ---------------------------------------------------------------------------
+
+/** The match rule in the words a reader would use. */
+export function matchedByText(rule: MatchRule, via: string | null): string {
+  switch (rule) {
+    case 'own-tag':
+      return 'name tag';
+    case 'prefix':
+      return via ? `prefix: ${via}` : 'prefix';
+    case 'mapped':
+      return via ? `your rule: ${via}` : 'your rule';
+    case 'inherited':
+      return via ? `parent ${via}` : 'parent';
+    case 'own-tags-parent':
+      return 'set by parent among several tags';
+    default:
+      return rule;
+  }
+}
+
+/** The row's stories, the ones the backlog counts: removed stories are not. */
+export function storyRows(row: PlanGroupRow): StoryLine[] {
+  return row.stories.filter((s) => storyProgress(s.state) !== 'removed');
+}
+
+export interface StoryTotals {
+  /** Stories listed, sized or not. */
+  count: number;
+  sized: number;
+  /** Sum of the sized stories, in SP and in MD. */
+  sp: number;
+  md: number;
+}
+
+export function storyTotals(stories: StoryLine[]): StoryTotals {
+  const sized = stories.filter((s) => s.sp !== null);
+  return {
+    count: stories.length,
+    sized: sized.length,
+    sp: r4(sized.reduce((t, s) => t + (s.sp ?? 0), 0)),
+    md: r4(sized.reduce((t, s) => t + (s.md ?? 0), 0)),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // The stat strip
 // ---------------------------------------------------------------------------
 
-export type NeedState = 'ok' | 'done' | 'no-plan' | 'past';
-
-export interface PaceNeed {
-  state: NeedState;
-  perWeek: number | null;
-  /** Whole weeks from asOf to the plan's end; 0 when there is no end or it is past. */
-  weeks: number;
-}
-
-export function paceNeeded(remainingMD: number, asOf: IsoDate, planEnd: IsoDate | null): PaceNeed {
-  if (remainingMD <= 0) return { state: 'done', perWeek: 0, weeks: 0 };
-  if (planEnd === null) return { state: 'no-plan', perWeek: null, weeks: 0 };
-  const days = dayNum(planEnd) - dayNum(asOf);
-  if (days <= 0) return { state: 'past', perWeek: null, weeks: 0 };
-  const weeks = Math.ceil(days / 7);
-  return { state: 'ok', perWeek: r4(remainingMD / weeks), weeks };
-}
-
-/** The basis in words, as the strip prints it under the Delivering figure. */
+/** The basis in words, as the strip prints it under the Burn rate figure. */
 export function rateBasisText(rate: BurnRate): string {
   if (rate.basis === 'closed-dates') return `from Closed Dates, last ${rate.windowWeeks} weeks`;
   if (rate.basis === 'import-history') return 'from successive extracts';
@@ -286,27 +282,37 @@ export interface StatStrip {
   burnedMD: number;
   inFlightMD: number;
   remainingMD: number;
+  backlogMD: number;
   headroomMD: number | null;
-  /** Planned cumulative at asOf minus burned; positive = behind, negative = ahead. */
-  behindMD: number | null;
-  need: PaceNeed;
-  /** Delivering, MD per week; null with no rate. */
-  deliveringPerWeek: number | null;
+  quotedMD: number | null;
+  /** The same in story points, as DevOps holds them. */
+  spBurned: number;
+  spRemaining: number;
+  stories: number;
+  sized: number;
+  /** Under half the stories are sized: headroom is a floor. */
+  provisional: boolean;
+  /** Burn rate, MD per week; null with no rate. */
+  ratePerWeek: number | null;
   basis: string;
 }
 
-export function statStrip(row: PlanGroupRow, asOf: IsoDate): StatStrip {
+export function statStrip(row: PlanGroupRow): StatStrip {
   const { totals } = row;
-  const planned = totals.plannedToDateMD;
-  const remainingMD = Math.max(0, r4(totals.effort.backlogMD - totals.effort.burnedMD));
+  const e = totals.effort;
   return {
-    burnedMD: totals.effort.burnedMD,
-    inFlightMD: totals.effort.inFlightMD,
-    remainingMD,
+    burnedMD: e.burnedMD,
+    inFlightMD: e.inFlightMD,
+    remainingMD: Math.max(0, r4(e.backlogMD - e.burnedMD)),
+    backlogMD: e.backlogMD,
     headroomMD: totals.headroomMD,
-    behindMD: planned === null ? null : r4(planned - totals.effort.burnedMD),
-    need: paceNeeded(remainingMD, asOf, totals.forecast.planEnd),
-    deliveringPerWeek: totals.rate.mdPerWeek,
+    quotedMD: totals.quotedMD,
+    spBurned: row.sp.burned,
+    spRemaining: Math.max(0, r4(row.sp.backlog - row.sp.burned)),
+    stories: e.stories,
+    sized: e.sized,
+    provisional: isProvisional(e.stories, e.sized),
+    ratePerWeek: totals.rate.mdPerWeek,
     basis: rateBasisText(totals.rate),
   };
 }
@@ -322,15 +328,12 @@ export interface XY {
 }
 
 export interface BurnSeries {
-  /** Planned cumulative, piecewise linear: a start at 0 then each week's end. */
+  /** Planned cumulative, piecewise linear. Empty with planning off (no plan, no curve). */
   planned: XY[];
   /** Actual cumulative, stepped: the path points, corners included. */
   actual: XY[];
-  /** The last actual point, the forecast's start; null with no actual. */
+  /** The last actual point; null with no actual. */
   actualEnd: XY | null;
-  /** Dashed line from the last actual point to (finish, backlog); null when none. */
-  forecast: [XY, XY] | null;
-  late: boolean;
   backlogMD: number;
   quotedMD: number | null;
   today: number;
@@ -365,31 +368,23 @@ export function burnSeries(row: PlanGroupRow, asOf: IsoDate): BurnSeries {
       prev = p.cumulative;
     }
     // The line runs flat to today: nothing closing since the last week is a fact
-    // the chart should show, and the forecast starts where today's rule is.
+    // the chart should show.
     if (actual[actual.length - 1].x < today) actual.push({ x: today, y: prev });
     actualEnd = actual[actual.length - 1];
   }
 
   const backlogMD = totals.effort.backlogMD;
   const quotedMD = totals.quotedMD;
-  const { finish, planEnd, slipWeeks } = totals.forecast;
-  let fc: [XY, XY] | null = null;
-  const sized = totals.effort.sized > 0;
-  if (sized && finish !== null) {
-    const from = actualEnd ?? { x: today, y: totals.effort.burnedMD };
-    const to = { x: dayNum(finish), y: backlogMD };
-    if (to.x > from.x) fc = [from, to];
-  }
+  const { planEnd } = totals.forecast;
 
-  // No sized story is nothing to burn against: a plan's curve spreads the
-  // backlog, so without one it is a flat zero, not a plan to draw.
-  const empty = !sized;
+  // No sized story is nothing to burn against: without one the chart would be
+  // two rules at zero, not a burn to draw.
+  const empty = totals.effort.sized === 0;
 
   const xs = [
     today,
     ...planned.map((p) => p.x),
     ...actual.map((p) => p.x),
-    ...(fc ? [fc[1].x] : []),
     ...(planEnd !== null ? [dayNum(planEnd)] : []),
   ];
   const ys = [backlogMD, quotedMD ?? 0, ...planned.map((p) => p.y), ...actual.map((p) => p.y)];
@@ -411,8 +406,6 @@ export function burnSeries(row: PlanGroupRow, asOf: IsoDate): BurnSeries {
     planned,
     actual,
     actualEnd,
-    forecast: fc,
-    late: (slipWeeks ?? 0) > 0,
     backlogMD,
     quotedMD,
     today,
@@ -432,16 +425,9 @@ export function chartSummary(row: PlanGroupRow, asOf: IsoDate): string {
   const bits = [`Burn-up for ${row.label}, as of ${formatDate(asOf)}.`];
   bits.push(`Burned ${formatMD(e.burnedMD)} of a ${formatMD(e.backlogMD)} DevOps backlog.`);
   if (totals.quotedMD !== null) bits.push(`Quoted ${formatMD(totals.quotedMD)}.`);
-  const { finish, planEnd, slipWeeks } = totals.forecast;
+  if (row.overQuote) bits.push('The backlog is over the quote.');
+  const { planEnd } = totals.forecast;
   if (planEnd !== null) bits.push(`Plan ends ${formatDate(planEnd)}.`);
-  const read = forecastRead(totals);
-  if (finish === null || read === null) bits.push('No forecast finish.');
-  else if (read.text === 'sized work done') bits.push(`Sized work done; ${read.sub}.`);
-  else {
-    bits.push(
-      `Forecast finish ${formatDate(finish)}${slipWeeks === null ? '' : `, ${slipLabel(slipWeeks)}`}.`,
-    );
-  }
   return bits.join(' ');
 }
 

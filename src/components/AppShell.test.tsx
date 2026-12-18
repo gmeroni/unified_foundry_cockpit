@@ -1,14 +1,9 @@
-// Changing the quarter is a navigation that does not navigate.
+// The top nav: its links, its theme control, and what it no longer carries.
 //
-// The picker sits in the top nav and re-scopes every number on the page. Focus
-// does not move, the URL does not change, no heading changes, and the control
-// the user is standing on still reports the same role — so to a screen reader
-// the only evidence that the entire view was rewritten is a value inside a
-// listbox, which is not reliably announced and says nothing about the page
-// either way. This file pins the announcement that closes that gap, END TO END:
-// a real click on a real option, read out of the real live region. Testing the
-// announcer and the handler separately would have proved both halves worked
-// while they were wired to nothing.
+// THE QUARTER PICKER IS NOT HERE. It rendered in the first cluster on two routes
+// and not on the other four, so every link after it moved when you changed
+// page. It lives in Team and Project Estimates now (QuarterScope.tsx, whose own
+// test pins the announcement), and the bar is the same on every route.
 
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,9 +12,9 @@ import type { ReactNode } from 'react';
 import { AppShell } from './AppShell';
 import { SelectedQuarterProvider } from '@/state/quarter';
 
-// The quarter picker is only interactive on the views the quarter drives, and
-// '/demand' also gives the announcement a section name to check.
-vi.mock('next/navigation', () => ({ usePathname: () => '/demand' }));
+// The path is mutable so a test can prove the bar does not depend on it.
+let mockPath = '/demand';
+vi.mock('next/navigation', () => ({ usePathname: () => mockPath }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
@@ -46,50 +41,30 @@ function renderShell() {
   );
 }
 
-/** Open the picker and choose the first quarter that is not already selected. */
-async function pickAnotherQuarter(user: ReturnType<typeof userEvent.setup>): Promise<string> {
-  await user.click(screen.getByRole('button', { name: /^Quarter:/ }));
-  const options = screen.getAllByRole('option');
-  const target = options.find((o) => o.getAttribute('aria-selected') !== 'true');
-  if (!target) throw new Error('the seed offers only one quarter; this test needs two');
-  const key = target.textContent ?? '';
-  await user.click(target);
-  return key;
-}
-
-describe('AppShell quarter announcement', () => {
-  it('says nothing before the user touches the picker', () => {
-    // The live region has to exist from the start (assistive tech observes
-    // existing nodes), so "nothing announced" is an empty region, not a missing
-    // one — and an indicator that announces on mount would greet every page load
-    // with a quarter the user did not pick.
-    renderShell();
-    expect(screen.getByRole('status')).toHaveTextContent('');
+describe('AppShell', () => {
+  it('has no quarter picker, on any route', () => {
+    // The nav must be identical everywhere: a control present on two routes of
+    // six is what moved every following link by 132px.
+    for (const path of ['/', '/demand', '/plans', '/roadmap', '/contract', '/data']) {
+      mockPath = path;
+      renderShell();
+      expect(screen.queryByRole('button', { name: /^Quarter:/ })).not.toBeInTheDocument();
+      cleanup();
+    }
   });
 
-  it('announces the new quarter AND which view it just rewrote', async () => {
-    const user = userEvent.setup();
-    renderShell();
-    await pickAnotherQuarter(user);
-
-    // 'Project Estimates' is the nav label for /demand. Naming the view is the
-    // content of the announcement: "Q1 2027" alone tells a user their quarter
-    // changed, not that the page under them was rebuilt.
-    expect(screen.getByRole('status')).toHaveTextContent(
-      /^Q[1-4] 20\d{2} selected\. Project Estimates updated\.$/,
-    );
-  });
-
-  it('says the quarter out loud rather than reading out its storage key', async () => {
-    // 'Q3.26' is a key that happens to be legible. A screen reader voices it as
-    // a run of digits — "Q three point two six" — and a polite region is read
-    // once, in passing, with no way to go back and look at it.
-    const user = userEvent.setup();
-    renderShell();
-    const key = await pickAnotherQuarter(user);
-
-    expect(key).toMatch(/^Q[1-4]\.\d{2}$/); // the picker still shows the key…
-    expect(screen.getByRole('status').textContent).not.toContain(key); // …and it is not what is said
+  it('renders the same links and landmark whichever route is active', () => {
+    const shape = (path: string) => {
+      mockPath = path;
+      renderShell();
+      const out = [...screen.getByRole('navigation').querySelectorAll('a, button')].map((e) =>
+        e.textContent?.trim(),
+      );
+      cleanup();
+      return out;
+    };
+    expect(shape('/demand')).toEqual(shape('/plans'));
+    expect(shape('/')).toEqual(shape('/data'));
   });
 
   it('offers no Admin link by default, and one when the server says so', () => {

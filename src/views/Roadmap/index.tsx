@@ -24,12 +24,12 @@
 // handed `laneCount` and `continuations`, and why the page itself reads neither.
 //
 // THE QUARTER PICKER DOES NOT DRIVE IT. '/roadmap' is deliberately absent from
-// AppShell's QUARTER_DRIVEN set — this is a full-horizon page, like Contract —
+// the pages that render a QuarterScope — this is a full-horizon page, like Contract —
 // but a click DOES set the quarter, so the card it deep-links to exists.
 //
-// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css widens the
-// container past 1800 only for a page that declares a second region, with
-// `.shell:has(.layout) .shell__content > :not(.layout)` — a DIRECT-CHILD
+// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css caps every non-grid child at 1800 in a 2680
+// container, with
+// `.shell__content > :not(.layout)` — a DIRECT-CHILD
 // selector, so a wrapping <div> would absorb it and cancel the ultrawide
 // behaviour. The rhythm between the blocks is margin, in roadmap.css.
 //

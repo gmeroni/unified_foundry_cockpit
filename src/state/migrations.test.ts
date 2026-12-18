@@ -668,3 +668,28 @@ describe('v14 -> v15: the tag rules', () => {
     expect(migrate(raw).ok).toBe(false);
   });
 });
+
+describe('v15 -> v16: the delivery settings', () => {
+  it('supplies factor 1 and an EMPTY archive', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 15;
+    delete raw.deliveryConfig;
+    delete raw.burnArchive;
+    const result = migrate(raw);
+    expect(result.ok).toBe(true);
+    expect(result.data!.deliveryConfig).toEqual({ mdPerSp: 1 });
+    expect(result.data!.burnArchive).toEqual([]);
+  });
+
+  it('keeps values a mislabelled file already carries, and judges them', () => {
+    const raw = rawSeed();
+    raw.schemaVersion = 15;
+    raw.deliveryConfig = { mdPerSp: 0.5 };
+    raw.burnArchive = [{ projectName: 'Lumen' }];
+    const kept = migrate(raw).data!;
+    expect(kept.deliveryConfig).toEqual({ mdPerSp: 0.5 });
+    expect(kept.burnArchive).toEqual([{ projectName: 'Lumen' }]);
+    raw.deliveryConfig = { mdPerSp: 0 };
+    expect(migrate(raw).ok).toBe(false);
+  });
+});

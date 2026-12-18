@@ -427,7 +427,7 @@ describe('the prose', () => {
   // Each panel on screen has an entry in the rail's table of contents, and the
   // eyebrow counts the same array. A sixth panel cannot arrive half-registered.
   it('counts the panels from the array that renders them', () => {
-    expect(build().eyebrow).toBe('Shared setup · 6 panels · not per-user');
+    expect(build().eyebrow).toBe('Shared setup · 7 panels · not per-user');
   });
 });
 

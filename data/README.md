@@ -336,6 +336,20 @@ opposite sides of the snapshot line.
   import (past ones too, so the burn history moves with the backlog), and one
   whose project name no longer exists is shown stale and decides nothing. Where
   rules sit in the match order: `src/domain/plan.ts`, "THE MATCH RULES".
+- **`delivery_config`** is snapshot content too, and a singleton like `rate_config`:
+  `AppState.deliveryConfig`, one `{ mdPerSp }` — the man-days one DevOps story
+  point is worth. DevOps Effort is in story points and the quotations are in man-days;
+  Delivery plans multiplies by this one global factor so they compare. Set in
+  Data & Settings under "DevOps conversion". Strictly positive and finite (the
+  CHECKs refuse 0, negatives, NaN and Infinity). Schema v16 (migration
+  `0009_delivery_settings.sql`) inserts the row with 1, so a story point counts as
+  a man-day until somebody sets a real value.
+- **`burn_archive`** is snapshot content: `AppState.burnArchive`, one
+  `{ projectName }` per project name whose burn line is hidden because nobody
+  needs to monitor its burn rate any more. Archiving hides the line and deletes
+  nothing — no plan, link or quotation is touched — and Restore brings it back.
+  Identity is the name's key (case and spacing folded), as for `tagRules`; no
+  foreign key, since project names are open strings. Added by the same migration.
 - **`source_import`** is not. It holds the uploaded plan exports and DevOps
   extracts, append-only, one row per distinct payload (`payload_hash` is
   unique). Re-uploading content already stored adds no row but moves that

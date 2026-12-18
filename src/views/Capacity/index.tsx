@@ -24,9 +24,8 @@
 // NOTHING IS DERIVED IN THIS FILE except what the Add form needs to offer. The
 // numbers come out of capacityModel.ts.
 //
-// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css widens the
-// container past 1800 only for a page that declares a second region, and it
-// does it with `.shell:has(.layout) .shell__content > :not(.layout)` — a
+// A FRAGMENT, NOT A WRAPPER, AND THE SHELL IS WHY. AppShell.css caps every non-grid child at 1800 in a 2680
+// container, with `.shell__content > :not(.layout)` — a
 // DIRECT-CHILD selector, so the blocks have to be children of <main>. One
 // wrapper <div> around them caps the rail grid at 1800 on a 3440 screen and
 // quietly cancels the ultrawide behaviour. The Team page composes this as a

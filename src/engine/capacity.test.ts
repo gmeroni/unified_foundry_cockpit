@@ -48,6 +48,8 @@ function baseState(partial: Partial<AppState>): AppState {
     projectNames: [],
     planLinks: [],
     tagRules: [],
+    deliveryConfig: { mdPerSp: 1 },
+    burnArchive: [],
     meta: { appName: 'test', createdAt: '', updatedAt: '' },
     ...partial,
   };

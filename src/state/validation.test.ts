@@ -604,3 +604,53 @@ describe('validateAppState — the tag rules', () => {
     ).toEqual(['tagRules[1].tag repeats tagRules[0].tag, ignoring case']);
   });
 });
+
+describe('validateAppState — the delivery factor', () => {
+  it('accepts a positive finite factor', () => {
+    expect(errs((r) => (r.deliveryConfig = { mdPerSp: 0.8 }))).toEqual([]);
+  });
+
+  it('refuses a missing object and zero, negative, NaN, Infinity and non-number factors', () => {
+    expect(errs((r) => delete r.deliveryConfig)).toEqual(['deliveryConfig must be an object']);
+    for (const bad of [0, -1, Number.NaN, Infinity, '1', null]) {
+      expect(errs((r) => (r.deliveryConfig = { mdPerSp: bad }))).toEqual([
+        'deliveryConfig.mdPerSp must be a finite number > 0',
+      ]);
+    }
+  });
+});
+
+describe('validateAppState — the burn archive', () => {
+  it('accepts none and clean names', () => {
+    expect(errs((r) => (r.burnArchive = [{ projectName: 'A' }, { projectName: 'B C' }]))).toEqual(
+      [],
+    );
+  });
+
+  it('refuses a bad shape, with paths', () => {
+    expect(
+      errs(
+        (r) =>
+          (r.burnArchive = [
+            { projectName: '' },
+            { projectName: ' a' },
+            { projectName: 'a  b' },
+            {},
+          ]),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        'burnArchive[0].projectName must be a non-empty string',
+        'burnArchive[1].projectName must not start or end with whitespace',
+        'burnArchive[2].projectName must not contain runs of whitespace',
+        'burnArchive[3].projectName must be a non-empty string',
+      ]),
+    );
+  });
+
+  it('refuses one name twice, ignoring case', () => {
+    expect(
+      errs((r) => (r.burnArchive = [{ projectName: 'Lumen' }, { projectName: 'LUMEN' }])),
+    ).toEqual(['burnArchive[1].projectName repeats burnArchive[0].projectName, ignoring case']);
+  });
+});

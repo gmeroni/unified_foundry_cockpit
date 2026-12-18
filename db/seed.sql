@@ -14,7 +14,7 @@
 
 -- meta (1)
 INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_label, revision) VALUES
-  (1, 15, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
+  (1, 16, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
 
 -- rate_config (1)
 --
@@ -38,6 +38,18 @@ INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_l
 -- and 420, which was the real baseline budget.
 INSERT INTO rate_config (id, currency, baseline_threshold_md, baseline_rate, flex_simple_rate, flex_premium_rate, new_flex_simple_rate, new_flex_premium_rate) VALUES
   (1, 'EUR', 400, 800, 500, 1100, 380, 900);
+
+-- delivery_config (1)
+--
+-- One story point is one man-day until a person sets the real factor (Data &
+-- Settings). burn_archive is empty and so has no section.
+--
+-- UPSERT, unlike rate_config's plain INSERT: migration 0009 inserts this one row
+-- itself (databases that exist already need it), so the schema a seed lands on
+-- already holds it.
+INSERT INTO delivery_config (id, md_per_sp) VALUES
+  (1, 1)
+ON CONFLICT (id) DO UPDATE SET md_per_sp = EXCLUDED.md_per_sp;
 
 -- period_month (3)
 INSERT INTO period_month (seq, month_key) VALUES

@@ -394,6 +394,22 @@ const ELEMENT: Record<
       e.push(`${at}.projectName must be null or a non-empty string with no surrounding whitespace`);
     }
   },
+
+  // Archived burn lines (schema v16). `burn_archive_project_name_trimmed` one round
+  // trip earlier and with a path. Two names that differ only by case are ONE entry,
+  // which is the app's rule (src/state/validation.ts) and not the database's. A
+  // MISSING `burnArchive` is refused by the array check every collection gets,
+  // which is what stops a v15 tab erasing the archive
+  // (db/migrations/0009_delivery_settings.sql).
+  burnArchive: (b, at, e) => {
+    if (
+      !isString(b.projectName) ||
+      b.projectName === '' ||
+      b.projectName !== b.projectName.trim()
+    ) {
+      e.push(`${at}.projectName must be a non-empty string with no surrounding whitespace`);
+    }
+  },
 };
 
 function isFundingSource(value: unknown): boolean {
@@ -506,6 +522,21 @@ export function parseSnapshot(body: string): ParseResult {
         errors.push(`rateConfig.${key} must be a finite number >= 0`);
       }
     }
+  }
+
+  // `delivery_config` (schema v16): one strictly positive, finite number. Strictly,
+  // because 0 would zero every burn figure; the finite half is what the column's
+  // CHECK refuses and this refuses a round trip earlier. A MISSING object is refused
+  // here, which is what stops a v15 tab erasing the factor.
+  const delivery = raw.deliveryConfig;
+  if (!isRecord(delivery)) {
+    errors.push('deliveryConfig must be an object');
+  } else if (
+    typeof delivery.mdPerSp !== 'number' ||
+    !Number.isFinite(delivery.mdPerSp) ||
+    delivery.mdPerSp <= 0
+  ) {
+    errors.push('deliveryConfig.mdPerSp must be a finite number > 0');
   }
 
   for (const key of APP_STATE_COLLECTIONS) {

@@ -287,6 +287,29 @@ export interface TagRule {
   projectName: string | null;
 }
 
+/**
+ * How DevOps effort converts to man-days (`AppState.deliveryConfig`, schema
+ * v16). DevOps `Effort` is in STORY POINTS (the 0.5/1/2/3/5/8/13 scale), the
+ * quotations are in man-days, and the two only compare once one is converted.
+ * One global factor; 1 until someone sets it, so no figure moves by default.
+ * Applied once, in the Plans view model, before matching and effort sums.
+ */
+export interface DeliveryConfig {
+  /** Man-days per story point. Finite and > 0. */
+  mdPerSp: number;
+}
+
+/**
+ * A project name hidden from the Burn view (`AppState.burnArchive`, schema
+ * v16): its burn no longer needs watching. Its stories still match the name,
+ * so they do not fall into "unmatched"; they are only left out of the burn
+ * rows, totals, hero and chart. Compared by `projectNameKey`.
+ */
+export interface BurnArchiveEntry {
+  /** The project name as the ledger showed it, trimmed and whitespace-collapsed. */
+  projectName: string;
+}
+
 // ---------------------------------------------------------------------------
 // Matching
 // ---------------------------------------------------------------------------

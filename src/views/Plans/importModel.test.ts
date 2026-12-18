@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DevopsCleaning, NameRef, PlanExport } from '@/domain/plan';
 import { cleanDevopsCsv } from '@/plans/parseDevopsCsv';
-import { devopsReview, planReview } from './importModel';
+import { IMPORT_COPY, devopsReview, planReview } from './importModel';
 
 const NAMES: NameRef[] = [
   { key: 'harbour', name: 'Harbour' },
@@ -46,7 +46,23 @@ describe('devopsReview', () => {
   });
 
   it('warns when under half the stories carry an effort', () => {
-    expect(line(lines, 'sized')).toMatchObject({ value: '1 of 5 stories, 3 MD', tone: 'warn' });
+    expect(line(lines, 'sized')).toMatchObject({
+      value: '3 SP of effort on 1 sized story (of 5 stories)',
+      tone: 'warn',
+    });
+  });
+
+  it('speaks story points, never man-days: the review describes the file', () => {
+    const text = lines.map((l) => `${l.label} ${l.value}`).join('\n');
+    expect(text).toContain('SP');
+    expect(text).not.toMatch(/\bMD\b/);
+    expect(text).not.toMatch(/man-days/i);
+    expect(IMPORT_COPY.devops.says).toContain('story points');
+    expect(IMPORT_COPY.devops.says).not.toMatch(/man-days/i);
+  });
+
+  it('points the unmatched stories at the Mapping view', () => {
+    expect(line(lines, 'unmatched')?.value).toContain('The Mapping view lists them');
   });
 
   it('says how the dates were read', () => {
