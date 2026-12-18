@@ -13,6 +13,10 @@
 // NOTHING IS WRITTEN UNTIL THE PERSON CHANGES SOMETHING. Persisting on every
 // render would write the defaults over a stored value in the window before the
 // load effect has run; `update` is the only writer.
+//
+// ONE USER-PREFS CELL PER (storage, sub), SHARED BY EVERY CALLER. The table, the
+// drawer and the header each call useUserPrefs; a cell per hook would leave the
+// table showing the old date format until a reload after the header changed it.
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { TlFilter } from '@/engine/timelines';
@@ -90,7 +94,11 @@ export interface ViewPrefsApi {
 const SERVER_VIEW_PREFS = defaultViewPrefs();
 const SERVER_USER_PREFS = defaultUserPrefs();
 
-export function useViewPrefs(sub: string, boardId: string, options: UseViewPrefsOptions = {}): ViewPrefsApi {
+export function useViewPrefs(
+  sub: string,
+  boardId: string,
+  options: UseViewPrefsOptions = {},
+): ViewPrefsApi {
   const { urlParams = null, knownPersonIds } = options;
   const storage = options.storage === undefined ? browserStorage() : options.storage;
   const urlKey = urlParams?.toString() ?? '';
@@ -103,7 +111,10 @@ export function useViewPrefs(sub: string, boardId: string, options: UseViewPrefs
       makeCell<ViewPrefs>(() => {
         if (sub === '') return defaultViewPrefs();
         const stored = loadViewPrefs(storage, sub, boardId);
-        let filter: TlFilter = resolveInitialFilter(urlKey === '' ? null : new URLSearchParams(urlKey), stored.filter);
+        let filter: TlFilter = resolveInitialFilter(
+          urlKey === '' ? null : new URLSearchParams(urlKey),
+          stored.filter,
+        );
         if (peopleRef) filter = pruneFilter(filter, peopleRef);
         return { ...stored, filter };
       }),
@@ -115,7 +126,10 @@ export function useViewPrefs(sub: string, boardId: string, options: UseViewPrefs
   const update = useCallback<ViewPrefsApi['update']>(
     (patch) => {
       const prev = cell.get();
-      const next = sanitizeViewPrefs({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) });
+      const next = sanitizeViewPrefs({
+        ...prev,
+        ...(typeof patch === 'function' ? patch(prev) : patch),
+      });
       if (sub !== '') saveViewPrefs(storage, sub, boardId, next);
       cell.set(next);
     },
@@ -136,12 +150,28 @@ export interface UserPrefsApi {
   update(patch: Partial<UserPrefs>): void;
 }
 
+const NO_STORAGE = {};
+const userCells = new WeakMap<object, Map<string, Cell<UserPrefs>>>();
+
+function userCell(storage: PrefsStorage | null, sub: string): Cell<UserPrefs> {
+  if (sub === '') return makeCell<UserPrefs>(defaultUserPrefs);
+  const key: object = storage ?? NO_STORAGE;
+  let bySub = userCells.get(key);
+  if (!bySub) {
+    bySub = new Map();
+    userCells.set(key, bySub);
+  }
+  let cell = bySub.get(sub);
+  if (!cell) {
+    cell = makeCell<UserPrefs>(() => loadUserPrefs(storage, sub));
+    bySub.set(sub, cell);
+  }
+  return cell;
+}
+
 export function useUserPrefs(sub: string, storageArg?: PrefsStorage | null): UserPrefsApi {
   const storage = storageArg === undefined ? browserStorage() : storageArg;
-  const cell = useMemo(
-    () => makeCell<UserPrefs>(() => (sub === '' ? defaultUserPrefs() : loadUserPrefs(storage, sub))),
-    [sub, storage],
-  );
+  const cell = useMemo(() => userCell(storage, sub), [sub, storage]);
   const prefs = useSyncExternalStore(cell.subscribe, cell.get, () => SERVER_USER_PREFS);
 
   const update = useCallback<UserPrefsApi['update']>(
