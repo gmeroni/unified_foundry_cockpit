@@ -352,7 +352,27 @@ title, effort, state, parent, tags and the two dates. Task owners, plan leads, e
 addresses, Assigned To and the planning tool's own sync blobs are dropped
 before the upload. `db/sources.ts` then validates the body and **rebuilds** it
 field by field, so nothing undeclared is stored even if a client sends it, and
-owner and lead are stored as `''` whatever arrives.
+owner and lead are stored as `''` whatever arrives. It also strips e-mail
+addresses from titles and names and drops any tag that carries one
+(`src/plans/privacy.ts`), so a field the parser missed still stores none.
+
+**An import is reviewed before it is stored.** The drop zone reads, cleans and
+matches the file and shows what happened: items and live stories read, how
+many carry an effort, how the Closed Dates were read, rows repaired or left
+out, the people columns not read, and the match result. Nothing is sent until
+the editor presses Store. The cleaning (`cleanDevopsCsv`) exists because an
+extract opened and saved in European-locale Excel comes back altered:
+
+- the Tags spill into blank-headed columns, which are read as tags;
+- dates Excel could misread are rewritten day-first while the rest stay
+  month-first text, so the whole column is read month/day (the file's header
+  comment gives the evidence rule);
+- a `;` inside a title splits the row: it is rebuilt only when exactly one
+  state token makes every position certain, otherwise it is left out and named
+  in the review.
+
+Export straight from DevOps and upload the file untouched to avoid all three.
+
 The 26-import history is what the burn rate falls back on when an extract has
 no Closed Date column (`src/engine/burn.ts`).
 
