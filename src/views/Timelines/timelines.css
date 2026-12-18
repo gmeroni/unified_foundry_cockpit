@@ -1,0 +1,3 @@
+/* Timelines frame, pages and shared primitives (shell, home, board frame,
+   drawer, people, activity, commercial, ui/). Owned by the shell sheet;
+   every rule is scoped under .tl-root. See docs/timelines/design.md. */
