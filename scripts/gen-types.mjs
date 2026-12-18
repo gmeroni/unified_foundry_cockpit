@@ -42,6 +42,10 @@ const SQL_TO_TS = {
   // midnight, Neon at local midnight). db/pg.ts installs an identity parser for
   // OID 1082 in both, so the row really does carry 'YYYY-MM-DD'.
   date: 'string',
+  // Deliberately `unknown`, said out loud rather than left to the fallback:
+  // `source_import.payload` is a parsed PlanExport or DevopsExport, which only
+  // db/sources.ts (the one reader) narrows. A cast anywhere else is a bug.
+  jsonb: 'unknown',
 };
 
 /** snake_case -> PascalCase, singular table name -> interface name. */
@@ -121,6 +125,8 @@ const COLLECTION_TABLES = {
   sow: 'sows',
   business_day_override: 'businessDayOverrides',
   project_name: 'projectNames',
+  plan_link: 'planLinks',
+  devops_tag_rule: 'tagRules',
 };
 
 /** snake_case column -> the domain's camelCase field. `md` is an acronym in this domain. */

@@ -35,11 +35,19 @@
 //     because the headline is now a computed claim about the roster.
 
 import { render, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AREAS } from '@/domain/period';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { useStore } from '@/state/store';
-import { Capacity } from './index';
+import { Team } from '@/views/Team';
+
+// The roster is a VIEW of the Team page now, reached by `?view=roster`, so these
+// render the page with that address. `next/navigation` has no App Router
+// context in a unit render; the mock is the address bar.
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams('view=roster'),
+  useRouter: () => ({ replace: () => {}, push: () => {}, refresh: () => {} }),
+}));
 
 const s = () => useStore.getState();
 
@@ -65,7 +73,7 @@ function repointRosterOffConstant() {
 function renderCapacity() {
   return render(
     <SelectedQuarterProvider>
-      <Capacity />
+      <Team />
     </SelectedQuarterProvider>,
   );
 }
@@ -77,15 +85,6 @@ function figure(container: HTMLElement, label: string): HTMLElement {
   );
   expect(tile, `no "${label}" figure in the hero`).toBeTruthy();
   return tile as HTMLElement;
-}
-
-/** The number printed under a hero figure's label, e.g. Areas staffed. */
-function figureValue(container: HTMLElement, label: string): number {
-  // `.fig__v` holds the figure and, for some tiles, a trailing unit span —
-  // the unit is not part of the number, so it is stripped rather than parsed.
-  const v = figure(container, label).querySelector('.fig__v');
-  const unit = v?.querySelector('.fig__u')?.textContent ?? '';
-  return Number((v?.textContent ?? '').replace(unit, '').trim());
 }
 
 /** The note under a hero figure's value. */
@@ -126,21 +125,37 @@ describe('Capacity renders a roster the AREAS constant does not list', () => {
       `Headcount says ${headcount} and there are ${sections.length} grids`,
     ).toBeGreaterThan(0);
 
-    // "Areas staffed" read 0 next to a Headcount of 15. It must agree now.
-    expect(figureValue(container, 'Areas staffed')).toBe(sections.length);
+    // "Areas staffed" read 0 next to a Headcount of 15. The Team hero no longer
+    // carries that figure, so the cross-check is against the roster itself:
+    // every area somebody is staffed on has exactly one grid.
+    const quarter = quarterOf(container);
+    const staffed = new Set(
+      s()
+        .data.resourceQuarters.filter((m) => m.quarterKey === quarter)
+        .map((m) => m.resourceId),
+    );
+    const areas = new Set(
+      s()
+        .data.resources.filter((r) => staffed.has(r.id))
+        .map((r) => r.area),
+    );
+    expect(sections.length).toBe(areas.size);
   });
 
-  it('names the areas in the figure, so the count cannot drift from the grids', () => {
+  it('counts the same people in the hero as the grids hold, so the two cannot drift', () => {
     repointRosterOffConstant();
 
     const { container } = renderCapacity();
 
-    // STRONGER THAN THE INTEGER IT REPLACES. "Areas staffed 2" over sections
-    // called Platform and Delivery would have passed the old assertion.
-    const named = figureNote(container, 'Areas staffed')
-      .split('·')
-      .map((part) => part.trim().replace(/\s+[\d.]+$/, ''));
-    expect(named).toEqual(sectionTitles(container));
+    // THE AREAS FIGURE THIS REPLACES NAMED ITS AREAS; the Team hero has three
+    // figures and none is areas. The invariant it protected was "what the hero
+    // counts is what the grids show", and the headcount carries it: 15 people
+    // over zero grids was the bug as the user met it.
+    const note = figureNote(container, 'Staffed supply');
+    const headcount = Number(/^(\d+) /.exec(note)?.[1]);
+    const inGrids = container.querySelectorAll('.capacity__section [aria-label^="Rename "]').length;
+    expect(headcount).toBeGreaterThan(0);
+    expect(inGrids).toBe(headcount);
   });
 
   it('gives every area in the data its own section, in the helper’s order', () => {

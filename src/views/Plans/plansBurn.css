@@ -1,0 +1,509 @@
+/* Delivery plans, Burn view: the delivery-group ledger, the stat strip and the
+   burn-up chart. Prefix `pb-`. Imported once, by app/globals.css.
+
+   Tokens only: keylines, no shadows, no translucency (the track and tints are
+   opaque mixes over the surface). Indigo is the focus ring and nothing else on
+   this page; a selected group is marked by the words "In chart", a neutral
+   ground and a heavier name, so it reads in the dark theme and in greyscale.
+   Browser baseline: Widely available only. */
+
+/* ---- layout ---------------------------------------------------------------
+   The rail is first in the DOM so that, stacked below 1400, the chart sits above
+   the ledger (see PlanBurn.tsx). From 1400 the grid puts it back in the second
+   column; `.layout` already declares the two tracks. A page with no rail takes
+   one track: (0,2,0) beats `.layout`'s own at every width. */
+.layout.pb-layout--solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1400px) {
+  .pb-layout > .pb-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .pb-layout > .pb-aside {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.pb-main {
+  min-width: 0;
+}
+
+.pb-rail__t {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.pb-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.pb-faint {
+  color: var(--c-text-faint);
+}
+
+/* ---- ledger --------------------------------------------------------------- */
+
+/* Narrow screens scroll the table rather than crush the group names. */
+.pb-scroll {
+  overflow-x: auto;
+}
+
+.pb-ledger {
+  inline-size: 100%;
+  min-inline-size: 760px;
+  border-collapse: collapse;
+  font-size: var(--fs-md);
+}
+
+.pb-ledger th,
+.pb-ledger td {
+  padding: var(--sp-2) var(--sp-3);
+  text-align: right;
+  vertical-align: baseline;
+  font-weight: 400;
+}
+
+.pb-ledger th:first-child,
+.pb-ledger td:first-child,
+.pb-ledger .pb-l {
+  text-align: left;
+}
+
+/* A figure never breaks between its number and its unit: "115.5 / MD" on two
+   lines read as two values at 1920 beside the rail. The name column is the
+   one that gives way. */
+.pb-group__row > td {
+  white-space: nowrap;
+}
+/* (0,2,1). The forecast is words ("sized work done", "no plan end"), not a
+   figure and its unit: it wraps, so at 1920 the column fits beside the rail
+   instead of scrolling out of sight. Its dates carry no-break spaces. */
+.pb-group__row > td.pb-fc,
+.pb-fc > .pb-wk {
+  white-space: normal;
+}
+
+/* Labels in the sans, figures in the mono (`.num` is on the table). */
+.pb-ledger thead th,
+.pb-ledger tbody th,
+.pb-ledger tfoot th,
+.pb-quiet td,
+.pb-pick {
+  font-family: var(--font-sans);
+}
+
+.pb-ledger thead th {
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+  border-bottom: var(--keyline);
+  white-space: nowrap;
+}
+
+.pb-group > tr:first-child > *,
+.pb-quiet td,
+.pb-unlinked__h {
+  border-top: var(--keyline);
+}
+
+/* Beside the chart the ledger has ~930px at every wide viewport (the page caps
+   its width): eight columns fit only if the names give way first. */
+.pb-group__name {
+  min-inline-size: 13rem;
+}
+
+.pb-group.is-selected {
+  background: var(--c-neutral-weak);
+}
+
+.pb-group.is-selected .pb-pick__n {
+  font-weight: 700;
+}
+
+/* The selection is a real button: the name is its label. */
+.pb-pick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  max-inline-size: 100%;
+  margin: 0;
+  padding: var(--sp-0) var(--sp-1);
+  margin-inline-start: calc(var(--sp-1) * -1);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--c-text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pb-pick:hover .pb-pick__n {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.pb-pick:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.pb-tag {
+  font-size: var(--fs-xs);
+  padding-block: var(--sp-0);
+}
+
+.pb-sub {
+  display: block;
+  margin-top: var(--sp-0);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+  font-family: var(--font-sans);
+}
+
+.pb-sub--left {
+  margin-inline-start: var(--sp-1);
+}
+
+.pb-sub--inline {
+  display: inline;
+  margin-inline-start: var(--sp-3);
+  font-weight: 400;
+}
+
+.pb-fig {
+  font-weight: 600;
+}
+
+.pb-pos {
+  color: var(--c-surplus);
+}
+
+.pb-neg {
+  color: var(--c-deficit);
+}
+
+/* Coverage: the reliability of the row's own figures. Low coverage is said in
+   words ("provisional" under the headroom) and in the warn ink here. */
+.pb-cov__note {
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
+.pb-cov__note.is-warn {
+  color: var(--c-warn);
+  font-weight: 600;
+}
+
+/* The slip: the words carry it ("+3 wk", "on plan"); the ink repeats it. */
+.pb-wk {
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pb-wk--late {
+  color: var(--c-deficit);
+}
+
+.pb-wk--early {
+  color: var(--c-surplus);
+}
+
+.pb-wk--even {
+  color: var(--c-text-muted);
+}
+
+/* Plan rows: schedule only. */
+.pb-ledger .pb-plan > * {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  padding-block: var(--sp-1);
+}
+
+.pb-ledger .pb-plan > .pb-plan__name {
+  padding-inline-start: var(--sp-5);
+  font-weight: 400;
+}
+
+.pb-ledger .pb-plan > .pb-plan__prog {
+  text-align: left;
+}
+
+.pb-plan__prog > * + * {
+  margin-inline-start: var(--sp-2);
+}
+
+.pb-prog {
+  display: inline-block;
+  inline-size: 64px;
+  block-size: 6px;
+  vertical-align: middle;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--c-text) 10%, var(--c-surface));
+  overflow: hidden;
+}
+
+.pb-prog__fill {
+  display: block;
+  block-size: 100%;
+  background: var(--c-text-muted);
+}
+
+.pb-plan__end {
+  white-space: nowrap;
+}
+
+/* The folded and explanatory lines. */
+.pb-quiet td {
+  text-align: left;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  padding-block: var(--sp-3);
+}
+
+.pb-ledger .pb-unlinked > tr > .pb-unlinked__h {
+  text-align: left;
+  padding-block: var(--sp-3) var(--sp-1);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.pb-unlinked__h .pb-sub {
+  color: var(--c-text-faint);
+}
+
+.pb-ledger tfoot th,
+.pb-ledger tfoot td {
+  border-top: 1px solid var(--c-text);
+  padding-block: var(--sp-3);
+  font-weight: 600;
+}
+
+/* ---- stat strip ------------------------------------------------------------
+   One inline row; a count meeting man-days is in brackets on the value's own
+   line, a size quieter. In the rail it wraps to two across. */
+.pb-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: var(--sp-4) var(--sp-5);
+  margin-top: var(--sp-4);
+  padding-block: var(--sp-4);
+  border-block: var(--keyline);
+}
+
+.pb-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-inline-size: 0;
+}
+
+.pb-stat__label {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-text-muted);
+}
+
+.pb-stat__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--sp-1);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  color: var(--c-text);
+}
+
+.pb-stat__value--deficit {
+  color: var(--c-deficit);
+}
+
+.pb-stat__value--surplus {
+  color: var(--c-surplus);
+}
+
+.pb-stat__md {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--c-text-muted);
+}
+
+.pb-stat__value--deficit .pb-stat__md,
+.pb-stat__value--surplus .pb-stat__md {
+  color: inherit;
+}
+
+.pb-stat__sub {
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--c-text-faint);
+}
+
+/* ---- chart ----------------------------------------------------------------- */
+
+.pb-chart {
+  margin: 0;
+}
+
+.pb-chart__box {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.pb-chart__svg {
+  display: block;
+  block-size: auto;
+  overflow: visible;
+  font-family: var(--font-sans);
+}
+
+.pb-chart__empty {
+  margin: 0;
+  max-inline-size: 52ch;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  color: var(--c-text-muted);
+}
+
+.pb-grid {
+  stroke: var(--c-border);
+  stroke-width: 1;
+}
+
+.pb-axis {
+  stroke: var(--c-border-strong);
+  stroke-width: 1;
+}
+
+.pb-tick {
+  fill: var(--c-text-faint);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The two reference rules: solid for the backlog, dash-dot for the quote. */
+.pb-rule {
+  stroke-width: 1.25;
+}
+
+.pb-rule--backlog {
+  stroke: var(--c-text-muted);
+}
+
+.pb-rule--quoted {
+  stroke: var(--c-text-faint);
+  stroke-dasharray: 10 3 2 3;
+}
+
+.pb-vrule {
+  stroke-width: 1.25;
+}
+
+.pb-vrule--today {
+  stroke: var(--c-text);
+}
+
+.pb-vrule--end {
+  stroke: var(--c-text-muted);
+  stroke-dasharray: 4 3;
+}
+
+.pb-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Planned: muted, dotted. Actual: body ink, solid, heavy. Forecast: neutral
+   dashes, deficit ink when it lands after the plan's end. */
+.pb-line--planned {
+  stroke: var(--c-text-muted);
+  stroke-width: 2;
+  stroke-dasharray: 0.5 5;
+}
+
+.pb-line--actual {
+  stroke: var(--c-text);
+  stroke-width: 2.75;
+  stroke-linejoin: miter;
+  stroke-linecap: butt;
+}
+
+.pb-line--forecast {
+  stroke: var(--c-neutral);
+  stroke-width: 2.25;
+  stroke-dasharray: 7 5;
+  stroke-linecap: butt;
+}
+
+.pb-line--forecast.is-late {
+  stroke: var(--c-deficit);
+}
+
+.pb-dot--actual {
+  fill: var(--c-text);
+}
+
+.pb-dot--forecast {
+  fill: var(--c-bg);
+  stroke: var(--c-neutral);
+  stroke-width: 2;
+}
+
+.pb-dot--forecast.is-late {
+  stroke: var(--c-deficit);
+}
+
+/* Direct labels carry an opaque halo in the page ground, so a label crossing a
+   rule stays readable without a translucent plate. */
+.pb-lbl {
+  fill: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--c-bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.pb-lbl--strong,
+.pb-lbl--actual {
+  fill: var(--c-text);
+  font-weight: 700;
+}
+
+.pb-lbl--forecast {
+  fill: var(--c-neutral);
+  font-weight: 700;
+}
+
+.pb-lbl--forecast.is-late {
+  fill: var(--c-deficit);
+}
+
+.pb-lbl--rule {
+  fill: var(--c-text-muted);
+}

@@ -142,15 +142,29 @@ export function unionEstimateMonths(projects: ReadonlyArray<Project>, period: Pe
  * had to remember to recompute it by hand -- `replaceAll` and `resetToSeed` did
  * not, so an imported file with a stale union stayed stale. Routing every
  * project change through here makes forgetting impossible.
+ *
+ * IT ALSO PRUNES `planLinks` TO THE PROJECTS THAT REMAIN, for the same reason
+ * and by the same route. A link whose project is gone is dangling, and the
+ * database's `ON DELETE CASCADE` does not help the client: its next snapshot
+ * would carry the link and `plan_link.project_id`'s foreign key would answer
+ * the whole save 400 (db/migrations/0008_plans.sql). Every path that removes a
+ * project -- `removeProject`, `replaceAll` (Data -> Import), `resetToSeed` --
+ * already goes through here, so none of them can forget. The links array keeps
+ * its identity when nothing is pruned, so an unrelated edit does not look like
+ * a links change.
  */
 export function withProjects(
   data: AppState,
   projects: Project[],
   changes: Partial<AppState> = {},
 ): AppState {
+  const links = changes.planLinks ?? data.planLinks;
+  const live = new Set(projects.map((p) => p.id));
+  const kept = links.filter((l) => live.has(l.projectId));
   return touch(data, {
     ...changes,
     projects,
+    planLinks: kept.length === links.length ? links : kept,
     estimateMonths: unionEstimateMonths(projects, data.period),
   });
 }

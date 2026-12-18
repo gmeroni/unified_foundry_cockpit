@@ -29,6 +29,12 @@ export interface DbBusinessDayOverride {
   seq: number;
 }
 
+export interface DbDevopsTagRule {
+  tag: string;
+  project_name: string | null;
+  seq: number;
+}
+
 export interface DbEstimate {
   row_id: string;
   month_key: string;
@@ -69,6 +75,12 @@ export interface DbMeta {
 export interface DbPeriodMonth {
   seq: number;
   month_key: string;
+}
+
+export interface DbPlanLink {
+  project_id: string;
+  plan_id: string;
+  seq: number;
 }
 
 export interface DbProject {
@@ -146,6 +158,16 @@ export interface DbSkillProfile {
   ord: number;
 }
 
+export interface DbSourceImport {
+  id: string;
+  kind: string;
+  imported_at: string;
+  imported_by: string | null;
+  source_label: string;
+  payload_hash: string;
+  payload: unknown;
+}
+
 export interface DbSow {
   code: string;
   seq: number;
@@ -162,12 +184,14 @@ export interface TableRows {
   allocation: DbAllocation;
   app_user: DbAppUser;
   business_day_override: DbBusinessDayOverride;
+  devops_tag_rule: DbDevopsTagRule;
   estimate: DbEstimate;
   estimate_month: DbEstimateMonth;
   estimate_row: DbEstimateRow;
   funding_source: DbFundingSource;
   meta: DbMeta;
   period_month: DbPeriodMonth;
+  plan_link: DbPlanLink;
   project: DbProject;
   project_estimate_month: DbProjectEstimateMonth;
   project_name: DbProjectName;
@@ -177,5 +201,6 @@ export interface TableRows {
   resource_quarter: DbResourceQuarter;
   schema_migrations: DbSchemaMigrations;
   skill_profile: DbSkillProfile;
+  source_import: DbSourceImport;
   sow: DbSow;
 }

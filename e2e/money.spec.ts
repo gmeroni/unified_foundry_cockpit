@@ -102,7 +102,7 @@ async function moneyOn(page: Page): Promise<string[]> {
 // change worth a deliberate re-pin, and this is the assertion that would see it.
 const MONEY: Record<RouteName, string[]> = {
   cockpit: [],
-  capacity: [],
+  roster: [],
   // The screen now names its BASIS everywhere a figure appears, for the reason
   // Contract's pin below records: the app holds two euro figures for the same
   // work and this page printed both with nothing between them saying they were
@@ -162,6 +162,8 @@ const MONEY: Record<RouteName, string[]> = {
   // cost. Not "the page is unwired": every gutter shows an em dash. Give any
   // seed project an estimate and this pin has to grow, row order first.
   roadmap: [],
+  // Man-days only, by design: the plans page reads DevOps effort, never money.
+  plans: [],
   contract: [
     // The screen names its BASIS everywhere a figure appears, because the app
     // holds two euro figures for the same work and the old page printed both

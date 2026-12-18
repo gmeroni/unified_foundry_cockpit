@@ -512,8 +512,8 @@ function ledeFor(args: {
 
   return (
     `${head}${spread}. ${countWord(shortCells).replace(/^\w/, (c) => c.toUpperCase())} ` +
-    `${plural(shortCells, 'cell')} ${shortCells === 1 ? 'breaks' : 'break'} ` +
-    `the ±${TOLERANCE} FTE tolerance${tail}.`
+    `${plural(shortCells, 'cell')} ${shortCells === 1 ? 'is' : 'are'} ` +
+    `short by more than ${TOLERANCE} FTE${tail}.`
   );
 }
 

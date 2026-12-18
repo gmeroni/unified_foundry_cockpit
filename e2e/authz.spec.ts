@@ -472,13 +472,13 @@ test.describe('revoking a live editor', () => {
       // ------------------------------------------------------------------
       expect((await editor.get(STATE_URL)).status()).toBe(200);
 
-      await gotoRoute(page, 'capacity');
+      await gotoRoute(page, 'cockpit');
       await page.getByRole('navigation').getByRole('link', { name: NAV_LABEL.demand }).click();
       await expect(landmark(page, 'demand')).toBeVisible();
-      // Back to capacity, so the client-side hop after the revocation is the
+      // Back to the Team page, so the client-side hop after the revocation is the
       // same hop that just worked -- one variable between the two.
-      await page.getByRole('navigation').getByRole('link', { name: NAV_LABEL.capacity }).click();
-      await expect(landmark(page, 'capacity')).toBeVisible();
+      await page.getByRole('navigation').getByRole('link', { name: NAV_LABEL.cockpit }).click();
+      await expect(landmark(page, 'cockpit')).toBeVisible();
 
       // ------------------------------------------------------------------
       // Revoked, by the admin, through the panel's own API.

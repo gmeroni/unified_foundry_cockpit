@@ -9,6 +9,7 @@ import type { AppState } from '@/domain/types';
 import type { CapacitySlice } from './capacity';
 import type { ContractSlice } from './contract';
 import type { EstimatesSlice } from './estimates';
+import type { PlansSlice } from './plans';
 import type { ProjectNamesSlice } from './projectNames';
 import type { ProjectsSlice } from './projects';
 import type { SettingsSlice } from './settings';
@@ -24,7 +25,8 @@ export type CockpitStore = DataSlice &
   EstimatesSlice &
   ContractSlice &
   SettingsSlice &
-  ProjectNamesSlice;
+  ProjectNamesSlice &
+  PlansSlice;
 
 /** A slice creator: sees the whole store, contributes only its own actions. */
 export type Slice<T> = StateCreator<CockpitStore, [], [], T>;

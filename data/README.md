@@ -317,6 +317,73 @@ difference: a verb nobody implements is answered by Next, not by us, and Next's
 405 carries no `Allow` header — so `DELETE` and `PATCH` are exported from the
 route for the sole purpose of reaching `db/api.ts` and getting one.
 
+## Plan sources: imports that are not the snapshot
+
+Schema v15 (migration `0008_plans.sql`) adds two tables, and they live on
+opposite sides of the snapshot line.
+
+- **`plan_link`** is snapshot content: `AppState.planLinks`, one
+  `{ projectId, planId }` per link, many-to-many, autosaved through
+  `PUT /api/state` like any edit. `project_id` cascades on delete;
+  `plan_id` has no foreign key, because a plan that drops out of the next export
+  must not make every later save a 400. The Delivery plans page lists such links
+  as stale rather than hiding them.
+- **`devops_tag_rule`** is snapshot content too: `AppState.tagRules`, one
+  `{ tag, projectName }` per DevOps tag that names no project, made with
+  "Assign" in the Links view's matching report. `projectName` null means "not
+  project work": those stories are counted nowhere but no longer listed as
+  unmatched. A rule never beats a tag that is a project name, applies to every
+  import (past ones too, so the burn history moves with the backlog), and one
+  whose project name no longer exists is shown stale and decides nothing. Where
+  rules sit in the match order: `src/domain/plan.ts`, "THE MATCH RULES".
+- **`source_import`** is not. It holds the uploaded plan exports and DevOps
+  extracts, append-only, one row per distinct payload (`payload_hash` is
+  unique). Re-uploading content already stored adds no row but moves that
+  row's date to now, so it is the latest again (`insertSourceImport`). It is outside
+  `CLEAR_ORDER` and `NOT_IN_THE_SNAPSHOT` says so, for the reason `app_user`
+  is: a stale tab's autosave, a Reset or an import of a JSON file must never
+  erase an upload, and an upload must never 409 somebody's autosave.
+
+```
+GET  /api/plans   200 PlanSources       the latest of each kind + up to 26 of each   viewer
+POST /api/plans   201 { import }        the body is a PlanSourceUpload               editor
+                  200 { duplicate }     the same payload is already stored; its date moves to now
+                  400 { error }         not an upload (db/sources.ts names the path)
+                  413 { error }         over 2 MB, counted on bytes read
+                  403 / 401             role / session, before the body is read
+```
+
+**The files are parsed in the browser**, by `src/plans/parsePlanExport.ts`
+and `src/plans/parseDevopsCsv.ts`, and only their whitelisted fields travel:
+the plan's tasks, dates, status and progress; each work item's id, type,
+title, effort, state, parent, tags and the two dates. Task owners, plan leads, e-mail
+addresses, Assigned To and the planning tool's own sync blobs are dropped
+before the upload. `db/sources.ts` then validates the body and **rebuilds** it
+field by field, so nothing undeclared is stored even if a client sends it, and
+owner and lead are stored as `''` whatever arrives. It also strips e-mail
+addresses from titles and names and drops any tag that carries one
+(`src/plans/privacy.ts`), so a field the parser missed still stores none.
+
+**An import is reviewed before it is stored.** The drop zone reads, cleans and
+matches the file and shows what happened: items and live stories read, how
+many carry an effort, how the Closed Dates were read, rows repaired or left
+out, the people columns not read, and the match result. Nothing is sent until
+the editor presses Store. The cleaning (`cleanDevopsCsv`) exists because an
+extract opened and saved in European-locale Excel comes back altered:
+
+- the Tags spill into blank-headed columns, which are read as tags;
+- dates Excel could misread are rewritten day-first while the rest stay
+  month-first text, so the whole column is read month/day (the file's header
+  comment gives the evidence rule);
+- a `;` inside a title splits the row: it is rebuilt only when exactly one
+  state token makes every position certain, otherwise it is left out and named
+  in the review.
+
+Export straight from DevOps and upload the file untouched to avoid all three.
+
+The 26-import history is what the burn rate falls back on when an extract has
+no Closed Date column (`src/engine/burn.ts`).
+
 ## Where the snapshot comes from at boot
 
 Not from a fetch. [`app/boot-gate.tsx`](../app/boot-gate.tsx) is an async Server
@@ -386,15 +453,16 @@ erased the other. Now:
 A statement used to be microseconds against a local file; against Neon it is a
 network hop. Both directions are shaped for that:
 
-- **read** — the 16 `SELECT`s that make a snapshot go out as one batch: **1 round
+- **read** — the 17 `SELECT`s that make a snapshot go out as one batch: **1 round
   trip**;
 - **write** — `BEGIN`, the three revision-lock statements (the `lock_timeout` the
-  bound needs, the advisory lock, the `FOR UPDATE` read), one batch of 16
+  bound needs, the advisory lock, the `FOR UPDATE` read), one batch of 17
   `DELETE`s, one `INSERT` per non-empty table (`unnest` of column arrays, so 842
-  rows are 16 statements rather than 842), `COMMIT`: **22 round trips at the
+  rows are 17 statements rather than 842), `COMMIT`: **23 round trips at the
   outside**. 21 was measured against the live snapshot rather than counted by eye;
   `project_name` (migration 0007) added one table, so one more `DELETE` and one
-  more `INSERT`. One of
+  more `INSERT`; `plan_link` (0008) added another. `source_import`, its sibling,
+  is not snapshot content and costs this path nothing. One of
   them is the `lock_timeout`, which this path did not pay before the bound
   existed, and it is a separate statement on purpose — Postgres does not promise
   left-to-right evaluation of a select list, so folding it in with the lock would

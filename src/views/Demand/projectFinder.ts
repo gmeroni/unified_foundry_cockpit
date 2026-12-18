@@ -37,27 +37,11 @@ export function defaultSortKey(projects: ReadonlyArray<Pick<Project, 'manualRank
   return projects.some((p) => p.manualRank !== null) ? 'manual' : 'newest';
 }
 
-type Searchable = Pick<Project, 'name' | 'description' | 'woByQuarter'>;
 type Sortable = Pick<Project, 'name' | 'createdAt' | 'order' | 'clientEstimate' | 'manualRank'>;
 
-/** Normalise once in the caller, so a list scan does not redo it per project. */
-export function normalizeQuery(query: string): string {
-  return query.trim().toLowerCase();
-}
-
-/**
- * True when `project` matches `query` (already normalised). An empty query
- * matches everything, so the caller can apply this unconditionally.
- */
-export function matchesQuery(project: Searchable, query: string): boolean {
-  if (query === '') return true;
-  if (project.name.toLowerCase().includes(query)) return true;
-  if (project.description.toLowerCase().includes(query)) return true;
-  for (const code of Object.values(project.woByQuarter)) {
-    if (code.toLowerCase().includes(query)) return true;
-  }
-  return false;
-}
+// The search itself lives in src/derive/projectSearch.ts, shared with the
+// Delivery plans page; re-exported so this view's imports read as before.
+export { matchesQuery, normalizeQuery } from '@/derive/projectSearch';
 
 /**
  * Newest first: creation date descending, ties broken on `order` descending.

@@ -19,7 +19,7 @@
 // while React logged an error is a route that is broken in production only.
 
 import { expect, gotoRoute, landmark, test } from './fixtures';
-import { NAV_LABEL, ROUTE_NAMES, routeUrl } from './routes';
+import { NAV_LABEL, NAV_ROUTE_NAMES, ROUTE_NAMES, routeUrl } from './routes';
 import { PREVIEW } from './tags';
 
 for (const route of ROUTE_NAMES) {
@@ -34,9 +34,32 @@ test('the top nav reaches every route from the cockpit', { tag: PREVIEW }, async
   // working whatever the URLs become.
   await gotoRoute(page, 'cockpit');
 
-  for (const route of ROUTE_NAMES) {
+  for (const route of NAV_ROUTE_NAMES) {
     await page.getByRole('link', { name: NAV_LABEL[route], exact: true }).click();
     await expect(landmark(page, route)).toBeVisible();
     expect(page.url().endsWith(routeUrl(route))).toBe(true);
   }
+});
+
+test(
+  'the Team page switches to the roster and keeps the view in the address',
+  { tag: PREVIEW },
+  async ({ page }) => {
+    await gotoRoute(page, 'cockpit');
+    await page.getByRole('tab', { name: 'Weekly roster' }).click();
+    await expect(landmark(page, 'roster')).toBeVisible();
+    await expect(page).toHaveURL(/[?&]view=roster/);
+
+    await page.getByRole('tab', { name: 'Gap by skill' }).click();
+    await expect(
+      page.getByRole('table', { name: 'Supply minus demand gap, by skill and month' }),
+    ).toBeVisible();
+    await expect(page).not.toHaveURL(/view=/);
+  },
+);
+
+test('the old /capacity address lands on the roster view', { tag: PREVIEW }, async ({ page }) => {
+  await page.goto('/capacity');
+  await expect(landmark(page, 'roster')).toBeVisible();
+  await expect(page).toHaveURL(/[?&]view=roster/);
 });

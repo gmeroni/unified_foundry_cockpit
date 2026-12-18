@@ -47,13 +47,16 @@ claim:
 
 ## Operating Context
 
-Six surfaces: a quarter overview with a skill × month supply-minus-demand heatmap;
-an editable weekly FTE capacity grid; project estimate cards with role × month grids
-and live €; a packed-lane roadmap over the full horizon, cut where the contract
-stops; a contract page where contracted + net pipeline must foot to a portfolio
-total; and settings.
+Six surfaces: **Team**, one page with a view switch between the skill × month
+supply-minus-demand heatmap and the editable weekly FTE roster (`/capacity` now
+redirects to its roster view); project estimate cards with role × month grids and
+live €; **Delivery plans**, a read-only view of imported project plans and DevOps
+effort, with quotations linked to plans many-to-many and burn and forecast in
+man-days per delivery group; a packed-lane roadmap over the full horizon, cut where
+the contract stops; a contract page where contracted + net pipeline must foot to a
+portfolio total; and settings.
 
-Three of those are scoped by a quarter picker; three are full-horizon. That split is
+Two of those are scoped by a quarter picker; four are full-horizon. That split is
 real and the interface has never made it legible.
 
 The roadmap and the project summary are also **generated deck output** — two canvas
@@ -76,6 +79,12 @@ is using; this is a settled rule with a recorded bug behind it.
   ever disagree, the endpoint decides.
 - **FTE averages over months, never sums.** Restated in six places in the code.
 - **"Not priced yet" is an em dash, never €0.**
+- **Delivery plans are imported, never edited.** An editor uploads the planning
+  tool's HTML export and the DevOps CSV on the Plans page; each import is a dated,
+  append-only snapshot outside `/api/state`. The server rebuilds every payload from
+  whitelisted fields and stores no people: owners, leads, Assigned To and emails are
+  dropped. DevOps effort is attributable only to a project **name**, so tranches that
+  share a name share one delivery group. Only User Stories count.
 - **Archived ≠ descoped.** Descoped was priced and cut, so its client estimate
   lands as a negative adjustment. Archived contributes nothing in either direction.
 - **No figure from the rate card is quoted in the repository.** The committed demo

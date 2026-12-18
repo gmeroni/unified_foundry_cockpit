@@ -502,3 +502,105 @@ describe('validateAppState — the project-name list', () => {
     ).toContain('projectNames[2].name repeats projectNames[0].name, ignoring case');
   });
 });
+
+describe('validateAppState — the plan links', () => {
+  const first = (raw: Record<string, unknown>) => (raw.projects as Array<{ id: string }>)[0]!.id;
+
+  it('accepts none and a valid one', () => {
+    expect(errs(() => {})).toEqual([]);
+    expect(errs((r) => (r.planLinks = [{ projectId: first(r), planId: 'p1' }]))).toEqual([]);
+  });
+
+  it('refuses a bad shape, with paths', () => {
+    expect(
+      errs(
+        (r) =>
+          (r.planLinks = [
+            { projectId: 1, planId: '' },
+            { projectId: 'x', planId: ' a' },
+          ]),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        'planLinks[0].projectId must be a string',
+        'planLinks[0].planId must be a non-empty string',
+        'planLinks[1].planId must not start or end with whitespace',
+      ]),
+    );
+  });
+
+  it('refuses a link to a project that is not in the file -- it would 400 every save', () => {
+    expect(errs((r) => (r.planLinks = [{ projectId: 'ghost', planId: 'p' }]))).toEqual([
+      'planLinks[0].projectId names a project that is not in this file',
+    ]);
+  });
+
+  it('refuses the same pair twice, and accepts one plan on two projects', () => {
+    const two = (r: Record<string, unknown>) => (r.projects as Array<{ id: string }>)[1]!.id;
+    expect(
+      errs((r) => {
+        const l = { projectId: first(r), planId: 'p' };
+        r.planLinks = [l, { ...l }];
+      }),
+    ).toEqual(['planLinks[1] repeats planLinks[0]']);
+    expect(
+      errs((r) => {
+        r.planLinks = [
+          { projectId: first(r), planId: 'p' },
+          { projectId: two(r), planId: 'p' },
+        ];
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('validateAppState — the tag rules', () => {
+  it('accepts none, a name and null', () => {
+    expect(errs(() => {})).toEqual([]);
+    expect(
+      errs(
+        (r) =>
+          (r.tagRules = [
+            { tag: 'PMO/SM', projectName: 'Lumen' },
+            { tag: 'Admin', projectName: null },
+          ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses a bad shape, with paths', () => {
+    expect(
+      errs(
+        (r) =>
+          (r.tagRules = [
+            { tag: '', projectName: null },
+            { tag: ' a', projectName: '' },
+            { tag: 'a  b', projectName: ' x' },
+            { tag: 1, projectName: 2 },
+          ]),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        'tagRules[0].tag must be a non-empty string',
+        'tagRules[1].tag must not start or end with whitespace',
+        'tagRules[1].projectName must be null or a non-empty string',
+        'tagRules[2].tag must not contain runs of whitespace',
+        'tagRules[2].projectName must not start or end with whitespace',
+        'tagRules[3].tag must be a non-empty string',
+        'tagRules[3].projectName must be null or a non-empty string',
+      ]),
+    );
+  });
+
+  it('refuses two rules for one tag, ignoring case', () => {
+    expect(
+      errs(
+        (r) =>
+          (r.tagRules = [
+            { tag: 'PMO/SM', projectName: null },
+            { tag: 'pmo/sm', projectName: 'X' },
+          ]),
+      ),
+    ).toEqual(['tagRules[1].tag repeats tagRules[0].tag, ignoring case']);
+  });
+});

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-// Cockpit — supply/demand KPI tiles, the skill x month gap heatmap, the biggest
-// deficits.
+// Team — the roster and the gap it leaves, one page with a view switch
+// (`?view=gap|roster`; see src/views/Team/index.tsx). It was the Cockpit, and
+// `/capacity` now redirects here.
 //
 // This shape is all six route segments: a view wrapped in one role check, and
 // nothing else.
@@ -17,14 +18,14 @@ import type { Metadata } from 'next';
 // The view is unchanged and carries 'use client' itself, so a page still adds
 // no behaviour of its own.
 import { Guarded } from '../guarded';
-import Cockpit from '@/views/Cockpit';
+import Team from '@/views/Team';
 
-export const metadata: Metadata = { title: 'Cockpit' };
+export const metadata: Metadata = { title: 'Team' };
 
 export default function Page(): React.ReactNode {
   return (
     <Guarded required="viewer">
-      <Cockpit />
+      <Team />
     </Guarded>
   );
 }

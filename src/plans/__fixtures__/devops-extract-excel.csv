@@ -1,0 +1,10 @@
+﻿ID;Work Item Type;Title;Effort;State;Closed Date;Assigned To;Parent;Tags;;;
+100;Epic;Alpha programme;250000;Active;;Doe, Jane <jane@x.test>;;ALPHA;;;
+101;Feature;Alpha feature;;Closed;08/10/2026 17:15;Doe, Jane <jane@x.test>;100;ALPHA;;;
+200;User Story;Alpha build;3;Completed;7/27/2026 11:41:11 AM;Roe, Rick <rick@x.test>;101;ALPHA;Sprint 3;Release 1.2;
+201;User Story;Alpha review;2.5;Completed;08/10/2026 17:15;;101;ALPHA;;;
+202;User Story;Split title part one;;;;;;; part two,,In Progress,,Roe, Rick (Contractor) <rick@x.test>,101,ALPHA;;
+203;User Story;Another split;;;;;;; tail here,3,Completed,12/15/2026 3:04:14 PM,Doe, Jane <jane@x.test>,101,ALPHA;BETA PORTAL;
+204;User Story;Broken row;;;;;;;no state in here, at all;;
+205;User Story;Mail tag;1;New;;;101;ALPHA;ping me@x.test;;
+206;User Story;Contact <jane@x.test> about it;1;New;;;101;ALPHA;;;

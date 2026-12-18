@@ -90,14 +90,12 @@ describe('RouteError', () => {
   });
 
   it('is an alert, so a screen reader is told rather than left on a blank page', () => {
-    render(<RouteError error={thrown('boom')} reset={() => {}} heading="Team Capacity" />);
+    render(<RouteError error={thrown('boom')} reset={() => {}} heading="Team" />);
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 
   it('shows the digest Next minted, and never the message it redacted', () => {
-    render(
-      <RouteError error={thrown(SENSITIVE, 'REF7Q2')} reset={() => {}} heading="Team Capacity" />,
-    );
+    render(<RouteError error={thrown(SENSITIVE, 'REF7Q2')} reset={() => {}} heading="Team" />);
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('REF7Q2');
     expect(alert.textContent ?? '').not.toContain(SENSITIVE);
@@ -109,7 +107,7 @@ describe('RouteError', () => {
     // base-36 characters is the property db/reference.ts's failureReference()
     // exists for -- short enough to read down a phone line.
     vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
-    render(<RouteError error={thrown(SENSITIVE)} reset={() => {}} heading="Team Capacity" />);
+    render(<RouteError error={thrown(SENSITIVE)} reset={() => {}} heading="Team" />);
     expect(screen.getByRole('alert').textContent ?? '').not.toContain(SENSITIVE);
     expect(shownReference()).toBe('LOYW3V28');
   });
@@ -134,7 +132,7 @@ describe('RouteError', () => {
     // The view this replaces is usually where the caret was. Without this,
     // focus falls to <body> and the next Tab restarts at the skip link, so the
     // reader walks the whole top nav to reach a button in front of them.
-    render(<RouteError error={thrown('boom')} reset={() => {}} heading="Team Capacity" />);
+    render(<RouteError error={thrown('boom')} reset={() => {}} heading="Team" />);
     expect(screen.getByRole('alert')).toHaveFocus();
   });
 
@@ -163,7 +161,7 @@ describe('RouteError', () => {
   it('calls reset() when "Try again" is activated', async () => {
     const user = userEvent.setup();
     const reset = vi.fn();
-    render(<RouteError error={thrown('boom')} reset={reset} heading="Team Capacity" />);
+    render(<RouteError error={thrown('boom')} reset={reset} heading="Team" />);
     await user.click(screen.getByRole('button', { name: /try again/i }));
     expect(reset).toHaveBeenCalledOnce();
   });
@@ -173,8 +171,8 @@ describe('RouteError', () => {
     // and AppShell renders none, so this panel inherits that slot when it
     // replaces the view. `toHaveTextContent` alone stayed green when the
     // element became an <h2> or a <div>.
-    render(<RouteError error={thrown('boom')} reset={() => {}} heading="Team Capacity" />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Team Capacity hit a bug');
+    render(<RouteError error={thrown('boom')} reset={() => {}} heading="Team" />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Team hit a bug');
   });
 
   it('says nothing about the store unless it is told it may', () => {
@@ -189,14 +187,7 @@ describe('RouteError', () => {
     // boundaries exist to say. The default itself is `false` now: a boundary
     // that forgets this prop should say LESS than it can back, not more.
     // app/boundaries.test.tsx is what holds the six to passing it.
-    render(
-      <RouteError
-        error={thrown('boom')}
-        reset={() => {}}
-        heading="Team Capacity"
-        assureDataIsSafe
-      />,
-    );
+    render(<RouteError error={thrown('boom')} reset={() => {}} heading="Team" assureDataIsSafe />);
     expect(screen.getByRole('alert')).toHaveTextContent('autosave');
   });
 
@@ -262,7 +253,7 @@ describe('RouteError', () => {
     // and there is no server log line to point at.
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const error = thrown(SENSITIVE);
-    render(<RouteError error={error} reset={() => {}} heading="Team Capacity" />);
+    render(<RouteError error={error} reset={() => {}} heading="Team" />);
     expect(logged).toHaveBeenCalledOnce();
     expect(logged.mock.calls[0]?.[0]).toContain(shownReference());
     expect(logged.mock.calls[0]?.[1]).toBe(error);
@@ -270,9 +261,7 @@ describe('RouteError', () => {
 
   it('does not re-log an error the server already logged under this digest, and a mutation run proved it', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    render(
-      <RouteError error={thrown(SENSITIVE, 'REF7Q2')} reset={() => {}} heading="Team Capacity" />,
-    );
+    render(<RouteError error={thrown(SENSITIVE, 'REF7Q2')} reset={() => {}} heading="Team" />);
     expect(logged).not.toHaveBeenCalled();
   });
 
@@ -329,12 +318,7 @@ describe('RouteError', () => {
 
   it('calls itself a view error only when it is one', () => {
     const inView = render(
-      <RouteError
-        error={thrown('boom')}
-        reset={() => {}}
-        heading="Team Capacity"
-        assureDataIsSafe
-      />,
+      <RouteError error={thrown('boom')} reset={() => {}} heading="Team" assureDataIsSafe />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('View error');
     inView.unmount();
@@ -376,7 +360,7 @@ describe('RouteError', () => {
     // Mirrors Boot.test.tsx's near-tautological check: this can only fail if
     // RouteError's OWN copy gains a host, a role or a path. No driver message
     // is passed here and none can be -- the message is never rendered at all.
-    render(<RouteError error={thrown('boom')} reset={() => {}} heading="Team Capacity" />);
+    render(<RouteError error={thrown('boom')} reset={() => {}} heading="Team" />);
     const alert = screen.getByRole('alert');
     expect(alert.textContent ?? '').not.toMatch(/postgres:\/\/|neon\.tech|@|\\|ECONNREFUSED/);
   });

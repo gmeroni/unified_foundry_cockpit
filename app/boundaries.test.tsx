@@ -1,4 +1,4 @@
-// The six boundary modules, as opposed to the component they share.
+// The boundary modules, as opposed to the component they share.
 //
 // WHY THIS FILE EXISTS. app/route-error.test.tsx covers RouteError thoroughly
 // -- nineteen tests, and a mutation run that leaves none of them idle. It
@@ -12,7 +12,7 @@
 // tested only through RouteError, flipping that call site back would keep all
 // nineteen of those tests green.
 //
-// So this file renders the six default exports and asserts the copy each one
+// So this file renders the default exports and asserts the copy each one
 // produces. A test here fails for the reason a reader would complain.
 //
 // `next/navigation` IS MOCKED FOR ONE REASON. app/error.tsx wraps reset() in
@@ -30,7 +30,6 @@ const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 import CockpitError from './(cockpit)/error';
-import CapacityError from './(cockpit)/capacity/error';
 import ContractError from './(cockpit)/contract/error';
 import DataError from './(cockpit)/data/error';
 import DemandError from './(cockpit)/demand/error';
@@ -40,10 +39,9 @@ import GlobalError from './global-error';
 
 const boom = () => new Error('boom') as Error & { digest?: string };
 
-/** The six that sit below StateProvider, and the heading each one claims. */
+/** The five that sit below StateProvider, and the heading each one claims. */
 const IN_SHELL = [
-  ['(cockpit)/error.tsx', CockpitError, 'The Cockpit overview'],
-  ['(cockpit)/capacity/error.tsx', CapacityError, 'Team Capacity'],
+  ['(cockpit)/error.tsx', CockpitError, 'The Team page'],
   ['(cockpit)/demand/error.tsx', DemandError, 'Project Estimates'],
   ['(cockpit)/roadmap/error.tsx', RoadmapError, 'Roadmap'],
   ['(cockpit)/contract/error.tsx', ContractError, 'Contract & WOs'],
@@ -64,14 +62,14 @@ describe('the boundary modules', () => {
       render(<Boundary error={boom()} reset={() => {}} />);
       const alert = screen.getByRole('alert');
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
-      // Passed explicitly at all six call sites. RouteError defaults it to
+      // Passed explicitly at all five call sites. RouteError defaults it to
       // false so that a boundary which forgets it says LESS, not more.
       expect(alert).toHaveTextContent('autosave');
       expect(alert).toHaveTextContent('View error');
     });
 
     it('leaves the nav bar on screen, because the nav bar did not fail', () => {
-      // These six fire with AppShell's header still mounted above them. A
+      // These five fire with AppShell's header still mounted above them. A
       // 100dvh panel here pushes a working nav off-screen; `fullPage` is for
       // the two boundaries that have no chrome left to push.
       //
@@ -87,7 +85,7 @@ describe('the boundary modules', () => {
       // A plain `<a href="/">`, and route-error.tsx's note beside it has the
       // measurement that kept it one rather than next/link: 68.4 KB of client
       // JS on every route, against a loss window autosave closes in 500 ms
-      // while StateProvider -- an ancestor of these six, never unmounted by
+      // while StateProvider -- an ancestor of these five, never unmounted by
       // them -- keeps running.
       render(<Boundary error={boom()} reset={() => {}} />);
       expect(screen.getByRole('link', { name: /back to the cockpit/i })).toHaveAttribute(

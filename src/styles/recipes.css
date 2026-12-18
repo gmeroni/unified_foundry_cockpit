@@ -214,6 +214,15 @@
   box-shadow: var(--sh-1);
 }
 
+/* THE KEYBOARD RING IS HERE AND NOT IN THE LIST BELOW because it is not the
+   shared outward ring: the tabs sit 3px inside the track, so a 2px offset
+   would paint over the neighbouring tab. `ui/SegSwitch.tsx` is the first
+   caller that arrow-keys between these, which is when the missing ring showed. */
+.seg-switch__opt:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 0;
+}
+
 /* No reduced-motion rule: every transition above is colour or shadow, none moves
    or resizes anything, and colour changes are not what the preference is about. */
 

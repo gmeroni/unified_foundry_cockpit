@@ -460,6 +460,13 @@
    thing indigo means here. It is a link and not a second pill: this system
    allows one filled pill per band, and two of them is two primaries. */
 .hero__link {
+  /* A secondary with onClick and no href renders a <button>: without this
+     reset it kept the UA's border and grey fill and read as disabled. */
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
   color: var(--c-accent);
   font-size: var(--fs-md);
   font-weight: 500;
@@ -545,6 +552,12 @@
   .figs {
     grid-template-columns: repeat(var(--figs-cols), minmax(0, 1fr));
   }
+}
+
+/* The "+ 1" of a 2 + 1 strip: the last figure takes the row, so the hairline
+   colour behind the gaps never shows as an empty grey tile. */
+.figs--odd > .fig:last-child {
+  grid-column: 1 / -1;
 }
 
 .fig {

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "period": {
     "label": "Q3.26",
     "months": [
@@ -1711,6 +1711,8 @@
       "name": "Girder Refresh"
     }
   ],
+  "planLinks": [],
+  "tagRules": [],
   "meta": {
     "appName": "Unified Foundry Resource & Contract Cockpit",
     "createdAt": "2026-07-07T00:00:00.000Z",

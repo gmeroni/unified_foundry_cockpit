@@ -221,7 +221,10 @@ export function PageHero({
         </div>
 
         {figures && figures.length > 0 ? (
-          <div className="figs" style={figsStyle}>
+          <div
+            className={`figs${cols === 2 && figures.length % 2 === 1 ? ' figs--odd' : ''}`}
+            style={figsStyle}
+          >
             {figures.map((f) => (
               <Figure figure={f} key={f.id} />
             ))}

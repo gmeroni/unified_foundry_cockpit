@@ -14,14 +14,14 @@ It answers two questions at a glance:
 
 ## The six views
 
-| View                              | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Cockpit** (`/`)                 | Supply/demand KPI tiles, the skill × month gap heatmap, and the biggest deficits.                                                                                                                                                                                                                                                                                                                                                            |
-| **Team Capacity** (`/capacity`)   | The selected quarter's own roster: weekly FTE per person per area (4 weeks × 3 months), rolled up to supply by skill and month. Each quarter owns its roster — copy one forward rather than re-adding people.                                                                                                                                                                                                                                |
-| **Project Estimates** (`/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. A new project starts on the quarter you are looking at; an existing one can be **shifted** to a later start month with its monthly effort intact, or **archived** onto a shelf at the foot of the page. Plus demand by skill.                                                                                                 |
-| **Roadmap** (`/roadmap`)          | Every project's horizon on one month axis, each bar cut at its quarter boundaries and coloured by whether that quarter is on a Work Order. Bars are PACKED: a lane is not a project, and two projects whose months do not overlap share a row, with parts of one initiative kept on the same lane and joined by a dotted run. Read-only, full-horizon: it is the one view the quarter picker does not scope. Shows where the contract stops. |
-| **Contract & WOs** (`/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                                                                                                                                                                                                                                                                                                                               |
-| **Data & Settings** (`/data`)     | Skill profiles, rate card, WO registry, business-day overrides, import/export/reset.                                                                                                                                                                                                                                                                                                                                                         |
+| View                              | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Team** (`/`)                    | One page, two views behind a switch. **Gap by skill**: the skill × month gap heatmap for the selected quarter, with the month read and the biggest shortfalls in the rail. **Weekly roster** (`/?view=roster`; `/capacity` redirects here): the quarter's own roster, weekly FTE per person per area, rolled up to supply by skill and month. Each quarter owns its roster — copy one forward rather than re-adding people.                                        |
+| **Project Estimates** (`/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. A new project starts on the quarter you are looking at; an existing one can be **shifted** to a later start month with its monthly effort intact, or **archived** onto a shelf at the foot of the page. Plus demand by skill.                                                                                                                       |
+| **Roadmap** (`/roadmap`)          | Every project's horizon on one month axis, each bar cut at its quarter boundaries and coloured by whether that quarter is on a Work Order. Bars are PACKED: a lane is not a project, and two projects whose months do not overlap share a row, with parts of one initiative kept on the same lane and joined by a dotted run. Read-only, full-horizon: it is the one view the quarter picker does not scope. Shows where the contract stops.                       |
+| **Delivery plans** (`/plans`)     | Read-only. Imported plan timelines and DevOps effort read against the quotations: a ledger of delivery groups (quoted vs. sized backlog, burned, headroom, forecast finish against the plan) with a burn-up chart, one plan's Gantt, and a board that links quotations to plans by drag and drop (many-to-many) beside the DevOps matching report. Editors import the plan export (`.html`) and the DevOps extract (`.csv`); see `data/README.md`, "Plan sources". |
+| **Contract & WOs** (`/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                                                                                                                                                                                                                                                                                                                                                     |
+| **Data & Settings** (`/data`)     | Skill profiles, rate card, WO registry, business-day overrides, import/export/reset.                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## The money model
 
@@ -346,6 +346,8 @@ and on **every** surface that carries client data:
 | ---------------------------- | -------- |
 | `GET`/`HEAD /api/state`      | `viewer` |
 | `PUT`/`POST /api/state`      | `editor` |
+| `GET /api/plans`             | `viewer` |
+| `POST /api/plans`            | `editor` |
 | the six cockpit pages        | `viewer` |
 | `/admin`, `/api/admin/users` | `admin`  |
 
@@ -647,7 +649,7 @@ and the normalised run for **order**.
   script (`layout.tsx`), the `(cockpit)` route group that holds the boot
   sequence (`boot-gate.tsx`, `providers.tsx`, `app-tree.tsx`) and the six route
   segments, the two refusal pages, the admin panel, the single stylesheet
-  entry, `/api/state` and `/api/admin/users`. The route group is the boundary
+  entry, `/api/state`, `/api/plans` and `/api/admin/users`. The route group is the boundary
   between "needs a store" and "must not need one".
 - **`server/`** — the process-wide `StateStore`, the boot snapshot read, and
   `auth/`: the Auth0 client and its fail-closed configuration check, the
@@ -666,6 +668,9 @@ and the normalised run for **order**.
 - **`src/engine/`** — the pure calculation core: `time`, `capacity`, `demand`,
   `gap`, `cost`, `rollup`. No React, raw floats, rounding is the view's problem.
   `cost.ts`'s header is the money model's specification (AGENTS.md says so).
+- **`src/plans/`** — the two import parsers (plan export HTML, DevOps CSV):
+  file text in, a whitelisted payload out, typed refusals. The matching and
+  burn arithmetic over them is `src/engine/devopsMatch.ts` and `burn.ts`.
 - **`src/derive/`** — derivations shared by more than one view
   (`contractOfficial`, `estimateSplit`, `project`). Display-only; never feeds the
   engine.

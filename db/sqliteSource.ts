@@ -65,6 +65,11 @@
 // db/migrations/0007_project_name.sql creates and `migrateV13toV14` supplies.
 // It is in CLEAR_ORDER, so by the dividing line below it is grown here rather
 // than carved out of the fidelity check.
+//
+// A THIRD, `plan_link` (schema v15), is presented empty on the same argument:
+// no plan was ever linked to a quotation in the file.
+//
+// A FOURTH, `devops_tag_rule` (schema v15), likewise: no tag was ever ruled on.
 
 import { DatabaseSync } from 'node:sqlite';
 import type { Queryable } from './pg.ts';
@@ -215,6 +220,12 @@ const DERIVED_SQL = `
  */
 const EMPTY_PROJECT_NAME_SQL = 'SELECT NULL AS id, NULL AS seq, NULL AS name WHERE 0';
 
+/** `plan_link` (schema v15), presented empty for the same reason: no plan was ever linked. Columns in catalogue order. */
+const EMPTY_PLAN_LINK_SQL = 'SELECT NULL AS project_id, NULL AS plan_id, NULL AS seq WHERE 0';
+
+/** `devops_tag_rule` (schema v15), presented empty: no tag was ever ruled on. Columns in catalogue order. */
+const EMPTY_DEVOPS_TAG_RULE_SQL = 'SELECT NULL AS tag, NULL AS project_name, NULL AS seq WHERE 0';
+
 /**
  * The tables this source presents but does not hold, and the statement that
  * answers each one's read. See the header.
@@ -222,6 +233,8 @@ const EMPTY_PROJECT_NAME_SQL = 'SELECT NULL AS id, NULL AS seq, NULL AS name WHE
 const PRESENTED: Readonly<Record<string, string>> = {
   resource_quarter: DERIVED_SQL,
   project_name: EMPTY_PROJECT_NAME_SQL,
+  plan_link: EMPTY_PLAN_LINK_SQL,
+  devops_tag_rule: EMPTY_DEVOPS_TAG_RULE_SQL,
 };
 
 /**

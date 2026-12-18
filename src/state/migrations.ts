@@ -419,6 +419,27 @@ function migrateV13toV14(s: RawState): RawState {
 }
 
 /**
+ * v14 -> v15: the quotation <-> plan links, `planLinks`, and the DevOps tag
+ * rulings, `tagRules`, start EMPTY.
+ *
+ * Nothing is derivable: a link is a person's decision that a quotation is
+ * delivered by a plan in an imported file, and a ruling is a person's decision
+ * that a DevOps tag counts as a project name; no file before v15 recorded either.
+ * The same empty lists db/migrations/0008_plans.sql creates and
+ * db/sqliteSource.ts presents. SUPPLIED rather than left absent, as v14's list
+ * was: `planLinks` and `tagRules` are collections, and every collection must be
+ * an array. Each is supplied on its own: a file that already carries one keeps
+ * it, and validateAppState judges it.
+ */
+function migrateV14toV15(s: RawState): RawState {
+  if (s.planLinks !== undefined && s.tagRules !== undefined) return s;
+  const out = { ...s };
+  if (out.planLinks === undefined) out.planLinks = [];
+  if (out.tagRules === undefined) out.tagRules = [];
+  return out;
+}
+
+/**
  * The ordered migration chain, each step tagged with the version it produces.
  *
  * Every step is also individually idempotent, and until now the chain relied on
@@ -447,6 +468,7 @@ const MIGRATIONS: ReadonlyArray<MigrationStep> = [
   { to: 12, apply: migrateV11toV12 },
   { to: 13, apply: migrateV12toV13 },
   { to: 14, apply: migrateV13toV14 },
+  { to: 15, apply: migrateV14toV15 },
 ];
 
 /** A Work Order date that went through a JavaScript Date at UTC midnight and back out as JSON. */
