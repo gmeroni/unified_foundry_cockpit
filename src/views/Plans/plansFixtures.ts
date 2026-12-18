@@ -1,4 +1,9 @@
 // Fixtures for the Links / hero / report tests. Invented names only (check:seed).
+//
+// `fixtureModel` builds WITH PLANNING ON unless a test says otherwise: it serves
+// the tests of the parked Timeline and Links views, which need plans and links in
+// the model (the page itself runs with planning off, plansFeatures.ts). The Burn
+// view's tests build their own models and leave the flag at its default.
 
 import type {
   DevopsExport,
@@ -91,6 +96,12 @@ export interface FixtureOptions {
   rules?: TagRule[];
   projects?: Project[];
   md?: Record<string, number>;
+  /** Default true here, see the header. */
+  planning?: boolean;
+  /** Man-days per story point; default 1. */
+  mdPerSp?: number;
+  /** Archived project names. */
+  archive?: string[];
 }
 
 export function fixtureModel(opts: FixtureOptions = {}): PlansModel {
@@ -107,8 +118,16 @@ export function fixtureModel(opts: FixtureOptions = {}): PlansModel {
   };
   return buildPlansModel({
     sources,
-    state: { projects, projectNames: [], planLinks: opts.links ?? [], tagRules: opts.rules ?? [] },
+    state: {
+      projects,
+      projectNames: [],
+      planLinks: opts.links ?? [],
+      tagRules: opts.rules ?? [],
+      deliveryConfig: { mdPerSp: opts.mdPerSp ?? 1 },
+      burnArchive: (opts.archive ?? []).map((projectName) => ({ projectName })),
+    },
     projectMD: new Map(Object.entries({ h1: 40, h2: 20, l1: 30, q1: 30, old: 9, ...opts.md })),
     today: '2026-12-17',
+    planning: opts.planning ?? true,
   });
 }

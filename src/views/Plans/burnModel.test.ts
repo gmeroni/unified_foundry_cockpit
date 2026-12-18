@@ -1,9 +1,10 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type {
   BurnRate,
   DevopsExport,
   DevopsItem,
-  GroupTotals,
   PlanExport,
   PlanProject,
   PlanSources,
@@ -16,18 +17,20 @@ import {
   burnSeries,
   chartSummary,
   coverageLabel,
-  forecastRead,
+  formatNum,
+  formatSP,
+  isProvisional,
   ledgerSections,
   leafProgress,
+  matchedByText,
   monthTicks,
   niceTicks,
-  paceNeeded,
   portfolioFigures,
   quietLine,
   rateBasisText,
-  slipLabel,
-  slipTone,
   statStrip,
+  storyRows,
+  storyTotals,
 } from './burnModel';
 import { buildPlansModel, type PlansModel } from './plansModel';
 
@@ -110,9 +113,18 @@ const projectMD = new Map([
   ['n1', 12],
 ]);
 
-/** Harbour is late and over quote, Lumen has stories and no plan, Quarry and
- *  Northwind are quiet, Plan B is linked to nobody. As of 2026-12-16. */
-function lateModel(): PlansModel {
+const baseState = {
+  projects,
+  projectNames: [],
+  planLinks: [] as { projectId: string; planId: string }[],
+  tagRules: [],
+  deliveryConfig: { mdPerSp: 1 },
+  burnArchive: [] as { projectName: string }[],
+};
+
+/** Harbour is over quote, Lumen has stories and room, Quarry and Northwind are
+ *  quiet. As of 2026-12-16, planning off. A plan and a link are offered and ignored. */
+function overModel(over: Partial<typeof baseState> = {}, planning?: boolean): PlansModel {
   const items = [
     story('s1', ['HARBOUR'], { state: 'Closed', closedDate: '2026-12-01' }),
     ...['s2', 's3', 's4', 's5', 's6', 's7'].map((id) => story(id, ['HARBOUR'])),
@@ -123,26 +135,17 @@ function lateModel(): PlansModel {
       [plan('A', '2026-12-31'), plan('B', '2027-01-31')],
       devops('2026-12-16', items),
     ),
-    state: {
-      projects,
-      projectNames: [],
-      planLinks: [{ projectId: 'h1', planId: 'A' }],
-      tagRules: [],
-    },
+    state: { ...baseState, planLinks: [{ projectId: 'h1', planId: 'A' }], ...over },
     projectMD,
     today: '2026-12-17',
+    planning,
   });
 }
 
-function modelWith(items: DevopsItem[], planEnd: string, quoteIds: string[] = ['h1']): PlansModel {
+function modelWith(items: DevopsItem[], quoteIds: string[] = ['h1']): PlansModel {
   return buildPlansModel({
-    sources: sources([plan('A', planEnd)], devops('2026-12-16', items)),
-    state: {
-      projects: projects.filter((p) => quoteIds.includes(p.id)),
-      projectNames: [],
-      planLinks: [{ projectId: quoteIds[0], planId: 'A' }],
-      tagRules: [],
-    },
+    sources: sources(null, devops('2026-12-16', items)),
+    state: { ...baseState, projects: projects.filter((p) => quoteIds.includes(p.id)) },
     projectMD,
     today: '2026-12-17',
   });
@@ -151,74 +154,84 @@ function modelWith(items: DevopsItem[], planEnd: string, quoteIds: string[] = ['
 const harbour = (m: PlansModel) => m.groups.find((g) => g.label === 'Harbour')!;
 
 describe('burnHead', () => {
-  it('counts the groups behind the pace their plans need', () => {
-    const m = lateModel();
+  it('counts the projects over their quote', () => {
+    const m = overModel();
     expect(m.portfolio.groups).toBe(2);
-    expect(burnHead(m).title).toBe('1 of 2 groups is behind the pace its plan needs');
-    expect(burnHead(m).note).toContain('16 Dec 2026');
-    expect(burnHead(m).note).toContain('1 group has no forecast');
+    expect(burnHead(m).title).toBe('1 of 2 projects is over its quote');
+    const html = renderToStaticMarkup(createElement('div', null, burnHead(m).note));
+    const text = html.replace(/<[^>]+>/g, '');
+    expect(text).toContain('16 Dec 2026');
+    expect(text).toContain('Select a project to chart it.');
   });
 
-  it('says every group is on pace when none is late and all have a forecast', () => {
-    // Every story closed: nothing remaining finishes today, ahead of a March plan end.
-    const done = [
-      story('s1', ['HARBOUR'], { state: 'Closed', closedDate: '2026-12-01', effort: 10 }),
-    ];
-    const m = modelWith(done, '2027-03-31', ['h2']);
-    // h2's quote is 20 against a backlog of 10: not over.
-    expect(burnHead(m).title).toBe("Every group is on its plan's pace");
-  });
-
-  it('says so when the pace is fine but a group carries more backlog than quote', () => {
-    const done = [
-      story('s1', ['HARBOUR'], { state: 'Closed', closedDate: '2026-12-01', effort: 50 }),
-    ];
-    const m = modelWith(done, '2027-03-31', ['h2']); // quote 20, backlog 50
-    expect(burnHead(m).title).toBe(
-      "Every group is on its plan's pace, but 1 carries more backlog than quote",
+  it('plurals the count', () => {
+    const m = modelWith(
+      [story('s1', ['HARBOUR'], { effort: 50 }), story('s2', ['Lumen'], { effort: 50 })],
+      ['h2', 'l1'],
     );
+    expect(burnHead(m).title).toBe('2 of 2 projects are over their quotes');
   });
 
-  it('refuses a pace claim for groups with no forecast', () => {
-    const m = modelWith([story('s1', ['HARBOUR'])], '2027-03-31', ['h2']);
-    // No closed dates, one extract: no rate, so no forecast.
-    expect(burnHead(m).title).toBe('No group has a forecast yet');
+  it('says every project fits when none is over', () => {
+    const m = modelWith([story('s1', ['HARBOUR'], { effort: 10 })], ['h2']); // quote 20
+    expect(burnHead(m).title).toBe('Every project fits its quote');
+  });
+
+  it('says nothing is read yet when every quotation is quiet', () => {
+    const m = modelWith([story('s1', ['Nobody'])]);
+    expect(burnHead(m).title).toBe('No project has work to read yet');
   });
 
   it('claims the burn needs an extract when none is imported', () => {
     const m = buildPlansModel({
-      sources: sources([plan('A', '2026-12-31')], null),
-      state: {
-        projects,
-        projectNames: [],
-        planLinks: [{ projectId: 'h1', planId: 'A' }],
-        tagRules: [],
-      },
+      sources: sources(null, null),
+      state: baseState,
       projectMD,
       today: '2026-12-17',
     });
     expect(burnHead(m).title).toBe('The burn needs a DevOps extract');
     expect(String(burnHead(m).note)).toContain('DevOps extract gives the effort');
   });
+
+  it('states the SP conversion with a link to the setting, once an extract is in', () => {
+    const m = overModel({ deliveryConfig: { mdPerSp: 1.5 } });
+    const html = renderToStaticMarkup(createElement('div', null, burnHead(m).note));
+    const text = html.replace(/<[^>]+>/g, '');
+    expect(text).toContain('DevOps effort is story points, counted at 1 SP = 1.5 MD.');
+    expect(html).toMatch(/<a href="\/data#devops-conversion"[^>]*>change<\/a>/);
+
+    const none = buildPlansModel({
+      sources: sources(null, null),
+      state: baseState,
+      projectMD,
+      today: '2026-12-17',
+    });
+    expect(String(burnHead(none).note)).not.toContain('story points');
+  });
 });
 
 describe('ledgerSections and quietLine', () => {
-  it('folds quiet groups, lists them by name and separates unlinked plans', () => {
-    const s = ledgerSections(lateModel());
+  it('folds quiet rows and lists them by name; plans are ignored with planning off', () => {
+    const m = overModel();
+    expect(m.plans).toEqual([]);
+    const s = ledgerSections(m);
     expect(s.rows.map((r) => r.label)).toEqual(['Harbour', 'Lumen']);
     expect(s.quiet.map((r) => r.label)).toEqual(['Northwind', 'Quarry']);
-    expect(s.notLinked.map((r) => r.label)).toEqual(['Plan B']);
+    expect(s.notLinked).toEqual([]);
     expect(quietLine(s.quiet)).toEqual({ count: 2, names: 'Northwind, Quarry' });
+  });
+
+  it('separates unlinked plans only when planning is on', () => {
+    const s = ledgerSections(overModel({}, true));
+    expect(s.notLinked.map((r) => r.label)).toEqual(['Plan B']);
   });
 
   it('counts tranches as quotations: two quotations, one name', () => {
     const m = buildPlansModel({
       sources: sources(null, devops('2026-12-16', [])),
       state: {
+        ...baseState,
         projects: [fxProject('a1', { name: 'Atlas' }), fxProject('a2', { name: 'Atlas' })],
-        projectNames: [],
-        planLinks: [],
-        tagRules: [],
       },
       projectMD,
       today: '2026-12-17',
@@ -228,13 +241,8 @@ describe('ledgerSections and quietLine', () => {
 
   it('lists every quotation as a row, folding nothing, when no extract is imported', () => {
     const m = buildPlansModel({
-      sources: sources([plan('A', '2026-12-31')], null),
-      state: {
-        projects,
-        projectNames: [],
-        planLinks: [{ projectId: 'h1', planId: 'A' }],
-        tagRules: [],
-      },
+      sources: sources(null, null),
+      state: baseState,
       projectMD,
       today: '2026-12-17',
     });
@@ -242,57 +250,26 @@ describe('ledgerSections and quietLine', () => {
     expect(s.quiet).toEqual([]);
     expect(s.rows.map((r) => r.label).sort()).toEqual(['Harbour', 'Lumen', 'Northwind', 'Quarry']);
   });
+
+  it('leaves archived rows out of every section', () => {
+    const m = overModel({ burnArchive: [{ projectName: 'Harbour' }] });
+    expect(ledgerSections(m).rows.map((r) => r.label)).toEqual(['Lumen']);
+    expect(m.archived.map((r) => r.label)).toEqual(['Harbour']);
+  });
 });
 
 describe('row wording', () => {
-  // Only the fields forecastRead reads; the rest of GroupTotals is not its business.
-  const totals = (stories: number, sized: number, remainingMD: number, slipWeeks: number | null) =>
-    ({
-      effort: { stories, sized },
-      forecast: { remainingMD, finish: '2026-12-17', planEnd: null, slipWeeks },
-    }) as unknown as GroupTotals;
-
-  it('never calls a backlog early while stories are still unsized', () => {
-    expect(forecastRead(totals(88, 25, 0, -6))).toEqual({
-      text: 'sized work done',
-      tone: 'none',
-      sub: '63 unsized',
-    });
-    expect(forecastRead(totals(10, 10, 0, -6))).toMatchObject({
-      text: '6 wk early',
-      tone: 'early',
-    });
-  });
-  it('marks a forecast on a mostly unsized backlog provisional', () => {
-    expect(forecastRead(totals(10, 3, 20, 2))?.sub).toMatch(/· provisional$/);
-    expect(forecastRead(totals(10, 8, 20, 2))?.sub).not.toMatch(/provisional/);
-    expect(forecastRead(totals(10, 8, 20, null))).toMatchObject({
-      sub: 'no plan end',
-      tone: 'none',
-    });
-    expect(
-      forecastRead({
-        ...totals(10, 8, 20, null),
-        forecast: { remainingMD: 20, finish: null, planEnd: null, slipWeeks: null },
-      } as GroupTotals),
-    ).toBeNull();
-  });
-
-  it('words the slip and tones it', () => {
-    expect(slipLabel(3)).toBe('+3 wk');
-    expect(slipLabel(0)).toBe('on plan');
-    expect(slipLabel(-2)).toBe('2 wk early');
-    expect(slipLabel(null)).toBe('—');
-    expect([slipTone(3), slipTone(0), slipTone(-1), slipTone(null)]).toEqual([
-      'late',
-      'even',
-      'early',
-      'none',
-    ]);
-  });
-
-  it('words coverage', () => {
+  it('words coverage and its thinness', () => {
     expect(coverageLabel(88, 25)).toBe('25 of 88');
+    expect(isProvisional(88, 25)).toBe(true);
+    expect(isProvisional(10, 5)).toBe(false);
+    expect(isProvisional(0, 0)).toBe(false);
+  });
+
+  it('formats story points and figures like formatMD', () => {
+    expect(formatNum(115.5)).toBe('115.5');
+    expect(formatNum(12)).toBe('12');
+    expect(formatSP(115.5)).toBe('115.5 SP');
   });
 
   it('counts leaf tasks done of total', () => {
@@ -305,37 +282,6 @@ describe('row wording', () => {
     ]);
     expect(leafProgress(p)).toEqual({ done: 2, total: 4, pct: 50 });
     expect(leafProgress(plan('E', '2026-12-31', []))).toEqual({ done: 0, total: 0, pct: 0 });
-  });
-});
-
-describe('paceNeeded', () => {
-  it('divides the remaining MD by whole weeks, rounded up', () => {
-    expect(paceNeeded(60, '2026-12-16', '2027-01-06')).toEqual({
-      state: 'ok',
-      perWeek: 20,
-      weeks: 3,
-    });
-    expect(paceNeeded(60, '2026-12-16', '2027-01-07')).toEqual({
-      state: 'ok',
-      perWeek: 15,
-      weeks: 4,
-    });
-    // Three days left is one week, never zero.
-    expect(paceNeeded(60, '2026-12-16', '2026-12-19')).toEqual({
-      state: 'ok',
-      perWeek: 60,
-      weeks: 1,
-    });
-  });
-  it('names the cases that have no pace', () => {
-    expect(paceNeeded(0, '2026-12-16', '2027-01-06').state).toBe('done');
-    expect(paceNeeded(60, '2026-12-16', null).state).toBe('no-plan');
-    expect(paceNeeded(60, '2026-12-16', '2026-12-16').state).toBe('past');
-    expect(paceNeeded(60, '2026-12-16', '2026-11-01')).toEqual({
-      state: 'past',
-      perWeek: null,
-      weeks: 0,
-    });
   });
 });
 
@@ -360,79 +306,119 @@ describe('rateBasisText', () => {
 });
 
 describe('statStrip', () => {
-  it('derives the six figures from the engine totals', () => {
-    const m = lateModel();
-    const row = harbour(m);
-    const s = statStrip(row, m.asOf);
+  it('derives the figures from the engine totals, with the story points beside them', () => {
+    const m = overModel({ deliveryConfig: { mdPerSp: 2 } });
+    const s = statStrip(harbour(m));
     expect(m.asOf).toBe('2026-12-16');
-    expect(s.burnedMD).toBe(10);
-    expect(s.inFlightMD).toBe(0);
-    expect(s.remainingMD).toBe(60);
-    expect(s.headroomMD).toBe(-10); // quote 60, backlog 70
-    expect(s.need).toEqual({ state: 'ok', perWeek: 20, weeks: 3 }); // 60 over 15 days
-    expect(s.deliveringPerWeek).toBe(2.5); // 10 MD in the four whole weeks / 4
+    expect(s.burnedMD).toBe(20);
+    expect(s.spBurned).toBe(10);
+    expect(s.remainingMD).toBe(120);
+    expect(s.spRemaining).toBe(60);
+    expect(s.backlogMD).toBe(140);
+    expect(s.quotedMD).toBe(60);
+    expect(s.headroomMD).toBe(-80);
+    expect(s.stories).toBe(7);
+    expect(s.sized).toBe(7);
+    expect(s.provisional).toBe(false);
+    expect(s.ratePerWeek).toBe(5); // 20 MD in the four whole weeks / 4
     expect(s.basis).toBe('from Closed Dates, last 4 weeks');
-    // Behind = planned at asOf - burned, and the plan has run most of its length.
-    const planned = row.totals.plannedToDateMD!;
-    expect(s.behindMD).toBeCloseTo(planned - 10, 3);
-    expect(s.behindMD!).toBeGreaterThan(40);
   });
 
-  it('is ahead (negative) when burned outruns the planned curve', () => {
-    const items = [
-      story('s1', ['HARBOUR'], { state: 'Closed', closedDate: '2026-12-01', effort: 50 }),
-      story('s2', ['HARBOUR'], { effort: 50 }),
-    ];
-    // The plan starts 2026-10-01 and ends in 2027-12: today is barely into it.
-    const m = modelWith(items, '2027-12-31', ['h2']);
-    const s = statStrip(m.groups[0], m.asOf);
-    expect(s.behindMD!).toBeLessThan(0);
-  });
-
-  it('has no behind figure and no pace without a plan', () => {
-    const m = lateModel();
+  it('has no rate without Closed Dates and flags thin coverage', () => {
+    const m = overModel();
     const lumen = m.groups.find((g) => g.label === 'Lumen')!;
-    const s = statStrip(lumen, m.asOf);
-    expect(s.behindMD).toBeNull();
-    expect(s.need.state).toBe('no-plan');
-    expect(s.deliveringPerWeek).toBeNull();
+    const s = statStrip(lumen);
+    expect(s.ratePerWeek).toBeNull();
     expect(s.basis).toContain('no rate yet');
+    const thin = modelWith(
+      [
+        story('a', ['HARBOUR']),
+        story('b', ['HARBOUR'], { effort: null }),
+        story('c', ['HARBOUR'], { effort: null }),
+      ],
+      ['h2'],
+    );
+    expect(statStrip(thin.groups[0]).provisional).toBe(true);
   });
 });
 
 describe('portfolioFigures', () => {
-  it('sums the quote and in-flight over the groups the portfolio counts', () => {
-    const m = lateModel();
-    const f = portfolioFigures(m);
+  it('sums the quote and in-flight over the rows the portfolio counts', () => {
+    const f = portfolioFigures(overModel());
     expect(f.groups).toBe(2);
-    expect(f.quotedMD).toBe(65); // Harbour 60 + Lumen 5; quiet groups are not read
+    expect(f.quotedMD).toBe(65); // Harbour 60 + Lumen 5; quiet rows are not read
     expect(f.backlogMD).toBe(72);
     expect(f.headroomMD).toBe(-7);
-    expect(f.atRisk).toBe(1);
+    expect(f.overQuote).toBe(1);
+  });
+});
+
+describe('the stories behind a row', () => {
+  it('words why a story counts under a name', () => {
+    expect(matchedByText('own-tag', null)).toBe('name tag');
+    expect(matchedByText('prefix', 'HARBOUR-x')).toBe('prefix: HARBOUR-x');
+    expect(matchedByText('mapped', 'Legacy')).toBe('your rule: Legacy');
+    expect(matchedByText('inherited', '42')).toBe('parent 42');
+    expect(matchedByText('own-tags-parent', '42')).toBe('set by parent among several tags');
+  });
+
+  it('leaves removed stories out, as the backlog does, and sums the sized ones to the row', () => {
+    const m = modelWith(
+      [
+        story('s1', ['HARBOUR'], { effort: 3 }),
+        story('s2', ['HARBOUR'], { effort: 5, state: 'Closed', closedDate: '2026-12-01' }),
+        story('s3', ['HARBOUR'], { effort: null }),
+        story('s4', ['HARBOUR'], { effort: 8, state: 'Removed' }),
+      ],
+      ['h2'],
+    );
+    const row = m.groups[0];
+    const list = storyRows(row);
+    expect(list.map((s) => s.id)).toEqual(['s1', 's2', 's3']);
+    const t = storyTotals(list);
+    expect(t).toEqual({ count: 3, sized: 2, sp: 8, md: 8 });
+    expect(t.count).toBe(row.totals.effort.stories);
+    expect(t.sized).toBe(row.totals.effort.sized);
+    expect(t.sp).toBe(row.sp.backlog);
+    expect(t.md).toBe(row.totals.effort.backlogMD);
+  });
+
+  it('carries the conversion: MD = SP x factor, SP unchanged', () => {
+    const items = [
+      story('s1', ['HARBOUR'], { effort: 3 }),
+      story('s2', ['HARBOUR'], { effort: 5 }),
+    ];
+    const m = buildPlansModel({
+      sources: sources(null, devops('2026-12-16', items)),
+      state: { ...baseState, deliveryConfig: { mdPerSp: 1.5 } },
+      projectMD,
+      today: '2026-12-17',
+    });
+    const t = storyTotals(storyRows(harbour(m)));
+    expect(t.sp).toBe(8);
+    expect(t.md).toBe(12);
+    expect(harbour(m).totals.effort.backlogMD).toBe(12);
   });
 });
 
 describe('burnSeries', () => {
-  it('draws the forecast as a dashed segment ending at the backlog, late when slipping', () => {
-    const m = lateModel();
-    const row = harbour(m);
-    const s = burnSeries(row, m.asOf);
+  it('draws actual against the two rules, with no forecast and no plan', () => {
+    const m = overModel();
+    const s = burnSeries(harbour(m), m.asOf);
     expect(s.empty).toBe(false);
-    expect(s.late).toBe(true);
-    expect(s.forecast).not.toBeNull();
-    expect(s.forecast![1].y).toBe(70);
-    expect(s.forecast![0]).toEqual(s.actualEnd);
+    expect('forecast' in s).toBe(false);
+    expect(s.planned).toEqual([]);
+    expect(s.planEnd).toBeNull();
     expect(s.backlogMD).toBe(70);
     expect(s.quotedMD).toBe(60);
-    // The domain holds every drawn thing: today, the plan end and the finish.
     expect(s.x0).toBeLessThanOrEqual(s.today);
-    expect(s.x1).toBeGreaterThanOrEqual(s.forecast![1].x);
+    expect(s.x1).toBeGreaterThanOrEqual(s.today);
     expect(s.y1).toBeGreaterThanOrEqual(70);
     expect(s.table.length).toBeGreaterThan(0);
   });
 
   it('starts the stepped actual at zero and steps up at each week', () => {
-    const m = lateModel();
+    const m = overModel();
     const s = burnSeries(harbour(m), m.asOf);
     expect(s.actual[0].y).toBe(0);
     expect(s.actual[s.actual.length - 1].y).toBe(10);
@@ -444,19 +430,19 @@ describe('burnSeries', () => {
     }
   });
 
-  it('is empty for a group with no sized story', () => {
-    const m = modelWith([story('s1', ['HARBOUR'], { effort: null })], '2027-03-31', ['h2']);
+  it('is empty for a row with no sized story', () => {
+    const m = modelWith([story('s1', ['HARBOUR'], { effort: null })], ['h2']);
     expect(burnSeries(m.groups[0], m.asOf).empty).toBe(true);
   });
 
-  it('summarises the chart in a sentence', () => {
-    const m = lateModel();
+  it('summarises the chart in a sentence, with no forecast in it', () => {
+    const m = overModel();
     const text = chartSummary(harbour(m), m.asOf);
     expect(text).toContain('Burn-up for Harbour');
     expect(text).toContain('Burned 10 MD of a 70 MD DevOps backlog');
     expect(text).toContain('Quoted 60 MD');
-    expect(text).toContain('Plan ends 31 Dec 2026');
-    expect(text).toMatch(/Forecast finish .*\+\d+ wk/);
+    expect(text).toContain('over the quote');
+    expect(text).not.toMatch(/forecast/i);
   });
 });
 

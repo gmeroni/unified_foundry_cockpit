@@ -16,7 +16,7 @@ export type { FundingSource };
 
 // Type-only and circular with plan.ts (which imports ID, Project from here):
 // both imports are erased, so nothing loads in a cycle.
-import type { PlanLink, TagRule } from './plan';
+import type { BurnArchiveEntry, DeliveryConfig, PlanLink, TagRule } from './plan';
 export type { PlanLink };
 
 /**
@@ -302,5 +302,9 @@ export interface AppState {
   planLinks: PlanLink[];
   /** DevOps tag -> project name rulings made in the matching report (schema v15): src/domain/plan.ts `TagRule`. */
   tagRules: TagRule[];
+  /** How DevOps story points convert to man-days (schema v16): src/domain/plan.ts `DeliveryConfig`. */
+  deliveryConfig: DeliveryConfig;
+  /** Project names hidden from the Burn view (schema v16): src/domain/plan.ts `BurnArchiveEntry`. */
+  burnArchive: BurnArchiveEntry[];
   meta: { appName: string; createdAt: string; updatedAt: string };
 }

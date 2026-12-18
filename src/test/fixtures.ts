@@ -147,6 +147,8 @@ export function fxState(over: Partial<AppState> = {}): AppState {
     projectNames: [],
     planLinks: [],
     tagRules: [],
+    deliveryConfig: { mdPerSp: 1 },
+    burnArchive: [],
     meta: { appName: 'fixture', createdAt: PRE_CUTOFF_ISO, updatedAt: PRE_CUTOFF_ISO },
     ...over,
   };

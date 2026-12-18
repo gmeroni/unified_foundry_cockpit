@@ -541,3 +541,37 @@ describe('planLinks', () => {
     await db.query("DELETE FROM source_import WHERE id = 'keep'");
   });
 });
+
+describe('deliveryConfig and burnArchive (schema v16)', () => {
+  const archive = [{ projectName: 'Lumen' }, { projectName: 'Alpha' }];
+
+  it('round-trips the factor', async () => {
+    const seed = seedState();
+    expect((await roundTrip({ ...seed, deliveryConfig: { mdPerSp: 0.8 } })).deliveryConfig).toEqual(
+      {
+        mdPerSp: 0.8,
+      },
+    );
+  });
+
+  it('round-trips the archive in array order and clears a removed entry (CLEAR_ORDER)', async () => {
+    const seed = seedState();
+    expect((await roundTrip({ ...seed, burnArchive: archive })).burnArchive).toEqual(archive);
+    await store({ ...seed, burnArchive: archive });
+    expect((await roundTrip({ ...seed, burnArchive: archive.slice(1) }, 2)).burnArchive).toEqual(
+      archive.slice(1),
+    );
+  });
+
+  it('refuses the same name twice -- the primary key', async () => {
+    await expect(
+      store({ ...seedState(), burnArchive: [archive[0]!, archive[0]!] }),
+    ).rejects.toThrow(/burn_archive_pkey/);
+  });
+
+  it('refuses a factor of 0 -- the CHECK', async () => {
+    await expect(store({ ...seedState(), deliveryConfig: { mdPerSp: 0 } })).rejects.toThrow(
+      /delivery_config/,
+    );
+  });
+});

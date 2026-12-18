@@ -17,6 +17,12 @@
 // the payload. A file that was repaired, skipped rows, or matches badly is seen
 // before it becomes the page's numbers. The review lines carry counts and ids,
 // never a cell's text: a title can hold anything.
+//
+// THE DEVOPS REVIEW SPEAKS THE FILE'S OWN UNITS. DevOps Effort is story points;
+// the page converts them to man-days with the factor in Data & settings, after
+// the import. So the review says "SP" and never "MD": it describes the file, not
+// the page's figures. The plan export (planning only, plansFeatures.ts) is
+// reviewed as before.
 
 import type {
   DevopsCleaning,
@@ -28,7 +34,7 @@ import type {
   TagRule,
 } from '@/domain/plan';
 import { matchStories } from '@/engine/devopsMatch';
-import { formatDate, formatMD } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import { cleanDevopsCsv, parseDevopsCsv } from '@/plans/parseDevopsCsv';
 import { parsePlanExport } from '@/plans/parsePlanExport';
 import { isPlanImportError } from '@/plans/errors';
@@ -57,7 +63,7 @@ export const IMPORT_COPY: Record<SourceKind, ImportKindCopy> = {
   },
   devops: {
     title: 'DevOps extract (.csv)',
-    says: 'Brings the effort in man-days, so the page can count burned work against each quotation.',
+    says: "Brings each story's effort in story points, so the page can count burned work against each quotation.",
     accept: '.csv,text/csv',
     inputLabel: 'DevOps extract file',
     noun: 'DevOps extract',
@@ -159,7 +165,7 @@ export function devopsReview(
   const live = stories.filter((s) => LIVE(s.state));
   const removed = stories.length - live.length;
   const sized = live.filter((s) => s.effort !== null);
-  const md = sized.reduce((t, s) => t + (s.effort ?? 0), 0);
+  const sp = sized.reduce((t, s) => t + (s.effort ?? 0), 0);
 
   add(
     'rows',
@@ -176,7 +182,7 @@ export function devopsReview(
   add(
     'sized',
     'Carry an effort',
-    `${n(sized.length)} of ${n(live.length)} stories, ${formatMD(Math.round(md * 100) / 100)}`,
+    `${n(Math.round(sp * 100) / 100)} SP of effort on ${plural(sized.length, 'sized story', 'sized stories')} (of ${n(live.length)} stories)`,
     live.length > 0 && sized.length * 2 < live.length ? 'warn' : 'plain',
   );
   if (cleaning.dateOrder === null) {
@@ -247,7 +253,7 @@ export function devopsReview(
     add(
       'unmatched',
       'Not matched',
-      `${bits.join(', ')}. The Links view lists them after storing.`,
+      `${bits.join(', ')}. The Mapping view lists them after storing.`,
       'warn',
     );
   }

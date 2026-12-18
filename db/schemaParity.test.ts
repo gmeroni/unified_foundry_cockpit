@@ -104,7 +104,7 @@ describe('schema.sql is the schema of record', () => {
         WHERE table_schema = 'public' AND data_type IN ('real', 'numeric', 'double precision')
         ORDER BY table_name, column_name`,
     );
-    expect(money.length).toBe(12);
+    expect(money.length).toBe(13); // 12 + delivery_config.md_per_sp (v16)
     const wrong = await fromSchema.query(
       `SELECT table_name, column_name, data_type FROM information_schema.columns
         WHERE table_schema = 'public' AND data_type <> 'double precision'

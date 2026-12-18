@@ -1,8 +1,9 @@
 'use client';
 
-// The selected group's burn-up: planned and actual cumulative man-days against
-// the DevOps backlog and the quote, with today and the plan's end marked and a
-// dashed forecast from the last actual point to the finish.
+// The selected row's burn-up: actual cumulative man-days (from Closed Dates)
+// against the DevOps backlog and the quote, with today marked. NO FORECAST. With
+// planning on a plan's planned curve and its end are drawn too; with it off there
+// is no plan, so there is neither.
 //
 // A DECLARATIVE SVG, drawn from `burnSeries` (burnModel.ts), which holds every
 // number. The geometry here is only scales.
@@ -15,21 +16,19 @@
 //
 // EVERY LINE HAS A SECOND CHANNEL BESIDE ITS COLOUR, and a direct label instead
 // of a legend:
-//   Planned   muted ink, dotted         label at its end
+//   Planned   muted ink, dotted         label at its end (planning only)
 //   Actual    body ink, solid and heavy, stepped (a story closes in a lump),
 //             filled dot at its last point
-//   Forecast  deficit ink when late, neutral when not, dashed, hollow dot at
-//             the finish
 // Backlog and Quoted are hairline rules labelled in text; the label of the higher
 // sits above its rule and the lower below, so two close rules never share a line.
 //
 // ACCESSIBLE as an image with a summary, plus the weekly points as a visually
-// hidden table: the chart's own numbers, readable in order. A group with no
-// sized story and no plan gets a sentence, not an empty axis.
+// hidden table: the chart's own numbers, readable in order. A row with no
+// sized story gets a sentence, not an empty axis.
 
 import { useEffect, useRef, useState } from 'react';
 import { formatDate, formatMD } from '@/lib/format';
-import { burnSeries, chartSummary, monthTicks, niceTicks, slipLabel, type XY } from './burnModel';
+import { burnSeries, chartSummary, monthTicks, niceTicks, type XY } from './burnModel';
 import type { PlanGroupRow } from './plansModel';
 
 export interface BurnUpChartProps {
@@ -63,7 +62,7 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
   if (s.empty) {
     return (
       <p className="pb-chart__empty">
-        Nothing to chart yet: this group has no sized DevOps stories to burn. Give its stories an
+        Nothing to chart yet: this project has no sized DevOps stories to burn. Give its stories an
         Effort and the burn-up draws here.
       </p>
     );
@@ -88,6 +87,7 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
   const pEnd = s.planned[s.planned.length - 1];
   const aEnd = s.actualEnd;
   // Label boxes, roughly: Planned ~50px left of its end, Actual ~44px right of its dot.
+  // (Only with planning on; with it off there is no Planned label to collide.)
   const labelsCollide =
     pEnd !== undefined &&
     aEnd !== undefined &&
@@ -95,11 +95,9 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
     Math.abs(Y(pEnd.y) - Y(aEnd.y)) < 18 &&
     X(aEnd.x) + 51 > X(pEnd.x) - 56 &&
     X(aEnd.x) + 7 < X(pEnd.x) - 6;
+  const hasPlan = s.planned.length > 0;
   const endX = s.planEnd === null ? null : X(s.planEnd);
   const todayLeft = endX === null ? false : endX > todayX; // label side
-  const { forecast: fc } = s;
-  const slip = slipLabel(row.totals.forecast.slipWeeks);
-  const forecastLabel = slip === '—' ? 'Forecast' : `Forecast ${slip}`;
 
   return (
     <figure className="pb-chart">
@@ -223,28 +221,6 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
               </text>
             </>
           )}
-          {fc && (
-            <>
-              <polyline
-                className={`pb-line pb-line--forecast${s.late ? ' is-late' : ''}`}
-                points={pts(fc)}
-              />
-              <circle
-                className={`pb-dot pb-dot--forecast${s.late ? ' is-late' : ''}`}
-                cx={X(fc[1].x)}
-                cy={Y(fc[1].y)}
-                r={4}
-              />
-              <text
-                className={`pb-lbl pb-lbl--forecast${s.late ? ' is-late' : ''}`}
-                x={(X(fc[0].x) + X(fc[1].x)) / 2}
-                y={(Y(fc[0].y) + Y(fc[1].y)) / 2 - 8}
-                textAnchor="middle"
-              >
-                {forecastLabel}
-              </text>
-            </>
-          )}
           {s.actual.length > 0 && s.actualEnd && (
             <>
               <polyline className="pb-line pb-line--actual" points={pts(s.actual)} />
@@ -271,7 +247,7 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
         <thead>
           <tr>
             <th scope="col">Week of</th>
-            <th scope="col">Planned cumulative MD</th>
+            {hasPlan && <th scope="col">Planned cumulative MD</th>}
             <th scope="col">Actual cumulative MD</th>
           </tr>
         </thead>
@@ -279,7 +255,7 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
           {s.table.map((r) => (
             <tr key={r.week}>
               <th scope="row">{formatDate(r.week)}</th>
-              <td>{r.planned === null ? '—' : formatMD(r.planned)}</td>
+              {hasPlan && <td>{r.planned === null ? '—' : formatMD(r.planned)}</td>}
               <td>{r.actual === null ? '—' : formatMD(r.actual)}</td>
             </tr>
           ))}

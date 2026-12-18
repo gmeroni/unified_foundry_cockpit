@@ -198,7 +198,7 @@ describe('the "Plan sources" landmark', () => {
   });
 
   it('is exactly one region in the empty state, with both drop zones', () => {
-    wrap(<PlansEmpty canEdit importSource={importSource} names={[]} />);
+    wrap(<PlansEmpty canEdit importSource={importSource} names={[]} planning />);
     const regions = screen.getAllByRole('region', { name: 'Plan sources' });
     expect(regions).toHaveLength(1);
     expect(within(regions[0]!).getByLabelText('Plan export file')).toBeInTheDocument();
@@ -206,7 +206,7 @@ describe('the "Plan sources" landmark', () => {
   });
 
   it('keeps one region for a viewer, with the explanation and no controls', () => {
-    wrap(<PlansEmpty canEdit={false} importSource={importSource} names={[]} />);
+    wrap(<PlansEmpty canEdit={false} importSource={importSource} names={[]} planning />);
     const regions = screen.getAllByRole('region', { name: 'Plan sources' });
     expect(regions).toHaveLength(1);
     expect(within(regions[0]!).queryByLabelText('Plan export file')).not.toBeInTheDocument();
@@ -262,7 +262,7 @@ describe('ImportMenu', () => {
   const devopsFile = () => new File([devopsCsv], 'extract.csv', { type: 'text/csv' });
 
   async function pick(file: File, label = 'Plan export file') {
-    wrap(<PlansEmpty canEdit importSource={importSource} names={[]} />);
+    wrap(<PlansEmpty canEdit importSource={importSource} names={[]} planning />);
     await userEvent.upload(screen.getByLabelText(label), file);
   }
 

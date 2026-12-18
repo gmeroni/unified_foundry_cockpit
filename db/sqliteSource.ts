@@ -70,6 +70,10 @@
 // no plan was ever linked to a quotation in the file.
 //
 // A FOURTH, `devops_tag_rule` (schema v15), likewise: no tag was ever ruled on.
+//
+// A FIFTH, `burn_archive` (schema v16), likewise: no burn line was ever archived. A SIXTH,
+// `delivery_config` (v16), is the one singleton and is presented as migration 0009 inserts it:
+// the single row, factor 1 (a story point is a man-day), which is what `migrateV15toV16` supplies.
 
 import { DatabaseSync } from 'node:sqlite';
 import type { Queryable } from './pg.ts';
@@ -155,7 +159,13 @@ function normalise(rows: unknown[], table: string | null): unknown[] {
  * whitespace-collapsed and lower-cased, so neither caller has to match it byte
  * for byte.
  */
-const readOf = (table: string): string => `select * from ${table} order by seq`;
+/** The presented singletons, which are read by `id = 1` as db/snapshot.ts reads `rate_config`, not by `seq`. */
+const SINGLETONS: ReadonlySet<string> = new Set(['delivery_config']);
+
+const readOf = (table: string): string =>
+  SINGLETONS.has(table)
+    ? `select * from ${table} where id = 1`
+    : `select * from ${table} order by seq`;
 
 /**
  * THE RULE, in SQLite dialect. `week_key` is 'YYYY-MM-Wn', so substr(...,6,2) is
@@ -226,6 +236,12 @@ const EMPTY_PLAN_LINK_SQL = 'SELECT NULL AS project_id, NULL AS plan_id, NULL AS
 /** `devops_tag_rule` (schema v15), presented empty: no tag was ever ruled on. Columns in catalogue order. */
 const EMPTY_DEVOPS_TAG_RULE_SQL = 'SELECT NULL AS tag, NULL AS project_name, NULL AS seq WHERE 0';
 
+/** `burn_archive` (schema v16), presented empty: no burn line was ever archived. Columns in catalogue order. */
+const EMPTY_BURN_ARCHIVE_SQL = 'SELECT NULL AS project_name, NULL AS seq WHERE 0';
+
+/** `delivery_config` (schema v16), presented as its migration creates it: the one row, 1 man-day per story point. */
+const DELIVERY_CONFIG_SQL = 'SELECT 1 AS id, 1.0 AS md_per_sp';
+
 /**
  * The tables this source presents but does not hold, and the statement that
  * answers each one's read. See the header.
@@ -235,6 +251,8 @@ const PRESENTED: Readonly<Record<string, string>> = {
   project_name: EMPTY_PROJECT_NAME_SQL,
   plan_link: EMPTY_PLAN_LINK_SQL,
   devops_tag_rule: EMPTY_DEVOPS_TAG_RULE_SQL,
+  burn_archive: EMPTY_BURN_ARCHIVE_SQL,
+  delivery_config: DELIVERY_CONFIG_SQL,
 };
 
 /**

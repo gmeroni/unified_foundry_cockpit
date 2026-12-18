@@ -1,23 +1,28 @@
 'use client';
 
-// The selected group's stat strip: one inline row of figures, the project's
+// The selected row's stat strip: one inline row of figures, the project's
 // stat-strip pattern (DESIGN.md "Patterns this build repeats"). A count that
 // meets man-days goes in brackets on the same baseline, quieter than the figure,
-// never in a second row: "14.2 MD/week (9 wk left)".
+// never in a second row: "115.5 MD (77 SP)".
 //
-// Six figures, in the order a reader asks: what is done, what is left, what room
-// is left in the quote, whether the plan's curve says we are late today, what
-// pace the plan needs against the pace the team is delivering. The derivations
-// are statStrip() in burnModel.ts.
+// Five figures, in the order a reader asks: what is done, what is left, what room
+// is left in the quote, how fast the team is closing work, and how much of the
+// backlog is sized (the caveat on every figure beside it). The derivations are
+// statStrip() in burnModel.ts.
+//
+// STORY POINTS IN BRACKETS only when the factor is not 1: with 1 SP = 1 MD the
+// bracket would repeat the figure. They are on Burned and Remaining, the two
+// figures a reader checks against DevOps itself.
 
 import type { ReactNode } from 'react';
 import { formatMD, formatSignedMD } from '@/lib/format';
-import { statStrip, type StatStrip } from './burnModel';
+import { coverageLabel, formatSP, statStrip } from './burnModel';
 import type { PlanGroupRow } from './plansModel';
 
 export interface BurnStripProps {
   row: PlanGroupRow;
-  asOf: string;
+  /** Man-days per story point, as the model applied it. */
+  mdPerSp: number;
 }
 
 function Tile({
@@ -45,81 +50,43 @@ function Tile({
   );
 }
 
-/** Behind / ahead as words the figure carries on its own, not by colour alone. */
-function behindTile(s: StatStrip) {
-  if (s.behindMD === null) {
-    return <Tile label="Behind plan today" value="—" sub="no dated plan to compare with" />;
-  }
-  const abs = Math.abs(s.behindMD);
-  if (abs < 0.05)
-    return (
-      <Tile label="Behind plan today" value="On plan" sub="burned matches the planned curve" />
-    );
-  return s.behindMD > 0 ? (
-    <Tile
-      label="Behind plan today"
-      tone="deficit"
-      value={formatMD(abs)}
-      sub="behind the planned curve"
-    />
-  ) : (
-    <Tile
-      label="Ahead of plan today"
-      tone="surplus"
-      value={formatMD(abs)}
-      sub="ahead of the planned curve"
-    />
-  );
-}
-
-function needTile(s: StatStrip) {
-  const { need } = s;
-  if (need.state === 'done')
-    return <Tile label="Plan needs" value="Nothing" sub="the backlog is burned" />;
-  if (need.state === 'no-plan')
-    return <Tile label="Plan needs" value="—" sub="no plan end to pace against" />;
-  if (need.state === 'past')
-    return <Tile label="Plan needs" value="—" sub="the plan's end has passed" />;
-  return (
-    <Tile
-      label="Plan needs"
-      value={`${formatMD(need.perWeek ?? 0)}/week`}
-      brackets={`${need.weeks} wk left`}
-    />
-  );
-}
-
-export function BurnStrip({ row, asOf }: BurnStripProps) {
-  const s = statStrip(row, asOf);
+export function BurnStrip({ row, mdPerSp }: BurnStripProps) {
+  const s = statStrip(row);
+  const showSp = mdPerSp !== 1;
   const headroomTone = s.headroomMD === null ? undefined : s.headroomMD < 0 ? 'deficit' : 'surplus';
   return (
     <div className="pb-strip" role="group" aria-label={`Figures for ${row.label}`}>
       <Tile
         label="Burned"
         value={formatMD(s.burnedMD)}
+        brackets={showSp ? formatSP(s.spBurned) : undefined}
         sub={s.inFlightMD > 0 ? `+ ${formatMD(s.inFlightMD)} in flight` : 'nothing in flight'}
       />
       <Tile
         label="Remaining"
         value={formatMD(s.remainingMD)}
-        sub={`of ${formatMD(row.totals.effort.backlogMD)} backlog`}
+        brackets={showSp ? formatSP(s.spRemaining) : undefined}
+        sub={`of ${formatMD(s.backlogMD)} backlog`}
       />
       <Tile
         label="Headroom"
         tone={headroomTone}
         value={s.headroomMD === null ? '—' : formatSignedMD(s.headroomMD)}
         sub={
-          row.totals.quotedMD === null
+          s.quotedMD === null
             ? 'no quotation'
-            : `against ${formatMD(row.totals.quotedMD)} quoted`
+            : `against ${formatMD(s.quotedMD)} quoted${s.provisional ? ' · provisional' : ''}`
         }
       />
-      {behindTile(s)}
-      {needTile(s)}
       <Tile
-        label="Delivering"
-        value={s.deliveringPerWeek === null ? '—' : `${formatMD(s.deliveringPerWeek)}/week`}
+        label="Burn rate"
+        value={s.ratePerWeek === null ? '—' : `${formatMD(s.ratePerWeek)}/week`}
         sub={s.basis}
+      />
+      <Tile
+        label="Sized"
+        value={coverageLabel(s.stories, s.sized)}
+        sub={s.provisional ? 'stories carry an effort: under half' : 'stories carry an effort'}
       />
     </div>
   );

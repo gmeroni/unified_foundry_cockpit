@@ -43,6 +43,7 @@ export const APP_STATE_COLLECTIONS = [
   'projectNames',
   'planLinks',
   'tagRules',
+  'burnArchive',
 ] as const;
 
 export type AppStateCollection = (typeof APP_STATE_COLLECTIONS)[number];

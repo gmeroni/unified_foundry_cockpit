@@ -1,12 +1,13 @@
 'use client';
 
-// Delivery plans -- the imported plan timelines and DevOps effort, read against
-// the cockpit's quotations. Read-only except for the links and the imports.
+// Delivery plans -- DevOps effort read against the cockpit's quotations.
+// Read-only except for the imports, the tag rules and the burn archive.
 //
-// THREE VIEWS UNDER ONE HERO, the Team page's arrangement (src/views/Team):
-//   burn      the delivery groups' ledger and the selected group's burn-up chart
-//   timeline  one plan's tasks as a Gantt
-//   links     drag quotations onto plans; the DevOps matching report in the rail
+// VIEWS UNDER ONE HERO, the Team page's arrangement (src/views/Team):
+//   burn      one row per project name, the selected one's burn-up chart
+//   mapping   which DevOps tag counts under which project name
+//   timeline  one plan's tasks as a Gantt          } planning only,
+//   links     drag quotations onto plans           } plansFeatures.ts
 // The view is in the URL (`?view=`), written with `router.replace` and
 // `scroll: false`, with a local copy so the switch moves before the navigation
 // answers. src/views/Team/index.tsx carries the full argument; it holds here
@@ -52,6 +53,19 @@ import { PlansHero } from './PlansHero';
 import type { DeliveryGroup } from '@/domain/plan';
 import { buildPlansModel } from './plansModel';
 import { PLANS_VIEWS, parsePlansView, plansHref, type PlansView } from './plansView';
+import type { ViewHead } from './plansView';
+import type { PlansModel } from './plansModel';
+
+/** The mapping view's head until MappingView exports its own. */
+function mappingHead(model: PlansModel): ViewHead {
+  if (model.devopsImport === null) return { title: 'Nothing to map until a DevOps extract is in' };
+  const open = model.report?.unmatchedTagSets.length ?? 0;
+  return {
+    title:
+      open === 0 ? 'Every DevOps tag is mapped' : `${open} DevOps tag sets count under no project`,
+    note: 'A story counts under the project name its tags carry, or the one a tag rule names.',
+  };
+}
 
 export interface PlansProps {
   /** The session may import and link. A hint for the UI; the endpoints decide. */
@@ -92,6 +106,10 @@ export function Plans({ canEdit }: PlansProps) {
   const unlinkPlan = useStore((s) => s.unlinkPlan);
   const setTagRule = useStore((s) => s.setTagRule);
   const removeTagRule = useStore((s) => s.removeTagRule);
+  const archiveBurnName = useStore((s) => s.archiveBurnName);
+  const restoreBurnName = useStore((s) => s.restoreBurnName);
+  const archiveNames = (names: string[]) => names.forEach((n) => archiveBurnName(n));
+  const restoreNames = (names: string[]) => names.forEach((n) => restoreBurnName(n));
 
   const model = useMemo(
     () =>
@@ -102,11 +120,22 @@ export function Plans({ canEdit }: PlansProps) {
           projectNames: data.projectNames,
           planLinks: data.planLinks,
           tagRules: data.tagRules,
+          deliveryConfig: data.deliveryConfig,
+          burnArchive: data.burnArchive,
         },
         projectMD: cost.projectMD,
         today: todayIso(),
       }),
-    [sources, data.projects, data.projectNames, data.planLinks, data.tagRules, cost.projectMD],
+    [
+      sources,
+      data.projects,
+      data.projectNames,
+      data.planLinks,
+      data.tagRules,
+      data.deliveryConfig,
+      data.burnArchive,
+      cost.projectMD,
+    ],
   );
 
   // THE GROUP IS REMEMBERED BY A MEMBER, NOT BY ITS ID. A group's id is built
@@ -170,7 +199,9 @@ export function Plans({ canEdit }: PlansProps) {
       ? timelineHead(model, selectedPlanId)
       : view === 'links'
         ? linksHead(model, canEdit)
-        : burnHead(model);
+        : view === 'mapping'
+          ? mappingHead(model)
+          : burnHead(model);
 
   return (
     <>
@@ -212,8 +243,25 @@ export function Plans({ canEdit }: PlansProps) {
             />
           }
         />
+      ) : view === 'mapping' ? (
+        <div className="layout page-inset">
+          <div />
+          <MatchReport
+            model={model}
+            canEdit={canEdit}
+            onSetRule={setTagRule}
+            onRemoveRule={removeTagRule}
+          />
+        </div>
       ) : (
-        <PlanBurn model={model} selectedGroupId={selectedGroupId} onSelectGroup={selectGroup} />
+        <PlanBurn
+          model={model}
+          selectedGroupId={selectedGroupId}
+          onSelectGroup={selectGroup}
+          canEdit={canEdit}
+          onArchive={archiveNames}
+          onRestore={restoreNames}
+        />
       )}
     </>
   );

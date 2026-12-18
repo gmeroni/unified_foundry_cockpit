@@ -1175,3 +1175,24 @@
   color: var(--c-text-muted);
   white-space: nowrap;
 }
+
+/* DevOps conversion: "1 story point = [ number ] man-days" -- one short input and
+   its unit on one line, the unit as plain text after it (not the rate card's
+   prefix box: there is no currency to prefix). */
+.dconv {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.dconv__f {
+  flex: 0 0 8rem;
+  min-width: 0;
+  text-align: right;
+}
+
+.dconv__u {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}

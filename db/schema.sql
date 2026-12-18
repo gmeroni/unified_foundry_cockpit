@@ -308,6 +308,26 @@ CREATE TABLE devops_tag_rule (
     CHECK (project_name IS NULL OR (project_name <> '' AND project_name = btrim(project_name)))
 );
 
+-- Delivery plans' settings (AppState.deliveryConfig): a singleton like rate_config.
+-- `md_per_sp` is the man-days one DevOps story point is worth, strictly positive
+-- and finite (NaN and Infinity both pass `> 0`; see 0002). Snapshot content, in
+-- CLEAR_ORDER. db/migrations/0009_delivery_settings.sql carries the argument.
+CREATE TABLE delivery_config (
+  id        integer          PRIMARY KEY CHECK (id = 1),
+  md_per_sp double precision NOT NULL DEFAULT 1 CHECK (md_per_sp > 0),
+  CONSTRAINT delivery_config_md_per_sp_finite CHECK (md_per_sp < 'Infinity'::double precision)
+);
+
+-- Project names whose burn line is archived, i.e. hidden (AppState.burnArchive).
+-- Snapshot content, in CLEAR_ORDER. `project_name` is the exact normalised text;
+-- case-insensitive identity is validation.ts's rule. No foreign key: names are open
+-- strings. db/migrations/0009_delivery_settings.sql carries the argument.
+CREATE TABLE burn_archive (
+  project_name text    PRIMARY KEY,
+  seq          integer NOT NULL UNIQUE,
+  CONSTRAINT burn_archive_project_name_trimmed CHECK (project_name <> '' AND project_name = btrim(project_name))
+);
+
 -- Imported planning exports and DevOps extracts: append-only, OUTSIDE the
 -- snapshot and outside CLEAR_ORDER, like app_user -- so autosave does not
 -- re-send them and Data -> Import, Reset and a stale tab cannot erase them.

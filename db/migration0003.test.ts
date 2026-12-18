@@ -343,9 +343,11 @@ describe('db/sqliteSource.ts derives the same rule in SQLite dialect', () => {
       // rows and the Postgres side has resource_id, quarter_key, seq.
       expect(Object.keys(rows[0] ?? {})).toEqual(['resource_id', 'quarter_key', 'seq']);
       // Presented alongside the file's own tables, alphabetically -- with
-      // `project_name` (v14), `plan_link` and `devops_tag_rule` (v15), which the source presents empty.
+      // `project_name` (v14), `plan_link` and `devops_tag_rule` (v15), `burn_archive` and `delivery_config` (v16), which the source presents.
       expect(source.tableNames()).toEqual([
         'allocation',
+        'burn_archive',
+        'delivery_config',
         'devops_tag_rule',
         'meta',
         'period_month',

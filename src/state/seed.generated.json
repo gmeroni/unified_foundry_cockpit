@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 15,
+  "schemaVersion": 16,
   "period": {
     "label": "Q3.26",
     "months": [
@@ -1713,6 +1713,10 @@
   ],
   "planLinks": [],
   "tagRules": [],
+  "deliveryConfig": {
+    "mdPerSp": 1
+  },
+  "burnArchive": [],
   "meta": {
     "appName": "Unified Foundry Resource & Contract Cockpit",
     "createdAt": "2026-07-07T00:00:00.000Z",

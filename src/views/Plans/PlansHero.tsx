@@ -1,7 +1,7 @@
 'use client';
 
-// The Plans hero: one claim computed from the groups on screen, three figures,
-// and the page's imports. heroModel.ts holds every decision; this file lays
+// The Plans hero: one claim computed from the projects on screen, three figures,
+// and the page's imports (DevOps only while planning is off). heroModel.ts holds every decision; this file lays
 // them out.
 //
 // THE LEDE IS TWO SHORT SENTENCES AT MOST, and the instrument starts right
@@ -35,10 +35,11 @@ export interface PlansHeroProps {
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function PlansHero({ model, canEdit, importSource, onViewChange }: PlansHeroProps) {
-  const unlinked = plansWithoutQuotation(model);
+  // The match-a-plan shortcut exists only while plans do.
+  const unlinked = model.planning ? plansWithoutQuotation(model) : 0;
   const stale = model.staleLinks.length;
   const match =
-    canEdit && (unlinked > 0 || stale > 0)
+    model.planning && canEdit && (unlinked > 0 || stale > 0)
       ? {
           label:
             unlinked > 0
@@ -77,7 +78,12 @@ export function PlansHero({ model, canEdit, importSource, onViewChange }: PlansH
           ))}
         </p>
         {canEdit ? (
-          <ImportMenu importSource={importSource} names={model.names} rules={model.rules} />
+          <ImportMenu
+            importSource={importSource}
+            names={model.names}
+            rules={model.rules}
+            planning={model.planning}
+          />
         ) : null}
       </section>
     </>

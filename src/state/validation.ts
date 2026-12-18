@@ -147,7 +147,36 @@ const ELEMENT_CHECKS: Partial<
       }
     }
   },
+  // Per entry. "Unique ignoring case" is across entries, so it is checked once after
+  // the loop, in `burnArchiveDuplicates`.
+  burnArchive: (b, i, push) => {
+    if (typeof b.projectName !== 'string' || b.projectName === '') {
+      push(`burnArchive[${i}].projectName must be a non-empty string`);
+    } else if (b.projectName !== b.projectName.trim()) {
+      push(`burnArchive[${i}].projectName must not start or end with whitespace`);
+    } else if (b.projectName !== normaliseProjectName(b.projectName)) {
+      push(`burnArchive[${i}].projectName must not contain runs of whitespace`);
+    }
+  },
 };
+
+/**
+ * No project name may be archived twice, IGNORING CASE and runs of whitespace, for
+ * the reason `tagRuleDuplicates` gives: the primary key only sees the exact text.
+ */
+function burnArchiveDuplicates(entries: unknown[], push: (m: string) => void): void {
+  const firstAt = new Map<string, number>();
+  entries.forEach((b: unknown, i: number) => {
+    if (!isRecord(b) || typeof b.projectName !== 'string') return;
+    const key = projectNameKey(b.projectName);
+    const first = firstAt.get(key);
+    if (first === undefined) firstAt.set(key, i);
+    else
+      push(
+        `burnArchive[${i}].projectName repeats burnArchive[${first}].projectName, ignoring case`,
+      );
+  });
+}
 
 /**
  * No tag may be ruled on twice, IGNORING CASE and runs of whitespace: "PMO/SM"
@@ -266,8 +295,23 @@ export function validateAppState(raw: unknown): { ok: boolean; errors: string[] 
   if (Array.isArray(raw.tagRules)) {
     tagRuleDuplicates(raw.tagRules, (m) => errors.push(m));
   }
+  if (Array.isArray(raw.burnArchive)) {
+    burnArchiveDuplicates(raw.burnArchive, (m) => errors.push(m));
+  }
   if (Array.isArray(raw.planLinks)) {
     planLinkProblems(raw.planLinks, raw.projects, (m) => errors.push(m));
+  }
+
+  // Strictly positive: 0 would zero every burn figure (db/migrations/0009_delivery_settings.sql).
+  const delivery = raw.deliveryConfig;
+  if (!isRecord(delivery)) {
+    errors.push('deliveryConfig must be an object');
+  } else if (
+    typeof delivery.mdPerSp !== 'number' ||
+    !Number.isFinite(delivery.mdPerSp) ||
+    delivery.mdPerSp <= 0
+  ) {
+    errors.push('deliveryConfig.mdPerSp must be a finite number > 0');
   }
 
   const rate = raw.rateConfig;
