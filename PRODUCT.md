@@ -52,13 +52,22 @@ supply-minus-demand heatmap and the editable weekly FTE roster (`/capacity` now
 redirects to its roster view); project estimate cards with role × month grids and
 live €; **Delivery plans**, DevOps effort read against the quotations: burn and headroom
 in man-days per project name, and a mapping of project names to DevOps tags
-(planning — plan exports, a Gantt, quotation-to-plan links — is parked until a
-better planner is built); a packed-lane roadmap over the full horizon, cut where
-the contract stops; a contract page where contracted + net pipeline must foot to a
-portfolio total; and settings.
+(the Plans page's own planning — plan exports, a Gantt, quotation-to-plan links —
+stays parked, because the better planner now exists, see below); a packed-lane
+roadmap over the full horizon, cut where the contract stops; a contract page where
+contracted + net pipeline must foot to a portfolio total; and settings.
 
 Two of those are scoped by a quarter picker; four are full-horizon. That split is
 real and the interface has never made it legible.
+
+**Timelines** (`/timelines`) is a seventh surface, and it is a different kind of
+one: it is where the plan is _edited_, by several people at once, which none of the
+six is. It is the planner the Plans page was parked for: monday-style boards of
+groups, items and sub-items, a table and an editable Gantt, dependencies, baselines
+and per-user view state. It has its own route group, its own shell and its own
+data, and it never loads the cockpit store. A board can be **linked to one or more
+quotations**, and the burn of the work those quotations sold is read from the
+Delivery plans engine, so the plan and the contract are judged against one number.
 
 The roadmap and the project summary are also **generated deck output** — two canvas
 renderers produce PNGs sized to drop onto the steering deck's 1280×720 stage, which
@@ -88,8 +97,52 @@ is using; this is a settled rule with a recorded bug behind it.
   share a name share one delivery group. Only User Stories count. DevOps Effort is
   **story points**; one global factor in Data & Settings converts it to man-days
   before any figure is shown.
+- **Timelines permission is its own axis.** A per-user, per-module level (`none`,
+  `read`, `write`) sits beside the cockpit role and does not change it. An admin
+  holds `write` implicitly; a `pending` user with a grant can use Timelines and
+  nothing else. **A user with only Timelines never sees money.** The commercial
+  strip and its endpoint need Timelines `read` **and** a cockpit role of at least
+  `viewer`; linking a quotation needs Timelines `write` and the same role.
+- **Timelines concurrency is field-level, not last-writer-wins.** Its data is
+  row-level, outside the snapshot, so two people editing one plan do not overwrite
+  each other. An edit is an operation carrying the value the client started from;
+  it conflicts only if the server's value differs from both that and the new one,
+  and a conflict is shown, never silently resolved. Each board has a revision
+  counter, clients poll for changes, and an operation resent after a lost
+  response is applied once.
+- **Dependencies have three modes per board: none, flexible, strict.** `none`
+  records the link and flags a violation. `flexible` moves a successor only when
+  the link is broken, and only as far as it takes to repair it, keeping its
+  duration. `strict` shifts every downstream row by the same number of working
+  days as the row that moved, keeping their spacing. A cascade is one undoable
+  step and is always reported in words, never only by bars moving.
+- **A board's burn is the quotation's burn.** Quoted, planned, earned and burned
+  man-days are four different numbers and are never merged or left unlabelled.
+  "Not priced yet" is still an em dash.
 - **Archived ≠ descoped.** Descoped was priced and cut, so its client estimate
   lands as a negative adjustment. Archived contributes nothing in either direction.
+- **Privacy exception: Timelines stores people's names.** Everything else in this
+  product stores no people, and the Delivery plans importer drops owners, leads,
+  Assigned To and emails on purpose. Timelines cannot follow that rule, because
+  **planning by owner is the whole workflow**: who owns this item, who is
+  overloaded, whose work is late. A planner that cannot say who is a spreadsheet
+  with bars. So `tl_person` holds a short name, an optional full name, an area, a
+  role, whether they are staff or a vendor, a colour and an active flag. The
+  exception is bounded, and each bound is enforced rather than promised:
+  - **No emails.** There is no email column, and `stripEmails` runs over every
+    free-text field before it is stored.
+  - **Actors are not names.** The author of a change is stored as the Auth0 `sub`
+    and resolved to a display name at read time. Delete the `app_user` and the
+    history reads "Former user"; nothing was copied.
+  - **Free text is length-capped** (names 255 characters, at most 50 tags per row),
+    so the field cannot become a place to paste a directory.
+  - **Real data is never committed.** The importer reads a file you hold and
+    writes to your database; fixtures in the repository are invented ("Person A",
+    "Harbour Intake"); `data/` and `research-local/` stay out of git.
+
+  A person on a board is not a user of the app, and nothing links the two: a
+  person row grants no access and a user row creates no person.
+
 - **No figure from the rate card is quoted in the repository.** The committed demo
   seed's card is deliberately invented round hundreds; the real one exists only in
   the store, which is gitignored.

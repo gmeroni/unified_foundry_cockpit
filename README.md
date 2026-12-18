@@ -23,6 +23,14 @@ It answers two questions at a glance:
 | **Contract & WOs** (`/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | **Data & Settings** (`/data`)     | Skill profiles, rate card, WO registry, business-day overrides, import/export/reset.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
+**Timelines** (`/timelines`) is a surface beside the six, not a seventh view of
+the cockpit. It is a monday-style planner with an editable Gantt, and it lives in its own
+route group, `app/(timelines)/`, with its own shell (`TimelinesShell`). It never
+loads the cockpit store, never runs the boot sequence, and a user may hold
+Timelines without holding the cockpit at all. Access to it is a separate
+per-module permission, see [the gate](#module-permissions-timelines). The module
+is documented in [`docs/timelines/`](docs/timelines/README.md).
+
 ## The money model
 
 - A **cell** (role × month) costs `FTE × business-days-in-month × rate`.
@@ -244,6 +252,50 @@ role, survives every later sign-in (so signing out and back in is not a way
 around it), and gives the check a second, independent reason to refuse. A
 stranger has to beat both.
 
+### Module permissions: Timelines
+
+The cockpit role answers "may this person use the cockpit". It does not answer
+"may this person use Timelines", because the people who plan are not the people
+who read contract value. Timelines has its own axis: a row in
+`user_module_permission` (`sub`, `module`, `level`), one per user per module,
+with `level` one of `none`, `read` or `write`. No row means `none`.
+
+- **Cockpit access is unchanged.** It is still the role and nothing else. A grant
+  never widens it, and an `editor` with level `none` cannot open `/timelines`.
+- **`admin` implies `write`** whatever is stored, so the first administrator can
+  use Timelines on the day it ships.
+- **An admin cannot change their own level.** The row reads "Write (admin)" and is
+  disabled, and the endpoint refuses it. The same reasoning as the last-admin
+  guard: the one change that locks you out should not be one click.
+- **A `pending` user with a grant can use Timelines.** A person an admin has given
+  Timelines but not the cockpit is exactly "pending, level read or write", and
+  `/no-access` shows them a link in. This is why Timelines has its own page
+  decision, `modulePageOutcome` in `server/auth/module-access.ts`: the cockpit's
+  `pageOutcome` sends every `pending` user to `/no-access`, by design.
+- **The grant is read per request**, in the same query as the role, so revoking a
+  level bites on the next request at no extra round trip. A revoked user has
+  level `none` whatever the table says.
+
+Who may do what:
+
+| Capability                                         | admin | editor, level none | viewer, level write | pending, level read | revoked |
+| -------------------------------------------------- | :---: | :----------------: | :-----------------: | :-----------------: | :-----: |
+| Cockpit pages and `/api/state`                     | write |       write        |        read         |          –          |    –    |
+| `/timelines` pages, board `GET`, export            |   ✓   | – (403, redirect)  |          ✓          |          ✓          |    –    |
+| Edit boards, rows, dependencies, baselines, people |   ✓   |         –          |          ✓          |   – (no controls)   |    –    |
+| Commercial strip and `/commercial`                 |   ✓   |         –          |          ✓          |  – (403, no chips)  |    –    |
+| Link quotations to a board                         |   ✓   |         –          |          ✓          |          –          |    –    |
+| Grant module access                                |   ✓   |         –          |          –          |          –          |    –    |
+
+The commercial rows need **both** Timelines `read` and a cockpit role of at least
+`viewer`, and linking needs Timelines `write` and the same role. A user who holds
+only Timelines never sees a euro or a man-day of quoted effort: the money lives in
+the cockpit's data, and the endpoint that joins it checks the cockpit role.
+
+Administrators grant a level in the admin panel, or with
+`npm run role set -- --sub "<sub>" --timelines read|write|none` when no panel is
+within reach.
+
 ### The first administrator
 
 Everyone defaults to `pending`, so somebody has to be an admin before anybody
@@ -275,8 +327,16 @@ already exists. It does **not** bypass the last-admin guard.
 ### The admin panel
 
 `/admin`, admin-only, enforced server-side. Lists every user with **role,
-registration date and last seen**, and offers **change role**, **revoke** and
-**delete**.
+Timelines level, registration date and last seen**, and offers **change role**,
+**set Timelines level**, **revoke** and **delete**.
+
+- **The Timelines level is its own control, on its own request.** `PATCH
+/api/admin/users` takes one change per call, and there are now three shapes:
+  `{sub, role}`, `{sub, revoked}` and `{sub, timelines: 'none'|'read'|'write'}`.
+  The exactly-two-keys rule is kept, so a body that combines them is refused
+  rather than half-applied. `GET` returns each user's level, read for the whole
+  list in one query. An admin's own row reads "Write (admin)" and cannot be
+  changed.
 
 - **`last_seen_at` is written by the same upsert that reads the role**, so
   "last used the cockpit" costs no extra round trip and no Auth0 API call. It
@@ -331,6 +391,18 @@ list, and the difference is the reason there are two refusal pages: a `/denied`
 visitor holds a session the gate itself refuses, so a gated page could never be
 shown to them, while a `/no-access` visitor holds a session the gate accepts
 and only the role refuses.
+
+**Timelines routes are gated twice, like `/admin`.** `/timelines/**` and
+`/api/timelines/**` need no exemption and get none: the gate is deny-by-default,
+so an unauthenticated request is redirected to login (pages) or answered `401`
+(API). Behind it, the `app/(timelines)/` layout asks `modulePageOutcome` for
+Timelines `read`, and every page asks again before it renders. Every handler
+under `app/api/timelines/` starts with the access check, then
+`requireModule(access, 'timelines', level)`. `npm run check:gate` asks a running
+build the three questions that matter: no session redirects a page to login, no
+session gets `401` and no data from the API, and a passkey session with no grant
+gets `403`. The module check never replaces the role check; where a route needs
+money it calls `requireModuleAndCockpit`, which asks for both.
 
 `/auth/login` is public and is **not simply handed over**. The SDK forwards
 every query parameter except `returnTo` straight into Auth0's `/authorize`, so
@@ -400,6 +472,17 @@ document may _load_. `X-Robots-Tag: noindex`, `nosniff`, `no-referrer` and a
 redirect an unauthenticated crawler receives — and `no-referrer` is newly
 load-bearing, because a path in this app names a client engagement and the
 redirect to Auth0 is the one request that leaves for a third party.
+
+## Timelines
+
+The planner, its design contract and the one-off import of the existing planning
+data are documented in [`docs/timelines/`](docs/timelines/README.md): the
+overview, [`design.md`](docs/timelines/design.md) (the UI contract) and
+[`import-runbook.md`](docs/timelines/import-runbook.md) (the production import).
+Access is granted per user, see
+[Module permissions](#module-permissions-timelines); where its data lives and
+why it is not in the snapshot is under
+[Architecture](#timelines-data-lives-outside-the-snapshot).
 
 ## Develop
 
@@ -650,7 +733,9 @@ and the normalised run for **order**.
   sequence (`boot-gate.tsx`, `providers.tsx`, `app-tree.tsx`) and the six route
   segments, the two refusal pages, the admin panel, the single stylesheet
   entry, `/api/state`, `/api/plans` and `/api/admin/users`. The route group is the boundary
-  between "needs a store" and "must not need one".
+  between "needs a store" and "must not need one". `(timelines)` is a second
+  group on the same rule: it has its own layout and shell and never loads the
+  cockpit store. Its API is `app/api/timelines/`.
 - **`server/`** — the process-wide `StateStore`, the boot snapshot read, and
   `auth/`: the Auth0 client and its fail-closed configuration check, the
   passkey `amr` rule, the gate's decision, the role decision every data-bearing
@@ -684,6 +769,41 @@ and the normalised run for **order**.
 
 ESLint enforces the layering: a view may not import from another view, and
 neither `engine/` nor `domain/` may depend upward.
+
+### Timelines data lives outside the snapshot
+
+Everything above describes the cockpit, whose data is one `AppState` snapshot
+that every save deletes and re-inserts. **Timelines does not use it.** Its data
+is row-level, in the `tl_*` tables (`db/migrations/0011_timelines.sql`) and the
+grant table `user_module_permission` (`0010`), and none of them is in
+`CLEAR_ORDER`. They are listed in `NOT_IN_THE_SNAPSHOT` with a reason each, and a
+test asserts that `CLEAR_ORDER` contains no `tl_*` table. Neither migration bumps
+`meta.schema_version`.
+
+The argument is concurrency. A snapshot rewrite is last-writer-wins on the whole
+document, which is right for one lead editing a model and wrong for several
+people editing one plan. So Timelines edits are **field-level operations**: a
+client sends `{opId, baseRev, ops}` to `POST /api/timelines/boards/:id/ops`, the
+server locks the board row, applies each op, and bumps the board's `rev`. A field
+conflicts only if the server's value differs from both the value the client
+started from and the value it wants, so two people changing different fields of
+one row never collide. An `opId` the server has seen returns its stored result,
+so a retry after a dropped response is safe. Clients **poll**
+`GET …/changes?since=<rev>` every 15 seconds while the tab is visible and the
+user is active, and on focus. Timelines writes take the board lock, never the
+snapshot's advisory lock, so they never contend with the cockpit's autosave.
+
+Quotations reach a board through `tl_board_quotation`, a soft link with no
+foreign key to `project`, because the snapshot save re-inserts `project` and a
+cascade would erase the links. The commercial endpoint
+(`GET …/boards/:id/commercial`) loads the snapshot server-side, builds a
+synthetic plan for every linked board, and runs the cockpit's own
+`deliveryGroups` and `groupTotals` unchanged, so Timelines burn and the Delivery
+page cannot disagree. All of that coupling sits in one adapter,
+`src/engine/timelines/commercial.ts`.
+
+See [`docs/timelines/`](docs/timelines/README.md) for the module's routes, API,
+design contract and production import.
 
 ### Two rules that are data, not code
 
