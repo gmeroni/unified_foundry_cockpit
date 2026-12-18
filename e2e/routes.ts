@@ -71,6 +71,28 @@ export const ADMIN_URL = '/admin';
  */
 export const ADMIN_USERS_URL = '/api/admin/users';
 
+/**
+ * The Timelines module's pages and API. KEPT OUT OF `ROUTE_NAMES`: every
+ * cockpit authz, money and smoke spec iterates that list asserting what each
+ * cockpit ROLE sees, and Timelines is decided by a module grant instead.
+ * e2e/timelines*.spec.ts use these.
+ */
+export const TIMELINES_URL = '/timelines';
+export const TIMELINES_PEOPLE_URL = '/timelines/people';
+export const TIMELINES_API = {
+  access: '/api/timelines/access',
+  boards: '/api/timelines/boards',
+  board: (id: string) => `/api/timelines/boards/${encodeURIComponent(id)}`,
+  ops: (id: string) => `/api/timelines/boards/${encodeURIComponent(id)}/ops`,
+  changes: (id: string, since: number) =>
+    `/api/timelines/boards/${encodeURIComponent(id)}/changes?since=${since}`,
+  commercial: (id: string) => `/api/timelines/boards/${encodeURIComponent(id)}/commercial`,
+  quotations: '/api/timelines/quotations',
+  portfolio: '/api/timelines/portfolio',
+  workspace: '/api/timelines/workspace',
+  workspaceOps: '/api/timelines/workspace/ops',
+} as const;
+
 /** Where an unauthenticated browser is sent, and the two terminal pages. From the app. */
 export { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH };
 
