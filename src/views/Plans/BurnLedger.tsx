@@ -5,7 +5,7 @@
 //
 // WHAT A ROW SAYS: what was sold (Quoted), what DevOps has sized (Backlog), how
 // much of that is done and moving (Burned, In flight), how much of the stories
-// carry an Effort (Coverage: the figure's own reliability), the room left in the
+// carry an Effort (Sized, "25 of 88": the figure's own reliability), the room left in the
 // quote (Headroom) and when the rest lands (Forecast). A plan row beneath says
 // only what a plan knows: leaf tasks done of total, and its end date. Effort is
 // never split across plans: DevOps attributes it to a project name, not a plan.
@@ -86,7 +86,7 @@ function ForecastCell({ row, effort }: { row: PlanGroupRow; effort: boolean }) {
   const read = effort ? forecastRead(row.totals) : null;
   if (read === null) return <td>{DASH}</td>;
   return (
-    <td>
+    <td className="pb-fc">
       <span className={`pb-wk pb-wk--${read.tone}`}>{read.text}</span>
       <span className="pb-sub">{read.sub}</span>
     </td>
@@ -175,7 +175,7 @@ export function BurnLedger({ model, chartGroupId, onSelectGroup }: BurnLedgerPro
             <th scope="col">Burned</th>
             <th scope="col">In flight</th>
             <th scope="col" className="pb-l">
-              Coverage
+              Sized
             </th>
             <th scope="col">Headroom</th>
             <th scope="col">Forecast</th>

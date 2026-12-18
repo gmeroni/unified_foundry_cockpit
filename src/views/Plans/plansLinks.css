@@ -108,6 +108,74 @@
   cursor: progress;
 }
 
+.pl-drop--review {
+  border-style: solid;
+  border-color: var(--c-border);
+  align-items: stretch;
+  color: var(--c-text);
+}
+.pl-review__h {
+  outline: none;
+}
+.pl-review__file {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  overflow-wrap: anywhere;
+}
+.pl-review {
+  margin: var(--sp-2) 0;
+}
+.pl-review__line {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-2) 0;
+  border-top: var(--keyline);
+  font-size: var(--fs-md);
+}
+.pl-review__label {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+.pl-review__value {
+  margin: 0;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+.pl-review__warn {
+  display: inline-block;
+  margin-right: var(--sp-2);
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--c-warn);
+  border-radius: var(--r-card);
+  background: var(--c-warn-weak);
+  color: var(--c-warn);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.pl-review__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pl-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+/* Two zones side by side; a review can grow taller than its neighbour, so the
+   zones top-align and the modal body scrolls. Specificity 0,2,0. */
+.ui-modal.pl-import {
+  max-width: 900px;
+}
+.pl-drops {
+  align-items: start;
+}
+
 .pl-empty {
   margin-top: var(--sp-6);
   margin-bottom: var(--sp-7);

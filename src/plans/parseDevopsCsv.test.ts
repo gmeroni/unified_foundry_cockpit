@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PlanImportError } from './errors';
-import { parseDevopsCsv } from './parseDevopsCsv';
+import { cleanDevopsCsv, parseDevopsCsv } from './parseDevopsCsv';
 
 const fixture = (name: string): string =>
   readFileSync(fileURLToPath(new URL(`./__fixtures__/${name}`, import.meta.url)), 'utf8');
@@ -68,6 +68,74 @@ describe('parseDevopsCsv: the closed-date fixture', () => {
   it('still finds the tags when the date columns follow them', () => {
     expect(byId('200').tags).toEqual(['ALPHA', 'Sprint 3', 'Release 1.2']);
     expect(out.items).toHaveLength(23);
+  });
+});
+
+describe('parseDevopsCsv: an extract saved by European Excel', () => {
+  // devops-extract-excel.csv reproduces what one round trip through Excel in a
+  // European locale did to a real extract (2026-12-18): spill columns with no
+  // header, two date spellings in one column, rows a ";" in the title split
+  // with Assigned To inside the comma-joined tail, and addresses in free text.
+  const { payload, cleaning } = cleanDevopsCsv(fixture('devops-extract-excel.csv'));
+  const byId = (id: string) => payload.items.find((i) => i.id === id);
+
+  it('reads tags from the blank-headed spill columns', () => {
+    expect(byId('200')?.tags).toEqual(['ALPHA', 'Sprint 3', 'Release 1.2']);
+  });
+
+  it('reads both date spellings in their US order: 08/10 is 10 August', () => {
+    expect(byId('101')?.closedDate).toBe('2026-08-10');
+    expect(byId('200')?.closedDate).toBe('2026-07-27');
+    expect(byId('201')?.closedDate).toBe('2026-08-10');
+    expect(cleaning.dateOrder).toBe('month-first');
+  });
+
+  it('rebuilds a split row and never reads its Assigned To', () => {
+    expect(byId('202')).toEqual({
+      id: '202',
+      type: 'User Story',
+      title: 'Split title part one; part two',
+      effort: null,
+      state: 'In Progress',
+      parent: '101',
+      tags: ['ALPHA'],
+      closedDate: null,
+      activatedDate: null,
+    });
+    expect(byId('203')).toMatchObject({
+      title: 'Another split; tail here',
+      effort: 3,
+      state: 'Completed',
+      parent: '101',
+      tags: ['ALPHA', 'BETA PORTAL'],
+      closedDate: '2026-12-15',
+    });
+    expect(cleaning.repaired).toEqual(['202', '203']);
+  });
+
+  it('leaves out a stateless row it cannot place, and says so', () => {
+    expect(byId('204')).toBeUndefined();
+    expect(cleaning.skipped).toEqual(['204']);
+  });
+
+  it('stores no email address and no name from Assigned To, anywhere', () => {
+    const json = JSON.stringify(payload.items);
+    expect(json).not.toMatch(/@/);
+    expect(json).not.toMatch(/Doe|Roe|Jane|Rick/);
+    expect(byId('205')?.tags).toEqual(['ALPHA']);
+    expect(byId('206')?.title).toBe('Contact about it');
+    expect(cleaning.emailsRemoved).toBe(2);
+    expect(cleaning.notRead).toEqual(['Assigned To']);
+  });
+
+  it('counts what it read', () => {
+    expect(cleaning).toMatchObject({
+      rowsRead: 9,
+      duplicatesDropped: 0,
+      datesRead: 4,
+      datesUnreadable: 0,
+    });
+    expect(payload.items).toHaveLength(8);
   });
 });
 

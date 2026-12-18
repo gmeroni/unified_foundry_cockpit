@@ -275,7 +275,7 @@ describe('row wording', () => {
   });
 
   it('words coverage', () => {
-    expect(coverageLabel(88, 25)).toBe('25 of 88 sized');
+    expect(coverageLabel(88, 25)).toBe('25 of 88');
   });
 
   it('counts leaf tasks done of total', () => {

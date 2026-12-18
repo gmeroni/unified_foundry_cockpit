@@ -52,6 +52,7 @@ import type {
   SourceImport,
   SourceKind,
 } from '../src/domain/plan.ts';
+import { hasEmail, stripEmails } from '../src/plans/privacy.ts';
 
 /** How many messages a 400 carries; the same ceiling as db/wire.ts. */
 export const MAX_UPLOAD_ERRORS = 20;
@@ -252,13 +253,13 @@ function whitelistUpload(upload: PlanSourceUpload): PlanSourceUpload {
         rev: payload.rev,
         projects: payload.projects.map((p) => ({
           id: p.id,
-          name: p.name,
+          name: stripEmails(p.name).text,
           lead: '',
           closed: p.closed,
           tasks: p.tasks.map((t) => ({
             id: t.id,
             level: t.level,
-            name: t.name,
+            name: stripEmails(t.name).text,
             owner: '',
             start: t.start,
             end: t.end,
@@ -280,11 +281,11 @@ function whitelistUpload(upload: PlanSourceUpload): PlanSourceUpload {
       items: payload.items.map((i) => ({
         id: i.id,
         type: i.type,
-        title: i.title,
+        title: stripEmails(i.title).text,
         effort: i.effort,
         state: i.state,
         parent: i.parent,
-        tags: [...i.tags],
+        tags: i.tags.filter((t) => !hasEmail(t)),
         closedDate: i.closedDate,
         activatedDate: i.activatedDate,
       })),

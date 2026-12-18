@@ -147,7 +147,7 @@ describe('PlanBurn ledger', () => {
     expect(cells[1]).toBe('70 MD'); // backlog
     expect(cells[2]).toBe('10 MD'); // burned
     expect(cells[3]).toBe('0 MD'); // in flight
-    expect(cells[4]).toBe('7 of 7 sized');
+    expect(cells[4]).toBe('7 of 7');
     expect(cells[5]).toBe('-10 MD'); // headroom, signed
     expect(cells[6]).toMatch(/^\+\d+ wk/); // forecast slip
     expect(within(body as HTMLElement).getByText('At risk')).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('PlanBurn ledger', () => {
     const m = build();
     renderBurn(m, groupId(m, 'Harbour'));
     const lumen = document.querySelector(`tbody[data-group="${CSS.escape(groupId(m, 'Lumen'))}"]`)!;
-    expect(within(lumen as HTMLElement).getByText('1 of 2 sized')).toBeInTheDocument();
+    expect(within(lumen as HTMLElement).getByText('1 of 2')).toBeInTheDocument();
     expect(lumen.textContent).not.toContain('provisional'); // exactly half: not under
   });
 

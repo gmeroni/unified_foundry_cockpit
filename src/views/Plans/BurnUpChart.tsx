@@ -85,6 +85,16 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
   // The higher rule (smaller y) takes its label above, the lower one below.
   const quotedAbove = yQuoted === null ? false : yQuoted <= yBacklog;
   const todayX = X(s.today);
+  const pEnd = s.planned[s.planned.length - 1];
+  const aEnd = s.actualEnd;
+  // Label boxes, roughly: Planned ~50px left of its end, Actual ~44px right of its dot.
+  const labelsCollide =
+    pEnd !== undefined &&
+    aEnd !== undefined &&
+    aEnd !== null &&
+    Math.abs(Y(pEnd.y) - Y(aEnd.y)) < 18 &&
+    X(aEnd.x) + 51 > X(pEnd.x) - 56 &&
+    X(aEnd.x) + 7 < X(pEnd.x) - 6;
   const endX = s.planEnd === null ? null : X(s.planEnd);
   const todayLeft = endX === null ? false : endX > todayX; // label side
   const { forecast: fc } = s;
@@ -197,14 +207,16 @@ export function BurnUpChart({ row, asOf }: BurnUpChartProps) {
             </>
           )}
 
-          {/* series */}
+          {/* series. "Planned" ends left of its last point and "Actual" right
+              of its dot; when today is near the plan end at the same height
+              the two land on each other, and Planned steps down a line. */}
           {s.planned.length > 0 && (
             <>
               <polyline className="pb-line pb-line--planned" points={pts(s.planned)} />
               <text
                 className="pb-lbl pb-lbl--planned"
                 x={X(s.planned[s.planned.length - 1].x) - 6}
-                y={Y(s.planned[s.planned.length - 1].y) + 15}
+                y={Y(s.planned[s.planned.length - 1].y) + (labelsCollide ? 30 : 15)}
                 textAnchor="end"
               >
                 Planned

@@ -171,6 +171,34 @@ export interface DevopsExport {
   items: DevopsItem[];
 }
 
+/**
+ * What cleaning a DevOps extract did, for the import review. Never stored: it
+ * describes one file's journey, and the stored payload is already the clean
+ * result. Ids only, never a cell's text: the review must not echo free text.
+ */
+export interface DevopsCleaning {
+  /** Data rows with an ID, before de-duplication. */
+  rowsRead: number;
+  /** Rows dropped because their ID repeated an earlier row's. */
+  duplicatesDropped: number;
+  /**
+   * Rows rebuilt after a `;` inside a title split them: the rest of the line
+   * arrived comma-joined in a spill column. Assigned To was cut out of it.
+   */
+  repaired: string[];
+  /** Rows that could not be read safely; not imported. */
+  skipped: string[];
+  /** Header names present in the file and never read (people columns). */
+  notRead: string[];
+  /** Email addresses removed from titles, and tags dropped for carrying one. */
+  emailsRemoved: number;
+  /** How a/b/yyyy dates were read; null when the file has none. */
+  dateOrder: 'month-first' | 'day-first' | null;
+  /** Non-empty date cells read, and those that were not a date. */
+  datesRead: number;
+  datesUnreadable: number;
+}
+
 /** Why a file was refused, in words the import UI can show as they are. */
 export type PlanImportErrorCode =
   | 'not-a-plan-export' // no <script id="app-data"> block

@@ -6,15 +6,17 @@
 // for a viewer, and POST /api/plans refuses one regardless.
 
 import { useState } from 'react';
+import type { NameRef } from '@/domain/plan';
 import { Button, Modal } from '@/components/ui';
 import type { PlanSourcesState } from '@/state/planSources';
 import { ImportDrop } from './ImportDrop';
 
 export interface ImportMenuProps {
   importSource: PlanSourcesState['importSource'];
+  names: readonly NameRef[];
 }
 
-export function ImportMenu({ importSource }: ImportMenuProps) {
+export function ImportMenu({ importSource, names }: ImportMenuProps) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
@@ -36,8 +38,8 @@ export function ImportMenu({ importSource }: ImportMenuProps) {
       >
         {open ? (
           <div className="pl-drops">
-            <ImportDrop kind="plan" importSource={importSource} onDone={close} />
-            <ImportDrop kind="devops" importSource={importSource} onDone={close} />
+            <ImportDrop kind="plan" importSource={importSource} names={names} onDone={close} />
+            <ImportDrop kind="devops" importSource={importSource} names={names} onDone={close} />
           </div>
         ) : null}
       </Modal>

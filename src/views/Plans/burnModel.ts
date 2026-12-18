@@ -158,7 +158,7 @@ export function slipTone(slipWeeks: number | null): SlipTone {
 
 /** "25 of 88 sized". */
 export function coverageLabel(stories: number, sized: number): string {
-  return `${sized} of ${stories} sized`;
+  return `${sized} of ${stories}`;
 }
 
 /**
@@ -190,7 +190,8 @@ export function forecastRead(totals: GroupTotals): ForecastRead | null {
   if (remainingMD <= 0 && unsized > 0) {
     return { text: 'sized work done', tone: 'none', sub: `${unsized} unsized` };
   }
-  const date = formatDate(finish);
+  // No-break spaces: the forecast cell wraps its words, never a date.
+  const date = formatDate(finish).replace(/ /g, '\u00a0');
   if (slipWeeks === null) return { text: date, tone: 'none', sub: 'no plan end' };
   const prov = isProvisional(totals.effort.stories, totals.effort.sized);
   return {

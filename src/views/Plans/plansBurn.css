@@ -89,6 +89,13 @@
 .pb-group__row > td {
   white-space: nowrap;
 }
+/* (0,2,1). The forecast is words ("sized work done", "no plan end"), not a
+   figure and its unit: it wraps, so at 1920 the column fits beside the rail
+   instead of scrolling out of sight. Its dates carry no-break spaces. */
+.pb-group__row > td.pb-fc,
+.pb-fc > .pb-wk {
+  white-space: normal;
+}
 
 /* Labels in the sans, figures in the mono (`.num` is on the table). */
 .pb-ledger thead th,
@@ -112,8 +119,10 @@
   border-top: var(--keyline);
 }
 
+/* Beside the chart the ledger has ~930px at every wide viewport (the page caps
+   its width): eight columns fit only if the names give way first. */
 .pb-group__name {
-  min-inline-size: 15rem;
+  min-inline-size: 13rem;
 }
 
 .pb-group.is-selected {

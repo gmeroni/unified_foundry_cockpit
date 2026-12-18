@@ -46,6 +46,7 @@ import { PlanLinks } from './PlanLinks';
 import { linksHead } from './linksModel';
 import { PlanTimeline } from './PlanTimeline';
 import { timelineHead } from './timelineModel';
+import { matchNames } from '@/engine/devopsMatch';
 import { PlansEmpty } from './PlansEmpty';
 import { PlansHero } from './PlansHero';
 import type { DeliveryGroup } from '@/domain/plan';
@@ -151,7 +152,13 @@ export function Plans({ canEdit }: PlansProps) {
   }
 
   if (model.planImport === null && model.devopsImport === null) {
-    return <PlansEmpty canEdit={canEdit} importSource={importSource} />;
+    return (
+      <PlansEmpty
+        canEdit={canEdit}
+        importSource={importSource}
+        names={matchNames(data.projectNames, data.projects)}
+      />
+    );
   }
 
   const head =

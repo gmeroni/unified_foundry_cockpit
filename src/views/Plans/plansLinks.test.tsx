@@ -2,7 +2,7 @@
 // them: the tray filter, drop and keyboard linking, the viewer's bare lists, and
 // the one "Plan sources" region in both states.
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -198,7 +198,7 @@ describe('the "Plan sources" landmark', () => {
   });
 
   it('is exactly one region in the empty state, with both drop zones', () => {
-    wrap(<PlansEmpty canEdit importSource={importSource} />);
+    wrap(<PlansEmpty canEdit importSource={importSource} names={[]} />);
     const regions = screen.getAllByRole('region', { name: 'Plan sources' });
     expect(regions).toHaveLength(1);
     expect(within(regions[0]!).getByLabelText('Plan export file')).toBeInTheDocument();
@@ -206,7 +206,7 @@ describe('the "Plan sources" landmark', () => {
   });
 
   it('keeps one region for a viewer, with the explanation and no controls', () => {
-    wrap(<PlansEmpty canEdit={false} importSource={importSource} />);
+    wrap(<PlansEmpty canEdit={false} importSource={importSource} names={[]} />);
     const regions = screen.getAllByRole('region', { name: 'Plan sources' });
     expect(regions).toHaveLength(1);
     expect(within(regions[0]!).queryByLabelText('Plan export file')).not.toBeInTheDocument();
@@ -251,31 +251,90 @@ describe('PlansHero', () => {
 
 describe('ImportMenu', () => {
   const planHtml = `<script id="app-data">${JSON.stringify({ projects: [] })}</script>`;
+  // Inline, not read off disk: this is the jsdom project, which has no `node:fs`
+  // types (tsconfig.browser.json). Tagged stories and no names, so every story
+  // lands in "Not matched" -- a warn line -- and "Work items read" stays plain.
+  const devopsCsv = [
+    'ID;Work Item Type;Title;Effort;State;Parent;Tags',
+    '1;User Story;Harbour intake form;3;Active;;HARBOUR',
+    '2;User Story;Lumen dashboard;2;New;;LUMEN',
+  ].join('\n');
+  const devopsFile = () => new File([devopsCsv], 'extract.csv', { type: 'text/csv' });
 
   async function pick(file: File, label = 'Plan export file') {
-    wrap(<PlansEmpty canEdit importSource={importSource} />);
+    wrap(<PlansEmpty canEdit importSource={importSource} names={[]} />);
     await userEvent.upload(screen.getByLabelText(label), file);
   }
 
-  it('imports a chosen plan export and says so', async () => {
+  it('reads a chosen file and reviews it without storing', async () => {
     importSource.mockClear();
     await pick(new File([planHtml], 'plans.html', { type: 'text/html' }));
+    const heading = await screen.findByRole('heading', { name: /^Review the .+ before storing$/ });
+    expect(heading).toHaveFocus();
+    expect(screen.getByText('plans.html')).toBeInTheDocument();
+    expect(screen.getByText('Plans')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Store import' })).toBeEnabled();
+    expect(importSource).not.toHaveBeenCalled();
+  });
+
+  it('marks a line that needs a look with a word, not only colour', async () => {
+    await pick(devopsFile(), 'DevOps extract file');
+    await screen.findByRole('heading', { name: /^Review the .+ before storing$/ });
+    const label = screen.getByText('Not matched');
+    const value = label.nextElementSibling as HTMLElement;
+    expect(value.querySelector('.pl-review__warn')).toHaveTextContent('Check');
+    expect(value).toHaveTextContent(/Needs a look/);
+    const plain = screen.getByText('Work items read').nextElementSibling as HTMLElement;
+    expect(plain.querySelector('.pl-review__warn')).toBeNull();
+  });
+
+  it('stores the prepared payload once, on Store import, and says so', async () => {
+    importSource.mockClear();
+    await pick(new File([planHtml], 'plans.html', { type: 'text/html' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Store import' }));
     expect(await screen.findByText(/Plan export imported from plans\.html/)).toBeInTheDocument();
+    expect(importSource).toHaveBeenCalledTimes(1);
     expect(importSource).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'plan', sourceLabel: 'plans.html' }),
+      expect.objectContaining({
+        kind: 'plan',
+        sourceLabel: 'plans.html',
+        payload: expect.anything(),
+      }),
     );
   });
 
   it('says a duplicate is already imported and now dated today', async () => {
     importSource.mockResolvedValueOnce('duplicate' as never);
     await pick(new File([planHtml], 'plans.html', { type: 'text/html' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Store import' }));
     expect(await screen.findByText(/already imported with this content/)).toBeInTheDocument();
   });
 
-  it('explains a file that is the wrong export', async () => {
+  it('"Choose another file" returns to the picker and stores nothing', async () => {
+    importSource.mockClear();
+    await pick(new File([planHtml], 'plans.html', { type: 'text/html' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Choose another file' }));
+    expect(screen.queryByRole('heading', { name: /^Review the .+ before storing$/ })).toBeNull();
+    expect(screen.getByLabelText('Plan export file')).toBeEnabled();
+    expect(importSource).not.toHaveBeenCalled();
+  });
+
+  it('keeps the review when storing fails, so it can be retried', async () => {
+    importSource.mockRejectedValueOnce(new Error('boom'));
+    await pick(new File([planHtml], 'plans.html', { type: 'text/html' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Store import' }));
+    expect(await screen.findByText(/could not be read|Try again/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /^Review the .+ before storing$/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Store import' })).toBeEnabled();
+  });
+
+  it('explains a file that is the wrong export and stays on the picker', async () => {
     importSource.mockClear();
     await pick(new File(['<html></html>'], 'nope.html', { type: 'text/html' }));
     expect(await screen.findByText(/not a plan export/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Review the .+ before storing$/ })).toBeNull();
     expect(importSource).not.toHaveBeenCalled();
   });
 
@@ -285,6 +344,20 @@ describe('ImportMenu', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(await screen.findByLabelText('Plan export file')).toBeInTheDocument();
     expect(screen.getByLabelText('DevOps extract file')).toBeInTheDocument();
+  });
+
+  it('closes the dialog once the import is stored', async () => {
+    importSource.mockClear();
+    const model = fixtureModel({ items: [] });
+    wrap(<PlansHero model={model} canEdit importSource={importSource} onViewChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+    await userEvent.upload(
+      await screen.findByLabelText('Plan export file'),
+      new File([planHtml], 'plans.html', { type: 'text/html' }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Store import' }));
+    await waitFor(() => expect(screen.queryByLabelText('Plan export file')).toBeNull());
+    expect(importSource).toHaveBeenCalledTimes(1);
   });
 });
 

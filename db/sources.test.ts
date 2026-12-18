@@ -107,6 +107,54 @@ describe('parsePlanSourceUpload', () => {
     expect(d.ok && JSON.stringify(d.upload)).not.toContain('Ada');
   });
 
+  it('stores no email address in a declared field either: titles, tags, task and plan names', () => {
+    const devops = devopsUpload();
+    const item = {
+      ...(devops.payload as DevopsExport).items[0],
+      title: 'Ask Ada <ada@example.test> for the sign-off',
+      tags: ['HARBOUR', 'Ada Example <ada@example.test>'],
+    };
+    const d = parsePlanSourceUpload({ ...devops, payload: { ...devops.payload, items: [item] } });
+    expect(d.ok).toBe(true);
+    if (!d.ok) return;
+    expect(JSON.stringify(d.upload)).not.toContain('@');
+    const [stored] = (d.upload.payload as DevopsExport).items;
+    expect(stored.title).toBe('Ask Ada for the sign-off');
+    expect(stored.tags).toEqual(['HARBOUR']);
+
+    const plan = planUpload();
+    const named = {
+      ...plan,
+      payload: {
+        ...(plan.payload as PlanExport),
+        projects: [
+          {
+            id: 'p1',
+            name: 'Harbour ada@example.test',
+            lead: '',
+            closed: false,
+            tasks: [
+              {
+                id: 't1',
+                level: 1,
+                name: 'Mail ada@example.test',
+                owner: '',
+                start: null,
+                end: null,
+                status: 'done',
+                pct: 100,
+                leaf: true,
+                deps: [],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const r = parsePlanSourceUpload(named);
+    expect(r.ok && JSON.stringify(r.upload)).not.toContain('@');
+  });
+
   const errorsOf = (body: unknown): readonly string[] => {
     const r = parsePlanSourceUpload(body);
     return r.ok ? [] : r.errors;

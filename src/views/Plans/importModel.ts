@@ -10,9 +10,25 @@
 // carries a cell value (src/plans/errors.ts), so the message built here cannot
 // leak one. The server's own `message` is deliberately not shown: it names
 // paths, which is a developer's sentence and not an editor's.
+//
+// TWO STEPS, THEN: PREPARE, THEN STORE. `prepareImport` reads, cleans and
+// matches the file in the browser and says what it found, line by line;
+// nothing is stored until the editor presses Store and `storeImport` sends
+// the payload. A file that was repaired, skipped rows, or matches badly is seen
+// before it becomes the page's numbers. The review lines carry counts and ids,
+// never a cell's text: a title can hold anything.
 
-import type { PlanImportErrorCode, SourceKind } from '@/domain/plan';
-import { parseDevopsCsv } from '@/plans/parseDevopsCsv';
+import type {
+  DevopsCleaning,
+  DevopsExport,
+  NameRef,
+  PlanExport,
+  PlanImportErrorCode,
+  SourceKind,
+} from '@/domain/plan';
+import { matchStories } from '@/engine/devopsMatch';
+import { formatDate, formatMD } from '@/lib/format';
+import { cleanDevopsCsv, parseDevopsCsv } from '@/plans/parseDevopsCsv';
 import { parsePlanExport } from '@/plans/parsePlanExport';
 import { isPlanImportError } from '@/plans/errors';
 import {
@@ -96,7 +112,219 @@ export function readText(file: Blob): Promise<string> {
   });
 }
 
-/** Read, parse and upload one file. Never rejects: every outcome is a message. */
+/** One line of the review: what was found, and whether it needs a look. */
+export interface ReviewLine {
+  key: string;
+  label: string;
+  value: string;
+  /** 'warn': something was repaired, skipped, unreadable or unmatched. */
+  tone: 'plain' | 'warn';
+}
+
+/** A file read, cleaned and matched, waiting for the editor to store it. */
+export interface PreparedImport {
+  kind: SourceKind;
+  sourceLabel: string;
+  payload: PlanExport | DevopsExport;
+  lines: ReviewLine[];
+}
+
+export type PrepareOutcome =
+  | { ok: true; prepared: PreparedImport }
+  | { ok: false; result: ImportResult };
+
+const n = (x: number) => x.toLocaleString('en-GB');
+const plural = (x: number, one: string, many = `${one}s`) => `${n(x)} ${x === 1 ? one : many}`;
+/** Ids in a sentence, at most five named. */
+const ids = (list: readonly string[]) =>
+  list.length <= 5
+    ? list.join(', ')
+    : `${list.slice(0, 5).join(', ')} and ${n(list.length - 5)} more`;
+
+const LIVE = (state: string) => state.trim().toLowerCase() !== 'removed';
+
+/** The review of a cleaned DevOps extract, matched against the app's project names. */
+export function devopsReview(
+  payload: DevopsExport,
+  cleaning: DevopsCleaning,
+  names: readonly NameRef[],
+): ReviewLine[] {
+  const lines: ReviewLine[] = [];
+  const add = (key: string, label: string, value: string, tone: ReviewLine['tone'] = 'plain') =>
+    lines.push({ key, label, value, tone });
+
+  const stories = payload.items.filter((i) => i.type.trim() === 'User Story');
+  const live = stories.filter((s) => LIVE(s.state));
+  const removed = stories.length - live.length;
+  const sized = live.filter((s) => s.effort !== null);
+  const md = sized.reduce((t, s) => t + (s.effort ?? 0), 0);
+
+  add(
+    'rows',
+    'Work items read',
+    cleaning.duplicatesDropped > 0
+      ? `${n(payload.items.length)}, after dropping ${plural(cleaning.duplicatesDropped, 'repeated ID')}`
+      : n(payload.items.length),
+  );
+  add(
+    'stories',
+    'User stories counted',
+    `${n(live.length)}${removed > 0 ? `, ${n(removed)} removed left out` : ''}. Other types only link stories to their parents.`,
+  );
+  add(
+    'sized',
+    'Carry an effort',
+    `${n(sized.length)} of ${n(live.length)} stories, ${formatMD(Math.round(md * 100) / 100)}`,
+    live.length > 0 && sized.length * 2 < live.length ? 'warn' : 'plain',
+  );
+  if (cleaning.dateOrder === null) {
+    add(
+      'dates',
+      'Closed dates',
+      'none in this file: the burn rate falls back to import history',
+      'warn',
+    );
+  } else {
+    add(
+      'dates',
+      'Closed dates',
+      `${n(cleaning.datesRead)} read as ${cleaning.dateOrder === 'month-first' ? 'month/day' : 'day/month'}${cleaning.datesUnreadable > 0 ? `, ${n(cleaning.datesUnreadable)} unreadable` : ''}`,
+      cleaning.datesUnreadable > 0 ? 'warn' : 'plain',
+    );
+  }
+  if (cleaning.repaired.length > 0) {
+    add(
+      'repaired',
+      'Rows repaired',
+      `${n(cleaning.repaired.length)}: a ";" in the title had split them (${ids(cleaning.repaired)})`,
+      'warn',
+    );
+  }
+  if (cleaning.skipped.length > 0) {
+    add(
+      'skipped',
+      'Rows left out',
+      `${n(cleaning.skipped.length)} could not be read safely (${ids(cleaning.skipped)})`,
+      'warn',
+    );
+  }
+  const people =
+    cleaning.notRead.length > 0 ? `Not read: ${cleaning.notRead.join(', ')}` : 'No people columns';
+  add(
+    'people',
+    'People',
+    cleaning.emailsRemoved > 0
+      ? `${people}. ${plural(cleaning.emailsRemoved, 'email address', 'email addresses')} removed from titles and tags.`
+      : `${people}.`,
+  );
+
+  const report = matchStories(payload.items, [...names]);
+  const matched = report.matches.filter((m) => m.nameKey !== null);
+  const projects = new Set(matched.map((m) => m.nameKey)).size;
+  const unmatched = report.matches.filter((m) => m.rule === 'unmatched').length;
+  add(
+    'matched',
+    'Matched',
+    `${plural(matched.length, 'story', 'stories')} to ${plural(projects, 'project')}`,
+  );
+  if (unmatched > 0 || report.ambiguous.length > 0) {
+    const tagged = unmatched - report.untagged;
+    const bits = [
+      tagged > 0 ? `${n(tagged)} tagged with no project name` : '',
+      report.untagged > 0 ? `${n(report.untagged)} with no tag` : '',
+      report.ambiguous.length > 0 ? `${n(report.ambiguous.length)} ambiguous` : '',
+    ].filter(Boolean);
+    add(
+      'unmatched',
+      'Not matched',
+      `${bits.join(', ')}. The Links view lists them after storing.`,
+      'warn',
+    );
+  }
+  return lines;
+}
+
+/** The review of a plan export. */
+export function planReview(payload: PlanExport): ReviewLine[] {
+  const tasks = payload.projects.reduce((t, p) => t + p.tasks.length, 0);
+  const lines: ReviewLine[] = [
+    {
+      key: 'plans',
+      label: 'Plans',
+      value: `${n(payload.projects.length)}, with ${plural(tasks, 'task')}`,
+      tone: 'plain',
+    },
+    { key: 'people', label: 'People', value: 'Owners and leads are not stored.', tone: 'plain' },
+  ];
+  if (payload.savedAt) {
+    lines.push({
+      key: 'saved',
+      label: 'Saved by the tool',
+      value: formatDate(payload.savedAt.slice(0, 10)),
+      tone: 'plain',
+    });
+  }
+  if (payload.projects.length === 0) {
+    lines.push({
+      key: 'empty',
+      label: 'Nothing to show',
+      value: 'The export holds no plans.',
+      tone: 'warn',
+    });
+  }
+  return lines;
+}
+
+/** Read, clean and match one file, storing nothing. Never rejects. */
+export async function prepareImport(
+  kind: SourceKind,
+  file: File,
+  names: readonly NameRef[],
+): Promise<PrepareOutcome> {
+  try {
+    const text = await readText(file);
+    if (kind === 'plan') {
+      const payload = parsePlanExport(text);
+      return {
+        ok: true,
+        prepared: { kind, sourceLabel: file.name, payload, lines: planReview(payload) },
+      };
+    }
+    const { payload, cleaning } = cleanDevopsCsv(text);
+    return {
+      ok: true,
+      prepared: {
+        kind,
+        sourceLabel: file.name,
+        payload,
+        lines: devopsReview(payload, cleaning, names),
+      },
+    };
+  } catch (error) {
+    return { ok: false, result: { tone: 'error', message: importErrorMessage(error) } };
+  }
+}
+
+/** Store a prepared import. Never rejects: every outcome is a message. */
+export async function storeImport(
+  prepared: PreparedImport,
+  importSource: PlanSourcesState['importSource'],
+): Promise<ImportResult> {
+  const { kind, sourceLabel, payload } = prepared;
+  try {
+    const outcome = await importSource({ kind, sourceLabel, payload });
+    return outcome === 'duplicate'
+      ? {
+          tone: 'info',
+          message: `${IMPORT_COPY[kind].noun} already imported with this content. It is dated today now; nothing else changed.`,
+        }
+      : { tone: 'success', message: `${IMPORT_COPY[kind].noun} imported from ${sourceLabel}.` };
+  } catch (error) {
+    return { tone: 'error', message: importErrorMessage(error) };
+  }
+}
+
+/** Read, parse and upload one file in one go. Never rejects: every outcome is a message. */
 export async function importFile(
   kind: SourceKind,
   file: File,
