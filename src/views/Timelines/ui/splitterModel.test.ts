@@ -1,13 +1,7 @@
 // The splitter's defaults by viewport and its keyboard steps (design.md §6.9, §13 #4).
 
 import { describe, expect, it } from 'vitest';
-import {
-  STORE_DEFAULT_SPLIT,
-  effectiveSplit,
-  splitCeiling,
-  splitDefault,
-  splitterKey,
-} from './splitterModel';
+import { effectiveSplit, splitCeiling, splitDefault, splitterKey } from './splitterModel';
 
 describe('viewport defaults and caps', () => {
   it('defaults 400 / 536 / 720 and caps 640 / 960', () => {
@@ -21,7 +15,7 @@ describe('viewport defaults and caps', () => {
   });
 
   it('reads the store default as unset, and clamps a stored width', () => {
-    expect(effectiveSplit(STORE_DEFAULT_SPLIT, 1440)).toBe(536);
+    expect(effectiveSplit(null, 1440)).toBe(536);
     expect(effectiveSplit(300, 1440)).toBe(300);
     expect(effectiveSplit(100, 1440)).toBe(160);
     expect(effectiveSplit(900, 1440)).toBe(640);

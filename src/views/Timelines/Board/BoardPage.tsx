@@ -52,13 +52,7 @@ import { ItemDrawer } from '../Panel/ItemDrawer';
 import { TablePane } from '../Table/TablePane';
 import { ShortcutsDialog } from '../ui/ShortcutsDialog';
 import { Splitter } from '../ui/Splitter';
-import {
-  SPLIT_FLOOR,
-  STORE_DEFAULT_SPLIT,
-  effectiveSplit,
-  splitCeiling,
-  splitDefault,
-} from '../ui/splitterModel';
+import { SPLIT_FLOOR, effectiveSplit, splitCeiling, splitDefault } from '../ui/splitterModel';
 import { useTlToasts } from '../ui/toastContext';
 import { BoardDuplicateDialog } from './BoardDuplicateDialog';
 import { BoardHeader } from './BoardHeader';
@@ -215,7 +209,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
 
   const ceiling = splitCeiling(viewportWidth);
   const split = effectiveSplit(prefs.splitWidth, viewportWidth);
-  const unset = prefs.splitWidth === STORE_DEFAULT_SPLIT;
+  const unset = prefs.splitWidth === null;
   const tableWidth =
     view === 'gantt'
       ? Math.min(Math.max(unset ? 280 : split, 200), ceiling)

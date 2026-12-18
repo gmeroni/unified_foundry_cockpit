@@ -37,7 +37,12 @@ export interface ClipboardLike {
 const MAX_ROWS = 5000;
 
 export function serializePayload(rows: readonly ClipRow[], deps: readonly ClipDep[]): string {
-  const payload: ClipboardPayload = { kind: 'timelines-rows', v: 1, rows: [...rows], deps: [...deps] };
+  const payload: ClipboardPayload = {
+    kind: 'timelines-rows',
+    v: 1,
+    rows: [...rows],
+    deps: [...deps],
+  };
   return JSON.stringify(payload);
 }
 

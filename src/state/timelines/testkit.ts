@@ -85,7 +85,9 @@ export function result(over: Partial<TlOpResult> & { rev: number }): TlOpResult 
   return { applied: [], conflicts: [], rejected: [], assigned: [], replayed: false, ...over };
 }
 
-export function change(over: Partial<TlChange> & Pick<TlChange, 'entity' | 'entityId' | 'after'>): TlChange {
+export function change(
+  over: Partial<TlChange> & Pick<TlChange, 'entity' | 'entityId' | 'after'>,
+): TlChange {
   return {
     rev: 2,
     seq: 1,

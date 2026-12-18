@@ -109,7 +109,8 @@ export function applyWorkspaceOp(d: WsData, op: TlWorkspaceOp): void {
       d.areas = d.areas.filter((a) => a.id !== op.id);
       return;
     case 'budgetGroup.create':
-      if (!d.budgetGroups.some((g) => g.id === op.group.id)) d.budgetGroups = [...d.budgetGroups, op.group];
+      if (!d.budgetGroups.some((g) => g.id === op.group.id))
+        d.budgetGroups = [...d.budgetGroups, op.group];
       return;
     case 'budgetGroup.update':
       d.budgetGroups = d.budgetGroups.map((g) => (g.id === op.id ? patched(g, op.fields) : g));
@@ -168,7 +169,8 @@ export function applyWorkspaceChanges(
       }
       case 'area': {
         d.areas = d.areas.filter((a) => a.id !== c.entityId);
-        if (c.after !== null) d.areas = [...d.areas, c.after as TlArea].sort((a, b) => a.position - b.position);
+        if (c.after !== null)
+          d.areas = [...d.areas, c.after as TlArea].sort((a, b) => a.position - b.position);
         break;
       }
       case 'budgetGroup': {
@@ -177,7 +179,8 @@ export function applyWorkspaceChanges(
         break;
       }
       case 'settings':
-        if (c.after !== null) d.settings = mergeEntity(d.settings, c.after as TlWorkspaceSettings, 'settings:', skip);
+        if (c.after !== null)
+          d.settings = mergeEntity(d.settings, c.after as TlWorkspaceSettings, 'settings:', skip);
         break;
       default:
         break;
@@ -261,10 +264,14 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps = {}): WorkspaceSt
             } else if (prefix === 'area') {
               data.areas = data.areas.map((a) => (a.id === op.id ? patched(a, patch) : a));
             } else {
-              data.budgetGroups = data.budgetGroups.map((g) => (g.id === op.id ? patched(g, patch) : g));
+              data.budgetGroups = data.budgetGroups.map((g) =>
+                g.id === op.id ? patched(g, patch) : g,
+              );
             }
           } else if (op?.kind === 'settings.update' && cf.field !== null) {
-            data.settings = patched(data.settings, { [cf.field]: { from: cf.server, to: cf.server } });
+            data.settings = patched(data.settings, {
+              [cf.field]: { from: cf.server, to: cf.server },
+            });
           } else {
             refetchNeeded = true;
           }
@@ -291,7 +298,12 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps = {}): WorkspaceSt
       if (get().status !== 'ready') return fail('The workspace is not loaded.');
       const opId = newId();
       ownOpIds.add(opId);
-      data = { ...data, people: new Map(data.people), areas: [...data.areas], budgetGroups: [...data.budgetGroups] };
+      data = {
+        ...data,
+        people: new Map(data.people),
+        areas: [...data.areas],
+        budgetGroups: [...data.budgetGroups],
+      };
       for (const op of ops) applyWorkspaceOp(data, op);
       publish();
       queue.enqueue({ opId, ops });
@@ -352,9 +364,12 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps = {}): WorkspaceSt
       updatePerson(id, fields) {
         const cur = get().people.get(id);
         if (!cur) return fail('That person no longer exists.');
-        if (fields.name !== undefined && fields.name.trim() === '') return fail('A person needs a name.');
+        if (fields.name !== undefined && fields.name.trim() === '')
+          return fail('A person needs a name.');
         const patch = diff<TlPersonEditable>(cur, fields);
-        return Object.keys(patch).length === 0 ? OK : send([{ kind: 'person.update', id, fields: patch }]);
+        return Object.keys(patch).length === 0
+          ? OK
+          : send([{ kind: 'person.update', id, fields: patch }]);
       },
       deletePerson(id, reassignTo) {
         if (!get().people.has(id)) return fail('That person no longer exists.');
@@ -371,7 +386,9 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps = {}): WorkspaceSt
         const cur = get().areas.find((a) => a.id === id);
         if (!cur) return fail('That area no longer exists.');
         const patch = diff<{ name: string; position: number }>(cur, fields);
-        return Object.keys(patch).length === 0 ? OK : send([{ kind: 'area.update', id, fields: patch }]);
+        return Object.keys(patch).length === 0
+          ? OK
+          : send([{ kind: 'area.update', id, fields: patch }]);
       },
       deleteArea: (id) => send([{ kind: 'area.delete', id }]),
       createBudgetGroup(name, plannedMdTenths) {
@@ -383,12 +400,16 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps = {}): WorkspaceSt
         const cur = get().budgetGroups.find((g) => g.id === id);
         if (!cur) return fail('That budget group no longer exists.');
         const patch = diff<{ name: string; plannedMdTenths: number | null }>(cur, fields);
-        return Object.keys(patch).length === 0 ? OK : send([{ kind: 'budgetGroup.update', id, fields: patch }]);
+        return Object.keys(patch).length === 0
+          ? OK
+          : send([{ kind: 'budgetGroup.update', id, fields: patch }]);
       },
       deleteBudgetGroup: (id) => send([{ kind: 'budgetGroup.delete', id }]),
       updateSettings(fields) {
         const patch = diff<TlWorkspaceSettings>(get().settings, fields);
-        return Object.keys(patch).length === 0 ? OK : send([{ kind: 'settings.update', fields: patch }]);
+        return Object.keys(patch).length === 0
+          ? OK
+          : send([{ kind: 'settings.update', fields: patch }]);
       },
     };
   });

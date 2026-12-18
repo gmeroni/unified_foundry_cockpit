@@ -50,14 +50,16 @@ const DATE_FORMATS: readonly DateFormat[] = ['dmy2', 'dmy', 'dMy', 'dMy2', 'mdy'
 export const ZOOM_MIN = 0.4;
 export const ZOOM_MAX = 8;
 export const SPLIT_MIN = 160;
-export const SPLIT_MAX = 640;
+// The widest any viewport allows (960 from 2560 px). The view clamps lower by
+// viewport; storing the larger value keeps a wide-screen choice across screens.
+export const SPLIT_MAX = 960;
 
 export function defaultViewPrefs(): ViewPrefs {
   return {
     view: 'split',
     scale: 'week',
     zoom: 1,
-    splitWidth: 480,
+    splitWidth: null,
     hiddenColumns: ['ado', 'sprint', 'devops'],
     columnWidths: {},
     collapsed: [],
@@ -150,7 +152,7 @@ export function sanitizeViewPrefs(raw: unknown): ViewPrefs {
   const split =
     typeof raw.splitWidth === 'number' && Number.isFinite(raw.splitWidth)
       ? clamp(raw.splitWidth, SPLIT_MIN, SPLIT_MAX)
-      : d.splitWidth;
+      : null;
 
   return {
     view: VIEWS.includes(raw.view as ViewMode) ? (raw.view as ViewMode) : d.view,

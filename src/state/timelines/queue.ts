@@ -85,8 +85,7 @@ export function createOpQueue<B extends QueueItem>(cfg: QueueConfig<B>): OpQueue
   let waiters: (() => void)[] = [];
 
   const status = (): QueueStatus => ({
-    state:
-      halted !== null ? 'error' : failing ?? (items.length > 0 ? 'saving' : 'saved'),
+    state: halted !== null ? 'error' : (failing ?? (items.length > 0 ? 'saving' : 'saved')),
     pending: items.length,
     halted,
   });

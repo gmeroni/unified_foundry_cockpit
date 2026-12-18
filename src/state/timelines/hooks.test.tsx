@@ -16,7 +16,10 @@ import { POLL_INTERVAL_MS } from './syncController';
 import type { SyncEnv } from './syncController';
 import type { PrefsStorage } from './viewPrefs';
 
-const rows = () => [row({ id: 'g', level: 1, num: 1 }), leaf('a', 'g', 0, 2, { num: 2, name: 'Quay wall' })];
+const rows = () => [
+  row({ id: 'g', level: 1, num: 1 }),
+  leaf('a', 'g', 0, 2, { num: 2, name: 'Quay wall' }),
+];
 
 function Probe() {
   const n = useBoard((s) => s.rows.size);
@@ -107,7 +110,9 @@ describe('useBoardSync', () => {
 });
 
 describe('useViewPrefs', () => {
-  function storage(initial: Record<string, string> = {}): PrefsStorage & { data: Record<string, string> } {
+  function storage(
+    initial: Record<string, string> = {},
+  ): PrefsStorage & { data: Record<string, string> } {
     const data = { ...initial };
     return { data, getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = v) };
   }

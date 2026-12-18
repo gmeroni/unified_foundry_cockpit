@@ -5,12 +5,11 @@
 // where a 640 cap would leave the table a quarter of a board while the Gantt has
 // 1800 px. The floor is 160 everywhere.
 //
-// THE STORE'S "UNSET" IS ITS DEFAULT. ViewPrefs has no null for splitWidth; the
-// state layer's default is 480. A stored 480 therefore reads as "never moved" and
-// takes the viewport default, so a fresh board looks the way the design says.
+// NULL MEANS "NEVER MOVED". ViewPrefs.splitWidth is null until the person drags
+// the splitter, and a null takes the viewport default, so a fresh board looks the
+// way the design says on every screen.
 
 export const SPLIT_FLOOR = 160;
-export const STORE_DEFAULT_SPLIT = 480;
 
 export function splitDefault(viewportWidth: number): number {
   if (viewportWidth >= 2560) return 720;
@@ -23,8 +22,8 @@ export function splitCeiling(viewportWidth: number): number {
 }
 
 /** The table pane width to draw for a stored preference. */
-export function effectiveSplit(stored: number, viewportWidth: number): number {
-  const base = stored === STORE_DEFAULT_SPLIT ? splitDefault(viewportWidth) : stored;
+export function effectiveSplit(stored: number | null, viewportWidth: number): number {
+  const base = stored ?? splitDefault(viewportWidth);
   return Math.min(Math.max(base, SPLIT_FLOOR), splitCeiling(viewportWidth));
 }
 

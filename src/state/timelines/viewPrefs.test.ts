@@ -39,7 +39,7 @@ describe('defaults', () => {
       view: 'split',
       scale: 'week',
       zoom: 1,
-      splitWidth: 480,
+      splitWidth: null,
       hiddenColumns: ['ado', 'sprint', 'devops'],
       columnWidths: {},
       collapsed: [],
@@ -69,7 +69,7 @@ describe('validation on read', () => {
   it('clamps zoom and split width', () => {
     expect(sanitizeViewPrefs({ zoom: 40, splitWidth: 9000 })).toMatchObject({
       zoom: 8,
-      splitWidth: 640,
+      splitWidth: 960,
     });
     expect(sanitizeViewPrefs({ zoom: 0.01, splitWidth: 3 })).toMatchObject({
       zoom: 0.4,
@@ -77,7 +77,7 @@ describe('validation on read', () => {
     });
     expect(sanitizeViewPrefs({ zoom: 'big', splitWidth: NaN })).toMatchObject({
       zoom: 1,
-      splitWidth: 480,
+      splitWidth: null,
     });
   });
 

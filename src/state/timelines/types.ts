@@ -89,7 +89,8 @@ export interface ViewPrefs {
   scale: TimeScale;
   /** Multiplier on the scale's base px-per-day, 0.4..8. */
   zoom: number;
-  splitWidth: number;
+  /** Table pane width in px; null until the person moves the splitter (the view picks a default by viewport). */
+  splitWidth: number | null;
   hiddenColumns: ColumnKey[];
   columnWidths: Partial<Record<ColumnKey, number>>;
   collapsed: string[];

@@ -37,7 +37,9 @@ export interface HistoryStep {
 /** The ops that undo a step, ready to be built and sent. */
 export function inverseOf(step: HistoryStep): TlBoardOp[] {
   const drop = step.dropped;
-  return flattenInverses(drop ? step.inverses.map((inv, i) => (drop.has(i) ? [] : inv)) : step.inverses);
+  return flattenInverses(
+    drop ? step.inverses.map((inv, i) => (drop.has(i) ? [] : inv)) : step.inverses,
+  );
 }
 
 /** `items` cut into server-sized batches. */
@@ -73,7 +75,11 @@ export function createHistory(limit = HISTORY_LIMIT): History {
     if (stack.length > limit) stack.shift();
   };
 
-  const pruneStack = (stack: HistoryStep[], opId: string, failed: ReadonlySet<number>): HistoryStep[] => {
+  const pruneStack = (
+    stack: HistoryStep[],
+    opId: string,
+    failed: ReadonlySet<number>,
+  ): HistoryStep[] => {
     const out: HistoryStep[] = [];
     for (const step of stack) {
       const chunkNo = step.opIds.indexOf(opId);
