@@ -255,23 +255,10 @@ export function GanttPane({
     };
   }, [scroller]);
 
-  // ---- keep the store's derived toggles in step with prefs ---------------------
-
-  useEffect(() => {
-    const s = store.getState();
-    if (!ready) return;
-    if ((s.critical !== null) !== prefs.showCritical) s.setShowCritical(prefs.showCritical);
-  }, [store, ready, prefs.showCritical]);
-  useEffect(() => {
-    const s = store.getState();
-    if (!ready) return;
-    const id = prefs.baselineId;
-    if (id === null) {
-      if (s.baselineRows !== null) void s.showBaseline(null);
-      return;
-    }
-    if (s.baselines.some((b) => b.id === id)) void s.showBaseline(id);
-  }, [store, ready, prefs.baselineId]);
+  // THE FRAME, NOT THE PANE, keeps the store's critical-path and baseline toggles
+  // in step with prefs (BoardPage), because the frame is mounted in table-only view
+  // too and also drops a stored baseline id that no longer exists. A second sync
+  // here fetched every baseline twice.
 
   // ---- rows ------------------------------------------------------------------
 
