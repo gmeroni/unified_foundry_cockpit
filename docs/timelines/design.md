@@ -28,32 +28,32 @@ ShortcutsDialog,SavePill,TlToasts,ContextMenu,icons}`, `app/(timelines)/**`,
 
 ### 1.1 What Timelines inherits from Stripi, unchanged
 
-| Rule | In Timelines |
-|---|---|
-| Product language everywhere a figure lives | Every Timelines surface is product language: dense, sober, 8px grid. No mesh, no marketing hero, no navy rail. |
-| Depth is a keyline | Containment is 1px `--keyline`. Shadows (`--sh-2`, `--sh-3`) only on things that float over content: the top nav, popovers, menus, tooltips, the drawer, the selection bar, toasts. |
-| One indigo, meaning interactive | `--c-accent` only on buttons, links, focus rings, selection, the drag ghost and the drop marker. Never on the today line, group colours, status, bars or headings. |
-| 8px grid | Spacing from `--sp-*` only (2/4/8/12/16/24/32/48/64/96). Row heights 32/36, header 56, toolbar 40, strip 56. |
-| Type scale 11/12/14/16/20/28 | `--fs-xs`…`--fs-2xl`. IBM Plex Sans through `--font-sans`, self-hosted by `app/fonts.ts`; no CDN. h1 28/300 −0.02em (house). Everything else 600/500/400. Read text never below 12px; 11px only for weekday letters, the today pill and keyboard hints. |
-| Radii 6/12/pill | `--r-sm` 6 for bars, chips, inputs, cells; `--r-card` 12 for the board scroller, strip, drawer, popovers; `--r-pill` for the top nav, SavePill, selection bar. |
-| No translucency | No `backdrop-filter`, no rgba overlays. Every tint is an opaque `color-mix()` over a surface token. The scrim is the house `--c-scrim` token. |
-| Dark is navy, not an inversion | Tokens flip through `light-dark()`; lightness ordering is kept; group colours have their own dark arms tuned for `#0f1133`. |
-| Colour is never the only channel | Status = word + icon + bar shape. Late = flag + date + word. Violated link = dash + colour + "Not met". Critical = double keyline. Group = name + swatch + colour. |
-| Tabular figures | Inherited from `body`. Dates, %, MD and counts right-aligned or fixed-width. |
-| Sentence case, plain declarative copy | See §11. |
+| Rule                                       | In Timelines                                                                                                                                                                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product language everywhere a figure lives | Every Timelines surface is product language: dense, sober, 8px grid. No mesh, no marketing hero, no navy rail.                                                                                                                                          |
+| Depth is a keyline                         | Containment is 1px `--keyline`. Shadows (`--sh-2`, `--sh-3`) only on things that float over content: the top nav, popovers, menus, tooltips, the drawer, the selection bar, toasts.                                                                     |
+| One indigo, meaning interactive            | `--c-accent` only on buttons, links, focus rings, selection, the drag ghost and the drop marker. Never on the today line, group colours, status, bars or headings.                                                                                      |
+| 8px grid                                   | Spacing from `--sp-*` only (2/4/8/12/16/24/32/48/64/96). Row heights 32/36, header 56, toolbar 40, strip 56.                                                                                                                                            |
+| Type scale 11/12/14/16/20/28               | `--fs-xs`…`--fs-2xl`. IBM Plex Sans through `--font-sans`, self-hosted by `app/fonts.ts`; no CDN. h1 28/300 −0.02em (house). Everything else 600/500/400. Read text never below 12px; 11px only for weekday letters, the today pill and keyboard hints. |
+| Radii 6/12/pill                            | `--r-sm` 6 for bars, chips, inputs, cells; `--r-card` 12 for the board scroller, strip, drawer, popovers; `--r-pill` for the top nav, SavePill, selection bar.                                                                                          |
+| No translucency                            | No `backdrop-filter`, no rgba overlays. Every tint is an opaque `color-mix()` over a surface token. The scrim is the house `--c-scrim` token.                                                                                                           |
+| Dark is navy, not an inversion             | Tokens flip through `light-dark()`; lightness ordering is kept; group colours have their own dark arms tuned for `#0f1133`.                                                                                                                             |
+| Colour is never the only channel           | Status = word + icon + bar shape. Late = flag + date + word. Violated link = dash + colour + "Not met". Critical = double keyline. Group = name + swatch + colour.                                                                                      |
+| Tabular figures                            | Inherited from `body`. Dates, %, MD and counts right-aligned or fixed-width.                                                                                                                                                                            |
+| Sentence case, plain declarative copy      | See §11.                                                                                                                                                                                                                                                |
 
 ### 1.2 One dominant element per screen
 
-| Screen | Dominant element | Everything else |
-|---|---|---|
-| Home, List | The board table | h1 claim, toolbar |
-| Home, Portfolio | The portfolio Gantt | filter bar |
-| Board, Split | The Gantt pane (≥55% of width at 1280+) | header, strip, toolbar, table pane |
-| Board, Table | The table | header, strip, toolbar |
-| Item drawer | The field list | header, tabs |
-| Commercial panel | The burn-up chart | figure grid, quotation table |
-| People | The people table | toolbar |
-| Activity | The change list | filters |
+| Screen           | Dominant element                        | Everything else                    |
+| ---------------- | --------------------------------------- | ---------------------------------- |
+| Home, List       | The board table                         | h1 claim, toolbar                  |
+| Home, Portfolio  | The portfolio Gantt                     | filter bar                         |
+| Board, Split     | The Gantt pane (≥55% of width at 1280+) | header, strip, toolbar, table pane |
+| Board, Table     | The table                               | header, strip, toolbar             |
+| Item drawer      | The field list                          | header, tabs                       |
+| Commercial panel | The burn-up chart                       | figure grid, quotation table       |
+| People           | The people table                        | toolbar                            |
+| Activity         | The change list                         | filters                            |
 
 ### 1.3 The signature move: the blast-radius ripple
 
@@ -123,35 +123,35 @@ means `--c-surface`, `--c-surface-2`, `--tl-row-hover`, `--tl-row-selected` and
 `--tl-weekend`; the lowest of them is quoted. Pairs read light / dark. Non-text marks
 owe 3:1, text 4.5:1.
 
-| Token | Value | Light | Dark | Job | Measured |
-|---|---|---|---|---|---|
-| `--tl-group-1` | `light-dark(#2160a8, #74a7e6)` | #2160a8 | #74a7e6 | blue: bars, bracket, swatch, avatar edge | surface 6.36 / 7.33; lowest row ground 5.26 / 4.97; vs own track 4.56 / 5.00 |
-| `--tl-group-2` | `light-dark(#835530, #cf9a6c)` | #835530 | #cf9a6c | brown, same jobs | 6.35 / 7.40; 5.25 / 5.02; 4.61 / 5.13 |
-| `--tl-group-3` | `light-dark(#0a7266, #4dbfae)` | #0a7266 | #4dbfae | teal, same jobs | 5.81 / 8.17; 4.81 / 5.54; 4.21 / 5.49 |
-| `--tl-group-4` | `light-dark(#7d4e85, #c79bd0)` | #7d4e85 | #c79bd0 | plum, same jobs | 6.36 / 7.86; 5.26 / 5.33; 4.60 / 5.30 |
-| `--tl-group-5` | `light-dark(#3d7a22, #8ac46c)` | #3d7a22 | #8ac46c | green, same jobs | 5.24 / 8.88; 4.34 / 6.02; 3.89 / 5.86 |
-| `--tl-group-6` | `light-dark(#00708c, #52c0dc)` | #00708c | #52c0dc | cyan, same jobs | 5.68 / 8.65; 4.70 / 5.87; 4.12 / 5.64 |
-| `--tl-group-7` | `light-dark(#6a6b10, #c4c25c)` | #6a6b10 | #c4c25c | olive, same jobs | 5.64 / 9.77; 4.67 / 6.63; 4.14 / 6.26 |
-| `--tl-group-8` | `light-dark(#4e5c74, #a5b0c8)` | #4e5c74 | #a5b0c8 | slate, same jobs; also the fallback for a null colour | 6.76 / 8.40; 5.59 / 5.70; 4.87 / 5.53 |
-| `--tl-row-hover` | `color-mix(in srgb, var(--c-text) 6%, var(--c-surface))` | #f0f2f3 | #1c1e3f | hovered row, both panes | 1.12 / 1.14 vs surface (state hint; the row's own content carries everything) |
-| `--tl-row-selected` | `var(--c-accent-weak)` | #eae7ff | #2f2f5f | selected rows (selection is interaction, so indigo) | text 12.88 / 10.25; muted 9.70 / 7.53; focus ring 5.12 / 4.98 |
-| `--tl-weekend` | `color-mix(in srgb, var(--c-border) 40%, var(--c-surface))` | #f4f6f8 | #1d2046 | non-working day columns, day and week scales | 1.08 / 1.17, decorative: weekday letters and the date rules carry the fact; letters in faint ink on it 4.68 / 4.55 |
-| `--tl-grid` | `var(--c-border)` | #e3e8ee | #313663 | month gridlines, row rules | 1.23 / 1.60, decorative |
-| `--tl-grid-week` | `color-mix(in srgb, var(--c-border) 50%, var(--c-surface))` | #f1f4f7 | #20244b | week lines on the day scale | 1.10 / 1.23, decorative |
-| `--tl-grid-strong` | `color-mix(in srgb, var(--c-border-strong) 50%, var(--c-border))` | #a7bcd2 | #474d7d | year boundaries | 1.95 / 2.29, decorative but heavier than month |
-| `--tl-today` | `var(--c-text-muted)` | #273951 | #c3c9e0 | today line, today pill text | 11.73 / 11.10 |
-| `--tl-link` | `var(--c-text-faint)` | #616f88 | #8189af | dependency arrows at rest | 5.08 / 5.34 surface; lowest row ground 4.20 / 3.62 |
-| `--tl-link-active` | `var(--c-text)` | #0d253d | #e6e9f6 | arrows of the hovered or focused bar (2px) | 15.57 / 15.11 |
-| `--tl-link-violated` | `var(--c-deficit)` | #a8113f | #ff9ab5 | violated arrows (dashed 4 3) | 7.45 / 9.18; selected 6.17 / 6.23 |
-| `--tl-late` | `var(--c-deficit)` | #a8113f | #ff9ab5 | flag icon and late end date (text tier) | 7.45 / 9.18; hover 6.64 / 8.07; selected 6.17 / 6.23 |
-| `--tl-critical` | `var(--c-text)` | #0d253d | #e6e9f6 | critical-path double keyline | 15.57 / 15.11; selected 12.88 / 10.25 |
-| `--tl-baseline` | `var(--c-text-faint)` | #616f88 | #8189af | baseline ghost bar (4px) and variance tick | 5.08 / 5.34; lowest row ground 4.20 / 3.62 |
-| `--tl-moved` | `var(--c-text-faint)` | #616f88 | #8189af | before-ghost of the ripple (dashed 1px) | same as above |
-| `--tl-ghost` | `var(--c-accent)` | #533afd | #a099fa | drag ghost outline, drop marker line and ring, link-drag target ring | 6.19 / 7.34 surface; 5.12 / 4.98 on its fill |
-| `--tl-ghost-fill` | `var(--c-accent-weak)` | #eae7ff | #2f2f5f | drag ghost fill | ground for the ghost outline |
-| `--tl-guide` | `var(--c-border)` | #e3e8ee | #313663 | indent guides | decorative; `aria-level` and indent carry depth |
-| `--tl-conflict` | `var(--c-warn-weak)` | #eae6db | #2d2634 | 4s highlight on a cell whose value was replaced by a remote edit | body text on it 12.48 / 12.06 |
-| `--tl-skeleton` | `var(--c-border)` | #e3e8ee | #313663 | skeleton blocks | 1.23 / 1.60, decorative; `aria-busy` + status text carry loading |
+| Token                | Value                                                             | Light   | Dark    | Job                                                                  | Measured                                                                                                           |
+| -------------------- | ----------------------------------------------------------------- | ------- | ------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `--tl-group-1`       | `light-dark(#2160a8, #74a7e6)`                                    | #2160a8 | #74a7e6 | blue: bars, bracket, swatch, avatar edge                             | surface 6.36 / 7.33; lowest row ground 5.26 / 4.97; vs own track 4.56 / 5.00                                       |
+| `--tl-group-2`       | `light-dark(#835530, #cf9a6c)`                                    | #835530 | #cf9a6c | brown, same jobs                                                     | 6.35 / 7.40; 5.25 / 5.02; 4.61 / 5.13                                                                              |
+| `--tl-group-3`       | `light-dark(#0a7266, #4dbfae)`                                    | #0a7266 | #4dbfae | teal, same jobs                                                      | 5.81 / 8.17; 4.81 / 5.54; 4.21 / 5.49                                                                              |
+| `--tl-group-4`       | `light-dark(#7d4e85, #c79bd0)`                                    | #7d4e85 | #c79bd0 | plum, same jobs                                                      | 6.36 / 7.86; 5.26 / 5.33; 4.60 / 5.30                                                                              |
+| `--tl-group-5`       | `light-dark(#3d7a22, #8ac46c)`                                    | #3d7a22 | #8ac46c | green, same jobs                                                     | 5.24 / 8.88; 4.34 / 6.02; 3.89 / 5.86                                                                              |
+| `--tl-group-6`       | `light-dark(#00708c, #52c0dc)`                                    | #00708c | #52c0dc | cyan, same jobs                                                      | 5.68 / 8.65; 4.70 / 5.87; 4.12 / 5.64                                                                              |
+| `--tl-group-7`       | `light-dark(#6a6b10, #c4c25c)`                                    | #6a6b10 | #c4c25c | olive, same jobs                                                     | 5.64 / 9.77; 4.67 / 6.63; 4.14 / 6.26                                                                              |
+| `--tl-group-8`       | `light-dark(#4e5c74, #a5b0c8)`                                    | #4e5c74 | #a5b0c8 | slate, same jobs; also the fallback for a null colour                | 6.76 / 8.40; 5.59 / 5.70; 4.87 / 5.53                                                                              |
+| `--tl-row-hover`     | `color-mix(in srgb, var(--c-text) 6%, var(--c-surface))`          | #f0f2f3 | #1c1e3f | hovered row, both panes                                              | 1.12 / 1.14 vs surface (state hint; the row's own content carries everything)                                      |
+| `--tl-row-selected`  | `var(--c-accent-weak)`                                            | #eae7ff | #2f2f5f | selected rows (selection is interaction, so indigo)                  | text 12.88 / 10.25; muted 9.70 / 7.53; focus ring 5.12 / 4.98                                                      |
+| `--tl-weekend`       | `color-mix(in srgb, var(--c-border) 40%, var(--c-surface))`       | #f4f6f8 | #1d2046 | non-working day columns, day and week scales                         | 1.08 / 1.17, decorative: weekday letters and the date rules carry the fact; letters in faint ink on it 4.68 / 4.55 |
+| `--tl-grid`          | `var(--c-border)`                                                 | #e3e8ee | #313663 | month gridlines, row rules                                           | 1.23 / 1.60, decorative                                                                                            |
+| `--tl-grid-week`     | `color-mix(in srgb, var(--c-border) 50%, var(--c-surface))`       | #f1f4f7 | #20244b | week lines on the day scale                                          | 1.10 / 1.23, decorative                                                                                            |
+| `--tl-grid-strong`   | `color-mix(in srgb, var(--c-border-strong) 50%, var(--c-border))` | #a7bcd2 | #474d7d | year boundaries                                                      | 1.95 / 2.29, decorative but heavier than month                                                                     |
+| `--tl-today`         | `var(--c-text-muted)`                                             | #273951 | #c3c9e0 | today line, today pill text                                          | 11.73 / 11.10                                                                                                      |
+| `--tl-link`          | `var(--c-text-faint)`                                             | #616f88 | #8189af | dependency arrows at rest                                            | 5.08 / 5.34 surface; lowest row ground 4.20 / 3.62                                                                 |
+| `--tl-link-active`   | `var(--c-text)`                                                   | #0d253d | #e6e9f6 | arrows of the hovered or focused bar (2px)                           | 15.57 / 15.11                                                                                                      |
+| `--tl-link-violated` | `var(--c-deficit)`                                                | #a8113f | #ff9ab5 | violated arrows (dashed 4 3)                                         | 7.45 / 9.18; selected 6.17 / 6.23                                                                                  |
+| `--tl-late`          | `var(--c-deficit)`                                                | #a8113f | #ff9ab5 | flag icon and late end date (text tier)                              | 7.45 / 9.18; hover 6.64 / 8.07; selected 6.17 / 6.23                                                               |
+| `--tl-critical`      | `var(--c-text)`                                                   | #0d253d | #e6e9f6 | critical-path double keyline                                         | 15.57 / 15.11; selected 12.88 / 10.25                                                                              |
+| `--tl-baseline`      | `var(--c-text-faint)`                                             | #616f88 | #8189af | baseline ghost bar (4px) and variance tick                           | 5.08 / 5.34; lowest row ground 4.20 / 3.62                                                                         |
+| `--tl-moved`         | `var(--c-text-faint)`                                             | #616f88 | #8189af | before-ghost of the ripple (dashed 1px)                              | same as above                                                                                                      |
+| `--tl-ghost`         | `var(--c-accent)`                                                 | #533afd | #a099fa | drag ghost outline, drop marker line and ring, link-drag target ring | 6.19 / 7.34 surface; 5.12 / 4.98 on its fill                                                                       |
+| `--tl-ghost-fill`    | `var(--c-accent-weak)`                                            | #eae7ff | #2f2f5f | drag ghost fill                                                      | ground for the ghost outline                                                                                       |
+| `--tl-guide`         | `var(--c-border)`                                                 | #e3e8ee | #313663 | indent guides                                                        | decorative; `aria-level` and indent carry depth                                                                    |
+| `--tl-conflict`      | `var(--c-warn-weak)`                                              | #eae6db | #2d2634 | 4s highlight on a cell whose value was replaced by a remote edit     | body text on it 12.48 / 12.06                                                                                      |
+| `--tl-skeleton`      | `var(--c-border)`                                                 | #e3e8ee | #313663 | skeleton blocks                                                      | 1.23 / 1.60, decorative; `aria-busy` + status text carry loading                                                   |
 
 The group hues avoid the deficit family (red, rose, pink), indigo and violet-blue
 (interactive), and amber (`--c-warn`). Against the deficit ink they differ by hue, not
@@ -166,14 +166,20 @@ These are per-element because a custom property declared on `:root` resolves its
 `var()`s there; a track mixed from the row's group colour must be declared on the bar.
 
 ```css
-.tl-row { --tl-bar: var(--tl-group-8); }            /* set per group: data-group="3" → var(--tl-group-3) */
+.tl-row {
+  --tl-bar: var(--tl-group-8);
+} /* set per group: data-group="3" → var(--tl-group-3) */
 .tl-bar {
   --tl-bar-track: color-mix(in srgb, var(--tl-bar) 22%, var(--c-surface));
-  --c-hatch-ink: var(--tl-bar);                     /* re-point the house hatch, do not redraw it */
+  --c-hatch-ink: var(--tl-bar); /* re-point the house hatch, do not redraw it */
   --c-hatch-gap: var(--c-surface);
 }
-.tl-portfolio-board { --tl-bar: var(--c-text-muted); }  /* board summary rows are ink, not a group */
-.tl-legend { --tl-bar: var(--c-text-muted); }            /* legend swatches use the real bar classes */
+.tl-portfolio-board {
+  --tl-bar: var(--c-text-muted);
+} /* board summary rows are ink, not a group */
+.tl-legend {
+  --tl-bar: var(--c-text-muted);
+} /* legend swatches use the real bar classes */
 ```
 
 Geometry variables, declared once on `.tl-board`: `--tl-row-h: 32px`,
@@ -311,7 +317,7 @@ Ends 30 Apr 2027 with 13 items late · Lead Person A · 46% done                
 │        + Add item                            ┃                                     │ 32
 │        12 Jan – 30 Apr · 46% · 120 MD ▮▮▯▯    ┃                                     │ 32
 └──────────────────────────────────────────────┸─────────────────────────────────────┘
-  table pane 536 (sticky left)                 splitter    gantt pane 832
+  table pane 640 (sticky left)                 splitter    gantt pane 728
 ```
 
 **Header** (no eyebrow, no breadcrumb):
@@ -368,7 +374,7 @@ Fixed row heights mean names do not wrap: a long name truncates with an ellipsis
 keeps its full text in `title`, the bar's label and the drawer. Row hover is one piece
 of view state (`data-hover` on both panes' rows), set from `pointerenter` on either.
 
-- Split (default): table pane 536px at 1280–2559, 400px below 1280, 720px from 2560.
+- Split (default): table pane 400px below 1280, 576px at 1280–1439, 640px at 1440–2559, 720px from 2560. Split mode uses compact column widths (Name 232, Owner 108, Status 144, End 88; Name may shrink to 160) so 1440 shows ID, Name, Owner, Status and End, and 1280 shows ID, Name, Owner and Status.
   The table pane shows the user's visible columns in order while they fit at their
   minimum widths (Name flexes, min 160 here); leftover width grows the fixed columns to
   their defaults, then Name; the columns that do not fit are not rendered, and the header's right end shows a "+N columns" ghost button that opens the
@@ -517,18 +523,18 @@ Rendered only when `access.cockpit` is true; otherwise no element, no chip, no r
   otherwise at the span start. Scroll position is restored per view and zoom
   (`ViewPrefs`), read from `scrollLeft` when the view changes, never from a scroll event.
 - Bar x = `(day(start) − day(axisStart)) × ppd`; width = `(day(end) + 1 − day(start)) ×
-  ppd`, calendar days, inclusive. Minimum drawn width 6px. A single-date task draws one
+ppd`, calendar days, inclusive. Minimum drawn width 6px. A single-date task draws one
   day wide.
 
 ### 4.2 Two-row header per scale (56px: 24 + 32)
 
-| Scale | Upper row (24) | Lower row (32) |
-|---|---|---|
-| Day | Month, "December 2026" → "Dec 2026" → "Dec" by band width | Day number (12/500) over weekday letter (11, faint); non-working days on `--tl-weekend` |
-| Week | Month | Monday's day number, "14"; accessible text "Week of 14 December" |
-| Month | Year | Month, "December" when ≥ 96px, else "Dec", else "D" |
-| Quarter | Year | "Q4" |
-| Year | Year | Month initial |
+| Scale   | Upper row (24)                                            | Lower row (32)                                                                          |
+| ------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Day     | Month, "December 2026" → "Dec 2026" → "Dec" by band width | Day number (12/500) over weekday letter (11, faint); non-working days on `--tl-weekend` |
+| Week    | Month                                                     | Monday's day number, "14"; accessible text "Week of 14 December"                        |
+| Month   | Year                                                      | Month, "December" when ≥ 96px, else "Dec", else "D"                                     |
+| Quarter | Year                                                      | "Q4"                                                                                    |
+| Year    | Year                                                      | Month initial                                                                           |
 
 - Upper-row labels are `position: sticky; left: var(--tl-split)` within their band, so the
   month name stays visible while its band scrolls. Year and month labels are buttons:
@@ -561,22 +567,22 @@ Item and subitem rows 32px; group rows 36px. Bars 20px tall, vertically centred
 ghost takes `top: 26px` (`top: 30px` under a group bracket). Radius `--r-sm` (6),
 clamped to half the height and width.
 
-| State | Drawing (`.tl-bar--*`) |
-|---|---|
-| To start | `background: var(--c-surface)`; `border: 1px solid var(--tl-bar)`; no fill |
-| In progress | `background: var(--tl-bar-track)`; border as above; inner fill `.tl-bar__fill` width `max(3px, pct%)` in `var(--tl-bar)`, left edge follows the radius, right edge square |
-| Completed | `background: var(--tl-bar)`; border as above |
-| On hold | fill to % solid as In progress; the remainder `background: var(--c-hatch)` with the re-pointed ink and gap (§2.3); border as above |
-| Late (any status but Completed) | bar unchanged, no ring. After the end: 4px gap, flag icon 12px in `--tl-late`, the end date 12/600 in `--tl-late`, then the name |
-| Milestone (leaf) | 14px diamond (10px square rotated 45°) centred on the end date's day (start if no end). Completed: solid `--tl-bar`; On hold: hatch; otherwise `--c-surface` with 1.5px `--tl-bar` border. Late flag and date as above |
+| State                                    | Drawing (`.tl-bar--*`)                                                                                                                                                                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| To start                                 | `background: var(--c-surface)`; `border: 1px solid var(--tl-bar)`; no fill                                                                                                                                                                           |
+| In progress                              | `background: var(--tl-bar-track)`; border as above; inner fill `.tl-bar__fill` width `max(3px, pct%)` in `var(--tl-bar)`, left edge follows the radius, right edge square                                                                            |
+| Completed                                | `background: var(--tl-bar)`; border as above                                                                                                                                                                                                         |
+| On hold                                  | fill to % solid as In progress; the remainder `background: var(--c-hatch)` with the re-pointed ink and gap (§2.3); border as above                                                                                                                   |
+| Late (any status but Completed)          | bar unchanged, no ring. After the end: 4px gap, flag icon 12px in `--tl-late`, the end date 12/600 in `--tl-late`, then the name                                                                                                                     |
+| Milestone (leaf)                         | 14px diamond (10px square rotated 45°) centred on the end date's day (start if no end). Completed: solid `--tl-bar`; On hold: hatch; otherwise `--c-surface` with 1.5px `--tl-bar` border. Late flag and date as above                               |
 | Container (group or item with sub-items) | summary bracket, not draggable, no handles in the DOM. Group: 6px bar at `top: 14px` in the 36px row, track tint plus solid fill to %, end caps 2×12px in `--tl-bar` hanging down from each end. Item container: 4px bar at `top: 12px`, caps 2×10px |
-| Baseline ghost | 4px bar at the baseline dates in `--tl-baseline`, radius 2. Variance ≥ 1 working day: a 2×8px tick in `--c-text-muted` at the baseline end |
-| Critical path | `::after` at `inset: -3px`, `border: 3px double var(--tl-critical)`, radius `calc(6px + 3px)`; on milestones the same ring on the rotated square. Leaves only |
-| Focus | `.focus-ring` (2px `--c-accent`, offset 2px), offset 5px when the critical ring is present. Always visible on `:focus-visible` |
-| Hovered | resize grips and the link handle appear; the bar's arrows go active; the tooltip opens after 400ms |
-| Selected row | the row band is `--tl-row-selected` across both panes |
-| Dragging | see §4.7 |
-| Read-only | identical drawing; no handles, no `draggable`, cursor default |
+| Baseline ghost                           | 4px bar at the baseline dates in `--tl-baseline`, radius 2. Variance ≥ 1 working day: a 2×8px tick in `--c-text-muted` at the baseline end                                                                                                           |
+| Critical path                            | `::after` at `inset: -3px`, `border: 3px double var(--tl-critical)`, radius `calc(6px + 3px)`; on milestones the same ring on the rotated square. Leaves only                                                                                        |
+| Focus                                    | `.focus-ring` (2px `--c-accent`, offset 2px), offset 5px when the critical ring is present. Always visible on `:focus-visible`                                                                                                                       |
+| Hovered                                  | resize grips and the link handle appear; the bar's arrows go active; the tooltip opens after 400ms                                                                                                                                                   |
+| Selected row                             | the row band is `--tl-row-selected` across both panes                                                                                                                                                                                                |
+| Dragging                                 | see §4.7                                                                                                                                                                                                                                             |
+| Read-only                                | identical drawing; no handles, no `draggable`, cursor default                                                                                                                                                                                        |
 
 The name label sits 6px right of the bar end (after the late flag and date when late),
 12px `--c-text-muted`, 500 weight on containers, single line, no truncation of the
@@ -594,12 +600,12 @@ leave the predecessor's right edge, S types its left edge; *S types enter the
 successor's left edge, *F types its right edge. Milestone anchors are the diamond's left
 and right vertices; container anchors are the bracket ends.
 
-| Type | Route (x1,y1 source anchor; x2,y2 target anchor) |
-|---|---|
-| FS | right 8 → if `x2 − 8 ≥ x1 + 8`: down/up to y2 at `x1 + 8`, right to x2. Else: down to the row boundary between the two rows, left to `x2 − 8`, to y2, right to x2 |
-| SS | left to `min(x1, x2) − 8`, to y2, right to x2 |
-| FF | right to `max(x1, x2) + 8`, to y2, left to x2 (head points left) |
-| SF | left 8 → to the row boundary, right to `x2 + 8`, to y2, left to x2 |
+| Type | Route (x1,y1 source anchor; x2,y2 target anchor)                                                                                                                  |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FS   | right 8 → if `x2 − 8 ≥ x1 + 8`: down/up to y2 at `x1 + 8`, right to x2. Else: down to the row boundary between the two rows, left to `x2 − 8`, to y2, right to x2 |
+| SS   | left to `min(x1, x2) − 8`, to y2, right to x2                                                                                                                     |
+| FF   | right to `max(x1, x2) + 8`, to y2, left to x2 (head points left)                                                                                                  |
+| SF   | left 8 → to the row boundary, right to `x2 + 8`, to y2, left to x2                                                                                                |
 
 - Violated: `--tl-link-violated`, `stroke-dasharray: 4 3`, deficit head; the bar
   tooltip says "1 dependency not met"; the drawer row says "Not met" with the reason.
@@ -671,26 +677,26 @@ id so React moves rather than recreates them on sort (sortable-table.md).
 
 ### 5.2 Columns
 
-| Key | Header | Width default / min | Align | Content and editor |
-|---|---|---|---|---|
-| (gutter) | select-all checkbox | 48 fixed, frozen | | grip 24×32 hit (16px glyph, writers) + checkbox 16px in a 24×24 hit |
-| `num` | ID | 56 / 48, frozen | left | "#12", muted; read-only; Enter or click opens the drawer |
-| `name` | Name | 280 / 160, frozen | left | indent 16px per level, guides, chevron 24×24, group swatch, text editor |
-| `owner` | Owner | 136 / 104 | left | Avatar 24 + first name; PersonPicker |
-| `coOwner` | Co-owner | 136 / 104 | left | same |
-| `status` | Status | 132 / 112 | left | StatusBadge + late flag; StatusMenu |
-| `start` | Start | 96 / 88 | left | date in the user's format; DateInput |
-| `end` | End | 96 / 88 | left | same; late rows in `--tl-late` 600 |
-| `duration` | Duration | 80 / 64 | right | "5 d", read-only |
-| `daysLeft` | Days left | 88 / 72 | right | "12 d", "−3 d" in `--tl-late`; blank when done or undated |
-| `pct` | % done | 80 / 72 | right | "40%"; stepper (leaves) |
-| `effort` | Effort MD | 88 / 72 | right | "0.5", "3", blank = no estimate; select (levels 2–3) |
-| `predecessors` | Predecessors | 136 / 96 | left | "#4 FS, #7 SS +2"; a violated one in `--tl-late` with the flag; click opens the drawer on Dependencies |
-| `tags` | Tags | 160 / 96 | left | quiet chips, then "+N"; tag editor |
-| `ado` | ADO | 88 / 72 | right | "4521" link with external icon when a base URL is set; numeric editor |
-| `sprint` | Sprint | 104 / 88 | left | "P05.W1W2", read-only; hidden by default |
-| `devops` | DevOps | 136 / 104 | left | "Active · 3 MD", flag on mismatch; cockpit readers only, hidden by default |
-| (menu) | | 32 fixed | | "⋯" 24×24, shown on row hover and focus-within, always in the DOM |
+| Key            | Header              | Width default / min | Align | Content and editor                                                                                     |
+| -------------- | ------------------- | ------------------- | ----- | ------------------------------------------------------------------------------------------------------ |
+| (gutter)       | select-all checkbox | 48 fixed, frozen    |       | grip 24×32 hit (16px glyph, writers) + checkbox 16px in a 24×24 hit                                    |
+| `num`          | ID                  | 56 / 48, frozen     | left  | "#12", muted; read-only; Enter or click opens the drawer                                               |
+| `name`         | Name                | 280 / 160, frozen   | left  | indent 16px per level, guides, chevron 24×24, group swatch, text editor                                |
+| `owner`        | Owner               | 136 / 104           | left  | Avatar 24 + first name; PersonPicker                                                                   |
+| `coOwner`      | Co-owner            | 136 / 104           | left  | same                                                                                                   |
+| `status`       | Status              | 132 / 112           | left  | StatusBadge + late flag; StatusMenu                                                                    |
+| `start`        | Start               | 96 / 88             | left  | date in the user's format; DateInput                                                                   |
+| `end`          | End                 | 96 / 88             | left  | same; late rows in `--tl-late` 600                                                                     |
+| `duration`     | Duration            | 80 / 64             | right | "5 d", read-only                                                                                       |
+| `daysLeft`     | Days left           | 88 / 72             | right | "12 d", "−3 d" in `--tl-late`; blank when done or undated                                              |
+| `pct`          | % done              | 80 / 72             | right | "40%"; stepper (leaves)                                                                                |
+| `effort`       | Effort MD           | 88 / 72             | right | "0.5", "3", blank = no estimate; select (levels 2–3)                                                   |
+| `predecessors` | Predecessors        | 136 / 96            | left  | "#4 FS, #7 SS +2"; a violated one in `--tl-late` with the flag; click opens the drawer on Dependencies |
+| `tags`         | Tags                | 160 / 96            | left  | quiet chips, then "+N"; tag editor                                                                     |
+| `ado`          | ADO                 | 88 / 72             | right | "4521" link with external icon when a base URL is set; numeric editor                                  |
+| `sprint`       | Sprint              | 104 / 88            | left  | "P05.W1W2", read-only; hidden by default                                                               |
+| `devops`       | DevOps              | 136 / 104           | left  | "Active · 3 MD", flag on mismatch; cockpit readers only, hidden by default                             |
+| (menu)         |                     | 32 fixed            |       | "⋯" 24×24, shown on row hover and focus-within, always in the DOM                                      |
 
 Default visible order: ID, Name, Owner, Status, Start, End, % done, Effort MD, Duration,
 Days left, Co-owner, Predecessors, Tags. Hidden: ADO, Sprint, DevOps. Widths drag from a
@@ -726,18 +732,18 @@ filtered. Sticky top; the gutter, ID and Name headers are also sticky left (corn
 - Chevron: 24×24 button, `aria-expanded`, rotates 0° → 90° (150ms). Collapsed state is
   per user. Collapse is ignored while any filter is active.
 
-| Row state | Treatment |
-|---|---|
-| Default | `--c-surface` |
-| Hover | `--tl-row-hover` across both panes; grip and "⋯" appear |
-| Selected | `--tl-row-selected`; checkbox checked; `aria-selected="true"` |
-| Focused cell | `.focus-ring-inset` on the cell |
-| Editing | the cell becomes a field: `--c-surface`, 1px `--c-accent` border, `.focus-ring-field` halo |
-| Hover over an editable cell | 1px `--c-border-strong` inset border, cursor text or pointer |
-| Read-only cell (derived or reader) | no hover border, cursor default; derived cells carry `title="Calculated from sub-items"` |
-| Conflict | the replaced cell shows `--tl-conflict` for 4s (opaque `::before`, held 3.75s then `opacity` 250ms) |
-| Invalid entry | 1px `--c-deficit` border, the message in a popover under the cell referenced by `aria-describedby` and announced; the typed text stays until Esc |
-| Dragged row | lifted: `scale(1.01)`, `--sh-2`, `pointer-events: none`; its slot stays empty |
+| Row state                          | Treatment                                                                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Default                            | `--c-surface`                                                                                                                                    |
+| Hover                              | `--tl-row-hover` across both panes; grip and "⋯" appear                                                                                          |
+| Selected                           | `--tl-row-selected`; checkbox checked; `aria-selected="true"`                                                                                    |
+| Focused cell                       | `.focus-ring-inset` on the cell                                                                                                                  |
+| Editing                            | the cell becomes a field: `--c-surface`, 1px `--c-accent` border, `.focus-ring-field` halo                                                       |
+| Hover over an editable cell        | 1px `--c-border-strong` inset border, cursor text or pointer                                                                                     |
+| Read-only cell (derived or reader) | no hover border, cursor default; derived cells carry `title="Calculated from sub-items"`                                                         |
+| Conflict                           | the replaced cell shows `--tl-conflict` for 4s (opaque `::before`, held 3.75s then `opacity` 250ms)                                              |
+| Invalid entry                      | 1px `--c-deficit` border, the message in a popover under the cell referenced by `aria-describedby` and announced; the typed text stays until Esc |
+| Dragged row                        | lifted: `scale(1.01)`, `--sh-2`, `pointer-events: none`; its slot stays empty                                                                    |
 
 ### 5.5 Cell editors
 
@@ -806,25 +812,25 @@ within 32px of the top or bottom. Keyboard twin: Alt+↑ / Alt+↓, Alt+Shift+�
 
 ### 6.0 Reuse map
 
-| Need | Use | Note |
-|---|---|---|
-| Buttons | `Button` (primary, secondary, ghost, destructive, icon; sm, md) | one primary per band |
-| Text and search fields | `Field`, `SearchField` | |
-| Native selects | `Select` | scale, effort, baseline, kind, type |
-| Trigger-button menus | `Menu` | board "⋯", Columns, View, Switch board |
-| Row and context menus | new `ui/ContextMenu` | `Menu` has no open-at-point and closes on scroll |
-| Confirmations | `ConfirmDialog` | destructive confirms only; Delete person uses `Modal` because it holds a picker |
-| Plain modal | `Modal` | ShortcutsDialog, Duplicate board |
-| Tabs and view switches | `SegSwitch` | Split/Table/Gantt, drawer tabs, List/Portfolio |
-| Switches | `Toggle` | Critical path, Dependencies, Milestone, Active |
-| Banners | `Banner` | board gone, load errors; its 3px leading rule is the house primitive, argued in ui.css from Stripe Apps' Banner, and is not copied anywhere else |
-| Empty states | `EmptyState` | every empty state in §7 |
-| Icons | house `icons.tsx` (Chevron, Close, Calendar, Copy, Download, Grip, More, Search, Shift, Trash, Archive) + `ui/icons.tsx` | new icons: 16×16, 1.5px stroke, `currentColor`, `aria-hidden` |
-| Announcements | `announce()` + the house `Announcer` | one polite live region per page |
-| Flat tables | `DataGrid` | Home list, People |
-| Tree grid + Gantt | new `Table/TlGrid` | copies DataGrid's sticky-column and roving patterns; DataGrid has no tree rows or inline editors |
-| Toasts | new `ui/TlToasts` | house `Toast` has no action slot (§13) |
-| Save state | new `ui/SavePill` | house `SaveStatus` reads cockpit persistence; copy its `.savestate` geometry |
+| Need                   | Use                                                                                                                      | Note                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Buttons                | `Button` (primary, secondary, ghost, destructive, icon; sm, md)                                                          | one primary per band                                                                                                                             |
+| Text and search fields | `Field`, `SearchField`                                                                                                   |                                                                                                                                                  |
+| Native selects         | `Select`                                                                                                                 | scale, effort, baseline, kind, type                                                                                                              |
+| Trigger-button menus   | `Menu`                                                                                                                   | board "⋯", Columns, View, Switch board                                                                                                           |
+| Row and context menus  | new `ui/ContextMenu`                                                                                                     | `Menu` has no open-at-point and closes on scroll                                                                                                 |
+| Confirmations          | `ConfirmDialog`                                                                                                          | destructive confirms only; Delete person uses `Modal` because it holds a picker                                                                  |
+| Plain modal            | `Modal`                                                                                                                  | ShortcutsDialog, Duplicate board                                                                                                                 |
+| Tabs and view switches | `SegSwitch`                                                                                                              | Split/Table/Gantt, drawer tabs, List/Portfolio                                                                                                   |
+| Switches               | `Toggle`                                                                                                                 | Critical path, Dependencies, Milestone, Active                                                                                                   |
+| Banners                | `Banner`                                                                                                                 | board gone, load errors; its 3px leading rule is the house primitive, argued in ui.css from Stripe Apps' Banner, and is not copied anywhere else |
+| Empty states           | `EmptyState`                                                                                                             | every empty state in §7                                                                                                                          |
+| Icons                  | house `icons.tsx` (Chevron, Close, Calendar, Copy, Download, Grip, More, Search, Shift, Trash, Archive) + `ui/icons.tsx` | new icons: 16×16, 1.5px stroke, `currentColor`, `aria-hidden`                                                                                    |
+| Announcements          | `announce()` + the house `Announcer`                                                                                     | one polite live region per page                                                                                                                  |
+| Flat tables            | `DataGrid`                                                                                                               | Home list, People                                                                                                                                |
+| Tree grid + Gantt      | new `Table/TlGrid`                                                                                                       | copies DataGrid's sticky-column and roving patterns; DataGrid has no tree rows or inline editors                                                 |
+| Toasts                 | new `ui/TlToasts`                                                                                                        | house `Toast` has no action slot (§13)                                                                                                           |
+| Save state             | new `ui/SavePill`                                                                                                        | house `SaveStatus` reads cockpit persistence; copy its `.savestate` geometry                                                                     |
 
 New icons (`ui/icons.tsx`): StatusToStart (circle outline), StatusInProgress (circle,
 left half filled), StatusDone (filled circle, check knocked out), StatusHold (circle with
@@ -978,39 +984,39 @@ House `.savestate` geometry (pill, 24px, 11–12px, leading dot or icon,
 `--savestate-ink` / `--savestate-fill` pairs). Not a live region (house argument in
 SaveStatus.tsx); failures reach the toast region.
 
-| State | Ink / fill | Text | Extra |
-|---|---|---|---|
-| saved | `--c-text-muted` / `--c-surface` | All changes saved | Check icon; `title` "Saved at 14:02" |
-| saving | `--c-text-muted` / `--c-surface` | Saving… | no spinner |
-| offline | `--c-warn` / `--c-warn-weak` | Offline: 3 changes waiting | CloudOff icon |
-| error | `--c-deficit` / `--c-deficit-weak` | Not saved: retrying | "Retry now" button inside the pill |
-| signed out | `--c-deficit` / `--c-deficit-weak` | Not saved: sign in | "Sign in" link inside the pill; set by the `signed-out` event until the next successful save |
-| reader | `--c-text-muted` / `--c-neutral-weak` | View only | replaces the pill |
+| State      | Ink / fill                            | Text                       | Extra                                                                                        |
+| ---------- | ------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
+| saved      | `--c-text-muted` / `--c-surface`      | All changes saved          | Check icon; `title` "Saved at 14:02"                                                         |
+| saving     | `--c-text-muted` / `--c-surface`      | Saving…                    | no spinner                                                                                   |
+| offline    | `--c-warn` / `--c-warn-weak`          | Offline: 3 changes waiting | CloudOff icon                                                                                |
+| error      | `--c-deficit` / `--c-deficit-weak`    | Not saved: retrying        | "Retry now" button inside the pill                                                           |
+| signed out | `--c-deficit` / `--c-deficit-weak`    | Not saved: sign in         | "Sign in" link inside the pill; set by the `signed-out` event until the next successful save |
+| reader     | `--c-text-muted` / `--c-neutral-weak` | View only                  | replaces the pill                                                                            |
 
 ---
 
 ## 7. States
 
-| State | Where | Treatment |
-|---|---|---|
-| Loading home | list | `aria-busy` on the table, 8 skeleton rows (name bar 40–70% width, 12px tall, `--tl-skeleton`), shimmer only under `prefers-reduced-motion: no-preference` (skeleton.md); a status element outside it says "Loading boards" then "16 boards loaded" |
-| Loading board | page | header skeleton (bar 280×28, bar 420×14), toolbar rendered with controls disabled, table pane 12 skeleton rows, Gantt pane 12 skeleton tracks at staggered x and widths; status "Loading board" → "Board loaded" |
-| Empty board | both panes | Table pane `EmptyState` (§11.6); Gantt pane shows the axis ±8 weeks around today with the today line and one centred sentence |
-| Filtered-empty | both panes | `EmptyState` naming the active filters with "Show all rows" (clears filters and search) |
-| No dated rows | Gantt pane | axis around today, centred sentence; table unaffected |
-| Load error | page body | house `Banner` critical with the failure-code copy (§11.8) and a Retry button; header shows the board name if known |
-| Save error | SavePill + toast | pill "Not saved: retrying"; one error toast per 30s with "Retry now" |
-| Offline | SavePill + toast | pill "Offline: N changes waiting"; one toast per offline episode |
-| Signed out mid-session | toast | "Sign in" opens `/auth/login` in a new tab; the queue replays when the session returns |
-| Read-only (reader) | everywhere | "View only" chip; no grips, handles, add rows, editors or "New item"; selection and Copy work; drawer shows text |
-| Permission downgraded | live | edit controls leave the DOM at once, focus moves to the focused row's ID cell, toast (§11.5); level none → route to the access-refused page |
-| Board archived while open | above toolbar | `Banner` caution, board read-only, "Restore board" for writers |
-| Board deleted while open | above toolbar | `Banner` critical, board read-only, "Back to boards" |
-| Conflict | cell + toast | `--tl-conflict` flash on the cell, toast naming the field |
-| Row deleted elsewhere | toast | "Restore" action |
-| Stale quotation link | strip and panel | dashed chip "Quotation removed" or "{name} · Archived", Unlink for writers |
-| No DevOps extract / no rate | strip | headline variants (§11.9), figures "—" |
-| Drag refused | cursor + toast | `not-allowed` while hovering the invalid target; toast on release |
+| State                       | Where            | Treatment                                                                                                                                                                                                                                          |
+| --------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading home                | list             | `aria-busy` on the table, 8 skeleton rows (name bar 40–70% width, 12px tall, `--tl-skeleton`), shimmer only under `prefers-reduced-motion: no-preference` (skeleton.md); a status element outside it says "Loading boards" then "16 boards loaded" |
+| Loading board               | page             | header skeleton (bar 280×28, bar 420×14), toolbar rendered with controls disabled, table pane 12 skeleton rows, Gantt pane 12 skeleton tracks at staggered x and widths; status "Loading board" → "Board loaded"                                   |
+| Empty board                 | both panes       | Table pane `EmptyState` (§11.6); Gantt pane shows the axis ±8 weeks around today with the today line and one centred sentence                                                                                                                      |
+| Filtered-empty              | both panes       | `EmptyState` naming the active filters with "Show all rows" (clears filters and search)                                                                                                                                                            |
+| No dated rows               | Gantt pane       | axis around today, centred sentence; table unaffected                                                                                                                                                                                              |
+| Load error                  | page body        | house `Banner` critical with the failure-code copy (§11.8) and a Retry button; header shows the board name if known                                                                                                                                |
+| Save error                  | SavePill + toast | pill "Not saved: retrying"; one error toast per 30s with "Retry now"                                                                                                                                                                               |
+| Offline                     | SavePill + toast | pill "Offline: N changes waiting"; one toast per offline episode                                                                                                                                                                                   |
+| Signed out mid-session      | toast            | "Sign in" opens `/auth/login` in a new tab; the queue replays when the session returns                                                                                                                                                             |
+| Read-only (reader)          | everywhere       | "View only" chip; no grips, handles, add rows, editors or "New item"; selection and Copy work; drawer shows text                                                                                                                                   |
+| Permission downgraded       | live             | edit controls leave the DOM at once, focus moves to the focused row's ID cell, toast (§11.5); level none → route to the access-refused page                                                                                                        |
+| Board archived while open   | above toolbar    | `Banner` caution, board read-only, "Restore board" for writers                                                                                                                                                                                     |
+| Board deleted while open    | above toolbar    | `Banner` critical, board read-only, "Back to boards"                                                                                                                                                                                               |
+| Conflict                    | cell + toast     | `--tl-conflict` flash on the cell, toast naming the field                                                                                                                                                                                          |
+| Row deleted elsewhere       | toast            | "Restore" action                                                                                                                                                                                                                                   |
+| Stale quotation link        | strip and panel  | dashed chip "Quotation removed" or "{name} · Archived", Unlink for writers                                                                                                                                                                         |
+| No DevOps extract / no rate | strip            | headline variants (§11.9), figures "—"                                                                                                                                                                                                             |
+| Drag refused                | cursor + toast   | `not-allowed` while hovering the invalid target; toast on release                                                                                                                                                                                  |
 
 ---
 
@@ -1021,21 +1027,21 @@ interaction finishes running animations first); every rule carries its reduced v
 next to it, nested in the same selector (motion.md: no global `animation-duration`
 override). Easing for entrances `cubic-bezier(0.16, 1, 0.3, 1)`; exits `ease-in`, faster.
 
-| Motion | Spec | Reduced motion |
-|---|---|---|
-| Blast-radius ripple | §1.3: 200ms per bar, 40ms × depth stagger, ≤600ms, ghosts 1600ms hold + 250ms fade, arrows 80/120ms | no translation; ghosts and fades only |
-| Remote change | bars slide 200ms, ghosts | ghosts only |
-| Drawer | enter from `translateX(24px)`, opacity 0 to rest over 200ms with `@starting-style` and `transition-behavior: allow-discrete` (animate-to-from-top-layer); exit 150ms; backdrop opacity 200/150ms | opacity only, 150ms |
-| Popovers, menus, tooltip | `translateY(4px)` + opacity, 150ms in, 100ms out | opacity only |
-| Toasts | `translateY(8px)` + opacity 160ms in; opacity 150ms out | opacity only |
-| Chevron | `rotate` 150ms | instant |
-| Row drag | lift `scale(1.01)` 100ms; drop FLIP 150ms; Esc return 150ms | no scale, no FLIP |
-| Bar drag | day-by-day snap, no tween; Esc return 150ms | instant return |
-| Sort | optional FLIP `translateY` 200ms on rows within the viewport | instant |
-| Today / Go to date | `scrollTo({behavior:'smooth'})`; marker fade 250ms after 3s | instant scroll; fade kept |
-| Conflict highlight | hold 3.75s, opacity 250ms | same (opacity carries state) |
-| Skeleton shimmer | 1.6s loop | none (flat tone) |
-| Zoom, scale change, collapse | no animation (layout) | — |
+| Motion                       | Spec                                                                                                                                                                                             | Reduced motion                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| Blast-radius ripple          | §1.3: 200ms per bar, 40ms × depth stagger, ≤600ms, ghosts 1600ms hold + 250ms fade, arrows 80/120ms                                                                                              | no translation; ghosts and fades only |
+| Remote change                | bars slide 200ms, ghosts                                                                                                                                                                         | ghosts only                           |
+| Drawer                       | enter from `translateX(24px)`, opacity 0 to rest over 200ms with `@starting-style` and `transition-behavior: allow-discrete` (animate-to-from-top-layer); exit 150ms; backdrop opacity 200/150ms | opacity only, 150ms                   |
+| Popovers, menus, tooltip     | `translateY(4px)` + opacity, 150ms in, 100ms out                                                                                                                                                 | opacity only                          |
+| Toasts                       | `translateY(8px)` + opacity 160ms in; opacity 150ms out                                                                                                                                          | opacity only                          |
+| Chevron                      | `rotate` 150ms                                                                                                                                                                                   | instant                               |
+| Row drag                     | lift `scale(1.01)` 100ms; drop FLIP 150ms; Esc return 150ms                                                                                                                                      | no scale, no FLIP                     |
+| Bar drag                     | day-by-day snap, no tween; Esc return 150ms                                                                                                                                                      | instant return                        |
+| Sort                         | optional FLIP `translateY` 200ms on rows within the viewport                                                                                                                                     | instant                               |
+| Today / Go to date           | `scrollTo({behavior:'smooth'})`; marker fade 250ms after 3s                                                                                                                                      | instant scroll; fade kept             |
+| Conflict highlight           | hold 3.75s, opacity 250ms                                                                                                                                                                        | same (opacity carries state)          |
+| Skeleton shimmer             | 1.6s loop                                                                                                                                                                                        | none (flat tone)                      |
+| Zoom, scale change, collapse | no animation (layout)                                                                                                                                                                            | —                                     |
 
 No page-load choreography. Nothing loops except the skeleton shimmer, which stops when
 data arrives.
@@ -1073,34 +1079,34 @@ data arrives.
 
 ### 9.3 Keyboard map (shown by `?`)
 
-| Keys | Where | Action |
-|---|---|---|
-| ↑ ↓ ← → | grid | move between cells |
-| Home / End, Ctrl+Home / Ctrl+End | grid | row start / end, first / last cell |
-| PageUp / PageDown | grid | ±10 rows |
-| Tab / Shift+Tab | grid | next / previous cell; from the last cell, out of the grid |
-| Enter or F2 | grid | edit the cell; on the ID cell, a read-only cell or for readers, open the drawer |
-| Esc | anywhere | close the top layer only (editor, popover, menu, drawer), then clear the selection |
-| Space | grid, not editing | toggle the row's selection |
-| Shift+↑ / Shift+↓ | grid | extend the selection |
-| Ctrl+A | grid | select all rows |
-| Ctrl+C / X / V / D | grid | copy / cut / paste below / duplicate |
-| Delete | grid | delete the selection (Backspace never deletes rows) |
-| Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y | anywhere but text inputs | undo / redo / redo |
-| Alt+↑ / Alt+↓ | grid | move the row within its parent |
-| Alt+Shift+→ / Alt+Shift+← | grid | indent / outdent |
-| → / ← on a collapsed / expanded container's name cell | grid | expand / collapse |
-| Ctrl+G | board | collapse or expand all groups |
-| Alt+G | board | toggle Gantt-only |
-| / | board | focus search |
-| ? | board | keyboard shortcuts |
-| Shift+F10 or Menu | grid | row menu |
-| ↑ ↓ | Gantt | previous / next bar |
-| ← / → | bar (writer, leaf) | move one working day |
-| Shift+← / Shift+→ | bar (writer, leaf) | end one working day earlier / later |
-| Enter | bar | open the drawer |
-| − / = | Gantt | zoom out / in |
-| T | Gantt | scroll to today |
+| Keys                                                  | Where                    | Action                                                                             |
+| ----------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------- |
+| ↑ ↓ ← →                                               | grid                     | move between cells                                                                 |
+| Home / End, Ctrl+Home / Ctrl+End                      | grid                     | row start / end, first / last cell                                                 |
+| PageUp / PageDown                                     | grid                     | ±10 rows                                                                           |
+| Tab / Shift+Tab                                       | grid                     | next / previous cell; from the last cell, out of the grid                          |
+| Enter or F2                                           | grid                     | edit the cell; on the ID cell, a read-only cell or for readers, open the drawer    |
+| Esc                                                   | anywhere                 | close the top layer only (editor, popover, menu, drawer), then clear the selection |
+| Space                                                 | grid, not editing        | toggle the row's selection                                                         |
+| Shift+↑ / Shift+↓                                     | grid                     | extend the selection                                                               |
+| Ctrl+A                                                | grid                     | select all rows                                                                    |
+| Ctrl+C / X / V / D                                    | grid                     | copy / cut / paste below / duplicate                                               |
+| Delete                                                | grid                     | delete the selection (Backspace never deletes rows)                                |
+| Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y                        | anywhere but text inputs | undo / redo / redo                                                                 |
+| Alt+↑ / Alt+↓                                         | grid                     | move the row within its parent                                                     |
+| Alt+Shift+→ / Alt+Shift+←                             | grid                     | indent / outdent                                                                   |
+| → / ← on a collapsed / expanded container's name cell | grid                     | expand / collapse                                                                  |
+| Ctrl+G                                                | board                    | collapse or expand all groups                                                      |
+| Alt+G                                                 | board                    | toggle Gantt-only                                                                  |
+| /                                                     | board                    | focus search                                                                       |
+| ?                                                     | board                    | keyboard shortcuts                                                                 |
+| Shift+F10 or Menu                                     | grid                     | row menu                                                                           |
+| ↑ ↓                                                   | Gantt                    | previous / next bar                                                                |
+| ← / →                                                 | bar (writer, leaf)       | move one working day                                                               |
+| Shift+← / Shift+→                                     | bar (writer, leaf)       | end one working day earlier / later                                                |
+| Enter                                                 | bar                      | open the drawer                                                                    |
+| − / =                                                 | Gantt                    | zoom out / in                                                                      |
+| T                                                     | Gantt                    | scroll to today                                                                    |
 
 Ctrl means Cmd on macOS. Shortcuts never fire while an input, select or text area has
 focus, except Esc and Enter.
@@ -1136,14 +1142,14 @@ same words.
 Desktop only; minimum supported width 1024. Breakpoints are the house ones (1400, 2560
 in media queries) plus container queries on the toolbar and strip.
 
-| Width | Content column | Table pane (Split) | Gantt pane (≈) | What changes |
-|---|---|---|---|---|
-| 1024 | 980 | 400 (max 640) | 572 | toolbar: View menu, search as icon, "+" for New item; strip: headline, chips, Burn-up only; drawer 480 |
-| 1280 | 1224 | 536 | 680 | View menu; strip figures shown; ~13 rows visible at 800 tall |
-| 1440 | 1376 | 536 | 832 | View menu below 1500 toolbar width |
-| 1920 | 1396 (frame cap 1480) | 536 | 852 | the frame caps width (DESIGN layout rule), so 1920 buys height: ~24 rows at 1080 tall; drawer 560 |
-| 2560 | 2448 | 720 (max 960) | 1720 | `--page-wide` frame; inline toggles and Legend; every strip figure and chip |
-| 3440 | 2552 | 720 (max 960) | 1824 | see below |
+| Width | Content column        | Table pane (Split) | Gantt pane (≈) | What changes                                                                                           |
+| ----- | --------------------- | ------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
+| 1024  | 980                   | 400 (max 640)      | 572            | toolbar: View menu, search as icon, "+" for New item; strip: headline, chips, Burn-up only; drawer 480 |
+| 1280  | 1224                  | 576                | 640            | View menu; strip figures shown; ~13 rows visible at 800 tall                                           |
+| 1440  | 1376                  | 640                | 728            | View menu below 1500 toolbar width                                                                     |
+| 1920  | 1396 (frame cap 1480) | 640                | 748            | the frame caps width (DESIGN layout rule), so 1920 buys height: ~24 rows at 1080 tall; drawer 560      |
+| 2560  | 2448                  | 720 (max 960)      | 1720           | `--page-wide` frame; inline toggles and Legend; every strip figure and chip                            |
+| 3440  | 2552                  | 720 (max 960)      | 1824           | see below                                                                                              |
 
 What 3440 buys, measured on the frame: the table pane shows ID, Name (≥160), Owner,
 Status, Start, End and % done beside the Gantt, so dates are readable without leaving Split; the
@@ -1162,217 +1168,217 @@ listed as `item|items`); never concatenate fragments across these strings.
 
 ### 11.1 Shell and pages
 
-| Key | String |
-|---|---|
-| Nav | Boards · People · Cockpit · Sign out · Theme (label) |
-| Page titles (metadata) | Timelines (rendered "Timelines · Unified Foundry") |
-| Home h1, overdue | {N} item is\|items are overdue across {B} board\|boards |
-| Home h1, none overdue | Every board is on schedule |
-| Home h1, no boards | No boards yet |
-| Home note | {B} boards · {L} items · {D} due in the next 14 days |
-| Home tabs | List · Portfolio |
-| Home toolbar | Find a board (placeholder) · Show archived ({N}) · New board |
-| Home columns | Board · Lead · Dates · % done · Overdue · Due in 14 d · Items · Quotations |
-| Home row menu | Open · Rename · Duplicate… · Move up · Move down · Archive board · Restore board · Delete board… · Export CSV |
-| Home "⋯" menu | Deleted boards · Workspace settings |
-| Portfolio filters | Boards · Owner · Co-owner · Status · Dependencies |
-| People h1 | {N} people across {A} area\|areas |
-| People toolbar | Find a person · Add area · Add person |
-| People columns | Name · Full name · Role · Kind · Colour · Active · Used in |
-| People values | Member · Vendor · Inactive · No area · {R} rows · {B} boards |
-| Activity h1 | {N} change\|changes in the last {range} |
-| Activity ranges | Today · 7 days · 30 days · 90 days · All rows |
-| Activity entries | {actor} changed {field} on #{num} {row} from {from} to {to} · {actor} added #{num} {row} · {actor} deleted #{num} {row} · {actor} restored #{num} {row} · {actor} moved #{num} {row} into {parent} · {actor} shifted {N} rows by {D} working days · {actor} changed {N} rows · Former user |
-| Activity foot | Show older changes · No changes in this range. |
+| Key                    | String                                                                                                                                                                                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Nav                    | Boards · People · Cockpit · Sign out · Theme (label)                                                                                                                                                                                                                                       |
+| Page titles (metadata) | Timelines (rendered "Timelines · Unified Foundry")                                                                                                                                                                                                                                         |
+| Home h1, overdue       | {N} item is\|items are overdue across {B} board\|boards                                                                                                                                                                                                                                    |
+| Home h1, none overdue  | Every board is on schedule                                                                                                                                                                                                                                                                 |
+| Home h1, no boards     | No boards yet                                                                                                                                                                                                                                                                              |
+| Home note              | {B} boards · {L} items · {D} due in the next 14 days                                                                                                                                                                                                                                       |
+| Home tabs              | List · Portfolio                                                                                                                                                                                                                                                                           |
+| Home toolbar           | Find a board (placeholder) · Show archived ({N}) · New board                                                                                                                                                                                                                               |
+| Home columns           | Board · Lead · Dates · % done · Overdue · Due in 14 d · Items · Quotations                                                                                                                                                                                                                 |
+| Home row menu          | Open · Rename · Duplicate… · Move up · Move down · Archive board · Restore board · Delete board… · Export CSV                                                                                                                                                                              |
+| Home "⋯" menu          | Deleted boards · Workspace settings                                                                                                                                                                                                                                                        |
+| Portfolio filters      | Boards · Owner · Co-owner · Status · Dependencies                                                                                                                                                                                                                                          |
+| People h1              | {N} people across {A} area\|areas                                                                                                                                                                                                                                                          |
+| People toolbar         | Find a person · Add area · Add person                                                                                                                                                                                                                                                      |
+| People columns         | Name · Full name · Role · Kind · Colour · Active · Used in                                                                                                                                                                                                                                 |
+| People values          | Member · Vendor · Inactive · No area · {R} rows · {B} boards                                                                                                                                                                                                                               |
+| Activity h1            | {N} change\|changes in the last {range}                                                                                                                                                                                                                                                    |
+| Activity ranges        | Today · 7 days · 30 days · 90 days · All rows                                                                                                                                                                                                                                              |
+| Activity entries       | {actor} changed {field} on #{num} {row} from {from} to {to} · {actor} added #{num} {row} · {actor} deleted #{num} {row} · {actor} restored #{num} {row} · {actor} moved #{num} {row} into {parent} · {actor} shifted {N} rows by {D} working days · {actor} changed {N} rows · Former user |
+| Activity foot          | Show older changes · No changes in this range.                                                                                                                                                                                                                                             |
 
 ### 11.2 Board header and claim
 
-| Key | String |
-|---|---|
-| Claim, late | Ends {date} with {N} item\|items late |
-| Claim, on schedule | Ends {date} and is on schedule |
-| Claim, ended | Ended {date} with {N} item\|items late |
-| Claim, complete | All {N} items completed |
-| Claim, undated | No item has dates yet |
-| Claim tail | · Lead {person} · {P}% done |
-| Header controls | Switch board · Link a quotation · View only |
-| Board menu | Rename · Duplicate… · Board settings · Activity · Deleted items · Columns · Export CSV · Export JSON · Print · Keyboard shortcuts · Archive board · Restore board · Delete board… |
-| Board settings title | Board settings |
-| Board settings fields | Name · Lead · Planned MD · Budget group · When a predecessor moves · Working week · ADO feature id · ADO area path · Linked quotations |
-| Dependency modes | Leave other items where they are · Push items that would start too early · Move every later item by the same amount |
-| Mode help | Imported boards start on the first option, so real dates never shift on import. |
-| Working week help | Durations and lags count only the ticked days. |
+| Key                   | String                                                                                                                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claim, late           | Ends {date} with {N} item\|items late                                                                                                                                             |
+| Claim, on schedule    | Ends {date} and is on schedule                                                                                                                                                    |
+| Claim, ended          | Ended {date} with {N} item\|items late                                                                                                                                            |
+| Claim, complete       | All {N} items completed                                                                                                                                                           |
+| Claim, undated        | No item has dates yet                                                                                                                                                             |
+| Claim tail            | · Lead {person} · {P}% done                                                                                                                                                       |
+| Header controls       | Switch board · Link a quotation · View only                                                                                                                                       |
+| Board menu            | Rename · Duplicate… · Board settings · Activity · Deleted items · Columns · Export CSV · Export JSON · Print · Keyboard shortcuts · Archive board · Restore board · Delete board… |
+| Board settings title  | Board settings                                                                                                                                                                    |
+| Board settings fields | Name · Lead · Planned MD · Budget group · When a predecessor moves · Working week · ADO feature id · ADO area path · Linked quotations                                            |
+| Dependency modes      | Leave other items where they are · Push items that would start too early · Move every later item by the same amount                                                               |
+| Mode help             | Imported boards start on the first option, so real dates never shift on import.                                                                                                   |
+| Working week help     | Durations and lags count only the ticked days.                                                                                                                                    |
 
 ### 11.3 Toolbar, view and selection
 
-| Key | String |
-|---|---|
-| Buttons | Undo · Redo · Split · Table · Gantt · Filters · Clear filters ({N}) · New item · Zoom out · Zoom in · Today · Go to date · Go · Fit · Legend · View · Critical path · Dependencies · +{N} columns |
-| Search placeholder | Search this board |
-| Levels group label | Show levels |
-| Scale options | Day · Week · Month · Quarter · Year |
-| Baseline select | No baseline · {name} · Save baseline… · Delete baseline… |
-| Save baseline popover | Name (label) · Baseline {d Mon yyyy} (default) · Saves today's start, end, effort, status and % for every row. · Save baseline · Cancel |
-| Tooltips | Undo (Ctrl+Z) · Redo (Ctrl+Shift+Z) · Search this board (/) · Fit the whole board · Show the critical path: items with no slack · Show dependency arrows |
-| Columns menu footer | Switch to Table view to see every column. |
-| Selection bar | {N} selected · Copy · Cut · Duplicate · Delete · Owner · Co-owner · Status · Tags · Shift dates · Clear selection |
-| Shift dates popover | Shift {N} row\|rows by · working days · Later · Earlier · Shift dates |
-| Shift result toast | Shifted {N} row\|rows by {D} working day\|days. |
+| Key                   | String                                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Buttons               | Undo · Redo · Split · Table · Gantt · Filters · Clear filters ({N}) · New item · Zoom out · Zoom in · Today · Go to date · Go · Fit · Legend · View · Critical path · Dependencies · +{N} columns |
+| Search placeholder    | Search this board                                                                                                                                                                                 |
+| Levels group label    | Show levels                                                                                                                                                                                       |
+| Scale options         | Day · Week · Month · Quarter · Year                                                                                                                                                               |
+| Baseline select       | No baseline · {name} · Save baseline… · Delete baseline…                                                                                                                                          |
+| Save baseline popover | Name (label) · Baseline {d Mon yyyy} (default) · Saves today's start, end, effort, status and % for every row. · Save baseline · Cancel                                                           |
+| Tooltips              | Undo (Ctrl+Z) · Redo (Ctrl+Shift+Z) · Search this board (/) · Fit the whole board · Show the critical path: items with no slack · Show dependency arrows                                          |
+| Columns menu footer   | Switch to Table view to see every column.                                                                                                                                                         |
+| Selection bar         | {N} selected · Copy · Cut · Duplicate · Delete · Owner · Co-owner · Status · Tags · Shift dates · Clear selection                                                                                 |
+| Shift dates popover   | Shift {N} row\|rows by · working days · Later · Earlier · Shift dates                                                                                                                             |
+| Shift result toast    | Shifted {N} row\|rows by {D} working day\|days.                                                                                                                                                   |
 
 ### 11.4 Table
 
-| Key | String |
-|---|---|
-| Column headers | ID · Name · Owner · Co-owner · Status · Start · End · Duration · Days left · % done · Effort MD · Predecessors · Tags · ADO · Sprint · DevOps |
-| Statuses (D5) | To start · In progress · Completed · On hold · Late (computed) · Auto · {status} |
-| Units | {N} d · {P}% · {N} MD · {N} MD/week |
-| Empty values | No estimate (effort, accessible) · No owner · No co-owner · No dates · No value (filter list) |
-| Add rows | Add item (placeholder) · New item in {group} (accessible name) · Add group · Add the first group |
-| Derived note | Calculated from sub-items |
-| Row menu | Open details · Add item below · Add sub-item · Duplicate · Copy · Cut · Paste below · Indent · Outdent · Move up · Move down · Mark as milestone · Remove milestone · Delete |
-| Group menu | Rename · Change colour · Add item · Duplicate group · Move up · Move down · Collapse all groups · Delete group… |
-| Colours | Blue · Brown · Teal · Plum · Green · Cyan · Olive · Slate |
-| Filter menu | Filter {column} · Filter {column}, active · Search values · Select all · Clear filter |
-| Person picker | No owner · No co-owner · No one matches “{q}” · (inactive) · Select all · Clear |
-| Calendar | Choose {field} · Previous month · Next month · Today · Clear |
-| % stepper | Decrease by 5 · Increase by 5 |
-| Dependency text | #{num} {type} · #{num} {type} +{lag} · #{num} {type} −{lag} |
-| DevOps cell | {state} · {N} MD · Completed here, open in DevOps · Done in DevOps, open here |
-| Drag badge | +{N} sub-item\|sub-items |
-| Grip | Drag to move · Turn off sorting to drag rows |
+| Key             | String                                                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Column headers  | ID · Name · Owner · Co-owner · Status · Start · End · Duration · Days left · % done · Effort MD · Predecessors · Tags · ADO · Sprint · DevOps                                |
+| Statuses (D5)   | To start · In progress · Completed · On hold · Late (computed) · Auto · {status}                                                                                             |
+| Units           | {N} d · {P}% · {N} MD · {N} MD/week                                                                                                                                          |
+| Empty values    | No estimate (effort, accessible) · No owner · No co-owner · No dates · No value (filter list)                                                                                |
+| Add rows        | Add item (placeholder) · New item in {group} (accessible name) · Add group · Add the first group                                                                             |
+| Derived note    | Calculated from sub-items                                                                                                                                                    |
+| Row menu        | Open details · Add item below · Add sub-item · Duplicate · Copy · Cut · Paste below · Indent · Outdent · Move up · Move down · Mark as milestone · Remove milestone · Delete |
+| Group menu      | Rename · Change colour · Add item · Duplicate group · Move up · Move down · Collapse all groups · Delete group…                                                              |
+| Colours         | Blue · Brown · Teal · Plum · Green · Cyan · Olive · Slate                                                                                                                    |
+| Filter menu     | Filter {column} · Filter {column}, active · Search values · Select all · Clear filter                                                                                        |
+| Person picker   | No owner · No co-owner · No one matches “{q}” · (inactive) · Select all · Clear                                                                                              |
+| Calendar        | Choose {field} · Previous month · Next month · Today · Clear                                                                                                                 |
+| % stepper       | Decrease by 5 · Increase by 5                                                                                                                                                |
+| Dependency text | #{num} {type} · #{num} {type} +{lag} · #{num} {type} −{lag}                                                                                                                  |
+| DevOps cell     | {state} · {N} MD · Completed here, open in DevOps · Done in DevOps, open here                                                                                                |
+| Drag badge      | +{N} sub-item\|sub-items                                                                                                                                                     |
+| Grip            | Drag to move · Turn off sorting to drag rows                                                                                                                                 |
 
 ### 11.5 Toasts: every `TimelinesEvent` kind
 
-| Kind | Tone | Message | Action |
-|---|---|---|---|
-| `cascade` | info | {N} item\|items moved to keep their dependencies. | Undo |
-| `deleted` | info | Deleted {N} row\|rows. | Undo |
-| `deps-removed` | info | Removed {N} dependency\|dependencies that no longer connected valid rows. | — |
-| `rejected` | info | {reason} (one sentence from §11.7) | — |
-| `conflict` | info | {Field} on “{row}” was changed by someone else. Their value is shown now. (no field or row: "Someone else changed this row. Their values are shown now.") | Use mine (needs `retry`, §13) |
-| `deleted-elsewhere` | error | “{row}” was deleted by someone else, so your change was not saved. | Restore |
-| `saved` | none | no toast; SavePill only ("Saving is a record, not a toast", DESIGN.md) | — |
-| `offline` | info | You are offline. {N} change\|changes are kept on this device and save when the connection returns. | — |
-| `signed-out` | error | Your session ended. Your changes are kept on this device; sign in to save them. | Sign in |
-| `permission-changed`, read | info | Your access to Timelines is now view only. Changes already saved are kept; anything still unsaved was not. | — |
-| `permission-changed`, write | success | You can edit this board again. | — |
-| `permission-changed`, none | — | no toast; route to the access-refused page with "You no longer have access to Timelines." | — |
-| `board-gone` | — | no toast; Banner (§11.8) | — |
-| `error` | error | {message}, or by default: Changes are not saving. They are kept on this device and retried every 30 seconds. | Retry now |
-| End shifted (view toast, §13) | info | End moved to {date} to keep {N} working day\|days. | Undo |
-| Link created (view toast) | success | #{pred} now comes before #{succ}. | Undo |
-| Baseline saved | success | Saved baseline “{name}”. | Show |
-| Copied | info | Copied {N} row\|rows. | — |
-| Duplicated | info | Duplicated {N} row\|rows. | Undo |
+| Kind                          | Tone    | Message                                                                                                                                                   | Action                        |
+| ----------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `cascade`                     | info    | {N} item\|items moved to keep their dependencies.                                                                                                         | Undo                          |
+| `deleted`                     | info    | Deleted {N} row\|rows.                                                                                                                                    | Undo                          |
+| `deps-removed`                | info    | Removed {N} dependency\|dependencies that no longer connected valid rows.                                                                                 | —                             |
+| `rejected`                    | info    | {reason} (one sentence from §11.7)                                                                                                                        | —                             |
+| `conflict`                    | info    | {Field} on “{row}” was changed by someone else. Their value is shown now. (no field or row: "Someone else changed this row. Their values are shown now.") | Use mine (needs `retry`, §13) |
+| `deleted-elsewhere`           | error   | “{row}” was deleted by someone else, so your change was not saved.                                                                                        | Restore                       |
+| `saved`                       | none    | no toast; SavePill only ("Saving is a record, not a toast", DESIGN.md)                                                                                    | —                             |
+| `offline`                     | info    | You are offline. {N} change\|changes are kept on this device and save when the connection returns.                                                        | —                             |
+| `signed-out`                  | error   | Your session ended. Your changes are kept on this device; sign in to save them.                                                                           | Sign in                       |
+| `permission-changed`, read    | info    | Your access to Timelines is now view only. Changes already saved are kept; anything still unsaved was not.                                                | —                             |
+| `permission-changed`, write   | success | You can edit this board again.                                                                                                                            | —                             |
+| `permission-changed`, none    | —       | no toast; route to the access-refused page with "You no longer have access to Timelines."                                                                 | —                             |
+| `board-gone`                  | —       | no toast; Banner (§11.8)                                                                                                                                  | —                             |
+| `error`                       | error   | {message}, or by default: Changes are not saving. They are kept on this device and retried every 30 seconds.                                              | Retry now                     |
+| End shifted (view toast, §13) | info    | End moved to {date} to keep {N} working day\|days.                                                                                                        | Undo                          |
+| Link created (view toast)     | success | #{pred} now comes before #{succ}.                                                                                                                         | Undo                          |
+| Baseline saved                | success | Saved baseline “{name}”.                                                                                                                                  | Show                          |
+| Copied                        | info    | Copied {N} row\|rows.                                                                                                                                     | —                             |
+| Duplicated                    | info    | Duplicated {N} row\|rows.                                                                                                                                 | Undo                          |
 
 Drawer status line uses the same strings.
 
 ### 11.6 Empty states (title / hint / action)
 
-| State | Title | Hint | Action |
-|---|---|---|---|
-| Home, writer | No boards yet | A board is one plan: groups of items on a timeline. Create one, or ask an admin to import the UF projects. | New board |
-| Home, reader | No boards yet | Boards appear here when a writer creates them. | — |
-| Home search | No board matches “{q}” | Check the spelling, or show archived boards. | Clear search |
-| Board, writer | This board has no groups yet | Groups hold items. Start with one, such as a phase or a workstream. | Add the first group |
-| Board, reader | This board is empty | A writer adds groups and items here. | — |
-| Filtered | No rows match these filters | {filter summary, e.g. "Owner: Person A · Status: Late"} | Show all rows |
-| Gantt, no dated rows | No item has dates yet | Add a start and end date in the table, or open an item and set them. | — |
-| Gantt, empty board | Bars appear here once items have dates. | — | — |
-| Portfolio filtered | No board matches these filters | {filter summary} | Show all boards |
-| People | No people yet | Owners and co-owners are picked from this list. Add the first person. | Add person |
-| Deleted items | Nothing deleted in the last 30 days | Deleted rows stay here for 30 days. | — |
-| Dependencies tab | No dependencies | Add a predecessor to make this item wait for another. | Add predecessor |
-| Activity | No changes in this range | Changes appear here as people edit the board. | — |
+| State                | Title                                   | Hint                                                                                                       | Action              |
+| -------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------- |
+| Home, writer         | No boards yet                           | A board is one plan: groups of items on a timeline. Create one, or ask an admin to import the UF projects. | New board           |
+| Home, reader         | No boards yet                           | Boards appear here when a writer creates them.                                                             | —                   |
+| Home search          | No board matches “{q}”                  | Check the spelling, or show archived boards.                                                               | Clear search        |
+| Board, writer        | This board has no groups yet            | Groups hold items. Start with one, such as a phase or a workstream.                                        | Add the first group |
+| Board, reader        | This board is empty                     | A writer adds groups and items here.                                                                       | —                   |
+| Filtered             | No rows match these filters             | {filter summary, e.g. "Owner: Person A · Status: Late"}                                                    | Show all rows       |
+| Gantt, no dated rows | No item has dates yet                   | Add a start and end date in the table, or open an item and set them.                                       | —                   |
+| Gantt, empty board   | Bars appear here once items have dates. | —                                                                                                          | —                   |
+| Portfolio filtered   | No board matches these filters          | {filter summary}                                                                                           | Show all boards     |
+| People               | No people yet                           | Owners and co-owners are picked from this list. Add the first person.                                      | Add person          |
+| Deleted items        | Nothing deleted in the last 30 days     | Deleted rows stay here for 30 days.                                                                        | —                   |
+| Dependencies tab     | No dependencies                         | Add a predecessor to make this item wait for another.                                                      | Add predecessor     |
+| Activity             | No changes in this range                | Changes appear here as people edit the board.                                                              | —                   |
 
 ### 11.7 Confirms, dialogs and refusals
 
-| Key | String |
-|---|---|
-| Delete board | Title: Delete “{name}”? · Body: It holds {N} rows. Deleted boards stay in the trash for 30 days, then they are gone for good. · Delete board · Keep board |
-| Delete group (non-empty) | Title: Delete “{name}” and its {N} items? · Body: You can undo this straight after, and deleted rows stay restorable for 30 days. · Delete group and items · Keep group |
-| Delete person | Title: Delete {name}? · Body: {name} is owner on {a} rows, co-owner on {b} rows and lead of {c} boards. · Reassign to (label) · Nobody: leave those fields empty · Where {new} is already the owner, the co-owner field is cleared. · Reassign and delete · Keep {name} |
-| Delete area | Title: Delete the area “{name}”? · Body: Its {N} people stay, with no area. · Delete area · Keep area |
-| Delete baseline | Title: Delete the baseline “{name}”? · Body: The plan itself does not change. · Delete baseline · Keep baseline |
-| Duplicate board | Title: Duplicate “{name}” · Name (label) · {name} (copy) · Groups only · Groups and items · New ids, internal dependencies remapped, no baselines or ADO ids. · Duplicate board · Cancel |
-| Unlink quotation | applies at once with Undo: "Unlinked {quotation}." |
-| Refusal, self link | An item cannot depend on itself. |
-| Refusal, ancestor link | An item cannot depend on its own group or sub-item. |
-| Refusal, cycle | That link would make a loop: #{a} already depends on #{b}. |
-| Refusal, depth | Items go three levels deep at most. Outdent it first. |
-| Refusal, drag while sorted | Turn off sorting to drag rows. Alt+↑ and Alt+↓ still move them. |
-| Refusal, weekend | Saturdays and Sundays cannot be selected. |
-| Refusal, end before start | The end date cannot be before the start date. |
-| Refusal, bad date | Enter a date like {example in the user's format}. |
-| Refusal, container dates | Dates on a group come from its items. Change an item instead. |
-| Refusal, container % | Progress on a group is the average of its items. |
-| Refusal, effort level | Effort is set on items and sub-items only. |
-| Refusal, milestone | Only items without sub-items can be milestones. |
-| Refusal, % range | Use a value from 0 to 100. |
-| Refusal, name | Every row needs a name. |
-| Refusal, ADO format | ADO ids are whole numbers. |
-| Refusal, ADO duplicate | ADO id {id} is already used by #{num} {name}. |
-| Refusal, tags | A row holds up to 50 tags. |
-| Refusal, delete changed | Not deleted: someone changed “{name}” since your last sync. Check the change, then delete again. |
-| Refusal, reader | You have view-only access to Timelines. |
+| Key                        | String                                                                                                                                                                                                                                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Delete board               | Title: Delete “{name}”? · Body: It holds {N} rows. Deleted boards stay in the trash for 30 days, then they are gone for good. · Delete board · Keep board                                                                                                               |
+| Delete group (non-empty)   | Title: Delete “{name}” and its {N} items? · Body: You can undo this straight after, and deleted rows stay restorable for 30 days. · Delete group and items · Keep group                                                                                                 |
+| Delete person              | Title: Delete {name}? · Body: {name} is owner on {a} rows, co-owner on {b} rows and lead of {c} boards. · Reassign to (label) · Nobody: leave those fields empty · Where {new} is already the owner, the co-owner field is cleared. · Reassign and delete · Keep {name} |
+| Delete area                | Title: Delete the area “{name}”? · Body: Its {N} people stay, with no area. · Delete area · Keep area                                                                                                                                                                   |
+| Delete baseline            | Title: Delete the baseline “{name}”? · Body: The plan itself does not change. · Delete baseline · Keep baseline                                                                                                                                                         |
+| Duplicate board            | Title: Duplicate “{name}” · Name (label) · {name} (copy) · Groups only · Groups and items · New ids, internal dependencies remapped, no baselines or ADO ids. · Duplicate board · Cancel                                                                                |
+| Unlink quotation           | applies at once with Undo: "Unlinked {quotation}."                                                                                                                                                                                                                      |
+| Refusal, self link         | An item cannot depend on itself.                                                                                                                                                                                                                                        |
+| Refusal, ancestor link     | An item cannot depend on its own group or sub-item.                                                                                                                                                                                                                     |
+| Refusal, cycle             | That link would make a loop: #{a} already depends on #{b}.                                                                                                                                                                                                              |
+| Refusal, depth             | Items go three levels deep at most. Outdent it first.                                                                                                                                                                                                                   |
+| Refusal, drag while sorted | Turn off sorting to drag rows. Alt+↑ and Alt+↓ still move them.                                                                                                                                                                                                         |
+| Refusal, weekend           | Saturdays and Sundays cannot be selected.                                                                                                                                                                                                                               |
+| Refusal, end before start  | The end date cannot be before the start date.                                                                                                                                                                                                                           |
+| Refusal, bad date          | Enter a date like {example in the user's format}.                                                                                                                                                                                                                       |
+| Refusal, container dates   | Dates on a group come from its items. Change an item instead.                                                                                                                                                                                                           |
+| Refusal, container %       | Progress on a group is the average of its items.                                                                                                                                                                                                                        |
+| Refusal, effort level      | Effort is set on items and sub-items only.                                                                                                                                                                                                                              |
+| Refusal, milestone         | Only items without sub-items can be milestones.                                                                                                                                                                                                                         |
+| Refusal, % range           | Use a value from 0 to 100.                                                                                                                                                                                                                                              |
+| Refusal, name              | Every row needs a name.                                                                                                                                                                                                                                                 |
+| Refusal, ADO format        | ADO ids are whole numbers.                                                                                                                                                                                                                                              |
+| Refusal, ADO duplicate     | ADO id {id} is already used by #{num} {name}.                                                                                                                                                                                                                           |
+| Refusal, tags              | A row holds up to 50 tags.                                                                                                                                                                                                                                              |
+| Refusal, delete changed    | Not deleted: someone changed “{name}” since your last sync. Check the change, then delete again.                                                                                                                                                                        |
+| Refusal, reader            | You have view-only access to Timelines.                                                                                                                                                                                                                                 |
 
 ### 11.8 Errors and banners (what happened · is work safe · what to do)
 
-| Case | String | Action |
-|---|---|---|
-| Board load, network | This board did not load: the connection dropped. Nothing you saved is affected. Check the connection and retry. | Retry |
-| Board load, server | This board did not load: the server reported an error. Nothing you saved is affected. Retry, and tell the Timelines admin if it keeps failing. | Retry |
-| Board load, unavailable | Timelines is briefly unavailable. Nothing you saved is affected. Retry in a minute. | Retry |
-| Board load, unauthenticated | Your session ended. Sign in again to open this board. | Sign in |
-| Board load, forbidden | You do not have access to this board. Ask an admin for Timelines access. | Back to boards |
-| Board load, not found | This board does not exist, or it was deleted more than 30 days ago. | Back to boards |
-| Save, too large | This change was too large to save in one go. Nothing was lost; make it in smaller steps. | — |
-| Save, invalid | The server refused this change: {message}. Your other changes are saved. | — |
-| Home load | The board list did not load. Nothing you saved is affected. | Retry |
-| People load | People did not load. Owners show as names until they do. | Retry |
-| Commercial load | Burn figures did not load. The plan is unaffected. | Retry |
-| Banner, archived | Title: This board was archived by someone else. · Detail: It is read-only until it is restored. | Restore board |
-| Banner, deleted | Title: This board was deleted by someone else. · Detail: It stays in the trash for 30 days; your saved changes are in it. | Back to boards |
+| Case                        | String                                                                                                                                         | Action         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Board load, network         | This board did not load: the connection dropped. Nothing you saved is affected. Check the connection and retry.                                | Retry          |
+| Board load, server          | This board did not load: the server reported an error. Nothing you saved is affected. Retry, and tell the Timelines admin if it keeps failing. | Retry          |
+| Board load, unavailable     | Timelines is briefly unavailable. Nothing you saved is affected. Retry in a minute.                                                            | Retry          |
+| Board load, unauthenticated | Your session ended. Sign in again to open this board.                                                                                          | Sign in        |
+| Board load, forbidden       | You do not have access to this board. Ask an admin for Timelines access.                                                                       | Back to boards |
+| Board load, not found       | This board does not exist, or it was deleted more than 30 days ago.                                                                            | Back to boards |
+| Save, too large             | This change was too large to save in one go. Nothing was lost; make it in smaller steps.                                                       | —              |
+| Save, invalid               | The server refused this change: {message}. Your other changes are saved.                                                                       | —              |
+| Home load                   | The board list did not load. Nothing you saved is affected.                                                                                    | Retry          |
+| People load                 | People did not load. Owners show as names until they do.                                                                                       | Retry          |
+| Commercial load             | Burn figures did not load. The plan is unaffected.                                                                                             | Retry          |
+| Banner, archived            | Title: This board was archived by someone else. · Detail: It is read-only until it is restored.                                                | Restore board  |
+| Banner, deleted             | Title: This board was deleted by someone else. · Detail: It stays in the trash for 30 days; your saved changes are in it.                      | Back to boards |
 
 ### 11.9 Commercial
 
-| Key | String |
-|---|---|
-| Headline, late | Forecast finish {date} · {N} week\|weeks late vs plan |
-| Headline, early | Forecast finish {date} · {N} week\|weeks early vs plan |
-| Headline, on plan | Forecast finish {date} · on plan |
-| Headline, board undated | Forecast finish {date} · this board has no end date |
-| Headline, no rate | Headroom {N} MD |
-| Headline, over quote | Over quote by {N} MD |
-| Headline, nothing burned | No DevOps effort matched yet · {N} MD quoted |
-| Headline, no extract | No DevOps extract imported yet |
-| Figure labels | Quoted · Planned · Earned · Burned · Burn rate |
-| Figure sources (title / description) | from {N} linked quotation\|quotations · sum of board estimates · plan % done × estimates · DevOps stories done · last 4 weeks of closed dates · import history slope · no rate yet |
-| Unpriced | — (accessible: not priced yet) |
-| Chips | {quotation} · {WO} · Pipeline · Quotation removed · {name} · Archived · {name} · Descoped · +{N} |
-| Buttons | Burn-up · Link a quotation · Unlink |
-| Panel headings | Burn-up · Figures · Linked quotations · Also in this delivery group |
-| Panel figures | Quoted MD · Quoted € (information only) · Planned MD · Earned MD · Burned MD · In flight MD · Backlog MD · Remaining MD · Burn rate · Plan end · Forecast finish · Board planned MD · Left · Over |
-| Missing estimates | {N} item\|items have no estimate, so Planned and Earned undercount. |
-| Chart labels | Actual · Planned · Backlog {N} MD · Quoted {N} MD · Today · Plan end {date} · Forecast finish {date} |
-| Chart summary | {B} MD burned of {K} MD backlog at {R} MD a week; forecast finish {date}, {N} weeks after the plan end. |
-| Link picker | Search by name or Work Order · No quotation matches “{q}” · Also on {board} |
-| Delivery group note | This board shares a delivery group with {N} other board\|boards, so burn is counted once for all of them. |
+| Key                                  | String                                                                                                                                                                                            |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Headline, late                       | Forecast finish {date} · {N} week\|weeks late vs plan                                                                                                                                             |
+| Headline, early                      | Forecast finish {date} · {N} week\|weeks early vs plan                                                                                                                                            |
+| Headline, on plan                    | Forecast finish {date} · on plan                                                                                                                                                                  |
+| Headline, board undated              | Forecast finish {date} · this board has no end date                                                                                                                                               |
+| Headline, no rate                    | Headroom {N} MD                                                                                                                                                                                   |
+| Headline, over quote                 | Over quote by {N} MD                                                                                                                                                                              |
+| Headline, nothing burned             | No DevOps effort matched yet · {N} MD quoted                                                                                                                                                      |
+| Headline, no extract                 | No DevOps extract imported yet                                                                                                                                                                    |
+| Figure labels                        | Quoted · Planned · Earned · Burned · Burn rate                                                                                                                                                    |
+| Figure sources (title / description) | from {N} linked quotation\|quotations · sum of board estimates · plan % done × estimates · DevOps stories done · last 4 weeks of closed dates · import history slope · no rate yet                |
+| Unpriced                             | — (accessible: not priced yet)                                                                                                                                                                    |
+| Chips                                | {quotation} · {WO} · Pipeline · Quotation removed · {name} · Archived · {name} · Descoped · +{N}                                                                                                  |
+| Buttons                              | Burn-up · Link a quotation · Unlink                                                                                                                                                               |
+| Panel headings                       | Burn-up · Figures · Linked quotations · Also in this delivery group                                                                                                                               |
+| Panel figures                        | Quoted MD · Quoted € (information only) · Planned MD · Earned MD · Burned MD · In flight MD · Backlog MD · Remaining MD · Burn rate · Plan end · Forecast finish · Board planned MD · Left · Over |
+| Missing estimates                    | {N} item\|items have no estimate, so Planned and Earned undercount.                                                                                                                               |
+| Chart labels                         | Actual · Planned · Backlog {N} MD · Quoted {N} MD · Today · Plan end {date} · Forecast finish {date}                                                                                              |
+| Chart summary                        | {B} MD burned of {K} MD backlog at {R} MD a week; forecast finish {date}, {N} weeks after the plan end.                                                                                           |
+| Link picker                          | Search by name or Work Order · No quotation matches “{q}” · Also on {board}                                                                                                                       |
+| Delivery group note                  | This board shares a delivery group with {N} other board\|boards, so burn is counted once for all of them.                                                                                         |
 
 ### 11.10 Tooltips
 
-| Target | String |
-|---|---|
-| Bar | #{num} {name} / {start} – {end} · {N} working day\|days / {status} · {P}% / Owner {person} · Co-owner {person} / Late by {N} working day\|days / Baseline “{name}”: ends {N} working days earlier\|later / On the critical path / {N} dependency\|dependencies not met |
-| Milestone | #{num} {name} / Milestone on {date} / {status} / Late by {N} working days |
-| Summary bar | {name} / {start} – {end} · {N} working days / {P}% done · {done} of {total} items completed |
-| Header label | Zoom to {month year} · Zoom to {year} |
-| Today pill | Today, {date} |
-| Derived cell | Calculated from sub-items |
-| Grip, sorted | Turn off sorting to drag rows |
-| Late flag | Late: past its end date and not completed |
-| Violated predecessor | Not met: starts {N} working day\|days before #{pred} allows |
-| ADO link | Open work item {id} in Azure DevOps |
+| Target               | String                                                                                                                                                                                                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bar                  | #{num} {name} / {start} – {end} · {N} working day\|days / {status} · {P}% / Owner {person} · Co-owner {person} / Late by {N} working day\|days / Baseline “{name}”: ends {N} working days earlier\|later / On the critical path / {N} dependency\|dependencies not met |
+| Milestone            | #{num} {name} / Milestone on {date} / {status} / Late by {N} working days                                                                                                                                                                                              |
+| Summary bar          | {name} / {start} – {end} · {N} working days / {P}% done · {done} of {total} items completed                                                                                                                                                                            |
+| Header label         | Zoom to {month year} · Zoom to {year}                                                                                                                                                                                                                                  |
+| Today pill           | Today, {date}                                                                                                                                                                                                                                                          |
+| Derived cell         | Calculated from sub-items                                                                                                                                                                                                                                              |
+| Grip, sorted         | Turn off sorting to drag rows                                                                                                                                                                                                                                          |
+| Late flag            | Late: past its end date and not completed                                                                                                                                                                                                                              |
+| Violated predecessor | Not met: starts {N} working day\|days before #{pred} allows                                                                                                                                                                                                            |
+| ADO link             | Open work item {id} in Azure DevOps                                                                                                                                                                                                                                    |
 
 ### 11.11 Legend
 
@@ -1382,21 +1388,21 @@ met: the successor starts too early · Today
 
 ### 11.12 Accessible names and announcements
 
-| Key | String |
-|---|---|
-| Bar name | #{num} {name}. {start} to {end}, {N} working days. {status} {P}%. Owner {person}. Late. On the critical path. |
-| Bar instructions | Arrow keys move by one working day. Shift with arrow keys changes the end date. Enter opens details. |
-| Move | Moved #{num} to {start} to {end}. |
-| Resize | #{num} now ends {end}, {N} working days. |
-| Cascade | {N} items moved to keep their dependencies. |
-| Drag start / cancel | Moving #{num}. Escape cancels. · Move cancelled. |
-| Row move | Moved #{num} into {parent}, position {i} of {n}. |
-| Selection | {N} row\|rows selected. |
-| Filter | {V} of {T} rows shown. |
-| Sort | Sorted by {column}, ascending\|descending. · Sorting off. |
-| Zoom | {Scale} scale, zoom {Z}. |
-| Splitter | Table width {W} pixels. |
-| Loading | Loading board · Board loaded · Loading boards · {N} boards loaded |
+| Key                 | String                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Bar name            | #{num} {name}. {start} to {end}, {N} working days. {status} {P}%. Owner {person}. Late. On the critical path. |
+| Bar instructions    | Arrow keys move by one working day. Shift with arrow keys changes the end date. Enter opens details.          |
+| Move                | Moved #{num} to {start} to {end}.                                                                             |
+| Resize              | #{num} now ends {end}, {N} working days.                                                                      |
+| Cascade             | {N} items moved to keep their dependencies.                                                                   |
+| Drag start / cancel | Moving #{num}. Escape cancels. · Move cancelled.                                                              |
+| Row move            | Moved #{num} into {parent}, position {i} of {n}.                                                              |
+| Selection           | {N} row\|rows selected.                                                                                       |
+| Filter              | {V} of {T} rows shown.                                                                                        |
+| Sort                | Sorted by {column}, ascending\|descending. · Sorting off.                                                     |
+| Zoom                | {Scale} scale, zoom {Z}.                                                                                      |
+| Splitter            | Table width {W} pixels.                                                                                       |
+| Loading             | Loading board · Board loaded · Loading boards · {N} boards loaded                                             |
 
 ---
 
@@ -1449,21 +1455,21 @@ met: the successor starts too early · Today
 
 ## 13. Deviations from plan.md §7 and contract gaps
 
-| # | Plan says | This document | Why |
-|---|---|---|---|
-| 1 | §7.5: write `--tl-*` dark values twice, in `[data-theme='dark']` and the media block | One `light-dark()` line per token in `:root`; dark blocks untouched | `tokens.css` retired the double-write after it drifted; its dark blocks hold only shadows and `tokens.test.mjs` asserts their sets match. DESIGN.md rule 2 is stale on this; the values file wins |
-| 2 | §7.4: today line in the accent-ink token | `--tl-today` = `--c-text-muted`, plus a keyline pill | Indigo means interactive and nothing else (DESIGN colour strategy); the house Gantt already draws today in muted ink |
-| 3 | §7.7: Tab / Shift+Tab in a row menu indents / outdents | Alt+Shift+→ / ← in the grid, plus menu items | Tab must leave a menu (menu.md); binding it to restructuring makes the menu a trap and turns a stray Tab into an edit |
-| 4 | §3.6: splitter 160–640 | 160–640 below 2560, 160–960 from 2560; defaults 400 / 536 / 720 | At 3440 a 640 cap leaves the table at a quarter of the board while the Gantt has 1800px; 720 fits Start and End beside it |
-| 5 | §7.5: reuse `Toast` / `useToast` | `ui/TlToasts`, one region, house geometry, no coloured edge or tint | The house toast has no action slot (Undo, Retry, Restore are required by §3.7–3.9) and its info register spends indigo on a non-interactive surface with a 3px coloured edge |
-| 6 | §7.5: `SaveStatus` if its props fit | `ui/SavePill` copying `.savestate` geometry | `SaveStatus` reads cockpit persistence events; Timelines has its own queue and states |
-| 7 | §7.2 overlay list | `saved` events never toast | DESIGN motion: "Saving is a record, not a toast" |
-| 8 | §7.4: arrows only; bars unspecified in colour | Bars take the group colour; status stays shape | Gives the Gantt its data series without colouring status; the 8 hues are contrast-checked on every row ground |
-| 9 | §5.4: burn-up "forecast" | A labelled Forecast finish rule, no forecast line | The house burn-up dropped the forecast line on the user's judgement; the headline date still gets a mark |
-| 10 | §3.6: two-row header per scale; house Gantt has a separate marker row | 56px header (24 + 32), today pill inside the lower row | Keeps the table and Gantt headers equal so row 1 aligns in both panes |
-| 11 | §7.2 Split shows the table's columns | Split renders the visible columns that fit, then "+N columns" | One `hiddenColumns` list (ViewPrefs) serves both layouts without a contract change, and the Gantt keeps ≥55% of the width (the UF failure was a table that ate the Gantt) |
-| 12 | §3.13: late applies to containers (UF) | Followed; DESIGN's read-only Gantt marks late on leaves only | Plan's acceptance is UF parity |
-| 13 | D5 labels vs cockpit `STATUS_LABEL` ("Not started", "Done") | D5: To start, In progress, Completed, On hold | One vocabulary with UF; the copied `describeTask` takes the module's labels |
+| #   | Plan says                                                                            | This document                                                                                                                              | Why                                                                                                                                                                                               |
+| --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | §7.5: write `--tl-*` dark values twice, in `[data-theme='dark']` and the media block | One `light-dark()` line per token in `:root`; dark blocks untouched                                                                        | `tokens.css` retired the double-write after it drifted; its dark blocks hold only shadows and `tokens.test.mjs` asserts their sets match. DESIGN.md rule 2 is stale on this; the values file wins |
+| 2   | §7.4: today line in the accent-ink token                                             | `--tl-today` = `--c-text-muted`, plus a keyline pill                                                                                       | Indigo means interactive and nothing else (DESIGN colour strategy); the house Gantt already draws today in muted ink                                                                              |
+| 3   | §7.7: Tab / Shift+Tab in a row menu indents / outdents                               | Alt+Shift+→ / ← in the grid, plus menu items                                                                                               | Tab must leave a menu (menu.md); binding it to restructuring makes the menu a trap and turns a stray Tab into an edit                                                                             |
+| 4   | §3.6: splitter 160–640                                                               | 160–640 below 2560, 160–960 from 2560; defaults 400 / 576 / 640 / 720 (the first build used 536, which left no room for Owner beside Name) | At 3440 a 640 cap leaves the table at a quarter of the board while the Gantt has 1800px; 720 fits Start and End beside it                                                                         |
+| 5   | §7.5: reuse `Toast` / `useToast`                                                     | `ui/TlToasts`, one region, house geometry, no coloured edge or tint                                                                        | The house toast has no action slot (Undo, Retry, Restore are required by §3.7–3.9) and its info register spends indigo on a non-interactive surface with a 3px coloured edge                      |
+| 6   | §7.5: `SaveStatus` if its props fit                                                  | `ui/SavePill` copying `.savestate` geometry                                                                                                | `SaveStatus` reads cockpit persistence events; Timelines has its own queue and states                                                                                                             |
+| 7   | §7.2 overlay list                                                                    | `saved` events never toast                                                                                                                 | DESIGN motion: "Saving is a record, not a toast"                                                                                                                                                  |
+| 8   | §7.4: arrows only; bars unspecified in colour                                        | Bars take the group colour; status stays shape                                                                                             | Gives the Gantt its data series without colouring status; the 8 hues are contrast-checked on every row ground                                                                                     |
+| 9   | §5.4: burn-up "forecast"                                                             | A labelled Forecast finish rule, no forecast line                                                                                          | The house burn-up dropped the forecast line on the user's judgement; the headline date still gets a mark                                                                                          |
+| 10  | §3.6: two-row header per scale; house Gantt has a separate marker row                | 56px header (24 + 32), today pill inside the lower row                                                                                     | Keeps the table and Gantt headers equal so row 1 aligns in both panes                                                                                                                             |
+| 11  | §7.2 Split shows the table's columns                                                 | Split renders the visible columns that fit, then "+N columns"                                                                              | One `hiddenColumns` list (ViewPrefs) serves both layouts without a contract change, and the Gantt keeps ≥55% of the width (the UF failure was a table that ate the Gantt)                         |
+| 12  | §3.13: late applies to containers (UF)                                               | Followed; DESIGN's read-only Gantt marks late on leaves only                                                                               | Plan's acceptance is UF parity                                                                                                                                                                    |
+| 13  | D5 labels vs cockpit `STATUS_LABEL` ("Not started", "Done")                          | D5: To start, In progress, Completed, On hold                                                                                              | One vocabulary with UF; the copied `describeTask` takes the module's labels                                                                                                                       |
 
 **Contract gaps for the state layer** (`src/state/timelines/types.ts`), each with the
 fallback the views use until it lands:
@@ -1472,7 +1478,7 @@ fallback the views use until it lands:
    "Use mine" action and the user re-enters the value.
 2. Moving a start past the end shifts the end with an Undo toast (§3.4), but no event kind
    exists. Add `{ kind: 'end-shifted'; rowName: string | null; end: string; days: number;
-   undo: () => void }`; until then the view toasts from the `updateField` result.
+undo: () => void }`; until then the view toasts from the `updateField` result.
 3. `cascade` carries no moved ids, old dates or depths, which the ripple needs. Add
    `rows: { id: string; from: [string|null, string|null]; depth: number }[]`; until then
    the Gantt diffs the previous and next `rows` maps and computes depth from `deps`.
