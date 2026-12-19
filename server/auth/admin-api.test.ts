@@ -16,6 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { openMemoryDb, type PgDatabase } from '../../db/pg.ts';
 import { ensureAppUser, listAppUsers, readAppUser, setAppUserRole } from '../../db/roles.ts';
 import { INVALID_EDIT, INVALID_TARGET } from '../../db/adminWire.ts';
+import { readModuleLevel, setModuleLevel } from '../../db/modules.ts';
 import {
   DELETE_UNAVAILABLE_ERROR,
   handleAdminDelete,
@@ -23,6 +24,7 @@ import {
   handleAdminPatch,
   LAST_ADMIN_ERROR,
   NO_SUCH_USER_ERROR,
+  OWN_TIMELINES_ERROR,
 } from './admin-api.ts';
 import type { Fetcher, ManagementEnv } from './management.ts';
 
@@ -101,6 +103,29 @@ describe('GET', () => {
   it('is never cached', async () => {
     expect((await handleAdminList(store)).headers.get('cache-control')).toBe('no-store');
   });
+
+  it('returns each user s Timelines level: stored grant, none when absent, write for admins', async () => {
+    await ensureAppUser(db, 'auth0|r', null);
+    await ensureAppUser(db, 'auth0|n', null);
+    await ensureAppUser(db, 'auth0|absent', null);
+    await ensureAppUser(db, 'auth0|a', null);
+    await setAppUserRole(db, 'auth0|a', 'admin', BOSS);
+    await setModuleLevel(db, 'auth0|r', 'timelines', 'read', BOSS);
+    await setModuleLevel(db, 'auth0|n', 'timelines', 'none', BOSS);
+    // A stored none on an admin row must still read as write.
+    await setModuleLevel(db, 'auth0|a', 'timelines', 'none', BOSS);
+    const users = (await body(await handleAdminList(store)))['users'] as Array<
+      Record<string, unknown>
+    >;
+    const levels = Object.fromEntries(users.map((u) => [u['sub'], u['timelines']]));
+    expect(levels).toEqual({
+      [BOSS]: 'write',
+      'auth0|r': 'read',
+      'auth0|n': 'none',
+      'auth0|absent': 'none',
+      'auth0|a': 'write',
+    });
+  });
 });
 
 describe('PATCH', () => {
@@ -129,6 +154,96 @@ describe('PATCH', () => {
     expect(await listAppUsers(db)).toHaveLength(1);
   });
 
+  describe('a Timelines grant', () => {
+    it('sets the level, records the actor, and answers with the user and the level', async () => {
+      await ensureAppUser(db, 'auth0|new', null);
+      const response = await handleAdminPatch(
+        store,
+        BOSS,
+        '{"sub":"auth0|new","timelines":"write"}',
+      );
+      expect(response.status).toBe(200);
+      const user = (await body(response))['user'] as Record<string, unknown>;
+      expect(user['sub']).toBe('auth0|new');
+      expect(user['timelines']).toBe('write');
+      expect(await readModuleLevel(db, 'auth0|new', 'timelines')).toBe('write');
+      const rows = await db.query<{ updated_by: string }>(
+        'SELECT updated_by FROM user_module_permission WHERE sub = $1',
+        ['auth0|new'],
+      );
+      expect(rows[0]?.updated_by).toBe(BOSS);
+    });
+
+    it('leaves the cockpit role alone', async () => {
+      await ensureAppUser(db, 'auth0|new', null);
+      await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","timelines":"read"}');
+      expect((await readAppUser(db, 'auth0|new'))?.role).toBe('pending');
+    });
+
+    it('stores none when an admin takes a grant away', async () => {
+      await ensureAppUser(db, 'auth0|new', null);
+      await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","timelines":"write"}');
+      const response = await handleAdminPatch(
+        store,
+        BOSS,
+        '{"sub":"auth0|new","timelines":"none"}',
+      );
+      expect(response.status).toBe(200);
+      expect(await readModuleLevel(db, 'auth0|new', 'timelines')).toBe('none');
+    });
+
+    it('answers 404 for a sub with no row, and creates nothing', async () => {
+      const response = await handleAdminPatch(
+        store,
+        BOSS,
+        '{"sub":"auth0|ghost","timelines":"write"}',
+      );
+      expect(response.status).toBe(404);
+      expect((await body(response))['error']).toBe(NO_SUCH_USER_ERROR);
+      expect(await listAppUsers(db)).toHaveLength(1);
+      expect(await db.query('SELECT 1 FROM user_module_permission')).toHaveLength(0);
+    });
+
+    it('refuses an admin changing their OWN level with a plain 400, before opening the store', async () => {
+      let opened = 0;
+      const counting = (): Promise<PgDatabase> => {
+        opened += 1;
+        return Promise.resolve(db);
+      };
+      const response = await handleAdminPatch(
+        counting,
+        BOSS,
+        `{"sub":"${BOSS}","timelines":"none"}`,
+      );
+      expect(response.status).toBe(400);
+      expect((await body(response))['error']).toBe(OWN_TIMELINES_ERROR);
+      expect(opened).toBe(0);
+      expect(await db.query('SELECT 1 FROM user_module_permission')).toHaveLength(0);
+    });
+
+    it('lets one admin set another admin s level', async () => {
+      await spareAdmin();
+      const response = await handleAdminPatch(store, BOSS, `{"sub":"${SPARE}","timelines":"read"}`);
+      expect(response.status).toBe(200);
+      expect(await readModuleLevel(db, SPARE, 'timelines')).toBe('read');
+    });
+
+    for (const [name, payload] of [
+      ['an unknown level', '{"sub":"auth0|new","timelines":"admin"}'],
+      ['a role and a level together', '{"sub":"auth0|new","role":"viewer","timelines":"read"}'],
+      ['a level with an unknown key', '{"sub":"auth0|new","timelines":"read","x":1}'],
+    ] as const) {
+      it(`answers 400 for ${name}, and writes nothing`, async () => {
+        await ensureAppUser(db, 'auth0|new', null);
+        const response = await handleAdminPatch(store, BOSS, payload);
+        expect(response.status).toBe(400);
+        expect((await body(response))['error']).toBe(INVALID_EDIT);
+        expect(await db.query('SELECT 1 FROM user_module_permission')).toHaveLength(0);
+        expect((await readAppUser(db, 'auth0|new'))?.role).toBe('pending');
+      });
+    }
+  });
+
   const MALFORMED = [
     ['not JSON at all', 'not json'],
     ['a JSON array', '[]'],
@@ -144,6 +259,7 @@ describe('PATCH', () => {
     ['a non-boolean revoked', '{"sub":"auth0|new","revoked":"true"}'],
     ['BOTH change keys', '{"sub":"auth0|new","role":"admin","revoked":false}'],
     ['an unknown extra key', '{"sub":"auth0|new","role":"admin","force":true}'],
+    ['an unknown Timelines level', '{"sub":"auth0|new","timelines":"owner"}'],
   ] as const;
 
   for (const [name, payload] of MALFORMED) {

@@ -47,7 +47,9 @@ import { Suspense } from 'react';
 import { BootGate } from '../boot-gate';
 import { Guarded } from '../guarded';
 import { permits } from '../../server/auth/access.ts';
-import { cockpitPageAccess } from '../../server/auth/guard.ts';
+import { cockpitPageAccess, openStore } from '../../server/auth/guard.ts';
+import { moduleLevelOf } from '../../server/auth/module-access.ts';
+import { moduleAtLeast } from '../../db/modules.ts';
 import { BootPending } from '@/components/Boot';
 
 export const dynamic = 'force-dynamic';
@@ -62,7 +64,17 @@ export default async function CockpitLayout({ children }: { children: React.Reac
   // store read, so a browser that flips this boolean gets a link to a page
   // that refuses it. src/components/AppShell.tsx's prop docblock says the same
   // thing at the other end.
-  const isAdmin = permits(await cockpitPageAccess(), 'admin');
+  const access = await cockpitPageAccess();
+  const isAdmin = permits(access, 'admin');
+
+  // WHETHER TO OFFER THE TIMELINES LINK: the same kind of hint. The level is
+  // read from the grant table (nothing for an admin, who holds write; nothing
+  // for a non-signed-in request, which `Guarded` is about to refuse), and
+  // /timelines re-checks for itself.
+  const canSeeTimelines = moduleAtLeast(
+    await moduleLevelOf(access, 'timelines', openStore),
+    'read',
+  );
 
   // THE SECOND CHECK, and these six pages need it for the same reason
   // /api/state does: `BootGate` below renders the whole snapshot -- 23 client
@@ -95,7 +107,9 @@ export default async function CockpitLayout({ children }: { children: React.Reac
   return (
     <Guarded required="viewer">
       <Suspense fallback={<BootPending />}>
-        <BootGate isAdmin={isAdmin}>{children}</BootGate>
+        <BootGate isAdmin={isAdmin} canSeeTimelines={canSeeTimelines}>
+          {children}
+        </BootGate>
       </Suspense>
     </Guarded>
   );

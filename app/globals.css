@@ -144,3 +144,13 @@
 
 /* ---- Data & Settings ---- */
 @import '../src/views/Data/data.css';
+
+/* ---- Timelines ----
+   Last, because every selector is scoped under .tl-root and nothing earlier
+   leans on beating it. Frame and shared primitives first, then the surfaces
+   (drawer, commercial, people, activity, portfolio), then the
+   table, then the Gantt (whose bars sit over table-row grounds in split view). */
+@import '../src/views/Timelines/timelines.css';
+@import '../src/views/Timelines/surfaces.css';
+@import '../src/views/Timelines/Table/table.css';
+@import '../src/views/Timelines/Gantt/gantt.css';

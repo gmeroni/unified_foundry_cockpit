@@ -33,7 +33,10 @@
 // worst thing this file could do.
 
 import { redirect } from 'next/navigation';
-import { cockpitPageAccess } from '../../server/auth/guard.ts';
+import Link from 'next/link';
+import { cockpitPageAccess, openStore } from '../../server/auth/guard.ts';
+import { moduleLevelOf } from '../../server/auth/module-access.ts';
+import { moduleAtLeast } from '../../db/modules.ts';
 
 import { StatePage } from '../state-page';
 import type { Metadata } from 'next';
@@ -81,6 +84,34 @@ function SignOut() {
 // something is true and you should know it. This reader has done nothing
 // wrong, nothing failed, and the one thing on screen is a task for somebody
 // else. A red rule here would be the app blaming them for a queue.
+/**
+ * A pending account an admin has granted Timelines but not the cockpit.
+ *
+ * NOT "AWAITING APPROVAL": they have been approved for something, and the
+ * approval copy would send them to ask for what they already hold. The
+ * cockpit stays closed to them; the way in is the link.
+ */
+function TimelinesOnly() {
+  return (
+    <StatePage>
+      <section className="card state-panel">
+        <p className="eyebrow state-panel__kind">Timelines</p>
+        <h1 className="state-panel__h">You have access to Timelines</h1>
+        <p className="state-panel__p">
+          An admin has given you access to Timelines. The rest of this deployment is not open to
+          your account.
+        </p>
+        <div className="state-panel__cta">
+          <Link className="ui-btn ui-btn--sm ui-btn--primary" href="/timelines">
+            Open Timelines
+          </Link>
+        </div>
+        <SignOut />
+      </section>
+    </StatePage>
+  );
+}
+
 function AwaitingApproval({ sub }: { sub: string }) {
   return (
     <StatePage>
@@ -151,6 +182,9 @@ export default async function NoAccessPage() {
 
   if (access.status === 'revoked') return <Revoked />;
   if (access.status === 'signed-in' && access.user.role === 'pending') {
+    // A grant read per request, so a revoked Timelines grant stops showing the link at once.
+    const timelines = await moduleLevelOf(access, 'timelines', openStore);
+    if (moduleAtLeast(timelines, 'read')) return <TimelinesOnly />;
     return <AwaitingApproval sub={access.user.sub} />;
   }
 

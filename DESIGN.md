@@ -733,6 +733,25 @@ up to the claim. One row per tag counted a three-tag story three times and made
 each co-tag look like the one to fix. Figure columns never wrap from their unit;
 the name column takes the slack.
 
+**The editable Gantt (Timelines)** (`.tl-*`, contract in
+[`docs/timelines/design.md`](docs/timelines/design.md)). One scroller holds both
+panes: the table and the Gantt are two columns of the same scrolling box, split by
+a draggable `Splitter`, so a row is one row in both and vertical scroll cannot
+drift them apart. The Gantt gets at least 55% of the width, and the table shows the
+columns that fit and then "+N columns", because the failure to avoid is a table
+that eats the chart. **Status is a shape, and the colour belongs to the group.** A
+bar's fill says where the work stands (outline only, track plus fill to the
+percent, solid, hatched for on hold) while its hue says which group it is in, so
+status never spends a colour and red is left to mean late. Group hues are
+contrast-checked on every row ground in both themes. **The blast-radius ripple** is
+the module's one signature motion: when an edit moves other bars, they travel to
+their new dates in dependency order, 40 ms a generation, each leaving a dashed
+ghost where it was, and the `cascade` toast says the same in words. It is the
+Motion contract's "cells ripple in dependency order" taken literally. Every
+surface follows the house rules above: a keyline instead of a shadow, indigo for
+the interactive only, no translucency. `docs/timelines/design.md` is that module's
+contract, and records in its §13 where it departs from this file.
+
 ---
 
 ## Motion
@@ -761,10 +780,15 @@ Carried forward deliberately.
 
 1. **No translucency anywhere.** The frost is gone, which is what makes headless
    screenshots stop hanging and gives this repo visual regression tests.
-2. **The dark palette is written twice** — `[data-theme='dark']` and a
-   `prefers-color-scheme` block — and a test enforces identical property sets.
-   The media block is the fallback for JS-off and for a CSP that forgot to nonce
-   the theme script. It has already drifted once for real.
+2. **Each colour token is written once.** `tokens.css` declares light and dark
+   together as `light-dark(light, dark)`, and `:root` declares
+   `color-scheme: light dark`, so JS-off and a CSP that forgot to nonce the theme
+   script still land on the system's palette. The palette used to be written twice
+   and drifted for real: two tokens reached one block and not the other. **Only
+   the shadows are still written twice**, in `[data-theme='dark']` and a
+   `prefers-color-scheme` block, and `scripts/tokens.test.mjs` enforces identical
+   property sets for those. The header comments in `src/styles/tokens.css` are
+   the argument.
 3. **Lightning CSS keeps the last authored of a prefixed/unprefixed pair.**
    Moot with the frost gone; the general rule stands, because getting that order
    wrong silently deleted the standard property in seven rules.

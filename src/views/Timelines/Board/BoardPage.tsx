@@ -1,0 +1,506 @@
+'use client';
+
+// /timelines/[boardId]: the board frame (design.md §3.3). It owns what the two
+// panes share and nothing they own: the board store (via BoardProvider), the view
+// preferences, the row model (built ONCE and passed to both panes so their rows
+// align by construction), the one 2D scroller, the splitter, the header, toolbar,
+// selection bar, item drawer, shortcuts and the board-level banners.
+//
+// THE STORE POLLS ITSELF. BoardProvider mounts `useBoardSync`; this frame does not
+// call it again (two pollers would double every request).
+//
+// PREFS ARE READ ONCE FROM THE URL. `useViewPrefs` takes the page's search params
+// to let a shared link's filter win over the stored one. Passing the live params
+// would rebuild the prefs cell whenever this frame rewrites the URL, and a character
+// typed in the meantime would be replaced by the older URL's value; so the initial
+// params are captured once, and the URL is a one-way mirror afterwards (debounced,
+// `router.replace`, never `push`).
+//
+// VIEW IS THE URL'S WHEN IT HAS ONE (`?view=`), else the stored preference.
+//
+// EDIT RIGHTS ARE DERIVED, LIVE. `canEdit` is the store's access level AND the board
+// being neither archived nor deleted nor gone, so a permission downgrade or someone
+// else's archive removes every edit affordance at once with no state to clear.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import { Banner, Button, ConfirmDialog } from '@/components/ui';
+import { announce } from '@/components/announce';
+import {
+  BoardProvider,
+  filterToSearchParams,
+  useBoard,
+  useBoardApi,
+  useTimelinesEvents,
+  useUserPrefs,
+  useViewPrefs,
+  useWorkspace,
+} from '@/state/timelines';
+import type { ViewMode, ViewPrefs } from '@/state/timelines';
+import type { TlQuotation } from '@/domain/timelines';
+import { plural } from '../ui/toastModel';
+import { CommercialStrip } from '../Commercial/CommercialStrip';
+import { GanttPane } from '../Gantt/GanttPane';
+import type { GanttApi } from '../Gantt/ganttApi';
+import { useTimelinesAccess } from '../hooks/accessContext';
+import { useBoardShortcuts } from '../hooks/useBoardShortcuts';
+import { useElementWidth } from '../hooks/useElementWidth';
+import { useJsonGet } from '../hooks/useJsonGet';
+import { useViewportWidth } from '../hooks/useViewportWidth';
+import { ItemDrawer } from '../Panel/ItemDrawer';
+import { TablePane } from '../Table/TablePane';
+import { ShortcutsDialog } from '../ui/ShortcutsDialog';
+import { Splitter } from '../ui/Splitter';
+import { SPLIT_FLOOR, effectiveSplit, splitCeiling, splitDefault } from '../ui/splitterModel';
+import { useTlToasts } from '../ui/toastContext';
+import { BoardDuplicateDialog } from './BoardDuplicateDialog';
+import { BoardHeader } from './BoardHeader';
+import { BoardLoadError, BoardMissing, BoardSkeleton } from './BoardStates';
+import { BoardSettingsDialog } from './BoardSettingsDialog';
+import { BoardToolbar } from './BoardToolbar';
+import type { ToolbarHandle } from './BoardToolbar';
+import { newItemTarget } from './boardLogic';
+import { boardClaim } from './claim';
+import { toggleAllGroups } from './levels';
+import { QuotationDialog } from './QuotationDialog';
+import { SelectionBar } from './SelectionBar';
+import { useRowModel } from './useRowModel';
+
+type Dialog = 'settings' | 'duplicate' | 'delete' | 'quotation' | 'shortcuts' | null;
+
+function validView(v: string | null): ViewMode | null {
+  return v === 'split' || v === 'table' || v === 'gantt' ? v : null;
+}
+
+export function BoardFrame({ boardId }: { boardId: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const ctxAccess = useTimelinesAccess();
+  const api = useBoardApi();
+  const toasts = useTlToasts();
+
+  const status = useBoard((s) => s.status);
+  const failure = useBoard((s) => s.failure);
+  const board = useBoard((s) => s.board);
+  const storeAccess = useBoard((s) => s.access);
+  const tree = useBoard((s) => s.tree);
+  const derived = useBoard((s) => s.derived);
+  const today = useBoard((s) => s.today);
+  const links = useBoard((s) => s.links);
+  const baselines = useBoard((s) => s.baselines);
+  const selection = useBoard((s) => s.selection);
+  const people = useWorkspace((s) => s.people);
+
+  const access = status === 'ready' ? storeAccess : ctxAccess;
+  const isWriter = access.level === 'write';
+  const [goneEvent, setGoneEvent] = useState<{ archived: boolean } | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
+  const archived =
+    board?.archivedAt != null && board.deletedAt == null && !(goneEvent && !goneEvent.archived);
+  const deleted = board?.deletedAt != null || (goneEvent !== null && !goneEvent.archived);
+  const canEdit = isWriter && status === 'ready' && !archived && !deleted && goneEvent === null;
+  const canLinkQuotation = canEdit && access.cockpit;
+
+  const [initialParams] = useState(() => new URLSearchParams(search.toString()));
+  const { prefs, update } = useViewPrefs(access.sub, boardId, { urlParams: initialParams });
+  const { prefs: userPrefs } = useUserPrefs(access.sub);
+  const dateFormat = userPrefs.dateFormat;
+
+  const urlView = validView(search.get('view'));
+  const view: ViewMode = urlView ?? prefs.view;
+
+  const urlTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (urlTimer.current !== null) window.clearTimeout(urlTimer.current);
+    },
+    [],
+  );
+  const replaceUrl = useCallback(
+    (mutate: (p: URLSearchParams) => URLSearchParams) => {
+      const next = mutate(new URLSearchParams(window.location.search)).toString();
+      router.replace(next === '' ? pathname : `${pathname}?${next}`, { scroll: false });
+    },
+    [router, pathname],
+  );
+  const setPrefs = useCallback(
+    (patch: Partial<ViewPrefs>) => {
+      update(patch);
+      if (patch.filter !== undefined) {
+        const filter = patch.filter;
+        if (urlTimer.current !== null) window.clearTimeout(urlTimer.current);
+        urlTimer.current = window.setTimeout(() => {
+          replaceUrl((p) => filterToSearchParams(filter, p));
+        }, 400);
+      }
+    },
+    [update, replaceUrl],
+  );
+  const onViewChange = useCallback(
+    (next: ViewMode) => {
+      update({ view: next });
+      replaceUrl((p) => {
+        p.set('view', next);
+        return p;
+      });
+    },
+    [update, replaceUrl],
+  );
+
+  const model = useRowModel(prefs, canEdit);
+
+  // -- events ---------------------------------------------------------------
+  useTimelinesEvents((e) => {
+    if (e.kind === 'board-gone') setGoneEvent({ archived: e.archived });
+    else if (e.kind === 'signed-out') setSignedOut(true);
+    else if (e.kind === 'saved') setSignedOut(false);
+  });
+  useEffect(() => {
+    toasts.setRetry(() => void api.getState().reload());
+    return () => toasts.setRetry(null);
+  }, [toasts, api]);
+
+  // -- page title and announcements ------------------------------------------
+  useEffect(() => {
+    if (board) document.title = `${board.name} \u00b7 Timelines \u00b7 Unified Foundry`;
+  }, [board]);
+  useEffect(() => {
+    if (status === 'ready') announce('Board loaded');
+  }, [status]);
+
+  // -- store follows prefs ----------------------------------------------------
+  useEffect(() => {
+    if (status === 'ready') api.getState().setShowCritical(prefs.showCritical);
+  }, [status, prefs.showCritical, api]);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const id = prefs.baselineId;
+    if (id !== null && !baselines.some((b) => b.id === id)) {
+      update({ baselineId: null });
+      void api.getState().showBaseline(null);
+    } else {
+      void api.getState().showBaseline(id);
+    }
+  }, [status, prefs.baselineId, baselines, api, update]);
+
+  // Filter results are announced when the filter or the board changes.
+  const shownRows = useMemo(() => model.entries.filter((e) => e.kind === 'row').length, [model]);
+  const totalRows = tree.order.length;
+  useEffect(() => {
+    if (status === 'ready' && model.filterActive)
+      announce(`${shownRows} of ${totalRows} rows shown.`);
+  }, [status, model.filterActive, shownRows, totalRows]);
+
+  // -- layout -----------------------------------------------------------------
+  const viewportWidth = useViewportWidth();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [measureScroller, scrollerWidth] = useElementWidth<HTMLDivElement>(1200);
+  const scrollerRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      scroller.current = el;
+      measureScroller(el);
+    },
+    [measureScroller],
+  );
+  const apiRef = useRef<GanttApi | null>(null);
+  const toolbarRef = useRef<ToolbarHandle>(null);
+
+  const ceiling = splitCeiling(viewportWidth);
+  const split = effectiveSplit(prefs.splitWidth, viewportWidth);
+  const unset = prefs.splitWidth === null;
+  const tableWidth =
+    view === 'gantt'
+      ? Math.min(Math.max(unset ? 280 : split, 200), ceiling)
+      : view === 'table'
+        ? Math.max(split, scrollerWidth)
+        : split;
+  const splitMin = view === 'gantt' ? 200 : SPLIT_FLOOR;
+  const splitReset = view === 'gantt' ? 280 : splitDefault(viewportWidth);
+
+  // -- dialogs and drawer -------------------------------------------------------
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [openRow, setOpenRow] = useState<string | null>(null);
+
+  const quotes = useJsonGet<TlQuotation[]>(
+    access.cockpit && isWriter ? '/api/timelines/quotations?q=' : null,
+  );
+  const linkNames = useMemo(
+    () => (quotes.data ? new Map(quotes.data.map((q) => [q.id, q.name])) : null),
+    [quotes.data],
+  );
+  const linkIds = useMemo(() => links.map((l) => l.projectId), [links]);
+
+  // -- commands ----------------------------------------------------------------
+  const addItem = () => {
+    const s = api.getState();
+    const target = newItemTarget(s.tree, s.focusedId);
+    const id = s.addRow({ parentId: target.parentId, level: target.level });
+    if (id) s.focus(id);
+  };
+
+  const unlink = (projectId: string) => {
+    const r = api.getState().unlinkQuotation(projectId);
+    if (!r.ok) return toasts.push({ key: 'unlink-failed', tone: 'info', message: r.reason });
+    toasts.push({
+      key: 'unlinked',
+      tone: 'info',
+      message: `Unlinked ${linkNames?.get(projectId) ?? 'the quotation'}.`,
+      action: { label: 'Undo', run: () => api.getState().undo() },
+    });
+  };
+
+  const selectedIds = useMemo(() => [...selection], [selection]);
+  const copyShortcut = async () => {
+    const r = await api.getState().copy(selectedIds);
+    if (r.ok)
+      toasts.push({
+        key: 'copied',
+        tone: 'info',
+        message: `Copied ${plural(selectedIds.length, 'row')}.`,
+      });
+  };
+
+  useBoardShortcuts(
+    {
+      undo: () => api.getState().undo(),
+      redo: () => api.getState().redo(),
+      copy: () => void copyShortcut(),
+      cut: () => void api.getState().cut(selectedIds),
+      paste: () => void api.getState().paste(api.getState().focusedId),
+      duplicate: () => {
+        const r = api.getState().duplicateRows(selectedIds);
+        if (r.ok) {
+          toasts.push({
+            key: 'duplicated',
+            tone: 'info',
+            message: `Duplicated ${plural(selectedIds.length, 'row')}.`,
+            action: { label: 'Undo', run: () => api.getState().undo() },
+          });
+        }
+      },
+      delete: () => void api.getState().deleteRows(selectedIds),
+      'collapse-all': () => setPrefs({ collapsed: toggleAllGroups(tree, prefs.collapsed) }),
+      'gantt-only': () => onViewChange(view === 'gantt' ? 'split' : 'gantt'),
+      search: () => toolbarRef.current?.focusSearch(),
+      help: () => setDialog('shortcuts'),
+    },
+    { hasSelection: selection.size > 0, canEdit },
+  );
+
+  // -- non-ready states ---------------------------------------------------------
+  if (status === 'loading') return <BoardSkeleton />;
+  if (status === 'missing') return <BoardMissing />;
+  if (status === 'error' || board === null) {
+    return (
+      <BoardLoadError
+        failure={failure}
+        boardName={board?.name ?? null}
+        onRetry={() => void api.getState().load()}
+      />
+    );
+  }
+
+  const lead = board.leadId ? (people.get(board.leadId) ?? null) : null;
+  const claim = boardClaim({ tree, derived, today, dateFormat, lead });
+  const showStrip = access.cockpit && links.length > 0;
+  const showLinkButton = canLinkQuotation && links.length === 0;
+  const goneBySomeoneElse = goneEvent !== null;
+
+  const gridTemplate =
+    view === 'split' || view === 'gantt' ? `${tableWidth}px 1px max-content` : '1fr';
+
+  return (
+    <div className="tl-board">
+      <BoardHeader
+        boardId={boardId}
+        claim={claim}
+        canEdit={canEdit}
+        archived={archived || deleted}
+        isWriter={isWriter}
+        signedOut={signedOut}
+        canLinkQuotation={canLinkQuotation}
+        showLinkButton={showLinkButton}
+        onRetry={() => void api.getState().reload()}
+        onSettings={() => setDialog('settings')}
+        onDuplicate={() => setDialog('duplicate')}
+        onArchive={() => {
+          const r = api.getState().archiveBoard();
+          if (r.ok) {
+            toasts.push({
+              key: 'archived',
+              tone: 'info',
+              message: `Archived \u201c${board.name}\u201d.`,
+              action: { label: 'Restore', run: () => void api.getState().restoreBoard() },
+            });
+          } else toasts.push({ key: 'archive-failed', tone: 'info', message: r.reason });
+        }}
+        onRestore={() => void api.getState().restoreBoard()}
+        onDelete={() => setDialog('delete')}
+        onShortcuts={() => setDialog('shortcuts')}
+        onLinkQuotation={() => setDialog('quotation')}
+      />
+
+      {deleted ? (
+        <Banner
+          type="critical"
+          title="This board was deleted by someone else."
+          detail="It stays in the trash for 30 days; your saved changes are in it."
+          action={
+            <Button size="sm" variant="secondary" onClick={() => router.push('/timelines')}>
+              Back to boards
+            </Button>
+          }
+        />
+      ) : archived ? (
+        <Banner
+          type="caution"
+          title={
+            goneBySomeoneElse
+              ? 'This board was archived by someone else.'
+              : 'This board is archived.'
+          }
+          detail="It is read-only until it is restored."
+          action={
+            isWriter ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void api.getState().restoreBoard()}
+              >
+                Restore board
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
+
+      {showStrip ? <CommercialStrip boardId={boardId} canLink={canLinkQuotation} /> : null}
+
+      <BoardToolbar
+        handleRef={toolbarRef}
+        prefs={prefs}
+        view={view}
+        setPrefs={setPrefs}
+        onViewChange={onViewChange}
+        canEdit={canEdit}
+        tree={tree}
+        today={today}
+        dateFormat={dateFormat}
+        workingDays={board.workingDays}
+        apiRef={apiRef}
+        baselines={baselines}
+        onNewItem={addItem}
+        onShowShortcuts={() => setDialog('shortcuts')}
+        onBaselineSaved={(name, id) =>
+          toasts.push({
+            key: 'baseline-saved',
+            tone: 'success',
+            message: `Saved baseline \u201c${name}\u201d.`,
+            action: id
+              ? {
+                  label: 'Show',
+                  run: () => {
+                    setPrefs({ baselineId: id });
+                  },
+                }
+              : undefined,
+          })
+        }
+      />
+
+      <div className="tl-board__scroller" ref={scrollerRef}>
+        <div
+          className="tl-board__panes"
+          data-layout={view}
+          style={
+            {
+              gridTemplateColumns: gridTemplate,
+              '--tl-split-w': `${tableWidth}px`,
+            } as CSSProperties
+          }
+        >
+          <TablePane
+            model={model}
+            prefs={prefs}
+            setPrefs={setPrefs}
+            layout={view}
+            width={tableWidth}
+            canEdit={canEdit}
+            boardName={board.name}
+            onOpenItem={setOpenRow}
+          />
+          {view !== 'table' ? (
+            <>
+              <Splitter
+                value={tableWidth}
+                min={splitMin}
+                max={ceiling}
+                fallback={splitReset}
+                onChange={(w) => setPrefs({ splitWidth: w })}
+              />
+              <GanttPane
+                model={model}
+                prefs={prefs}
+                setPrefs={setPrefs}
+                canEdit={canEdit}
+                scroller={scroller}
+                tableWidth={tableWidth}
+                viewWidth={scrollerWidth}
+                onOpenItem={setOpenRow}
+                apiRef={apiRef}
+              />
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {selection.size > 0 ? <SelectionBar ids={selectedIds} canEdit={canEdit} /> : null}
+
+      <ItemDrawer rowId={openRow} onClose={() => setOpenRow(null)} canEdit={canEdit} />
+
+      <ShortcutsDialog open={dialog === 'shortcuts'} onClose={() => setDialog(null)} />
+      {dialog === 'settings' ? (
+        <BoardSettingsDialog
+          board={board}
+          canLinkQuotation={canLinkQuotation}
+          linkNames={linkNames}
+          linkIds={linkIds}
+          onUnlink={unlink}
+          onLinkQuotation={() => setDialog('quotation')}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === 'quotation' ? (
+        <QuotationDialog linkedIds={linkIds} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === 'duplicate' ? (
+        <BoardDuplicateDialog boardId={boardId} name={board.name} onClose={() => setDialog(null)} />
+      ) : null}
+      <ConfirmDialog
+        open={dialog === 'delete'}
+        danger
+        title={`Delete \u201c${board.name}\u201d?`}
+        message={`It holds ${plural(tree.order.length, 'row')}. Deleted boards stay in the trash for 30 days, then they are gone for good.`}
+        confirmLabel="Delete board"
+        cancelLabel="Keep board"
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          setDialog(null);
+          const r = api.getState().deleteBoard();
+          if (r.ok) router.push('/timelines');
+          else toasts.push({ key: 'delete-failed', tone: 'info', message: r.reason });
+        }}
+      />
+    </div>
+  );
+}
+
+export function BoardPage({ boardId }: { boardId: string }) {
+  return (
+    <BoardProvider key={boardId} boardId={boardId}>
+      <BoardFrame boardId={boardId} />
+    </BoardProvider>
+  );
+}

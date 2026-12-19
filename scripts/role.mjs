@@ -46,6 +46,7 @@ import { argv, env, exit, stderr, stdout } from 'node:process';
 // A relative specifier is resolved against this module's own URL and works
 // from any working directory.
 import { StateStore } from '../db/store.ts';
+import { isModuleLevel, listModuleGrants, MODULE_LEVELS, setModuleLevel } from '../db/modules.ts';
 import {
   countAdmins,
   isRole,
@@ -58,12 +59,18 @@ import {
 const USAGE = `Usage:
   npm run role list
   npm run role set -- --sub "<auth0 sub>" --role admin|editor|viewer|pending
+  npm run role set -- --sub "<auth0 sub>" --timelines none|read|write
+  npm run role set -- --sub "<auth0 sub>" --role viewer --timelines write
   npm run role revoke -- --sub "<auth0 sub>"
   npm run role restore -- --sub "<auth0 sub>"
 
 Reads DATABASE_URL from the environment (or .env.local). The \`sub\` is the
 opaque identifier Auth0 minted for a person; the signed-in user can read their
 own on the /no-access page, and \`list\` shows every one this store knows.
+
+--timelines sets the Timelines level, a separate axis from the cockpit
+role (an admin holds write on Timelines whatever is stored). set takes --role,
+--timelines or both; both are applied role first.
 `;
 
 /** `.env.local` is not loaded by bare node, and this script is run by hand. */
@@ -124,10 +131,11 @@ async function open() {
   return StateStore.open({ databaseUrl });
 }
 
-function formatRow(user) {
+function formatRow(user, timelines) {
   const status = user.revokedAt === null ? 'active' : `revoked ${user.revokedAt}`;
   return [
     user.role.padEnd(8),
+    timelines.padEnd(9),
     status.padEnd(34),
     (user.lastSeenAt ?? 'never').padEnd(26),
     user.sub,
@@ -150,8 +158,15 @@ async function main() {
         stdout.write('No users yet. Nobody has signed in.\n');
         return;
       }
-      stdout.write(`${'ROLE'.padEnd(8)}  ${'STATUS'.padEnd(34)}  ${'LAST SEEN'.padEnd(26)}  SUB\n`);
-      for (const user of users) stdout.write(`${formatRow(user)}\n`);
+      const grants = await listModuleGrants(store.db, 'timelines');
+      stdout.write(
+        `${'ROLE'.padEnd(8)}  ${'TIMELINES'.padEnd(9)}  ${'STATUS'.padEnd(34)}  ${'LAST SEEN'.padEnd(26)}  SUB\n`,
+      );
+      for (const user of users) {
+        // What the user HOLDS: an admin is write on every module whatever is stored.
+        const held = user.role === 'admin' ? 'write' : (grants.get(user.sub) ?? 'none');
+        stdout.write(`${formatRow(user, held)}\n`);
+      }
       stdout.write(`\n${await countAdmins(store.db)} usable administrator(s).\n`);
       return;
     }
@@ -161,13 +176,34 @@ async function main() {
 
     if (command === 'set') {
       const role = flag('role');
-      if (!isRole(role)) die(`--role must be one of ${ROLES.join(', ')}.`);
+      const timelines = flag('timelines');
+      if (role === undefined && timelines === undefined) {
+        die('set needs --role, --timelines or both.\n\n' + USAGE);
+      }
+      // Both validated BEFORE either is applied, so a typo in the second flag
+      // cannot leave the first one half-done.
+      if (role !== undefined && !isRole(role)) die(`--role must be one of ${ROLES.join(', ')}.`);
+      if (timelines !== undefined && !isModuleLevel(timelines)) {
+        die(`--timelines must be one of ${MODULE_LEVELS.join(', ')}.`);
+      }
       // `updatedBy` records that this was a console action rather than an
       // admin in the panel. It is not a `sub`, and it is deliberately not
       // shaped like one, so the panel's "who granted this" column cannot be
       // misread as naming a person.
-      const change = await setAppUserRole(store.db, sub.trim(), role, 'console:npm run role');
-      report(change, `${sub} is now ${role}.`);
+      if (role !== undefined) {
+        const change = await setAppUserRole(store.db, sub.trim(), role, 'console:npm run role');
+        report(change, `${sub} is now ${role}.`);
+      }
+      if (timelines !== undefined) {
+        const change = await setModuleLevel(
+          store.db,
+          sub.trim(),
+          'timelines',
+          timelines,
+          'console:npm run role',
+        );
+        report(change, `${sub} now has Timelines level ${timelines}.`);
+      }
       return;
     }
 

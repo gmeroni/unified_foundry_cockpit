@@ -193,6 +193,20 @@ describe('an admin gets through to the handler', () => {
     expect(store).not.toHaveBeenCalled();
   });
 
+  it('refuses an admin changing their own Timelines level, and never opens the store', async () => {
+    access.mockResolvedValue({ status: 'signed-in', user: ADMIN });
+    const response = await PATCH(req('PATCH', '{"sub":"auth0|admin","timelines":"read"}'));
+    expect(response.status).toBe(400);
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it('refuses a Timelines grant from a non-admin, even a Timelines writer', async () => {
+    access.mockResolvedValue({ status: 'signed-in', user: VIEWER });
+    const response = await PATCH(req('PATCH', '{"sub":"auth0|x","timelines":"write"}'));
+    expect(response.status).toBe(403);
+    expect(store).not.toHaveBeenCalled();
+  });
+
   it('answers 400 for a DELETE with no body rather than throwing', async () => {
     access.mockResolvedValue({ status: 'signed-in', user: ADMIN });
     const response = await DELETE(req('DELETE'));

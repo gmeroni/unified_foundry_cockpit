@@ -24,13 +24,18 @@
 // most needs to: that it never calls it.
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import type { Access } from '../server/auth/access.ts';
 import type { AppUser, Requirement, Role } from '../db/roles.ts';
 
-const guard = vi.hoisted(() => ({ cockpitPageAccess: vi.fn() }));
+const guard = vi.hoisted(() => ({ cockpitPageAccess: vi.fn(), openStore: vi.fn() }));
 vi.mock('../server/auth/guard.ts', () => guard);
+
+// The Timelines grant a pending visitor holds, which /no-access reads. The real
+// moduleLevelOf is tested against a database in server/auth/module-access.test.ts.
+const modules = vi.hoisted(() => ({ moduleLevelOf: vi.fn() }));
+vi.mock('../server/auth/module-access.ts', () => modules);
 
 // It THROWS, because `redirect()` does -- that is how Next implements it, and
 // it is the only reason `return null` in the page below is unreachable. A
@@ -44,7 +49,7 @@ const navigation = vi.hoisted(() => ({
 }));
 vi.mock('next/navigation', () => navigation);
 
-import { AccessRefused, AccessUnavailable } from './access-refused';
+import { AccessRefused, AccessRefusedModule, AccessUnavailable } from './access-refused';
 import NoAccessPage from './no-access/page';
 import DeniedPage from './denied/page';
 
@@ -109,6 +114,24 @@ describe('AccessRefused', () => {
   });
 });
 
+describe('AccessRefusedModule', () => {
+  it('says the sentence, and names no role, approval or person', () => {
+    const { container } = render(<AccessRefusedModule module="timelines" canReadCockpit />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('You don’t have access to Timelines. Ask an admin to grant it.');
+    const lower = text.toLowerCase();
+    for (const tell of ['approval', 'pending', 'auth0|', '@']) expect(lower).not.toContain(tell);
+  });
+
+  it('links back to the cockpit only when the role can read it', () => {
+    const { unmount } = render(<AccessRefusedModule module="timelines" canReadCockpit />);
+    expect(screen.getByRole('link', { name: /back to the cockpit/i })).toHaveAttribute('href', '/');
+    unmount();
+    render(<AccessRefusedModule module="timelines" canReadCockpit={false} />);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
 describe('AccessUnavailable', () => {
   it('carries no reference number, because the one that exists is not in scope here', () => {
     // server/auth/access.ts minted a reference and logged it against the real
@@ -135,6 +158,55 @@ describe('AccessUnavailable', () => {
 });
 
 describe('/no-access', () => {
+  beforeEach(() => {
+    modules.moduleLevelOf.mockReset();
+    modules.moduleLevelOf.mockResolvedValue('none');
+  });
+
+  it.each(['read', 'write'])(
+    'tells a pending visitor with Timelines %s that they have it, and links there',
+    async (level) => {
+      guard.cockpitPageAccess.mockResolvedValue({
+        status: 'signed-in',
+        user: appUser('pending'),
+      } satisfies Access);
+      modules.moduleLevelOf.mockResolvedValue(level);
+      const ui = await NoAccessPage();
+      render(<>{ui}</>);
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        'You have access to Timelines',
+      );
+      expect(screen.getByRole('link', { name: /timelines/i })).toHaveAttribute(
+        'href',
+        '/timelines',
+      );
+      expect((document.body.textContent ?? '').toLowerCase()).not.toContain('approval');
+      expect(screen.getByRole('link', { name: /sign out/i })).toBeInTheDocument();
+    },
+  );
+
+  it('keeps the approval copy for a pending visitor whose grant is none', async () => {
+    guard.cockpitPageAccess.mockResolvedValue({
+      status: 'signed-in',
+      user: appUser('pending'),
+    } satisfies Access);
+    const text = await renderPage(NoAccessPage);
+    expect(text).toContain(SUB);
+    expect(text.toLowerCase()).toContain('approval');
+    expect(screen.queryByRole('link', { name: /timelines/i })).toBeNull();
+  });
+
+  it('never reads a grant for a revoked visitor, and shows no Timelines link', async () => {
+    guard.cockpitPageAccess.mockResolvedValue({
+      status: 'revoked',
+      user: appUser('viewer', '2026-03-04T05:06:07.000Z'),
+    } satisfies Access);
+    modules.moduleLevelOf.mockResolvedValue('write');
+    await renderPage(NoAccessPage);
+    expect(modules.moduleLevelOf).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: /timelines/i })).toBeNull();
+  });
+
   it('shows a pending visitor their own identifier, which is the point of the page', async () => {
     // This is how the first administrator finds the value COCKPIT_BOOTSTRAP_SUB
     // needs, and how everybody after them tells an admin which row is theirs.

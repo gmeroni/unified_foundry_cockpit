@@ -1,0 +1,436 @@
+// The board frame over a real store and a fake server, with the four panes, the
+// drawer and the strip stubbed: what the frame itself owns is the header, the
+// toolbar, the states, the selection bar, the shortcuts and the wiring of prefs
+// to the panes. Names are invented.
+
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TlAccess } from '@/domain/timelines';
+import {
+  BoardProvider,
+  WorkspaceProvider,
+  createBoardStore,
+  createWorkspaceStore,
+  timelinesEvents,
+} from '@/state/timelines';
+import { TimelinesApiError } from '@/state/timelines/api';
+import { leaf, loadedStore, row, WRITE } from '@/state/timelines/testkit';
+import type { Harness } from '@/state/timelines/testkit';
+import { TimelinesAccessContext } from '../hooks/accessContext';
+import { TlToasts } from '../ui/TlToasts';
+import { BoardFrame } from './BoardPage';
+
+const replace = vi.fn();
+const push = vi.fn();
+let searchString = '';
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace, push, refresh: vi.fn() }),
+  usePathname: () => '/timelines/b1',
+  useSearchParams: () => new URLSearchParams(searchString),
+}));
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+interface PaneProps {
+  layout?: string;
+  width?: number;
+  prefs?: { filter: unknown; collapsed: string[]; view: string };
+  canEdit: boolean;
+}
+vi.mock('../Table/TablePane', () => ({
+  TablePane: (p: PaneProps) => (
+    <div
+      data-testid="table"
+      data-layout={p.layout}
+      data-width={p.width}
+      data-can-edit={String(p.canEdit)}
+    >
+      {JSON.stringify({ filter: p.prefs?.filter, collapsed: p.prefs?.collapsed })}
+    </div>
+  ),
+}));
+vi.mock('../Gantt/GanttPane', () => ({
+  GanttPane: (p: PaneProps) => <div data-testid="gantt" data-can-edit={String(p.canEdit)} />,
+}));
+vi.mock('../Panel/ItemDrawer', () => ({
+  ItemDrawer: (p: { rowId: string | null }) =>
+    p.rowId ? <div data-testid="drawer">{p.rowId}</div> : null,
+}));
+vi.mock('../Commercial/CommercialStrip', () => ({
+  CommercialStrip: (p: { boardId: string; canLink: boolean }) => (
+    <div data-testid="strip" data-can-link={String(p.canLink)}>
+      {p.boardId}
+    </div>
+  ),
+}));
+
+const READ: TlAccess = { level: 'read', cockpit: false, admin: false, sub: 'u1' };
+
+const rows = () => [
+  row({ id: 'g', level: 1, num: 1, name: 'Discovery' }),
+  leaf('a', 'g', 0, 2, { num: 2, name: 'Quay wall' }),
+  leaf('b', 'g', 3, 5, { num: 3, name: 'Harbour intake' }),
+];
+
+function fetchStub(boards: unknown[] = []) {
+  return vi.fn(async (url: string) => {
+    if (url.startsWith('/api/timelines/boards')) {
+      return new Response(JSON.stringify({ boards }), { status: 200 });
+    }
+    return new Response(JSON.stringify([]), { status: 200 });
+  });
+}
+
+async function mount(h: Harness, access: TlAccess = WRITE, extra?: ReactNode) {
+  const ws = createWorkspaceStore({ api: h.server.api, bus: h.bus });
+  await ws.getState().load();
+  render(
+    <TimelinesAccessContext.Provider value={access}>
+      <WorkspaceProvider store={ws}>
+        <TlToasts context={{ signIn: () => {} }}>
+          <BoardProvider boardId="b1" store={h.store} sync={false}>
+            <BoardFrame boardId="b1" />
+            {extra}
+          </BoardProvider>
+        </TlToasts>
+      </WorkspaceProvider>
+    </TimelinesAccessContext.Provider>,
+  );
+}
+
+beforeEach(() => {
+  searchString = '';
+  localStorage.clear();
+  vi.stubGlobal('fetch', fetchStub());
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  replace.mockReset();
+  push.mockReset();
+});
+
+describe('BoardFrame, ready', () => {
+  it('a writer sees the name, the claim, the save pill, the toolbar and both panes', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Harbour Intake');
+    expect(document.querySelector('.tl-boardhead__claim')).toHaveTextContent(
+      /on schedule \u00b7 0% done/,
+    );
+    expect(screen.getByText('All changes saved')).toBeInTheDocument();
+    expect(screen.getByRole('toolbar', { name: 'Board tools' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New item' })).toBeInTheDocument();
+    expect(screen.getByTestId('table')).toHaveAttribute('data-layout', 'split');
+    expect(screen.getByTestId('gantt')).toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: 'Resize the table' })).toBeInTheDocument();
+    expect(screen.queryByTestId('strip')).not.toBeInTheDocument();
+  });
+
+  it('a reader gets View only, no New item, no rename, and panes told they cannot edit', async () => {
+    const h = await loadedStore(rows(), [], {}, { access: READ });
+    await mount(h, READ);
+    expect(screen.getByText('View only')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Rename this board/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId('table')).toHaveAttribute('data-can-edit', 'false');
+    expect(screen.getByTestId('gantt')).toHaveAttribute('data-can-edit', 'false');
+    expect(screen.queryByRole('button', { name: 'Save baseline\u2026' })).not.toBeInTheDocument();
+  });
+
+  it('shows the commercial strip only for cockpit readers with a link', async () => {
+    const h = await loadedStore(rows(), [], {}, { access: { ...WRITE, cockpit: true } });
+    act(() => {
+      h.store.getState().linkQuotation('p1');
+    });
+    await mount(h, { ...WRITE, cockpit: true });
+    expect(screen.getByTestId('strip')).toHaveTextContent('b1');
+    expect(screen.getByTestId('strip')).toHaveAttribute('data-can-link', 'true');
+  });
+
+  it('offers Link a quotation to a cockpit writer with no links', async () => {
+    const h = await loadedStore(rows(), [], {}, { access: { ...WRITE, cockpit: true } });
+    await mount(h, { ...WRITE, cockpit: true });
+    expect(screen.queryByTestId('strip')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Link a quotation' })).toBeInTheDocument();
+  });
+
+  it('the view switch writes ?view= with router.replace and changes the layout', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    await userEvent.click(screen.getByRole('tab', { name: 'Gantt' }));
+    expect(replace).toHaveBeenCalledWith('/timelines/b1?view=gantt', { scroll: false });
+    expect(screen.getByTestId('table')).toHaveAttribute('data-layout', 'gantt');
+    await userEvent.click(screen.getByRole('tab', { name: 'Table' }));
+    expect(screen.getByTestId('table')).toHaveAttribute('data-layout', 'table');
+    expect(screen.queryByTestId('gantt')).not.toBeInTheDocument();
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+  });
+
+  it('?view= in the URL wins over the stored view', async () => {
+    searchString = 'view=table';
+    const h = await loadedStore(rows());
+    await mount(h);
+    expect(screen.getByTestId('table')).toHaveAttribute('data-layout', 'table');
+  });
+
+  it('search feeds the pane\u2019s filter, mirrors it into the URL after a pause, and Clear filters resets', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search this board' }), 'quay');
+    expect(screen.getByTestId('table')).toHaveTextContent('"text":"quay"');
+    expect(screen.getByRole('button', { name: 'Clear filters (1)' })).toBeInTheDocument();
+    await waitFor(
+      () => expect(replace).toHaveBeenCalledWith('/timelines/b1?q=quay', { scroll: false }),
+      {
+        timeout: 2000,
+      },
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters (1)' }));
+    expect(screen.queryByRole('button', { name: /Clear filters/ })).not.toBeInTheDocument();
+  });
+
+  it('Levels 1 collapses every container and marks itself pressed', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    const group = screen.getByRole('group', { name: 'Show levels' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Show level 1' }));
+    expect(screen.getByTestId('table')).toHaveTextContent('"collapsed":["g"]');
+    expect(within(group).getByRole('button', { name: 'Show level 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('New item adds under the last group and focuses it', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    await userEvent.click(screen.getByRole('button', { name: 'New item' }));
+    expect(h.store.getState().rows.size).toBe(4);
+    const added = [...h.store.getState().rows.values()].find(
+      (r) => r.id !== 'g' && r.id !== 'a' && r.id !== 'b',
+    );
+    expect(added?.parentId).toBe('g');
+    expect(h.store.getState().focusedId).toBe(added?.id);
+    await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+
+  it('shows the selection bar for a selection, with bulk actions for a writer', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    expect(screen.queryByRole('region', { name: 'Selection' })).not.toBeInTheDocument();
+    act(() => h.store.getState().select('a', 'replace'));
+    const bar = screen.getByRole('region', { name: 'Selection' });
+    expect(within(bar).getByText('1 selected')).toBeInTheDocument();
+    for (const name of [
+      'Copy',
+      'Cut',
+      'Duplicate',
+      'Delete',
+      'Owner',
+      'Co-owner',
+      'Status',
+      'Shift dates',
+      'Clear selection',
+    ]) {
+      expect(within(bar).getByRole('button', { name })).toBeInTheDocument();
+    }
+    await userEvent.click(within(bar).getByRole('button', { name: 'Clear selection' }));
+    expect(h.store.getState().selection.size).toBe(0);
+  });
+
+  it('the selection bar for a reader is count, Copy and close only', async () => {
+    const h = await loadedStore(rows(), [], {}, { access: READ });
+    await mount(h, READ);
+    act(() => h.store.getState().select('a', 'replace'));
+    const bar = screen.getByRole('region', { name: 'Selection' });
+    expect(
+      within(bar)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    ).toEqual(['Copy', 'Clear selection']);
+  });
+
+  it('Shift dates moves the selection by working days through one store command', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    const before = h.store.getState().rows.get('a')?.start;
+    act(() => h.store.getState().select('a', 'replace'));
+    await userEvent.click(screen.getByRole('button', { name: 'Shift dates' }));
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Shift dates' }).at(-1) as HTMLElement,
+    );
+    expect(h.store.getState().rows.get('a')?.start).not.toBe(before);
+    await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+});
+
+describe('BoardFrame, keyboard', () => {
+  it('Ctrl+Z undoes and Ctrl+Shift+Z redoes, but not while typing', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    act(() => {
+      h.store.getState().updateField('a', 'name', 'Renamed');
+    });
+    expect(h.store.getState().rows.get('a')?.name).toBe('Renamed');
+    await userEvent.click(screen.getByRole('searchbox', { name: 'Search this board' }));
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(h.store.getState().rows.get('a')?.name).toBe('Renamed');
+    (document.activeElement as HTMLElement).blur();
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(h.store.getState().rows.get('a')?.name).toBe('Quay wall');
+    await userEvent.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    expect(h.store.getState().rows.get('a')?.name).toBe('Renamed');
+    await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+
+  it('/ focuses the search field and ? opens the shortcuts dialog', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    await userEvent.keyboard('/');
+    expect(screen.getByRole('searchbox', { name: 'Search this board' })).toHaveFocus();
+    (document.activeElement as HTMLElement).blur();
+    await userEvent.keyboard('?');
+    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
+  });
+
+  it('Alt+G toggles Gantt only and Ctrl+G collapses every group', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    await userEvent.keyboard('{Alt>}g{/Alt}');
+    expect(screen.getByTestId('table')).toHaveAttribute('data-layout', 'gantt');
+    await userEvent.keyboard('{Alt>}g{/Alt}');
+    expect(screen.getByTestId('table')).toHaveAttribute('data-layout', 'split');
+    await userEvent.keyboard('{Control>}g{/Control}');
+    expect(screen.getByTestId('table')).toHaveTextContent('"collapsed":["g"]');
+  });
+
+  it('Delete removes the selection and the toast offers Undo', async () => {
+    const h = await loadedStore(rows(), [], {}, { deps: { bus: timelinesEvents } });
+    await mount(h);
+    act(() => h.store.getState().select('a', 'replace'));
+    await userEvent.keyboard('{Delete}');
+    expect(h.store.getState().rows.has('a')).toBe(false);
+    const region = screen.getByRole('region', { name: 'Notifications' });
+    await userEvent.click(within(region).getByRole('button', { name: 'Undo' }));
+    expect(h.store.getState().rows.has('a')).toBe(true);
+    await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+});
+
+describe('BoardFrame, states', () => {
+  it('shows the skeleton while loading', async () => {
+    const h = await loadedStore(rows());
+    const never = createBoardStore('b1', {
+      api: { ...h.server.api, fetchBoard: () => new Promise(() => {}) },
+    });
+    render(
+      <TimelinesAccessContext.Provider value={WRITE}>
+        <WorkspaceProvider store={createWorkspaceStore({ api: h.server.api })}>
+          <BoardProvider boardId="b1" store={never} sync={false}>
+            <BoardFrame boardId="b1" />
+          </BoardProvider>
+        </WorkspaceProvider>
+      </TimelinesAccessContext.Provider>,
+    );
+    expect(screen.getByText('Loading board')).toBeInTheDocument();
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('a missing board says so and offers the way back', async () => {
+    const h = await loadedStore(rows());
+    const missing = createBoardStore('b1', {
+      api: {
+        ...h.server.api,
+        fetchBoard: async () => {
+          throw new TimelinesApiError({ code: 'not-found', status: 404, message: 'gone' });
+        },
+      },
+    });
+    render(
+      <TimelinesAccessContext.Provider value={WRITE}>
+        <WorkspaceProvider store={createWorkspaceStore({ api: h.server.api })}>
+          <BoardProvider boardId="b1" store={missing} sync={false}>
+            <BoardFrame boardId="b1" />
+          </BoardProvider>
+        </WorkspaceProvider>
+      </TimelinesAccessContext.Provider>,
+    );
+    expect(
+      await screen.findByText(
+        'This board does not exist, or it was deleted more than 30 days ago.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to boards' })).toHaveAttribute(
+      'href',
+      '/timelines',
+    );
+  });
+
+  it('a failed load says what happened and Retry loads again', async () => {
+    const h = await loadedStore(rows());
+    let calls = 0;
+    const failing = createBoardStore('b1', {
+      api: {
+        ...h.server.api,
+        fetchBoard: async () => {
+          calls += 1;
+          if (calls === 1)
+            throw new TimelinesApiError({ code: 'network', status: null, message: 'x' });
+          return h.server.board;
+        },
+      },
+    });
+    render(
+      <TimelinesAccessContext.Provider value={WRITE}>
+        <WorkspaceProvider store={createWorkspaceStore({ api: h.server.api })}>
+          <BoardProvider boardId="b1" store={failing} sync={false}>
+            <BoardFrame boardId="b1" />
+          </BoardProvider>
+        </WorkspaceProvider>
+      </TimelinesAccessContext.Provider>,
+    );
+    expect(await screen.findByText(/the connection dropped/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('toolbar', { name: 'Board tools' })).toBeInTheDocument();
+    expect(calls).toBe(2);
+  });
+
+  it('an archived board shows the caution banner, is read-only and a writer can restore it', async () => {
+    const h = await loadedStore(rows(), [], { archivedAt: '2026-03-01T00:00:00.000Z' });
+    await mount(h);
+    expect(screen.getByText('This board is archived.')).toBeInTheDocument();
+    expect(screen.getByTestId('table')).toHaveAttribute('data-can-edit', 'false');
+    expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Restore board' }));
+    await waitFor(() => expect(h.store.getState().board?.archivedAt).toBeNull());
+    expect(screen.queryByText('This board is archived.')).not.toBeInTheDocument();
+    await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+
+  it('a board deleted elsewhere shows the critical banner and goes read-only', async () => {
+    const h = await loadedStore(rows(), [], {}, { deps: { bus: timelinesEvents } });
+    await mount(h);
+    act(() => timelinesEvents.emit({ kind: 'board-gone', archived: false }));
+    expect(screen.getByText('This board was deleted by someone else.')).toBeInTheDocument();
+    expect(screen.getByTestId('table')).toHaveAttribute('data-can-edit', 'false');
+    await userEvent.click(screen.getByRole('button', { name: 'Back to boards' }));
+    expect(push).toHaveBeenCalledWith('/timelines');
+  });
+
+  it('a permission downgrade removes edit affordances at once', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    expect(screen.getByRole('button', { name: 'New item' })).toBeInTheDocument();
+    act(() => h.store.setState({ access: READ }));
+    expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument();
+    expect(screen.getByText('View only')).toBeInTheDocument();
+  });
+});

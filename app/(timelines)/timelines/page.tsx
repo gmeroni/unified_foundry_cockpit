@@ -1,0 +1,15 @@
+// /timelines: the board list and the portfolio view.
+//
+// THE PAGE CHECKS FOR ITSELF (guard-page.tsx), above anything it renders.
+
+import type { Metadata } from 'next';
+import { HomePage } from '@/views/Timelines/Home/HomePage';
+import { refuseUnless } from '../guard-page';
+
+export const metadata: Metadata = { title: 'Timelines' };
+
+export default async function TimelinesHome() {
+  const refused = await refuseUnless('read');
+  if (refused !== null) return refused;
+  return <HomePage />;
+}

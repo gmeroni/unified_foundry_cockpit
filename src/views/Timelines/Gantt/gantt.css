@@ -1,0 +1,1150 @@
+/* Timelines Gantt: axis, header, bars, arrows, drag, print. Scoped under
+   .tl-root. See docs/timelines/design.md section 4.
+
+   PAINT ORDER WITHOUT ROW STACKING CONTEXTS. The pane isolates itself, so the
+   sticky table gutter covers it as one unit. Inside it, row boxes are
+   positioned (bars are placed in them) but never get a z-index, transform,
+   opacity or containment: so their opaque hover and selection bands paint over
+   the weekend layer (z auto, first in the DOM), the gridlines, today line and
+   arrow SVG (z 1) paint over the bands, and the bars (z 2) escape their rows to
+   paint over the arrows. That is the spec's "under the bars, above the
+   gridlines" with real row boxes. Do not add `content-visibility`, `contain` or
+   a transform to `.tl-gantt__row`: each makes it a stacking context and buries
+   the arrows under the next row's band.
+
+   STATUS IS SHAPE, THE GROUP COLOUR IS THE SERIES. Every bar wears `--tl-bar`
+   (the row's group colour, slate by default); outline / track + fill / solid /
+   hatch carry the status. Red never fills a bar.
+
+   THE HATCH IS THE HOUSE HATCH, RE-RESOLVED ON THE MARK. Bars re-point
+   `--c-hatch-ink` and `--c-hatch-gap` and then restate `--c-hatch` with the
+   house pitch variables (`--c-hatch-a`, `--c-hatch-b`). The restatement is
+   not a second design: a custom property resolves its own var()s where it is
+   declared (design.md §2.3 says so for `--tl-bar-track`), so the `:root`
+   gradient a bar inherits has already baked in the pipeline ink and the
+   re-point alone would change nothing.
+
+   MOTION. Bars move by transform only (the ripple and the Esc return are Web
+   Animations in useRipple.ts / useGanttInteractions.ts, both skipped under
+   reduced motion); everything here that moves has its reduced variant beside
+   it. No `transition: all`, nothing animates layout. */
+
+/* ---- pane ---------------------------------------------------------------- */
+
+.tl-root .tl-gantt {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  box-sizing: border-box;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+}
+
+.tl-root .tl-gantt__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tl-root .tl-gantt__print-legend {
+  display: none;
+}
+
+/* ---- header: 56px = 24 upper + 31 lower + 1 keyline ------------------------ */
+
+.tl-root .tl-gantt__head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  height: var(--tl-head-h, 56px);
+  border-bottom: var(--keyline);
+  background: var(--c-surface);
+}
+
+.tl-root .tl-gantt__upper {
+  position: relative;
+  height: var(--tl-head-top, 24px);
+}
+
+.tl-root .tl-gantt__lower {
+  position: relative;
+  height: calc(var(--tl-head-h, 56px) - var(--tl-head-top, 24px) - 1px);
+  background-image: var(--tl-calendar-bg, none);
+}
+
+.tl-root .tl-gantt__band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  border-left: 1px solid var(--tl-grid);
+  white-space: nowrap;
+}
+
+.tl-root .tl-gantt__band--year {
+  border-left-color: var(--tl-grid-strong);
+}
+
+.tl-root .tl-gantt__cell {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-left: 1px solid var(--tl-grid-week);
+}
+
+.tl-root .tl-gantt__cell--year {
+  border-left-color: var(--tl-grid-strong);
+}
+
+.tl-root .tl-gantt[data-scale='day'] .tl-gantt__cell {
+  border-left: 0;
+}
+
+.tl-root .tl-gantt__label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.tl-root .tl-gantt__num {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.tl-root .tl-gantt__wd {
+  color: var(--c-text-faint);
+  font-size: var(--fs-xs);
+}
+
+/* Year and month labels zoom in on click (design.md §4.2). The upper one
+   sticks against the table gutter while its band scrolls under it. */
+.tl-root .tl-gantt__zoom {
+  position: sticky;
+  left: var(--tl-split, 0px);
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 100%;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: zoom-in;
+}
+
+.tl-root .tl-gantt__zoom:hover {
+  color: var(--c-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tl-root .tl-gantt__zoom--lower {
+  position: static;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+  font-weight: 500;
+}
+
+.tl-root .tl-gantt__cell--under-pill .tl-gantt__label {
+  visibility: hidden;
+}
+
+/* Today pill: 18px, centred on the line; near the right edge it hangs left. */
+.tl-root .tl-gantt__pill {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--tl-today);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.tl-root .tl-gantt__pill--flip {
+  transform: translate(calc(-100% - 4px), -50%);
+}
+
+/* Go to date: a dashed line and a pill that fade after 3s. The fade is a state
+   (the marker leaving), so reduced motion keeps it unchanged (design.md §8). */
+@keyframes tl-gantt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.tl-root .tl-gantt__pill--marker {
+  z-index: 2;
+  border-style: dashed;
+  border-color: var(--c-text);
+  color: var(--c-text);
+  animation: tl-gantt-fade-out 250ms ease-in 3s forwards;
+}
+
+/* ---- body layers ------------------------------------------------------------ */
+
+.tl-root .tl-gantt__body {
+  position: relative;
+}
+
+.tl-root .tl-gantt__calendar {
+  position: absolute;
+  inset: 0;
+  background-image: var(--tl-calendar-bg, none);
+  pointer-events: none;
+}
+
+.tl-root .tl-gantt__grid {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.tl-root .tl-gantt__gl {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--tl-grid);
+}
+
+.tl-root .tl-gantt__gl--year {
+  background: var(--tl-grid-strong);
+}
+
+.tl-root .tl-gantt__today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 1px;
+  background: var(--tl-today);
+  pointer-events: none;
+}
+
+.tl-root .tl-gantt__marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 0;
+  border-left: 1px dashed var(--c-text);
+  pointer-events: none;
+  animation: tl-gantt-fade-out 250ms ease-in 3s forwards;
+}
+
+.tl-root .tl-gantt__arrows {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tl-root .tl-gantt__ghosts {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.tl-root .tl-gantt__empty {
+  position: absolute;
+  top: var(--sp-7);
+  z-index: 2;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 320px;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-surface);
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.tl-root .tl-gantt__empty-title {
+  margin: 0;
+  color: var(--c-text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.tl-root .tl-gantt__empty-hint {
+  margin: var(--sp-1) 0 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.tl-root .tl-gantt__skel {
+  position: absolute;
+  top: 10px;
+  height: 12px;
+  border-radius: var(--r-sm);
+  background: var(--tl-skeleton);
+}
+
+/* ---- rows --------------------------------------------------------------------- */
+
+.tl-root .tl-gantt__row {
+  --tl-bar: var(--tl-group-8);
+  position: relative;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--tl-grid);
+}
+
+.tl-root .tl-gantt__row:hover {
+  background: var(--tl-row-hover);
+}
+
+.tl-root .tl-gantt__row[data-selected] {
+  background: var(--tl-row-selected);
+}
+
+.tl-root .tl-gantt__row[data-group='1'] {
+  --tl-bar: var(--tl-group-1);
+}
+
+.tl-root .tl-gantt__row[data-group='2'] {
+  --tl-bar: var(--tl-group-2);
+}
+
+.tl-root .tl-gantt__row[data-group='3'] {
+  --tl-bar: var(--tl-group-3);
+}
+
+.tl-root .tl-gantt__row[data-group='4'] {
+  --tl-bar: var(--tl-group-4);
+}
+
+.tl-root .tl-gantt__row[data-group='5'] {
+  --tl-bar: var(--tl-group-5);
+}
+
+.tl-root .tl-gantt__row[data-group='6'] {
+  --tl-bar: var(--tl-group-6);
+}
+
+.tl-root .tl-gantt__row[data-group='7'] {
+  --tl-bar: var(--tl-group-7);
+}
+
+/* ---- leaf bars (design.md §4.4) ------------------------------------------------ */
+
+.tl-root .tl-bar {
+  --tl-bar-track: color-mix(in srgb, var(--tl-bar) 22%, var(--c-surface));
+  --c-hatch-ink: var(--tl-bar);
+  --c-hatch-gap: var(--c-surface);
+  --c-hatch: repeating-linear-gradient(
+    45deg,
+    var(--c-hatch-gap) 0 var(--c-hatch-a),
+    var(--c-hatch-ink) var(--c-hatch-a) var(--c-hatch-b)
+  );
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  height: var(--tl-bar-h, 20px);
+  border: 1px solid var(--tl-bar);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  cursor: default;
+  scroll-margin-top: calc(var(--tl-head-h, 56px) + var(--sp-2));
+  scroll-margin-left: calc(var(--tl-split, 0px) + var(--sp-2));
+}
+
+.tl-root .tl-bar--todo {
+  background: var(--c-surface);
+}
+
+.tl-root .tl-bar--prog {
+  background: var(--tl-bar-track);
+}
+
+.tl-root .tl-bar--done {
+  background: var(--tl-bar);
+}
+
+.tl-root .tl-bar--hold {
+  background: var(--c-hatch);
+}
+
+/* Fill to %: at least 3px, left edge follows the radius, right edge square.
+   CLIPPED, NOT SIZED. The fill spans the whole inner box with the inner
+   radius and a clip-path cuts it at the percentage, so the cut is square
+   while the bar's own right corners stay round at any percentage: a fill
+   sized by width pokes a square corner past the curve as it nears 100%, and
+   the bar cannot clip its children (its handles and label sit outside it). */
+.tl-root .tl-bar__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--r-sm) - 1px);
+  background: var(--tl-bar);
+  clip-path: inset(0 calc(100% - max(3px, var(--tl-pct, 0%))) 0 0);
+}
+
+/* Critical path: a double keyline 3px outside the bar, ink not red. */
+.tl-root .tl-bar--critical::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 3px double var(--tl-critical);
+  border-radius: calc(var(--r-sm) + 3px);
+  pointer-events: none;
+}
+
+.tl-root .tl-bar--critical:focus-visible {
+  outline-offset: 5px;
+}
+
+/* Label 6px right of the mark; never on a fill. A child of the bar so the
+   ripple's transform carries it along. */
+.tl-root .tl-bar__after {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: 6px;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* CLEAR OF THE LINK HANDLE, ONLY WHILE IT IS VISIBLE. At rest the label sits 6px past
+   the bar (design.md §4.4). A writer's link circle appears at +16 to +26px on hover,
+   keyboard focus or a link gesture, so then the label slides +26px (milestones' circle
+   sits at +6 to +16, so +16) and the circle never covers its first character.
+   `translate`, not `transform`, so the label's translateY(-50%) is untouched; no
+   transition, so reduced motion shows the same state. */
+.tl-root .tl-bar[data-editable]:hover > .tl-bar__after,
+.tl-root .tl-bar[data-editable]:focus-visible > .tl-bar__after,
+.tl-root .tl-gantt[data-gesture='link'] .tl-bar[data-dragging] > .tl-bar__after {
+  translate: 26px 0;
+}
+
+.tl-root .tl-ms[data-editable]:hover > .tl-bar__after,
+.tl-root .tl-ms[data-editable]:focus-visible > .tl-bar__after,
+.tl-root .tl-gantt[data-gesture='link'] .tl-ms[data-dragging] > .tl-bar__after {
+  translate: 16px 0;
+}
+
+.tl-root .tl-bar__after--summary .tl-bar__name {
+  font-weight: 500;
+}
+
+/* Late: 4px gap, flag, the end date 12/600, then the name. */
+.tl-root .tl-bar__late {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -2px;
+  color: var(--tl-late);
+  font-weight: 600;
+}
+
+.tl-root .tl-flag {
+  flex: none;
+}
+
+/* ---- editing affordances (writers, leaves; absent from the DOM otherwise) ------ */
+
+.tl-root .tl-bar[data-editable],
+.tl-root .tl-ms[data-editable] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+/* Resize zones: 12px outside the edge plus --tl-h-in inside, 24px tall. */
+.tl-root .tl-bar__h {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  z-index: 1;
+  width: calc(13px + var(--tl-h-in, 12px));
+  cursor: ew-resize;
+}
+
+.tl-root .tl-bar__h--start {
+  left: -13px;
+}
+
+.tl-root .tl-bar__h--end {
+  right: -13px;
+}
+
+/* Grips: 2×10 lines in text ink, 3px in from each edge, on hover and focus. */
+.tl-root .tl-bar__h::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 1px;
+  background: var(--c-text);
+  opacity: 0;
+}
+
+.tl-root .tl-bar__h--start::before {
+  left: 15px;
+}
+
+.tl-root .tl-bar__h--end::before {
+  right: 15px;
+}
+
+/* Link handle: a 10px circle in a 24×24 hit area, just past the end grip's
+   outer zone so both targets keep their full 24px. */
+.tl-root .tl-bar__link {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 13px);
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  cursor: crosshair;
+}
+
+.tl-root .tl-ms .tl-bar__link {
+  left: calc(100% + 3px);
+}
+
+.tl-root .tl-bar__link::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 3px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--c-text);
+  border-radius: 50%;
+  background: var(--c-surface);
+  opacity: 0;
+}
+
+.tl-root .tl-bar[data-editable]:hover .tl-bar__h::before,
+.tl-root .tl-bar[data-editable]:focus-visible .tl-bar__h::before,
+.tl-root .tl-bar[data-editable]:hover .tl-bar__link::before,
+.tl-root .tl-bar[data-editable]:focus-visible .tl-bar__link::before,
+.tl-root .tl-ms[data-editable]:hover .tl-bar__link::before,
+.tl-root .tl-ms[data-editable]:focus-visible .tl-bar__link::before,
+.tl-root .tl-gantt[data-gesture='link'] [data-dragging] .tl-bar__link::before {
+  opacity: 1;
+}
+
+/* ---- milestones ------------------------------------------------------------------ */
+
+.tl-root .tl-ms {
+  --c-hatch-ink: var(--tl-bar);
+  --c-hatch-gap: var(--c-surface);
+  --c-hatch: repeating-linear-gradient(
+    45deg,
+    var(--c-hatch-gap) 0 var(--c-hatch-a),
+    var(--c-hatch-ink) var(--c-hatch-a) var(--c-hatch-b)
+  );
+  position: absolute;
+  z-index: 2;
+  width: var(--tl-ms, 14px);
+  height: var(--tl-ms, 14px);
+  border-radius: var(--r-sm);
+  scroll-margin-top: calc(var(--tl-head-h, 56px) + var(--sp-2));
+  scroll-margin-left: calc(var(--tl-split, 0px) + var(--sp-2));
+}
+
+/* A 10px square turned 45°: a 14px diamond. */
+.tl-root .tl-ms__d {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--tl-bar);
+  border-radius: 1px;
+  background: var(--c-surface);
+  transform: rotate(45deg);
+}
+
+.tl-root .tl-ms--todo .tl-ms__d,
+.tl-root .tl-ms--prog .tl-ms__d {
+  background: var(--c-surface);
+}
+
+.tl-root .tl-ms--done .tl-ms__d {
+  background: var(--tl-bar);
+}
+
+.tl-root .tl-ms--hold .tl-ms__d {
+  background: var(--c-hatch);
+}
+
+.tl-root .tl-ms--critical .tl-ms__d::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 3px double var(--tl-critical);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.tl-root .tl-ms--critical:focus-visible {
+  outline-offset: 5px;
+}
+
+/* ---- container summary brackets (not draggable, no handles) ----------------------- */
+
+.tl-root .tl-bracket {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--tl-bar) 22%, var(--c-surface));
+  scroll-margin-top: calc(var(--tl-head-h, 56px) + var(--sp-2));
+  scroll-margin-left: calc(var(--tl-split, 0px) + var(--sp-2));
+}
+
+.tl-root .tl-bracket--group {
+  height: 6px;
+}
+
+.tl-root .tl-bracket--item {
+  height: 4px;
+}
+
+.tl-root .tl-bracket__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--tl-pct, 0%);
+  background: var(--tl-bar);
+}
+
+/* End caps hang down from each end: 2×12 on a group, 2×10 on an item. */
+.tl-root .tl-bracket::before,
+.tl-root .tl-bracket::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 12px;
+  background: var(--tl-bar);
+}
+
+.tl-root .tl-bracket::before {
+  left: 0;
+}
+
+.tl-root .tl-bracket::after {
+  right: 0;
+}
+
+.tl-root .tl-bracket--item::before,
+.tl-root .tl-bracket--item::after {
+  height: 10px;
+}
+
+/* ---- baseline ghost ------------------------------------------------------------------ */
+
+.tl-root .tl-baseline {
+  position: absolute;
+  z-index: 2;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tl-baseline);
+  pointer-events: none;
+}
+
+.tl-root .tl-baseline__tick {
+  position: absolute;
+  top: -2px;
+  right: -1px;
+  width: 2px;
+  height: 8px;
+  background: var(--c-text-muted);
+}
+
+/* ---- dependency arrows (design.md §4.5) ------------------------------------------------ */
+
+.tl-root .tl-link {
+  --tl-link-c: var(--tl-link);
+}
+
+.tl-root .tl-link__line {
+  fill: none;
+  stroke: var(--tl-link-c);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.tl-root .tl-link__head {
+  fill: var(--tl-link-c);
+  stroke: none;
+}
+
+.tl-root .tl-link--active {
+  --tl-link-c: var(--tl-link-active);
+}
+
+.tl-root .tl-link--active .tl-link__line {
+  stroke-width: 2;
+}
+
+/* Violated keeps the deficit ink even when active: the colour is the meaning. */
+.tl-root .tl-link--violated {
+  --tl-link-c: var(--tl-link-violated);
+}
+
+.tl-root .tl-link--violated .tl-link__line {
+  stroke-dasharray: 4 3;
+}
+
+/* ---- the ripple's before-ghost (design.md §1.3) ---------------------------------------- */
+
+.tl-root .tl-ghost {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px dashed var(--tl-moved);
+  border-radius: var(--r-sm);
+  pointer-events: none;
+}
+
+.tl-root .tl-ghost--ms {
+  border-radius: 1px;
+  transform: rotate(45deg) scale(0.71);
+}
+
+/* ---- drag feedback ----------------------------------------------------------------------- */
+
+.tl-root .tl-bar[data-dragging],
+.tl-root .tl-ms[data-dragging] {
+  z-index: 3;
+  cursor: grabbing;
+}
+
+.tl-root .tl-gantt[data-gesture='link'] [data-dragging] {
+  cursor: crosshair;
+}
+
+.tl-root .tl-gantt[data-link-invalid] [data-dragging] {
+  cursor: not-allowed;
+}
+
+.tl-root .tl-gantt [data-link-target='ok'] {
+  outline: 2px solid var(--tl-ghost);
+  outline-offset: 2px;
+}
+
+.tl-root .tl-gantt__origin {
+  position: absolute;
+  z-index: 1;
+  display: none;
+  box-sizing: border-box;
+  border: 1px dashed var(--tl-ghost);
+  border-radius: var(--r-sm);
+  background: var(--tl-ghost-fill);
+  pointer-events: none;
+}
+
+.tl-root .tl-gantt__origin[data-on] {
+  display: block;
+}
+
+.tl-root .tl-gantt__origin[data-ms] {
+  border-radius: 1px;
+  transform: rotate(45deg) scale(0.71);
+}
+
+.tl-root .tl-gantt__chip {
+  position: absolute;
+  z-index: 3;
+  display: none;
+  padding: 2px var(--sp-1);
+  border: var(--keyline);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-100%);
+}
+
+.tl-root .tl-gantt__chip[data-on] {
+  display: block;
+}
+
+.tl-root .tl-gantt__rubber {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tl-root .tl-gantt__rubber[data-on] {
+  display: block;
+}
+
+.tl-root .tl-gantt__rubber line {
+  stroke: var(--tl-ghost);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+/* ---- tooltip (ui/Tooltip, design.md §6.2) ------------------------------------------------- */
+
+.tl-root .tl-tip {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  max-width: 320px;
+  margin: 0;
+  padding: var(--sp-3);
+  overflow: visible;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--sh-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.tl-root .tl-tip:not([data-open]) {
+  display: none;
+}
+
+.tl-root .tl-tip[data-open] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@starting-style {
+  .tl-root .tl-tip[data-open] {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-root .tl-tip[data-open] {
+    transition: opacity 150ms ease-out;
+  }
+
+  @starting-style {
+    .tl-root .tl-tip[data-open] {
+      transform: none;
+    }
+  }
+}
+
+.tl-root .tl-tip__title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.tl-root .tl-tip__line {
+  margin: 0;
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-tip__line--late {
+  color: var(--tl-late);
+  font-weight: 600;
+}
+
+@supports (anchor-name: --a) {
+  .tl-root [data-tl-tip-anchor] {
+    anchor-name: --tl-tip;
+  }
+
+  .tl-root .tl-tip {
+    position-anchor: --tl-tip;
+    position-area: block-start;
+    position-try-fallbacks: flip-block, flip-inline;
+    inset: auto;
+    margin: 0 0 6px;
+  }
+}
+
+/* ---- legend (ui/Legend, design.md §6.10) ------------------------------------------------- */
+
+.tl-root .tl-legend {
+  --tl-bar: var(--c-text-muted);
+  color: var(--c-text);
+}
+
+.tl-root .tl-legend--popover {
+  box-sizing: border-box;
+  width: 320px;
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+  box-shadow: var(--sh-2);
+}
+
+@supports (position-area: block-end) {
+  .tl-root .tl-legend--popover {
+    inset: auto;
+    margin: 6px 0 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+.tl-root .tl-legend__title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.tl-root .tl-legend__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tl-root .tl-legend__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 32px;
+}
+
+.tl-root .tl-legend__sw {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 20px;
+}
+
+.tl-root .tl-legend__sw .tl-bar,
+.tl-root .tl-legend__sw .tl-baseline {
+  position: relative;
+  width: 32px;
+}
+
+.tl-root .tl-legend__sw .tl-ms {
+  position: relative;
+}
+
+.tl-root .tl-legend__sw .tl-gantt__today {
+  position: relative;
+  display: block;
+  height: 20px;
+}
+
+.tl-root .tl-legend__sw .tl-bar__late {
+  margin-left: 0;
+}
+
+.tl-root .tl-legend__label {
+  font-size: var(--fs-sm);
+}
+
+.tl-root .tl-legend--inline .tl-legend__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-5);
+}
+
+/* ---- contrast and forced colours (design.md §9.5) ---------------------------------------- */
+
+@media (prefers-contrast: more) {
+  .tl-root .tl-bar,
+  .tl-root .tl-bracket {
+    box-shadow: 0 0 0 1px var(--c-text);
+  }
+
+  .tl-root .tl-gantt__gl {
+    background: var(--c-border);
+  }
+}
+
+@media (forced-colors: active) {
+  .tl-root .tl-bar,
+  .tl-root .tl-ms,
+  .tl-root .tl-bracket,
+  .tl-root .tl-baseline,
+  .tl-root .tl-gantt__today,
+  .tl-root .tl-gantt__skel,
+  .tl-root .tl-gantt__row[data-selected] {
+    forced-color-adjust: none;
+  }
+
+  .tl-root .tl-bar,
+  .tl-root .tl-ms {
+    --c-hatch-ink: CanvasText;
+    --c-hatch-gap: Canvas;
+  }
+
+  .tl-root .tl-bar {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .tl-root .tl-bar--hold {
+    background: var(--c-hatch);
+  }
+
+  .tl-root .tl-ms__d {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .tl-root .tl-bar--done,
+  .tl-root .tl-bar__fill,
+  .tl-root .tl-bracket__fill,
+  .tl-root .tl-bracket::before,
+  .tl-root .tl-bracket::after,
+  .tl-root .tl-ms--done .tl-ms__d,
+  .tl-root .tl-baseline,
+  .tl-root .tl-gantt__today {
+    background: CanvasText;
+  }
+
+  .tl-root .tl-ms--hold .tl-ms__d {
+    background: var(--c-hatch);
+  }
+
+  .tl-root .tl-bracket {
+    background: Canvas;
+    outline: 1px solid CanvasText;
+  }
+
+  .tl-root .tl-bar--critical::after,
+  .tl-root .tl-ms--critical .tl-ms__d::after {
+    border-color: CanvasText;
+  }
+
+  .tl-root .tl-gantt__row[data-selected] {
+    background: Highlight;
+  }
+
+  .tl-root .tl-link__line {
+    stroke: CanvasText;
+  }
+
+  .tl-root .tl-link__head {
+    fill: CanvasText;
+  }
+
+  .tl-root .tl-gantt__skel {
+    background: GrayText;
+  }
+}
+
+/* ---- print (design.md §4.9) ----------------------------------------------------------------
+   Landscape on a named page, light palette (every light-dark() token resolves
+   light under color-scheme: light), the legend above the grid as a caption,
+   the time header repeated per page as a table header group, today line and
+   arrows kept, every interactive affordance dropped. The pane re-fits its
+   axis to the page width on `beforeprint` (GanttPane.tsx). */
+
+@page tl-landscape {
+  size: landscape;
+  margin: 10mm;
+}
+
+@media print {
+  .tl-root {
+    page: tl-landscape;
+    color-scheme: light;
+  }
+
+  .tl-root .tl-gantt {
+    display: table;
+    isolation: auto;
+    print-color-adjust: exact;
+  }
+
+  .tl-root .tl-gantt__print-legend {
+    display: table-caption;
+    caption-side: top;
+    padding-bottom: var(--sp-3);
+  }
+
+  .tl-root .tl-gantt__head {
+    position: static;
+    display: table-header-group;
+  }
+
+  .tl-root .tl-gantt__row {
+    break-inside: avoid;
+  }
+
+  .tl-root .tl-gantt__row:hover {
+    background: none;
+  }
+
+  .tl-root .tl-bar__h,
+  .tl-root .tl-bar__link,
+  .tl-root .tl-tip,
+  .tl-root .tl-gantt__chip,
+  .tl-root .tl-gantt__origin,
+  .tl-root .tl-gantt__rubber,
+  .tl-root .tl-gantt__marker,
+  .tl-root .tl-gantt__pill--marker,
+  .tl-root .tl-gantt__ghosts {
+    display: none;
+  }
+
+  .tl-root .tl-gantt__zoom {
+    cursor: auto;
+    text-decoration: none;
+  }
+}

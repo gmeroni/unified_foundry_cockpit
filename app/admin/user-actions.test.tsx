@@ -25,9 +25,10 @@
 // they defend against different mistakes, and only the second one is load-
 // bearing.
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MODULE_LEVELS } from '../../db/modules.ts';
 import { ROLES } from '../../db/roles.ts';
 
 // The repo's existing pattern (app/boundaries.test.tsx): `useRouter` needs an
@@ -79,6 +80,8 @@ const DEFAULTS: Parameters<typeof UserActions>[0] = {
   revoked: false,
   isSelf: false,
   roles: ROLES,
+  timelines: 'none',
+  moduleLevels: MODULE_LEVELS,
 };
 
 function row(overrides: Partial<typeof DEFAULTS> = {}) {
@@ -87,6 +90,9 @@ function row(overrides: Partial<typeof DEFAULTS> = {}) {
 
 const applyButton = () => screen.getByRole('button', { name: `Apply role for ${IDENTITY}` });
 const roleSelect = () => screen.getByRole('combobox', { name: `Role for ${IDENTITY}` });
+const levelSelect = () => screen.getByRole('combobox', { name: `Timelines level for ${IDENTITY}` });
+const applyLevelButton = () =>
+  screen.getByRole('button', { name: `Apply Timelines level for ${IDENTITY}` });
 
 describe('UserActions', () => {
   beforeEach(() => {
@@ -350,7 +356,9 @@ describe('UserActions', () => {
   it('offers exactly the four roles db/roles.ts declares, in rank order', () => {
     render(row());
     expect(
-      screen.getAllByRole('option').map((option) => (option as HTMLOptionElement).value),
+      within(roleSelect())
+        .getAllByRole('option')
+        .map((option) => (option as HTMLOptionElement).value),
     ).toEqual([...ROLES]);
   });
 
@@ -407,5 +415,110 @@ describe('UserActions', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(REFUSED_503);
     expect(alert).not.toHaveTextContent(/icfg-|reference /);
+  });
+});
+
+describe('UserActions: the Timelines level', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+    refresh.mockReset();
+  });
+
+  it('offers No access, Read and Write, showing the server s current level', () => {
+    render(row({ timelines: 'read' }));
+    expect(levelSelect()).toHaveValue('read');
+    expect(Array.from(levelSelect().querySelectorAll('option')).map((o) => o.textContent)).toEqual([
+      'No access',
+      'Read',
+      'Write',
+    ]);
+  });
+
+  it('uses the house select and button classes', () => {
+    render(row());
+    expect(levelSelect()).toHaveClass('ui-select', 'ui-select--sm');
+    expect(applyLevelButton()).toHaveClass('ui-btn');
+  });
+
+  it('sends nothing until Apply, then PATCHes exactly {sub, timelines} and refreshes', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(respond(200, { user: {} }));
+    render(row());
+
+    await user.selectOptions(levelSelect(), 'write');
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(applyLevelButton());
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(ENDPOINT);
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body as string)).toEqual({ sub: SUB, timelines: 'write' });
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not send when the chosen level is the current one', async () => {
+    const user = userEvent.setup();
+    render(row({ timelines: 'read' }));
+    await user.selectOptions(levelSelect(), 'read');
+    await user.click(applyLevelButton());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('relays the server s refusal verbatim, does not refresh, and restores the select', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(respond(404, { error: REFUSED_409 }));
+    render(row({ timelines: 'none' }));
+
+    await user.selectOptions(levelSelect(), 'write');
+    await user.click(applyLevelButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(REFUSED_409);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(levelSelect()).toHaveValue('none');
+  });
+
+  it('says the session expired on a 401, as the other controls do', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(respond(401, { error: 'fixed sentence' }));
+    render(row());
+    await user.selectOptions(levelSelect(), 'read');
+    await user.click(applyLevelButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your session has expired');
+  });
+
+  it('says the answer may be missing when fetch rejects', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockRejectedValue(new Error('offline'));
+    render(row());
+    await user.selectOptions(levelSelect(), 'read');
+    await user.click(applyLevelButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('may or may not have been applied');
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('disables the select and Apply on an admin row, showing Write (admin)', async () => {
+    const user = userEvent.setup();
+    render(row({ role: 'admin', timelines: 'write' }));
+    expect(levelSelect()).toBeDisabled();
+    expect(levelSelect()).toHaveValue('write');
+    expect(screen.getByRole('option', { name: 'Write (admin)' })).toBeInTheDocument();
+    expect(applyLevelButton()).toBeDisabled();
+    await user.click(applyLevelButton());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the role form working beside it (a role change sends role, not timelines)', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(respond(200, { user: {} }));
+    render(row({ role: 'viewer', timelines: 'read' }));
+    await user.selectOptions(roleSelect(), 'editor');
+    await user.click(applyButton());
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ sub: SUB, role: 'editor' });
   });
 });

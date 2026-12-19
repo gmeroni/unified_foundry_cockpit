@@ -412,3 +412,86 @@ strips comments, so `check:seed` is right that they are not a chunk leak. The ei
 occurrence was different in kind — a rendered `title` tooltip, which DID ship in a public
 chunk — and it is fixed in `72967b4`. The user decided on 2026-10-02 to keep the comments. Do
 not re-raise this as a finding and do not "tidy" them.
+
+## Timelines follow-ups (2026-12-18)
+
+Timelines v1 shipped without these on purpose. Each is a decision to defer, not a
+gap nobody noticed. F1 to F12 come from the build plan; the rest were found while
+building it.
+
+### Planned
+
+- **F1 — The Delivery page reads Timelines boards as its plans.** After plans-v2 is
+  settled, board links replace `plan_link`, and the parked plan-export parser
+  (`parsePlanExport`), the parked TimelineGrid and plan-export storage retire.
+  `src/engine/timelines/commercial.ts` adopts `toManDays` and the burn archive. All
+  burn coupling is in that one adapter, so this is the only file whose maths moves.
+- **F2 — XLSX export with a weekly Gantt grid.** CSV and JSON export exist. A
+  steering pack wants the bars.
+- **F3 — In-app Excel and CSV import wizard.** The production import is a one-off CLI
+  (`docs/timelines/import-runbook.md`). A second team arriving with a spreadsheet
+  needs a screen.
+- **F4 — Typed custom columns.**
+- **F5 — Comments and mentions.**
+- **F6 — Presence.** Who is on this board now. The 15 second poll already carries
+  every change; presence is a separate, cheaper feed.
+- **F7 — Azure DevOps sync.** Needs a decision first: it would bring emails in, and
+  the privacy exception in PRODUCT.md says there are none.
+- **F8 — Holiday calendar.** Working days are a weekday mask per board today.
+- **F9 — Cross-board dependencies.**
+- **F10 — Map a group to a quotation and a quarter (Work Order).** A link is
+  board-level in v1, so a board that spans two Work Orders reports one burn.
+- **F11 — € burn using rate tiers.** Burn is in man-days. Euros need the tiered rate
+  card the cockpit already owns.
+- **F12 — Saved shared views and group-by.** View state is per user, in the browser.
+
+### Found while building
+
+- **The op queue is not persisted across reloads.** Edits made offline are held in
+  memory with retry and backoff, and are lost if the tab closes before they send.
+  _Fix:_ write the queue to
+  IndexedDB keyed by board and `opId`, replay on load. The ops are already
+  idempotent, so replay is safe.
+- **`(board_id, ado_id)` is unique only in the applier.** The database does not
+  enforce it.
+  _Fix:_ migration `0012` adding a partial unique index
+  `WHERE ado_id IS NOT NULL AND deleted_at IS NULL`, once production data is
+  clean. Migrations are forward-only, so check the live import report first.
+- **Activity coalescing is client-side only.** The server does not coalesce: it keeps one change per
+  field per op, and the UI must merge runs of the same actor and row for display.
+  Anything reading `tl_change` directly sees the raw volume. _Fix:_ coalesce in the
+  `activity` endpoint if a second consumer appears.
+- **The critical path is date-anchored.** A gap between linked rows counts as slack
+  and unlinked rows are never critical, so it shows what the dates imply rather than
+  what the logic implies. A plain critical-path-method pass (durations and links
+  only, ignoring the placed dates) is the alternative, and the two answer different
+  questions. Offer it as a switch if a lead asks.
+- **The server's cycle check is stricter than the client's `canDepend`.** The server
+  counts loops that run through groups; the client does not. A link the picker
+  offers can therefore be refused on send. _Fix:_ move the
+  group-aware rule into the shared engine so the picker stops offering it.
+- **XLSX export** is F2. **In-app import wizard** is F3. They are repeated here
+  because the first thing a user asks is whether they exist.
+- **Smaller gaps left in the v1 surfaces.** None blocks a planner's day; each was
+  judged and left:
+  - a "Retry now" on the save pill (the queue retries on its own backoff);
+  - a bulk "add tag" in the selection bar (bulk set replaces tags today);
+  - screens for deleted items (trash) and for workspace settings beyond time zone,
+    DevOps base URL and budget groups;
+  - pruning people a board no longer references from the client's known-person set;
+  - moving focus sensibly when a permission downgrade removes the focused control;
+  - hovering a row highlights it in both panes (only the pane under the pointer today);
+  - "Change colour" on a group's row menu (the colour is set in the drawer);
+  - the DevOps column is empty until a cockpit reader opens the commercial panel;
+  - a person picker that hides the owner when choosing the co-owner;
+  - holding toasts while the item drawer is open (design §6.1).
+- **A cockpit bug found on the way, outside this module.** In
+  `src/styles/recipes.css` (`.rail`) and `src/views/Contract/contract.css` (`.ct-hb`),
+  re-pointing `--c-hatch` ink or gap on the element does nothing, because a custom
+  property that references others resolves where it is declared, not where it is
+  used. _Fix:_ declare the hatch gradient on the element (or register the parts with
+  `@property` and compose them there).
+- **Portfolio zoom, scale, Today and Fit controls** (design §3.2, cut as §13 row
+  14). The portfolio fits the whole span to the width; once the span is long enough
+  to hit the floor scale it scrolls with no way back to today. Reuse the board's
+  zoom, scale select, Today and Fit controls.

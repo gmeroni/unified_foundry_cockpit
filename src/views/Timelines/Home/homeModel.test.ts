@@ -1,0 +1,141 @@
+// The Home list's pure logic: the headline claim, filters, sort and reorder.
+// Board names are invented.
+
+import { describe, expect, it } from 'vitest';
+import type { TlBoardSummary } from '@/domain/timelines';
+import { archivedCount, filterBoards, homeHeadline, movePositions, sortBoards } from './homeModel';
+
+function board(over: Partial<TlBoardSummary> & { id: string }): TlBoardSummary {
+  return {
+    name: over.id,
+    leadId: null,
+    position: 1000,
+    start: null,
+    end: null,
+    pct: 0,
+    status: null,
+    leafCount: 0,
+    doneCount: 0,
+    overdueCount: 0,
+    dueIn14Count: 0,
+    archived: false,
+    quotationIds: [],
+    rev: 1,
+    ...over,
+  };
+}
+
+const none = () => '';
+
+describe('homeHeadline', () => {
+  it('states the overdue claim and the note', () => {
+    const h = homeHeadline([
+      board({ id: 'a', overdueCount: 3, leafCount: 10, dueIn14Count: 2 }),
+      board({ id: 'b', overdueCount: 1, leafCount: 5, dueIn14Count: 1 }),
+      board({ id: 'c', leafCount: 4 }),
+    ]);
+    expect(h.title).toBe('4 items are overdue across 2 boards');
+    expect(h.note).toBe('3 boards \u00b7 19 items \u00b7 3 due in the next 14 days');
+  });
+
+  it('uses the singular forms', () => {
+    const h = homeHeadline([board({ id: 'a', overdueCount: 1, leafCount: 1 })]);
+    expect(h.title).toBe('1 item is overdue across 1 board');
+  });
+
+  it('says every board is on schedule when nothing is overdue', () => {
+    expect(homeHeadline([board({ id: 'a', leafCount: 2 })]).title).toBe(
+      'Every board is on schedule',
+    );
+  });
+
+  it('says there are no boards, ignoring archived ones', () => {
+    expect(homeHeadline([]).title).toBe('No boards yet');
+    expect(homeHeadline([board({ id: 'a', archived: true })]).title).toBe('No boards yet');
+  });
+});
+
+describe('filterBoards', () => {
+  const boards = [board({ id: 'Harbour Intake' }), board({ id: 'Quay Wall', archived: true })];
+  it('hides archived boards unless asked', () => {
+    expect(filterBoards(boards, { query: '', showArchived: false }).map((b) => b.id)).toEqual([
+      'Harbour Intake',
+    ]);
+    expect(archivedCount(boards)).toBe(1);
+    expect(filterBoards(boards, { query: '', showArchived: true })).toHaveLength(2);
+  });
+  it('matches the name case-insensitively', () => {
+    expect(filterBoards(boards, { query: ' quay', showArchived: true }).map((b) => b.id)).toEqual([
+      'Quay Wall',
+    ]);
+  });
+});
+
+describe('sortBoards', () => {
+  const boards = [
+    board({ id: 'a', position: 3000, overdueCount: 1, end: '2027-04-30' }),
+    board({ id: 'b', position: 1000, overdueCount: 5 }),
+    board({ id: 'c', position: 2000, overdueCount: 3, end: '2027-01-12' }),
+  ];
+  it('defaults to the shared position order', () => {
+    expect(sortBoards(boards, null, none).map((b) => b.id)).toEqual(['b', 'c', 'a']);
+  });
+  it('sorts by a column in either direction', () => {
+    expect(
+      sortBoards(boards, { key: 'overdue', direction: 'desc' }, none).map((b) => b.id),
+    ).toEqual(['b', 'c', 'a']);
+    expect(sortBoards(boards, { key: 'overdue', direction: 'asc' }, none).map((b) => b.id)).toEqual(
+      ['a', 'c', 'b'],
+    );
+  });
+  it('keeps blanks last in both directions', () => {
+    expect(sortBoards(boards, { key: 'dates', direction: 'asc' }, none).map((b) => b.id)).toEqual([
+      'c',
+      'a',
+      'b',
+    ]);
+    expect(sortBoards(boards, { key: 'dates', direction: 'desc' }, none).map((b) => b.id)).toEqual([
+      'a',
+      'c',
+      'b',
+    ]);
+  });
+});
+
+describe('movePositions', () => {
+  const order = [
+    board({ id: 'a', position: 1000 }),
+    board({ id: 'b', position: 2000 }),
+    board({ id: 'c', position: 3000 }),
+  ];
+  it('moves into the gap with one update', () => {
+    expect(movePositions(order, 'c', 'up')).toEqual([
+      { boardId: 'c', rev: 1, from: 3000, to: 1500 },
+    ]);
+    expect(movePositions(order, 'a', 'down')).toEqual([
+      { boardId: 'a', rev: 1, from: 1000, to: 2500 },
+    ]);
+  });
+  it('steps past the end by 1000', () => {
+    expect(movePositions(order, 'b', 'up')).toEqual([{ boardId: 'b', rev: 1, from: 2000, to: 0 }]);
+    expect(movePositions(order, 'b', 'down')).toEqual([
+      { boardId: 'b', rev: 1, from: 2000, to: 4000 },
+    ]);
+  });
+  it('swaps when no integer fits between the neighbours', () => {
+    const tight = [
+      board({ id: 'a', position: 1 }),
+      board({ id: 'b', position: 2 }),
+      board({ id: 'c', position: 3 }),
+    ];
+    expect(movePositions(tight, 'c', 'up')).toEqual([
+      { boardId: 'c', rev: 1, from: 3, to: 2 },
+      { boardId: 'b', rev: 1, from: 2, to: 3 },
+    ]);
+  });
+  it('does nothing at the edges or for an unknown board', () => {
+    expect(movePositions(order, 'a', 'up')).toEqual([]);
+    expect(movePositions(order, 'c', 'down')).toEqual([]);
+    expect(movePositions(order, 'zz', 'up')).toEqual([]);
+  });
+});

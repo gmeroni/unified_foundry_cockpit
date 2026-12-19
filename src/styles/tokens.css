@@ -260,6 +260,43 @@
   --c-fund-value: light-dark(#8a5a2b, #ab7a48);
   --c-fund-da: light-dark(#7c3aed, #b06ef0);
 
+  /* ---- Timelines ----
+     Eight categorical group hues for bars, summary brackets and swatches. None
+     is red, rose or pink (the deficit family, which late owns as a flag and a
+     word), none is indigo or violet-blue (interactive), none is amber (warn).
+     Each clears 3:1 on every row ground in both themes: the lowest is 3.89 in
+     light (green on its own track) and 4.97 in dark (blue on a selected row).
+     Status is never a bar colour; it is the bar's shape (docs/timelines/
+     design.md §2, §4). Group 8 doubles as the fallback for a group with no
+     colour. The rest alias house tokens so a theme change carries them. */
+  --tl-group-1: light-dark(#2160a8, #74a7e6);
+  --tl-group-2: light-dark(#835530, #cf9a6c);
+  --tl-group-3: light-dark(#0a7266, #4dbfae);
+  --tl-group-4: light-dark(#7d4e85, #c79bd0);
+  --tl-group-5: light-dark(#3d7a22, #8ac46c);
+  --tl-group-6: light-dark(#00708c, #52c0dc);
+  --tl-group-7: light-dark(#6a6b10, #c4c25c);
+  --tl-group-8: light-dark(#4e5c74, #a5b0c8);
+  --tl-row-hover: color-mix(in srgb, var(--c-text) 6%, var(--c-surface));
+  --tl-row-selected: var(--c-accent-weak);
+  --tl-weekend: color-mix(in srgb, var(--c-border) 40%, var(--c-surface));
+  --tl-grid: var(--c-border);
+  --tl-grid-week: color-mix(in srgb, var(--c-border) 50%, var(--c-surface));
+  --tl-grid-strong: color-mix(in srgb, var(--c-border-strong) 50%, var(--c-border));
+  --tl-today: var(--c-text-muted);
+  --tl-link: var(--c-text-faint);
+  --tl-link-active: var(--c-text);
+  --tl-link-violated: var(--c-deficit);
+  --tl-late: var(--c-deficit);
+  --tl-critical: var(--c-text);
+  --tl-baseline: var(--c-text-faint);
+  --tl-moved: var(--c-text-faint);
+  --tl-ghost: var(--c-accent);
+  --tl-ghost-fill: var(--c-accent-weak);
+  --tl-guide: var(--c-border);
+  --tl-conflict: var(--c-warn-weak);
+  --tl-skeleton: var(--c-border);
+
   /* ---- Spacing ----
      The scale starts at 4px, but 32 declarations across 21 files needed a
      value below it — hairline gaps between stacked figures, 2px chip padding.

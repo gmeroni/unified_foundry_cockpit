@@ -41,6 +41,7 @@
     "src/plans/parsePlanExport.test.ts",
     "src/plans/parseDevopsCsv.test.ts",
     "src/engine/devopsMatch.test.ts",
-    "src/engine/burn.test.ts"
+    "src/engine/burn.test.ts",
+    "src/views/Timelines/Gantt/legend.test.ts"
   ]
 }

@@ -84,6 +84,7 @@ function isActive(pathname: string, item: NavItem): boolean {
 export function AppShell({
   children,
   isAdmin = false,
+  canSeeTimelines = false,
 }: {
   children: ReactNode;
   /**
@@ -100,6 +101,15 @@ export function AppShell({
    * Hiding it is a courtesy to the other three roles, not a boundary.
    */
   isAdmin?: boolean;
+  /**
+   * Whether to offer the Timelines link (the Timelines level is at least read).
+   *
+   * SAME CONTRACT AS `isAdmin`: defaults to false, so a caller that forgets it
+   * under-offers, and it is a hint and not a control -- /timelines guards
+   * itself (app/guarded.tsx's GuardedModule) and every Timelines API route
+   * checks the grant per request.
+   */
+  canSeeTimelines?: boolean;
 }) {
   const [theme, setTheme] = useState<ThemePref>(initialTheme);
   const pathname = usePathname();
@@ -197,6 +207,14 @@ export function AppShell({
               why that is a courtesy and not a control. It stays out of the
               section clusters on purpose: it is not a view of this product's
               data, it is who may open the product. */}
+          {/* Same placement and same reasoning as the Admin link below: a module
+              this person may open, not a view of the cockpit's data. It is a
+              plain link in the tools cluster, never a second <nav>. */}
+          {canSeeTimelines ? (
+            <Link href="/timelines" className="topnav__link">
+              Timelines
+            </Link>
+          ) : null}
           {isAdmin ? (
             <Link
               href="/admin"

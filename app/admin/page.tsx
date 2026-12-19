@@ -42,6 +42,7 @@ import { accessUser, pageOutcome } from '../../server/auth/access.ts';
 import { adminPageAccess, adminStore } from '../../server/auth/guard.ts';
 import { AccessRefused, AccessUnavailable } from '../access-refused';
 import { isRevoked, listAppUsers, ROLES, type Role } from '../../db/roles.ts';
+import { listModuleGrants, MODULE_LEVELS, type ModuleLevel } from '../../db/modules.ts';
 import { UserActions } from './user-actions';
 import type { Metadata } from 'next';
 
@@ -80,6 +81,16 @@ const GRANTS: Record<Role, string> = {
   viewer: 'Reads every view',
   editor: 'Reads and edits',
   admin: 'Reads, edits, and this page',
+};
+
+/**
+ * What the Timelines level means, in the reader's words. The role decides the
+ * cockpit; this decides Timelines; an admin holds write on both.
+ */
+const TIMELINES_GRANTS: Record<ModuleLevel, string> = {
+  none: 'No Timelines access',
+  read: 'Views plans',
+  write: 'Views and edits plans',
 };
 
 /**
@@ -132,7 +143,9 @@ export default async function AdminPage() {
   if (outcome.kind === 'unavailable') return <AccessUnavailable />;
 
   const you = accessUser(access);
-  const users = await listAppUsers(await adminStore());
+  const store = await adminStore();
+  const users = await listAppUsers(store);
+  const grants = await listModuleGrants(store, 'timelines');
 
   return (
     <main className="state-admin">
@@ -141,6 +154,12 @@ export default async function AdminPage() {
       <p className="state-admin__lede">
         Anybody can register a passkey; nobody gets anything by doing it. A new sign-in lands here
         as <strong>pending</strong> and stays there until somebody on this page says otherwise.
+      </p>
+      <p className="state-admin__lede">
+        Two decisions, made separately. The <strong>role</strong> decides the cockpit: quotations,
+        Work Orders and burn. The <strong>Timelines level</strong> decides Timelines: none, read or
+        write. An admin has write access everywhere, so an admin&rsquo;s Timelines level is not set
+        here.
       </p>
 
       <section className="card state-admin__card">
@@ -156,6 +175,9 @@ export default async function AdminPage() {
                 </th>
                 <th scope="col" className="eyebrow">
                   Role
+                </th>
+                <th scope="col" className="eyebrow">
+                  Timelines
                 </th>
                 <th scope="col" className="eyebrow">
                   Registered
@@ -174,6 +196,8 @@ export default async function AdminPage() {
             <tbody>
               {users.map((user) => {
                 const revoked = isRevoked(user);
+                const timelines: ModuleLevel =
+                  user.role === 'admin' ? 'write' : (grants.get(user.sub) ?? 'none');
                 const isSelf = you !== null && you.sub === user.sub;
                 // THE `sub` IS THE LABEL. THE EMAIL IS EVIDENCE, AND WEAK
                 // EVIDENCE.
@@ -220,6 +244,14 @@ export default async function AdminPage() {
                       <div className="state-admin__grant">{GRANTS[user.role]}</div>
                     </td>
                     <td>
+                      <div className="state-admin__role">{timelines}</div>
+                      <div className="state-admin__grant">
+                        {user.role === 'admin'
+                          ? 'Admin: write everywhere'
+                          : TIMELINES_GRANTS[timelines]}
+                      </div>
+                    </td>
+                    <td>
                       <Timestamp iso={user.createdAt} />
                     </td>
                     <td>
@@ -240,6 +272,8 @@ export default async function AdminPage() {
                         revoked={revoked}
                         isSelf={isSelf}
                         roles={ROLES}
+                        timelines={timelines}
+                        moduleLevels={MODULE_LEVELS}
                       />
                     </td>
                   </tr>

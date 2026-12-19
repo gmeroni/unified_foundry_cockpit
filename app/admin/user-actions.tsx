@@ -69,7 +69,27 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import type { ModuleLevel } from '../../db/modules.ts';
 import type { Role } from '../../db/roles.ts';
+
+/**
+ * The words on the Timelines select.
+ *
+ * TYPE-ONLY IMPORT, VALUE LIST AS A PROP, for the reason the roles are: nothing
+ * under db/ is imported for its value into a public chunk. The labels are
+ * presentation, so they live here rather than on the server.
+ */
+const LEVEL_LABEL: Record<ModuleLevel, string> = {
+  none: 'No access',
+  read: 'Read',
+  write: 'Write',
+};
+
+/** An admin holds write on every module, whatever the table says. */
+const ADMIN_LEVEL_LABEL = 'Write (admin)';
+
+const ADMIN_TIMELINES_REASON =
+  'An admin has write access on every module, so there is nothing to set here.';
 
 /**
  * What the browser is told when `fetch` itself rejected.
@@ -158,6 +178,10 @@ export interface UserActionsProps {
   isSelf: boolean;
   /** The four role names, in rank order. See the header for why they are a prop. */
   roles: readonly Role[];
+  /** This user's Timelines level as the server last reported it (admins arrive as `write`). */
+  timelines: ModuleLevel;
+  /** The three level names, in rank order. A prop for the same reason `roles` is. */
+  moduleLevels: readonly ModuleLevel[];
 }
 
 // The three inline objects that were here are `.state-act*` in app/states.css.
@@ -165,7 +189,16 @@ export interface UserActionsProps {
 const SELF_REASON =
   'You are signed in as this account. Ask another administrator to change your own row.';
 
-export function UserActions({ sub, identity, role, revoked, isSelf, roles }: UserActionsProps) {
+export function UserActions({
+  sub,
+  identity,
+  role,
+  revoked,
+  isSelf,
+  roles,
+  timelines,
+  moduleLevels,
+}: UserActionsProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -195,6 +228,17 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
   // The role the reader has picked but not applied. null = nothing pending.
   const [draft, setDraft] = useState<Role | null>(null);
   const selectValue = draft ?? shownRole;
+
+  // The Timelines select follows the same draft-then-Apply shape, with the same
+  // override-that-remembers-its-base so it does not snap back mid-request.
+  const [levelAttempt, setLevelAttempt] = useState<{ from: ModuleLevel; to: ModuleLevel } | null>(
+    null,
+  );
+  const shownLevel =
+    levelAttempt !== null && levelAttempt.from === timelines ? levelAttempt.to : timelines;
+  const [levelDraft, setLevelDraft] = useState<ModuleLevel | null>(null);
+  const levelValue = levelDraft ?? shownLevel;
+  const isAdminRow = role === 'admin';
 
   // Busy is announced and guarded, never `disabled` -- see the header.
   const ariaBusy = busy ? true : undefined;
@@ -263,6 +307,20 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
     void changeRole(next);
   }
 
+  async function changeLevel(next: ModuleLevel): Promise<void> {
+    setLevelAttempt({ from: timelines, to: next });
+    const ok = await send('PATCH', { sub, timelines: next });
+    if (!ok) setLevelAttempt(null);
+  }
+
+  function submitLevel(event: React.FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (isAdminRow || busy || levelDraft === null || levelDraft === shownLevel) return;
+    const next = levelDraft;
+    setLevelDraft(null);
+    void changeLevel(next);
+  }
+
   async function setRevoked(next: boolean): Promise<void> {
     await send('PATCH', { sub, revoked: next });
   }
@@ -309,6 +367,39 @@ export function UserActions({ sub, identity, role, revoked, isSelf, roles }: Use
           aria-disabled={busy || draft === null || draft === shownRole ? true : undefined}
           title={isSelf ? SELF_REASON : undefined}
           aria-label={`Apply role for ${identity}`}
+        >
+          Apply
+        </button>
+      </form>
+
+      <form className="state-act__role" onSubmit={submitLevel}>
+        <select
+          className="ui-select ui-select--sm"
+          value={isAdminRow ? 'write' : levelValue}
+          disabled={isAdminRow}
+          aria-disabled={ariaBusy}
+          title={isAdminRow ? ADMIN_TIMELINES_REASON : undefined}
+          aria-label={`Timelines level for ${identity}`}
+          onChange={(event) => {
+            const next = moduleLevels.find((candidate) => candidate === event.target.value);
+            if (next !== undefined && !busy) setLevelDraft(next);
+          }}
+        >
+          {moduleLevels.map((option) => (
+            <option key={option} value={option}>
+              {isAdminRow && option === 'write' ? ADMIN_LEVEL_LABEL : LEVEL_LABEL[option]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          className="ui-btn ui-btn--sm ui-btn--secondary"
+          disabled={isAdminRow}
+          aria-disabled={
+            busy || levelDraft === null || levelDraft === shownLevel ? true : undefined
+          }
+          title={isAdminRow ? ADMIN_TIMELINES_REASON : undefined}
+          aria-label={`Apply Timelines level for ${identity}`}
         >
           Apply
         </button>

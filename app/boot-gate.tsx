@@ -25,7 +25,15 @@ import { BootFailed } from '@/components/Boot';
 import { AppProviders } from './providers';
 import { StatePage } from './state-page';
 
-export async function BootGate({ isAdmin, children }: { isAdmin: boolean; children: ReactNode }) {
+export async function BootGate({
+  isAdmin,
+  canSeeTimelines,
+  children,
+}: {
+  isAdmin: boolean;
+  canSeeTimelines: boolean;
+  children: ReactNode;
+}) {
   const boot = await readBootSnapshot();
   if (boot.status === 'error')
     return (
@@ -34,7 +42,7 @@ export async function BootGate({ isAdmin, children }: { isAdmin: boolean; childr
       </StatePage>
     );
   return (
-    <AppProviders boot={boot} isAdmin={isAdmin}>
+    <AppProviders boot={boot} isAdmin={isAdmin} canSeeTimelines={canSeeTimelines}>
       {children}
     </AppProviders>
   );

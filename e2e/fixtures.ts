@@ -71,10 +71,23 @@ import {
   type Page,
   type Response,
 } from '@playwright/test';
-import { DEFAULT_SPEC_ROLE, storedSessionCookie } from './auth';
+import {
+  DEFAULT_SPEC_ROLE,
+  personaSessionRequest,
+  sessionRequest,
+  storedSessionCookie,
+  type ModulePersona,
+} from './auth';
+import type { Role } from '../db/roles.ts';
 import { test as base } from './options';
-import { routeUrl, STATE_URL, type RouteName } from './routes';
+import { routeUrl, STATE_URL, TIMELINES_API, type RouteName } from './routes';
 import type { AppState } from '../src/domain/types';
+import type {
+  TlBoardOp,
+  TlBoardPayload,
+  TlOpResult,
+  TlWorkspacePayload,
+} from '../src/domain/timelines';
 
 export { expect } from '@playwright/test';
 
@@ -449,4 +462,245 @@ export function waitForStatePut(page: Page): Promise<Response> {
   return page.waitForResponse(
     (res) => res.url().endsWith(STATE_URL) && res.request().method() === 'PUT',
   );
+}
+
+// ---------------------------------------------------------------------------
+// TIMELINES HELPERS
+// ---------------------------------------------------------------------------
+//
+// Everything below seeds the Timelines module THROUGH ITS OWN HTTP API, with a
+// persona's session, and nothing else. There is no test-only seeding route and
+// no SQL connection from here: the disposable server owns its in-memory
+// database (e2e/auth.setup.ts argues the same for roles), so the only honest
+// way to put a board in it is the way a writer would.
+//
+// EVERY HELPER TAKES THE `APIRequestContext` AS A PARAMETER rather than reading
+// the `request` fixture. That fixture is the DEFAULT SPEC ROLE (editor), who has
+// no Timelines grant at all, so a helper that quietly used it would 403 -- and a
+// helper that picked its own persona would hide which identity a spec is acting
+// as. The caller passes `timelinesApi(playwright, baseURL, 'admin')` and the
+// identity is on the page.
+
+/** A request context carrying a seeded role's, or a Timelines persona's, session. */
+export function timelinesApi(
+  playwright: Parameters<typeof sessionRequest>[0],
+  baseURL: string,
+  who: Role | ModulePersona,
+): Promise<APIRequestContext> {
+  return who === 'tlWriterViewer' || who === 'tlReaderPending'
+    ? personaSessionRequest(playwright, baseURL, who)
+    : sessionRequest(playwright, baseURL, who);
+}
+
+let idCounter = 0;
+
+/** A fresh 8-40 character `[A-Za-z0-9_-]` id (db/timelinesWire.ts `ID_RE`). */
+export function tlId(prefix: string): string {
+  idCounter += 1;
+  const stamp = Date.now().toString(36);
+  return `${prefix}-${stamp}${idCounter.toString(36)}`.slice(0, 40).padEnd(8, '0');
+}
+
+const JSON_BODY = { 'Content-Type': 'application/json' } as const;
+
+/** Create a board and return its id. Asserts the 201. */
+export async function createTlBoard(api: APIRequestContext, name: string): Promise<string> {
+  const res = await api.post(TIMELINES_API.boards, {
+    headers: JSON_BODY,
+    data: JSON.stringify({ opId: tlId('mk'), name }),
+  });
+  expect(res.status(), `creating board "${name}"`).toBe(201);
+  return ((await res.json()) as { board: { id: string } }).board.id;
+}
+
+/** Apply a batch of board ops. Asserts a 200 with nothing rejected or conflicting. */
+export async function applyTlOps(
+  api: APIRequestContext,
+  boardId: string,
+  ops: TlBoardOp[],
+  baseRev = 0,
+): Promise<TlOpResult> {
+  const res = await api.post(TIMELINES_API.ops(boardId), {
+    headers: JSON_BODY,
+    data: JSON.stringify({ opId: tlId('ops'), baseRev, ops }),
+  });
+  const text = await res.text();
+  expect(res.status(), `board ops: ${text}`).toBe(200);
+  const result = JSON.parse(text) as TlOpResult;
+  expect(result.rejected, 'ops the server rejected').toEqual([]);
+  expect(result.conflicts, 'ops the server found in conflict').toEqual([]);
+  return result;
+}
+
+export async function readTlBoard(
+  api: APIRequestContext,
+  boardId: string,
+): Promise<TlBoardPayload> {
+  const res = await api.get(TIMELINES_API.board(boardId));
+  expect(res.status()).toBe(200);
+  return (await res.json()) as TlBoardPayload;
+}
+
+/**
+ * The id of the workspace person called `name`, making them if they do not exist.
+ *
+ * FIND-OR-CREATE BECAUSE PEOPLE ARE WORKSPACE-WIDE AND UNIQUE BY NAME. Every seeded
+ * board wants "Person A" and "Person B", the store is shared by the whole run, and a
+ * second plain create is rejected (inside a 200 answer, which is why the result is
+ * checked and not only the status).
+ */
+export async function createTlPerson(api: APIRequestContext, name: string): Promise<string> {
+  const ws = await api.get(TIMELINES_API.workspace);
+  expect(ws.status()).toBe(200);
+  const { wrev, people } = (await ws.json()) as TlWorkspacePayload;
+  const existing = people.find((person) => person.name === name);
+  if (existing) return existing.id;
+  const personId = tlId('p');
+  const res = await api.post(TIMELINES_API.workspaceOps, {
+    headers: JSON_BODY,
+    data: JSON.stringify({
+      opId: tlId('wops'),
+      baseRev: wrev,
+      ops: [{ kind: 'person.create', person: { id: personId, name } }],
+    }),
+  });
+  const text = await res.text();
+  expect(res.status(), `creating person "${name}": ${text}`).toBe(200);
+  expect((JSON.parse(text) as TlOpResult).rejected, `creating person "${name}"`).toEqual([]);
+  return personId;
+}
+
+/** `YYYY-MM-DD` of the working day `offset` days from today (UTC), weekends skipped. */
+export function workday(offset: number): string {
+  const d = new Date();
+  d.setUTCHours(12, 0, 0, 0);
+  let left = Math.abs(offset);
+  const step = offset < 0 ? -1 : 1;
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + step);
+  while (left > 0) {
+    d.setUTCDate(d.getUTCDate() + step);
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) left -= 1;
+  }
+  return d.toISOString().slice(0, 10);
+}
+
+/** The next Saturday on or after today, as `YYYY-MM-DD`. */
+export function nextSaturday(): string {
+  const d = new Date();
+  d.setUTCHours(12, 0, 0, 0);
+  while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export interface SeededBoard {
+  readonly id: string;
+  readonly name: string;
+  /** Row ids by short key; the names are in `ROW_NAMES`. */
+  readonly rows: Readonly<Record<string, string>>;
+  readonly personA: string;
+  readonly personB: string;
+}
+
+/** The visible names of the seeded rows, so a spec asserts on text it did not retype. */
+export const SEEDED_ROW_NAMES = {
+  gDisc: 'Discovery',
+  gBuild: 'Delivery',
+  kickoff: 'Kickoff workshop',
+  reqs: 'Requirements',
+  notes: 'Interview notes',
+  audit: 'Data audit',
+  pipeline: 'Build pipeline',
+  handover: 'Handover pack',
+} as const;
+
+/**
+ * A board with 2 groups, 5 items, 1 subitem and 2 dependencies, ONE OF THEM
+ * VIOLATED: "Handover pack" is made to start before "Build pipeline" ends, with
+ * a finish-to-start link between them. The other link (Requirements ->
+ * Build pipeline) is met.
+ */
+export async function seedTlBoard(api: APIRequestContext, name: string): Promise<SeededBoard> {
+  const personA = await createTlPerson(api, 'Person A');
+  const personB = await createTlPerson(api, 'Person B');
+  const boardId = await createTlBoard(api, name);
+  const n = SEEDED_ROW_NAMES;
+  const ids = {
+    gDisc: tlId('g'),
+    gBuild: tlId('g'),
+    kickoff: tlId('r'),
+    reqs: tlId('r'),
+    notes: tlId('r'),
+    audit: tlId('r'),
+    pipeline: tlId('r'),
+    handover: tlId('r'),
+  };
+  const row = (
+    key: keyof typeof ids,
+    parent: keyof typeof ids | null,
+    level: 1 | 2 | 3,
+    position: number,
+    fields: Record<string, unknown> = {},
+  ): TlBoardOp => ({
+    kind: 'row.create',
+    row: {
+      id: ids[key],
+      parentId: parent === null ? null : ids[parent],
+      level,
+      position,
+      name: n[key],
+      ...fields,
+    },
+  });
+  await applyTlOps(api, boardId, [
+    row('gDisc', null, 1, 1000, { color: 'tl-group-1' }),
+    row('gBuild', null, 1, 2000, { color: 'tl-group-3' }),
+    row('kickoff', 'gDisc', 2, 1000, {
+      ownerId: personA,
+      status: 'done',
+      pct: 100,
+      start: workday(-12),
+      end: workday(-10),
+    }),
+    row('reqs', 'gDisc', 2, 2000, {
+      ownerId: personB,
+      status: 'in-progress',
+      pct: 40,
+      start: workday(-9),
+      end: workday(3),
+    }),
+    row('notes', 'reqs', 3, 1000, {
+      ownerId: personB,
+      status: 'in-progress',
+      pct: 20,
+      start: workday(-8),
+      end: workday(-2),
+    }),
+    row('audit', 'gDisc', 2, 3000, {
+      ownerId: personA,
+      status: 'not-started',
+      start: workday(1),
+      end: workday(6),
+    }),
+    row('pipeline', 'gBuild', 2, 1000, {
+      ownerId: personA,
+      status: 'not-started',
+      start: workday(4),
+      end: workday(15),
+    }),
+    row('handover', 'gBuild', 2, 2000, {
+      ownerId: personB,
+      status: 'not-started',
+      start: workday(8),
+      end: workday(12),
+    }),
+    {
+      kind: 'dep.create',
+      dep: { id: tlId('d'), predId: ids.reqs, succId: ids.pipeline, type: 'FS', lagDays: 0 },
+    },
+    {
+      kind: 'dep.create',
+      dep: { id: tlId('d'), predId: ids.pipeline, succId: ids.handover, type: 'FS', lagDays: 0 },
+    },
+  ]);
+  return { id: boardId, name, rows: ids, personA, personB };
 }

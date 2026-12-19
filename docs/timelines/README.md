@@ -1,0 +1,112 @@
+# Timelines
+
+A monday-style planner with an editable Gantt, inside the cockpit's deployment and
+outside its data. Boards hold groups, items and sub-items; a board has a table, a
+Gantt, dependencies, baselines and an activity feed; and it can be linked to the
+quotations whose work it plans, which is how its burn is read.
+
+## Documents
+
+| File                                     | What it is                                                                                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`design.md`](design.md)                 | The UI contract: tokens, screens, Gantt and table specification, states, copy, accessibility. Section 13 records where it departs from the plan. |
+| [`import-runbook.md`](import-runbook.md) | The one-off production import of the existing plan, with expected counts and rollback.                                                           |
+| [`architecture.html`](architecture.html) | The module's architecture diagram.                                                                                                               |
+
+The product argument, including the privacy exception for person names, is in
+[`PRODUCT.md`](../../PRODUCT.md). The permission model is in the
+[README](../../README.md#module-permissions-timelines). Open work is in
+[`docs/backlog.md`](../backlog.md#timelines-follow-ups-2026-12-18).
+
+## Routes
+
+| Path                            | What it is                                          |
+| ------------------------------- | --------------------------------------------------- |
+| `/timelines`                    | Home: the boards, as a list or as a portfolio Gantt |
+| `/timelines/[boardId]`          | A board: split, table or Gantt (`?view=`)           |
+| `/timelines/[boardId]/activity` | The board's change history                          |
+| `/timelines/people`             | People, areas and budget groups (writers)           |
+
+They live in the route group `app/(timelines)/`, with their own layout and shell.
+That layout never reads the cockpit snapshot and never runs the boot sequence.
+
+## Permission
+
+A per-user level for the module, separate from the cockpit role: `none`, `read` or
+`write`, stored in `user_module_permission`. An admin holds `write` implicitly and
+cannot change their own level. A `pending` user with a grant can use Timelines. The
+commercial data needs the cockpit role of `viewer` or above as well, so a user with
+only Timelines never sees money. The full matrix is in the README.
+
+## Data
+
+Row-level tables, none of them in the AppState snapshot or in `CLEAR_ORDER`.
+
+| Table                                     | Holds                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| `user_module_permission`                  | The level per user and module (migration `0010`)                     |
+| `tl_workspace`                            | One row: the workspace revision, time zone, Azure DevOps base URL    |
+| `tl_area`, `tl_person`, `tl_budget_group` | Areas, people (names, no emails), budget groups                      |
+| `tl_board`                                | A board, with its revision counter, dependency mode and working days |
+| `tl_row`                                  | Groups (level 1), items (2) and sub-items (3)                        |
+| `tl_dependency`                           | Links between rows: FS, SS, FF or SF, with a lag in days             |
+| `tl_baseline`, `tl_baseline_row`          | Saved snapshots of the dates, for variance                           |
+| `tl_board_quotation`                      | The link from a board to a quotation, a soft reference               |
+| `tl_change`, `tl_op`                      | The change feed (90 days) and the retry ledger (7 days)              |
+
+## API
+
+All under `/api/timelines/`, all Node runtime, all guarded before any work.
+
+| Method and path                          | Needs                               | Does                                                |
+| ---------------------------------------- | ----------------------------------- | --------------------------------------------------- |
+| `GET access`                             | a session                           | The caller's level, for the shell                   |
+| `GET boards`                             | read                                | Board summaries                                     |
+| `POST boards`                            | write                               | Create a board, optionally copied from another      |
+| `GET boards/:id`                         | read                                | The board, its rows, dependencies and revision      |
+| `POST boards/:id/ops`                    | write (links: and cockpit `viewer`) | Apply a batch of field-level operations             |
+| `GET boards/:id/changes?since=`          | read                                | Changes after a revision, or `{reset: true}`        |
+| `GET boards/:id/activity`                | read                                | Paged history, actors resolved at read time         |
+| `GET boards/:id/baselines/:baselineId`   | read                                | A baseline's rows                                   |
+| `GET boards/:id/export?format=csv\|json` | read                                | A file download                                     |
+| `GET boards/:id/commercial`              | read and cockpit `viewer`           | Quoted, planned, earned and burned effort, forecast |
+| `GET quotations`                         | write and cockpit `viewer`          | Quotations that can be linked                       |
+| `GET portfolio`                          | read                                | Light rows for every board                          |
+| `GET workspace`                          | read                                | People, areas, budget groups, settings              |
+| `POST workspace/ops`                     | write (settings: admin)             | The same envelope, scoped to the workspace          |
+| `GET workspace/changes?since=`           | read                                | The workspace's change feed                         |
+
+The admin API gains a third body shape, `{sub, timelines}`, on `PATCH /api/admin/users`.
+
+**Editing is field-level and revisioned.** An op carries the value the client started
+from. The server locks the board, applies the batch, and bumps the board's revision;
+a field conflicts only if the server's value differs from both the starting value and
+the new one. A batch resent under the same `opId` returns its stored result. Clients
+poll `changes` every 15 seconds while the tab is visible.
+
+## How burn is reached
+
+A board's burn is not stored. It is computed per request, from the cockpit's own
+engine, through the quotation link.
+
+1. A user with Timelines write and a cockpit role of `viewer` or above links a board
+   to one or more quotations (`link.add`). The link is in `tl_board_quotation`, with
+   no foreign key to `project`, because the snapshot save deletes and re-inserts
+   `project`.
+2. `GET boards/:id/commercial` reads the cockpit snapshot server-side and the latest
+   DevOps extracts, and builds a synthetic plan for every linked board.
+3. It runs the cockpit's own `deliveryGroups` and `groupTotals`, unchanged. Boards
+   and quotations that share a project name share one delivery group, so a quotation
+   delivered by two boards, or a board covering two tranches, reports one burn and
+   says so.
+4. The response carries four labelled quantities that are never merged: quoted,
+   planned, earned and burned man-days, with the burn rate, the forecast finish and
+   the slip against plan. A group with no live quotation or no DevOps extract has
+   burn `null`, and the interface shows a dash.
+
+All of this coupling is in one adapter, `src/engine/timelines/commercial.ts`. It is
+the only Timelines file that imports the cockpit's burn and cost engines.
+
+## Import
+
+`node scripts/timelines-import.mjs`. See [`import-runbook.md`](import-runbook.md).

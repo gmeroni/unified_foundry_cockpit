@@ -1,0 +1,405 @@
+// Pure model of the portfolio timeline: from the portfolio feed (every live
+// board's light rows and links) to the ordered lines of the read-only Gantt, the
+// axis they sit on, and the links between them. No React.
+//
+// ONE SUMMARY BAR PER BOARD, derived with the engine from the board's own leaves
+// (the server sends rows, not summaries): start is the earliest leaf start, end
+// the latest leaf end, % the plain average of leaf %, status "late" when any
+// leaf is late. Groups and items sit beneath; SUB-ITEMS ARE NOT LISTED (their
+// dates already shape their item's bar, and 400 boards' worth of level-3 rows
+// would bury the board bars the view exists to compare).
+//
+// FILTERS NARROW LEAVES, THEN CONTAINERS FOLLOW: a leaf passes when it matches
+// every active filter (owner, co-owner, derived status; "late" is a status
+// here); a group or board shows when any leaf under it passes. A board filter
+// is plain inclusion. ARCHIVED BOARDS ARE LEFT OUT: the home list owns archive.
+//
+// THE AXIS IS CALENDAR DAYS at a fixed pixel scale, padded to whole weeks, so
+// every line shares one x scale and the sticky header never moves a bar.
+
+import type { IsoDate, TlRow, TlStatus } from '@/domain/timelines';
+import { buildTree, deriveAll, fromDay, isViolated, toDay } from '@/engine/timelines';
+import type { TlDerived } from '@/engine/timelines';
+import { colorIndex } from '../Gantt/paneModel';
+
+export interface PBoard {
+  id: string;
+  name: string;
+  leadId: string | null;
+  position: number;
+  archived: boolean;
+  workingDays: number;
+}
+
+export interface PRow {
+  id: string;
+  boardId: string;
+  parentId: string | null;
+  level: 1 | 2 | 3;
+  position: number;
+  num: number;
+  name: string;
+  ownerId: string | null;
+  coOwnerId: string | null;
+  status: TlStatus;
+  statusOverride: TlStatus | null;
+  start: IsoDate | null;
+  end: IsoDate | null;
+  pct: number;
+  milestone: boolean;
+  /** The group's colour token ('tl-group-3'), as the board stores it. Absent while the API omits it. */
+  color?: string | null;
+}
+
+export interface PDep {
+  boardId: string;
+  predId: string;
+  succId: string;
+  type: 'FS' | 'SS' | 'FF' | 'SF';
+  lagDays: number;
+}
+
+export interface PortfolioData {
+  boards: PBoard[];
+  rows: PRow[];
+  deps: PDep[];
+}
+
+export type StatusFilterValue = TlStatus | 'late';
+
+export interface PortfolioFilter {
+  boards: string[];
+  owners: string[];
+  coOwners: string[];
+  statuses: StatusFilterValue[];
+}
+
+export const emptyFilter = (): PortfolioFilter => ({
+  boards: [],
+  owners: [],
+  coOwners: [],
+  statuses: [],
+});
+
+export const isFiltered = (f: PortfolioFilter): boolean =>
+  f.boards.length + f.owners.length + f.coOwners.length + f.statuses.length > 0;
+
+export interface PLine {
+  key: string;
+  kind: 'board' | 'group' | 'item';
+  boardId: string;
+  rowId: string | null;
+  num: number | null;
+  name: string;
+  start: IsoDate | null;
+  end: IsoDate | null;
+  pct: number;
+  status: TlStatus;
+  late: boolean;
+  milestone: boolean;
+  ownerId: string | null;
+  /** 1..8: the group hue this line's bar takes. */
+  hue: number;
+  /** Board lines only. */
+  collapsed: boolean;
+  childCount: number;
+}
+
+const asRow = (r: PRow): TlRow => ({
+  ...r,
+  color: null,
+  effortTenths: null,
+  tags: [],
+  adoId: null,
+  adoSnapshot: null,
+  legacyId: null,
+  updatedRev: 0,
+  deletedAt: null,
+});
+
+/** FALLBACK ONLY, for rows whose payload carries no `color` at all: the board's own token wins. */
+const hueOf = (i: number): number => (i % 8) + 1;
+
+function matchesLeaf(r: PRow, d: TlDerived, f: PortfolioFilter): boolean {
+  if (f.owners.length > 0 && !(r.ownerId !== null && f.owners.includes(r.ownerId))) return false;
+  if (f.coOwners.length > 0 && !(r.coOwnerId !== null && f.coOwners.includes(r.coOwnerId)))
+    return false;
+  if (f.statuses.length > 0) {
+    const ok = f.statuses.some((s) => (s === 'late' ? d.late : d.status === s));
+    if (!ok) return false;
+  }
+  return true;
+}
+
+export function buildPortfolioLines(
+  data: PortfolioData,
+  filter: PortfolioFilter,
+  collapsed: ReadonlySet<string>,
+  today: IsoDate,
+): PLine[] {
+  const out: PLine[] = [];
+  const rowFiltered = filter.owners.length + filter.coOwners.length + filter.statuses.length > 0;
+  const boards = data.boards
+    .filter((b) => !b.archived && (filter.boards.length === 0 || filter.boards.includes(b.id)))
+    .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
+
+  const rowsByBoard = new Map<string, PRow[]>();
+  for (const r of data.rows) {
+    const list = rowsByBoard.get(r.boardId);
+    if (list) list.push(r);
+    else rowsByBoard.set(r.boardId, [r]);
+  }
+
+  for (const board of boards) {
+    const rows = rowsByBoard.get(board.id) ?? [];
+    const tree = buildTree(rows.map(asRow));
+    const derived = deriveAll(tree, today, board.workingDays);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+
+    const passes = (id: string): boolean => {
+      if (!rowFiltered) return true;
+      return tree.leavesOf(id).some((l) => {
+        const r = byId.get(l.id);
+        const d = derived.get(l.id);
+        return r !== undefined && d !== undefined && matchesLeaf(r, d, filter);
+      });
+    };
+
+    const leaves = tree.order.filter((r) => tree.isLeaf(r.id));
+    const kept = leaves.filter((l) => {
+      const r = byId.get(l.id);
+      const d = derived.get(l.id);
+      return r !== undefined && d !== undefined && (!rowFiltered || matchesLeaf(r, d, filter));
+    });
+    if (rowFiltered && kept.length === 0) continue;
+
+    let start: IsoDate | null = null;
+    let end: IsoDate | null = null;
+    let pct = 0;
+    let late = false;
+    let allDone = kept.length > 0;
+    for (const l of kept) {
+      const d = derived.get(l.id) as TlDerived;
+      if (d.start !== null && (start === null || d.start < start)) start = d.start;
+      if (d.end !== null && (end === null || d.end > end)) end = d.end;
+      pct += d.pct;
+      late = late || d.late;
+      if (d.status !== 'done') allDone = false;
+    }
+    pct = kept.length === 0 ? 0 : pct / kept.length;
+    const status: TlStatus =
+      kept.length === 0 || kept.every((l) => derived.get(l.id)?.status === 'not-started')
+        ? 'not-started'
+        : allDone
+          ? 'done'
+          : kept.every((l) => ['on-hold', 'done'].includes(derived.get(l.id)?.status ?? ''))
+            ? 'on-hold'
+            : 'in-progress';
+
+    const groups = (tree.children.get(null) ?? []).filter((g) => passes(g.id));
+    const isCollapsed = collapsed.has(board.id);
+    out.push({
+      key: `b:${board.id}`,
+      kind: 'board',
+      boardId: board.id,
+      rowId: null,
+      num: null,
+      name: board.name,
+      start,
+      end,
+      pct,
+      status,
+      late,
+      milestone: false,
+      ownerId: board.leadId,
+      hue: 8,
+      collapsed: isCollapsed,
+      childCount: groups.length,
+    });
+    if (isCollapsed) continue;
+
+    groups.forEach((g, gi) => {
+      const groupColor = (byId.get(g.id) as PRow).color;
+      const pushRow = (r: TlRow, kind: 'group' | 'item'): void => {
+        const d = derived.get(r.id) as TlDerived;
+        const src = byId.get(r.id) as PRow;
+        out.push({
+          key: `r:${r.id}`,
+          kind,
+          boardId: board.id,
+          rowId: r.id,
+          num: r.num,
+          name: r.name,
+          start: d.start,
+          end: d.end,
+          pct: d.pct,
+          status: d.status,
+          late: d.late,
+          milestone: src.milestone && d.leaf,
+          ownerId: src.ownerId,
+          // THE GROUP'S OWN TOKEN, as the board's Gantt reads it (colorIndex: slate when unset),
+          // so a group keeps its hue across the board and the portfolio.
+          hue: groupColor === undefined ? hueOf(gi) : colorIndex(groupColor),
+          collapsed: false,
+          childCount: 0,
+        });
+      };
+      pushRow(g, 'group');
+      for (const item of tree.children.get(g.id) ?? []) {
+        if (passes(item.id)) pushRow(item, 'item');
+      }
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Axis
+// ---------------------------------------------------------------------------
+
+export const PX_PER_DAY = 3;
+const MIN_PPD = 2;
+const MAX_PPD = 24;
+
+/** Pixels per day that make `days` fill `available` px (clamped; below MIN_PPD the scroller scrolls). */
+export function fitPpd(days: number, available: number): number {
+  if (days <= 0 || available <= 0) return PX_PER_DAY;
+  return Math.min(MAX_PPD, Math.max(MIN_PPD, available / days));
+}
+
+export interface PAxis {
+  ppd: number;
+  /** Day number of the first (Monday) column. */
+  day0: number;
+  days: number;
+  width: number;
+  weeks: { x: number; label: string }[];
+  months: { x: number; width: number; label: string }[];
+  todayX: number | null;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const mondayOn = (n: number): number => n - ((((n + 3) % 7) + 7) % 7);
+
+/** Axis over the dated lines, padded to whole weeks; null when nothing has a date. */
+export function buildPortfolioAxis(
+  lines: readonly PLine[],
+  today: IsoDate,
+  ppd = PX_PER_DAY,
+): PAxis | null {
+  let min: number | null = null;
+  let max: number | null = null;
+  for (const l of lines) {
+    const s = l.start ?? l.end;
+    const e = l.end ?? l.start;
+    if (s === null || e === null) continue;
+    const a = toDay(s);
+    const b = toDay(e);
+    if (min === null || a < min) min = a;
+    if (max === null || b > max) max = b;
+  }
+  if (min === null || max === null) return null;
+  const day0 = mondayOn(min);
+  const days = Math.ceil((max - day0 + 1) / 7) * 7;
+  const weeks: PAxis['weeks'] = [];
+  for (let i = 0; i < days; i += 7) {
+    const iso = fromDay(day0 + i);
+    weeks.push({ x: i * ppd, label: `${Number(iso.slice(8, 10))}` });
+  }
+  const months: PAxis['months'] = [];
+  let lastKey = '';
+  for (let i = 0; i < days; i += 1) {
+    const key = fromDay(day0 + i).slice(0, 7);
+    if (key === lastKey) {
+      months[months.length - 1].width += ppd;
+    } else {
+      lastKey = key;
+      months.push({
+        x: i * ppd,
+        width: ppd,
+        label: `${MONTHS[Number(key.slice(5)) - 1]} ${key.slice(0, 4)}`,
+      });
+    }
+  }
+  const t = toDay(today);
+  return {
+    ppd,
+    day0,
+    days,
+    width: days * ppd,
+    weeks,
+    months,
+    todayX: t >= day0 && t < day0 + days ? (t - day0) * ppd : null,
+  };
+}
+
+/** The bar's x and width for a line, or null with no dates. A single date is a one-day bar. */
+export function barBox(
+  axis: PAxis,
+  l: Pick<PLine, 'start' | 'end'>,
+  ppd = axis.ppd,
+): { x: number; w: number } | null {
+  const s = l.start ?? l.end;
+  const e = l.end ?? l.start;
+  if (s === null || e === null) return null;
+  const a = toDay(s);
+  const b = Math.max(a, toDay(e));
+  return { x: (a - axis.day0) * ppd, w: (b - a + 1) * ppd };
+}
+
+export interface PLink {
+  key: string;
+  /** Pred bar end to succ bar start, row indexes into `lines`. */
+  fromRow: number;
+  toRow: number;
+  x1: number;
+  x2: number;
+  violated: boolean;
+}
+
+/** Links between lines that are both on screen. Board rows carry none. */
+export function buildLinks(
+  lines: readonly PLine[],
+  deps: readonly PDep[],
+  axis: PAxis,
+  data: PortfolioData,
+): PLink[] {
+  const index = new Map<string, number>();
+  lines.forEach((l, i) => {
+    if (l.rowId !== null) index.set(l.rowId, i);
+  });
+  const mask = new Map(data.boards.map((b) => [b.id, b.workingDays]));
+  const out: PLink[] = [];
+  deps.forEach((d, n) => {
+    const a = index.get(d.predId);
+    const b = index.get(d.succId);
+    if (a === undefined || b === undefined) return;
+    const pa = barBox(axis, lines[a]);
+    const sb = barBox(axis, lines[b]);
+    if (!pa || !sb) return;
+    const violated = isViolated(
+      { start: lines[a].start, end: lines[a].end },
+      { start: lines[b].start, end: lines[b].end },
+      d,
+      mask.get(d.boardId),
+    );
+    out.push({
+      key: `${d.predId}>${d.succId}:${n}`,
+      fromRow: a,
+      toRow: b,
+      x1: pa.x + pa.w,
+      x2: sb.x,
+      violated,
+    });
+  });
+  return out;
+}
+
+/** Chunks of `size` line indexes, for windowed rendering. */
+export function chunkRanges(count: number, size: number): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  for (let from = 0; from < count; from += size)
+    out.push({ from, to: Math.min(count, from + size) });
+  return out;
+}

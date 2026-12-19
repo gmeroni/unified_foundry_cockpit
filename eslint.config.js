@@ -96,6 +96,7 @@ export default tseslint.config(
                 './src/views/Demand',
                 './src/views/Roadmap',
                 './src/views/Plans',
+                './src/views/Timelines',
               ],
               message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
             },
@@ -108,6 +109,7 @@ export default tseslint.config(
                 './src/views/Demand',
                 './src/views/Roadmap',
                 './src/views/Plans',
+                './src/views/Timelines',
               ],
               message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
             },
@@ -120,6 +122,7 @@ export default tseslint.config(
                 './src/views/Demand',
                 './src/views/Roadmap',
                 './src/views/Plans',
+                './src/views/Timelines',
               ],
               message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
             },
@@ -132,6 +135,7 @@ export default tseslint.config(
                 './src/views/Data',
                 './src/views/Roadmap',
                 './src/views/Plans',
+                './src/views/Timelines',
               ],
               message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
             },
@@ -144,6 +148,7 @@ export default tseslint.config(
                 './src/views/Data',
                 './src/views/Demand',
                 './src/views/Plans',
+                './src/views/Timelines',
               ],
               message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
             },
@@ -159,8 +164,31 @@ export default tseslint.config(
                 './src/views/Demand',
                 './src/views/Roadmap',
                 './src/views/Team',
+                './src/views/Timelines',
               ],
               message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
+            },
+            {
+              // Timelines copies what it needs from Plans (axis maths, status
+              // shapes, the burn-up encoding) rather than importing it.
+              target: './src/views/Timelines',
+              from: [
+                './src/views/Capacity',
+                './src/views/Cockpit',
+                './src/views/Contract',
+                './src/views/Data',
+                './src/views/Demand',
+                './src/views/Plans',
+                './src/views/Roadmap',
+                './src/views/Team',
+              ],
+              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
+            },
+            {
+              // The Timelines engine is as pure as the rest of src/engine.
+              target: './src/engine/timelines',
+              from: ['./src/views', './src/components', './src/state'],
+              message: 'The engine is pure and must not depend on React or the views.',
             },
             {
               // The engine and the domain are the floor: they must not depend up.

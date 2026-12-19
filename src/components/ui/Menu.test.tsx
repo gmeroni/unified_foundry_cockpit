@@ -54,6 +54,21 @@ const trigger = () => screen.getByRole('button', { name: LABEL });
 const rows = () => screen.getAllByRole('menuitem');
 
 describe('the trigger', () => {
+  it('renders a secondary text button with a chevron when given triggerLabel', () => {
+    const { items } = fixture({});
+    render(<Menu items={items} label="View" triggerLabel="View" />);
+    const button = screen.getByRole('button', { name: 'View' });
+    expect(button).toHaveClass('ui-btn--secondary');
+    expect(button).toHaveTextContent('View');
+    expect(button.querySelector('svg')).not.toBeNull();
+  });
+
+  it('keeps the icon register without triggerLabel', () => {
+    const { items } = fixture({});
+    renderMenu(items);
+    expect(trigger()).toHaveClass('ui-btn--icon');
+  });
+
   it('advertises a menu and whether it is open', async () => {
     const user = userEvent.setup();
     const { items } = fixture({});

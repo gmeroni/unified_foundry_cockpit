@@ -85,8 +85,8 @@ const NEXT_BIN = join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
 const say = (line = '') => process.stdout.write(`${line}\n`);
 
 /** A `Cookie:` header for one `amr`, encrypted with the secret this server gets. */
-async function cookieFor(amr) {
-  const value = await fixtureSessionCookie(amr, E2E_SUBS.admin, E2E_AUTH0_SECRET);
+async function cookieFor(amr, sub = E2E_SUBS.admin) {
+  const value = await fixtureSessionCookie(amr, sub, E2E_AUTH0_SECRET);
   return `${SESSION_COOKIE}=${value}`;
 }
 
@@ -268,6 +268,55 @@ const CHECKS = [
       if (!location.includes('/denied')) {
         return `expected a Location naming /denied, got ${location}`;
       }
+      return null;
+    },
+  },
+  {
+    name: 'a Timelines page redirects to the login route',
+    // The gate is deny-by-default, so /timelines needs no allowlist entry. This
+    // check is what proves that stays true for the new route group.
+    run: () => fetch(`${BASE}/timelines`, { redirect: 'manual' }),
+    expect: (res) => {
+      if (res.status !== 303) return `expected 303, got ${res.status}`;
+      const location = res.headers.get('location');
+      if (location === null || !location.includes('/auth/login')) {
+        return `expected a Location naming /auth/login, got ${String(location)}`;
+      }
+      return null;
+    },
+  },
+  {
+    name: 'the Timelines API answers 401 and hands over nothing',
+    run: () => fetch(`${BASE}/api/timelines/boards`),
+    expect: async (res) => {
+      if (res.status !== 401) return `expected 401, got ${res.status}`;
+      if ((await res.text()).includes('boards')) return 'the response carried board data';
+      return null;
+    },
+  },
+  {
+    name: 'a passkey session with no Timelines grant is refused by its API',
+    // A fresh identity: the first request creates it as `pending` with no
+    // module grant, so the Timelines API must answer 403 -- a session that is
+    // real and not good enough, never a 401 and never data.
+    run: async () =>
+      fetch(`${BASE}/api/timelines/boards`, {
+        headers: { cookie: await cookieFor(['swk'], 'auth0|gate-no-grant') },
+      }),
+    expect: async (res) => {
+      if (res.status !== 403) return `expected 403, got ${res.status}`;
+      if ((await res.text()).includes('boards')) return 'the refusal carried board data';
+      return null;
+    },
+  },
+  {
+    name: 'an admin passkey session reaches the Timelines API',
+    // Admin implies write on every module, with no grant row at all.
+    run: async () =>
+      fetch(`${BASE}/api/timelines/boards`, { headers: { cookie: await cookieFor(['swk']) } }),
+    expect: async (res) => {
+      if (res.status !== 200) return `expected 200, got ${res.status}`;
+      if (!(await res.text()).includes('boards')) return 'the 200 carried no board list';
       return null;
     },
   },

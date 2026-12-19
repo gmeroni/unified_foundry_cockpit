@@ -74,7 +74,19 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { expect, type Browser } from '@playwright/test';
-import { E2E_SUBS, SEEDED_ROLES, seededSessionCookie, sessionRequest, STORAGE_STATE } from './auth';
+import {
+  E2E_MODULE_PERSONAS,
+  E2E_SUBS,
+  MODULE_PERSONAS,
+  PERSONA_STORAGE_STATE,
+  personaSessionCookie,
+  personaSessionRequest,
+  SEEDED_ROLES,
+  seededSessionCookie,
+  sessionRequest,
+  STORAGE_STATE,
+  type ModulePersona,
+} from './auth';
 import { landmark } from './fixtures';
 import { test as setup } from './options';
 import { ADMIN_USERS_URL, STATE_URL } from './routes';
@@ -134,7 +146,31 @@ interface UserListing {
  * a second browser learnt the new value from /api/state hold.
  */
 async function writeJar(browser: Browser, origin: string, role: Role): Promise<void> {
-  const value = await seededSessionCookie(role);
+  await writeJarFile(browser, origin, role, await seededSessionCookie(role), STORAGE_STATE[role]);
+}
+
+/** As `writeJar`, for a Timelines persona (e2e/auth.ts `E2E_MODULE_PERSONAS`). */
+async function writePersonaJar(
+  browser: Browser,
+  origin: string,
+  persona: ModulePersona,
+): Promise<void> {
+  await writeJarFile(
+    browser,
+    origin,
+    persona,
+    await personaSessionCookie(persona),
+    PERSONA_STORAGE_STATE[persona],
+  );
+}
+
+async function writeJarFile(
+  browser: Browser,
+  origin: string,
+  role: string,
+  value: string,
+  path: string,
+): Promise<void> {
   const context = await browser.newContext();
   await context.addCookies([
     {
@@ -161,7 +197,6 @@ async function writeJar(browser: Browser, origin: string, role: Role): Promise<v
   // anyway, so a jar written that way would be a cookie production never sets.
   expect(stored?.secure, `${SESSION_COOKIE} must stay Secure in the ${role} jar`).toBe(true);
 
-  const path = STORAGE_STATE[role];
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify({ cookies: state.cookies, origins: [] }), 'utf8');
 }
@@ -219,6 +254,31 @@ setup(
       expect(patched.status(), `promoting ${role} through ${ADMIN_USERS_URL}`).toBe(200);
     }
 
+    // -----------------------------------------------------------------------
+    // The two Timelines personas: a row each, a cockpit role, a module grant --
+    // all through the same panel API a human administrator uses.
+    // -----------------------------------------------------------------------
+
+    for (const persona of MODULE_PERSONAS) {
+      const spec = E2E_MODULE_PERSONAS[persona];
+      await writePersonaJar(browser, origin, persona);
+      const context = await personaSessionRequest(playwright, origin, persona);
+      expect((await context.get(STATE_URL)).status(), `${persona}'s first request`).toBe(403);
+      await context.dispose();
+      if (spec.role !== 'pending') {
+        const promoted = await admin.patch(ADMIN_USERS_URL, {
+          headers: { 'Content-Type': 'application/json' },
+          data: JSON.stringify({ sub: spec.sub, role: spec.role }),
+        });
+        expect(promoted.status(), `promoting ${persona} to ${spec.role}`).toBe(200);
+      }
+      const granted = await admin.patch(ADMIN_USERS_URL, {
+        headers: { 'Content-Type': 'application/json' },
+        data: JSON.stringify({ sub: spec.sub, timelines: spec.timelines }),
+      });
+      expect(granted.status(), `granting ${persona} Timelines ${spec.timelines}`).toBe(200);
+    }
+
     const listing = await admin.get(ADMIN_USERS_URL);
     expect(listing.status()).toBe(200);
     const { users } = (await listing.json()) as UserListing;
@@ -232,6 +292,8 @@ setup(
       [E2E_SUBS.viewer]: 'viewer',
       [E2E_SUBS.editor]: 'editor',
       [E2E_SUBS.pending]: 'pending',
+      [E2E_MODULE_PERSONAS.tlWriterViewer.sub]: 'viewer',
+      [E2E_MODULE_PERSONAS.tlReaderPending.sub]: 'pending',
     });
     await admin.dispose();
 

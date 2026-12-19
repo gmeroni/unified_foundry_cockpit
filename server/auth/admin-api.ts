@@ -41,7 +41,9 @@ import {
   setAppUserRole,
   wouldRemoveLastAdmin,
   type AdminChange,
+  type AppUser,
 } from '../../db/roles.ts';
+import { listModuleGrants, setModuleLevel, type ModuleLevel } from '../../db/modules.ts';
 import { parseAdminEdit, parseAdminTarget } from '../../db/adminWire.ts';
 import { failureReference } from '../../db/reference.ts';
 import type { PgDatabase } from '../../db/pg.ts';
@@ -98,6 +100,36 @@ function respondToChange(change: AdminChange): Response {
 }
 
 /**
+ * What a change to your OWN Timelines level is told.
+ *
+ * REFUSED, NOT IGNORED. An admin holds write on every module whatever the grant
+ * table says (server/auth/module-access.ts), so a self-grant could change
+ * nothing today and would only start to matter if the admin were later demoted
+ * -- a grant made by the person it benefits. Another admin can make that grant.
+ */
+export const OWN_TIMELINES_ERROR =
+  'Your own Timelines level cannot be changed here: an admin already has write access on ' +
+  'every module. Nothing was changed. Ask another admin if you need a specific grant kept.';
+
+/**
+ * A user as the panel lists them: the account plus its Timelines level.
+ *
+ * ADMINS SHOW `write`, because that is what they hold whatever the table says;
+ * everyone else shows the stored grant, and an absent row reads `none`.
+ */
+export type AdminListedUser = AppUser & { readonly timelines: ModuleLevel };
+
+export function withTimelines(
+  users: readonly AppUser[],
+  grants: ReadonlyMap<string, ModuleLevel>,
+): AdminListedUser[] {
+  return users.map((user) => ({
+    ...user,
+    timelines: user.role === 'admin' ? 'write' : (grants.get(user.sub) ?? 'none'),
+  }));
+}
+
+/**
  * The store, as a PROVIDER rather than a store.
  *
  * THE SAME SHAPE db/api.ts's `handleStateRequest` TAKES, and for the sharper
@@ -116,7 +148,10 @@ export type AdminStoreProvider = () => Promise<PgDatabase>;
 
 /** `GET /api/admin/users`. Every row, oldest first. */
 export async function handleAdminList(openStore: AdminStoreProvider): Promise<Response> {
-  return json(200, { users: await listAppUsers(await openStore()) });
+  const db = await openStore();
+  const users = await listAppUsers(db);
+  const grants = await listModuleGrants(db, 'timelines');
+  return json(200, { users: withTimelines(users, grants) });
 }
 
 /**
@@ -136,9 +171,21 @@ export async function handleAdminPatch(
   if (!parsed.ok) return json(400, { error: parsed.error });
   const { sub, edit } = parsed.request;
 
+  // A module grant to yourself is refused before the store is opened.
+  if (edit.kind === 'timelines' && sub === actorSub) {
+    return json(400, { error: OWN_TIMELINES_ERROR });
+  }
+
   // AFTER the parse, which is the whole point of the provider. See
   // `AdminStoreProvider`.
   const db = await openStore();
+  if (edit.kind === 'timelines') {
+    const granted = await setModuleLevel(db, sub, 'timelines', edit.level, actorSub);
+    if (!granted.ok) return json(404, { error: NO_SUCH_USER_ERROR });
+    const user = await readAppUser(db, sub);
+    if (user === null) return json(404, { error: NO_SUCH_USER_ERROR });
+    return json(200, { user: withTimelines([user], new Map([[sub, granted.level]]))[0] });
+  }
   const change =
     edit.kind === 'role'
       ? await setAppUserRole(db, sub, edit.role, actorSub)

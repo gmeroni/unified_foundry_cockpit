@@ -38,12 +38,14 @@
 // working copy (`node_modules/next/dist/docs/` is unreadable here), and the
 // admin API is not where an unverified framework signature belongs.
 
+import { isModuleLevel, type ModuleLevel } from './modules.ts';
 import { isRole, type Role } from './roles.ts';
 
 /** What the panel asked for, once it has been parsed. */
 export type AdminEdit =
   | { readonly kind: 'role'; readonly role: Role }
-  | { readonly kind: 'revoked'; readonly revoked: boolean };
+  | { readonly kind: 'revoked'; readonly revoked: boolean }
+  | { readonly kind: 'timelines'; readonly level: ModuleLevel };
 
 /** An edit, and who it is about. */
 export interface AdminRequest {
@@ -70,7 +72,8 @@ export type AdminTargetResult =
  */
 export const INVALID_EDIT =
   'The request body must be {"sub": "<identifier>"} plus exactly one of ' +
-  '{"role": "pending"|"viewer"|"editor"|"admin"} or {"revoked": true|false}.';
+  '{"role": "pending"|"viewer"|"editor"|"admin"}, {"revoked": true|false} or ' +
+  '{"timelines": "none"|"read"|"write"}.';
 
 /** What a rejected DELETE body is told. Same rule: the contract, never the input. */
 export const INVALID_TARGET = 'The request body must be {"sub": "<identifier>"} and nothing else.';
@@ -147,6 +150,14 @@ export function parseAdminEdit(body: string): AdminEditResult {
     // typed one of them meant something they did not get.
     if (typeof revoked !== 'boolean') return { ok: false, error: INVALID_EDIT };
     return { ok: true, request: { sub, edit: { kind: 'revoked', revoked } } };
+  }
+
+  if (Object.hasOwn(record, 'timelines')) {
+    const level = record['timelines'];
+    // The module axis (db/modules.ts). Same single-change rule as the other two,
+    // so a Timelines grant and a role change never share a body.
+    if (!isModuleLevel(level)) return { ok: false, error: INVALID_EDIT };
+    return { ok: true, request: { sub, edit: { kind: 'timelines', level } } };
   }
 
   return { ok: false, error: INVALID_EDIT };

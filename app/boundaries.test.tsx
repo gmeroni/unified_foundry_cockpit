@@ -35,6 +35,7 @@ import DataError from './(cockpit)/data/error';
 import DemandError from './(cockpit)/demand/error';
 import RoadmapError from './(cockpit)/roadmap/error';
 import RootError from './error';
+import TimelinesError from './(timelines)/error';
 import GlobalError from './global-error';
 
 const boom = () => new Error('boom') as Error & { digest?: string };
@@ -124,6 +125,28 @@ describe('the boundary modules', () => {
       const host = screen.getByRole('alert').parentElement;
       expect(host).toHaveClass('state-page');
       expect(host).not.toHaveClass('state-page--in-shell');
+    });
+  });
+
+  describe('(timelines)/error.tsx', () => {
+    it('names Timelines and promises no autosave, because the board queue unmounts with the page', () => {
+      render(<TimelinesError error={boom()} reset={() => {}} />);
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Timelines');
+      expect(screen.getByRole('alert')).not.toHaveTextContent('autosave');
+    });
+
+    it('stays in the shell, because the Timelines top bar did not fail', () => {
+      render(<TimelinesError error={boom()} reset={() => {}} />);
+      expect(screen.getByRole('alert').parentElement).toHaveClass('state-page--in-shell');
+    });
+
+    it('refreshes AND resets, so Try again re-asks the server', async () => {
+      const user = userEvent.setup();
+      const reset = vi.fn();
+      render(<TimelinesError error={boom()} reset={reset} />);
+      await user.click(screen.getByRole('button', { name: /try again/i }));
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(reset).toHaveBeenCalledOnce();
     });
   });
 

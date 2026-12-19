@@ -299,6 +299,66 @@ export const STORAGE_STATE: Readonly<Record<Role, string>> = {
 };
 
 /**
+ * Two more identities, for the Timelines module's second permission axis.
+ *
+ * NOT IN `E2E_SUBS`, deliberately. That record is `Record<Role, string>` and
+ * every cockpit authz, money and smoke spec iterates it, asserting what each
+ * ROLE sees in the cockpit. These two are defined by a role AND a module grant,
+ * and adding them there would make the cockpit specs assert things about
+ * Timelines grants they know nothing of.
+ *
+ *   tlWriterViewer   viewer in the cockpit, write on Timelines -- the
+ *                    "read everything else, write the plans" case the admin
+ *                    panel exists to express.
+ *   tlReaderPending  pending in the cockpit (so: nothing there), read on
+ *                    Timelines -- a Timelines-only person.
+ *
+ * e2e/auth.setup.ts creates both through the app's own API, exactly as it does
+ * the four roles, and grants the levels through PATCH /api/admin/users.
+ */
+export type ModulePersona = 'tlWriterViewer' | 'tlReaderPending';
+
+export interface ModulePersonaSpec {
+  readonly sub: string;
+  readonly role: Role;
+  readonly timelines: 'read' | 'write';
+}
+
+export const E2E_MODULE_PERSONAS: Readonly<Record<ModulePersona, ModulePersonaSpec>> = {
+  tlWriterViewer: { sub: 'auth0|e2e-tl-writer', role: 'viewer', timelines: 'write' },
+  tlReaderPending: { sub: 'auth0|e2e-tl-reader', role: 'pending', timelines: 'read' },
+};
+
+export const MODULE_PERSONAS = ['tlWriterViewer', 'tlReaderPending'] as const;
+
+export const PERSONA_STORAGE_STATE: Readonly<Record<ModulePersona, string>> = {
+  tlWriterViewer: `${AUTH_STATE_DIR}/tl-writer.json`,
+  tlReaderPending: `${AUTH_STATE_DIR}/tl-reader.json`,
+};
+
+/** As `seededSessionCookie`, for a module persona. */
+export function personaSessionCookie(persona: ModulePersona): Promise<string> {
+  return fixtureSessionCookie(['swk'], E2E_MODULE_PERSONAS[persona].sub, sessionSecret());
+}
+
+/** As `storedSessionCookie`, for a module persona's jar. */
+export function personaStoredCookie(persona: ModulePersona): string {
+  return cookieFromJar(PERSONA_STORAGE_STATE[persona], persona);
+}
+
+/** As `sessionRequest`, for a module persona. */
+export function personaSessionRequest(
+  playwright: RequestFactory,
+  baseURL: string,
+  persona: ModulePersona,
+): Promise<APIRequestContext> {
+  return playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { cookie: personaStoredCookie(persona) },
+  });
+}
+
+/**
  * A real, correctly-encrypted session cookie VALUE for one of the four
  * identities.
  *
@@ -384,8 +444,10 @@ export function sessionRequest(
 }
 
 export function storedSessionCookie(role: Role = DEFAULT_SPEC_ROLE): string {
-  const path = STORAGE_STATE[role];
+  return cookieFromJar(STORAGE_STATE[role], role);
+}
 
+function cookieFromJar(path: string, who: string): string {
   // THE MISSING-FILE CASE IS CAUGHT SEPARATELY, and it is not hypothetical: a
   // run on this working copy lost `.auth/editor.json` BETWEEN two tests, after
   // the setup project had written it and one spec had already read it. The
@@ -418,7 +480,7 @@ export function storedSessionCookie(role: Role = DEFAULT_SPEC_ROLE): string {
     // Loud, and by name: the alternative is eighteen specs failing at a landmark
     // with a 401 three frames down the stack, which is what happened.
     throw new Error(
-      `${path} holds no ${SESSION_COOKIE}. The setup project did not write the ${role} jar.`,
+      `${path} holds no ${SESSION_COOKIE}. The setup project did not write the ${who} jar.`,
     );
   }
   return `${cookie.name}=${cookie.value}`;

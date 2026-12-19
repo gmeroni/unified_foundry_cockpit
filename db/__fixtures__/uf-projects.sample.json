@@ -1,0 +1,661 @@
+{
+  "version": 3,
+  "owners": [
+    {
+      "name": "Person A",
+      "color": "#4F6DA3",
+      "area": "Area One",
+      "role": "Lead",
+      "email": "a@example.com",
+      "full": "Person Alpha"
+    },
+    {
+      "name": "Person B",
+      "color": "#4F6DA3",
+      "area": "Area One",
+      "role": "",
+      "email": "b@example.com",
+      "full": "Person Bravo"
+    },
+    {
+      "name": "Person C",
+      "color": "#C2903A",
+      "area": "Area Two",
+      "role": "Analyst",
+      "email": "",
+      "full": ""
+    },
+    {
+      "name": " Person D ",
+      "color": "#C2903A",
+      "area": "Area Two",
+      "role": "Analyst",
+      "email": "d@example.com",
+      "full": "Person Delta"
+    },
+    {
+      "name": "Person E",
+      "color": "#6A9A72",
+      "area": "Area Three",
+      "role": "",
+      "email": "e@example.com"
+    },
+    {
+      "name": "Person F",
+      "color": "#6A9A72",
+      "area": "Area Three",
+      "role": "",
+      "email": "f@example.com",
+      "full": "Person Foxtrot"
+    },
+    {
+      "name": "Person G",
+      "color": "#7E5C93",
+      "area": "Side Team",
+      "role": "Support",
+      "email": "g@example.com",
+      "full": "Person Golf"
+    },
+    {
+      "name": "Vendor Co",
+      "color": "#2F6F6A",
+      "area": "External",
+      "role": "",
+      "email": "v@example.com",
+      "full": "Vendor"
+    },
+    {
+      "name": "Person Unused",
+      "color": "#A47D5B",
+      "area": "Area One",
+      "role": "Spare",
+      "email": "u@example.com",
+      "full": "Person Unused"
+    }
+  ],
+  "areas": ["Area One", "Area Two", "Area Three", "External"],
+  "projects": [
+    {
+      "id": "h1",
+      "name": "Harbour Intake ",
+      "lead": "Person A",
+      "tasks": [
+        {
+          "owner": "Person A",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "a00",
+          "level": 2,
+          "name": "Orphan prep",
+          "num": 1
+        },
+        {
+          "owner": "Person A",
+          "co": "",
+          "start": "2026-03-02",
+          "end": "2026-03-03",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "a01",
+          "level": 3,
+          "name": "Orphan sub",
+          "num": 2
+        },
+        {
+          "owner": "Person B",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "a02",
+          "level": 1,
+          "name": "Phase One",
+          "num": 3,
+          "cstatus": "In corso",
+          "collapsed": true
+        },
+        {
+          "owner": "",
+          "co": "",
+          "start": "2026-03-02",
+          "end": "2026-03-03",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "a03",
+          "level": 3,
+          "name": "Promoted sub",
+          "num": 4
+        },
+        {
+          "owner": "Person B",
+          "co": "Person C",
+          "start": "2026-03-02",
+          "end": "2026-03-06",
+          "status": "In corso",
+          "pct": 50,
+          "id": "a04",
+          "level": 2,
+          "name": "Item A",
+          "sp": 2,
+          "tags": "alpha; beta ;Alpha;;",
+          "num": 5,
+          "deps": ["a11"],
+          "ado": {
+            "id": 1001,
+            "snap": "[\"s1\",\"s2\"]"
+          }
+        },
+        {
+          "owner": "Person C",
+          "co": "",
+          "start": "2026-03-09",
+          "end": "2026-03-05",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "a05",
+          "level": 3,
+          "name": "Sub A1",
+          "sp": 2.5,
+          "num": 6
+        },
+        {
+          "owner": "",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Da iniziare",
+          "pct": 0,
+          "id": "a06",
+          "level": 2,
+          "name": "Item B",
+          "sp": 0,
+          "num": 5,
+          "deps": ["a04"],
+          "dmeta": {
+            "a04": {
+              "ty": "SS",
+              "lag": 2
+            }
+          }
+        },
+        {
+          "owner": "Person D",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "a07",
+          "level": 2,
+          "name": "Container item",
+          "num": 7,
+          "cstatus": "On hold"
+        },
+        {
+          "owner": "Ghost Person",
+          "co": "",
+          "start": "2026-03-16",
+          "end": "2026-03-18",
+          "status": "Bloccato",
+          "pct": 0,
+          "id": "a08",
+          "level": 3,
+          "name": "Sub C1",
+          "num": 8,
+          "deps": ["a04"],
+          "dmeta": {
+            "a04": {
+              "ty": "FF",
+              "lag": -1
+            }
+          },
+          "ado": {
+            "snap": "[\"awaiting\"]"
+          }
+        },
+        {
+          "owner": "",
+          "co": "",
+          "start": "2026-03-20",
+          "end": "2026-03-24",
+          "status": "Completato",
+          "pct": 100,
+          "id": "a09",
+          "level": 2,
+          "name": "Item D",
+          "ms": true,
+          "num": 9,
+          "deps": ["a02"]
+        },
+        {
+          "owner": "Person D",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "a10",
+          "level": 1,
+          "name": "Phase Two",
+          "num": 10
+        },
+        {
+          "owner": "",
+          "co": "",
+          "start": "2026-04-01",
+          "end": "2026-04-10",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "a11",
+          "level": 2,
+          "name": "Item E",
+          "num": 11,
+          "deps": ["a02", "a02", "a11", "zzzz", "a06"],
+          "dmeta": {
+            "a02": {
+              "ty": "SF",
+              "lag": 3
+            },
+            "a09": {
+              "ty": "FS",
+              "lag": 4
+            }
+          }
+        },
+        {
+          "owner": "",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Weird",
+          "pct": 150,
+          "id": "a12",
+          "level": 2,
+          "name": "Item F",
+          "sp": 40,
+          "num": 12,
+          "dep": "a11",
+          "dtype": "FF",
+          "lag": 1
+        },
+        {
+          "owner": "Vendor Co",
+          "co": "",
+          "start": "2026-04-13",
+          "end": "",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "a13",
+          "level": 2,
+          "name": "Item G",
+          "sp": 0.5,
+          "tags": "Gamma",
+          "num": 13
+        },
+        {
+          "owner": "",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "a14",
+          "level": 1,
+          "name": "Empty phase",
+          "num": 14
+        }
+      ],
+      "planClosed": true,
+      "md": 12.5,
+      "bg": "bg1",
+      "areaPath": "Fixture\\Harbour",
+      "ado": {
+        "id": 9001,
+        "snap": "[\"f\"]"
+      }
+    },
+    {
+      "id": "q2",
+      "name": "Quay Reporting",
+      "lead": "",
+      "tasks": [
+        {
+          "owner": "Person E",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "b00",
+          "level": 1,
+          "name": "Intake",
+          "num": 1
+        },
+        {
+          "owner": "Person E",
+          "co": "",
+          "start": "2026-05-04",
+          "end": "2026-05-08",
+          "status": "Completato",
+          "pct": 100,
+          "id": "b01",
+          "level": 2,
+          "name": "Source survey",
+          "sp": 1,
+          "num": 2,
+          "ado": {
+            "id": 2001,
+            "snap": "[\"b\"]"
+          }
+        },
+        {
+          "owner": "Person F",
+          "co": "",
+          "start": "2026-05-11",
+          "end": "2026-05-15",
+          "status": "In corso",
+          "pct": 0,
+          "id": "b02",
+          "level": 2,
+          "name": "Source survey",
+          "sp": 3,
+          "num": 3,
+          "deps": ["b01"]
+        },
+        {
+          "owner": "",
+          "co": "",
+          "start": "2026-05-11",
+          "end": "2026-05-12",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "b03",
+          "level": 4,
+          "name": "Level four"
+        },
+        {
+          "owner": "",
+          "co": "",
+          "start": "2026-02-30",
+          "end": "soon",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "b04",
+          "level": 2,
+          "name": "Bad dates",
+          "num": 3,
+          "tags": " ; "
+        },
+        {
+          "owner": "Person G",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "b05",
+          "level": 1,
+          "name": "Delivery",
+          "num": 6
+        },
+        {
+          "owner": "person g",
+          "co": "",
+          "start": "2026-05-18",
+          "end": "2026-05-29",
+          "status": "On hold",
+          "pct": 0,
+          "id": "b06",
+          "level": 2,
+          "name": "Build report",
+          "sp": 5,
+          "num": 7,
+          "deps": ["b02", "b05"]
+        },
+        {
+          "owner": "",
+          "co": "",
+          "start": "2026-06-01",
+          "end": "2026-06-01",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "b07",
+          "level": 2,
+          "name": "Ship report",
+          "ms": true,
+          "num": 8,
+          "deps": ["b06"],
+          "dmeta": {
+            "b06": {
+              "ty": "FS",
+              "lag": 999
+            }
+          }
+        }
+      ],
+      "planClosed": true,
+      "bg": "bg-gone"
+    },
+    {
+      "id": "d3",
+      "name": "Dock Migration",
+      "lead": "person a",
+      "tasks": [
+        {
+          "owner": "Person A",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "c00",
+          "level": 1,
+          "name": "Plan",
+          "num": 1
+        },
+        {
+          "owner": "Person A",
+          "co": "",
+          "start": "2026-07-06",
+          "end": "2026-07-10",
+          "status": "In corso",
+          "pct": 0,
+          "id": "c01",
+          "level": 2,
+          "name": "Inventory",
+          "sp": 4,
+          "num": 2
+        },
+        {
+          "owner": "Person B",
+          "co": "",
+          "start": "2026-07-13",
+          "end": "2026-07-17",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "c02",
+          "level": 2,
+          "name": "Cutover plan",
+          "sp": 2,
+          "num": 3,
+          "deps": ["c01"]
+        },
+        {
+          "owner": "Vendor Co",
+          "co": "",
+          "start": "",
+          "end": "",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "c03",
+          "level": 1,
+          "name": "Run",
+          "num": 4
+        },
+        {
+          "owner": "Vendor Co",
+          "co": "Person B",
+          "start": "2026-07-20",
+          "end": "2026-08-07",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "c04",
+          "level": 2,
+          "name": "Migrate wave one",
+          "sp": 10,
+          "num": 5,
+          "deps": ["c02"],
+          "dmeta": {
+            "c02": {
+              "ty": "SS",
+              "lag": -2
+            }
+          },
+          "ado": {
+            "id": 3001,
+            "snap": "[\"c\"]"
+          }
+        },
+        {
+          "owner": "Person B",
+          "co": "",
+          "start": "2026-08-03",
+          "end": "2026-08-07",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "c05",
+          "level": 3,
+          "name": "Wave one checks",
+          "num": 6
+        },
+        {
+          "owner": "",
+          "co": "",
+          "start": "2026-08-10",
+          "end": "2026-08-14",
+          "status": "Da avviare",
+          "pct": 0,
+          "id": "c06",
+          "level": 2,
+          "name": "Decommission",
+          "sp": 1,
+          "num": 7,
+          "deps": ["c04"]
+        }
+      ],
+      "planClosed": false,
+      "md": 0,
+      "bg": "bg2",
+      "areaSub": "Fixture\\Dock",
+      "ado": {
+        "id": "abc",
+        "snap": ""
+      }
+    }
+  ],
+  "backlog": [
+    {
+      "id": "k1",
+      "owner": "Person A",
+      "project": "",
+      "type": "Email",
+      "desc": "<p>Reply</p>",
+      "start": "",
+      "end": "",
+      "status": "Da avviare"
+    },
+    {
+      "id": "k2",
+      "owner": "Person B",
+      "project": "",
+      "type": "-",
+      "desc": "",
+      "start": "",
+      "end": "",
+      "status": "In corso"
+    }
+  ],
+  "backlogRich": true,
+  "backlogAreas": {
+    "Area One": {
+      "visible": true,
+      "url": ""
+    },
+    "Area Two": {
+      "visible": false,
+      "url": ""
+    }
+  },
+  "blTypes": ["Email", "Altro"],
+  "share": {
+    "to": "",
+    "cc": "",
+    "subject": "Plan",
+    "body": "",
+    "link": ""
+  },
+  "titles": {
+    "app": "",
+    "plan": ""
+  },
+  "theme": {},
+  "devops": {
+    "areaRoot": "Fixture",
+    "url": "",
+    "stateMap": {},
+    "last": {
+      "name": "x.csv",
+      "items": [
+        {
+          "key": "P:h1"
+        },
+        {
+          "key": "R:1001"
+        }
+      ]
+    },
+    "removed": [
+      {
+        "id": 5
+      }
+    ]
+  },
+  "changeLog": [
+    {
+      "id": "l1",
+      "at": "2026-12-14T10:00:00.000Z",
+      "by": "Person A",
+      "kind": "edit",
+      "pid": "h1",
+      "field": "Name",
+      "from": "x",
+      "to": "y"
+    },
+    {
+      "id": "l2",
+      "at": "2026-12-14T11:00:00.000Z",
+      "by": "Person B",
+      "kind": "add",
+      "pid": "q2"
+    }
+  ],
+  "budgetGroups": [
+    {
+      "id": "bg1",
+      "name": "Run budget",
+      "md": 100
+    },
+    {
+      "id": "bg2",
+      "name": "Change budget",
+      "md": 55.5
+    }
+  ],
+  "savedAt": "2026-12-17T11:16:00.000Z",
+  "savedBy": "Person A",
+  "epoch": 0
+}

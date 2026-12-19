@@ -1,0 +1,1413 @@
+/* Timelines table: grid, cells, editors, filters, row drag, and the shared
+   pickers the table owns (popup, menu, calendar, person picker, status, avatar).
+   Scoped under .tl-root. See docs/timelines/design.md sections 5 and 6.
+
+   GEOMETRY COMES FROM CUSTOM PROPERTIES SET BY THE PANE: --tl-cols (the grid
+   template shared by the header and every row), --tl-left-num / --tl-left-name
+   (sticky offsets of the frozen columns). Row heights are inline, exactly the
+   row model's entry height, so the Gantt pane's rows line up.
+
+   NO TRANSLUCENCY, NO `transition: all`: only transform and opacity animate, each
+   with a reduced-motion variant next to it. Colours are tokens only. */
+
+/* ---- Pane and grid -------------------------------------------------------- */
+
+.tl-root .tl-table {
+  position: relative;
+  flex: none;
+  background: var(--c-surface);
+  color: var(--c-text);
+  overflow-x: clip;
+}
+
+/* In split and Gantt layouts the pane is the opaque sticky-left gutter of the
+   board's 2D scroller; the Splitter draws the divider after it. */
+.tl-root .tl-table--split,
+.tl-root .tl-table--gantt {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  border-right: 1px solid var(--c-border);
+}
+
+.tl-root .tl-grid {
+  position: relative;
+  min-width: 100%;
+}
+
+.tl-root .tl-headwrap {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: var(--tl-head-h, 56px);
+  box-sizing: border-box;
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-border-strong);
+}
+
+.tl-root .tl-thead,
+.tl-root .tl-trow {
+  display: grid;
+  grid-template-columns: var(--tl-cols);
+}
+
+.tl-root .tl-thead {
+  height: 100%;
+  align-items: end;
+}
+
+.tl-root .tl-tbody {
+  position: relative;
+}
+
+.tl-root .tl-morecols {
+  position: absolute;
+  top: 0;
+  right: 40px;
+  height: 24px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.tl-root .tl-morecols:hover {
+  background: var(--tl-row-hover);
+  color: var(--c-text);
+}
+
+/* ---- Header cells --------------------------------------------------------- */
+
+.tl-root .tl-th {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 32px;
+  min-width: 0;
+  padding: 0 var(--sp-2);
+  box-sizing: border-box;
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.tl-root .tl-th.is-right {
+  justify-content: flex-end;
+}
+
+.tl-root .tl-th--gutter {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  justify-content: center;
+  padding: 0;
+}
+
+.tl-root .tl-th--num {
+  position: sticky;
+  left: var(--tl-left-num);
+  z-index: 6;
+}
+
+.tl-root .tl-th--name {
+  position: sticky;
+  left: var(--tl-left-name);
+  z-index: 6;
+}
+
+.tl-root .tl-th__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--sp-1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-root button.tl-th__label {
+  cursor: pointer;
+}
+
+/* The label text is the flex item that shrinks; text-overflow does not apply to
+   a flex container's own text, so the inner span carries the ellipsis. */
+.tl-root .tl-th__label > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-root button.tl-th__label:hover {
+  background: var(--tl-row-hover);
+  color: var(--c-text);
+}
+
+.tl-root .tl-th__filter {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.tl-root .tl-th:hover .tl-th__filter,
+.tl-root .tl-th:focus-within .tl-th__filter,
+.tl-root .tl-th__filter.is-on {
+  opacity: 1;
+}
+
+.tl-root .tl-th__filter.is-on {
+  color: var(--c-accent);
+}
+
+.tl-root .tl-th__filter:hover {
+  background: var(--tl-row-hover);
+}
+
+/* 24px hit zone on the header's right edge; the 1px line shows on hover. */
+.tl-root .tl-resizer {
+  position: absolute;
+  top: 0;
+  right: -12px;
+  z-index: 7;
+  width: 24px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.tl-root .tl-resizer::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 11px;
+  width: 1px;
+  background: var(--c-border-strong);
+  opacity: 0;
+}
+
+.tl-root .tl-resizer:hover::after,
+.tl-root .tl-resizer:focus-visible::after {
+  opacity: 1;
+}
+
+/* ---- Rows ------------------------------------------------------------------ */
+
+.tl-root .tl-trow {
+  position: relative;
+  box-sizing: border-box;
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--tl-grid);
+  scroll-margin-top: var(--tl-head-h, 56px);
+  transition: transform 100ms ease-out;
+}
+
+.tl-root .tl-trow--group {
+  border-top: 1px solid var(--c-border-strong);
+  background: var(--c-surface);
+}
+
+.tl-root .tl-trow:hover:not(.tl-trow--footer, .tl-trow--add, .tl-trow--addgroup) {
+  background: var(--tl-row-hover);
+}
+
+.tl-root .tl-trow.is-selected,
+.tl-root .tl-trow.is-selected:hover {
+  background: var(--tl-row-selected);
+}
+
+.tl-root .tl-trow--footer {
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-trow.is-dragging {
+  z-index: 5;
+  transform: scale(1.01);
+  box-shadow: var(--sh-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-root .tl-trow {
+    transition: none;
+  }
+
+  .tl-root .tl-trow.is-dragging {
+    transform: none;
+  }
+}
+
+.tl-root .tl-tcell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 var(--sp-2);
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--c-text);
+  scroll-margin-left: var(--tl-left-name);
+}
+
+.tl-root .tl-tcell > span,
+.tl-root .tl-tcell > a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-root .tl-tcell.is-right {
+  justify-content: flex-end;
+}
+
+.tl-root .tl-tcell.is-derived {
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-tcell--gutter,
+.tl-root .tl-tcell--num,
+.tl-root .tl-tcell--name {
+  position: sticky;
+  z-index: 1;
+  background: inherit;
+}
+
+.tl-root .tl-tcell--gutter {
+  left: 0;
+  padding: 0;
+}
+
+.tl-root .tl-tcell--num {
+  left: var(--tl-left-num);
+}
+
+.tl-root .tl-tcell--num[role='gridcell'] {
+  color: var(--c-text-muted);
+  cursor: pointer;
+}
+
+.tl-root .tl-tcell--name {
+  left: var(--tl-left-name);
+  padding-left: 0;
+  font-size: var(--fs-md);
+}
+
+.tl-root .tl-tcell--menu {
+  justify-content: center;
+  padding: 0;
+}
+
+.tl-root .tl-tcell--fill {
+  grid-column: 4 / -1;
+}
+
+.tl-root .tl-tcell.is-editable {
+  cursor: text;
+}
+
+.tl-root .tl-tcell.is-editable.tl-tcell--status,
+.tl-root .tl-tcell.is-editable.tl-tcell--owner,
+.tl-root .tl-tcell.is-editable.tl-tcell--coOwner,
+.tl-root .tl-tcell.is-editable.tl-tcell--effort {
+  cursor: pointer;
+}
+
+.tl-root .tl-tcell.is-editable:hover:not(.is-editing) {
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+}
+
+.tl-root .tl-tcell.is-editing {
+  z-index: 2;
+  overflow: visible;
+  background: var(--c-surface);
+  box-shadow: inset 0 0 0 1px var(--c-accent);
+  cursor: default;
+}
+
+.tl-root .tl-tcell.is-invalid {
+  overflow: visible;
+  z-index: 2;
+  box-shadow: inset 0 0 0 1px var(--c-deficit);
+}
+
+.tl-root .tl-tcell--add {
+  gap: var(--sp-1);
+  padding-left: var(--sp-2);
+}
+
+.tl-root .tl-tcell--add .tl-add__plus {
+  flex: none;
+  color: var(--c-text-muted);
+}
+
+/* Late rows: the End date reads in the late ink. */
+.tl-root .tl-late {
+  color: var(--tl-late);
+  font-weight: 600;
+}
+
+.tl-root .tl-late__word {
+  font-weight: 600;
+}
+
+.tl-root .tl-num {
+  color: var(--c-text-muted);
+}
+
+.tl-root mark {
+  background: var(--c-warn-weak);
+  color: var(--c-text);
+}
+
+.tl-root .tl-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Validation sentence under the cell. */
+.tl-root .tl-cell__msg,
+.tl-root .tl-date__msg {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 8;
+  width: max-content;
+  max-width: 260px;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--c-deficit);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-deficit);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: var(--lh-tight);
+  white-space: normal;
+  box-shadow: var(--sh-1);
+}
+
+/* ---- Name cell -------------------------------------------------------------- */
+
+.tl-root .tl-name {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding-left: calc((var(--tl-level) - 1) * 16px);
+}
+
+.tl-root .tl-name__guides {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc((var(--tl-level) - 1) * 16px);
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--tl-guide) 0 1px,
+    transparent 1px 16px
+  );
+  background-position: 12px 0;
+  pointer-events: none;
+}
+
+.tl-root .tl-chevron,
+.tl-root .tl-chevron-spacer {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.tl-root .tl-chevron {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-muted);
+  cursor: pointer;
+}
+
+.tl-root .tl-chevron:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.tl-root .tl-chevron svg {
+  transition: transform 150ms ease-out;
+}
+
+.tl-root .tl-chevron[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-root .tl-chevron svg {
+    transition: none;
+  }
+}
+
+/* The group colour is a 12px mark before the name, never a coloured edge. */
+.tl-root .tl-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.tl-root .tl-name__ms {
+  flex: none;
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-name__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+
+.tl-root .tl-name.is-container .tl-name__text {
+  font-weight: 500;
+}
+
+.tl-root .tl-name--l1 .tl-name__text {
+  font-weight: 600;
+}
+
+.tl-root .tl-name__count {
+  flex: none;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* ---- Gutter: grip, checkbox, row menu --------------------------------------- */
+
+.tl-root .tl-grip,
+.tl-root .tl-rowmenu {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-grip {
+  width: 24px;
+  height: 32px;
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+}
+
+.tl-root .tl-grip[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.tl-root .tl-rowmenu {
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.tl-root .tl-th .tl-rowmenu,
+.tl-root .tl-rowmenu:focus-visible,
+.tl-root .tl-grip:focus-visible,
+.tl-root .tl-trow:hover .tl-grip,
+.tl-root .tl-trow:hover .tl-rowmenu,
+.tl-root .tl-trow:focus-within .tl-grip,
+.tl-root .tl-trow:focus-within .tl-rowmenu {
+  opacity: 1;
+}
+
+.tl-root .tl-rowmenu:hover {
+  background: var(--tl-row-hover);
+  color: var(--c-text);
+}
+
+.tl-root .tl-check-input {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tl-root .tl-check-input::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 3px;
+  background: var(--c-surface);
+}
+
+.tl-root .tl-check-input:checked::before,
+.tl-root .tl-check-input:indeterminate::before {
+  border-color: var(--c-accent);
+  background: var(--c-accent);
+}
+
+.tl-root .tl-check-input:checked::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 8px;
+  border: solid var(--c-accent-text);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.tl-root .tl-check-input:indeterminate::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 2px;
+  background: var(--c-accent-text);
+}
+
+.tl-root .tl-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 3px;
+  background: var(--c-surface);
+  color: var(--c-accent-text);
+}
+
+.tl-root .tl-check.is-on {
+  border-color: var(--c-accent);
+  background: var(--c-accent);
+}
+
+/* ---- Cell content ------------------------------------------------------------ */
+
+.tl-root .tl-person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.tl-root .tl-person__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-root .tl-person__name.is-empty {
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-avatar {
+  --tl-person: var(--tl-group-8);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  border: 1px solid var(--tl-person);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tl-person) 16%, var(--c-surface));
+  color: var(--c-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.tl-root .tl-avatar--24 {
+  width: 24px;
+  height: 24px;
+}
+
+.tl-root .tl-avatar--20 {
+  width: 20px;
+  height: 20px;
+  font-size: 10px;
+}
+
+.tl-root .tl-avatar--former {
+  border-style: dashed;
+  border-color: var(--c-border-strong);
+  background: var(--c-surface);
+}
+
+.tl-root .tl-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.tl-root .tl-status--md {
+  font-size: var(--fs-md);
+}
+
+.tl-root .tl-status > svg {
+  flex: none;
+}
+
+/* THE WORD GIVES WAY, THE CHIP NEVER DOES: a narrow Status cell ellipsises
+   "In progress" before it would cut "Late" mid-word. */
+.tl-root .tl-status__word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-root .tl-status__auto {
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-status__late {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  color: var(--tl-late);
+  font-weight: 600;
+}
+
+.tl-root .tl-cell-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tl-root .tl-cell-button__chev {
+  flex: none;
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-tcell:not(.is-editable) .tl-cell-button__chev {
+  display: none;
+}
+
+.tl-root .tl-preds {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tl-root .tl-preds__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.tl-root .tl-preds__flag {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tl-root .tl-preds__more {
+  flex: none;
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-tags,
+.tl-root .tl-tags-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.tl-root .tl-chip {
+  display: inline-block;
+  max-width: 96px;
+  padding: 0 var(--sp-2);
+  overflow: hidden;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-pill);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  text-overflow: ellipsis;
+}
+
+.tl-root .tl-ado {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--c-accent);
+  text-decoration: underline;
+}
+
+/* ---- Footer roll-up ---------------------------------------------------------- */
+
+.tl-root .tl-dist {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid var(--c-text-muted);
+  border-radius: 3px;
+}
+
+.tl-root .tl-dist__seg {
+  min-width: 2px;
+  height: 100%;
+}
+
+.tl-root .tl-dist__seg--not-started {
+  background: var(--c-surface);
+}
+
+.tl-root .tl-dist__seg--in-progress {
+  background: color-mix(in srgb, var(--c-text-muted) 35%, var(--c-surface));
+}
+
+.tl-root .tl-dist__seg--done {
+  background: var(--c-text-muted);
+}
+
+.tl-root .tl-dist__seg--on-hold {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c-text-muted) 0 2px,
+    var(--c-surface) 2px 4px
+  );
+}
+
+/* ---- Add rows ----------------------------------------------------------------- */
+
+.tl-root .tl-add__input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-input);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-md);
+}
+
+.tl-root .tl-add__input::placeholder {
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-add__input:hover {
+  border-color: var(--c-border-strong);
+}
+
+.tl-root .tl-ghost-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 24px;
+  margin-left: var(--sp-2);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+.tl-root .tl-ghost-add:hover {
+  background: var(--tl-row-hover);
+  color: var(--c-text);
+}
+
+.tl-root .tl-tempty {
+  padding: var(--sp-7) var(--sp-4);
+}
+
+/* ---- Editors ------------------------------------------------------------------- */
+
+.tl-root .tl-editor {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+
+.tl-root .tl-trow[data-level='2'] .tl-tcell--name .tl-editor {
+  padding-left: 40px;
+}
+
+.tl-root .tl-trow[data-level='3'] .tl-tcell--name .tl-editor {
+  padding-left: 56px;
+}
+
+.tl-root .tl-trow[data-level='1'] .tl-tcell--name .tl-editor {
+  padding-left: 24px;
+}
+
+.tl-root .tl-editor__input,
+.tl-root .tl-editor__select {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--sp-1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: inherit;
+}
+
+.tl-root .tl-editor__input.is-right {
+  text-align: right;
+}
+
+.tl-root .tl-stepper {
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+}
+
+.tl-root .tl-stepper__btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+.tl-root .tl-stepper__btn:hover {
+  background: var(--tl-row-hover);
+}
+
+/* ---- Row drag -------------------------------------------------------------------- */
+
+.tl-root .tl-tbody[data-drop='line']::before,
+.tl-root .tl-tbody[data-drop='inside']::before {
+  content: '';
+  position: absolute;
+  top: var(--drop-y, 0);
+  right: 0;
+  left: calc(var(--tl-left-name, 104px) + var(--drop-x, 0px));
+  z-index: 6;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--tl-ghost);
+  pointer-events: none;
+}
+
+.tl-root .tl-tbody[data-drop='inside']::after {
+  content: '';
+  position: absolute;
+  top: var(--drop-y, 0);
+  left: calc(var(--tl-left-name, 104px) + var(--drop-x, 0px) - 4px);
+  z-index: 6;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  margin-top: -4px;
+  border: 2px solid var(--tl-ghost);
+  border-radius: 50%;
+  background: var(--c-surface);
+  pointer-events: none;
+}
+
+.tl-root .tl-tbody[data-drop='refused'],
+.tl-root .tl-tbody[data-drop='refused'] .tl-grip {
+  cursor: not-allowed;
+}
+
+.tl-root .tl-drag-badge {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  box-shadow: var(--sh-2);
+  pointer-events: none;
+}
+
+/* ---- Popup, menus, pickers (shared by the cells and the toolbar) ------------------- */
+
+.tl-root .tl-popup {
+  position: fixed;
+  inset: auto;
+  z-index: 60;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  max-height: min(360px, calc(100vh - 16px));
+  margin: 0;
+  padding: var(--sp-1);
+  overflow: auto;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--fs-md);
+  box-shadow: var(--sh-2);
+  animation: tl-pop 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes tl-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-root .tl-popup {
+    animation: tl-pop-fade 150ms linear both;
+  }
+
+  @keyframes tl-pop-fade {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+.tl-root .tl-menu {
+  min-width: 200px;
+}
+
+.tl-root .tl-menu__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.tl-root .tl-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tl-root .tl-menu__item:hover,
+.tl-root .tl-menu__item:focus {
+  background: var(--c-surface-2);
+}
+
+.tl-root .tl-menu__item[aria-disabled='true'] {
+  color: var(--c-text-muted);
+  cursor: default;
+}
+
+.tl-root .tl-menu__item.is-danger:hover,
+.tl-root .tl-menu__item.is-danger:focus {
+  color: var(--c-deficit);
+}
+
+.tl-root .tl-menu__item[aria-checked='true'] .tl-menu__text {
+  font-weight: 600;
+}
+
+.tl-root .tl-menu__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.tl-root .tl-menu__icon {
+  display: inline-flex;
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-menu__hint {
+  margin-left: var(--sp-4);
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.tl-root .tl-menu__sep {
+  height: 1px;
+  margin: var(--sp-1) 0;
+  background: var(--c-border);
+}
+
+/* The swatch reuses the real bar classes; this pins it to a static 24x10 box. */
+.tl-root .tl-menu__swatch.tl-bar {
+  position: relative;
+  inset: auto;
+  flex: none;
+  width: 24px;
+  height: 10px;
+  transform: none;
+}
+
+.tl-root .tl-picker__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.tl-root .tl-picker__list {
+  max-height: 280px;
+  margin: 0;
+  padding: var(--sp-1) 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.tl-root .tl-picker__group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tl-root .tl-picker__heading {
+  height: 28px;
+  padding: 0 var(--sp-3);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.tl-root .tl-picker__opt,
+.tl-root .tl-picker__area {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--sp-3);
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tl-root .tl-picker__area {
+  height: 28px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-picker__opt:hover,
+.tl-root .tl-picker__opt.is-active,
+.tl-root .tl-picker__area:hover {
+  background: var(--c-surface-2);
+}
+
+.tl-root .tl-picker__opt[aria-selected='true'] .tl-picker__name {
+  font-weight: 600;
+}
+
+.tl-root .tl-picker__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-root .tl-picker__role {
+  flex: none;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.tl-root .tl-picker__none {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.tl-root .tl-picker__empty {
+  padding: var(--sp-3);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.tl-root .tl-picker__foot {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--sp-1) var(--sp-2) 0;
+  border-top: 1px solid var(--c-border);
+}
+
+.tl-root .tl-picker__skeleton {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+.tl-root .tl-picker__skeleton span {
+  height: 12px;
+  border-radius: var(--r-sm);
+  background: var(--tl-skeleton);
+}
+
+.tl-root .tl-picker__error {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  font-size: var(--fs-sm);
+}
+
+.tl-root .tl-colfilter__search {
+  padding: var(--sp-1) var(--sp-1) var(--sp-2);
+}
+
+.tl-root .tl-colfilter__list {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.tl-root .tl-cal__link {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-accent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tl-root .tl-cal__link:disabled {
+  color: var(--c-text-muted);
+  cursor: default;
+}
+
+/* ---- Calendar ---------------------------------------------------------------------- */
+
+.tl-root .tl-cal {
+  width: 296px;
+}
+
+.tl-root .tl-cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--sp-1);
+}
+
+.tl-root .tl-cal__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.tl-root .tl-cal__nav {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.tl-root .tl-cal__nav:hover {
+  background: var(--c-surface-2);
+}
+
+.tl-root .tl-cal__row {
+  display: grid;
+  grid-template-columns: repeat(7, 40px);
+}
+
+.tl-root .tl-cal__row > [role='gridcell'] {
+  display: block;
+}
+
+.tl-root .tl-cal__dow {
+  height: 24px;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 24px;
+  text-align: center;
+}
+
+.tl-root .tl-cal__day {
+  width: 40px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.tl-root .tl-cal__day:hover {
+  background: var(--c-surface-2);
+}
+
+.tl-root .tl-cal__day.is-outside {
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-cal__day.is-today {
+  border-color: var(--c-border-strong);
+}
+
+.tl-root .tl-cal__day.is-off {
+  color: var(--c-text-muted);
+  text-decoration: line-through;
+  cursor: default;
+}
+
+.tl-root .tl-cal__day.is-chosen,
+.tl-root .tl-cal__day.is-chosen:hover {
+  background: var(--c-accent);
+  color: var(--c-accent-text);
+}
+
+.tl-root .tl-cal__foot {
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--c-border);
+}
+
+/* ---- Date field ------------------------------------------------------------------------ */
+
+.tl-root .tl-date {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.tl-root .tl-date__input {
+  width: 100%;
+  height: 24px;
+  padding-right: 28px;
+  border-color: var(--c-accent);
+}
+
+.tl-root .tl-date__btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-muted);
+  cursor: pointer;
+}
+
+.tl-root .tl-date__btn:hover {
+  color: var(--c-text);
+}
