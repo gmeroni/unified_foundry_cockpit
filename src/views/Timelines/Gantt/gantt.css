@@ -173,6 +173,10 @@
   font-weight: 500;
 }
 
+.tl-root .tl-gantt__cell--under-pill .tl-gantt__label {
+  visibility: hidden;
+}
+
 /* Today pill: 18px, centred on the line; near the right edge it hangs left. */
 .tl-root .tl-gantt__pill {
   position: absolute;
@@ -444,6 +448,18 @@
   white-space: nowrap;
   pointer-events: none;
   transform: translateY(-50%);
+}
+
+/* CLEAR OF THE LINK HANDLE. A writer's bar shows its link circle at +16 to +26px
+   past the end, so the label starts at +32px there (late or not); otherwise the
+   circle covers the first character ("15 Dec" reads "5 Dec"). Milestones' circle
+   sits at +6 to +16, so their label starts at +22. */
+.tl-root .tl-bar[data-editable] > .tl-bar__after {
+  margin-left: 32px;
+}
+
+.tl-root .tl-ms[data-editable] > .tl-bar__after {
+  margin-left: 22px;
 }
 
 .tl-root .tl-bar__after--summary .tl-bar__name {

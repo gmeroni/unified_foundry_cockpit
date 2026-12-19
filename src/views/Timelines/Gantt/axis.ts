@@ -143,6 +143,8 @@ export interface Axis {
   /** Last day drawn, inclusive. */
   end: DayNum;
   days: number;
+  /** Days up to the padded data end, without the run-on that fills the pane (print fits these). */
+  dataDays: number;
   ppd: number;
   /** Total pixel width of the time area. */
   width: number;
@@ -167,19 +169,27 @@ export function buildAxis(input: {
   today: IsoDate;
   scale: TimeScale;
   zoom: number;
+  /** The pane's visible width: the axis runs on past the data to fill it. */
+  minWidth?: number;
 }): Axis {
   const today = toDay(input.today);
   const { span } = input;
   const lo = span ? Math.min(span.min, today) - PAD_DAYS : today - EMPTY_PAD_DAYS;
-  const hi = span ? Math.max(span.max, today) + PAD_DAYS : today + EMPTY_PAD_DAYS;
-  const start = mondayOf(lo);
-  const days = hi - start + 1;
   const zoom = clampZoom(input.zoom);
   const ppd = pxPerDay(input.scale, zoom);
+  const start = mondayOf(lo);
+  // FILL THE PANE. A short board at a wide zoom ended the grid two thirds of the
+  // way across, leaving a blank band with no gridlines. The extra days only extend
+  // the right edge; the start (and so every bar's x) is unchanged.
+  const dataHi = span ? Math.max(span.max, today) + PAD_DAYS : today + EMPTY_PAD_DAYS;
+  const fillHi = start + Math.ceil((input.minWidth ?? 0) / ppd) - 1;
+  const hi = Math.max(dataHi, fillHi);
+  const days = hi - start + 1;
   return {
     start,
     end: hi,
     days,
+    dataDays: dataHi - start + 1,
     ppd,
     width: Math.ceil(days * ppd),
     scale: input.scale,

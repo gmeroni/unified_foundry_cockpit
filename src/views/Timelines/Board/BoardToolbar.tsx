@@ -358,11 +358,6 @@ export function BoardToolbar(props: BoardToolbarProps) {
                 setPrefs({ filter: next });
               }}
             />
-            {!compact ? (
-              <kbd className="tl-toolbar__hint" aria-hidden="true">
-                /
-              </kbd>
-            ) : null}
           </div>
         )}
 

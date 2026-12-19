@@ -408,6 +408,34 @@
   font-size: var(--fs-md);
 }
 
+/* DRAWER INPUTS SHARE ONE RESTING KEYLINE. The grid's cell input is borderless until hovered
+   (it lives in a table), which left Tags and ADO id as bare labels here; the date field's own
+   rule (Table/table.css) paints its border in the accent at rest. Inside the drawer both take
+   the neutral strong keyline; the accent is for focus only. */
+.tl-root .tl-prop .tl-cell-input,
+.tl-root .tl-prop .tl-date__input {
+  box-sizing: border-box;
+  block-size: 28px;
+  min-block-size: 28px;
+  border-color: var(--c-border-strong);
+  background: var(--c-surface);
+  font-size: var(--fs-xs);
+}
+
+.tl-root .tl-prop .tl-cell-input {
+  padding: 0 var(--sp-2);
+}
+
+.tl-root .tl-prop .tl-cell-input:hover,
+.tl-root .tl-prop .tl-date__input:hover:not(:disabled) {
+  border-color: var(--c-text-faint);
+}
+
+.tl-root .tl-prop .tl-cell-input:focus-visible,
+.tl-root .tl-prop .tl-date__input:focus-visible {
+  border-color: var(--c-accent);
+}
+
 .tl-root .tl-prop__person {
   display: inline-flex;
   align-items: center;
@@ -730,15 +758,15 @@
 .tl-root .tl-activity,
 .tl-root .tl-portfolio {
   display: block;
-  padding: var(--sp-5) var(--sp-5) var(--sp-7);
+  /* NO INLINE PADDING: the shell container already sets the page gutter that Home and the
+     board use; adding more here put these pages 24px further in. */
+  padding: var(--sp-5) 0 var(--sp-7);
 }
 
+/* The page h1 takes the global h1 style, exactly as Home's does; only the margin is set. */
 .tl-root .tl-people__h1,
 .tl-root .tl-activity__h1 {
   margin: 0 0 var(--sp-3);
-  font-size: var(--fs-2xl);
-  font-weight: 600;
-  line-height: var(--lh-tight);
 }
 
 .tl-root .tl-people__bar {
@@ -765,7 +793,10 @@
 }
 
 .tl-root .tl-people__table {
-  inline-size: 100%;
+  /* CONTENT-SIZED: stretching to the frame handed the spare width to the mostly empty Full
+     name and Role columns. */
+  inline-size: auto;
+  min-inline-size: 640px;
   border-collapse: collapse;
   font-size: var(--fs-md);
 }
@@ -815,10 +846,20 @@
 }
 
 .tl-root .tl-people__name {
+  min-inline-size: 200px;
+}
+
+/* The flex row sits in a div, not on the th: a flex th is no longer a table cell and its
+   hairline stopped at the column boundary. */
+.tl-root .tl-people__namebox {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  min-inline-size: 200px;
+}
+
+.tl-root .tl-people__table td:nth-child(2) .tl-cell-input,
+.tl-root .tl-people__table td:nth-child(3) .tl-cell-input {
+  min-inline-size: 120px;
 }
 
 .tl-root .tl-people__table .is-inactive {
@@ -850,8 +891,12 @@
 
 .tl-root .tl-people__form {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-4);
+  max-inline-size: 440px;
+}
+
+.tl-root .tl-people__setting {
+  min-inline-size: 0;
 }
 
 .tl-root .tl-people__budgets {
@@ -864,7 +909,7 @@
 
 .tl-root .tl-people__budget {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 240px) minmax(0, 120px) auto;
   align-items: end;
   gap: var(--sp-3);
 }
@@ -996,7 +1041,9 @@
   padding-block-start: var(--sp-3);
 }
 
-.tl-root .tl-pf__bar {
+/* THE TOOLBAR IS `__tools`, NOT `__bar`: `__bar` is the absolutely-placed, overflow-hidden
+   timeline bar below, and sharing the name pulled the filters into the grid. */
+.tl-root .tl-pf__tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1229,11 +1276,6 @@
   inset-block: 0;
   inset-inline-start: 0;
   background: var(--tl-bar);
-}
-
-.tl-root .tl-pf__bar.is-late {
-  outline: 2px solid var(--tl-late);
-  outline-offset: 1px;
 }
 
 .tl-root .tl-pf__ms {

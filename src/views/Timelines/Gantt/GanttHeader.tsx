@@ -72,6 +72,17 @@ function Label({
   );
 }
 
+// A LABEL THE TODAY PILL WOULD HALF COVER IS HIDDEN, NOT LEFT AS A FRAGMENT. The
+// opaque pill sits on the lower band; a tick label beneath it read as "1" for 14.
+// The pill names the date itself (its screen-reader text), so nothing is lost.
+const PILL_HALF = 24;
+const LABEL_HALF = 12;
+function underPill(labelX: number, todayX: number | null, flip: boolean | undefined): boolean {
+  if (todayX === null) return false;
+  const pillCentre = flip ? todayX - 4 - PILL_HALF : todayX;
+  return Math.abs(labelX - pillCentre) < PILL_HALF + LABEL_HALF;
+}
+
 export const GanttHeader = memo(function GanttHeader(p: GanttHeaderProps) {
   return (
     <div className="tl-gantt__head">
@@ -97,7 +108,9 @@ export const GanttHeader = memo(function GanttHeader(p: GanttHeaderProps) {
         {p.lower.map((c) => (
           <div
             key={c.key}
-            className={`tl-gantt__cell${c.strong ? ' tl-gantt__cell--year' : ''}`}
+            className={`tl-gantt__cell${c.strong ? ' tl-gantt__cell--year' : ''}${
+              underPill(c.x + c.w / 2, p.todayX, p.flipToday) ? ' tl-gantt__cell--under-pill' : ''
+            }`}
             style={{ left: px(c.x), width: px(c.w) }}
           >
             <Label cell={c} onZoom={p.onZoom} band="lower" />

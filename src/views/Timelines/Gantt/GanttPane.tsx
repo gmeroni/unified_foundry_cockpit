@@ -90,6 +90,8 @@ export interface GanttPaneProps {
   canEdit: boolean;
   scroller: RefObject<HTMLDivElement | null>;
   tableWidth: number;
+  /** The scroller's width in px, so the axis can run on to fill it. */
+  viewWidth?: number;
   onOpenItem(rowId: string): void;
   apiRef: RefObject<GanttApi | null>;
 }
@@ -108,6 +110,7 @@ export function GanttPane({
   canEdit,
   scroller,
   tableWidth,
+  viewWidth,
   onOpenItem,
   apiRef,
 }: GanttPaneProps) {
@@ -152,7 +155,11 @@ export function GanttPane({
 
   const scale = printFit?.scale ?? prefs.scale;
   const zoom = printFit?.zoom ?? prefs.zoom;
-  const axis = useMemo(() => buildAxis({ span, today, scale, zoom }), [span, today, scale, zoom]);
+  const minWidth = Math.max(0, (viewWidth ?? 0) - tableWidth);
+  const axis = useMemo(
+    () => buildAxis({ span, today, scale, zoom, minWidth }),
+    [span, today, scale, zoom, minWidth],
+  );
   const rows = useMemo(() => headerRows(axis), [axis]);
   const lines = useMemo(() => monthLines(axis), [axis]);
   const calendarBg = useMemo(() => calendarBackground(axis, mask), [axis, mask]);
@@ -238,7 +245,7 @@ export function GanttPane({
       const c = ctx.current;
       if (!c) return;
       savedLeft = scroller.current?.scrollLeft ?? null;
-      const fit = fitScale(c.axis.days, Math.max(PRINT_MIN_PANE, PRINT_WIDTH - c.tableWidth));
+      const fit = fitScale(c.axis.dataDays, Math.max(PRINT_MIN_PANE, PRINT_WIDTH - c.tableWidth));
       flushSync(() => setPrintFit(fit));
     };
     const after = () => {

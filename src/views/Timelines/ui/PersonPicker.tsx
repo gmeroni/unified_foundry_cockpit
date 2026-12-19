@@ -90,7 +90,9 @@ export function PersonPicker({
     return (
       <span className="tl-person">
         {current ? <Avatar person={current} size={20} /> : null}
-        <span className="tl-person__name">{current ? firstName(current.name) : none}</span>
+        <span className="tl-person__name" title={current?.name}>
+          {current ? current.name : none}
+        </span>
       </span>
     );
   }
@@ -119,8 +121,8 @@ export function PersonPicker({
         }}
       >
         {current ? <Avatar person={current} size={20} /> : null}
-        <span className={'tl-person__name' + (current ? '' : ' is-empty')}>
-          {current ? firstName(current.name) : none}
+        <span className={'tl-person__name' + (current ? '' : ' is-empty')} title={current?.name}>
+          {current ? current.name : none}
         </span>
         <svg
           className="tl-cell-button__chev"
@@ -161,10 +163,6 @@ export function PersonPicker({
       ) : null}
     </>
   );
-}
-
-function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? name;
 }
 
 interface ListboxProps {

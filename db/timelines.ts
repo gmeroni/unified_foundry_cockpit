@@ -383,6 +383,8 @@ export interface TlPortfolioRow {
   position: number;
   num: number;
   name: string;
+  /** A group row's colour token (`tl-group-N`), so the portfolio paints groups as the board does. */
+  color: string | null;
   ownerId: string | null;
   coOwnerId: string | null;
   status: TlStatus;
@@ -447,6 +449,7 @@ export async function readPortfolio(db: Queryable): Promise<TlPortfolio> {
       position: r.position,
       num: r.num,
       name: r.name,
+      color: r.color,
       ownerId: r.owner_id,
       coOwnerId: r.co_owner_id,
       status: r.status as TlStatus,

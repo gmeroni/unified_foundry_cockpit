@@ -20,6 +20,7 @@
 import type { IsoDate, TlRow, TlStatus } from '@/domain/timelines';
 import { buildTree, deriveAll, fromDay, isViolated, toDay } from '@/engine/timelines';
 import type { TlDerived } from '@/engine/timelines';
+import { colorIndex } from '../Gantt/paneModel';
 
 export interface PBoard {
   id: string;
@@ -46,6 +47,8 @@ export interface PRow {
   end: IsoDate | null;
   pct: number;
   milestone: boolean;
+  /** The group's colour token ('tl-group-3'), as the board stores it. Absent while the API omits it. */
+  color?: string | null;
 }
 
 export interface PDep {
@@ -114,6 +117,7 @@ const asRow = (r: PRow): TlRow => ({
   deletedAt: null,
 });
 
+/** FALLBACK ONLY, for rows whose payload carries no `color` at all: the board's own token wins. */
 const hueOf = (i: number): number => (i % 8) + 1;
 
 function matchesLeaf(r: PRow, d: TlDerived, f: PortfolioFilter): boolean {
@@ -215,6 +219,7 @@ export function buildPortfolioLines(
     if (isCollapsed) continue;
 
     groups.forEach((g, gi) => {
+      const groupColor = (byId.get(g.id) as PRow).color;
       const pushRow = (r: TlRow, kind: 'group' | 'item'): void => {
         const d = derived.get(r.id) as TlDerived;
         const src = byId.get(r.id) as PRow;
@@ -232,7 +237,9 @@ export function buildPortfolioLines(
           late: d.late,
           milestone: src.milestone && d.leaf,
           ownerId: src.ownerId,
-          hue: hueOf(gi),
+          // THE GROUP'S OWN TOKEN, as the board's Gantt reads it (colorIndex: slate when unset),
+          // so a group keeps its hue across the board and the portfolio.
+          hue: groupColor === undefined ? hueOf(gi) : colorIndex(groupColor),
           collapsed: false,
           childCount: 0,
         });
@@ -251,8 +258,17 @@ export function buildPortfolioLines(
 // ---------------------------------------------------------------------------
 
 export const PX_PER_DAY = 3;
+const MIN_PPD = 2;
+const MAX_PPD = 24;
+
+/** Pixels per day that make `days` fill `available` px (clamped; below MIN_PPD the scroller scrolls). */
+export function fitPpd(days: number, available: number): number {
+  if (days <= 0 || available <= 0) return PX_PER_DAY;
+  return Math.min(MAX_PPD, Math.max(MIN_PPD, available / days));
+}
 
 export interface PAxis {
+  ppd: number;
   /** Day number of the first (Monday) column. */
   day0: number;
   days: number;
@@ -308,6 +324,7 @@ export function buildPortfolioAxis(
   }
   const t = toDay(today);
   return {
+    ppd,
     day0,
     days,
     width: days * ppd,
@@ -321,7 +338,7 @@ export function buildPortfolioAxis(
 export function barBox(
   axis: PAxis,
   l: Pick<PLine, 'start' | 'end'>,
-  ppd = PX_PER_DAY,
+  ppd = axis.ppd,
 ): { x: number; w: number } | null {
   const s = l.start ?? l.end;
   const e = l.end ?? l.start;

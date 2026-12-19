@@ -1,7 +1,9 @@
 // The splitter's numbers and keys as pure functions (design.md §6.9 and §13 #4).
 //
 // DEFAULTS BY VIEWPORT, CAPS BY VIEWPORT. The table pane defaults to 400 below
-// 1280, 536 from 1280 and 720 from 2560. It may grow to 640, or 960 from 2560,
+// 1280, 576 from 1280, 640 from 1440 and 720 from 2560 (576 and 640 are 45% of
+// their viewport, so the Gantt keeps its 55%, and they are what lets Owner,
+// Status and End sit beside Name). It may grow to 640, or 960 from 2560,
 // where a 640 cap would leave the table a quarter of a board while the Gantt has
 // 1800 px. The floor is 160 everywhere.
 //
@@ -13,7 +15,8 @@ export const SPLIT_FLOOR = 160;
 
 export function splitDefault(viewportWidth: number): number {
   if (viewportWidth >= 2560) return 720;
-  if (viewportWidth >= 1280) return 536;
+  if (viewportWidth >= 1440) return 640;
+  if (viewportWidth >= 1280) return 576;
   return 400;
 }
 

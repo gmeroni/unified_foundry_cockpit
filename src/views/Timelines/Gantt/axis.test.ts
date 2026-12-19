@@ -85,6 +85,17 @@ describe('span and axis', () => {
     expect(later.start).toBe(axis.start);
   });
 
+  it('runs on past the data to fill the pane, without moving the start', () => {
+    const span = { min: MON, max: toDay('2026-04-01') };
+    const base = buildAxis({ span, today: '2026-03-04', scale: 'week', zoom: 1 });
+    const wide = buildAxis({ span, today: '2026-03-04', scale: 'week', zoom: 1, minWidth: 2000 });
+    expect(wide.start).toBe(base.start);
+    expect(wide.width).toBeGreaterThanOrEqual(2000);
+    expect(wide.dataDays).toBe(base.days);
+    const narrow = buildAxis({ span, today: '2026-03-04', scale: 'week', zoom: 1, minWidth: 100 });
+    expect(narrow.end).toBe(base.end);
+  });
+
   it('draws eight weeks either side of today when nothing has a date', () => {
     const axis = buildAxis({ span: null, today: '2026-03-04', scale: 'week', zoom: 1 });
     expect(axis.end).toBe(toDay('2026-03-04') + 56);

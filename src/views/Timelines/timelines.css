@@ -843,8 +843,11 @@
   container-name: tl-tools;
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: var(--sp-5);
+  /* TWO ROWS RATHER THAN AN OVERFLOW: when both groups do not fit, the Gantt group
+     wraps under the first (still end-aligned by its auto margin) instead of touching
+     or leaving the edge. */
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
   min-block-size: 40px;
 }
 
@@ -861,16 +864,6 @@
 .tl-root .tl-toolbar__search {
   position: relative;
   inline-size: 240px;
-}
-
-.tl-root .tl-toolbar__hint {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-end: var(--sp-2);
-  translate: 0 -50%;
-  padding: 0 4px;
-  font-size: var(--fs-xs);
-  pointer-events: none;
 }
 
 .tl-root .tl-toolbar__levels {

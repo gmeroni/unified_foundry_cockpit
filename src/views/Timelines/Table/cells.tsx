@@ -110,11 +110,13 @@ function NameCell({
 function PersonCell({ id, ctx }: { id: string | null; ctx: GridCtx }) {
   const p = id ? (ctx.people.get(id) ?? null) : null;
   if (!id) return null;
-  const first = p ? (p.name.trim().split(/\s+/)[0] ?? p.name) : 'Former user';
+  const full = p ? p.name.trim() || p.name : 'Former user';
   return (
     <span className="tl-person">
       <Avatar person={p} size={20} />
-      <span className="tl-person__name">{first}</span>
+      <span className="tl-person__name" title={full}>
+        {full}
+      </span>
     </span>
   );
 }

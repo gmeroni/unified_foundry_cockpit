@@ -3,6 +3,10 @@
  * show, how wide, how many fit a split pane, and how values read as text
  * (design.md section 5.2 and 11.4).
  *
+ * DEFAULT WIDTHS FIT THEIR FULL HEADER LABEL. A header cell is padding + label +
+ * sort chevron + filter button, so "% done" and "Effort MD" need more than their
+ * values do. Status fits icon + "In progress" + the Late chip.
+ *
  * FROZEN COLUMNS ARE NOT OPTIONAL. ID and Name always show (they, with the gutter,
  * are the sticky-left block); the Columns menu offers the rest. DevOps is for
  * cockpit readers only, so it is dropped when the viewer is not one, whatever
@@ -48,15 +52,15 @@ export const COLUMNS: readonly ColumnDef[] = [
   def('num', 'ID', 56, 48, 'left', { frozen: true }),
   def('name', 'Name', 280, 160, 'left', { frozen: true }),
   def('owner', 'Owner', 136, 104, 'left', { filterable: true }),
-  def('status', 'Status', 132, 112, 'left', { filterable: true }),
+  def('status', 'Status', 176, 112, 'left', { filterable: true }),
   def('start', 'Start', 96, 88, 'left', { filterable: true }),
   def('end', 'End', 96, 88, 'left', { filterable: true }),
-  def('pct', '% done', 80, 72, 'right', { filterable: true }),
-  def('effort', 'Effort MD', 88, 72, 'right', { filterable: true }),
-  def('duration', 'Duration', 80, 64, 'right'),
-  def('daysLeft', 'Days left', 88, 72, 'right'),
-  def('coOwner', 'Co-owner', 136, 104, 'left', { filterable: true }),
-  def('predecessors', 'Predecessors', 136, 96, 'left', { sortable: false }),
+  def('pct', '% done', 104, 72, 'right', { filterable: true }),
+  def('effort', 'Effort MD', 124, 72, 'right', { filterable: true }),
+  def('duration', 'Duration', 96, 64, 'right'),
+  def('daysLeft', 'Days left', 104, 72, 'right'),
+  def('coOwner', 'Co-owner', 144, 104, 'left', { filterable: true }),
+  def('predecessors', 'Predecessors', 148, 96, 'left', { sortable: false }),
   def('tags', 'Tags', 160, 96, 'left', { filterable: true }),
   def('ado', 'ADO', 88, 72, 'right'),
   def('sprint', 'Sprint', 104, 88),
@@ -66,6 +70,23 @@ export const COLUMNS: readonly ColumnDef[] = [
 export const COLUMN_BY_KEY: ReadonlyMap<ColumnKey, ColumnDef> = new Map(
   COLUMNS.map((c) => [c.key, c]),
 );
+
+/**
+ * Compact widths the split pane uses until the person resizes a column. The split
+ * pane is at most 45% of the board (the Gantt keeps 55%), so Name starts at 232
+ * rather than 280 and Owner / Status / End are tightened; the Status word
+ * ellipsises before the Late chip does.
+ */
+export const SPLIT_COMPACT: Partial<Record<ColumnKey, number>> = {
+  name: 232,
+  owner: 108,
+  status: 144,
+  start: 88,
+  end: 88,
+};
+
+/** Split-pane columns that win a place before the rest, in this order. */
+const SPLIT_PRIORITY: readonly ColumnKey[] = ['owner', 'status', 'end'];
 
 export const GUTTER_W = 48;
 export const MENU_W = 32;
@@ -108,8 +129,11 @@ export interface FitResult {
 }
 
 /**
- * Fit the visible columns into `available` px. Frozen columns always show; the
- * others are taken in order until the next one does not fit.
+ * Fit the visible columns into `available` px. ID and Name always show. Name
+ * reserves only its minimum first; Owner, Status and End then claim room in that
+ * order, the remaining columns follow in catalogue order until one does not fit,
+ * and Name takes back whatever is left up to its wanted width. The result is
+ * returned in catalogue order.
  */
 export function fitColumns(
   cols: readonly ColumnKey[],
@@ -117,26 +141,31 @@ export function fitColumns(
   available: number,
 ): FitResult {
   const nameMin = COLUMN_BY_KEY.get('name')?.min ?? 160;
-  const numW = columnWidth('num', widths);
-  let nameW = columnWidth('name', widths);
-  const fixed = GUTTER_W + MENU_W + numW;
-  nameW = Math.max(nameMin, Math.min(nameW, available - fixed));
-  let used = fixed + nameW;
-  const shown: ColumnKey[] = ['num', 'name'];
-  let hiddenCount = 0;
-  let full = false;
-  for (const k of cols) {
-    if (k === 'num' || k === 'name') continue;
+  const fixed = GUTTER_W + MENU_W + columnWidth('num', widths);
+  const rest: ColumnKey[] = cols.filter((k) => k !== 'num' && k !== 'name');
+  const order = [
+    ...SPLIT_PRIORITY.filter((k) => rest.includes(k)),
+    ...rest.filter((k) => !SPLIT_PRIORITY.includes(k)),
+  ];
+  const picked = new Set<ColumnKey>();
+  let used = fixed + nameMin;
+  for (const k of order) {
     const w = columnWidth(k, widths);
-    if (!full && used + w <= available) {
-      shown.push(k);
-      used += w;
-    } else {
-      full = true;
-      hiddenCount += 1;
-    }
+    if (used + w > available) break;
+    picked.add(k);
+    used += w;
   }
-  return { shown, hiddenCount, nameWidth: nameW, total: used };
+  const nameW = Math.max(
+    nameMin,
+    Math.min(columnWidth('name', widths), available - (used - nameMin)),
+  );
+  const shown: ColumnKey[] = ['num', 'name', ...rest.filter((k) => picked.has(k))];
+  return {
+    shown,
+    hiddenCount: rest.length - picked.size,
+    nameWidth: nameW,
+    total: used - nameMin + nameW,
+  };
 }
 
 /** Gantt-only layout: the gutter and a Name column that fills the pane. */

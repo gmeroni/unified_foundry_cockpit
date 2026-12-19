@@ -447,6 +447,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
                 canEdit={canEdit}
                 scroller={scroller}
                 tableWidth={tableWidth}
+                viewWidth={scrollerWidth}
                 onOpenItem={setOpenRow}
                 apiRef={apiRef}
               />

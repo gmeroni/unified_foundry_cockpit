@@ -155,6 +155,7 @@ export function TableHeader(p: TableHeaderProps) {
                 ref={(el) => p.registerCell(`h|${col}`, el)}
                 type="button"
                 className="tl-th__label focus-ring-inset"
+                title={label}
                 data-nav-row="h"
                 data-nav-col={col}
                 tabIndex={p.activeCol === col ? 0 : -1}
@@ -164,7 +165,9 @@ export function TableHeader(p: TableHeaderProps) {
                 {sorted ? <ChevronIcon dir={sorted === 'asc' ? 'up' : 'down'} size={12} /> : null}
               </button>
             ) : (
-              <span className="tl-th__label">{label}</span>
+              <span className="tl-th__label" title={label}>
+                {label}
+              </span>
             )}
             {d.filterable ? (
               <button

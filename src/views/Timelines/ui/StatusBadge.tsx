@@ -86,7 +86,7 @@ export function StatusBadge({ status, late = false, auto = false, size = 'sm' }:
   return (
     <span className={`tl-status tl-status--${size}`}>
       <StatusIcon status={status} />
-      <span className="tl-status__word">
+      <span className="tl-status__word" title={TL_STATUS_LABEL[status]}>
         {auto ? <span className="tl-status__auto">Auto · </span> : null}
         {TL_STATUS_LABEL[status]}
       </span>

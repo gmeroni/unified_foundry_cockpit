@@ -11,6 +11,11 @@
 // prefs (`portfolioCollapsed`, in the same per-user localStorage record as the
 // date format) rather than a second key. The user's `sub` comes from /access.
 //
+// SCALE AUTO-FITS: px/day = (scroller width - name gutter) / days on the axis, so the chart
+// fills the frame (below a floor it scrolls). LATE has no ring on the bar: the label's
+// StatusBadge carries the flag and the word. GROUP HUES come from each group's own colour
+// token, as on the board.
+//
 // WINDOWED WITHOUT SCROLL LISTENERS. Lines are cut into chunks of CHUNK rows at
 // a fixed row height, so every chunk's height is known before it renders. Each
 // chunk watches itself with an IntersectionObserver (800px margin) and renders
@@ -30,6 +35,7 @@ import { todayIso } from '@/engine/timelines';
 import { Banner, Button, ChevronIcon, EmptyState, Toggle } from '@/components/ui';
 import { useUserPrefs, useWorkspace } from '@/state/timelines';
 import { useJsonResource } from '../Activity/useJsonResource';
+import { useElementWidth } from '../hooks/useElementWidth';
 import { Avatar } from '../ui/Avatar';
 import { PeopleFilter } from '../ui/PersonPicker';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -37,6 +43,7 @@ import {
   barBox,
   buildLinks,
   buildPortfolioAxis,
+  fitPpd,
   buildPortfolioLines,
   chunkRanges,
   emptyFilter,
@@ -55,6 +62,10 @@ const BOARD_H = 36;
 const HEAD_H = 56;
 const GUTTER = 320;
 const CHUNK = 40;
+// Breathing room kept right of the last week so the final bar is not flush with the frame.
+const FIT_MARGIN = 16;
+// Week labels need about this much room each; a narrower week keeps its tick but drops the number.
+const WEEK_LABEL_PX = 26;
 
 const heightOf = (l: PLine): number => (l.kind === 'board' ? BOARD_H : ROW_H);
 
@@ -166,7 +177,7 @@ function Line({
             <span className="tl-pf__ms" style={{ left: box.x }} role="img" aria-label="Milestone" />
           ) : (
             <span
-              className={`tl-pf__bar tl-pf__bar--${line.kind}${line.late ? ' is-late' : ''}`}
+              className={`tl-pf__bar tl-pf__bar--${line.kind}`}
               style={{ left: box.x, width: box.w }}
             >
               <span
@@ -198,7 +209,12 @@ export function PortfolioView() {
     () => (data ? buildPortfolioLines(data, filter, collapsed, today) : []),
     [data, filter, collapsed, today],
   );
-  const axis = useMemo(() => buildPortfolioAxis(lines, today), [lines, today]);
+  const [scrollerRef, scrollerWidth] = useElementWidth<HTMLDivElement>(1310);
+  // AUTO-FIT: a first pass at one px/day only counts the days; the scale then divides the
+  // measured scroller width (less the name gutter) over them, as the board's Auto-fit does.
+  const days = useMemo(() => buildPortfolioAxis(lines, today, 1)?.days ?? 0, [lines, today]);
+  const ppd = fitPpd(days, scrollerWidth - GUTTER - FIT_MARGIN);
+  const axis = useMemo(() => buildPortfolioAxis(lines, today, ppd), [lines, today, ppd]);
   const links = useMemo(
     () => (data && axis && showDeps ? buildLinks(lines, data.deps, axis, data) : []),
     [data, axis, showDeps, lines],
@@ -256,7 +272,7 @@ export function PortfolioView() {
 
   return (
     <main className="tl-portfolio" aria-busy={feed.status === 'loading'}>
-      <div className="tl-pf__bar" role="toolbar" aria-label="Portfolio filters">
+      <div className="tl-pf__tools" role="toolbar" aria-label="Portfolio filters">
         <CheckFilter
           label="Boards"
           options={boardOptions}
@@ -315,7 +331,7 @@ export function PortfolioView() {
             { '--tl-pf-gutter': `${GUTTER}px`, '--tl-pf-head': `${HEAD_H}px` } as CSSProperties
           }
         >
-          <div className="tl-pf__scroller">
+          <div className="tl-pf__scroller" ref={scrollerRef}>
             <div
               className="tl-pf__inner"
               role="table"
@@ -341,9 +357,11 @@ export function PortfolioView() {
                         ))}
                       </div>
                       <div className="tl-pf__weeks">
-                        {axis.weeks.map((w) => (
+                        {axis.weeks.map((w, wi) => (
                           <span key={w.x} style={{ left: w.x }}>
-                            {w.label}
+                            {wi % Math.max(1, Math.ceil(WEEK_LABEL_PX / (7 * axis.ppd))) === 0
+                              ? w.label
+                              : ''}
                           </span>
                         ))}
                       </div>

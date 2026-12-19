@@ -15,6 +15,7 @@ import {
   formatSpan,
   highlightSegments,
   nameOnly,
+  SPLIT_COMPACT,
   parseAdo,
   parseEffortValue,
   parseTags,
@@ -74,12 +75,16 @@ describe('fitColumns', () => {
     expect(r.total).toBeLessThanOrEqual(700);
   });
 
-  it('never shows a later column after a skipped earlier one', () => {
-    const r = fitColumns(wanted, { owner: 400 }, 700);
-    const idx = r.shown.map((k) => wanted.indexOf(k));
-    expect(idx).toEqual([...idx].sort((a, b) => a - b));
-    expect(r.shown).not.toContain('owner');
-    expect(r.shown).not.toContain('status');
+  it('gives Owner, Status and End their place before Start', () => {
+    const r = fitColumns(wanted, { ...SPLIT_COMPACT }, 640);
+    expect(r.shown).toEqual(['num', 'name', 'owner', 'status', 'end']);
+    const r2 = fitColumns(wanted, { ...SPLIT_COMPACT }, 576);
+    expect(r2.shown).toEqual(['num', 'name', 'owner', 'status']);
+  });
+
+  it('stops at the first column that does not fit', () => {
+    const r = fitColumns(wanted, { owner: 500 }, 700);
+    expect(r.shown).toEqual(['num', 'name']);
   });
 
   it('shrinks Name to its minimum before dropping anything frozen', () => {

@@ -142,6 +142,14 @@
   cursor: pointer;
 }
 
+/* The label text is the flex item that shrinks; text-overflow does not apply to
+   a flex container's own text, so the inner span carries the ellipsis. */
+.tl-root .tl-th__label > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .tl-root button.tl-th__label:hover {
   background: var(--tl-row-hover);
   color: var(--c-text);
@@ -686,11 +694,20 @@
   flex: none;
 }
 
+/* THE WORD GIVES WAY, THE CHIP NEVER DOES: a narrow Status cell ellipsises
+   "In progress" before it would cut "Late" mid-word. */
+.tl-root .tl-status__word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .tl-root .tl-status__auto {
   color: var(--c-text-muted);
 }
 
 .tl-root .tl-status__late {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;

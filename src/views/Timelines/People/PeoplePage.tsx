@@ -15,6 +15,10 @@
 // READERS get text, not inputs: the route guard keeps them away, but a page
 // reached at level `read` must still render without any edit control.
 //
+// LAYOUT. The name cell's flex row lives in a div inside the th (a flex th stops being a
+// table cell and its bottom hairline ends short); each settings field is wrapped in a block
+// so Field's label/input/help siblings stack instead of becoming grid cells.
+//
 // DEVIATIONS FROM THE DESIGN SKETCH, each smaller than the sketch: Area is a
 // column with a Select (not an expanded row editor), and Colour is a Select with
 // a swatch (not a swatch popover), because both are one native control that
@@ -291,21 +295,23 @@ export function PeoplePage() {
                 {g.people.map((p) => (
                   <tr key={p.id} className={p.active ? '' : 'is-inactive'}>
                     <th scope="row" className="tl-people__name">
-                      <Avatar person={p} size={24} />
-                      <TextCell
-                        value={p.name}
-                        label={`Name of ${p.name}`}
-                        readOnly={!canEdit}
-                        required
-                        onCommit={(v) => {
-                          if (v === '') {
-                            setMessage('Every person needs a name.');
-                            return false;
-                          }
-                          return update(p.id, { name: v });
-                        }}
-                      />
-                      {p.active ? null : <span className="chip chip--quiet">Inactive</span>}
+                      <div className="tl-people__namebox">
+                        <Avatar person={p} size={24} />
+                        <TextCell
+                          value={p.name}
+                          label={`Name of ${p.name}`}
+                          readOnly={!canEdit}
+                          required
+                          onCommit={(v) => {
+                            if (v === '') {
+                              setMessage('Every person needs a name.');
+                              return false;
+                            }
+                            return update(p.id, { name: v });
+                          }}
+                        />
+                        {p.active ? null : <span className="chip chip--quiet">Inactive</span>}
+                      </div>
                     </th>
                     <td>
                       <TextCell
@@ -599,26 +605,29 @@ function TextSetting({
   inputMode?: 'decimal' | 'text';
 }) {
   return (
-    <Field
-      key={value}
-      label={hideLabel ? undefined : label}
-      aria-label={ariaLabel ?? (hideLabel ? label : undefined)}
-      defaultValue={value}
-      required={required}
-      inputMode={inputMode}
-      size="sm"
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-      }}
-      onBlur={(e) => {
-        const next = e.currentTarget.value.trim();
-        if (next === value) return;
-        if (required && next === '') {
-          e.currentTarget.value = value;
-          return;
-        }
-        if (onCommit(next) === false) e.currentTarget.value = value;
-      }}
-    />
+    <div className="tl-people__setting">
+      <Field
+        key={value}
+        block
+        label={hideLabel ? undefined : label}
+        aria-label={ariaLabel ?? (hideLabel ? label : undefined)}
+        defaultValue={value}
+        required={required}
+        inputMode={inputMode}
+        size="sm"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        onBlur={(e) => {
+          const next = e.currentTarget.value.trim();
+          if (next === value) return;
+          if (required && next === '') {
+            e.currentTarget.value = value;
+            return;
+          }
+          if (onCommit(next) === false) e.currentTarget.value = value;
+        }}
+      />
+    </div>
   );
 }

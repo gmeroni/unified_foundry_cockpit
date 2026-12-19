@@ -227,17 +227,20 @@ export function AddRowView({
   groupName,
   activeCol,
   shared,
+  showNum,
 }: {
   entry: AddEntry;
   groupName: string;
   activeCol: NavCol | null;
   shared: RowShared;
+  /** False in the Gantt layout, whose grid has no ID track: an empty ID cell there pushed the name cell into the menu track. */
+  showNum: boolean;
 }) {
   const [text, setText] = useState('');
   return (
     <div role="row" className="tl-trow tl-trow--add" style={{ height: entry.height }}>
       <div role="gridcell" className="tl-tcell tl-tcell--gutter" />
-      <div role="gridcell" className="tl-tcell tl-tcell--num" />
+      {showNum ? <div role="gridcell" className="tl-tcell tl-tcell--num" /> : null}
       <div role="gridcell" className="tl-tcell tl-tcell--name tl-tcell--add">
         <svg
           className="tl-add__plus"
@@ -286,15 +289,18 @@ export function AddGroupRowView({
   entry,
   activeCol,
   shared,
+  showNum,
 }: {
   entry: AddGroupEntry;
   activeCol: NavCol | null;
   shared: RowShared;
+  /** As AddRowView. */
+  showNum: boolean;
 }) {
   return (
     <div role="row" className="tl-trow tl-trow--addgroup" style={{ height: entry.height }}>
       <div role="gridcell" className="tl-tcell tl-tcell--gutter" />
-      <div role="gridcell" className="tl-tcell tl-tcell--num" />
+      {showNum ? <div role="gridcell" className="tl-tcell tl-tcell--num" /> : null}
       <div role="gridcell" className="tl-tcell tl-tcell--name">
         <button
           ref={(el) => shared.registerCell(`${entry.key}|name`, el)}
@@ -367,6 +373,10 @@ export function FooterRowView({ entry, cols }: { entry: FooterEntry; cols: Colum
         else if (col === 'pct') content = pct;
         else if (col === 'effort') content = effort;
         else if (col === 'status') content = <Distribution entry={entry} />;
+        // A SPAN, SO THE TEXT TRUNCATES: `.tl-tcell > span` carries the ellipsis, and the
+        // Gantt layout's one narrow column holds the whole summary.
+        if (typeof content === 'string' && content !== '')
+          content = <span title={content}>{content}</span>;
         const right = col === 'pct' || col === 'effort';
         return (
           <div

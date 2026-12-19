@@ -52,6 +52,7 @@ import { toggleAllGroups } from './collapse';
 import { ColumnsMenu } from './ColumnsMenu';
 import {
   COLUMN_BY_KEY,
+  SPLIT_COMPACT,
   columnWidth,
   fitColumns,
   GUTTER_W,
@@ -167,26 +168,31 @@ export function TablePane({
     () => ({ ...prefs.columnWidths, ...liveWidths }),
     [prefs.columnWidths, liveWidths],
   );
+  // Split starts from compact widths; anything the person resized wins.
+  const splitWidths = useMemo(() => ({ ...SPLIT_COMPACT, ...widths }), [widths]);
+  const shownWidths = layout === 'split' ? splitWidths : widths;
   const wanted = useMemo(
     () => visibleColumns(prefs.hiddenColumns, { cockpit }),
     [prefs.hiddenColumns, cockpit],
   );
   const fit = useMemo(() => {
     if (layout === 'gantt') return nameOnly(width);
-    if (layout === 'split') return fitColumns(wanted, widths, width);
+    if (layout === 'split') return fitColumns(wanted, splitWidths, width);
     return {
       shown: wanted,
       hiddenCount: 0,
       nameWidth: columnWidth('name', widths),
       total: totalWidth(wanted, widths),
     };
-  }, [layout, wanted, widths, width]);
+  }, [layout, wanted, widths, splitWidths, width]);
   const cols = fit.shown;
   const fluid = layout !== 'table';
   const template = [
     `${GUTTER_W}px`,
     ...cols.map((k) =>
-      k === 'name' && fluid ? `minmax(${fit.nameWidth}px, 1fr)` : `${columnWidth(k, widths)}px`,
+      k === 'name' && fluid
+        ? `minmax(${fit.nameWidth}px, 1fr)`
+        : `${columnWidth(k, shownWidths)}px`,
     ),
     `${MENU_W}px`,
   ].join(' ');
@@ -762,7 +768,7 @@ export function TablePane({
             canSelect
             columnsMenuOpen={colsMenu !== null}
             registerCell={registerCell}
-            getWidth={(c) => columnWidth(c, widths)}
+            getWidth={(c) => columnWidth(c, shownWidths)}
             onSort={onSort}
             onFilter={(col, anchor) => setFilterMenu({ col, anchor })}
             onSelectAll={() => {
@@ -830,6 +836,7 @@ export function TablePane({
                     groupName={tree.byId.get(entry.groupId)?.name ?? ''}
                     activeCol={activeKey === entry.key ? 'name' : null}
                     shared={shared}
+                    showNum={cols.includes('num')}
                   />
                 );
               }
@@ -841,6 +848,7 @@ export function TablePane({
                   entry={entry}
                   activeCol={activeKey === entry.key ? 'name' : null}
                   shared={shared}
+                  showNum={cols.includes('num')}
                 />
               );
             })}

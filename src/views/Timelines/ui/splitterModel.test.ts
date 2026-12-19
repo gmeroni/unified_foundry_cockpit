@@ -4,18 +4,20 @@ import { describe, expect, it } from 'vitest';
 import { effectiveSplit, splitCeiling, splitDefault, splitterKey } from './splitterModel';
 
 describe('viewport defaults and caps', () => {
-  it('defaults 400 / 536 / 720 and caps 640 / 960', () => {
+  it('defaults 400 / 576 / 640 / 720 and caps 640 / 960', () => {
     expect(splitDefault(1024)).toBe(400);
     expect(splitDefault(1279)).toBe(400);
-    expect(splitDefault(1280)).toBe(536);
-    expect(splitDefault(2559)).toBe(536);
+    expect(splitDefault(1280)).toBe(576);
+    expect(splitDefault(1439)).toBe(576);
+    expect(splitDefault(1440)).toBe(640);
+    expect(splitDefault(2559)).toBe(640);
     expect(splitDefault(2560)).toBe(720);
     expect(splitCeiling(2559)).toBe(640);
     expect(splitCeiling(2560)).toBe(960);
   });
 
   it('reads the store default as unset, and clamps a stored width', () => {
-    expect(effectiveSplit(null, 1440)).toBe(536);
+    expect(effectiveSplit(null, 1440)).toBe(640);
     expect(effectiveSplit(300, 1440)).toBe(300);
     expect(effectiveSplit(100, 1440)).toBe(160);
     expect(effectiveSplit(900, 1440)).toBe(640);
