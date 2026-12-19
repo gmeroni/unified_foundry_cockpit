@@ -80,20 +80,32 @@ export interface StatusBadgeProps {
   late?: boolean;
   auto?: boolean;
   size?: 'sm' | 'md';
+  /** Split layout: Late is the flag alone (text hidden visually), the Auto prefix is hidden text. */
+  compact?: boolean;
 }
 
-export function StatusBadge({ status, late = false, auto = false, size = 'sm' }: StatusBadgeProps) {
+export function StatusBadge({
+  status,
+  late = false,
+  auto = false,
+  size = 'sm',
+  compact = false,
+}: StatusBadgeProps) {
+  // EVERY PART IN THE TITLE, so a truncated or icon-only badge still tells the whole story on hover.
+  const title = [auto ? 'Auto' : null, TL_STATUS_LABEL[status], late ? 'Late' : null]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <span className={`tl-status tl-status--${size}`}>
       <StatusIcon status={status} />
-      <span className="tl-status__word" title={TL_STATUS_LABEL[status]}>
-        {auto ? <span className="tl-status__auto">Auto · </span> : null}
+      <span className="tl-status__word" title={title}>
+        {auto ? <span className={compact ? 'tl-sr' : 'tl-status__auto'}>Auto · </span> : null}
         {TL_STATUS_LABEL[status]}
       </span>
       {late ? (
-        <span className="tl-status__late">
+        <span className="tl-status__late" title={compact ? title : undefined}>
           <FlagIcon />
-          Late
+          <span className={compact ? 'tl-sr' : undefined}>Late</span>
         </span>
       ) : null}
     </span>

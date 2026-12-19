@@ -54,7 +54,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
-import { MoreIcon } from './icons';
+import { ChevronIcon, MoreIcon } from './icons';
 
 /** A command. `hint` becomes a visible second line AND its description. */
 export interface MenuActionItem {
@@ -95,6 +95,12 @@ export interface MenuProps {
   /** Native tooltip on the trigger. */
   triggerTitle?: string;
   triggerIcon?: ReactNode;
+  /**
+   * A text trigger. Renders the secondary `Button` with this label and a down
+   * chevron instead of the icon-only kebab, for a menu that is the ONLY path to
+   * its commands and so must read as a control. Omit for the icon trigger.
+   */
+  triggerLabel?: string;
   /** Which edge of the trigger the popover lines up with. */
   align?: 'start' | 'end';
   /**
@@ -132,6 +138,7 @@ export function Menu({
   label,
   triggerTitle = 'More actions',
   triggerIcon,
+  triggerLabel,
   align = 'end',
   footer,
   className,
@@ -312,7 +319,7 @@ export function Menu({
     <div className={['ui-menu', className ?? ''].filter(Boolean).join(' ')}>
       <Button
         ref={triggerRef}
-        variant="icon"
+        variant={triggerLabel ? 'secondary' : 'icon'}
         size="sm"
         className="ui-menu__trigger"
         aria-haspopup="menu"
@@ -323,7 +330,14 @@ export function Menu({
         onClick={() => (open ? close(false) : openAt(0))}
         onKeyDown={onTriggerKeyDown}
       >
-        {triggerIcon ?? <MoreIcon />}
+        {triggerLabel ? (
+          <>
+            {triggerLabel}
+            <ChevronIcon dir="down" size={12} />
+          </>
+        ) : (
+          (triggerIcon ?? <MoreIcon />)
+        )}
       </Button>
 
       {open &&

@@ -256,6 +256,7 @@ function Listbox({ label, none, value, onPick, people, areas }: ListboxProps) {
         aria-controls={listId}
         aria-activedescendant={options.length > 0 ? optId(idx) : undefined}
         autoComplete="off"
+        spellCheck={false}
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
         value={q}

@@ -63,3 +63,9 @@ export const FilterIcon = () => (
     <path d="M2 3.5h12L9.5 9v4l-3-1.5V9z" />
   </Svg>
 );
+export const LinkIcon = () => (
+  <Svg>
+    <path d="M6.5 9.5a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5l-.7.7" />
+    <path d="M9.5 6.5a2.5 2.5 0 0 0-3.5 0l-2 2a2.5 2.5 0 0 0 3.5 3.5l.7-.7" />
+  </Svg>
+);

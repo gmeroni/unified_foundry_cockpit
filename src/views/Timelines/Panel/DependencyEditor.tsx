@@ -20,6 +20,7 @@ import { useBoard, useBoardApi } from '@/state/timelines';
 import type { CommandResult } from '@/state/timelines';
 import { LAG_MAX, candidates, clampLag, depText, linksOf, rowLabel } from './dependencyModel';
 import type { LinkLine } from './dependencyModel';
+import { FlagIcon } from '../ui/StatusBadge';
 
 export interface DependencyEditorProps {
   rowId: string;
@@ -83,6 +84,7 @@ function LinkItem({
               min={-LAG_MAX}
               max={LAG_MAX}
               step={1}
+              autoComplete="off"
               defaultValue={dep.lagDays}
               aria-label="Lag, working days"
               onKeyDown={(e) => {
@@ -114,7 +116,12 @@ function LinkItem({
       ) : (
         <span className="tl-dep__text">{depText(other, dep)}</span>
       )}
-      {violated ? <span className="tl-dep__flag">Not met</span> : null}
+      {violated ? (
+        <span className="tl-dep__flag">
+          <FlagIcon />
+          Not met
+        </span>
+      ) : null}
       {canEdit ? (
         <Button
           variant="ghost"

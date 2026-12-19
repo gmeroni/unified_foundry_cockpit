@@ -81,6 +81,8 @@ function TextCell({
       className="tl-cell-input"
       defaultValue={value}
       aria-label={label}
+      autoComplete="off"
+      spellCheck={false}
       placeholder={placeholder}
       required={required}
       onKeyDown={(e) => {
@@ -202,7 +204,9 @@ export function PeoplePage() {
       <div className="tl-people__bar">
         <SearchField
           aria-label="Find a person"
-          placeholder="Find a person"
+          placeholder="Find a person…"
+          autoComplete="off"
+          spellCheck={false}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           size="sm"

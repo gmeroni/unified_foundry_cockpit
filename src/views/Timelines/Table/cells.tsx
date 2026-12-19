@@ -148,6 +148,7 @@ export function CellView({
           status={d.status}
           late={d.late}
           auto={!entry.leaf && row.statusOverride === null}
+          compact={ctx.compactStatus}
         />
       );
     case 'start':

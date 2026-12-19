@@ -450,16 +450,22 @@
   transform: translateY(-50%);
 }
 
-/* CLEAR OF THE LINK HANDLE. A writer's bar shows its link circle at +16 to +26px
-   past the end, so the label starts at +32px there (late or not); otherwise the
-   circle covers the first character ("15 Dec" reads "5 Dec"). Milestones' circle
-   sits at +6 to +16, so their label starts at +22. */
-.tl-root .tl-bar[data-editable] > .tl-bar__after {
-  margin-left: 32px;
+/* CLEAR OF THE LINK HANDLE, ONLY WHILE IT IS VISIBLE. At rest the label sits 6px past
+   the bar (design.md §4.4). A writer's link circle appears at +16 to +26px on hover,
+   keyboard focus or a link gesture, so then the label slides +26px (milestones' circle
+   sits at +6 to +16, so +16) and the circle never covers its first character.
+   `translate`, not `transform`, so the label's translateY(-50%) is untouched; no
+   transition, so reduced motion shows the same state. */
+.tl-root .tl-bar[data-editable]:hover > .tl-bar__after,
+.tl-root .tl-bar[data-editable]:focus-visible > .tl-bar__after,
+.tl-root .tl-gantt[data-gesture='link'] .tl-bar[data-dragging] > .tl-bar__after {
+  translate: 26px 0;
 }
 
-.tl-root .tl-ms[data-editable] > .tl-bar__after {
-  margin-left: 22px;
+.tl-root .tl-ms[data-editable]:hover > .tl-bar__after,
+.tl-root .tl-ms[data-editable]:focus-visible > .tl-bar__after,
+.tl-root .tl-gantt[data-gesture='link'] .tl-ms[data-dragging] > .tl-bar__after {
+  translate: 16px 0;
 }
 
 .tl-root .tl-bar__after--summary .tl-bar__name {

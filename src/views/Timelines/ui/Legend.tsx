@@ -102,6 +102,7 @@ export function Legend({ id = 'tl-legend', inline = false }: LegendProps) {
       popover="auto"
       role="dialog"
       aria-labelledby={titleId}
+      tabIndex={-1}
       className="tl-legend tl-legend--popover"
     >
       <h2 id={titleId} className="tl-legend__title">

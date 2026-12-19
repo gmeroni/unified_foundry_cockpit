@@ -6,7 +6,9 @@
 // Levels 1 2 3 and New item (writers). RIGHT GROUP, Split and Gantt views only,
 // after a 1 px seam: zoom, scale, Today, Go to date, Fit, Baseline, then either the
 // inline Critical path and Dependencies toggles with Legend (toolbar 1500 px and
-// wider) or one View menu holding them (narrower).
+// wider) or one View menu holding them (narrower). The Legend POPOVER is mounted
+// in both cases (a Modal's scrim would hide the Gantt it decodes, design §6.10);
+// the menu item opens it with showPopover, anchored to the View trigger.
 //
 // WIDTH DECIDES IN CODE, not CSS (hooks/useElementWidth.ts): exactly one of the
 // two variants is in the DOM. Below 1100 the search field collapses to an icon
@@ -22,7 +24,6 @@ import {
   Button,
   ConfirmDialog,
   Menu,
-  Modal,
   SearchField,
   SegSwitch,
   Select,
@@ -223,7 +224,20 @@ export function BoardToolbar(props: BoardToolbarProps) {
   const searchInput = useRef<HTMLInputElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [baselineDialog, setBaselineDialog] = useState<'save' | 'delete' | null>(null);
-  const [legendOpen, setLegendOpen] = useState(false);
+  const legendMenuHost = useRef<HTMLSpanElement>(null);
+
+  /** Open the legend popover from the View menu, anchored to the View trigger. */
+  const openLegend = () => {
+    const el = document.getElementById('tl-legend');
+    if (!el || el.matches(':popover-open')) return;
+    const source = legendMenuHost.current?.querySelector('button') ?? undefined;
+    try {
+      (el as HTMLElement & { showPopover(o?: { source?: Element }): void }).showPopover({ source });
+    } catch {
+      el.showPopover();
+    }
+    el.focus();
+  };
 
   const compact = width < 1100;
   const inline = width >= 1500;
@@ -345,7 +359,9 @@ export function BoardToolbar(props: BoardToolbarProps) {
             <SearchField
               ref={searchInput}
               aria-label="Search this board"
-              placeholder="Search this board"
+              placeholder="Search this board…"
+              autoComplete="off"
+              spellCheck={false}
               title="Search this board (/)"
               size="sm"
               value={prefs.filter.text ?? ''}
@@ -493,25 +509,27 @@ export function BoardToolbar(props: BoardToolbarProps) {
               >
                 Legend
               </button>
-              <Legend id="tl-legend" />
             </>
           ) : (
-            <Menu
-              label="View"
-              triggerTitle="View"
-              triggerIcon={<span className="tl-menu-label">View</span>}
-              items={[
-                ...viewMenu.slice(0, 2),
-                {
-                  id: 'legend',
-                  label: 'Legend',
-                  opensDialog: true,
-                  onSelect: () => setLegendOpen(true),
-                },
-                ...viewMenu.slice(2),
-              ]}
-            />
+            <span ref={legendMenuHost} className="tl-viewmenu">
+              <Menu
+                label="View"
+                triggerTitle="View"
+                triggerLabel="View"
+                items={[
+                  ...viewMenu.slice(0, 2),
+                  {
+                    id: 'legend',
+                    label: 'Legend',
+                    opensDialog: true,
+                    onSelect: openLegend,
+                  },
+                  ...viewMenu.slice(2),
+                ]}
+              />
+            </span>
           )}
+          <Legend id="tl-legend" />
         </div>
       ) : null}
 
@@ -546,11 +564,6 @@ export function BoardToolbar(props: BoardToolbarProps) {
           setBaselineDialog(null);
         }}
       />
-      <Modal open={legendOpen} onClose={() => setLegendOpen(false)} title="Legend">
-        <div className="tl-root">
-          <Legend id="tl-legend-dialog" inline />
-        </div>
-      </Modal>
     </div>
   );
 }

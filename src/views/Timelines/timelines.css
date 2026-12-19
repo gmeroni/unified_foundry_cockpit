@@ -482,6 +482,7 @@
   list-style: none;
   max-block-size: 280px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .tl-root .tl-picklist__item {
@@ -828,6 +829,12 @@
   letter-spacing: -0.02em;
 }
 
+/* The claim row's inline action: 24 px tall so the row keeps its rhythm. */
+.tl-root .tl-boardhead__link {
+  block-size: 24px;
+  padding-inline: var(--sp-2);
+}
+
 .tl-root .tl-boardhead__claim {
   display: flex;
   align-items: center;
@@ -907,9 +914,8 @@
   block-size: 14px;
 }
 
-.tl-root .tl-menu-label {
-  padding-inline: var(--sp-2);
-  font-size: var(--fs-md);
+.tl-root .tl-viewmenu {
+  display: contents;
 }
 
 /* The one 2D scroller: both panes live in it, so vertical scroll is shared and no
@@ -973,4 +979,10 @@
     overflow: visible;
     border: 0;
   }
+}
+
+/* Tap targets answer at once (no double-tap-zoom delay). The drag surfaces keep their
+   own touch-action: none: their selectors are more specific and none is a button. */
+.tl-root :is(button, [role='menuitem'], [role='option'], label, summary) {
+  touch-action: manipulation;
 }

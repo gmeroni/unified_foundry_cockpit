@@ -72,7 +72,9 @@ export function ColumnFilterMenu({
             type="search"
             className="ui-field ui-field--sm ui-field--block focus-ring-field"
             aria-label="Search values"
-            placeholder="Search values"
+            placeholder="Search values…"
+            autoComplete="off"
+            spellCheck={false}
             // eslint-disable-next-line jsx-a11y/no-autofocus
             autoFocus
             value={q}

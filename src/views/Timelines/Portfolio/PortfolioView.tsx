@@ -23,6 +23,9 @@
 // same height. Where there is no IntersectionObserver (jsdom, old browsers)
 // every chunk renders.
 //
+// FILTERS SHARE ONE SHELL: Boards and Status (CheckFilter) use the same sm Button + top-layer
+// Popup as the people filters, so Esc, outside click and focus return behave identically.
+//
 // BOARD ROWS ARE INK, NOT HUE (`--c-text-muted`): a board is a summary, and the
 // eight group hues belong to the groups and items beneath. Status is a word and
 // a shape (StatusBadge), never the bar's colour.
@@ -38,6 +41,7 @@ import { useJsonResource } from '../Activity/useJsonResource';
 import { useElementWidth } from '../hooks/useElementWidth';
 import { Avatar } from '../ui/Avatar';
 import { PeopleFilter } from '../ui/PersonPicker';
+import { Popup } from '../ui/Popup';
 import { StatusBadge } from '../ui/StatusBadge';
 import {
   barBox,
@@ -80,29 +84,48 @@ function CheckFilter<V extends string>({
   value: V[];
   onChange(v: V[]): void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const toggle = (v: V) =>
     onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
   return (
-    <details className="tl-pf__filter">
-      <summary>
+    <>
+      <Button
+        ref={setAnchor}
+        variant="secondary"
+        size="sm"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
         {label}
-        {value.length > 0 ? <span className="tl-pf__count">{value.length}</span> : null}
-      </summary>
-      <fieldset className="tl-pf__filterbody">
-        <legend className="tl-sr">{label}</legend>
-        {options.map((o) => (
-          <label key={o.value} className="tl-pf__check">
-            <input
-              type="checkbox"
-              checked={value.includes(o.value)}
-              onChange={() => toggle(o.value)}
-            />
-            {o.label}
-          </label>
-        ))}
-        {options.length === 0 ? <span className="tl-muted">Nothing to filter yet.</span> : null}
-      </fieldset>
-    </details>
+        {value.length > 0 ? ` · ${value.length}` : ''}
+      </Button>
+      {open && anchor ? (
+        <Popup
+          anchor={anchor}
+          onClose={() => setOpen(false)}
+          role="dialog"
+          label={label}
+          className="tl-picker"
+          width={240}
+        >
+          <div className="tl-pf__checks">
+            {options.map((o) => (
+              <label key={o.value} className="tl-pf__check">
+                <input
+                  type="checkbox"
+                  checked={value.includes(o.value)}
+                  onChange={() => toggle(o.value)}
+                />
+                {o.label}
+              </label>
+            ))}
+            {options.length === 0 ? <span className="tl-muted">Nothing to filter yet.</span> : null}
+          </div>
+        </Popup>
+      ) : null}
+    </>
   );
 }
 

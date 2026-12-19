@@ -24,6 +24,8 @@ export interface GridCtx {
   /** Total leaves under a row, for the group's " · N". */
   leafCount: ReadonlyMap<string, number>;
   tagSuggestions: readonly string[];
+  /** Split layout: the Status cell is 144px, so Late and the Auto prefix drop to icon / hidden text. */
+  compactStatus?: boolean;
   /** Set one field; a refusal is announced and shown on the cell by the pane. */
   commit<K extends keyof TlRowEditable>(
     rowId: string,

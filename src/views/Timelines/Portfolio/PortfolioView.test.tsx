@@ -126,6 +126,7 @@ describe('PortfolioView', () => {
   it('filters by board through the Boards menu', async () => {
     await mount();
     await screen.findByText('Rail');
+    fireEvent.click(screen.getByRole('button', { name: 'Boards' }));
     fireEvent.click(screen.getByLabelText('Pier Works'));
     expect(screen.queryByText('Quay wall')).toBeNull();
     expect(screen.getByText('Rail')).toBeInTheDocument();

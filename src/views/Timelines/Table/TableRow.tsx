@@ -256,7 +256,7 @@ export function AddRowView({
           ref={(el) => shared.registerCell(`${entry.key}|name`, el)}
           type="text"
           className="tl-add__input focus-ring-field"
-          placeholder="Add item"
+          placeholder="Add item…"
           aria-label={`New item in ${groupName}`}
           data-nav-row={entry.key}
           data-nav-col="name"

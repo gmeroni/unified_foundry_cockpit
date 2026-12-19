@@ -211,7 +211,9 @@ export function HomePage() {
             <div className="tl-home__search">
               <SearchField
                 aria-label="Find a board"
-                placeholder="Find a board"
+                placeholder="Find a board…"
+                autoComplete="off"
+                spellCheck={false}
                 size="sm"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}

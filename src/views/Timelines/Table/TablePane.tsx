@@ -703,6 +703,7 @@ export function TablePane({
       predsOf,
       leafCount,
       tagSuggestions,
+      compactStatus: layout === 'split',
       commit: stable.commit,
       refuse: stable.refuse,
       clearError: stable.clearError,
@@ -721,6 +722,7 @@ export function TablePane({
       predsOf,
       leafCount,
       tagSuggestions,
+      layout,
     ],
   );
 

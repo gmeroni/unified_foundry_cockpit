@@ -345,6 +345,8 @@ export function ItemDrawer({ rowId, onClose, canEdit }: ItemDrawerProps) {
                       min={0}
                       max={100}
                       step={5}
+                      autoComplete="off"
+                      inputMode="numeric"
                       defaultValue={container ? Math.round(d.pct) : row.pct}
                       aria-label="Percent done"
                       disabled={container}

@@ -24,6 +24,8 @@ export function CommitInput({ value, commit, label, className, ...rest }: Commit
       className={`tl-cell-input${className ? ` ${className}` : ''}`}
       defaultValue={value}
       aria-label={label}
+      autoComplete="off"
+      spellCheck={false}
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur();
         if (e.key === 'Escape') {

@@ -458,12 +458,9 @@
   align-items: center;
   gap: var(--sp-2);
   min-block-size: 40px;
-  padding-inline-start: var(--sp-2);
-  border-inline-start: 2px solid var(--c-border);
-}
-
-.tl-root .tl-dep.is-violated {
-  border-inline-start-color: var(--tl-link-violated);
+  padding: 0 var(--sp-2);
+  border: var(--keyline);
+  border-radius: var(--r-sm);
 }
 
 .tl-root .tl-dep__name {
@@ -477,11 +474,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* NOT MET = flag glyph + the word, in the late ink; no side stripe, no colour-only signal. */
 .tl-root .tl-dep__flag {
-  padding: 0 var(--sp-2);
-  border: 1px solid var(--c-deficit);
-  border-radius: var(--r-sm);
-  color: var(--c-deficit);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--tl-late);
   font-size: var(--fs-sm);
   font-weight: 600;
 }
@@ -788,15 +786,21 @@
   font-size: var(--fs-md);
 }
 
+/* THE TABLE SITS IN THE SAME KEYLINE CARD AS HOME'S BOARD TABLE, so the toolbar actions above
+   line up with a box edge instead of floating over a content-sized table. */
 .tl-root .tl-people__scroll {
   overflow-x: auto;
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
 }
 
 .tl-root .tl-people__table {
-  /* CONTENT-SIZED: stretching to the frame handed the spare width to the mostly empty Full
-     name and Role columns. */
-  inline-size: auto;
-  min-inline-size: 640px;
+  /* FIXED COLUMNS, "USED IN" ABSORBS THE SPARE WIDTH: the other columns hold short values, so
+     only the last data column may stretch. */
+  inline-size: 100%;
+  min-inline-size: 1160px;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--fs-md);
 }
@@ -845,8 +849,39 @@
   margin-inline-start: var(--sp-3);
 }
 
-.tl-root .tl-people__name {
-  min-inline-size: 200px;
+/* COLUMN WIDTHS SIZED TO THEIR CONTROLS: Colour holds a swatch and a select side by
+   side (136), Active a switch (72), the last column the "Delete…" button (88). Full name
+   and Role are often empty, so they get less than Name; Used in takes the rest. */
+.tl-root .tl-people__table thead th:nth-child(1) {
+  inline-size: 200px;
+}
+
+.tl-root .tl-people__table thead th:nth-child(2) {
+  inline-size: 176px;
+}
+
+.tl-root .tl-people__table thead th:nth-child(3) {
+  inline-size: 144px;
+}
+
+.tl-root .tl-people__table thead th:nth-child(4) {
+  inline-size: 136px;
+}
+
+.tl-root .tl-people__table thead th:nth-child(5) {
+  inline-size: 112px;
+}
+
+.tl-root .tl-people__table thead th:nth-child(6) {
+  inline-size: 136px;
+}
+
+.tl-root .tl-people__table thead th:nth-child(7) {
+  inline-size: 72px;
+}
+
+.tl-root .tl-people__table thead th:nth-child(9) {
+  inline-size: 88px;
 }
 
 /* The flex row sits in a div, not on the th: a flex th is no longer a table cell and its
@@ -1051,49 +1086,12 @@
   margin-block-end: var(--sp-3);
 }
 
-.tl-root .tl-pf__filter {
-  position: relative;
-}
-
-.tl-root .tl-pf__filter summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-block-size: 32px;
-  padding: 0 var(--sp-3);
-  border: var(--keyline);
-  border-radius: var(--r-input);
-  background: var(--c-surface);
-  font-size: var(--fs-md);
-  cursor: pointer;
-}
-
-.tl-root .tl-pf__filter summary:focus-visible {
-  outline: 2px solid var(--c-focus-ring);
-  outline-offset: 2px;
-}
-
-.tl-root .tl-pf__count {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.tl-root .tl-pf__filterbody {
-  position: absolute;
-  inset-block-start: calc(100% + var(--sp-1));
-  inset-inline-start: 0;
-  z-index: 5;
+.tl-root .tl-pf__checks {
   display: grid;
   gap: var(--sp-1);
-  min-inline-size: 200px;
   max-block-size: 320px;
-  margin: 0;
   padding: var(--sp-2);
   overflow-y: auto;
-  border: var(--keyline);
-  border-radius: var(--r-card);
-  background: var(--c-surface);
-  box-shadow: var(--sh-2);
 }
 
 .tl-root .tl-pf__check {

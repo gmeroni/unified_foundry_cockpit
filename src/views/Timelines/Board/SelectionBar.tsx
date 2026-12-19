@@ -85,6 +85,8 @@ function ShiftForm({ count, onShift }: { count: number; onShift(days: number): v
           step={1}
           className="ui-field ui-field--sm"
           aria-label="Working days"
+          autoComplete="off"
+          inputMode="numeric"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />

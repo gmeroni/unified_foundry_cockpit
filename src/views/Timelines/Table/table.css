@@ -1139,6 +1139,7 @@
   margin: 0;
   padding: var(--sp-1) 0;
   overflow: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 
@@ -1254,6 +1255,7 @@
   flex-direction: column;
   max-height: 260px;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .tl-root .tl-cal__link {

@@ -23,6 +23,7 @@ import { useBoard, useBoardApi } from '@/state/timelines';
 import { useJsonGet } from '../hooks/useJsonGet';
 import { SavePill } from '../ui/SavePill';
 import { useTlToasts } from '../ui/toastContext';
+import { LinkIcon } from './boardIcons';
 import { uniqueBoardName } from './boardLogic';
 
 export interface BoardHeaderProps {
@@ -164,6 +165,9 @@ export function BoardHeader(p: BoardHeaderProps) {
           <input
             className="tl-boardhead__rename"
             aria-label="Board name"
+            name="board-name"
+            autoComplete="off"
+            spellCheck={false}
             value={draft}
             ref={renameInput}
             onChange={(e) => setDraft(e.target.value)}
@@ -212,14 +216,18 @@ export function BoardHeader(p: BoardHeaderProps) {
       <p className="tl-boardhead__claim">
         {p.claim}
         {p.showLinkButton ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="tl-boardhead__link"
-            onClick={p.onLinkQuotation}
-          >
-            Link a quotation
-          </Button>
+          <>
+            <span aria-hidden="true"> · </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="tl-boardhead__link"
+              onClick={p.onLinkQuotation}
+            >
+              <LinkIcon />
+              Link a quotation
+            </Button>
+          </>
         ) : null}
       </p>
     </header>

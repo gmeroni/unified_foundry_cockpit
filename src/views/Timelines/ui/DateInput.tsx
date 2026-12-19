@@ -108,6 +108,7 @@ export function DateInput({
         type="text"
         inputMode="text"
         autoComplete="off"
+        spellCheck={false}
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus={autoFocus}
         aria-label={label}
