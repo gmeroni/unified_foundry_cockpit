@@ -188,10 +188,11 @@ test.describe('the board page', () => {
     await expect(page.getByRole('group', { name: `${board.name} timeline` })).toBeVisible();
     await expect(page.locator('[data-bar-id]')).toHaveCount(8);
 
-    // Gantt-only keeps a narrow strip of names beside the bars: no other column.
-    // Split is narrow at this width: ID and Name only, the rest behind "+N columns".
+    // Split shows the compact working set (ID, Name, Owner, Status from 1280 wide), the
+    // rest behind "+N columns"; Gantt-only keeps a narrow strip of names: no other column.
     const statusCells = grid.locator('[data-col="status"]');
-    await expect(statusCells).toHaveCount(0);
+    await expect(statusCells.first()).toBeVisible();
+    await expect(grid.locator('[data-col="pct"]')).toHaveCount(0);
     await page.getByRole('tab', { name: 'Gantt' }).click();
     await expect(page).toHaveURL(/view=gantt/);
     await expect(statusCells).toHaveCount(0);

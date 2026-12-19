@@ -491,3 +491,7 @@ building it.
   property that references others resolves where it is declared, not where it is
   used. _Fix:_ declare the hatch gradient on the element (or register the parts with
   `@property` and compose them there).
+- **Portfolio zoom, scale, Today and Fit controls** (design §3.2, cut as §13 row
+  14). The portfolio fits the whole span to the width; once the span is long enough
+  to hit the floor scale it scrolls with no way back to today. Reuse the board's
+  zoom, scale select, Today and Fit controls.
