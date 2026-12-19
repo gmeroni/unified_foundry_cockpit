@@ -514,31 +514,57 @@ tfoot .dg__foot.dg__cell--sticky,
  * 4/8 on the chips, at two different mix percentages. A fifth wearer cannot
  * reintroduce the disagreement because there is nothing for it to get wrong.
  *
- * THE GROUND IS A VARIABLE TOO, AND THAT IS THE PART WORTH SHARING. Custom
- * property substitution is LAZY, so a surface that re-points the two colours
- * re-resolves `--c-hatch` for everything inside it — two declarations instead
- * of a second copy of the gradient, and no way for the copy to drift. */
+ * THE GROUND IS A VARIABLE TOO, BUT RE-POINTING IT IS TWO STEPS, NOT ONE. A
+ * custom property resolves its own var()s on the element that DECLARES it, and
+ * what inherits is the finished value. So `--c-hatch` declared on `:root` alone
+ * reaches every element with the `:root` gap and ink already baked in, and a
+ * surface that re-points `--c-hatch-gap` / `--c-hatch-ink` changes nothing
+ * below it. This file used to say substitution was lazy and ship `.rail` on
+ * that belief; the computed stripe inside `.rail` and inside Contract's
+ * `.ct-hb` was the card-ground one, white gaps on navy, in both themes.
+ *
+ * THE FIX: A SURFACE THAT RE-POINTS THE PARTS ALSO DECLARES `--c-hatch`, so the
+ * gradient resolves there with the new parts and everything inside inherits
+ * THAT. In this sheet the gradient stays ONE declaration whose selector names
+ * every re-pointing surface (`:root, .rail` below), so there is still no copy
+ * to drift. A view-sheet surface restates it with the house pitch variables
+ * (`--c-hatch-a`, `--c-hatch-b`): `.ct-hb` in views/Contract/contract.css,
+ * and `.tl-bar` / `.tl-ms` in views/Timelines/Gantt/gantt.css, which got this
+ * right first. A wearer still says `background: var(--c-hatch)` and nothing
+ * else.
+ *
+ * NOT `@property`. Registering the parts changes what THEY compute to, not
+ * where `--c-hatch` resolves, so the gradient would still have to be declared
+ * on the surface; and `@property` is Baseline newly available (July 2024),
+ * under this repo's widely-available floor (AGENTS.md). */
 :root {
   --c-hatch-a: 3px;
   --c-hatch-b: 6px;
   --c-hatch-gap: var(--c-surface);
   --c-hatch-ink: color-mix(in srgb, var(--c-pipeline) 55%, var(--c-surface));
-  --c-hatch: repeating-linear-gradient(
-    45deg,
-    var(--c-hatch-gap) 0 var(--c-hatch-a),
-    var(--c-hatch-ink) var(--c-hatch-a) var(--c-hatch-b)
-  );
 }
 
 /* The inverse surface has a different ground, so the stripe is mixed over
    THAT — the same mistake `.rail .meter` exists to prevent, one object along.
    Without it the gaps are `--c-surface`, which on navy is a white bar rather
    than a texture. Here and not in a view sheet because `.rail` is a LAYOUT
-   SLOT (`.layout > aside`, styles/app.css) and the lazy re-point IS the
-   mechanism, so it ships with the mechanism rather than with its first user. */
+   SLOT (`.layout > aside`, styles/app.css): no shipped wearer sits in a rail
+   yet, and the first one should find the ground already right. */
 .rail {
   --c-hatch-gap: var(--c-brand-dark);
   --c-hatch-ink: color-mix(in srgb, var(--c-on-brand) 45%, var(--c-brand-dark));
+}
+
+/* THE ONE GRADIENT. Every selector here resolves it with its OWN parts; a
+   surface that re-points them and is missing from this list draws the `:root`
+   stripe and nothing errors. */
+:root,
+.rail {
+  --c-hatch: repeating-linear-gradient(
+    45deg,
+    var(--c-hatch-gap) 0 var(--c-hatch-a),
+    var(--c-hatch-ink) var(--c-hatch-a) var(--c-hatch-b)
+  );
 }
 
 /* ---- Forced colors (Windows High Contrast) ----------------------------------
@@ -559,7 +585,11 @@ tfoot .dg__foot.dg__cell--sticky,
     color: HighlightText;
   }
 
-  :root {
+  /* `.rail` TOO, now that its re-point takes effect: forced colors paints the
+     rail Canvas like everything else, and the navy parts above would draw a
+     brand-coloured stripe on it. Same specificity, later in the file. */
+  :root,
+  .rail {
     --c-hatch-gap: Canvas;
     --c-hatch-ink: CanvasText;
   }

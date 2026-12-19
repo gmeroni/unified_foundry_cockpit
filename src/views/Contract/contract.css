@@ -35,12 +35,14 @@
  * declaration is the quietest mark on a white page and the loudest on navy. The
  * track is the same 18% wash `.fig--lead .meter` uses, for the same reason.
  *
- * THE HATCH IS RE-POINTED, NOT RE-DRAWN. `--c-hatch` resolves its gap and ink
- * from two variables, custom-property substitution is lazy, and `.rail` already
- * ships the navy values (styles/recipes.css). Two declarations here make the
- * banner's pipeline segment the SAME gradient over the navy ground; a second
- * copy of the gradient is the failure that file's header records the deck
- * having twice.
+ * THE HATCH IS RE-POINTED AND RESTATED, NOT RE-DRAWN. `--c-hatch` resolves its
+ * gap and ink from two variables, but where it is DECLARED, so re-pointing them
+ * here alone left the banner's stripe with the card-ground white gaps the
+ * `:root` declaration baked in (styles/recipes.css says why). `.ct-hb` takes
+ * the navy values `.rail` ships and restates `--c-hatch` with the house pitch
+ * variables, so the segment and its swatch are the SAME gradient over the navy
+ * ground. The angle and the two stops are the only text repeated; the pitch
+ * and both inks are still the shared variables.
  *
  * THE FIGURE IS A SPAN AND NOT A REWRITE OF `.fig__v`. `PageHero` owns that
  * class and this view must not re-declare it; the value is a ReactNode, so the
@@ -58,6 +60,11 @@
 .ct-hb {
   --c-hatch-gap: var(--c-brand-dark);
   --c-hatch-ink: color-mix(in srgb, var(--c-on-brand) 45%, var(--c-brand-dark));
+  --c-hatch: repeating-linear-gradient(
+    45deg,
+    var(--c-hatch-gap) 0 var(--c-hatch-a),
+    var(--c-hatch-ink) var(--c-hatch-a) var(--c-hatch-b)
+  );
   display: grid;
   gap: var(--sp-2);
   margin-top: var(--sp-3);
@@ -176,10 +183,11 @@
 /*
  * THE HATCH ITSELF MOVED TO styles/recipes.css AS `--c-hatch-*`, and the whole
  * argument moved with it: pipeline takes no hue, the gradient is one custom
- * property so no wearer can draw its own, and `.rail` re-points the two
- * colours rather than restating the gradient. This view is now a CONSUMER of
- * that recipe and nothing more. Roadmap is the next wearer and it is in
- * another directory, which is what made a view sheet the wrong home.
+ * property so no wearer can draw its own, and a surface that re-points the two
+ * colours also declares `--c-hatch` so the gradient resolves with them. This
+ * view is a CONSUMER of that recipe, plus the one restatement on `.ct-hb`.
+ * Roadmap is the next wearer and it is in another directory, which is what
+ * made a view sheet the wrong home.
  */
 
 /* COUNTED, NOT GUESSED. `.ct-bar > i` above is (0,1,1) — one class and one
@@ -350,6 +358,8 @@
   .ct-bar > i.ct-bar__pipe {
     background: var(--c-hatch);
   }
+  /* Re-pointed on the element that declares `--c-hatch`, so that declaration
+     resolves with these and no restatement is needed here. */
   .ct-hb {
     --c-hatch-gap: Canvas;
     --c-hatch-ink: CanvasText;
