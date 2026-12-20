@@ -29,7 +29,7 @@ import {
   type ModuleId,
   type ModuleLevel,
 } from '../../db/modules.ts';
-import { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH, UNAUTHENTICATED_ERROR } from './auth0.ts';
+import { DENIED_PATH, NO_ACCESS_PATH, SIGN_IN_PATH, UNAUTHENTICATED_ERROR } from './auth0.ts';
 import { accessStatusCode, type Access, type PageOutcome, type StoreProvider } from './access.ts';
 
 /** The level this access holds on `module`. Reads the grant row when it has to. */
@@ -104,7 +104,7 @@ export function modulePageOutcome(
     case 'unavailable':
       return { kind: 'unavailable' };
     case 'anonymous':
-      return { kind: 'redirect', to: LOGIN_PATH };
+      return { kind: 'redirect', to: SIGN_IN_PATH };
     case 'wrong-method':
       return { kind: 'redirect', to: DENIED_PATH };
     case 'revoked':

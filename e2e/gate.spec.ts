@@ -34,10 +34,11 @@
 // ---------------------------------------------------------------------------
 //
 // There is no `/login` page and no `/api/login`. An unauthenticated browser is
-// sent to `/auth/login`, which is the Auth0 SDK's own route, and the SDK
-// redirects it OFF THIS ORIGIN to Universal Login. So the old shape of these
-// tests -- follow the 303 and assert a password field on the page it lands on --
-// has nothing local to land on.
+// sent to `/sign-in`, this app's own public page, whose two links lead to
+// `/auth/login` -- the Auth0 SDK's own route, which redirects OFF THIS ORIGIN
+// to Universal Login. So the old shape of these tests -- follow the 303 and
+// assert a password field on the page it lands on -- has nothing local to land
+// on past that second hop. e2e/sign-in.spec.ts covers the page itself.
 //
 // THE ASSERTIONS THEREFORE STOP AT THE REFUSAL ITSELF: `maxRedirects: 0`, the
 // status, and the `Location`. That is not a weakening. The old test could only
@@ -46,8 +47,10 @@
 // REFUSAL -- which is the response an unauthenticated crawler receives and the
 // one `server/auth/gate.ts` sets those headers on.
 //
-// AND FOLLOWING THE REDIRECT LOCALLY LANDS ON A 500, WHICH IS WORTH KNOWING
-// BEFORE READING THE BROWSER TEST BELOW. playwright.config.ts gives the
+// AND FOLLOWING THE LOGIN ROUTE LOCALLY LANDS ON A 500, WHICH IS WORTH KNOWING
+// BEFORE READING THE BROWSER TEST BELOW. (The gate's own 303 now ends on
+// `/sign-in`, which renders; the 500 is what one click further produces, and
+// what a request to `/auth/login` itself gets.) playwright.config.ts gives the
 // disposable server an INVENTED tenant on a `.invalid` name, so OIDC discovery
 // cannot complete. Measured on this stack rather than reasoned about, because
 // the first draft of this paragraph guessed a redirect loop and was wrong:
@@ -76,6 +79,7 @@ import {
   NO_ACCESS_PATH,
   ROUTE_NAMES,
   routeUrl,
+  SIGN_IN_PATH,
   STATE_URL,
 } from './routes';
 import { PREVIEW } from './tags';
@@ -85,7 +89,7 @@ const UNFOLLOWED = { maxRedirects: 0 } as const;
 
 for (const route of ROUTE_NAMES) {
   test(
-    `${route} is refused with a 303 to the login route`,
+    `${route} is refused with a 303 to the sign-in page`,
     { tag: PREVIEW },
     async ({ request }) => {
       const res = await request.get(routeUrl(route), UNFOLLOWED);
@@ -97,7 +101,7 @@ for (const route of ROUTE_NAMES) {
       // and the second check caught it". scripts/check-gate.mjs turns that same
       // distinction into its failure advice.
       expect(res.status()).toBe(303);
-      expect(res.headers()['location']).toContain(LOGIN_PATH);
+      expect(res.headers()['location']).toContain(SIGN_IN_PATH);
 
       // Nothing of the page came with the refusal. A 303 with a body would be
       // legal HTTP and a disaster here.
@@ -236,7 +240,7 @@ test(
     const res = await request.get(NO_ACCESS_PATH, UNFOLLOWED);
 
     expect(res.status()).toBe(303);
-    expect(res.headers()['location']).toContain(LOGIN_PATH);
+    expect(res.headers()['location']).toContain(SIGN_IN_PATH);
     expect(await res.text()).not.toContain('Awaiting approval');
   },
 );
@@ -280,23 +284,52 @@ test(
     // public -- so without `hasOnlyAllowedAuthParams` the login endpoint is an
     // open proxy for authorization parameters: `screen_hint=signup` asks for the
     // registration screen and `connection=…` asks for a different connection,
-    // from anyone on the internet.
+    // from anyone on the internet. `screen_hint=signup` alone is admitted, because
+    // /sign-in's "Create your account" link sends it; `screen_hint=login` is not.
     //
     // ONLY A RUNNING SERVER CAN SHOW THAT THE GATE SEES THE QUERY AT ALL.
     // server/auth/gate.test.ts enumerates the predicate against a `NextRequest`;
     // what it cannot show is that Next hands the proxy the search string on a
     // route the SDK also claims.
-    for (const query of ['?screen_hint=signup', '?connection=Username-Password-Authentication']) {
+    for (const query of ['?screen_hint=login', '?connection=Username-Password-Authentication']) {
       const res = await request.get(`${LOGIN_PATH}${query}`, UNFOLLOWED);
 
       expect(res.status(), `${query} must be refused`).toBe(303);
       const location = res.headers()['location'] ?? '';
-      // Back to the bare login route, carrying neither parameter onwards. The
-      // refusal is what matters; that the `Location` is clean is what says the
-      // parameter was dropped rather than passed along in a redirect.
+      // The refusal points at the sign-in page, carrying neither parameter
+      // onwards. The refusal is what matters; that the `Location` is clean is
+      // what says the parameter was dropped rather than passed along.
+      expect(location).toContain(SIGN_IN_PATH);
       expect(location).not.toContain('screen_hint');
       expect(location).not.toContain('connection=');
     }
+  },
+);
+
+test(
+  'the login route admits screen_hint=signup, once, and nothing else',
+  { tag: PREVIEW },
+  async ({ request }) => {
+    // The positive half of the filter above. With the invented `.invalid` tenant
+    // the SDK cannot complete discovery and answers its own 500 (see the header),
+    // so "admitted" is asserted as "the gate did not refuse it": no 303 to the
+    // sign-in page. Against a real tenant the same request is the SDK's redirect
+    // to Universal Login, which also is not a refusal.
+    const admitted = await request.get(`${LOGIN_PATH}?screen_hint=signup&returnTo=%2F`, UNFOLLOWED);
+    const admittedLocation = admitted.headers()['location'] ?? '';
+    expect(
+      admitted.status() === 303 && admittedLocation.includes(SIGN_IN_PATH),
+      'screen_hint=signup must reach the SDK',
+    ).toBe(false);
+
+    // A doubled `screen_hint` is a request whose meaning depends on which
+    // component reads it, so it is refused even though the value is `signup`.
+    const doubled = await request.get(
+      `${LOGIN_PATH}?screen_hint=signup&screen_hint=signup`,
+      UNFOLLOWED,
+    );
+    expect(doubled.status()).toBe(303);
+    expect(doubled.headers()['location'] ?? '').toContain(SIGN_IN_PATH);
   },
 );
 
