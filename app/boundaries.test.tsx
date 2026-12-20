@@ -47,7 +47,7 @@ const IN_SHELL = [
   ['(cockpit)/error.tsx', CockpitError, 'The Team page'],
   ['(cockpit)/demand/error.tsx', DemandError, 'Project Estimates'],
   ['(cockpit)/roadmap/error.tsx', RoadmapError, 'Roadmap'],
-  ['(cockpit)/contract/error.tsx', ContractError, 'Contract & WOs'],
+  ['(cockpit)/contract/error.tsx', ContractError, 'Contracting'],
   ['(cockpit)/plans/error.tsx', PlansError, 'Delivery Monitor'],
   ['(cockpit)/plans/settings/error.tsx', PlansSettingsError, 'Planning settings'],
   ['(cockpit)/data/error.tsx', DataError, 'Financials settings'],

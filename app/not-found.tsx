@@ -44,8 +44,8 @@ export default function NotFound({ landmark = true }: { landmark?: boolean } = {
         <p className="eyebrow state-panel__kind">404</p>
         <h1 className="state-panel__h">No such view</h1>
         <p className="state-panel__p">
-          There are two workspaces. Financials has Team, Project Estimates, Roadmap, Contract &amp;
-          WOs and Settings; Planning has Delivery Monitor, Project Planning and Settings.
+          There are two workspaces. Financials has Team, Project Estimates, Roadmap, Contracting and
+          Settings; Planning has Delivery Monitor, Project Planning and Settings.
         </p>
         <div className="state-panel__cta">
           <Link className="ui-btn ui-btn--sm ui-btn--primary" href="/">

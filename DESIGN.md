@@ -516,7 +516,7 @@ imperfect seam on one page. Financials Settings keeps a narrow body measure _and
 full-width nav, and its body starts at the same left edge as every other page.
 Nothing in the nav may depend on the route _within a workspace_. The bar shows
 one workspace's links at a time — Financials (Team, Project Estimates, Roadmap,
-Contract & WOs, Settings) or Planning (Delivery Monitor, Project Planning,
+Contracting, Settings) or Planning (Delivery Monitor, Project Planning,
 Settings) — chosen with the switcher right after the wordmark
 (`src/components/topnav/`). Every page of a workspace shows the same links in
 the same places; the box, the wordmark and the switcher sit in the same places

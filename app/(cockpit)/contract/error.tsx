@@ -13,5 +13,5 @@ export default function ContractError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return <RouteError error={error} reset={reset} heading="Contract & WOs" assureDataIsSafe />;
+  return <RouteError error={error} reset={reset} heading="Contracting" assureDataIsSafe />;
 }

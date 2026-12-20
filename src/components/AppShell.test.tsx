@@ -79,7 +79,7 @@ describe('AppShell', () => {
       ['Team', '/'],
       ['Project Estimates', '/demand'],
       ['Roadmap', '/roadmap'],
-      ['Contract & WOs', '/contract'],
+      ['Contracting', '/contract'],
       ['Settings', '/data'],
     ]);
   });

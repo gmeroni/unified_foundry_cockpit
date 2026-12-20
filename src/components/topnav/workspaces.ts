@@ -1,7 +1,7 @@
 // THE TWO WORKSPACES AND WHAT EACH ONE'S BAR OFFERS.
 //
 // Financials is the cockpit's money side: Team, Project Estimates, Roadmap,
-// Contract & WOs and their Settings. Planning is delivery: Delivery Monitor (the
+// Contracting and their Settings. Planning is delivery: Delivery Monitor (the
 // DevOps burn read against quotations, at /plans), Project Planning (the boards
 // and Gantt, at /timelines) and their Settings. The bar shows ONE workspace's
 // links at a time; the switcher after the wordmark changes which.
@@ -92,7 +92,7 @@ export function workspaceLinks(ws: WorkspaceId, perms: NavPerms): NavLink[] {
       { to: '/', label: 'Team', current: exact('/') },
       { to: '/demand', label: 'Project Estimates', current: section('/demand') },
       { to: '/roadmap', label: 'Roadmap', current: section('/roadmap') },
-      { to: '/contract', label: 'Contract & WOs', current: section('/contract') },
+      { to: '/contract', label: 'Contracting', current: section('/contract') },
       { to: '/data', label: 'Settings', current: section('/data') },
     ];
   }

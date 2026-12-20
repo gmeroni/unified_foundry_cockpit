@@ -154,6 +154,6 @@ export const NAV_LABEL: Record<RouteName, string> = {
   demand: 'Project Estimates',
   roadmap: 'Roadmap',
   plans: 'Delivery Monitor',
-  contract: 'Contract & WOs',
+  contract: 'Contracting',
   data: 'Settings',
 };

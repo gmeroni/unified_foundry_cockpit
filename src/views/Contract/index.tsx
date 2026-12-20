@@ -1,6 +1,6 @@
 'use client';
 
-// Contract & WOs — the ledger screen.
+// Contracting (/contract; it was Contract & WOs) — the ledger screen.
 //
 // THE DISCIPLINE IS THAT EVERY FIGURE FOOTS VISIBLY. Not "the totals are
 // right": right and unshown is what the previous version had, and a reader who

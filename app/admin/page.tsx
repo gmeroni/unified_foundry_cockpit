@@ -157,10 +157,10 @@ export default async function AdminPage() {
       </p>
       <p className="state-admin__lede">
         Two decisions, made separately. The <strong>role</strong> decides the Financials workspace
-        (Team, Project Estimates, Roadmap, Contract &amp; WOs and their settings) and Delivery
-        Monitor in Planning. The <strong>Project Planning level</strong> decides the boards: none,
-        read or write. An admin has write access everywhere, so an admin&rsquo;s Project Planning
-        level is not set here.
+        (Team, Project Estimates, Roadmap, Contracting and their settings) and Delivery Monitor in
+        Planning. The <strong>Project Planning level</strong> decides the boards: none, read or
+        write. An admin has write access everywhere, so an admin&rsquo;s Project Planning level is
+        not set here.
       </p>
 
       <section className="card state-admin__card">
