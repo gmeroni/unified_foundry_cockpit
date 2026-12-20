@@ -198,7 +198,7 @@ describe('burnHead', () => {
     const html = renderToStaticMarkup(createElement('div', null, burnHead(m).note));
     const text = html.replace(/<[^>]+>/g, '');
     expect(text).toContain('DevOps effort is story points, counted at 1 SP = 1.5 MD.');
-    expect(html).toMatch(/<a href="\/data#devops-conversion"[^>]*>change<\/a>/);
+    expect(html).toMatch(/<a href="\/plans\/settings#devops-conversion"[^>]*>change<\/a>/);
 
     const none = buildPlansModel({
       sources: sources(null, null),

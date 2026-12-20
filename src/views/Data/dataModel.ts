@@ -1,4 +1,5 @@
-// Everything the Data & Settings screen claims, derived in one pass.
+// Everything the Financials settings screen (/data, once Data & Settings) claims,
+// derived in one pass.
 //
 // GENERATED PROSE IS A CORRECTNESS SURFACE, and this screen is the one where
 // that is easiest to forget: it looks like a form, so a sentence above it looks
@@ -56,16 +57,19 @@ import { projectNameKey, projectNameReport } from '@/derive/projectNames';
 import { formatMoney } from '@/lib/format';
 import { countWord, plural } from '@/lib/words';
 
-/** The seven panels, in page order. The ToC, the eyebrow's count and the
- *  anchors all read this, so a seventh panel cannot arrive half-registered. */
+/** The six panels, in page order. The ToC, the eyebrow's count and the
+ *  anchors all read this, so a seventh panel cannot arrive half-registered.
+ *
+ *  The DevOps conversion was 03 and is not here: it renders on Delivery
+ *  Monitor's settings page (/plans/settings) with its own title and no number
+ *  (Panel.tsx), because this page is Financials' settings now. */
 export const PANELS = [
   { id: 'skills', n: '01', title: 'Skill profiles' },
   { id: 'rates', n: '02', title: 'Rate card' },
-  { id: 'devops-conversion', n: '03', title: 'DevOps conversion' },
-  { id: 'days', n: '04', title: 'Business days' },
-  { id: 'wo', n: '05', title: 'Work Order registry' },
-  { id: 'names', n: '06', title: 'Project names' },
-  { id: 'dataset', n: '07', title: 'Dataset' },
+  { id: 'days', n: '03', title: 'Business days' },
+  { id: 'wo', n: '04', title: 'Work Order registry' },
+  { id: 'names', n: '05', title: 'Project names' },
+  { id: 'dataset', n: '06', title: 'Dataset' },
 ] as const;
 
 export type PanelId = (typeof PANELS)[number]['id'];
@@ -744,7 +748,7 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
     thresholdMD: rateConfig.baselineThresholdMD,
     rateCutoff: cutoffLabel(RATE_CUTOFF_ISO),
 
-    eyebrow: `Shared setup · ${PANELS.length} panels · not per-user`,
+    eyebrow: `Financials settings · ${PANELS.length} panels · shared, not per-user`,
     headline,
     lede: ledeParts.join(' '),
     bandClaim,

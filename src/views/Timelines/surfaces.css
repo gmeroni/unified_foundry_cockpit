@@ -767,6 +767,24 @@
   margin: 0 0 var(--sp-3);
 }
 
+/* The Planning settings row (views/PlanningSettings/SettingsTabs.tsx) under the h1.
+   `:empty` because the route always passes the slot and the row renders nothing for
+   a person who may open only this page; an empty wrapper must not leave a gap. */
+.tl-root .tl-people__tabs {
+  margin: 0 0 var(--sp-5);
+}
+
+.tl-root .tl-people__tabs:empty {
+  display: none;
+}
+
+/* The count under "People & areas": a fact about the list, in the quiet ink. */
+.tl-root .tl-people__count {
+  margin: 0 0 var(--sp-3);
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+}
+
 .tl-root .tl-people__bar {
   display: flex;
   align-items: center;

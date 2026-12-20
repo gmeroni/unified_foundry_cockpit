@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { ActivityPage } from '@/views/Timelines/Activity/ActivityPage';
 import { refuseUnless } from '../../../guard-page';
 
-export const metadata: Metadata = { title: 'Timelines activity' };
+export const metadata: Metadata = { title: 'Project Planning activity' };
 
 export default async function TimelinesActivity({
   params,

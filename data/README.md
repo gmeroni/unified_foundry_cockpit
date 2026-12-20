@@ -326,7 +326,7 @@ opposite sides of the snapshot line.
   `{ projectId, planId }` per link, many-to-many, autosaved through
   `PUT /api/state` like any edit. `project_id` cascades on delete;
   `plan_id` has no foreign key, because a plan that drops out of the next export
-  must not make every later save a 400. The Delivery plans page lists such links
+  must not make every later save a 400. The Delivery Monitor page lists such links
   as stale rather than hiding them.
 - **`devops_tag_rule`** is snapshot content too: `AppState.tagRules`, one
   `{ tag, projectName }` per DevOps tag that names no project, made with
@@ -339,8 +339,8 @@ opposite sides of the snapshot line.
 - **`delivery_config`** is snapshot content too, and a singleton like `rate_config`:
   `AppState.deliveryConfig`, one `{ mdPerSp }` — the man-days one DevOps story
   point is worth. DevOps Effort is in story points and the quotations are in man-days;
-  Delivery plans multiplies by this one global factor so they compare. Set in
-  Data & Settings under "DevOps conversion". Strictly positive and finite (the
+  Delivery Monitor multiplies by this one global factor so they compare. Set in
+  Planning settings (`/plans/settings`) under "DevOps conversion". Strictly positive and finite (the
   CHECKs refuse 0, negatives, NaN and Infinity). Schema v16 (migration
   `0009_delivery_settings.sql`) inserts the row with 1, so a story point counts as
   a man-day until somebody sets a real value.

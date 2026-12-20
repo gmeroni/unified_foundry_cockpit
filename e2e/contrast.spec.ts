@@ -127,7 +127,7 @@ import type { Page } from '@playwright/test';
 import { measure, formatFail, settle, type ContrastFail } from '../design/contrast-probe.mjs';
 import { STORAGE_STATE } from './auth';
 import { expect, gotoRoute, seedTlBoard, test, timelinesApi } from './fixtures';
-import { ROUTE_NAMES, TIMELINES_PEOPLE_URL, TIMELINES_URL, type RouteName } from './routes';
+import { ROUTE_NAMES, TIMELINES_SETTINGS_URL, TIMELINES_URL, type RouteName } from './routes';
 
 type Theme = 'light' | 'dark';
 const THEMES: readonly Theme[] = ['light', 'dark'];
@@ -314,8 +314,8 @@ test.describe('every rendered pixel behind every glyph', () => {
             ready: () => expect(page.getByRole('heading', { level: 1 })).toBeVisible(),
           },
           {
-            name: 'people',
-            path: TIMELINES_PEOPLE_URL,
+            name: 'settings',
+            path: TIMELINES_SETTINGS_URL,
             ready: () => expect(page.getByRole('heading', { level: 1 })).toBeVisible(),
           },
           {

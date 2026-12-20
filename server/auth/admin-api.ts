@@ -108,7 +108,7 @@ function respondToChange(change: AdminChange): Response {
  * -- a grant made by the person it benefits. Another admin can make that grant.
  */
 export const OWN_TIMELINES_ERROR =
-  'Your own Timelines level cannot be changed here: an admin already has write access on ' +
+  'Your own Project Planning level cannot be changed here: an admin already has write access on ' +
   'every module. Nothing was changed. Ask another admin if you need a specific grant kept.';
 
 /**

@@ -404,17 +404,12 @@
  * value that made `overflow-x` necessary on a laptop in the first place.
  * ------------------------------------------------------------------------ */
 
+/* The admin panel sits inside the shared shell's <main> (app/admin/admin-frame
+   .tsx), which already sets the page's width, gutters and vertical rhythm, and
+   caps the column at 2560 like every other page's. So this box adds nothing to
+   the frame; it only scopes the panel's own rules below. */
 .state-admin {
   width: 100%;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--sp-6) var(--page-gutter) var(--sp-7);
-}
-
-@media (min-width: 2560px) {
-  .state-admin {
-    max-width: calc(var(--page-col) + 2 * var(--page-gutter));
-  }
 }
 
 .state-admin__h {

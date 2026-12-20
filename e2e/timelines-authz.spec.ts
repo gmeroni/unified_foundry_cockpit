@@ -37,8 +37,25 @@ import {
   sessionRequest,
   STORAGE_STATE,
 } from './auth';
-import { expect, readTlBoard, seedTlBoard, test, timelinesApi, tlId } from './fixtures';
-import { ADMIN_URL, ADMIN_USERS_URL, NO_ACCESS_PATH, TIMELINES_API, TIMELINES_URL } from './routes';
+import {
+  expect,
+  readTlBoard,
+  seedTlBoard,
+  showWorkspace,
+  test,
+  timelinesApi,
+  tlId,
+} from './fixtures';
+import {
+  ADMIN_URL,
+  ADMIN_USERS_URL,
+  NO_ACCESS_PATH,
+  PLANS_SETTINGS_URL,
+  TIMELINES_API,
+  TIMELINES_PEOPLE_URL,
+  TIMELINES_SETTINGS_URL,
+  TIMELINES_URL,
+} from './routes';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' } as const;
 
@@ -122,7 +139,7 @@ test.describe('the /timelines page', () => {
       test('is reached', async ({ page }) => {
         await page.goto(TIMELINES_URL);
         await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
-        await expect(page.getByRole('navigation', { name: 'Timelines' })).toBeVisible();
+        await expect(page.getByRole('navigation', { name: 'Planning' })).toBeVisible();
         await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();
       });
     });
@@ -137,7 +154,7 @@ test.describe('the /timelines page', () => {
       // In place, not a redirect: a cockpit role of viewer or above is `forbidden`.
       await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
       await expect(
-        page.getByRole('heading', { name: 'Timelines needs an access grant' }),
+        page.getByRole('heading', { name: 'Project Planning needs an access grant' }),
       ).toBeVisible();
       await expect(page.getByRole('table', { name: 'Boards' })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Back to the cockpit' })).toBeVisible();
@@ -158,12 +175,50 @@ test.describe('the /timelines page', () => {
 test.describe('a Timelines-only person on /no-access', () => {
   test.use({ storageState: PERSONA_STORAGE_STATE.tlReaderPending });
 
-  test('is told they have access, and the link opens Timelines', async ({ page }) => {
+  test('is told they have access, and the link opens Project Planning', async ({ page }) => {
     await page.goto(NO_ACCESS_PATH);
-    await expect(page.getByRole('heading', { name: 'You have access to Timelines' })).toBeVisible();
-    await page.getByRole('link', { name: 'Open Timelines' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'You have access to Project Planning' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Open Project Planning' }).click();
     await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
     await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();
+  });
+});
+
+test.describe('Planning settings', () => {
+  test.describe('as an admin', () => {
+    test.use({ storageState: STORAGE_STATE.admin });
+
+    test('the old people address lands there, with both tabs', async ({ page }) => {
+      await page.goto(TIMELINES_PEOPLE_URL);
+      await expect(page).toHaveURL(new RegExp(`${TIMELINES_SETTINGS_URL}$`));
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Planning settings' }),
+      ).toBeVisible();
+      const tabs = page.getByRole('navigation', { name: 'Planning settings' });
+      await expect(tabs.getByRole('link', { name: 'Project Planning' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await tabs.getByRole('link', { name: 'Delivery Monitor' }).click();
+      await expect(page).toHaveURL(new RegExp(`${PLANS_SETTINGS_URL}$`));
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'DevOps conversion' }),
+      ).toBeVisible();
+    });
+  });
+
+  test.describe('as a Project Planning reader', () => {
+    test.use({ storageState: PERSONA_STORAGE_STATE.tlReaderPending });
+
+    test('is told in place that the page is for editors', async ({ page }) => {
+      await page.goto(TIMELINES_SETTINGS_URL);
+      await expect(page).toHaveURL(new RegExp(`${TIMELINES_SETTINGS_URL}$`));
+      await expect(page.getByText('Planning settings are for editors')).toBeVisible();
+      // No cockpit role, so no Delivery Monitor tab and no tab bar at all.
+      await expect(page.getByRole('navigation', { name: 'Planning settings' })).toHaveCount(0);
+    });
   });
 });
 
@@ -386,36 +441,43 @@ test.describe('what a reader is shown on a board', () => {
 });
 
 // ===========================================================================
-// The cockpit's link to Timelines
+// The Planning workspace's link to Project Planning
 // ===========================================================================
 
-test.describe('the Timelines link in the cockpit nav', () => {
+test.describe('the Project Planning link in the Planning workspace', () => {
   const link = (page: Page) =>
-    page.getByRole('banner').getByRole('link', { name: 'Timelines', exact: true });
+    page.getByRole('banner').getByRole('link', { name: 'Project Planning', exact: true });
 
   test.describe('as an admin', () => {
     test.use({ storageState: STORAGE_STATE.admin });
-    test('is offered', async ({ page }) => {
+    test('is offered once the bar shows Planning', async ({ page }) => {
       await page.goto('/');
+      // Financials is the workspace of '/', and it has no Project Planning link.
+      await expect(link(page)).toHaveCount(0);
+      await showWorkspace(page, 'Planning');
       await expect(link(page)).toBeVisible();
       await link(page).click();
       await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
     });
   });
 
-  test.describe('as a viewer with a Timelines grant', () => {
+  test.describe('as a viewer with a Project Planning grant', () => {
     test.use({ storageState: PERSONA_STORAGE_STATE.tlWriterViewer });
     test('is offered', async ({ page }) => {
       await page.goto('/');
+      await showWorkspace(page, 'Planning');
       await expect(link(page)).toBeVisible();
     });
   });
 
   test.describe('as an editor with no grant', () => {
     test.use({ storageState: STORAGE_STATE.editor });
-    test('is not offered', async ({ page }) => {
+    test('is not offered, while Delivery Monitor is', async ({ page }) => {
       await page.goto('/');
-      await expect(page.getByRole('banner')).toBeVisible();
+      await showWorkspace(page, 'Planning');
+      await expect(
+        page.getByRole('banner').getByRole('link', { name: 'Delivery Monitor', exact: true }),
+      ).toBeVisible();
       await expect(link(page)).toHaveCount(0);
     });
   });
@@ -443,12 +505,12 @@ test.describe('an admin granting a Timelines level', () => {
       await expectStatus(await viewer.get(TIMELINES_API.boards), 403, 'before the grant');
 
       await page.goto(ADMIN_URL);
-      const select = page.getByRole('combobox', { name: `Timelines level for ${sub}` });
+      const select = page.getByRole('combobox', { name: `Project Planning level for ${sub}` });
       await select.selectOption('read');
       const patched = page.waitForResponse(
         (res) => res.url().endsWith(ADMIN_USERS_URL) && res.request().method() === 'PATCH',
       );
-      await page.getByRole('button', { name: `Apply Timelines level for ${sub}` }).click();
+      await page.getByRole('button', { name: `Apply Project Planning level for ${sub}` }).click();
       expect((await patched).status()).toBe(200);
 
       // The same session, no sign-in in between.

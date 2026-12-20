@@ -19,32 +19,44 @@
 // THE PANEL IS NUMBERED AND THE NUMBER IS AN ANCHOR. The rail's table of
 // contents and these heads read the same `PANELS` array in dataModel.ts, so a
 // panel cannot be on the page and missing from the list.
+//
+// ONE PANEL IS HOSTED ELSEWHERE, and the type says so. The DevOps conversion is
+// built from this furniture but renders on Delivery Monitor's settings page
+// (/plans/settings), where there is no list to be numbered in. A panel whose id is
+// not in PANELS must bring its own `title` (an unknown id without one is a compile
+// error) and draws no number. Its heading is an <h2>, not an <h3>: on that page
+// it sits straight under the h1, with no band claim between them.
 
 import type { ReactNode } from 'react';
 import { PANELS, type PanelId } from './dataModel';
 
-export interface PanelProps {
-  id: PanelId;
+/** A panel of this page, titled and numbered by PANELS, or one hosted on another page. */
+type PanelHead = { id: PanelId; title?: never } | { id: string; title: string };
+
+export type PanelProps = PanelHead & {
   /** What the panel is for, in product voice. Two or three sentences. */
   description: ReactNode;
   /** The closing note. Computed in dataModel.ts, never written here. */
   footnote?: ReactNode;
   children: ReactNode;
-}
+};
 
-export function Panel({ id, description, footnote, children }: PanelProps) {
+export function Panel({ id, title, description, footnote, children }: PanelProps) {
   const meta = PANELS.find((p) => p.id === id);
   const headingId = `panel-${id}-h`;
+  const Heading = meta ? 'h3' : 'h2';
   return (
     <section className="card dpanel" id={id} aria-labelledby={headingId}>
       <div className="dpanel__h">
-        <span className="dpanel__n num" aria-hidden="true">
-          {meta?.n}
-        </span>
+        {meta ? (
+          <span className="dpanel__n num" aria-hidden="true">
+            {meta.n}
+          </span>
+        ) : null}
         <div>
-          <h3 className="dpanel__t" id={headingId}>
-            {meta?.title}
-          </h3>
+          <Heading className="dpanel__t" id={headingId}>
+            {title ?? meta?.title}
+          </Heading>
           <p className="dpanel__d">{description}</p>
         </div>
       </div>

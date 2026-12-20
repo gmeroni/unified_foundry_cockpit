@@ -19,7 +19,7 @@
 // never a cell's text: a title can hold anything.
 //
 // THE DEVOPS REVIEW SPEAKS THE FILE'S OWN UNITS. DevOps Effort is story points;
-// the page converts them to man-days with the factor in Data & settings, after
+// the page converts them to man-days with the factor on /plans/settings, after
 // the import. So the review says "SP" and never "MD": it describes the file, not
 // the page's figures. The plan export (planning only, plansFeatures.ts) is
 // reviewed as before.

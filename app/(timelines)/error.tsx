@@ -1,7 +1,8 @@
 'use client';
 
-// The Timelines boundary. It fires with the shell's top bar still mounted above it
-// (the bar did not fail), so the panel is the in-shell frame, not a full page.
+// The Project Planning boundary (the /timelines pages). It fires with the shell's
+// top bar still mounted above it (the bar did not fail), so the panel is the
+// in-shell frame, not a full page.
 //
 // `assureDataIsSafe` IS FALSE, and that is a correction. The board store and its
 // save queue live in BoardProvider, which the board PAGE mounts -- below this
@@ -31,5 +32,7 @@ export default function TimelinesError({
       reset();
     });
   };
-  return <RouteError error={error} reset={retry} heading="Timelines" assureDataIsSafe={false} />;
+  return (
+    <RouteError error={error} reset={retry} heading="Project Planning" assureDataIsSafe={false} />
+  );
 }

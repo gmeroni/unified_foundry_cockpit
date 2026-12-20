@@ -33,6 +33,8 @@ import CockpitError from './(cockpit)/error';
 import ContractError from './(cockpit)/contract/error';
 import DataError from './(cockpit)/data/error';
 import DemandError from './(cockpit)/demand/error';
+import PlansError from './(cockpit)/plans/error';
+import PlansSettingsError from './(cockpit)/plans/settings/error';
 import RoadmapError from './(cockpit)/roadmap/error';
 import RootError from './error';
 import TimelinesError from './(timelines)/error';
@@ -40,13 +42,15 @@ import GlobalError from './global-error';
 
 const boom = () => new Error('boom') as Error & { digest?: string };
 
-/** The five that sit below StateProvider, and the heading each one claims. */
+/** The seven that sit below StateProvider, and the heading each one claims. */
 const IN_SHELL = [
   ['(cockpit)/error.tsx', CockpitError, 'The Team page'],
   ['(cockpit)/demand/error.tsx', DemandError, 'Project Estimates'],
   ['(cockpit)/roadmap/error.tsx', RoadmapError, 'Roadmap'],
   ['(cockpit)/contract/error.tsx', ContractError, 'Contract & WOs'],
-  ['(cockpit)/data/error.tsx', DataError, 'Data & Settings'],
+  ['(cockpit)/plans/error.tsx', PlansError, 'Delivery Monitor'],
+  ['(cockpit)/plans/settings/error.tsx', PlansSettingsError, 'Planning settings'],
+  ['(cockpit)/data/error.tsx', DataError, 'Financials settings'],
 ] as const;
 
 describe('the boundary modules', () => {
@@ -63,14 +67,14 @@ describe('the boundary modules', () => {
       render(<Boundary error={boom()} reset={() => {}} />);
       const alert = screen.getByRole('alert');
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
-      // Passed explicitly at all five call sites. RouteError defaults it to
+      // Passed explicitly at all seven call sites. RouteError defaults it to
       // false so that a boundary which forgets it says LESS, not more.
       expect(alert).toHaveTextContent('autosave');
       expect(alert).toHaveTextContent('View error');
     });
 
     it('leaves the nav bar on screen, because the nav bar did not fail', () => {
-      // These five fire with AppShell's header still mounted above them. A
+      // These seven fire with AppShell's header still mounted above them. A
       // 100dvh panel here pushes a working nav off-screen; `fullPage` is for
       // the two boundaries that have no chrome left to push.
       //
@@ -86,7 +90,7 @@ describe('the boundary modules', () => {
       // A plain `<a href="/">`, and route-error.tsx's note beside it has the
       // measurement that kept it one rather than next/link: 68.4 KB of client
       // JS on every route, against a loss window autosave closes in 500 ms
-      // while StateProvider -- an ancestor of these five, never unmounted by
+      // while StateProvider -- an ancestor of these seven, never unmounted by
       // them -- keeps running.
       render(<Boundary error={boom()} reset={() => {}} />);
       expect(screen.getByRole('link', { name: /back to the cockpit/i })).toHaveAttribute(
@@ -129,13 +133,13 @@ describe('the boundary modules', () => {
   });
 
   describe('(timelines)/error.tsx', () => {
-    it('names Timelines and promises no autosave, because the board queue unmounts with the page', () => {
+    it('names Project Planning and promises no autosave, because the board queue unmounts with the page', () => {
       render(<TimelinesError error={boom()} reset={() => {}} />);
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Timelines');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Project Planning');
       expect(screen.getByRole('alert')).not.toHaveTextContent('autosave');
     });
 
-    it('stays in the shell, because the Timelines top bar did not fail', () => {
+    it('stays in the shell, because the Project Planning top bar did not fail', () => {
       render(<TimelinesError error={boom()} reset={() => {}} />);
       expect(screen.getByRole('alert').parentElement).toHaveClass('state-page--in-shell');
     });

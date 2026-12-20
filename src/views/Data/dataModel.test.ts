@@ -22,7 +22,7 @@ import type {
   SkillProfile,
   Sow,
 } from '@/domain/types';
-import { buildDataModel, currencySymbol, listPhrase } from './dataModel';
+import { PANELS, buildDataModel, currencySymbol, listPhrase } from './dataModel';
 import { countWord } from '@/lib/words';
 
 const RATES: RateConfig = {
@@ -425,9 +425,17 @@ describe('the prose', () => {
   });
 
   // Each panel on screen has an entry in the rail's table of contents, and the
-  // eyebrow counts the same array. A sixth panel cannot arrive half-registered.
+  // eyebrow counts the same array. A seventh panel cannot arrive half-registered.
   it('counts the panels from the array that renders them', () => {
-    expect(build().eyebrow).toBe('Shared setup · 7 panels · not per-user');
+    expect(build().eyebrow).toBe('Financials settings · 6 panels · shared, not per-user');
+    expect(build().railNote).toMatch(/^These six panels are shared state\./);
+  });
+
+  // The DevOps conversion is Delivery Monitor's setting now (/plans/settings).
+  // Numbered here, it would be a ToC entry pointing at nothing on this page.
+  it('lists no DevOps conversion panel, and numbers the rest without a gap', () => {
+    expect(PANELS.map((p) => p.id)).not.toContain('devops-conversion');
+    expect(PANELS.map((p) => p.n)).toEqual(['01', '02', '03', '04', '05', '06']);
   });
 });
 

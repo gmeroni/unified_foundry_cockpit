@@ -37,14 +37,14 @@ import { SaveRefusal } from './save-refusal';
 export default function AppTree({
   boot,
   isAdmin,
-  canSeeTimelines,
+  planningLevel,
   children,
 }: {
   boot: LoadedSnapshot;
   /** Whether to offer the Admin link. See app/providers.tsx: a hint, not a control. */
   isAdmin: boolean;
-  /** Whether to offer the Timelines link. A hint, like `isAdmin`: /timelines guards itself. */
-  canSeeTimelines: boolean;
+  /** The Project Planning level, for the Planning workspace links. A hint, like `isAdmin`: /timelines guards itself. */
+  planningLevel: 'none' | 'read' | 'write';
   children: ReactNode;
 }) {
   return (
@@ -53,7 +53,7 @@ export default function AppTree({
       <SaveRefusal />
       <StateProvider boot={boot}>
         <SelectedQuarterProvider>
-          <AppShell isAdmin={isAdmin} canSeeTimelines={canSeeTimelines}>
+          <AppShell isAdmin={isAdmin} planningLevel={planningLevel}>
             {children}
           </AppShell>
         </SelectedQuarterProvider>

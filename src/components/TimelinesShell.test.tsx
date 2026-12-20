@@ -1,5 +1,7 @@
-// The Timelines top bar: links per role, one navigation landmark, the current-page
-// marks, theme and sign out.
+// The top bar as the Project Planning pages carry it: the Planning workspace's
+// links per grant, one navigation landmark, the current-page marks, theme and
+// sign out. The bar itself is src/components/topnav; AppShell.test.tsx covers
+// the switcher and the theme rule in depth.
 
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,7 +10,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TimelinesShell } from './TimelinesShell';
 
 let mockPath = '/timelines';
-vi.mock('next/navigation', () => ({ usePathname: () => mockPath }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => mockPath,
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
@@ -30,65 +35,81 @@ afterEach(() => {
   delete document.documentElement.dataset.theme;
 });
 
-function renderShell(canWrite: boolean, canReadCockpit: boolean) {
+function renderShell(canWrite: boolean, canReadCockpit: boolean, isAdmin = false) {
   return render(
-    <TimelinesShell canWrite={canWrite} canReadCockpit={canReadCockpit}>
+    <TimelinesShell canWrite={canWrite} canReadCockpit={canReadCockpit} isAdmin={isAdmin}>
       <h1>Boards</h1>
     </TimelinesShell>,
   );
 }
 
+const navLinks = () =>
+  [...screen.getByRole('navigation').querySelectorAll('a')].map((a) => a.textContent?.trim());
+
 describe('TimelinesShell', () => {
-  it('has exactly one navigation landmark, named Timelines', () => {
+  it('has exactly one navigation landmark, named Planning', () => {
     renderShell(true, true);
     expect(screen.getAllByRole('navigation')).toHaveLength(1);
-    expect(screen.getByRole('navigation', { name: 'Timelines' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Planning' })).toBeInTheDocument();
   });
 
-  it('a writer with cockpit access sees Boards, People and Cockpit', () => {
+  it('a writer with cockpit access sees Delivery Monitor, Project Planning and Settings', () => {
     renderShell(true, true);
-    const nav = screen.getByRole('navigation');
-    expect(nav.querySelector('a[href="/timelines"]')).toHaveTextContent('Boards');
-    expect(nav.querySelector('a[href="/timelines/people"]')).toHaveTextContent('People');
-    expect(screen.getByRole('link', { name: 'Cockpit' })).toHaveAttribute('href', '/');
+    expect(navLinks()).toEqual(['Delivery Monitor', 'Project Planning', 'Settings']);
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '/timelines/settings',
+    );
+    // Both workspaces are open to them, so the switcher is a menu.
+    expect(screen.getByRole('button', { name: 'Workspace: Planning' })).toBeInTheDocument();
   });
 
-  it('a reader without cockpit access sees Boards only', () => {
+  it('a reader without cockpit access sees Project Planning only, and no switcher menu', () => {
     renderShell(false, false);
-    expect(screen.getByRole('link', { name: 'Boards' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'People' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Cockpit' })).not.toBeInTheDocument();
+    expect(navLinks()).toEqual(['Project Planning']);
+    expect(screen.queryByRole('button', { name: /^Workspace:/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Team' })).not.toBeInTheDocument();
   });
 
-  it('a reader with cockpit access gets Cockpit but not People', () => {
+  it('a reader with cockpit access gets Delivery Monitor settings, not the people', () => {
     renderShell(false, true);
-    expect(screen.queryByRole('link', { name: 'People' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Cockpit' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '/plans/settings',
+    );
   });
 
-  it('marks Boards as the current page on /timelines and as a location on a board', () => {
+  it('marks Project Planning as the page on /timelines and as a location on a board', () => {
     mockPath = '/timelines';
     renderShell(true, true);
-    expect(screen.getByRole('link', { name: 'Boards' })).toHaveAttribute('aria-current', 'page');
-    cleanup();
-    mockPath = '/timelines/b1';
-    renderShell(true, true);
-    expect(screen.getByRole('link', { name: 'Boards' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Project Planning' })).toHaveAttribute(
       'aria-current',
-      'location',
+      'page',
     );
     cleanup();
-    mockPath = '/timelines/b1/activity';
+    for (const path of ['/timelines/b1', '/timelines/b1/activity']) {
+      mockPath = path;
+      renderShell(true, true);
+      expect(screen.getByRole('link', { name: 'Project Planning' })).toHaveAttribute(
+        'aria-current',
+        'location',
+      );
+      cleanup();
+    }
+    mockPath = '/timelines/settings';
     renderShell(true, true);
-    expect(screen.getByRole('link', { name: 'Boards' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Project Planning' })).not.toHaveAttribute(
       'aria-current',
-      'location',
     );
-    cleanup();
-    mockPath = '/timelines/people';
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('offers Administration to an admin only', () => {
     renderShell(true, true);
-    expect(screen.getByRole('link', { name: 'Boards' })).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: /administration/i })).not.toBeInTheDocument();
+    cleanup();
+    renderShell(true, true, true);
+    expect(screen.getByRole('link', { name: /administration/i })).toHaveAttribute('href', '/admin');
   });
 
   it('renders the page in main and offers a skip link', () => {
@@ -103,7 +124,7 @@ describe('TimelinesShell', () => {
   it('stores the theme under the cockpit\u2019s key', async () => {
     mockPath = '/timelines';
     renderShell(true, true);
-    await userEvent.selectOptions(screen.getByLabelText('Theme'), 'dark');
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     expect(localStorage.getItem('ufrm:theme')).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
   });

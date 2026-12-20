@@ -49,6 +49,23 @@ export type RouteName = (typeof ROUTE_NAMES)[number];
 export const NAV_ROUTE_NAMES = ROUTE_NAMES.filter((r) => r !== 'roster');
 
 /**
+ * The top bar's workspace each view belongs to (src/components/topnav/
+ * workspaces.ts). The bar shows one workspace's links at a time, so a sweep
+ * that clicks its way to every view switches workspace first, and the frame
+ * spec compares link positions only between pages of the same workspace.
+ */
+export type WorkspaceName = 'Financials' | 'Planning';
+export const WORKSPACE_OF: Record<RouteName, WorkspaceName> = {
+  cockpit: 'Financials',
+  roster: 'Financials',
+  demand: 'Financials',
+  roadmap: 'Financials',
+  plans: 'Planning',
+  contract: 'Financials',
+  data: 'Financials',
+};
+
+/**
  * The persistence endpoint, same path the app's own persistence.ts uses.
  *
  * Here rather than in a spec because "every URL this suite uses lives in one
@@ -79,6 +96,10 @@ export const ADMIN_USERS_URL = '/api/admin/users';
  */
 export const TIMELINES_URL = '/timelines';
 export const TIMELINES_PEOPLE_URL = '/timelines/people';
+/** Project Planning's settings (people, areas, budget groups); /timelines/people redirects here. */
+export const TIMELINES_SETTINGS_URL = '/timelines/settings';
+/** Delivery Monitor's settings (the story-point conversion). */
+export const PLANS_SETTINGS_URL = '/plans/settings';
 export const TIMELINES_API = {
   access: '/api/timelines/access',
   boards: '/api/timelines/boards',
@@ -132,7 +153,7 @@ export const NAV_LABEL: Record<RouteName, string> = {
   roster: 'Team',
   demand: 'Project Estimates',
   roadmap: 'Roadmap',
-  plans: 'Delivery plans',
+  plans: 'Delivery Monitor',
   contract: 'Contract & WOs',
-  data: 'Data & Settings',
+  data: 'Settings',
 };

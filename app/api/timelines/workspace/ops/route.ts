@@ -48,7 +48,8 @@ export async function POST(request: NextRequest): Promise<Response> {
     });
     if (out.status === 'not-found') {
       return json(503, {
-        error: 'The Timelines workspace is not set up yet. Nothing was saved; try again shortly.',
+        error:
+          'The Project Planning workspace is not set up yet. Nothing was saved; try again shortly.',
       });
     }
     if (out.status === 'op-id-reused') {

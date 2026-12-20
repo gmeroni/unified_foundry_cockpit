@@ -123,7 +123,7 @@ export function toastFor(event: TimelinesEvent, ctx: ToastContext): ToastSpec | 
           key: 'permission',
           tone: 'info',
           message:
-            'Your access to Timelines is now view only. Changes already saved are kept; anything still unsaved was not.',
+            'Your access to Project Planning is now view only. Changes already saved are kept; anything still unsaved was not.',
         };
       }
       if (event.level === 'write') {

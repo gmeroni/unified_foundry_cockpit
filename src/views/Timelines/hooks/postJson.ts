@@ -34,7 +34,7 @@ export async function postJson<T>(url: string, body: unknown): Promise<MutationR
       ok: false,
       message:
         codeFor(response.status) === 'forbidden'
-          ? 'You have view-only access to Timelines.'
+          ? 'You have view-only access to Project Planning.'
           : message,
     };
   }

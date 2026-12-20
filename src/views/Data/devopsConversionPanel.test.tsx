@@ -1,7 +1,7 @@
 // The DevOps conversion panel drives `deliveryConfig.mdPerSp` through the store:
 // an edit commits on blur, a refused draft (empty, zero, negative) says why and
 // leaves the stored factor alone, a viewer sees the value as text, and the section
-// is the /data#devops-conversion link target.
+// is the /plans/settings#devops-conversion link target, under its own title.
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -27,6 +27,13 @@ describe('DevOps conversion panel', () => {
     expect(container.querySelector('section#devops-conversion')).toBeTruthy();
     expect((screen.getByLabelText('1 story point =') as HTMLInputElement).value).toBe('1');
     expect(screen.getByText(/DevOps Effort is in story points/)).toBeTruthy();
+  });
+
+  it('names itself and draws no number, being no longer one of the Financials settings panels', () => {
+    const { container } = render(<DevopsConversionPanel />);
+    expect(screen.getByRole('heading', { level: 2, name: 'DevOps conversion' })).toBeTruthy();
+    expect(container.querySelector('.dpanel__n')).toBeNull();
+    expect(screen.getByText(/Delivery Monitor converts it/)).toBeTruthy();
   });
 
   it('commits a new factor on blur', () => {

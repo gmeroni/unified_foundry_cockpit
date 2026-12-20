@@ -123,7 +123,7 @@ describe('toastFor', () => {
     expect(toastFor({ kind: 'permission-changed', level: 'read' }, ctx)).toMatchObject({
       tone: 'info',
       message:
-        'Your access to Timelines is now view only. Changes already saved are kept; anything still unsaved was not.',
+        'Your access to Project Planning is now view only. Changes already saved are kept; anything still unsaved was not.',
     });
     expect(toastFor({ kind: 'permission-changed', level: 'write' }, ctx)).toMatchObject({
       tone: 'success',

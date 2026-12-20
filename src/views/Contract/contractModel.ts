@@ -1101,7 +1101,7 @@ function yearNoteFor(f: Facts): string {
     n > 0
       ? ` ${listOf(codes)} ${plural(n, 'has', 'have')} neither a quarter nor a term, so ` +
         `${money(f.noYear.total)} sits in No year. Give ${plural(n, 'it', 'them')} a term under ` +
-        `Data & Settings → Work Orders and ${plural(n, 'it moves', 'they move')} into ${plural(n, 'its', 'their')} year.`
+        `Financials settings → Work Order registry and ${plural(n, 'it moves', 'they move')} into ${plural(n, 'its', 'their')} year.`
       : ` ${money(f.noYear.total)} of the portfolio falls in no quarter of the horizon, so it sits in No year.`;
   return `${head}${lumps}${rest}`;
 }

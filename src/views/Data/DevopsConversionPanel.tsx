@@ -1,7 +1,20 @@
-// 03 · DevOps conversion — how many man-days one story point is worth.
+'use client';
+
+// A CLIENT BOUNDARY OF ITS OWN: app/(cockpit)/plans/settings/page.tsx is a server
+// component and imports this panel directly, so without the directive its hooks
+// (useState, useCommittedDraft, the store) would be compiled as server code.
+//
+// DevOps conversion — how many man-days one story point is worth.
+//
+// RENDERED ON DELIVERY MONITOR'S SETTINGS PAGE (/plans/settings), not on this
+// screen. It was panel 03 of Data & Settings, which is Financials' page now, and
+// the factor is a delivery setting. The file stays beside Panel and data.css,
+// whose furniture and classes it is drawn with; the route composes it into
+// views/PlansSettings, because a view may not reach into another view. Its id is
+// not in PANELS, so it passes its own title and carries no number.
 //
 // ONE GLOBAL FACTOR. DevOps Effort is in story points; the quotations are in
-// man-days. Delivery plans multiplies one by this so the two compare. Factor 1
+// man-days. Delivery Monitor multiplies one by this so the two compare. Factor 1
 // ("a story point is a man-day") is what every database starts with and changes no
 // number until somebody sets a real one (db/migrations/0009_delivery_settings.sql).
 //
@@ -13,8 +26,8 @@
 //
 // A VIEWER SEES THE VALUE AS TEXT (`ReadValue`), not a disabled box. `canEdit` is a
 // hint from the server page; the authority is PUT /api/state, which refuses a
-// viewer. The section id `devops-conversion` is a link target: Delivery plans
-// points at /data#devops-conversion.
+// viewer. The section id `devops-conversion` is a link target: Delivery Monitor's
+// burn head points at /plans/settings#devops-conversion (burnModel.ts).
 
 import { useState } from 'react';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
@@ -53,9 +66,10 @@ export function DevopsConversionPanel({ canEdit = true }: { canEdit?: boolean })
   return (
     <Panel
       id="devops-conversion"
+      title="DevOps conversion"
       description={
         <>
-          DevOps Effort is in story points. Delivery plans converts it with this factor so it
+          DevOps Effort is in story points. Delivery Monitor converts it with this factor so it
           compares with the quotations in man-days.
         </>
       }

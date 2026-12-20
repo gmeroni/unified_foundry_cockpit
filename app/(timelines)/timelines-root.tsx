@@ -51,7 +51,7 @@ function Body({ access, children }: { access: TlAccess; children: ReactNode }) {
       <div className="tl-root tl-page">
         {revoked ? (
           <EmptyState
-            title="You no longer have access to Timelines."
+            title="You no longer have access to Project Planning."
             hint="Ask an admin to grant it again. Nothing you saved was lost."
           />
         ) : (
@@ -65,7 +65,11 @@ function Body({ access, children }: { access: TlAccess; children: ReactNode }) {
 export function TimelinesRoot({ access, children }: { access: TlAccess; children: ReactNode }) {
   return (
     <TimelinesAccessContext.Provider value={access}>
-      <TimelinesShell canWrite={access.level === 'write'} canReadCockpit={access.cockpit}>
+      <TimelinesShell
+        canWrite={access.level === 'write'}
+        canReadCockpit={access.cockpit}
+        isAdmin={access.admin}
+      >
         <WorkspaceProvider>
           <Body access={access}>{children}</Body>
         </WorkspaceProvider>

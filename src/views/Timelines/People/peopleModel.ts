@@ -134,6 +134,8 @@ export const COLOUR_NAMES: readonly { token: string; label: string }[] = [
 ];
 
 export function peopleHeading(people: number, areas: number): string {
+  // "across 0 areas" reads as a fault; a workspace with no areas has simply not made one.
+  if (areas === 0) return `${people} ${people === 1 ? 'person' : 'people'}, no areas yet`;
   return `${people} ${people === 1 ? 'person' : 'people'} across ${areas} ${areas === 1 ? 'area' : 'areas'}`;
 }
 

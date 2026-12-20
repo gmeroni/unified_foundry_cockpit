@@ -236,3 +236,77 @@ export function GripIcon({ size = 15 }: { size?: number }) {
     </svg>
   );
 }
+
+/*
+ * THE TOP BAR'S TOOLS: theme, administration, sign out.
+ *
+ * ICONS HERE, WORDS EVERYWHERE ELSE, and the exception is argued in
+ * src/components/topnav/TopNav.tsx: these three are pressed rarely, carry a
+ * tooltip and an accessible name each, and their words were pushing the bar's
+ * section links into a second row once the workspace switcher arrived. The
+ * "unlabelled square" objection above (the gear) was about a SECTION hidden
+ * behind an icon; none of these is a section.
+ */
+
+/** Sun: the theme button while the page is dark (pressing it goes light). */
+export function SunIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+        <circle cx="8" cy="8" r="2.9" />
+        <path d="M8 1.6v1.3M8 13.1v1.3M1.6 8h1.3M13.1 8h1.3M3.5 3.5l.9.9M11.6 11.6l.9.9M3.5 12.5l.9-.9M11.6 4.4l.9-.9" />
+      </g>
+    </svg>
+  );
+}
+
+/** Moon: the theme button while the page is light (pressing it goes dark). */
+export function MoonIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M13.4 9.6A5.6 5.6 0 0 1 6.4 2.6a5.6 5.6 0 1 0 7 7Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Shield with a key line: administration, who may open what. */
+export function ShieldIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M8 1.8 13 3.6v4c0 3.1-2.1 5.4-5 6.6-2.9-1.2-5-3.5-5-6.6v-4Z" />
+        <path d="M5.9 8l1.5 1.5 2.8-2.9" />
+      </g>
+    </svg>
+  );
+}
+
+/** A door with an arrow leaving it: sign out. */
+export function SignOutIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M6.4 2.4H3.8a1.4 1.4 0 0 0-1.4 1.4v8.4a1.4 1.4 0 0 0 1.4 1.4h2.6" />
+        <path d="M10.4 5.2 13.2 8l-2.8 2.8M13.2 8H6.2" />
+      </g>
+    </svg>
+  );
+}

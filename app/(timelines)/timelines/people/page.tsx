@@ -1,37 +1,18 @@
-// /timelines/people: owners, co-owners and areas. Writers only.
+// `/timelines/people` was the people page. It is Project Planning's settings page
+// now, /timelines/settings, so the old address redirects to it: bookmarks and the
+// links people pasted into chat keep working.
 //
-// A READER IS REFUSED IN PLACE with the sentence that says what to do, not the
-// generic access page: they hold Timelines, they just cannot edit its people.
+// A PAGE AND NOT A `next.config.ts` REDIRECT, for app/capacity/page.tsx's reason:
+// the request passes the same gate as every other route and only then is sent on.
+// The destination checks access for itself (refuseUnless, then writers only), so
+// nothing is checked here.
+//
+// TEMPORARY (307), NOT PERMANENT. A browser caches a 308 for good, so the address
+// could never be given back to a page of its own; a 307 costs one round trip.
 
-import Link from 'next/link';
-import type { Metadata } from 'next';
-// The component file, not the barrel: the barrel re-exports client-only modules
-// (Toast uses state) and this is a server component.
-import { EmptyState } from '@/components/ui/EmptyState';
-import { PeoplePage } from '@/views/Timelines/People/PeoplePage';
-import { refuseUnless } from '../../guard-page';
-import { timelinesPageAccess } from '../../../../server/auth/module-guard.ts';
-import { moduleLevelOf } from '../../../../server/auth/module-access.ts';
-import { openStore } from '../../../../server/auth/guard.ts';
+import { redirect } from 'next/navigation';
+import { PROJECT_PLANNING_SETTINGS } from '@/components/topnav/workspaces';
 
-export const metadata: Metadata = { title: 'Timelines people' };
-
-export default async function TimelinesPeople() {
-  const refused = await refuseUnless('read');
-  if (refused !== null) return refused;
-  const held = await moduleLevelOf(await timelinesPageAccess(), 'timelines', openStore);
-  if (held !== 'write') {
-    return (
-      <EmptyState
-        title="People is for editors"
-        hint="You have view-only access to Timelines, so the people list is closed to you."
-        action={
-          <Link className="ui-btn ui-btn--primary ui-btn--sm" href="/timelines">
-            Back to boards
-          </Link>
-        }
-      />
-    );
-  }
-  return <PeoplePage />;
+export default function TimelinesPeople(): never {
+  redirect(PROJECT_PLANNING_SETTINGS);
 }

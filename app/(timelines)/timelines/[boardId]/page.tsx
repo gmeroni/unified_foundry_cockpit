@@ -8,7 +8,7 @@ import type { Metadata } from 'next';
 import { BoardPage } from '@/views/Timelines/Board/BoardPage';
 import { refuseUnless } from '../../guard-page';
 
-export const metadata: Metadata = { title: 'Timelines' };
+export const metadata: Metadata = { title: 'Project Planning' };
 
 export default async function TimelinesBoard({ params }: { params: Promise<{ boardId: string }> }) {
   const refused = await refuseUnless('read');

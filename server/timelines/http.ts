@@ -141,7 +141,7 @@ export async function readJson(
 export function invalidBody(errors: readonly string[]): Response {
   return json(400, {
     error:
-      'The request is not a valid Timelines change. Nothing was saved; `details` lists what to fix.',
+      'The request is not a valid Project Planning change. Nothing was saved; `details` lists what to fix.',
     details: errors,
   });
 }

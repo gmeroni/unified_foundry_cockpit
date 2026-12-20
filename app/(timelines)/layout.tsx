@@ -1,5 +1,5 @@
 // The Timelines module's pages: /timelines, /timelines/[boardId], its activity page
-// and /timelines/people.
+// and /timelines/settings (/timelines/people redirects there).
 //
 // A ROUTE GROUP, FOR THE SAME REASON AS (cockpit): the parentheses add nothing to
 // the URL but give these pages their own boundary. What it deliberately does NOT

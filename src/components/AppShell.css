@@ -148,12 +148,12 @@
   color: var(--c-accent);
 }
 
-/* Sections: two clusters inside ONE landmark.
+/* Sections: the current workspace's links inside ONE landmark.
    ONE <nav>, NOT TWO, and that is load-bearing rather than tidy. e2e/authz.spec
    reaches for `page.getByRole('navigation')` and Playwright's strict mode fails
    on two matches — a second landmark would break three authorisation tests for
-   a reason that has nothing to do with authorisation. The clusters are groups
-   inside it, told apart by a separator rather than by a role. */
+   a reason that has nothing to do with authorisation. The workspace switcher is
+   a portalled menu button, not a landmark, for the same reason. */
 .topnav__nav {
   display: flex;
   align-items: center;
@@ -169,14 +169,26 @@
   flex-wrap: wrap;
 }
 
-/* The seam between the quarter-scoped cluster and the portfolio one. A hairline
-   rather than a label: the distinction is real and it is not worth a word in a
-   56px bar. aria-hidden, because a divider read aloud is noise. */
-.topnav__seam {
-  width: 1px;
-  height: 18px;
+/* THE WORKSPACE SWITCHER (topnav/TopNav.tsx), right after the wordmark.
+   A Menu trigger: the secondary button, at pill radius so it reads as part of
+   the bar rather than a page action, and at the links' size. With one workspace
+   open it is a plain label, separated from the wordmark by a hairline. */
+.topnav__workspace {
   flex: none;
-  background: var(--c-border);
+}
+.topnav__workspace .ui-menu__trigger {
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  gap: var(--sp-1);
+}
+.topnav__workspace--single {
+  padding-left: var(--sp-4);
+  border-left: 1px solid var(--c-border);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .topnav__link {
@@ -394,25 +406,33 @@
   flex: none;
 }
 
-/* The theme toggle is the quietest control in the bar on purpose: it changes
-   nothing about the data and it is pressed roughly once per person. Ghost, no
-   keyline — the previous bordered pill read as a peer of the quarter picker. */
-.topnav__theme {
+/* THE ICON TOOLS: theme, Administration, Sign out (topnav/TopNav.tsx argues
+   why these three are icons). The quietest controls in the bar on purpose:
+   ghost, no keyline, muted ink, a round 32px target. The same rule styles the
+   <button>, the <a> and the next/link <a>, so the three are one row of equals.
+   The current page (the shield on /admin) takes the active link's indigo. */
+.topnav__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 1px solid transparent;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--c-text-muted);
-  font: inherit;
-  font-size: var(--fs-sm);
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-pill);
   cursor: pointer;
+  text-decoration: none;
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
 }
-.topnav__theme:hover {
+.topnav__icon:hover {
   background: var(--c-surface-2);
   color: var(--c-text);
+}
+.topnav__icon[aria-current] {
+  color: var(--c-accent);
 }
 
 /* ---- The page container ----------------------------------------------------
@@ -517,11 +537,6 @@
   .topnav__tools {
     margin-left: auto;
   }
-  /* The seam separates two clusters that are now stacked, where a vertical
-     hairline reads as a stray mark rather than a divider. */
-  .topnav__seam {
-    display: none;
-  }
   /* THE GUTTER, NOT `.shell__content`'s PADDING, and the distinction is what
      keeps the bar and the column aligned down here. The bar's width is derived
      from --page-gutter; overriding only the padding set the column's inset to
@@ -538,7 +553,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .topnav__link,
-  .topnav__theme {
+  .topnav__icon {
     transition: none;
   }
 }
