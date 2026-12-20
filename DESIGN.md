@@ -156,8 +156,11 @@ Pipeline taking no hue is what keeps indigo meaning "interactive". Note that
 `--c-pipeline` must still _exist_ as a token with a value — `roadmapImage.ts`
 pins it — so the rule is implemented by pointing it at a neutral and adding the
 hatch, not by deleting it. The hatch is implemented: `--c-hatch` in
-`src/styles/recipes.css`, one gradient with the ground as a variable so a
-surface re-points two colours rather than restating it.
+`src/styles/recipes.css`, one gradient with the ground and ink as variables. A
+custom property resolves where it is declared, so a surface that re-points the
+two colours must also declare `--c-hatch` there (`.rail` shares the `:root`
+declaration's selector list; `.ct-hb` restates it with the shared pitch
+variables). Re-pointing the colours alone changes nothing.
 
 ### Two tokens that cannot be what the brand says
 
@@ -619,9 +622,10 @@ Pipeline (`--c-hatch`), and under it a thinner bar (`.ct-hb__bar--sm`, 5px,
 `--c-on-brand-quiet`) for internal cost on the same scale, so the length of the
 second against the first is the claim. Both are `aria-hidden`; the legend line
 beside them (`.ct-hb__leg`) carries the figures, and they are not restated. The
-hatch is re-pointed for the tile (`--c-hatch-gap`, `--c-hatch-ink` on `.ct-hb`),
-not redrawn. Total portfolio is the one lead figure of the banner; contracted,
-pipeline and cost are bars under it, not three figures of one size.
+hatch is re-pointed for the tile (`--c-hatch-gap`, `--c-hatch-ink` on `.ct-hb`,
+with `--c-hatch` restated there so it resolves with them), not redrawn. Total
+portfolio is the one lead figure of the banner; contracted, pipeline and cost
+are bars under it, not three figures of one size.
 
 **The funding band** (`.ct-fund`, `.ct-fund__bar`, `.ct-ft`). A full-width soft
 band under the banner: one segmented bar (14px, 2px gaps, `flex-grow` by share,

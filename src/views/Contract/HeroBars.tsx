@@ -7,10 +7,11 @@
 // content: both bars are `aria-hidden`, because the text beside them is the
 // same fact in words and a screen reader should hear it once.
 //
-// THE HATCH IS RE-POINTED FOR THE TILE, NOT RE-DRAWN. `--c-hatch` is lazy, so
-// two declarations on `.ct-hb` (contract.css) make the same gradient resolve
-// over the navy ground instead of the card ground -- the mechanism `.rail`
-// ships with. Nothing here owns a second hatch.
+// THE HATCH IS RE-POINTED FOR THE TILE, NOT RE-DRAWN. `.ct-hb` (contract.css)
+// re-points the gap and ink to the navy values and restates `--c-hatch` with
+// the shared pitch variables, because a custom property resolves where it is
+// declared and the `:root` one has the card ground baked in. Same mechanism as
+// `.rail` (styles/recipes.css). Nothing here owns a second hatch.
 
 import { formatMoney } from '@/lib/format';
 import type { ContractModel } from './contractModel';
