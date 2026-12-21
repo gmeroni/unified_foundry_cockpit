@@ -625,9 +625,9 @@
   font-weight: 700;
   color: var(--c-text);
   transition:
-    border-color 120ms ease,
-    background-color 120ms ease,
-    box-shadow 120ms ease;
+    border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
 }
 
 /* Sized to its figure where the engine can, so the (MD) after it sits a space
@@ -674,7 +674,6 @@
   .project-card,
   .project-card__collapse,
   .project-card__chevron,
-  .project-card__grid-wrap,
   .attr-bar__name,
   .stat-strip__estimate-input,
   .estimate-role__label,
@@ -682,6 +681,19 @@
   .estimate-grid__add-label,
   .horizon__chip-remove {
     transition: none;
+  }
+
+  /* The second design for everything this page moves (DESIGN.md, Motion): the
+     chevrons turn at once, the header variants fade (opacity only, shorter and
+     linear) instead of cutting, a new card's fade-in is ui.css's. The body and
+     the shelf are <Collapse>, whose own reduced rules (ui.css) are opacity-only. */
+  .project-card__chevron,
+  .dm-disclosure__chevron {
+    transition: none;
+  }
+  .pc-swap .project-card__header > :not(.project-card__lead) {
+    animation-duration: var(--dur-1);
+    animation-timing-function: linear;
   }
 }
 

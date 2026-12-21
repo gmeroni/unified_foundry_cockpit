@@ -19,6 +19,13 @@
 // strip's Estimate breakdown — one place for the money, and a collapsed row
 // that stays a row you scan rather than a second table.
 //
+// OPENING AND CLOSING IS ONE MOVEMENT. The body (stat strip + estimate grid) is a
+// <Collapse> whose wrapper carries `bodyId`, so the toggle's aria-controls
+// resolves in both states. The two header variants cannot tween (one is the
+// --pc-cols grid, the other the attribute bar), so the new one fades in over
+// --dur-2 (`.pc-swap`, ProjectCard.css) while the body moves; the chevron cell
+// holds still. A bulk Expand/Collapse snaps instead (ProjectList's `.pc-bulk`).
+
 // ACCESSIBILITY OF THE CARD. The project name is an h4 (visible when collapsed,
 // visually hidden beside the name input when expanded). The disclosure button
 // keeps ONE label ("Details for {name}") and says its state with aria-expanded;
@@ -64,6 +71,7 @@ import {
   ArchiveIcon,
   Button,
   ChevronIcon,
+  Collapse,
   ConfirmDialog,
   CopyIcon,
   GripIcon,
@@ -103,6 +111,8 @@ export interface ProjectCardProps {
   onToggleMerge?: () => void;
   /** The move controls and drop target. Omit for a list that cannot be reordered. */
   reorder?: CardReorder;
+  /** Added to the list since the last render: plays `.ui-enter` once. */
+  entering?: boolean;
 }
 
 /** Everything a card needs to be moved within its list; ProjectList builds it. */
@@ -136,6 +146,7 @@ export function ProjectCard({
   mergeSelected = false,
   onToggleMerge,
   reorder,
+  entering = false,
 }: ProjectCardProps) {
   const cost = useCost();
   const data = useData();
@@ -186,6 +197,14 @@ export function ProjectCard({
   const descriptionHint = hasDescription ? previewOf(project.description) : 'Add a description';
   const descoped = project.descoped;
   const archived = project.archived;
+  // Derived during render (a prop change adjusted as state), so the swap's very
+  // first frame already carries the class.
+  const [prevCollapsed, setPrevCollapsed] = useState(collapsed);
+  const [swapped, setSwapped] = useState(false);
+  if (collapsed !== prevCollapsed) {
+    setPrevCollapsed(collapsed);
+    setSwapped(true);
+  }
   const className = [
     'card',
     'project-card',
@@ -195,6 +214,10 @@ export function ProjectCard({
     archived ? 'project-card--archived' : '',
     reorder?.dragging ? 'project-card--dragging' : '',
     reorder?.dropEdge ? `project-card--drop-${reorder.dropEdge}` : '',
+    entering ? 'ui-enter' : '',
+    // From the first toggle on, never on page load: the header's variants fade
+    // in when they swap (ProjectCard.css, `.pc-swap`).
+    swapped ? 'pc-swap' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -478,8 +501,8 @@ export function ProjectCard({
         )}
       </div>
 
-      {!collapsed && (
-        <>
+      <Collapse open={!collapsed} id={bodyId}>
+        <div className="project-card__body">
           <div className="stat-strip">
             <div className="stat-strip__item stat-strip__item--wide">
               <span className="stat-strip__label">Estimate</span>
@@ -603,13 +626,13 @@ export function ProjectCard({
             )}
           </div>
 
-          <div id={bodyId} className="project-card__grid-wrap">
+          <div className="project-card__grid-wrap">
             <div className="project-card__grid-inner">
               <ProjectEstimateGrid project={project} />
             </div>
           </div>
-        </>
-      )}
+        </div>
+      </Collapse>
 
       <ConfirmDialog
         open={confirmOpen}

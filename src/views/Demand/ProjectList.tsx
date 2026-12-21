@@ -23,11 +23,18 @@
 // itself is the page's (`onMove`), because it is applied to the global order
 // and not to this list; manualOrder.ts says why.
 
-import { useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { ID, Project } from '@/domain/types';
 import { announce } from '@/components/announce';
 import { ProjectCard, type CardReorder } from './ProjectCard';
 import { edgeAt, stepTarget, type DropEdge } from './manualOrder';
+
+/** More cards than this flipping in one commit is a bulk change: it snaps. */
+const BULK_MIN = 6;
+/** A few new cards are an add or a duplicate; more is a filter or a quarter change. */
+const ENTER_MAX = 3;
+/** Longer than <Collapse>'s slowest backstop (310ms), so every state has settled. */
+const SETTLE_MS = 400;
 
 export interface ProjectListProps {
   projects: ReadonlyArray<Project>;
@@ -63,6 +70,52 @@ export function ProjectList({
   // Restored to the same direction while it is still enabled, and to the other
   // one at the end of the list, where the pressed button has just disabled
   // itself.
+  // WHAT CHANGED SINCE THE LAST RENDER, derived during render (the "adjust state
+  // when a prop changes" pattern, as <Collapse> does) so the first frame of the
+  // change already carries its class.
+  //
+  //   bulk     more than BULK_MIN cards flipped collapsed/expanded in this
+  //            commit (Expand all / Collapse all). `.pc-bulk` (projectSections.css)
+  //            turns the transitions off so they snap instead of forty heights
+  //            animating at once; <Collapse>'s timer backstop still completes
+  //            each one. Held for SETTLE_MS, then dropped.
+  //   entering ids that did not exist on the previous render, at most
+  //            ENTER_MAX of them: a card that was just added or duplicated
+  //            plays `.ui-enter` once. The first render seeds `seen`, so a page
+  //            load enters nothing.
+  const [seen, setSeen] = useState(
+    () => new Map(projects.map((p) => [p.id, isCollapsed(p.id)] as const)),
+  );
+  const [bulk, setBulk] = useState(false);
+  const [entering, setEntering] = useState<ReadonlySet<ID>>(new Set());
+  {
+    let flipped = 0;
+    let added: ID[] = [];
+    let changed = seen.size !== projects.length;
+    const next = new Map<ID, boolean>();
+    for (const p of projects) {
+      const c = isCollapsed(p.id);
+      next.set(p.id, c);
+      const was = seen.get(p.id);
+      if (was === undefined) added = [...added, p.id];
+      else if (was !== c) flipped += 1;
+      if (was !== c) changed = true;
+    }
+    if (changed) {
+      setSeen(next);
+      if (flipped > BULK_MIN) setBulk(true);
+      setEntering(added.length > 0 && added.length <= ENTER_MAX ? new Set(added) : new Set());
+    }
+  }
+  useEffect(() => {
+    if (!bulk && entering.size === 0) return;
+    const t = setTimeout(() => {
+      setBulk(false);
+      setEntering(new Set());
+    }, SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [bulk, entering]);
+
   const refocus = useRef<{ id: ID; dir: 'up' | 'down' } | null>(null);
   useLayoutEffect(() => {
     const want = refocus.current;
@@ -131,7 +184,7 @@ export function ProjectList({
   };
 
   return (
-    <div className="dm-list" id={id}>
+    <div className={bulk ? 'dm-list pc-bulk' : 'dm-list'} id={id}>
       {projects.map((project, index) => (
         <ProjectCard
           key={project.id}
@@ -145,6 +198,7 @@ export function ProjectList({
               }
             : {})}
           reorder={reorderFor(project, index)}
+          entering={entering.has(project.id)}
         />
       ))}
     </div>

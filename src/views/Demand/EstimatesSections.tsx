@@ -26,7 +26,7 @@
 
 import { useState } from 'react';
 import type { ID, Project } from '@/domain/types';
-import { Button, EmptyState } from '@/components/ui';
+import { Button, Collapse, EmptyState } from '@/components/ui';
 import { ProjectList } from './ProjectList';
 import type { ProjectSection } from './projectSections';
 import type { DemandModel } from './demandModel';
@@ -155,14 +155,17 @@ export function EstimatesSections(p: EstimatesSectionsProps) {
               put one back into the plan.
             </p>
           </div>
-          {shelfOpen && (
-            <ProjectList
-              id="demand-archived-list"
-              projects={p.archivedProjects}
-              isCollapsed={(id) => !shelfExpanded.has(id)}
-              onToggleCollapsed={toggleShelfExpanded}
-            />
-          )}
+          {/* The id is on <Collapse>'s wrapper, which outlives the close, so
+              the disclosure's aria-controls resolves in both states. */}
+          <Collapse open={shelfOpen} id="demand-archived-list">
+            <div className="dm-sect__shelf">
+              <ProjectList
+                projects={p.archivedProjects}
+                isCollapsed={(id) => !shelfExpanded.has(id)}
+                onToggleCollapsed={toggleShelfExpanded}
+              />
+            </div>
+          </Collapse>
         </div>
       )}
     </>
