@@ -13,8 +13,13 @@
 //     its moved strict predecessors (may be negative); (2) then, if any link
 //     (strict or flexible) is violated at those dates, push later by the
 //     minimum that satisfies them all. Its final shift feeds its own
-//     successors; a zero shift contributes nothing. With one effective
-//     strictness on every link this is the former single-mode behaviour.
+//     successors; a zero shift contributes nothing. With every link flexible
+//     this is the former flexible mode exactly. With every link strict it is the
+//     former strict mode with one deliberate difference: a successor the delta
+//     leaves violating a link (a second predecessor that did not move, or a
+//     link already broken before the edit) is now also pushed to satisfy it,
+//     where strict mode used to leave it broken. A strict link is still a
+//     constraint; keeping the gap never licenses breaking another one.
 //   * THE WHOLE BAR MOVES, never a single end: its working-day length is kept
 //     (flexible: the compared date lands on the limit, the other end follows;
 //     strict: both ends shift by the delta). A limit that lands on a

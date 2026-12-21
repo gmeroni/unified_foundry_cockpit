@@ -3,7 +3,7 @@
 // (and their refusals), selection, collapse, sort, add rows, the row menu and the
 // read-only state. People and rows are invented.
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -186,7 +186,9 @@ describe('structure', () => {
     const bar = document.querySelector('.tl-hscroll') as HTMLElement;
     expect(bar).toHaveAttribute('aria-hidden', 'true');
     expect(bar.querySelector('[tabindex]')).toBeNull();
-    expect(bar.getAttribute('tabindex')).toBeNull();
+    // -1, not absent: Chrome 130+ makes a scroller with no focusable child a tab
+    // stop of its own, and this one is aria-hidden.
+    expect(bar.getAttribute('tabindex')).toBe('-1');
   });
 
   it('moves the scrolling columns with --tl-tx when the proxy scrolls', async () => {
@@ -529,6 +531,16 @@ describe('selection, collapse, sort, add', () => {
     sep.focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(prefs().columnWidths.owner).toBe(144);
+  });
+
+  it('a click on a column edge, with no drag, saves no width', async () => {
+    // In split the compact width is what is drawn; saving it on a stray click
+    // would pin it into the Table layout as if the person had chosen it.
+    const { prefs } = await mount({ layout: 'split', width: 520 });
+    const sep = screen.getByRole('separator', { name: 'Resize Status' });
+    fireEvent.pointerDown(sep, { button: 0, clientX: 100, pointerId: 1 });
+    fireEvent.pointerUp(sep, { button: 0, clientX: 100, pointerId: 1 });
+    expect(prefs().columnWidths).toEqual({});
   });
 });
 

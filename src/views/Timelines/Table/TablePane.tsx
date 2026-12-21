@@ -889,7 +889,7 @@ export function TablePane({
             canSelect
             columnsMenuOpen={colsMenu !== null}
             registerCell={registerCell}
-            getWidth={(c) => columnWidth(c, shownWidths)}
+            getWidth={(c) => (c === 'name' ? fit.nameWidth : columnWidth(c, shownWidths))}
             onSort={onSort}
             onFilter={(col, anchor) => setFilterMenu({ col, anchor })}
             onSelectAll={() => {
@@ -994,6 +994,7 @@ export function TablePane({
           ref={proxyRef}
           className="tl-hscroll"
           aria-hidden="true"
+          tabIndex={-1}
           style={{ marginLeft: split.frozenW, width: split.viewW }}
         >
           <div className="tl-hscroll__spacer" style={{ width: split.scrollW }} />

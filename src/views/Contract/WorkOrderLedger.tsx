@@ -126,9 +126,11 @@ export function WorkOrderLedger({ model, projects, today }: WorkOrderLedgerProps
   const setView = (next: WoView) => {
     setViewState(next);
     setSwapped(true);
-    router.replace(next === 'table' ? CONTRACT_PATH : `${CONTRACT_PATH}?wo=${next}`, {
-      scroll: false,
-    });
+    const q = new URLSearchParams(params.toString());
+    if (next === 'table') q.delete('wo');
+    else q.set('wo', next);
+    const search = q.toString();
+    router.replace(search ? `${CONTRACT_PATH}?${search}` : CONTRACT_PATH, { scroll: false });
   };
 
   const open = model.sows.filter((s) => !s.closed);

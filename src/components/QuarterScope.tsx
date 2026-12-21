@@ -118,7 +118,10 @@ export function QuarterScope({ section, children }: QuarterScopeProps) {
         inert={docked ? undefined : true}
       >
         <div className="scope-dock__pill">
+          {/* Keyed on docked: undocking remounts it, so a grid left open in the
+              dock closes instead of turning inert under the person's focus. */}
           <ScopeSwitch
+            key={docked ? 'docked' : 'away'}
             size="sm"
             value={selectedQuarter}
             options={availableQuarters}

@@ -298,6 +298,13 @@ const MONEY: Record<RouteName, string[]> = {
 for (const route of ROUTE_NAMES) {
   test(`${route} renders exactly the money it renders today`, async ({ page }) => {
     await gotoRoute(page, route);
+    // Financials settings opens with every panel folded to its header, and a
+    // closed panel names a state, never money (DESIGN rule 13). The figures
+    // live in the bodies, so open them: the pin is about what the page holds.
+    if (route === 'data') {
+      await page.getByRole('button', { name: 'Expand all' }).click();
+      await expect(page.getByRole('spinbutton').first()).toBeVisible();
+    }
     expect(await moneyOn(page)).toEqual(MONEY[route]);
   });
 }

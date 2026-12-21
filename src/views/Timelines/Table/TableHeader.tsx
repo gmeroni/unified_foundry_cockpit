@@ -85,7 +85,10 @@ function Resizer({
     const d = drag.current;
     drag.current = null;
     setDragging(false);
-    if (d) onResizeEnd(col, d.last);
+    // A press with no drag (a click, or the first half of a double-click) writes
+    // nothing: persisting the start width would pin split's compact width into
+    // the Table layout's preferences.
+    if (d && d.last !== d.w) onResizeEnd(col, d.last);
   };
 
   return (

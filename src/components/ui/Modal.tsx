@@ -131,7 +131,10 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   useEffect(() => {
     if (!open) return;
 
-    previouslyFocused.current = document.activeElement as HTMLElement | null;
+    // Reopened while its exit was still playing: focus is inside this dialog, and
+    // the opener to return to is the one recorded the first time.
+    const active = document.activeElement as HTMLElement | null;
+    if (!dialogRef.current?.contains(active)) previouslyFocused.current = active;
     needsFocusReturn.current = true;
     const dialog = dialogRef.current;
     if (dialog && typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();

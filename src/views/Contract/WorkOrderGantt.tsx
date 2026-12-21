@@ -64,7 +64,7 @@ export interface WorkOrderGanttProps {
 }
 
 /** See the header: restated from RoadmapField's useOverflowsX, which is not exported. */
-function useWideAxis() {
+function useWideAxis(active: boolean) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
@@ -85,7 +85,7 @@ function useWideAxis() {
     observer.observe(band);
     observer.observe(grid);
     return () => observer.disconnect();
-  }, []);
+  }, [active]);
 
   return { scrollRef, gridRef, wide };
 }
@@ -256,7 +256,7 @@ export function WorkOrderGantt({ sows, projects, today }: WorkOrderGanttProps) {
   const g = buildWoGantt({ sows, projects, today });
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const { scrollRef, gridRef, wide } = useWideAxis();
+  const { scrollRef, gridRef, wide } = useWideAxis(!g.empty);
 
   if (g.empty) {
     return (

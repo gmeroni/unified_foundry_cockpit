@@ -733,11 +733,7 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
   const rateText =
     rateSpan == null
       ? 'no rates'
-      : `${card.length} day ${plural(card.length, 'rate')}, ${
-          rateSpan.min === rateSpan.max
-            ? `${money(rateSpan.min)} flat`
-            : `${money(rateSpan.min)} to ${money(rateSpan.max)}`
-        }`;
+      : `${card.length} day ${plural(card.length, 'rate')}${rateSpan.min === rateSpan.max ? ' · flat' : ''}`;
   const summaries: Record<PanelId, string> = {
     skills:
       skillRows.length === 0

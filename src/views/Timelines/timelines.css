@@ -792,18 +792,23 @@
    the viewport: no horizontal page overflow. The page itself does not scroll
    vertically (the board is 100dvh less the nav), so in practice S is 0.
 
-   SPECIFICITY (0,4,0): .tl-root + .tl-main + .tl-board + .tl-board. The shell's
-   ultrawide cap `.shell__content > :not(.layout):not(.meas)` is (0,3,0), and an
-   override of it with three classes ties on weight and the source order of two
-   different sheets decides. The doubled class is deliberate; see
-   scripts/specificity.test.mjs. */
-.tl-root .tl-main > .tl-board.tl-board {
+   THE RULE IS ON `.tl-page`, NOT `.tl-board`. The DOM is main.shell__content.tl-main
+   > div.tl-root.tl-page (app/(timelines)/timelines-root.tsx) > div.tl-board, so it
+   is the page wrapper the shell caps, and widening the board inside a capped
+   wrapper does nothing. The first version targeted `.tl-main > .tl-board`, matched
+   no element, and the board stayed 1395px at 1920 and 1800 at 3440.
+
+   SPECIFICITY (0,4,0): .tl-root + .tl-main + .tl-page + :has(> .tl-board). The
+   shell's ultrawide cap `.shell__content > :not(.layout):not(.meas)` is (0,3,0),
+   and an override of it with three classes ties on weight and the source order of
+   two different sheets decides; see scripts/specificity.test.mjs. */
+.tl-root .tl-main > .tl-page:has(> .tl-board) {
   max-inline-size: none;
   inline-size: calc(100% + max(0px, (100vw - var(--page-max)) / 2));
 }
 
 @media (min-width: 2560px) {
-  .tl-root .tl-main > .tl-board.tl-board {
+  .tl-root .tl-main > .tl-page:has(> .tl-board) {
     inline-size: calc(100% + max(0px, (100vw - var(--page-wide)) / 2));
   }
 }
@@ -1012,7 +1017,7 @@
   }
 
   .tl-root .tl-board,
-  .tl-root .tl-main > .tl-board.tl-board {
+  .tl-root .tl-main > .tl-page:has(> .tl-board) {
     block-size: auto;
     inline-size: auto;
   }

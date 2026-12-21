@@ -208,13 +208,13 @@ describe('the Timelines board out-weighs the shell’s ultrawide cap', () => {
     // WIDTH"). A three-class override TIES at (0,3,0) and loses or wins by sheet
     // order, so the weight is written down here and checked against both files.
     const cap = specificity('.shell__content > :not(.layout):not(.meas)');
-    const board = specificity('.tl-root .tl-main > .tl-board.tl-board');
+    const board = specificity('.tl-root .tl-main > .tl-page:has(> .tl-board)');
     expect(cap).toEqual([0, 3, 0]);
     expect(board).toEqual([0, 4, 0]);
     expect(board[1]).toBeGreaterThan(cap[1]);
 
     const css = readFileSync(join(ROOT, 'src/views/Timelines/timelines.css'), 'utf8');
-    expect(css).toContain('.tl-root .tl-main > .tl-board.tl-board');
+    expect(css).toContain('.tl-root .tl-main > .tl-page:has(> .tl-board)');
     expect(css).toContain('(0,4,0)');
   });
 });
