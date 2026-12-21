@@ -90,8 +90,12 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
       <section className="hero hero--full signin__hero" aria-labelledby="signin-h">
         <div className="hero__cols">
           <div className="hero__copy">
+            {/* TWO LINES AT EVERY WIDTH, ONE SENTENCE EACH. The claim is two
+                facts, and on one line at 1440 and up it read as a slogan and
+                left the card a thin strip on the ultrawide most people use. */}
             <h1 className="hero__h1" id="signin-h">
-              One passkey. No password.
+              <span className="signin__line">One passkey.</span>{' '}
+              <span className="signin__line">No password.</span>
             </h1>
             <p className="hero__lede">
               Unified Foundry signs you in with a passkey kept on your device: Windows Hello, Touch
@@ -101,12 +105,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
               <a className="ui-btn ui-btn--primary" href={doorHref(returnTo, false)}>
                 Sign in with your passkey
               </a>
-              <a className="hero__link" href={doorHref(returnTo, true)}>
-                First time here? Create your account
-              </a>
             </div>
             <p className="signin__note">
-              Lost your passkey? An administrator resets it, and you create a new one.
+              Lost your passkey? Ask an administrator to reset it, then create a new one.
             </p>
           </div>
 
@@ -124,10 +125,18 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
                 password. An account with only a password is refused here.
               </li>
               <li>
-                <strong>Wait for an administrator.</strong> Until they let you in you see
-                &ldquo;Awaiting approval&rdquo; and an ID to send them.
+                <strong>Wait for an administrator.</strong> Until then you see &ldquo;Awaiting
+                approval&rdquo; and an ID. Send the ID to your administrator.
               </li>
             </ol>
+            {/* THE NEW-USER DOOR ENDS THE NEW-USER STEPS. It sat in the hero's CTA
+                row as "First time here?", beside the returning visitor's pill and
+                a column away from the steps it leads into, so the question was
+                asked twice and the answer was the weakest element on the page.
+                A link, not a second pill: one filled pill per band. */}
+            <a className="hero__link signin__join" href={doorHref(returnTo, true)}>
+              Create your account
+            </a>
           </aside>
         </div>
       </section>

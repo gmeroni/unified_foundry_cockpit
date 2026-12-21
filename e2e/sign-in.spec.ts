@@ -30,7 +30,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const UNFOLLOWED = { maxRedirects: 0 } as const;
 
 const SIGN_IN = 'Sign in with your passkey';
-const CREATE = 'First time here? Create your account';
+const CREATE = 'Create your account';
 
 test(
   'a gated page is refused with a 303 to the sign-in page, remembering where it was going',

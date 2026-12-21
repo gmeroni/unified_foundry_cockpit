@@ -66,6 +66,37 @@
   }
 }
 
+/* Each sentence of the claim is its own line, at every width (page.tsx). */
+.signin__line {
+  display: block;
+}
+
+/* THE FLOOR'S MEASURE, NOT THE HERO'S. page.css lets a lede run to 70ch for a
+   briefing paragraph; this one is two sentences read once, and at 70ch it
+   measured about 90 characters a line from 1280 up. */
+.signin .hero__lede {
+  max-width: 62ch;
+  /* BALANCE, NOT PRETTY. At 62ch the lede is three lines and the third was a
+     two-word stub, "you in."; `pretty` only guards against ONE orphaned word.
+     Balance evens the three lines (Baseline widely available; an engine
+     without it wraps greedily, which is the stub and nothing worse). */
+  text-wrap: balance;
+}
+
+/* THE WORDMARK HERE IS NOT A LINK, SO ITS SECOND WORD IS NOT INDIGO.
+   AppShell.css allows the indigo "Foundry" only because the mark sits inside
+   the home link there: "the exception is apparent rather than real". On this
+   page every destination it could link to comes back here, so it is plain
+   text, and indigo on plain text is the one thing the colour strategy forbids.
+   The two-word mark is carried by weight instead. */
+.signin__bar .topnav__brand {
+  font-weight: 400;
+}
+.signin__bar .topnav__brand b {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
 .signin__note {
   max-width: 60ch;
   margin-top: var(--sp-5);
@@ -141,6 +172,13 @@
   display: block;
   font-weight: 600;
   color: var(--c-text);
+}
+
+/* The new-user door, after the steps it leads into, on the steps' text column. */
+.signin__join {
+  display: inline-block;
+  margin-top: var(--sp-5);
+  margin-left: calc(28px + var(--sp-3));
 }
 
 /* The one browser surface this page would otherwise leave at its default: a
