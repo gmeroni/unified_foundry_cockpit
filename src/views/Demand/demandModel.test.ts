@@ -138,9 +138,9 @@ describe('demandModel — every sentence, whole', () => {
 
   it('pins the list note and the rail', () => {
     expect(model.listNote).toBe(
-      'All 8 projects in the plan have effort here. Scoped to Q3.26 (Jul 26 to Sep 26), set ' +
-        'from the top bar. Search reaches every quarter and offers the jump when a match lives ' +
-        'outside this one.',
+      'All 8 projects in the plan have effort here. Scoped to Q3.26 (Jul 26 to Sep 26), the ' +
+        'quarter chosen at the top of the page. Search reaches every quarter and offers the jump ' +
+        'when a match lives outside this one.',
     );
     // Five of nine skills, and 88% of the 15.32 FTE — the two figures the
     // claim rests on, both computed from the ranking it sits above.
@@ -239,7 +239,7 @@ describe('demandModel — the branches the seed cannot reach', () => {
     expect(empty.splitCap).toBe('No project lands in this quarter, so every row above is zero.');
     expect(empty.emptyTitle).toBe('No projects with effort in Q3.26');
     expect(empty.emptyHint).toBe(
-      'Switch quarters from the top bar to see projects staffed in another quarter.',
+      'Switch quarters at the top of the page to see projects staffed in another quarter.',
     );
   });
 
@@ -247,7 +247,9 @@ describe('demandModel — the branches the seed cannot reach', () => {
     const filtered = build({ visibleProjects: [], filtered: true });
     expect(filtered.headline).toBe('Nothing in Q3.26 matches what you asked for');
     expect(filtered.emptyTitle).toBe('No projects match this filter');
-    expect(filtered.emptyHint).toBe('Try a different filter, or switch quarters from the top bar.');
+    expect(filtered.emptyHint).toBe(
+      'Try a different filter, or switch quarters at the top of the page.',
+    );
   });
 
   it('offers the jump rather than a dead end when the match is elsewhere', () => {

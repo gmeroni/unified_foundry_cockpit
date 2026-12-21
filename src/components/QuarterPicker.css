@@ -235,9 +235,15 @@
   border: 1px solid var(--c-border);
   background: var(--c-surface);
   color: var(--c-text-muted);
+  font-family: var(--font-sans);
   font-size: var(--fs-sm);
   font-weight: 600;
-  padding: var(--sp-1) 0;
+  font-variant-numeric: tabular-nums;
+  /* Inline padding, so the inset ring on the selected quarter (outline-offset
+     -4px, below) sits around the label instead of over it. With 0 the top-layer
+     menu shrank to the glyphs and the ring cut "Q3.26" to "03.2". */
+  padding: var(--sp-1) var(--sp-2);
+  white-space: nowrap;
   border-radius: var(--r-sm);
   cursor: pointer;
   transition:

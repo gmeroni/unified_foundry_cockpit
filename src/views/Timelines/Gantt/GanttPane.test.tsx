@@ -305,6 +305,22 @@ describe('GanttPane: grab to pan', () => {
     expect(h.server.posted).toHaveLength(0);
   });
 
+  it('pans inside a focusable page: an ancestor with tabindex is not a control', async () => {
+    // The real shell renders the board inside <main tabindex="-1">. A blocker
+    // check that walked out of the chart matched it and no press ever panned.
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    container.setAttribute('tabindex', '-1');
+    const sc = scrollerOf(container);
+    sc.scrollLeft = 300;
+    const empty = bodyOf(container);
+    press(empty, 'pointerdown', 200, 200);
+    press(empty, 'pointermove', 210, 200);
+    press(empty, 'pointermove', 250, 200);
+    expect(sc.scrollLeft).toBe(260);
+    press(empty, 'pointerup', 250, 200);
+  });
+
   it('Escape ends the pan', async () => {
     const h = await loadedStore(rows());
     const { container } = await mount(h, true);

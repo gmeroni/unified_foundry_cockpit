@@ -684,8 +684,11 @@ export function useGanttInteractions(args: {
         const bar = barOf(el);
         // An editable bar owns the press (move / resize / link).
         if (bar?.hasAttribute('data-editable')) return;
+        // Only a control INSIDE the chart owns the press. `closest` walks past the
+        // chart to the page, where <main tabindex="-1"> (the shell's focus target)
+        // matches [tabindex] and would make every press a press on a control.
         const hit = el.closest(PAN_BLOCKERS);
-        if (hit && hit !== bar) return;
+        if (hit && hit !== bar && b.contains(hit)) return;
       } else {
         e.preventDefault(); // no browser autoscroll
       }

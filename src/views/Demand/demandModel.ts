@@ -398,7 +398,7 @@ export function buildDemandModel(input: DemandModelInput): DemandModel {
     if (inView === 0) {
       return scoped
         ? `The quarter is scoped to ${quarterKey} and the filter narrows it further. ${liveCount === 0 ? 'There is nothing in the plan yet.' : `${countWordCap(liveCount)} ${plural(liveCount, 'project')} ${liveCount === 1 ? 'is' : 'are'} still in the plan.`}`
-        : `Every project's effort sits in another quarter. Switch quarters from the top bar, or add one here and price it against ${quarterKey}.`;
+        : `Every project's effort sits in another quarter. Switch quarters at the top of the page, or add one here and price it against ${quarterKey}.`;
     }
     const costClause =
       unsigned > 0
@@ -447,7 +447,7 @@ export function buildDemandModel(input: DemandModelInput): DemandModel {
 
   // ---- the list ----------------------------------------------------------
   const listNote = ((): string => {
-    const scopeLine = `Scoped to ${quarterKey} (${monthSpan(months)}), set from the top bar. Search reaches every quarter and offers the jump when a match lives outside this one.`;
+    const scopeLine = `Scoped to ${quarterKey} (${monthSpan(months)}), the quarter chosen at the top of the page. Search reaches every quarter and offers the jump when a match lives outside this one.`;
     return inView === liveCount
       ? `All ${liveCount} ${plural(liveCount, 'project')} in the plan have effort here. ${scopeLine}`
       : `${inView} of ${liveCount} ${plural(liveCount, 'project')} in the plan. ${scopeLine}`;
@@ -521,8 +521,8 @@ export function buildDemandModel(input: DemandModelInput): DemandModel {
     : searching
       ? 'No project in any quarter matches that search.'
       : !filtered
-        ? 'Switch quarters from the top bar to see projects staffed in another quarter.'
-        : 'Try a different filter, or switch quarters from the top bar.';
+        ? 'Switch quarters at the top of the page to see projects staffed in another quarter.'
+        : 'Try a different filter, or switch quarters at the top of the page.';
 
   // ---- the heatmap -------------------------------------------------------
   // COUNTS THE ROWS THE TABLE DRAWS, NOT THE ROWS THAT CARRY A FIGURE. The

@@ -231,7 +231,7 @@ function LinkItem({
         </Button>
       ) : null}
       {canEdit ? (
-        <p className="tl-dep__help tl-muted" style={{ flexBasis: '100%', margin: 0 }}>
+        <p className="tl-dep__help tl-muted">
           {recordOnly ? RECORD_ONLY_NOTE : strictnessHelp(side, shown, other)}
         </p>
       ) : null}
