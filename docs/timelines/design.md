@@ -66,7 +66,7 @@ the scheduling engine moves successors. So:
 > order, one generation after another, and each leaves a dashed ghost where it was.**
 
 - Trigger: any command whose result moves rows other than the one edited (a `cascade`
-  event: flexible or strict mode), an undo or redo of one, and remote changes from
+  event: an Automatic board, flexible or strict links), an undo or redo of one, and remote changes from
   the sync poll.
 - Order: the edited bar moves first; each moved successor animates after a delay of
   `min(depth, 10) × 40ms`, where depth is its topological distance from the edited
@@ -593,7 +593,8 @@ collisions); dates live in the tooltip, the table and the drawer.
 ### 4.5 Dependency arrows
 
 One SVG per Gantt body (`aria-hidden="true"`, `pointer-events: none`), drawn under the
-bars and above gridlines. 1px orthogonal paths, square corners, `--tl-link`; arrowheads
+bars and above gridlines. Orthogonal paths, square corners, `--tl-link`, 2px for a strict
+link and 1px for a flexible or record-only one; arrowheads
 are filled triangles 6px long × 6px wide ending exactly at the target edge; every path
 leaves and enters with an 8px horizontal stub. Anchors: bar vertical centre; F types
 leave the predecessor's right edge, S types its left edge; *S types enter the
@@ -607,7 +608,10 @@ and right vertices; container anchors are the bracket ends.
 | FF   | right to `max(x1, x2) + 8`, to y2, left to x2 (head points left)                                                                                                  |
 | SF   | left 8 → to the row boundary, right to `x2 + 8`, to y2, left to x2                                                                                                |
 
-- Violated: `--tl-link-violated`, `stroke-dasharray: 4 3`, deficit head; the bar
+- Weight: a link's EFFECTIVE strictness (its own, else the board's default; always
+  flexible-looking on a Record only board) sets the stroke: strict 2px, flexible 1px.
+  The Legend shows both samples (§6.10).
+- Violated: `--tl-link-violated`, `stroke-dasharray: 4 3`, deficit head, at the link's weight; the bar
   tooltip says "1 dependency not met"; the drawer row says "Not met" with the reason.
 - Hover or focus on a bar: its incoming and outgoing arrows switch to `--tl-link-active`
   at 2px and are re-ordered last in the SVG; other arrows do not dim.
@@ -644,8 +648,9 @@ focus (immediately); hoverable, persistent until leave or Esc (WCAG 1.4.13). Con
 - Milestones move as one date; resize does not exist for them.
 - Link drag: from the link handle to any other bar; candidate targets get a 2px
   `--tl-ghost` ring; invalid targets (self, ancestor, descendant, cycle) get none and the
-  cursor reads `not-allowed`; release creates an FS link with lag 0. Button twin:
-  "Add predecessor" and "Add successor" in the drawer.
+  cursor reads `not-allowed`; release creates an FS link with lag 0 and the board's
+  default strictness (flexible on a Record only board). Button twin: "Add a task this
+  waits for" and "Add a task this blocks" in the drawer.
 
 ### 4.8 Keyboard editing
 
@@ -677,26 +682,26 @@ id so React moves rather than recreates them on sort (sortable-table.md).
 
 ### 5.2 Columns
 
-| Key            | Header              | Width default / min | Align | Content and editor                                                                                     |
-| -------------- | ------------------- | ------------------- | ----- | ------------------------------------------------------------------------------------------------------ |
-| (gutter)       | select-all checkbox | 48 fixed, frozen    |       | grip 24×32 hit (16px glyph, writers) + checkbox 16px in a 24×24 hit                                    |
-| `num`          | ID                  | 56 / 48, frozen     | left  | "#12", muted; read-only; Enter or click opens the drawer                                               |
-| `name`         | Name                | 280 / 160, frozen   | left  | indent 16px per level, guides, chevron 24×24, group swatch, text editor                                |
-| `owner`        | Owner               | 136 / 104           | left  | Avatar 24 + first name; PersonPicker                                                                   |
-| `coOwner`      | Co-owner            | 136 / 104           | left  | same                                                                                                   |
-| `status`       | Status              | 132 / 112           | left  | StatusBadge + late flag; StatusMenu                                                                    |
-| `start`        | Start               | 96 / 88             | left  | date in the user's format; DateInput                                                                   |
-| `end`          | End                 | 96 / 88             | left  | same; late rows in `--tl-late` 600                                                                     |
-| `duration`     | Duration            | 80 / 64             | right | "5 d", read-only                                                                                       |
-| `daysLeft`     | Days left           | 88 / 72             | right | "12 d", "−3 d" in `--tl-late`; blank when done or undated                                              |
-| `pct`          | % done              | 80 / 72             | right | "40%"; stepper (leaves)                                                                                |
-| `effort`       | Effort MD           | 88 / 72             | right | "0.5", "3", blank = no estimate; select (levels 2–3)                                                   |
-| `predecessors` | Predecessors        | 136 / 96            | left  | "#4 FS, #7 SS +2"; a violated one in `--tl-late` with the flag; click opens the drawer on Dependencies |
-| `tags`         | Tags                | 160 / 96            | left  | quiet chips, then "+N"; tag editor                                                                     |
-| `ado`          | ADO                 | 88 / 72             | right | "4521" link with external icon when a base URL is set; numeric editor                                  |
-| `sprint`       | Sprint              | 104 / 88            | left  | "P05.W1W2", read-only; hidden by default                                                               |
-| `devops`       | DevOps              | 136 / 104           | left  | "Active · 3 MD", flag on mismatch; cockpit readers only, hidden by default                             |
-| (menu)         |                     | 32 fixed            |       | "⋯" 24×24, shown on row hover and focus-within, always in the DOM                                      |
+| Key            | Header              | Width default / min | Align | Content and editor                                                                                                                                                                |
+| -------------- | ------------------- | ------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (gutter)       | select-all checkbox | 48 fixed, frozen    |       | grip 24×32 hit (16px glyph, writers) + checkbox 16px in a 24×24 hit                                                                                                               |
+| `num`          | ID                  | 56 / 48, frozen     | left  | "#12", muted; read-only; Enter or click opens the drawer                                                                                                                          |
+| `name`         | Name                | 280 / 160, frozen   | left  | indent 16px per level, guides, chevron 24×24, group swatch, text editor                                                                                                           |
+| `owner`        | Owner               | 136 / 104           | left  | Avatar 24 + first name; PersonPicker                                                                                                                                              |
+| `coOwner`      | Co-owner            | 136 / 104           | left  | same                                                                                                                                                                              |
+| `status`       | Status              | 132 / 112           | left  | StatusBadge + late flag; StatusMenu                                                                                                                                               |
+| `start`        | Start               | 96 / 88             | left  | date in the user's format; DateInput                                                                                                                                              |
+| `end`          | End                 | 96 / 88             | left  | same; late rows in `--tl-late` 600                                                                                                                                                |
+| `duration`     | Duration            | 80 / 64             | right | "5 d", read-only                                                                                                                                                                  |
+| `daysLeft`     | Days left           | 88 / 72             | right | "12 d", "−3 d" in `--tl-late`; blank when done or undated                                                                                                                         |
+| `pct`          | % done              | 80 / 72             | right | "40%"; stepper (leaves)                                                                                                                                                           |
+| `effort`       | Effort MD           | 88 / 72             | right | "0.5", "3", blank = no estimate; select (levels 2–3)                                                                                                                              |
+| `predecessors` | Dependencies        | 136 / 96            | left  | "#4 FS, #7 SS +2"; a strict link is marked (owned by the table; reads `effectiveStrictness`); a violated one in `--tl-late` with the flag; click opens the drawer on Dependencies |
+| `tags`         | Tags                | 160 / 96            | left  | quiet chips, then "+N"; tag editor                                                                                                                                                |
+| `ado`          | ADO                 | 88 / 72             | right | "4521" link with external icon when a base URL is set; numeric editor                                                                                                             |
+| `sprint`       | Sprint              | 104 / 88            | left  | "P05.W1W2", read-only; hidden by default                                                                                                                                          |
+| `devops`       | DevOps              | 136 / 104           | left  | "Active · 3 MD", flag on mismatch; cockpit readers only, hidden by default                                                                                                        |
+| (menu)         |                     | 32 fixed            |       | "⋯" 24×24, shown on row hover and focus-within, always in the DOM                                                                                                                 |
 
 Default visible order: ID, Name, Owner, Status, Start, End, % done, Effort MD, Duration,
 Days left, Co-owner, Predecessors, Tags. Hidden: ADO, Sprint, DevOps. Widths drag from a
@@ -859,6 +864,18 @@ loading and error states; the table gives the non-obvious ones.
 - Fields: a two-column property list, label 120px 12/600 muted, control fills; 40px rows.
   Readers get text, not disabled inputs. Derived fields on containers render as text
   with one note under them: "Calculated from sub-items".
+- Dependencies section (item rows only): one section titled "Dependencies" with two
+  lists, "Waits for" (links where this row is the successor) and "Blocks" (where it is
+  the predecessor). Never "predecessor" or "successor" in the UI. Each row: `#4 Design
+review` · type select in plain names (Finish to start, Start to start, Finish to
+  finish, Start to finish; values stay FS, SS, FF, SF) · lag stepper (working days) ·
+  a Flexible | Strict switch (radio group, one tab stop, arrows move and select) ·
+  Remove, with one help line under the row. The switch shows the link's effective
+  strictness; choosing writes it explicitly. Help, Waits for: Flexible "Moves this only
+  when the link breaks." Strict "Keeps the gap: moves this whenever #4 moves." Blocks:
+  the same with the other row named. On a Record only board the switch is disabled and
+  the help line reads "Record only: nothing moves automatically (Board settings)".
+  Buttons: "Add a task this waits for", "Add a task this blocks". Readers get text.
 - Toast suppression: while any modal Drawer is open, outcome messages go to its status
   line (with Undo where the toast would have had it) and global toasts queue until it
   closes (persistent-toast-notifications.md: no toasts behind a modal).
@@ -952,8 +969,8 @@ for the viewport. Cursor `col-resize`. Stored in ViewPrefs.
 Popover from the toolbar (or the View menu), 320px, rows 32px: swatch 32×20 drawn with
 the real Gantt classes inside `.tl-legend` (DESIGN rule 10: a swatch wearing a class
 nothing defines is an invisible bug), then the label (§11.11). Rows: To start, In
-progress, Completed, On hold, Milestone, Late, Baseline, Critical path, Dependency, Not
-met, Today. A unit test walks the legend and asserts each swatch class appears in a rule
+progress, Completed, On hold, Milestone, Late, Baseline, Critical path, Strict
+dependency (2px line), Flexible dependency (1px line), Not met, Today. A unit test walks the legend and asserts each swatch class appears in a rule
 of the Gantt sheet.
 
 ### 6.11 ShortcutsDialog (`ui/ShortcutsDialog`)
@@ -1193,21 +1210,22 @@ listed as `item|items`); never concatenate fragments across these strings.
 
 ### 11.2 Board header and claim
 
-| Key                   | String                                                                                                                                                                            |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claim, late           | Ends {date} with {N} item\|items late                                                                                                                                             |
-| Claim, on schedule    | Ends {date} and is on schedule                                                                                                                                                    |
-| Claim, ended          | Ended {date} with {N} item\|items late                                                                                                                                            |
-| Claim, complete       | All {N} items completed                                                                                                                                                           |
-| Claim, undated        | No item has dates yet                                                                                                                                                             |
-| Claim tail            | · Lead {person} · {P}% done                                                                                                                                                       |
-| Header controls       | Switch board · Link a quotation · View only                                                                                                                                       |
-| Board menu            | Rename · Duplicate… · Board settings · Activity · Deleted items · Columns · Export CSV · Export JSON · Print · Keyboard shortcuts · Archive board · Restore board · Delete board… |
-| Board settings title  | Board settings                                                                                                                                                                    |
-| Board settings fields | Name · Lead · Planned MD · Budget group · When a predecessor moves · Working week · ADO feature id · ADO area path · Linked quotations                                            |
-| Dependency modes      | Leave other items where they are · Push items that would start too early · Move every later item by the same amount                                                               |
-| Mode help             | Imported boards start on the first option, so real dates never shift on import.                                                                                                   |
-| Working week help     | Durations and lags count only the ticked days.                                                                                                                                    |
+| Key                   | String                                                                                                                                                                                                                       |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claim, late           | Ends {date} with {N} item\|items late                                                                                                                                                                                        |
+| Claim, on schedule    | Ends {date} and is on schedule                                                                                                                                                                                               |
+| Claim, ended          | Ended {date} with {N} item\|items late                                                                                                                                                                                       |
+| Claim, complete       | All {N} items completed                                                                                                                                                                                                      |
+| Claim, undated        | No item has dates yet                                                                                                                                                                                                        |
+| Claim tail            | · Lead {person} · {P}% done                                                                                                                                                                                                  |
+| Header controls       | Switch board · Link a quotation · View only                                                                                                                                                                                  |
+| Board menu            | Rename · Duplicate… · Board settings · Activity · Deleted items · Columns · Export CSV · Export JSON · Print · Keyboard shortcuts · Archive board · Restore board · Delete board…                                            |
+| Board settings title  | Board settings                                                                                                                                                                                                               |
+| Board settings fields | Name · Lead · Planned MD · Budget group · Scheduling · New dependencies are · Working week · ADO feature id · ADO area path · Linked quotations                                                                              |
+| Scheduling            | Automatic ("Moving a task reschedules the tasks that wait for it.") · Record only ("Dependencies are recorded and broken ones are flagged. Nothing moves. Imported boards start here, so real dates never shift on import.") |
+| New dependencies are  | Flexible ("A task moves only when its dependency breaks, and only as far as needed.") · Strict ("A task keeps its gap: it moves whenever the task it waits for moves."); shown only when Automatic                           |
+| Mode help             | Imported boards start on the first option, so real dates never shift on import.                                                                                                                                              |
+| Working week help     | Durations and lags count only the ticked days.                                                                                                                                                                               |
 
 ### 11.3 Toolbar, view and selection
 
@@ -1275,21 +1293,21 @@ Drawer status line uses the same strings.
 
 ### 11.6 Empty states (title / hint / action)
 
-| State                | Title                                   | Hint                                                                                                       | Action              |
-| -------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------- |
-| Home, writer         | No boards yet                           | A board is one plan: groups of items on a timeline. Create one, or ask an admin to import the UF projects. | New board           |
-| Home, reader         | No boards yet                           | Boards appear here when a writer creates them.                                                             | —                   |
-| Home search          | No board matches “{q}”                  | Check the spelling, or show archived boards.                                                               | Clear search        |
-| Board, writer        | This board has no groups yet            | Groups hold items. Start with one, such as a phase or a workstream.                                        | Add the first group |
-| Board, reader        | This board is empty                     | A writer adds groups and items here.                                                                       | —                   |
-| Filtered             | No rows match these filters             | {filter summary, e.g. "Owner: Person A · Status: Late"}                                                    | Show all rows       |
-| Gantt, no dated rows | No item has dates yet                   | Add a start and end date in the table, or open an item and set them.                                       | —                   |
-| Gantt, empty board   | Bars appear here once items have dates. | —                                                                                                          | —                   |
-| Portfolio filtered   | No board matches these filters          | {filter summary}                                                                                           | Show all boards     |
-| People               | No people yet                           | Owners and co-owners are picked from this list. Add the first person.                                      | Add person          |
-| Deleted items        | Nothing deleted in the last 30 days     | Deleted rows stay here for 30 days.                                                                        | —                   |
-| Dependencies tab     | No dependencies                         | Add a predecessor to make this item wait for another.                                                      | Add predecessor     |
-| Activity             | No changes in this range                | Changes appear here as people edit the board.                                                              | —                   |
+| State                | Title                                   | Hint                                                                                                       | Action                    |
+| -------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Home, writer         | No boards yet                           | A board is one plan: groups of items on a timeline. Create one, or ask an admin to import the UF projects. | New board                 |
+| Home, reader         | No boards yet                           | Boards appear here when a writer creates them.                                                             | —                         |
+| Home search          | No board matches “{q}”                  | Check the spelling, or show archived boards.                                                               | Clear search              |
+| Board, writer        | This board has no groups yet            | Groups hold items. Start with one, such as a phase or a workstream.                                        | Add the first group       |
+| Board, reader        | This board is empty                     | A writer adds groups and items here.                                                                       | —                         |
+| Filtered             | No rows match these filters             | {filter summary, e.g. "Owner: Person A · Status: Late"}                                                    | Show all rows             |
+| Gantt, no dated rows | No item has dates yet                   | Add a start and end date in the table, or open an item and set them.                                       | —                         |
+| Gantt, empty board   | Bars appear here once items have dates. | —                                                                                                          | —                         |
+| Portfolio filtered   | No board matches these filters          | {filter summary}                                                                                           | Show all boards           |
+| People               | No people yet                           | Owners and co-owners are picked from this list. Add the first person.                                      | Add person                |
+| Deleted items        | Nothing deleted in the last 30 days     | Deleted rows stay here for 30 days.                                                                        | —                         |
+| Dependencies         | No dependencies                         | Add a task this waits for to hold it until another is done.                                                | Add a task this waits for |
+| Activity             | No changes in this range                | Changes appear here as people edit the board.                                                              | —                         |
 
 ### 11.7 Confirms, dialogs and refusals
 
@@ -1383,8 +1401,9 @@ Drawer status line uses the same strings.
 ### 11.11 Legend
 
 To start · In progress: filled to % done · Completed · On hold · Milestone · Late: past
-its end date and not completed · Baseline · Critical path: no slack · Dependency · Not
-met: the successor starts too early · Today
+its end date and not completed · Baseline · Critical path: no slack · Strict dependency: the
+successor keeps the gap · Flexible dependency: the successor moves only when the link
+breaks · Not met: the successor starts too early · Today
 
 ### 11.12 Accessible names and announcements
 

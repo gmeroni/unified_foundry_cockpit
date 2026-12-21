@@ -97,6 +97,7 @@ const DATA: TlBoardExportData = {
         succId: 'item-00003',
         type: 'FS',
         lagDays: 2,
+        strictness: null,
       },
       {
         id: 'dep-00002',
@@ -105,6 +106,7 @@ const DATA: TlBoardExportData = {
         succId: 'item-00003',
         type: 'SS',
         lagDays: 0,
+        strictness: null,
       },
     ].map((d) => ({ ...d, type: d.type as 'FS' | 'SS', updatedRev: 1 })),
     baselines: [],

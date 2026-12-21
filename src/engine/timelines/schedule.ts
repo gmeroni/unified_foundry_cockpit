@@ -3,10 +3,18 @@
 // and is pure, so the client applies the patches as ordinary row.update ops in
 // the same batch as the edit (one undo step) and the server only validates.
 //
-//   * MODES. none: no patches. flexible: a successor moves only when the edit
-//     leaves its link violated, by just enough to satisfy it. strict: every
-//     transitive successor moves by the SAME working-day delta its driving
+//   * MODES. The board mode is 'none' (record only: no patches) or the default
+//     strictness of its links; each link may override it (TlDependency.
+//     strictness, see effectiveStrictness). flexible link: the successor moves
+//     only when the edit leaves it violated, by just enough to satisfy it.
+//     strict link: the successor moves by the SAME working-day delta its
 //     predecessor moved, so spacing survives.
+//   * PER SUCCESSOR, in topological order: (1) shift by the delta imposed by
+//     its moved strict predecessors (may be negative); (2) then, if any link
+//     (strict or flexible) is violated at those dates, push later by the
+//     minimum that satisfies them all. Its final shift feeds its own
+//     successors; a zero shift contributes nothing. With one effective
+//     strictness on every link this is the former single-mode behaviour.
 //   * THE WHOLE BAR MOVES, never a single end: its working-day length is kept
 //     (flexible: the compared date lands on the limit, the other end follows;
 //     strict: both ends shift by the delta). A limit that lands on a
@@ -22,7 +30,7 @@
 //     the containers above it, because a container's dates depend on it. Rows
 //     on a loop (the UI refuses to make one, an import may carry one) are
 //     visited once in best-effort order, so a cascade always terminates.
-//   * STRICT WITH SEVERAL MOVED PREDECESSORS: the largest forward delta wins;
+//   * STRICT LINKS WITH SEVERAL MOVED PREDECESSORS: the largest forward delta wins;
 //     with only backward deltas, the smallest one. That is the choice least
 //     likely to break a link the cascade did not touch.
 //   * `changed` carries the NEW dates; the old ones are read from `tree`.
@@ -30,7 +38,7 @@
 import type { IsoDate, TlDependency, TlDependencyMode } from '@/domain/timelines';
 import { MON_TO_FRI } from '@/domain/timelines';
 import { addWork, fromDay, snapForward, toDay, workdayCount, workdays } from './calendar';
-import { depLimit, isViolated } from './deps';
+import { depLimit, effectiveStrictness, isViolated } from './deps';
 import type { TlTree } from './tree';
 
 interface Span {
@@ -132,46 +140,48 @@ export function cascade(input: {
     const own = cur.get(id);
     if (!own || own.start === null || own.end === null) continue;
 
-    if (mode === 'flexible') {
-      let { start, end } = own;
-      for (const dep of links) {
-        const pred = spanOf(tree, dep.predId, cur);
-        if (!isViolated(pred, { start, end }, dep, mask)) continue;
-        const limit = depLimit(pred, dep, mask);
-        if (limit === null) continue;
-        const target = snapForward(limit, mask);
-        const len = Math.max(1, workdayCount(toDay(start), toDay(end), mask));
-        if (dep.type[1] === 'S') {
-          start = fromDay(target);
-          end = fromDay(addWork(target, len - 1, mask));
-        } else {
-          end = fromDay(target);
-          start = fromDay(addWork(target, -(len - 1), mask));
-        }
+    // 1. strict links: the whole bar shifts by the delta its moved predecessors
+    //    impose (the largest forward one; else the smallest backward one).
+    let up: number | null = null;
+    let down: number | null = null;
+    for (const dep of links) {
+      if (effectiveStrictness(dep, mode) !== 'strict') continue;
+      const was = spanOf(tree, dep.predId, before);
+      const now = spanOf(tree, dep.predId, cur);
+      const a = dep.type[0] === 'S' ? (was.start ?? was.end) : (was.end ?? was.start);
+      const b = dep.type[0] === 'S' ? (now.start ?? now.end) : (now.end ?? now.start);
+      if (a === null || b === null) continue;
+      const delta = workdays(toDay(a), toDay(b), mask);
+      if (delta > 0 && (up === null || delta > up)) up = delta;
+      if (delta < 0 && (down === null || delta > down)) down = delta;
+    }
+    const shift = up ?? down ?? 0;
+    let start = own.start;
+    let end = own.end;
+    if (shift !== 0) {
+      start = fromDay(addWork(toDay(start), shift, mask));
+      end = fromDay(addWork(toDay(end), shift, mask));
+    }
+
+    // 2. any link (strict or flexible) still violated at those dates: push the
+    //    bar later by just enough, keeping its length.
+    for (const dep of links) {
+      const pred = spanOf(tree, dep.predId, cur);
+      if (!isViolated(pred, { start, end }, dep, mask)) continue;
+      const limit = depLimit(pred, dep, mask);
+      if (limit === null) continue;
+      const target = snapForward(limit, mask);
+      const len = Math.max(1, workdayCount(toDay(start), toDay(end), mask));
+      if (dep.type[1] === 'S') {
+        start = fromDay(target);
+        end = fromDay(addWork(target, len - 1, mask));
+      } else {
+        end = fromDay(target);
+        start = fromDay(addWork(target, -(len - 1), mask));
       }
-      if (start !== own.start || end !== own.end) {
-        cur.set(id, { start, end });
-        moved.add(id);
-      }
-    } else {
-      let up: number | null = null;
-      let down: number | null = null;
-      for (const dep of links) {
-        const was = spanOf(tree, dep.predId, before);
-        const now = spanOf(tree, dep.predId, cur);
-        const a = dep.type[0] === 'S' ? (was.start ?? was.end) : (was.end ?? was.start);
-        const b = dep.type[0] === 'S' ? (now.start ?? now.end) : (now.end ?? now.start);
-        if (a === null || b === null) continue;
-        const delta = workdays(toDay(a), toDay(b), mask);
-        if (delta > 0 && (up === null || delta > up)) up = delta;
-        if (delta < 0 && (down === null || delta > down)) down = delta;
-      }
-      const delta = up ?? down;
-      if (delta === null || delta === 0) continue;
-      cur.set(id, {
-        start: fromDay(addWork(toDay(own.start), delta, mask)),
-        end: fromDay(addWork(toDay(own.end), delta, mask)),
-      });
+    }
+    if (start !== own.start || end !== own.end) {
+      cur.set(id, { start, end });
       moved.add(id);
     }
   }

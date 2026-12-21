@@ -726,11 +726,11 @@ export async function seedTlBoard(api: APIRequestContext, name: string): Promise
     }),
     {
       kind: 'dep.create',
-      dep: { id: tlId('d'), predId: ids.reqs, succId: ids.pipeline, type: 'FS', lagDays: 0 },
+      dep: { id: tlId('d'), predId: ids.reqs, succId: ids.pipeline, type: 'FS', lagDays: 0, strictness: null },
     },
     {
       kind: 'dep.create',
-      dep: { id: tlId('d'), predId: ids.pipeline, succId: ids.handover, type: 'FS', lagDays: 0 },
+      dep: { id: tlId('d'), predId: ids.pipeline, succId: ids.handover, type: 'FS', lagDays: 0, strictness: null },
     },
   ]);
   return { id: boardId, name, rows: ids, personA, personB };

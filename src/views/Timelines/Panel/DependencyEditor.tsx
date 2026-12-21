@@ -1,24 +1,48 @@
 'use client';
 
-// The dependency editor of the item drawer: predecessors and successors as
-// lists with a type select (FS SS FF SF), a lag stepper (working days, +/-365),
-// a remove button and a "Not met" mark on a violated link, plus a picker of the
-// board's "#num name" rows to add one.
+// The dependency editor of the item drawer: one "Dependencies" section with two
+// lists, "Waits for" (this row is the successor) and "Blocks" (it is the
+// predecessor). Each link has a type select in plain names (Finish to start,
+// Start to start, Finish to finish, Start to finish; the values stay FS SS FF
+// SF), a lag stepper (working days, +/-365), a Flexible | Strict switch, a
+// remove button and a "Not met" mark when violated, with one help line under the
+// row for the chosen strictness. A picker of the board's "#num name" rows adds a
+// link.
 //
-// ONE STEP TO ADD: picking a row in "Add predecessor" links it as FS with no
-// lag; the type and lag are then edited in the list. The picker offers only rows
-// the engine would accept (no self, group or sub-item link, no cycle), so a
+// THE SWITCH SHOWS THE EFFECTIVE VALUE (the link's own, else the board's default)
+// and choosing writes it explicitly. On a Record only board nothing moves, so the
+// switch is disabled and the help line says why. It is a radio group, not tabs:
+// it picks a value, it does not swap a panel.
+//
+// ONE STEP TO ADD: picking a row in "Add a task this waits for" / "...blocks"
+// links it as Finish to start with no lag and the board's default strictness
+// (the store decides); the rest is edited in the list. The picker offers only
+// rows the engine would accept (no self, group or sub-item link, no cycle), so a
 // refusal here is the store's last word, shown in the drawer's status line.
 //
-// READERS get the same lists as text: no select, stepper, remove or picker.
+// READERS get the same lists as text: no select, stepper, switch, remove or
+// picker.
 
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import type { KeyboardEvent } from 'react';
 import { TL_DEP_TYPES } from '@/domain/timelines';
-import type { TlDepType } from '@/domain/timelines';
+import type { TlDepStrictness, TlDependencyMode, TlDepType } from '@/domain/timelines';
 import { Button, Select } from '@/components/ui';
+import { effectiveStrictness } from '@/engine/timelines';
 import { useBoard, useBoardApi } from '@/state/timelines';
 import type { CommandResult } from '@/state/timelines';
-import { LAG_MAX, candidates, clampLag, depText, linksOf, rowLabel } from './dependencyModel';
+import {
+  DEP_TYPE_NAME,
+  LAG_MAX,
+  RECORD_ONLY_NOTE,
+  STRICTNESS_LABEL,
+  candidates,
+  clampLag,
+  depText,
+  linksOf,
+  rowLabel,
+  strictnessHelp,
+} from './dependencyModel';
 import type { LinkLine } from './dependencyModel';
 import { FlagIcon } from '../ui/StatusBadge';
 
@@ -29,22 +53,87 @@ export interface DependencyEditorProps {
   report(r: CommandResult): void;
 }
 
+const STRICTNESS_OPTIONS: readonly TlDepStrictness[] = ['flexible', 'strict'];
+
+/** Flexible | Strict as a radio group: one tab stop, arrows move and select. */
+function StrictnessSwitch({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: TlDepStrictness;
+  disabled: boolean;
+  onChange(v: TlDepStrictness): void;
+}) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const move = (to: number) => {
+    const i = (to + STRICTNESS_OPTIONS.length) % STRICTNESS_OPTIONS.length;
+    onChange(STRICTNESS_OPTIONS[i]);
+    refs.current[i]?.focus();
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      move(i + 1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      move(i - 1);
+    }
+  };
+  return (
+    <div
+      className="seg-switch tl-dep__switch"
+      role="radiogroup"
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+    >
+      {STRICTNESS_OPTIONS.map((o, i) => (
+        <button
+          key={o}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          type="button"
+          role="radio"
+          aria-checked={o === value}
+          tabIndex={o === value ? 0 : -1}
+          disabled={disabled}
+          className={`seg-switch__opt${o === value ? ' is-active' : ''}`}
+          onClick={() => onChange(o)}
+          onKeyDown={(e) => onKeyDown(e, i)}
+        >
+          {STRICTNESS_LABEL[o]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function LinkItem({
   line,
   side,
   canEdit,
+  recordOnly,
+  mode,
   violated,
   report,
 }: {
   line: LinkLine;
-  side: 'pred' | 'succ';
+  side: 'waits' | 'blocks';
   canEdit: boolean;
+  recordOnly: boolean;
+  mode: TlDependencyMode;
   violated: boolean;
   report(r: CommandResult): void;
 }) {
   const api = useBoardApi();
   const { dep, other } = line;
-  const verb = side === 'pred' ? 'Predecessor' : 'Successor';
+  // The value the switch shows: what the cascade would do (the link's own, else
+  // the board's default). A record-only board has none, so show what is stored.
+  const eff = effectiveStrictness(dep, mode);
+  const shown: TlDepStrictness = eff === 'none' ? (dep.strictness ?? 'flexible') : eff;
   return (
     <li className={`tl-dep${violated ? ' is-violated' : ''}`}>
       <span className="tl-dep__name">
@@ -54,9 +143,9 @@ function LinkItem({
         <>
           <Select
             size="sm"
-            ariaLabel={`${verb} link type, ${rowLabel(other)}`}
+            ariaLabel={`Dependency type, ${rowLabel(other)}`}
             value={dep.type}
-            options={TL_DEP_TYPES.map((t) => ({ value: t, label: t }))}
+            options={TL_DEP_TYPES.map((t) => ({ value: t, label: DEP_TYPE_NAME[t] }))}
             onChange={(v) =>
               report(api.getState().updateDependency(dep.id, { type: v as TlDepType }))
             }
@@ -112,9 +201,18 @@ function LinkItem({
               +
             </button>
           </span>
+          <StrictnessSwitch
+            label={`Strictness, ${rowLabel(other)}`}
+            value={shown}
+            disabled={recordOnly}
+            onChange={(v) => report(api.getState().updateDependency(dep.id, { strictness: v }))}
+          />
         </>
       ) : (
-        <span className="tl-dep__text">{depText(other, dep)}</span>
+        <span className="tl-dep__text">
+          {depText(other, dep)}
+          {recordOnly ? '' : ` · ${STRICTNESS_LABEL[shown]}`}
+        </span>
       )}
       {violated ? (
         <span className="tl-dep__flag">
@@ -126,11 +224,16 @@ function LinkItem({
         <Button
           variant="ghost"
           size="sm"
-          aria-label={`Remove link to ${rowLabel(other)}`}
+          aria-label={`Remove dependency, ${rowLabel(other)}`}
           onClick={() => report(api.getState().removeDependency(dep.id))}
         >
           Remove
         </Button>
+      ) : null}
+      {canEdit ? (
+        <p className="tl-dep__help tl-muted" style={{ flexBasis: '100%', margin: 0 }}>
+          {recordOnly ? RECORD_ONLY_NOTE : strictnessHelp(side, shown, other)}
+        </p>
       ) : null}
     </li>
   );
@@ -141,7 +244,7 @@ function Picker({
   rowId,
   report,
 }: {
-  side: 'pred' | 'succ';
+  side: 'waits' | 'blocks';
   rowId: string;
   report(r: CommandResult): void;
 }) {
@@ -149,10 +252,10 @@ function Picker({
   const tree = useBoard((s) => s.tree);
   const depsMap = useBoard((s) => s.deps);
   const options = useMemo(
-    () => candidates(tree, [...depsMap.values()], rowId, side),
+    () => candidates(tree, [...depsMap.values()], rowId, side === 'waits' ? 'pred' : 'succ'),
     [tree, depsMap, rowId, side],
   );
-  const label = side === 'pred' ? 'Add predecessor' : 'Add successor';
+  const label = side === 'waits' ? 'Add a task this waits for' : 'Add a task this blocks';
   return (
     <Select
       size="sm"
@@ -165,7 +268,7 @@ function Picker({
       onChange={(id) => {
         if (id === '') return;
         report(
-          side === 'pred'
+          side === 'waits'
             ? api.getState().addDependency(id, rowId)
             : api.getState().addDependency(rowId, id),
         );
@@ -178,6 +281,8 @@ export function DependencyEditor({ rowId, canEdit, report }: DependencyEditorPro
   const rows = useBoard((s) => s.rows);
   const deps = useBoard((s) => s.deps);
   const violated = useBoard((s) => s.violated);
+  const mode = useBoard((s) => s.board?.dependencyMode ?? 'none');
+  const recordOnly = mode === 'none';
   const links = useMemo(() => linksOf(rowId, deps.values(), rows), [rowId, deps, rows]);
   const empty = links.preds.length === 0 && links.succs.length === 0;
 
@@ -189,43 +294,47 @@ export function DependencyEditor({ rowId, canEdit, report }: DependencyEditorPro
       {empty ? (
         <p className="tl-drawer__note">
           <strong>No dependencies.</strong>{' '}
-          {canEdit ? 'Add a predecessor to make this item wait for another.' : null}
+          {canEdit ? 'Add a task this waits for to hold it until another is done.' : null}
         </p>
       ) : null}
 
-      <h3 className="tl-drawer__h3">Predecessors</h3>
+      <h3 className="tl-drawer__h3">Waits for</h3>
       {links.preds.length > 0 ? (
-        <ul className="tl-deps__list" aria-label="Predecessors">
+        <ul className="tl-deps__list" aria-label="Waits for">
           {links.preds.map((l) => (
             <LinkItem
               key={l.dep.id}
               line={l}
-              side="pred"
+              side="waits"
               canEdit={canEdit}
+              recordOnly={recordOnly}
+              mode={mode}
               violated={violated.has(l.dep.id)}
               report={report}
             />
           ))}
         </ul>
       ) : null}
-      {canEdit ? <Picker side="pred" rowId={rowId} report={report} /> : null}
+      {canEdit ? <Picker side="waits" rowId={rowId} report={report} /> : null}
 
-      <h3 className="tl-drawer__h3">Successors</h3>
+      <h3 className="tl-drawer__h3">Blocks</h3>
       {links.succs.length > 0 ? (
-        <ul className="tl-deps__list" aria-label="Successors">
+        <ul className="tl-deps__list" aria-label="Blocks">
           {links.succs.map((l) => (
             <LinkItem
               key={l.dep.id}
               line={l}
-              side="succ"
+              side="blocks"
               canEdit={canEdit}
+              recordOnly={recordOnly}
+              mode={mode}
               violated={violated.has(l.dep.id)}
               report={report}
             />
           ))}
         </ul>
       ) : null}
-      {canEdit ? <Picker side="succ" rowId={rowId} report={report} /> : null}
+      {canEdit ? <Picker side="blocks" rowId={rowId} report={report} /> : null}
     </section>
   );
 }

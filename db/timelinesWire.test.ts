@@ -196,6 +196,24 @@ describe('other board ops', () => {
       },
     ],
     [
+      'a dep with an unknown strictness',
+      {
+        kind: 'dep.create',
+        dep: {
+          id: ROW,
+          predId: 'pred-0001',
+          succId: 'succ-0001',
+          type: 'FS',
+          lagDays: 0,
+          strictness: 'none',
+        },
+      },
+    ],
+    [
+      'a dep.update to an unknown strictness',
+      { kind: 'dep.update', id: ROW, fields: { strictness: { from: null, to: 'none' } } },
+    ],
+    [
       'a dep.update of an unknown field',
       { kind: 'dep.update', id: ROW, fields: { predId: { from: 'a', to: 'b' } } },
     ],
@@ -240,6 +258,31 @@ describe('other board ops', () => {
         kind: 'dep.create',
         dep: { id: ROW, predId: 'pred-0001', succId: 'succ-0001', type: 'SF', lagDays: -365 },
       },
+    ],
+    [
+      'a dep with an explicit strictness',
+      {
+        kind: 'dep.create',
+        dep: {
+          id: ROW,
+          predId: 'pred-0001',
+          succId: 'succ-0001',
+          type: 'FS',
+          lagDays: 0,
+          strictness: 'strict',
+        },
+      },
+    ],
+    [
+      'a dep without strictness (an older tab), read as null',
+      {
+        kind: 'dep.create',
+        dep: { id: ROW, predId: 'pred-0001', succId: 'succ-0001', type: 'FS', lagDays: 0 },
+      },
+    ],
+    [
+      'a dep.update back to following the board',
+      { kind: 'dep.update', id: ROW, fields: { strictness: { from: 'strict', to: null } } },
     ],
     ['a link to a seed-style id', { kind: 'link.add', projectId: 'prj-01' }],
     [

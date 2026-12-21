@@ -22,7 +22,7 @@
 //     duplicate, a self link, touches a missing row, joins a row to its
 //     ancestor or descendant, or would close a loop with the links kept so far.
 
-import type { TlDependency } from '@/domain/timelines';
+import type { TlDependency, TlDependencyMode, TlDepStrictness } from '@/domain/timelines';
 import { MON_TO_FRI } from '@/domain/timelines';
 import { addWork, toDay } from './calendar';
 import type { DayNum } from './calendar';
@@ -31,6 +31,18 @@ import type { TlTree } from './tree';
 
 type Dates = Pick<TlDerived, 'start' | 'end'>;
 type LinkShape = Pick<TlDependency, 'type' | 'lagDays'>;
+
+/**
+ * How a link behaves on a board: 'none' on a record-only board, else its own
+ * strictness, or the board's default when the link follows it (null).
+ */
+export function effectiveStrictness(
+  dep: Pick<TlDependency, 'strictness'>,
+  mode: TlDependencyMode,
+): TlDepStrictness | 'none' {
+  if (mode === 'none') return 'none';
+  return dep.strictness ?? mode;
+}
 
 const dayOrNull = (iso: string | null): DayNum | null => (iso === null ? null : toDay(iso));
 

@@ -597,10 +597,12 @@ CREATE TABLE tl_dependency (
   updated_rev integer NOT NULL DEFAULT 0,
   created_at  text    NOT NULL,
   updated_at  text    NOT NULL,
+  strictness  text,
   CONSTRAINT tl_dependency_pair_key UNIQUE (pred_id, succ_id),
   CONSTRAINT tl_dependency_not_self CHECK (pred_id <> succ_id),
   CONSTRAINT tl_dependency_type_known CHECK (type IN ('FS', 'SS', 'FF', 'SF')),
-  CONSTRAINT tl_dependency_lag_range CHECK (lag_days BETWEEN -365 AND 365)
+  CONSTRAINT tl_dependency_lag_range CHECK (lag_days BETWEEN -365 AND 365),
+  CONSTRAINT tl_dependency_strictness_known CHECK (strictness IN ('flexible', 'strict'))
 );
 
 CREATE INDEX tl_dependency_board_idx ON tl_dependency (board_id);

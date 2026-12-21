@@ -123,7 +123,14 @@ describe('boards and payloads', () => {
       it2('item-bbb', 'group-g1'),
       {
         kind: 'dep.create',
-        dep: { id: 'dep-00001', predId: 'item-aaa', succId: 'item-bbb', type: 'FS', lagDays: 1 },
+        dep: {
+          id: 'dep-00001',
+          predId: 'item-aaa',
+          succId: 'item-bbb',
+          type: 'FS',
+          lagDays: 1,
+          strictness: null,
+        },
       },
       { kind: 'baseline.create', id: 'baseline-1', name: 'Kick-off' },
       { kind: 'link.add', projectId: 'prj-02' },
@@ -279,7 +286,14 @@ describe('portfolio and export', () => {
       it2('item-bbb', 'group-g1'),
       {
         kind: 'dep.create',
-        dep: { id: 'dep-00001', predId: 'item-aaa', succId: 'item-bbb', type: 'FS', lagDays: 0 },
+        dep: {
+          id: 'dep-00001',
+          predId: 'item-aaa',
+          succId: 'item-bbb',
+          type: 'FS',
+          lagDays: 0,
+          strictness: 'strict',
+        },
       },
     ]);
     await apply(gone, [g('group-zz'), { kind: 'board.delete' }]);
@@ -289,7 +303,14 @@ describe('portfolio and export', () => {
     expect(Object.keys(p.rows[0]!)).not.toContain('tags');
     expect(Object.keys(p.rows[0]!)).not.toContain('adoId');
     expect(p.deps).toEqual([
-      { boardId: b, predId: 'item-aaa', succId: 'item-bbb', type: 'FS', lagDays: 0 },
+      {
+        boardId: b,
+        predId: 'item-aaa',
+        succId: 'item-bbb',
+        type: 'FS',
+        lagDays: 0,
+        strictness: 'strict',
+      },
     ]);
   });
 

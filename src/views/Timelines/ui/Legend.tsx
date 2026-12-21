@@ -7,6 +7,11 @@
  * with a bar. Gantt/legend.ts holds the rows and their classes;
  * legend.test.ts checks each class against gantt.css.
  *
+ * THE DEPENDENCY ROW IS TWO: legend.ts keeps one 'link' row, and here it is
+ * drawn as a strict line (2px, the successor keeps the gap) and a flexible one
+ * (1px, it moves only when the link breaks), the same weights the arrows use.
+ * Record-only links are drawn flexible, so the flexible sample covers them.
+ *
  * TWO MOUNTS. As a popover (default) the toolbar or View menu opens it with
  * `popoverTarget={id}` (`popover="auto"`: light dismiss and Esc for free). With
  * `inline` it is a plain block, which the Gantt pane prints above the grid.
@@ -24,9 +29,30 @@ export interface LegendProps {
   inline?: boolean;
 }
 
+/** Legend.tsx draws legend.ts's 'link' row as these two. */
+type Swatch2 = LegendSwatch | 'strict';
+interface Row {
+  key: string;
+  swatch: Swatch2;
+  label: string;
+}
+
+const LINK_ROWS: readonly Row[] = [
+  { key: 'strict', swatch: 'strict', label: 'Strict dependency: the successor keeps the gap' },
+  {
+    key: 'link',
+    swatch: 'link',
+    label: 'Flexible dependency: the successor moves only when the link breaks',
+  },
+];
+
+const ROWS: readonly Row[] = LEGEND_ITEMS.flatMap((i): readonly Row[] =>
+  i.swatch === 'link' ? LINK_ROWS : [{ key: i.swatch, swatch: i.swatch, label: i.label }],
+);
+
 const half = { ['--tl-pct' as string]: '50%' } as CSSProperties;
 
-function Swatch({ kind }: { kind: LegendSwatch }) {
+function Swatch({ kind }: { kind: Swatch2 }) {
   switch (kind) {
     case 'todo':
       return <span className="tl-bar tl-bar--todo" />;
@@ -61,11 +87,16 @@ function Swatch({ kind }: { kind: LegendSwatch }) {
     case 'critical':
       return <span className="tl-bar tl-bar--todo tl-bar--critical" />;
     case 'link':
+    case 'strict':
     case 'violated':
       return (
         <svg width="32" height="20" viewBox="0 0 32 20" focusable="false">
           <g className={`tl-link${kind === 'violated' ? ' tl-link--violated' : ''}`}>
-            <path className="tl-link__line" d="M2 10H24" />
+            <path
+              className="tl-link__line"
+              d="M2 10H24"
+              style={{ strokeWidth: kind === 'strict' ? 2 : 1 }}
+            />
             <polygon className="tl-link__head" points="30,10 24,7 24,13" />
           </g>
         </svg>
@@ -79,8 +110,8 @@ export function Legend({ id = 'tl-legend', inline = false }: LegendProps) {
   const titleId = `${id}-title`;
   const list = (
     <ul className="tl-legend__list">
-      {LEGEND_ITEMS.map((item) => (
-        <li key={item.swatch} className="tl-legend__row">
+      {ROWS.map((item) => (
+        <li key={item.key} className="tl-legend__row">
           <span className={`tl-legend__sw tl-legend__sw--${item.swatch}`} aria-hidden="true">
             <Swatch kind={item.swatch} />
           </span>

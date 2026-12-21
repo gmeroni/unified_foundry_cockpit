@@ -936,13 +936,24 @@ async function depCreate(
     succId: spec.succId,
     type: spec.type,
     lagDays: spec.lagDays,
+    strictness: spec.strictness,
     updatedRev: ctx.newRev,
   };
   await ctx.tx.query(
-    `INSERT INTO tl_dependency (id, board_id, pred_id, succ_id, type, lag_days, updated_rev,
-       created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)`,
-    [dep.id, dep.boardId, dep.predId, dep.succId, dep.type, dep.lagDays, ctx.newRev, ctx.now],
+    `INSERT INTO tl_dependency (id, board_id, pred_id, succ_id, type, lag_days, strictness,
+       updated_rev, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
+    [
+      dep.id,
+      dep.boardId,
+      dep.predId,
+      dep.succId,
+      dep.type,
+      dep.lagDays,
+      dep.strictness,
+      ctx.newRev,
+      ctx.now,
+    ],
   );
   state.deps.set(dep.id, dep);
   return applied([depChange(ctx, dep.id, 'create', {}, dep)]);
@@ -963,9 +974,13 @@ async function depUpdate(
   const next: TlDependency = { ...dep, updatedRev: ctx.newRev };
   if (m.apply.type !== undefined) next.type = m.apply.type.to as TlDependency['type'];
   if (m.apply.lagDays !== undefined) next.lagDays = m.apply.lagDays.to as number;
+  if (m.apply.strictness !== undefined) {
+    next.strictness = m.apply.strictness.to as TlDependency['strictness'];
+  }
   await updateById(ctx.tx, 'tl_dependency', dep.id, [
     ['type', next.type],
     ['lag_days', next.lagDays],
+    ['strictness', next.strictness],
     ['updated_rev', ctx.newRev],
     ['updated_at', ctx.now],
   ]);
@@ -1982,9 +1997,9 @@ async function runCreateBoard(
       const kept = deps.filter((d) => remap.has(d.pred_id) && remap.has(d.succ_id));
       for (const d of kept) {
         await tx.query(
-          `INSERT INTO tl_dependency (id, board_id, pred_id, succ_id, type, lag_days, updated_rev,
-             created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, 0, $7, $7)`,
+          `INSERT INTO tl_dependency (id, board_id, pred_id, succ_id, type, lag_days, strictness,
+             updated_rev, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $8)`,
           [
             newTlId(),
             id,
@@ -1992,6 +2007,7 @@ async function runCreateBoard(
             remap.get(d.succ_id),
             d.type,
             d.lag_days,
+            d.strictness,
             input.now,
           ],
         );

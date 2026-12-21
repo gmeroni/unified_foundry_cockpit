@@ -41,7 +41,15 @@ function memoryClipboard(): ClipboardLike & { text: string } {
 describe('payload', () => {
   it('round-trips rows and links', () => {
     const rows = [clipRow(), clipRow({ key: 'r2', parentKey: 'r1', level: 2, name: 'Pier' })];
-    const deps = [{ predId: 'r1', succId: 'r2', type: 'SS' as const, lagDays: -1 }];
+    const deps = [
+      {
+        predId: 'r1',
+        succId: 'r2',
+        type: 'SS' as const,
+        lagDays: -1,
+        strictness: 'strict' as const,
+      },
+    ];
     const parsed = parsePayload(serializePayload(rows, deps));
     expect(parsed).toEqual({ kind: 'timelines-rows', v: 1, rows, deps });
   });

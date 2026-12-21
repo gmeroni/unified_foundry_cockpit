@@ -1,12 +1,21 @@
 // Pure helpers of the item drawer's dependency editor: the links of one row as
-// predecessor and successor lists, the "#num name" label, the link's text, and
-// which rows may still be added. No React.
+// two lists ("Waits for" = the row is the successor, "Blocks" = it is the
+// predecessor), the "#num name" label, the link's text in plain type names, the
+// one-line help for a link's strictness, and which rows may still be added. No
+// React. The data keeps pred/succ and FS/SS/FF/SF; only the words are plain.
 
-import type { TlDependency, TlRow } from '@/domain/timelines';
+import type { TlDependency, TlDepStrictness, TlDepType, TlRow } from '@/domain/timelines';
 import { canDepend } from '@/engine/timelines';
 import type { TlTree } from '@/engine/timelines';
 
 export const LAG_MAX = 365;
+
+export const DEP_TYPE_NAME: Record<TlDepType, string> = {
+  FS: 'Finish to start',
+  SS: 'Start to start',
+  FF: 'Finish to finish',
+  SF: 'Start to finish',
+};
 
 export const rowLabel = (r: Pick<TlRow, 'num' | 'name'>): string => `#${r.num} ${r.name}`;
 
@@ -47,12 +56,12 @@ export function clampLag(n: number): number {
   return Math.max(-LAG_MAX, Math.min(LAG_MAX, Math.trunc(n)));
 }
 
-/** '#3 FS', '#3 FS +2', '#3 FS −2' (design §11.4). */
+/** '#3 Finish to start', '#3 Finish to start +2', '... −2' (design §11.4). */
 export function depText(
   other: Pick<TlRow, 'num'>,
   dep: Pick<TlDependency, 'type' | 'lagDays'>,
 ): string {
-  const base = `#${other.num} ${dep.type}`;
+  const base = `#${other.num} ${DEP_TYPE_NAME[dep.type]}`;
   if (dep.lagDays === 0) return base;
   return dep.lagDays > 0 ? `${base} +${dep.lagDays}` : `${base} −${Math.abs(dep.lagDays)}`;
 }
@@ -82,3 +91,23 @@ export function candidates(
   }
   return out.sort((a, b) => a.num - b.num);
 }
+
+export const STRICTNESS_LABEL: Record<TlDepStrictness, string> = {
+  flexible: 'Flexible',
+  strict: 'Strict',
+};
+
+/** The help line under a link: what the chosen strictness does, from this row's side. */
+export function strictnessHelp(
+  side: 'waits' | 'blocks',
+  value: TlDepStrictness,
+  other: Pick<TlRow, 'num'>,
+): string {
+  const who = side === 'waits' ? 'this' : `#${other.num}`;
+  const mover = side === 'waits' ? `#${other.num}` : 'this';
+  return value === 'flexible'
+    ? `Moves ${who} only when the link breaks.`
+    : `Keeps the gap: moves ${who} whenever ${mover} moves.`;
+}
+
+export const RECORD_ONLY_NOTE = 'Record only: nothing moves automatically (Board settings)';

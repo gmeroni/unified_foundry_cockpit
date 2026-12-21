@@ -26,6 +26,7 @@ import type {
   TlBoardEditable,
   TlBudgetGroup,
   TlDependency,
+  TlDepStrictness,
   TlDepType,
   TlLevel,
   TlPerson,
@@ -205,8 +206,18 @@ export interface BoardCommands {
   paste(targetId: string | null): Promise<CommandResult>;
 
   // -- dependencies ----------------------------------------------------------
-  addDependency(predId: string, succId: string, type?: TlDepType, lagDays?: number): CommandResult;
-  updateDependency(depId: string, fields: { type?: TlDepType; lagDays?: number }): CommandResult;
+  /** `strictness` defaults to the board's (flexible on a record-only board). */
+  addDependency(
+    predId: string,
+    succId: string,
+    type?: TlDepType,
+    lagDays?: number,
+    strictness?: TlDepStrictness,
+  ): CommandResult;
+  updateDependency(
+    depId: string,
+    fields: { type?: TlDepType; lagDays?: number; strictness?: TlDepStrictness | null },
+  ): CommandResult;
   removeDependency(depId: string): CommandResult;
 
   // -- baselines ---------------------------------------------------------------

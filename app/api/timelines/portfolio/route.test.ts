@@ -194,7 +194,14 @@ describe('GET portfolio', () => {
       item('item-bbb', 'group-g1'),
       {
         kind: 'dep.create',
-        dep: { id: 'dep-000001', predId: 'item-aaa', succId: 'item-bbb', type: 'FS', lagDays: 2 },
+        dep: {
+          id: 'dep-000001',
+          predId: 'item-aaa',
+          succId: 'item-bbb',
+          type: 'FS',
+          lagDays: 2,
+          strictness: null,
+        },
       },
     ]);
     await apply(b, [group('group-h1')]);
@@ -214,7 +221,14 @@ describe('GET portfolio', () => {
     expect(aaa).not.toHaveProperty('tags');
     expect(aaa).not.toHaveProperty('effortTenths');
     expect(body.deps).toEqual([
-      { boardId: a, predId: 'item-aaa', succId: 'item-bbb', type: 'FS', lagDays: 2 },
+      {
+        boardId: a,
+        predId: 'item-aaa',
+        succId: 'item-bbb',
+        type: 'FS',
+        lagDays: 2,
+        strictness: null,
+      },
     ]);
   });
 

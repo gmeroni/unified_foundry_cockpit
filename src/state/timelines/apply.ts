@@ -168,7 +168,14 @@ function removeDepsTouching(e: Entities, ids: ReadonlySet<string>): TlDependency
 
 const depCreate = (d: TlDependency): TlBoardOp => ({
   kind: 'dep.create',
-  dep: { id: d.id, predId: d.predId, succId: d.succId, type: d.type, lagDays: d.lagDays },
+  dep: {
+    id: d.id,
+    predId: d.predId,
+    succId: d.succId,
+    type: d.type,
+    lagDays: d.lagDays,
+    strictness: d.strictness,
+  },
 });
 
 // ---------------------------------------------------------------------------
