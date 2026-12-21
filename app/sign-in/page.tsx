@@ -121,7 +121,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
               </li>
               <li>
                 <strong>Create a passkey when your device asks.</strong> Skip any offer of a
-                password: this cockpit refuses password sign-ins.
+                password. An account with only a password is refused here.
               </li>
               <li>
                 <strong>Wait for an administrator.</strong> Until they let you in you see

@@ -17,33 +17,37 @@
  * `--sp-4` inside the card. Same two numbers, same x.
  */
 
+/* THE WORDMARK AND THE CARD ARE ONE GROUP, CENTRED, THEN LIFTED. The first
+   build pinned the wordmark at the nav's place and centred the card in what
+   was left: at 3440x1440 that put 440px of empty page between the name and
+   the only thing it names, which read as two objects. A card pinned under the
+   bar instead, as an app page is, leaves a field of nothing beneath it on any
+   tall screen. Grouped, the pair keeps the app's own spacing between nav and
+   hero, and the extra bottom padding lifts it off true centre, where a short
+   group on a tall screen reads as sinking. */
 .signin {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto;
+  align-content: center;
   width: min(var(--page-max), 100%);
   min-height: 100dvh;
   margin: 0 auto;
-  padding: 0 var(--page-gutter) var(--sp-7);
+  padding: var(--sp-3) var(--page-gutter) clamp(var(--sp-7), 10vh, var(--sp-9));
 }
 
-/* The nav's vertical place, so the wordmark does not jump between this page and
-   the first page after it: the bar's `margin-top` and `min-height` are the
-   top nav's own (src/components/AppShell.css `.topnav`). */
+/* The nav's height, so the wordmark sits in the same box it will occupy on
+   every page after this one (src/components/AppShell.css `.topnav`). */
 .signin__bar {
   display: flex;
   align-items: center;
   min-height: var(--topbar-h);
-  margin-top: var(--sp-3);
   padding-inline: calc(var(--sp-4) + 1px);
 }
 
-/* Centred in what is left of the viewport, then lifted: a card at true centre
-   reads as sinking on a 1440-tall ultrawide, and one pinned under the bar
-   leaves a field of empty page beneath the only thing on it. */
+/* The shell's gap between the nav and a page's hero (`.shell__content`'s top
+   padding), so the pair is spaced as it is everywhere else. */
 .signin__hero {
-  align-self: center;
-  margin-top: var(--sp-5);
-  margin-bottom: clamp(0px, 8vh, var(--sp-9));
+  margin-top: var(--sp-6);
 }
 
 /* THE FULL REGISTER HOLDS ONE COLUMN UNTIL 2000, AND THIS PAGE SPLITS AT 1100.
