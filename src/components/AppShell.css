@@ -19,7 +19,7 @@
   text-decoration: none;
   box-shadow: var(--sh-2);
   transform: translateY(-160%);
-  transition: transform 150ms ease;
+  transition: transform var(--dur-2) var(--ease-out);
 }
 .skip-link:focus-visible {
   transform: translateY(0);
@@ -197,7 +197,7 @@
   font-size: var(--fs-md);
   font-weight: 400;
   white-space: nowrap;
-  transition: color 0.15s ease;
+  transition: color var(--dur-1) var(--ease-out);
 }
 /* THE ACTIVE LINK MUST NOT WIDEN THE BAR. Weight 500 is wider than 400, so
    whichever link was active pushed every link after it ~2px right: the nav
@@ -424,8 +424,8 @@
   cursor: pointer;
   text-decoration: none;
   transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
 }
 .topnav__icon:hover {
   background: var(--c-surface-2);
@@ -507,7 +507,7 @@
 /* Gentle entrance so navigating between sections feels intentional, not abrupt. */
 @media (prefers-reduced-motion: no-preference) {
   .shell__content {
-    animation: shell-fade-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: shell-fade-in var(--dur-3) var(--ease-out) both;
   }
 }
 @keyframes shell-fade-in {

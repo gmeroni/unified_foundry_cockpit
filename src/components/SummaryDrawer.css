@@ -21,7 +21,7 @@
   max-height: 0;
   overflow: hidden;
   background: var(--c-surface);
-  transition: max-height 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: max-height var(--dur-3) var(--ease-out);
 }
 
 .summary-drawer.is-open .summary-drawer__body {
@@ -47,7 +47,7 @@
   color: var(--c-text);
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color var(--dur-1) var(--ease-out);
 }
 
 .summary-drawer__handle:hover {

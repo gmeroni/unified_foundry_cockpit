@@ -17,8 +17,22 @@
 //
 // IT HOLDS NO STATE. The caller owns `value`, which is what lets the Team page
 // keep it in the URL.
+//
+// THE PRESSED GROUND IS ONE ELEMENT THAT SLIDES (`.seg-switch__ind`, ui.css), not
+// a background that snaps from one option to the next: the control shows WHICH
+// way the view moved. The indicator's offset and width are measured from the
+// selected button in a layout effect (before paint) and on resize, and written
+// straight to CSS custom properties on the tablist (--ind-x / --ind-w), so no
+// React state and no re-render is involved. `data-measured` appears after the
+// first measure and `data-anim` one frame later, so the first paint puts the
+// indicator in place instead of sliding it in from the left. Until measured
+// (SSR, no JS) the active option paints its own ground, as before. Reduced
+// motion: the indicator moves, instantly. jsdom has no ResizeObserver; guarded.
 
-import { useRef, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+
+// useLayoutEffect warns during SSR; this is client-only work that must run before paint.
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 export interface SegSwitchOption {
   value: string;
@@ -37,6 +51,32 @@ export interface SegSwitchProps {
 
 export function SegSwitch({ label, options, value, onChange, panelId }: SegSwitchProps) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const selectedIndex = options.findIndex((o) => o.value === value);
+
+  useIsoLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => {
+      const el = selectedIndex >= 0 ? refs.current[selectedIndex] : null;
+      if (!el) {
+        list.removeAttribute('data-measured');
+        return;
+      }
+      list.style.setProperty('--ind-x', `${el.offsetLeft}px`);
+      list.style.setProperty('--ind-w', `${el.offsetWidth}px`);
+      if (!list.hasAttribute('data-measured')) {
+        list.setAttribute('data-measured', '');
+        requestAnimationFrame(() => list.setAttribute('data-anim', ''));
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [selectedIndex, options.length]);
+
   // A value matching no option would leave every tab at -1 and the control
   // unreachable by keyboard; the first option takes the stop instead.
   const hasSelected = options.some((o) => o.value === value);
@@ -70,7 +110,8 @@ export function SegSwitch({ label, options, value, onChange, panelId }: SegSwitc
   };
 
   return (
-    <div className="seg-switch" role="tablist" aria-label={label}>
+    <div ref={listRef} className="seg-switch seg-switch--slide" role="tablist" aria-label={label}>
+      <span className="seg-switch__ind" aria-hidden="true" />
       {options.map((o, i) => {
         const selected = o.value === value;
         return (
