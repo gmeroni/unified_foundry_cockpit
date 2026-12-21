@@ -3,6 +3,10 @@
 // Financials settings (/data, once Data & Settings) — six panels, one measure,
 // and a rail.
 //
+// EVERY PANEL COLLAPSES, all closed on a first visit (panelState.tsx remembers what you
+// open; Panel.tsx draws the header as the disclosure). The six summaries come
+// from the model, like everything else here.
+//
 // THE DEVOPS CONVERSION IS NOT HERE ANY MORE. It is Delivery Monitor's setting and
 // renders on /plans/settings (views/PlansSettings); its file stays in this folder
 // because it is drawn with this screen's Panel and sheet. With it went the only
@@ -49,6 +53,7 @@ import { SowRegistryPanel } from './SowRegistryPanel';
 import { ProjectNamesPanel } from './ProjectNamesPanel';
 import { DatasetPanel } from './DatasetPanel';
 import { DataRail } from './DataRail';
+import { PanelsProvider, PanelsToolbar } from './panelState';
 import { RateIssueBanner } from './RateIssueBanner';
 import { RateLadder } from './RateLadder';
 import { exportJson } from '@/state/persistence';
@@ -151,14 +156,17 @@ export function Data() {
       />
 
       <div className="data-layout page-inset">
-        <div className="meas data-col">
-          <SkillProfilesPanel model={model} />
-          <RateConfigPanel model={model} />
-          <BusinessDaysPanel model={model} />
-          <SowRegistryPanel model={model} />
-          <ProjectNamesPanel model={model} />
-          <DatasetPanel model={model} />
-        </div>
+        <PanelsProvider summaries={model.summaries}>
+          <div className="meas data-col">
+            <PanelsToolbar />
+            <SkillProfilesPanel model={model} />
+            <RateConfigPanel model={model} />
+            <BusinessDaysPanel model={model} />
+            <SowRegistryPanel model={model} />
+            <ProjectNamesPanel model={model} />
+            <DatasetPanel model={model} />
+          </div>
+        </PanelsProvider>
         <aside>
           <DataRail model={model} />
         </aside>
