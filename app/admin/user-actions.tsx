@@ -379,7 +379,7 @@ export function UserActions({
           disabled={isAdminRow}
           aria-disabled={ariaBusy}
           title={isAdminRow ? ADMIN_TIMELINES_REASON : undefined}
-          aria-label={`Timelines level for ${identity}`}
+          aria-label={`Project Planning level for ${identity}`}
           onChange={(event) => {
             const next = moduleLevels.find((candidate) => candidate === event.target.value);
             if (next !== undefined && !busy) setLevelDraft(next);
@@ -399,7 +399,7 @@ export function UserActions({
             busy || levelDraft === null || levelDraft === shownLevel ? true : undefined
           }
           title={isAdminRow ? ADMIN_TIMELINES_REASON : undefined}
-          aria-label={`Apply Timelines level for ${identity}`}
+          aria-label={`Apply Project Planning level for ${identity}`}
         >
           Apply
         </button>

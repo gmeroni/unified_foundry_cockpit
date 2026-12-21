@@ -6,7 +6,7 @@ import type { Metadata } from 'next';
 import { HomePage } from '@/views/Timelines/Home/HomePage';
 import { refuseUnless } from '../guard-page';
 
-export const metadata: Metadata = { title: 'Timelines' };
+export const metadata: Metadata = { title: 'Project Planning' };
 
 export default async function TimelinesHome() {
   const refused = await refuseUnless('read');

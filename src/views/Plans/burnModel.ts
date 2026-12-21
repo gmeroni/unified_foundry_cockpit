@@ -44,8 +44,8 @@ export function dayNum(iso: IsoDate): number {
 
 const r4 = (n: number): number => Math.round(n * 1e4) / 1e4;
 
-/** Where the page's conversion factor is set. */
-export const CONVERSION_HREF = '/data#devops-conversion';
+/** Where the page's conversion factor is set: Delivery Monitor's settings page. */
+export const CONVERSION_HREF = '/plans/settings#devops-conversion';
 
 /** A figure to one decimal, no trailing .0 and no unit: the rounding formatMD uses. */
 export function formatNum(n: number): string {

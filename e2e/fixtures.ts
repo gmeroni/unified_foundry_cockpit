@@ -80,7 +80,14 @@ import {
 } from './auth';
 import type { Role } from '../db/roles.ts';
 import { test as base } from './options';
-import { routeUrl, STATE_URL, TIMELINES_API, type RouteName } from './routes';
+import {
+  routeUrl,
+  STATE_URL,
+  TIMELINES_API,
+  WORKSPACE_OF,
+  type RouteName,
+  type WorkspaceName,
+} from './routes';
 import type { AppState } from '../src/domain/types';
 import type {
   TlBoardOp,
@@ -448,6 +455,25 @@ export function landmark(page: Page, route: RouteName): Locator {
 export async function gotoRoute(page: Page, route: RouteName): Promise<void> {
   await page.goto(routeUrl(route));
   await expect(landmark(page, route)).toBeVisible();
+}
+
+/**
+ * Make the top bar show a workspace's links, through the switcher after the
+ * wordmark, if it is not showing them already. Choosing a workspace navigates
+ * (to the page last used there), so this waits for the bar to name it.
+ */
+export async function showWorkspace(page: Page, workspace: WorkspaceName): Promise<void> {
+  const nav = page.getByRole('navigation', { name: workspace, exact: true });
+  if (await nav.isVisible()) return;
+  await page.getByRole('button', { name: /^Workspace: / }).click();
+  await page.getByRole('menuitemcheckbox', { name: workspace, exact: true }).click();
+  await expect(nav).toBeVisible();
+}
+
+/** Click a view's link in the top bar, switching workspace first when needed. */
+export async function clickNavTo(page: Page, route: RouteName, label: string): Promise<void> {
+  await showWorkspace(page, WORKSPACE_OF[route]);
+  await page.getByRole('navigation').getByRole('link', { name: label, exact: true }).click();
 }
 
 /**

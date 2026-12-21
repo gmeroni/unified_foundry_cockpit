@@ -63,7 +63,7 @@ export function loadFailureCopy(failure: TimelinesFailure | null): LoadFailureCo
       };
     case 'forbidden':
       return {
-        message: 'You do not have access to this board. Ask an admin for Timelines access.',
+        message: 'You do not have access to this board. Ask an admin for Project Planning access.',
         action: 'back',
       };
     case 'not-found':
@@ -74,7 +74,7 @@ export function loadFailureCopy(failure: TimelinesFailure | null): LoadFailureCo
     case 'unavailable':
       return {
         message:
-          'Timelines is briefly unavailable. Nothing you saved is affected. Retry in a minute.',
+          'Project Planning is briefly unavailable. Nothing you saved is affected. Retry in a minute.',
         action: 'retry',
       };
     case 'server':
@@ -82,7 +82,7 @@ export function loadFailureCopy(failure: TimelinesFailure | null): LoadFailureCo
     case 'invalid':
       return {
         message:
-          'This board did not load: the server reported an error. Nothing you saved is affected. Retry, and tell the Timelines admin if it keeps failing.',
+          'This board did not load: the server reported an error. Nothing you saved is affected. Retry, and tell the Project Planning admin if it keeps failing.',
         action: 'retry',
       };
     default:

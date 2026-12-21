@@ -1,6 +1,8 @@
-# Timelines
+# Timelines (Project Planning)
 
-A monday-style planner with an editable Gantt, inside the cockpit's deployment and
+The Timelines module is the **Project Planning** page of the Planning workspace:
+that is its name in the interface, and `timelines` stays its name in routes, tables
+and grants. A monday-style planner with an editable Gantt, inside the cockpit's deployment and
 outside its data. Boards hold groups, items and sub-items; a board has a table, a
 Gantt, dependencies, baselines and an activity feed; and it can be linked to the
 quotations whose work it plans, which is how its burn is read.
@@ -25,7 +27,8 @@ The product argument, including the privacy exception for person names, is in
 | `/timelines`                    | Home: the boards, as a list or as a portfolio Gantt |
 | `/timelines/[boardId]`          | A board: split, table or Gantt (`?view=`)           |
 | `/timelines/[boardId]/activity` | The board's change history                          |
-| `/timelines/people`             | People, areas and budget groups (writers)           |
+| `/timelines/settings`           | People, areas and budget groups (writers)           |
+| `/timelines/people`             | Redirects (307) to `/timelines/settings`            |
 
 They live in the route group `app/(timelines)/`, with their own layout and shell.
 That layout never reads the cockpit snapshot and never runs the boot sequence.

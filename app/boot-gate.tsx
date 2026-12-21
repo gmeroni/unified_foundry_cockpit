@@ -27,11 +27,11 @@ import { StatePage } from './state-page';
 
 export async function BootGate({
   isAdmin,
-  canSeeTimelines,
+  planningLevel,
   children,
 }: {
   isAdmin: boolean;
-  canSeeTimelines: boolean;
+  planningLevel: 'none' | 'read' | 'write';
   children: ReactNode;
 }) {
   const boot = await readBootSnapshot();
@@ -42,7 +42,7 @@ export async function BootGate({
       </StatePage>
     );
   return (
-    <AppProviders boot={boot} isAdmin={isAdmin} canSeeTimelines={canSeeTimelines}>
+    <AppProviders boot={boot} isAdmin={isAdmin} planningLevel={planningLevel}>
       {children}
     </AppProviders>
   );

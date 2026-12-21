@@ -1,6 +1,7 @@
 'use client';
 
-// Catches a throw from '@/views/Plans' only. The view writes two things: plan
+// Catches a throw from '@/views/Plans' (Delivery Monitor) only; /plans/settings
+// has its own boundary. The view writes two things: plan
 // links (AppState, autosaved like every edit, and already persisted or refused
 // by the time anything here could throw) and imports (POST /api/plans, outside
 // the snapshot). A render throw loses neither, so `assureDataIsSafe` holds.
@@ -17,5 +18,5 @@ export default function PlansError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return <RouteError error={error} reset={reset} heading="Delivery plans" assureDataIsSafe />;
+  return <RouteError error={error} reset={reset} heading="Delivery Monitor" assureDataIsSafe />;
 }

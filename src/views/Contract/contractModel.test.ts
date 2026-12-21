@@ -1127,7 +1127,7 @@ describe('contractModel — the year ledger, lump sums and No year', () => {
       'A year is the calendar year: the sum of its quarters in the table below, at client ' +
         'estimate. WO01 and WO03 have no project and so no quarter; they are placed by their ' +
         'term. WO02 has neither a quarter nor a term, so €60,000 sits in No year. Give it a ' +
-        'term under Data & Settings → Work Orders and it moves into its year.',
+        'term under Financials settings → Work Order registry and it moves into its year.',
     );
   });
 

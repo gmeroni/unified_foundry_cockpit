@@ -12,24 +12,39 @@ It answers two questions at a glance:
   — computing each project's cost from its estimate, attributing it to a Work
   Order per quarter, and showing contracted against net pipeline.
 
-## The six views
+## Two workspaces
 
-| View                              | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Team** (`/`)                    | One page, two views behind a switch. **Gap by skill**: the skill × month gap heatmap for the selected quarter, with the month read and the biggest shortfalls in the rail. **Weekly roster** (`/?view=roster`; `/capacity` redirects here): the quarter's own roster, weekly FTE per person per area, rolled up to supply by skill and month. Each quarter owns its roster — copy one forward rather than re-adding people.                                                                                                                                                                                                                              |
-| **Project Estimates** (`/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. A new project starts on the quarter you are looking at; an existing one can be **shifted** to a later start month with its monthly effort intact, or **archived** onto a shelf at the foot of the page. Plus demand by skill.                                                                                                                                                                                                                                                                                                             |
-| **Roadmap** (`/roadmap`)          | Every project's horizon on one month axis, each bar cut at its quarter boundaries and coloured by whether that quarter is on a Work Order. Bars are PACKED: a lane is not a project, and two projects whose months do not overlap share a row, with parts of one initiative kept on the same lane and joined by a dotted run. Read-only, full-horizon: it is the one view the quarter picker does not scope. Shows where the contract stops.                                                                                                                                                                                                             |
-| **Delivery plans** (`/plans`)     | DevOps effort read against the quotations. **Burn**: one row per project name (quoted vs. sized backlog, burned, in flight, headroom), a burn-up chart, the stories behind each figure, and an archive for names no longer worth watching. **Mapping**: project names joined to DevOps tags by lines; editors drag a tag onto a name (or use Connect…) to make a tag rule. Effort is story points, converted to man-days by the factor in Data & Settings. Editors import the DevOps extract (`.csv`); planning (plan export, Gantt, quotation-to-plan links) is parked behind `src/views/Plans/plansFeatures.ts`. See `data/README.md`, "Plan sources". |
-| **Contract & WOs** (`/contract`)  | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| **Data & Settings** (`/data`)     | Skill profiles, rate card, WO registry, business-day overrides, import/export/reset.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+The cockpit has two workspaces, and the bar shows one at a time. The switcher
+to the right of the wordmark picks it, and each workspace opens on the last page
+you used there (`src/components/topnav/workspaces.ts`). Sign out, Administration
+and the light/dark theme are the icons at the right of the bar.
 
-**Timelines** (`/timelines`) is a surface beside the six, not a seventh view of
-the cockpit. It is a monday-style planner with an editable Gantt, and it lives in its own
-route group, `app/(timelines)/`, with its own shell (`TimelinesShell`). It never
-loads the cockpit store, never runs the boot sequence, and a user may hold
-Timelines without holding the cockpit at all. Access to it is a separate
-per-module permission, see [the gate](#module-permissions-timelines). The module
-is documented in [`docs/timelines/`](docs/timelines/README.md).
+### Financials
+
+| Page                              | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Team** (`/`)                    | One page, two views behind a switch. **Gap by skill**: the skill × month gap heatmap for the selected quarter, with the month read and the biggest shortfalls in the rail. **Weekly roster** (`/?view=roster`; `/capacity` redirects here): the quarter's own roster, weekly FTE per person per area, rolled up to supply by skill and month. Each quarter owns its roster — copy one forward rather than re-adding people.                  |
+| **Project Estimates** (`/demand`) | A card per project: attributes, per-quarter WO assignment, and the editable role × month FTE grid with live €. A new project starts on the quarter you are looking at; an existing one can be **shifted** to a later start month with its monthly effort intact, or **archived** onto a shelf at the foot of the page. Plus demand by skill.                                                                                                 |
+| **Roadmap** (`/roadmap`)          | Every project's horizon on one month axis, each bar cut at its quarter boundaries and coloured by whether that quarter is on a Work Order. Bars are PACKED: a lane is not a project, and two projects whose months do not overlap share a row, with parts of one initiative kept on the same lane and joined by a dotted run. Read-only, full-horizon: it is the one view the quarter picker does not scope. Shows where the contract stops. |
+| **Contracting** (`/contract`)     | Portfolio total = contracted + net pipeline, per-WO official values, and the by-quarter/by-funding breakdowns.                                                                                                                                                                                                                                                                                                                               |
+| **Settings** (`/data`)            | Financials settings: skill profiles, rate card, WO registry, business-day overrides, import/export/reset.                                                                                                                                                                                                                                                                                                                                    |
+
+### Planning
+
+| Page                                                    | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Delivery Monitor** (`/plans`)                         | DevOps effort read against the quotations. **Burn**: one row per project name (quoted vs. sized backlog, burned, in flight, headroom), a burn-up chart, the stories behind each figure, and an archive for names no longer worth watching. **Mapping**: project names joined to DevOps tags by lines; editors drag a tag onto a name (or use Connect…) to make a tag rule. Effort is story points, converted to man-days by the factor in Planning settings (`/plans/settings`). Editors import the DevOps extract (`.csv`); planning (plan export, Gantt, quotation-to-plan links) is parked behind `src/views/Plans/plansFeatures.ts`. See `data/README.md`, "Plan sources". |
+| **Project Planning** (`/timelines`)                     | Boards of phases, tasks and milestones with an editable Gantt, dependencies, baselines and the commercial strip.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **Settings** (`/timelines/settings`, `/plans/settings`) | Planning settings, one tab per page: Project Planning's people, areas and budget groups (`/timelines/people` redirects there), and Delivery Monitor's story-point conversion. The nav opens the first tab you may use.                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+
+**Project Planning is a surface beside the cockpit, not a view of it.** In code
+it is the Timelines module (`timelines` in routes, tables and grants). It lives
+in its own route group, `app/(timelines)/`, with its own shell
+(`TimelinesShell`). It never loads the cockpit store, never runs the boot
+sequence, and a user may hold Project Planning without holding the cockpit at
+all. Access to it is a separate per-module permission, see
+[the gate](#module-permissions-timelines). The module is documented in
+[`docs/timelines/`](docs/timelines/README.md).
 
 ## The money model
 
@@ -48,7 +63,7 @@ is documented in [`docs/timelines/`](docs/timelines/README.md).
   sorts before the cutoff. Premium applies to skill profiles flagged
   `premiumFlex`.
 - **No figure is quoted here on purpose.** The rate card is `rateConfig` — data,
-  editable in Data & Settings, and different in the demo seed and in the
+  editable in Financials settings (`/data`), and different in the demo seed and in the
   deployment. The committed seed's card is deliberately invented (round hundreds;
   `db/seed.sql` says why), so a number from a screenshot is not a price list.
   `src/engine/cost.ts`'s header is the specification, and it records which parts
@@ -102,7 +117,7 @@ therefore makes no `/api/state` call before its first render, and there is no
 version of this app that renders the seed and then replaces it.
 
 That read lives in a **route group** rather than in the root layout, and the
-group is a boundary rather than a folder: the six views are inside it and the
+group is a boundary rather than a folder: the cockpit pages are inside it and the
 refusal pages (`/denied`, `/no-access`) are not, so being told why you cannot
 come in neither needs the database nor touches it. Without that boundary an
 unreachable or empty store would take those pages down with it — which is
@@ -327,10 +342,10 @@ already exists. It does **not** bypass the last-admin guard.
 ### The admin panel
 
 `/admin`, admin-only, enforced server-side. Lists every user with **role,
-Timelines level, registration date and last seen**, and offers **change role**,
-**set Timelines level**, **revoke** and **delete**.
+Project Planning level, registration date and last seen**, and offers **change role**,
+**set Project Planning level**, **revoke** and **delete**.
 
-- **The Timelines level is its own control, on its own request.** `PATCH
+- **The Project Planning level is its own control, on its own request.** `PATCH
 /api/admin/users` takes one change per call, and there are now three shapes:
   `{sub, role}`, `{sub, revoked}` and `{sub, timelines: 'none'|'read'|'write'}`.
   The exactly-two-keys rule is kept, so a body that combines them is refused
@@ -420,13 +435,13 @@ and on **every** surface that carries client data:
 | `PUT`/`POST /api/state`      | `editor` |
 | `GET /api/plans`             | `viewer` |
 | `POST /api/plans`            | `editor` |
-| the six cockpit pages        | `viewer` |
+| the cockpit pages            | `viewer` |
 | `/admin`, `/api/admin/users` | `admin`  |
 
 A viewer gets **`403` on `PUT /api/state`**, not a hidden button. The button is
 hidden too, but if the two ever disagree the endpoint is the one that decides.
 
-The six pages check **individually as well as through their shared layout**.
+The cockpit pages check **individually as well as through their shared layout**.
 Whether Next re-executes a shared layout for a client-side navigation between
 two of its own children is a framework scheduling detail, and a check that is
 only correct while that detail holds is not a boundary — those pages render the

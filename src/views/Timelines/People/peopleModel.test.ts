@@ -83,5 +83,6 @@ describe('groupPeople', () => {
   it('heads the page with counts', () => {
     expect(peopleHeading(23, 5)).toBe('23 people across 5 areas');
     expect(peopleHeading(1, 1)).toBe('1 person across 1 area');
+    expect(peopleHeading(2, 0)).toBe('2 people, no areas yet');
   });
 });

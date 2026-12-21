@@ -18,7 +18,7 @@
 // `consoleErrors` carries most of that weight: a route that painted its landmark
 // while React logged an error is a route that is broken in production only.
 
-import { expect, gotoRoute, landmark, test } from './fixtures';
+import { clickNavTo, expect, gotoRoute, landmark, test } from './fixtures';
 import { NAV_LABEL, NAV_ROUTE_NAMES, ROUTE_NAMES, routeUrl } from './routes';
 import { PREVIEW } from './tags';
 
@@ -35,7 +35,8 @@ test('the top nav reaches every route from the cockpit', { tag: PREVIEW }, async
   await gotoRoute(page, 'cockpit');
 
   for (const route of NAV_ROUTE_NAMES) {
-    await page.getByRole('link', { name: NAV_LABEL[route], exact: true }).click();
+    // Delivery Monitor is in the Planning workspace: the helper switches first.
+    await clickNavTo(page, route, NAV_LABEL[route]);
     await expect(landmark(page, route)).toBeVisible();
     expect(page.url().endsWith(routeUrl(route))).toBe(true);
   }

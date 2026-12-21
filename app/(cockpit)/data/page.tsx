@@ -3,19 +3,18 @@ import type { Metadata } from 'next';
 // its own `<Guarded>` as well as the one in the group layout: a check that is
 // only correct while a framework scheduling detail holds is not a boundary.
 import { Guarded } from '../../guarded';
-import { permits } from '../../../server/auth/access.ts';
-import { cockpitPageAccess } from '../../../server/auth/guard.ts';
 import Data from '@/views/Data';
 
-export const metadata: Metadata = { title: 'Data & Settings' };
+export const metadata: Metadata = { title: 'Financials settings' };
 
-// `canEdit` is a HINT (a viewer sees the DevOps conversion factor as text), computed as
-// app/(cockpit)/plans/page.tsx computes it. The authority is PUT /api/state.
-export default async function Page(): Promise<React.ReactNode> {
-  const canEdit = permits(await cockpitPageAccess(), 'editor');
+// Financials' Settings: the nav calls it Settings, the tab Financials settings.
+// The URL stayed /data (workspaces.ts says why no address moved). It passes no
+// `canEdit` any more: the one control that read it, the DevOps conversion, is
+// Delivery Monitor's and lives on /plans/settings.
+export default function Page(): React.ReactNode {
   return (
     <Guarded required="viewer">
-      <Data canEdit={canEdit} />
+      <Data />
     </Guarded>
   );
 }

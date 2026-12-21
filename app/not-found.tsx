@@ -24,10 +24,12 @@
 // has seen the red bar on a typo reads it as furniture the next time it means
 // something.
 //
-// IT LISTS THE SIX BY NAME rather than apologising, for the same reason the
+// IT LISTS THE PAGES BY NAME rather than apologising, for the same reason the
 // mockup's empty states name the filter: a page that only says "not found"
 // turns a stale bookmark into a bug report. The list IS the answer to "then
-// where is it".
+// where is it". It names them as the nav does, workspace by workspace
+// (src/components/topnav/workspaces.ts); each workspace has its own Settings,
+// which is why that word appears twice.
 
 import Link from 'next/link';
 import { StatePage } from './state-page';
@@ -42,8 +44,8 @@ export default function NotFound({ landmark = true }: { landmark?: boolean } = {
         <p className="eyebrow state-panel__kind">404</p>
         <h1 className="state-panel__h">No such view</h1>
         <p className="state-panel__p">
-          The cockpit has six: the overview, Team Capacity, Project Estimates, Roadmap, Contract
-          &amp; WOs, and Data &amp; Settings.
+          There are two workspaces. Financials has Team, Project Estimates, Roadmap, Contracting and
+          Settings; Planning has Delivery Monitor, Project Planning and Settings.
         </p>
         <div className="state-panel__cta">
           <Link className="ui-btn ui-btn--sm ui-btn--primary" href="/">

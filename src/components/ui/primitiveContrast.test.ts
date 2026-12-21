@@ -490,8 +490,8 @@ describe('The top nav', () => {
     );
     check(
       failures,
-      'theme toggle',
-      must(SHELL, '.topnav__theme', 'color'),
+      'icon tools (theme, admin, sign out)',
+      must(SHELL, '.topnav__icon', 'color'),
       'var(--c-surface)',
       theme,
       4.5,

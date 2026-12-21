@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import { Guarded } from '../../guarded';
 import Contract from '@/views/Contract';
 
-export const metadata: Metadata = { title: 'Contract & WOs' };
+export const metadata: Metadata = { title: 'Contracting' };
 
 export default function Page(): React.ReactNode {
   return (

@@ -59,7 +59,7 @@ export function CockpitGapBody({ model, lastStaffedQuarter }: CockpitGapBodyProp
       <div className="card">
         <EmptyState
           title="No skills configured yet"
-          hint="Add skill profiles in Data & Settings and this quarter gets a heatmap."
+          hint="Add skill profiles in Financials settings and this quarter gets a heatmap."
         />
       </div>
     );

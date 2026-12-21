@@ -51,10 +51,14 @@ export {
   CopyIcon,
   DownloadIcon,
   GripIcon,
+  MoonIcon,
   MoreIcon,
   NoteIcon,
   SearchIcon,
+  ShieldIcon,
   ShiftIcon,
+  SignOutIcon,
+  SunIcon,
   TrashIcon,
 } from './icons';
 export type { ChevronDir } from './icons';

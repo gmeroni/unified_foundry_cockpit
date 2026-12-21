@@ -36,7 +36,6 @@
 // always has at least one element -- the reader -- and UI for a case that
 // cannot arise is UI nobody will ever see fail.
 
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { accessUser, pageOutcome } from '../../server/auth/access.ts';
 import { adminPageAccess, adminStore } from '../../server/auth/guard.ts';
@@ -84,13 +83,14 @@ const GRANTS: Record<Role, string> = {
 };
 
 /**
- * What the Timelines level means, in the reader's words. The role decides the
- * cockpit; this decides Timelines; an admin holds write on both.
+ * What the Project Planning level means, in the reader's words. The role decides
+ * Financials and Delivery Monitor; this decides Project Planning; an admin holds
+ * write on both.
  */
 const TIMELINES_GRANTS: Record<ModuleLevel, string> = {
-  none: 'No Timelines access',
-  read: 'Views plans',
-  write: 'Views and edits plans',
+  none: 'No Project Planning access',
+  read: 'Views boards',
+  write: 'Views and edits boards, people and budget groups',
 };
 
 /**
@@ -148,18 +148,19 @@ export default async function AdminPage() {
   const grants = await listModuleGrants(store, 'timelines');
 
   return (
-    <main className="state-admin">
+    <div className="state-admin">
       <p className="eyebrow">Administration</p>
-      <h1 className="state-admin__h">Who may use this cockpit</h1>
+      <h1 className="state-admin__h">Who may open what</h1>
       <p className="state-admin__lede">
         Anybody can register a passkey; nobody gets anything by doing it. A new sign-in lands here
         as <strong>pending</strong> and stays there until somebody on this page says otherwise.
       </p>
       <p className="state-admin__lede">
-        Two decisions, made separately. The <strong>role</strong> decides the cockpit: quotations,
-        Work Orders and burn. The <strong>Timelines level</strong> decides Timelines: none, read or
-        write. An admin has write access everywhere, so an admin&rsquo;s Timelines level is not set
-        here.
+        Two decisions, made separately. The <strong>role</strong> decides the Financials workspace
+        (Team, Project Estimates, Roadmap, Contracting and their settings) and Delivery Monitor in
+        Planning. The <strong>Project Planning level</strong> decides the boards: none, read or
+        write. An admin has write access everywhere, so an admin&rsquo;s Project Planning level is
+        not set here.
       </p>
 
       <section className="card state-admin__card">
@@ -177,7 +178,7 @@ export default async function AdminPage() {
                   Role
                 </th>
                 <th scope="col" className="eyebrow">
-                  Timelines
+                  Project Planning
                 </th>
                 <th scope="col" className="eyebrow">
                   Registered
@@ -299,10 +300,6 @@ export default async function AdminPage() {
         so it needs that connection to be working — if it is not, nothing is deleted and the button
         says so.
       </p>
-
-      <p className="state-admin__back">
-        <Link href="/">Back to the cockpit</Link>
-      </p>
-    </main>
+    </div>
   );
 }

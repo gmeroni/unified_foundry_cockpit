@@ -85,7 +85,8 @@ function SignOut() {
 // wrong, nothing failed, and the one thing on screen is a task for somebody
 // else. A red rule here would be the app blaming them for a queue.
 /**
- * A pending account an admin has granted Timelines but not the cockpit.
+ * A pending account an admin has granted Project Planning (the Timelines module)
+ * but not the cockpit.
  *
  * NOT "AWAITING APPROVAL": they have been approved for something, and the
  * approval copy would send them to ask for what they already hold. The
@@ -95,15 +96,15 @@ function TimelinesOnly() {
   return (
     <StatePage>
       <section className="card state-panel">
-        <p className="eyebrow state-panel__kind">Timelines</p>
-        <h1 className="state-panel__h">You have access to Timelines</h1>
+        <p className="eyebrow state-panel__kind">Project Planning</p>
+        <h1 className="state-panel__h">You have access to Project Planning</h1>
         <p className="state-panel__p">
-          An admin has given you access to Timelines. The rest of this deployment is not open to
-          your account.
+          An admin has given you access to Project Planning. The rest of this deployment is not open
+          to your account.
         </p>
         <div className="state-panel__cta">
           <Link className="ui-btn ui-btn--sm ui-btn--primary" href="/timelines">
-            Open Timelines
+            Open Project Planning
           </Link>
         </div>
         <SignOut />

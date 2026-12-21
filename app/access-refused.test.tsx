@@ -118,7 +118,10 @@ describe('AccessRefusedModule', () => {
   it('says the sentence, and names no role, approval or person', () => {
     const { container } = render(<AccessRefusedModule module="timelines" canReadCockpit />);
     const text = container.textContent ?? '';
-    expect(text).toContain('You don’t have access to Timelines. Ask an admin to grant it.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Project Planning needs an access grant',
+    );
+    expect(text).toContain('You don’t have access to Project Planning. Ask an admin to grant it.');
     const lower = text.toLowerCase();
     for (const tell of ['approval', 'pending', 'auth0|', '@']) expect(lower).not.toContain(tell);
   });
@@ -164,7 +167,7 @@ describe('/no-access', () => {
   });
 
   it.each(['read', 'write'])(
-    'tells a pending visitor with Timelines %s that they have it, and links there',
+    'tells a pending visitor with Project Planning %s that they have it, and links there',
     async (level) => {
       guard.cockpitPageAccess.mockResolvedValue({
         status: 'signed-in',
@@ -174,9 +177,9 @@ describe('/no-access', () => {
       const ui = await NoAccessPage();
       render(<>{ui}</>);
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-        'You have access to Timelines',
+        'You have access to Project Planning',
       );
-      expect(screen.getByRole('link', { name: /timelines/i })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Open Project Planning' })).toHaveAttribute(
         'href',
         '/timelines',
       );
@@ -193,10 +196,10 @@ describe('/no-access', () => {
     const text = await renderPage(NoAccessPage);
     expect(text).toContain(SUB);
     expect(text.toLowerCase()).toContain('approval');
-    expect(screen.queryByRole('link', { name: /timelines/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /project planning/i })).toBeNull();
   });
 
-  it('never reads a grant for a revoked visitor, and shows no Timelines link', async () => {
+  it('never reads a grant for a revoked visitor, and shows no Project Planning link', async () => {
     guard.cockpitPageAccess.mockResolvedValue({
       status: 'revoked',
       user: appUser('viewer', '2026-03-04T05:06:07.000Z'),
@@ -204,7 +207,7 @@ describe('/no-access', () => {
     modules.moduleLevelOf.mockResolvedValue('write');
     await renderPage(NoAccessPage);
     expect(modules.moduleLevelOf).not.toHaveBeenCalled();
-    expect(screen.queryByRole('link', { name: /timelines/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /project planning/i })).toBeNull();
   });
 
   it('shows a pending visitor their own identifier, which is the point of the page', async () => {

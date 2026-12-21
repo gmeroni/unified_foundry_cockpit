@@ -1,6 +1,13 @@
 'use client';
 
-// Data & Settings — seven panels, one measure, and a rail.
+// Financials settings (/data, once Data & Settings) — six panels, one measure,
+// and a rail.
+//
+// THE DEVOPS CONVERSION IS NOT HERE ANY MORE. It is Delivery Monitor's setting and
+// renders on /plans/settings (views/PlansSettings); its file stays in this folder
+// because it is drawn with this screen's Panel and sheet. With it went the only
+// thing `canEdit` was for, so this view takes no props. No other panel ever read
+// it; PUT /api/state is the authority for all of them.
 //
 // THIS IS THE ONE VIEW THAT KEEPS A FIXED MEASURE AT EVERY WIDTH, and
 // DESIGN.md carves it out by name: everywhere else reclaimed width becomes a
@@ -37,7 +44,6 @@ import { useCost, useData } from '@/state/hooks';
 import { buildDataModel, dataModelInputFromState } from './dataModel';
 import { SkillProfilesPanel } from './SkillProfilesPanel';
 import { RateConfigPanel } from './RateConfigPanel';
-import { DevopsConversionPanel } from './DevopsConversionPanel';
 import { BusinessDaysPanel } from './BusinessDaysPanel';
 import { SowRegistryPanel } from './SowRegistryPanel';
 import { ProjectNamesPanel } from './ProjectNamesPanel';
@@ -48,8 +54,7 @@ import { RateLadder } from './RateLadder';
 import { exportJson } from '@/state/persistence';
 import { formatMoney } from '@/lib/format';
 
-/** `canEdit` is a hint from the server page: a viewer sees the conversion factor as text. The endpoint is the authority. */
-export function Data({ canEdit = true }: { canEdit?: boolean } = {}) {
+export function Data() {
   const data = useData();
   const cost = useCost();
 
@@ -149,7 +154,6 @@ export function Data({ canEdit = true }: { canEdit?: boolean } = {}) {
         <div className="meas data-col">
           <SkillProfilesPanel model={model} />
           <RateConfigPanel model={model} />
-          <DevopsConversionPanel canEdit={canEdit} />
           <BusinessDaysPanel model={model} />
           <SowRegistryPanel model={model} />
           <ProjectNamesPanel model={model} />

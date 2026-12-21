@@ -164,7 +164,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
 
   // -- page title and announcements ------------------------------------------
   useEffect(() => {
-    if (board) document.title = `${board.name} \u00b7 Timelines \u00b7 Unified Foundry`;
+    if (board) document.title = `${board.name} \u00b7 Project Planning \u00b7 Unified Foundry`;
   }, [board]);
   useEffect(() => {
     if (status === 'ready') announce('Board loaded');

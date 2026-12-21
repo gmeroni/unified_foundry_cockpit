@@ -512,11 +512,17 @@ finishes_. One such landmark hid 378 pairs per theme for a day.
 
 The nav box is identical on every screen at every width — chrome that changes
 between screens reads as a different site, which is a worse failure than an
-imperfect seam on one page. Data & Settings keeps a narrow body measure _and_ a
+imperfect seam on one page. Financials Settings keeps a narrow body measure _and_ a
 full-width nav, and its body starts at the same left edge as every other page.
-Nothing in the nav may depend on the route: the quarter picker used to sit in it
-on the two quarter views only, and every link after it jumped 132px under the
-cursor on the others. It now sits in the Team and Project Estimates heroes, top
+Nothing in the nav may depend on the route _within a workspace_. The bar shows
+one workspace's links at a time — Financials (Team, Project Estimates, Roadmap,
+Contracting, Settings) or Planning (Delivery Monitor, Project Planning,
+Settings) — chosen with the switcher right after the wordmark
+(`src/components/topnav/`). Every page of a workspace shows the same links in
+the same places; the box, the wordmark and the switcher sit in the same places
+on every page of both. Within a workspace the old rule holds unchanged: the
+quarter picker used to sit in the bar on the two quarter views only, and every
+link after it jumped 132px under the cursor on the others. It now sits in the Team and Project Estimates heroes, top
 right, level with the eyebrow that names the scope (`QuarterScope`). The active
 link is heavier, so each link reserves its bold width (a hidden `::after` copy)
 or the links after it shift 2px. `e2e/frame.spec.ts` measures all of it.
@@ -668,7 +674,7 @@ never truncate. Nothing is auto-placed: every item sets its row and column.
 
 **The view switch** (`SegSwitch`, `.seg-switch`; `.team-head`, `.plans-head`). A
 page that answers one question from two or three sides swaps its body rather
-than stacking it: Team is Gap by skill | Weekly roster, Delivery plans is Burn |
+than stacking it: Team is Gap by skill | Weekly roster, Delivery Monitor is Burn |
 Mapping (plus Timeline | Links while planning is on, `plansFeatures.ts`). The switch sits on the section claim's row, left-aligned at
 every width and wrapping under the claim when it must, never pushed to the far
 edge where a 3440 reader loses it. The choice lives in `?view=` and moves with
@@ -737,7 +743,7 @@ up to the claim. One row per tag counted a three-tag story three times and made
 each co-tag look like the one to fix. Figure columns never wrap from their unit;
 the name column takes the slack.
 
-**The editable Gantt (Timelines)** (`.tl-*`, contract in
+**The editable Gantt (Project Planning, `/timelines`)** (`.tl-*`, contract in
 [`docs/timelines/design.md`](docs/timelines/design.md)). One scroller holds both
 panes: the table and the Gantt are two columns of the same scrolling box, split by
 a draggable `Splitter`, so a row is one row in both and vertical scroll cannot

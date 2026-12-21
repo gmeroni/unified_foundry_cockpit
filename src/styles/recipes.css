@@ -223,6 +223,24 @@
   outline-offset: 0;
 }
 
+/* THE LINK FORM: the same pill when each option is a PAGE, not a panel
+   (views/PlanningSettings/SettingsTabs.tsx, a <nav> of <a aria-current>). Two
+   differences and no more. A link underlines by default, and the pill is the
+   affordance. And it is a block that sizes to its options, because it sits in a
+   flex column on one page (Delivery Monitor's settings, where
+   `align-items: stretch` would pull an inline-flex pill to the column's width)
+   and in normal flow on the other (Project Planning's); `max-content` holds it
+   to its options in both, where `align-self` would only reach the first. */
+.seg-switch--nav {
+  display: flex;
+  inline-size: max-content;
+  max-inline-size: 100%;
+}
+
+a.seg-switch__opt {
+  text-decoration: none;
+}
+
 /* No reduced-motion rule: every transition above is colour or shadow, none moves
    or resizes anything, and colour changes are not what the preference is about. */
 

@@ -87,7 +87,7 @@ export function AccessRefused({
 }
 
 /** What a module is called to the person refused it. One entry per ModuleId. */
-const MODULE_NAME: Record<ModuleId, string> = { timelines: 'Timelines' };
+const MODULE_NAME: Record<ModuleId, string> = { timelines: 'Project Planning' };
 
 /**
  * A signed-in account asking for a module it has no grant on.

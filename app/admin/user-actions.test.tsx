@@ -90,9 +90,10 @@ function row(overrides: Partial<typeof DEFAULTS> = {}) {
 
 const applyButton = () => screen.getByRole('button', { name: `Apply role for ${IDENTITY}` });
 const roleSelect = () => screen.getByRole('combobox', { name: `Role for ${IDENTITY}` });
-const levelSelect = () => screen.getByRole('combobox', { name: `Timelines level for ${IDENTITY}` });
+const levelSelect = () =>
+  screen.getByRole('combobox', { name: `Project Planning level for ${IDENTITY}` });
 const applyLevelButton = () =>
-  screen.getByRole('button', { name: `Apply Timelines level for ${IDENTITY}` });
+  screen.getByRole('button', { name: `Apply Project Planning level for ${IDENTITY}` });
 
 describe('UserActions', () => {
   beforeEach(() => {
@@ -418,7 +419,7 @@ describe('UserActions', () => {
   });
 });
 
-describe('UserActions: the Timelines level', () => {
+describe('UserActions: the Project Planning level', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
   });

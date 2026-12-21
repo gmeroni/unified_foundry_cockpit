@@ -10,10 +10,13 @@
 // collapsed the page for ~50ms on every visit. docs/audits/
 // 2026-12-layout-alignment-audit.md has the numbers and the causes.
 //
-// WHAT "THE SAME" MEANS, per DESIGN.md: the `.topnav` box, every nav link, the
-// wordmark, the first h1 and `.shell__content` agree on x (and, for the nav and
-// the container, width) across routes within a pixel, and the h1 starts where
-// the wordmark does. Only x and width: y legitimately differs by page.
+// WHAT "THE SAME" MEANS, per DESIGN.md: the `.topnav` box, the wordmark, the
+// first h1 and `.shell__content` agree on x (and, for the nav and the container,
+// width) across routes within a pixel, and the h1 starts where the wordmark does.
+// The nav LINKS agree within a workspace: the bar shows one workspace's links at a
+// time (src/components/topnav/workspaces.ts), so Financials pages are compared
+// with Financials pages and Planning with Planning. Only x and width: y
+// legitimately differs by page.
 //
 // THE TRANSITION TEST SAMPLES EVERY ANIMATION FRAME rather than the end state,
 // because the loading frame lasted two or three frames and an end-state check is
@@ -23,7 +26,15 @@
 
 import type { Page } from '@playwright/test';
 import { expect, gotoRoute, landmark, test } from './fixtures';
-import { NAV_LABEL, ROUTE_NAMES, routeUrl, type RouteName } from './routes';
+import {
+  NAV_LABEL,
+  PLANS_SETTINGS_URL,
+  ROUTE_NAMES,
+  routeUrl,
+  WORKSPACE_OF,
+  type RouteName,
+  type WorkspaceName,
+} from './routes';
 
 const WIDTHS = [
   { width: 1280, height: 800 },
@@ -72,7 +83,7 @@ async function measure(page: Page): Promise<Frame> {
   };
 }
 
-function expectSame(a: Frame, b: Frame, label: string) {
+function expectSame(a: Frame, b: Frame, label: string, sameWorkspace: boolean) {
   const close = (x: number, y: number, what: string) =>
     expect(Math.abs(x - y), `${label}: ${what} (${x} vs ${y})`).toBeLessThanOrEqual(1);
   close(a.navX, b.navX, 'nav x');
@@ -81,6 +92,7 @@ function expectSame(a: Frame, b: Frame, label: string) {
   close(a.h1X, b.h1X, 'h1 x');
   close(a.contentX, b.contentX, 'content x');
   close(a.contentW, b.contentW, 'content width');
+  if (!sameWorkspace) return;
   expect(a.linkXs.length, `${label}: nav link count`).toBe(b.linkXs.length);
   a.linkXs.forEach((x, i) => close(x, b.linkXs[i] ?? Number.NaN, `nav link ${i} x`));
 }
@@ -90,6 +102,7 @@ for (const size of WIDTHS) {
     await page.setViewportSize(size);
 
     let first: { route: RouteName; frame: Frame } | null = null;
+    const firstOf = new Map<WorkspaceName, { route: RouteName; frame: Frame }>();
     for (const route of FRAME_ROUTES) {
       await gotoRoute(page, route);
       const frame = await measure(page);
@@ -101,17 +114,26 @@ for (const size of WIDTHS) {
       ).toBeLessThanOrEqual(1);
 
       if (!first) first = { route, frame };
-      else expectSame(first.frame, frame, `${first.route} vs ${route}`);
+      else expectSame(first.frame, frame, `${first.route} vs ${route}`, false);
+
+      // Within a workspace the links themselves must not move either.
+      const ws = WORKSPACE_OF[route];
+      const peer = firstOf.get(ws);
+      if (!peer) firstOf.set(ws, { route, frame });
+      else expectSame(peer.frame, frame, `${peer.route} vs ${route} (${ws})`, true);
     }
   });
 }
 
-test('a client-side click to Delivery plans never moves the nav or the h1', async ({ page }) => {
+test('a client-side click to Delivery Monitor never moves the nav or the h1', async ({ page }) => {
   await page.setViewportSize({ width: 3440, height: 1440 });
   // Visit it once first: under `next dev` the first hit compiles the route, and
   // a click that waits seconds for that would sample a page that has not moved.
+  // Then start from its settings page, which is in the same workspace, so the
+  // click below is a plain link in the bar.
   await gotoRoute(page, 'plans');
-  await gotoRoute(page, 'demand');
+  await page.goto(PLANS_SETTINGS_URL);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   // A string, not a function: see box() above. One record per animation frame.
   await page.evaluate(`(() => {

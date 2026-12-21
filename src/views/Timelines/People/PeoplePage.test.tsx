@@ -1,5 +1,6 @@
-// PeoplePage over a real workspace store and a stubbed fetch for /access and
-// /portfolio: grouping, usage, writer controls, reader text, admin settings.
+// PeoplePage (Project Planning's settings page) over a real workspace store and a
+// stubbed fetch for /access and /portfolio: the settings heading and the tabs slot,
+// grouping, usage, writer controls, reader text, admin settings.
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -58,9 +59,28 @@ async function mount(access: { level: 'read' | 'write'; admin: boolean }) {
 }
 
 describe('PeoplePage', () => {
+  it('reads as the Planning settings page, with the people under their own section', async () => {
+    await mount({ level: 'write', admin: false });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Planning settings');
+    const section = screen.getByRole('region', { name: 'People & areas' });
+    expect(within(section).getByText('2 people across 1 area')).toBeInTheDocument();
+  });
+
+  it('puts the tabs the route gives it under the h1', async () => {
+    const { store } = await mount({ level: 'write', admin: false });
+    cleanup();
+    render(
+      <WorkspaceProvider store={store}>
+        <PeoplePage tabs={<nav aria-label="Planning settings">tabs</nav>} />
+      </WorkspaceProvider>,
+    );
+    const h1 = screen.getByRole('heading', { level: 1 });
+    const nav = screen.getByRole('navigation', { name: 'Planning settings' });
+    expect(h1.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('groups people by area and counts where each is used', async () => {
     await mount({ level: 'write', admin: false });
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2 people across 1 area');
     expect(await screen.findByText('2 rows · 1 board')).toBeInTheDocument();
     expect(screen.getAllByText('Delivery').length).toBeGreaterThan(0);
     expect(screen.getAllByText('No area').length).toBeGreaterThan(0);

@@ -1,6 +1,8 @@
 'use client';
 
-// Delivery plans -- DevOps effort read against the cockpit's quotations.
+// Delivery Monitor (/plans; it was Delivery plans) -- DevOps effort read against
+// the cockpit's quotations. Its one setting, the story-point conversion, is on
+// /plans/settings.
 // Read-only except for the imports, the tag rules and the burn archive.
 //
 // VIEWS UNDER ONE HERO, the Team page's arrangement (src/views/Team):
@@ -155,7 +157,7 @@ export function Plans({ canEdit }: PlansProps) {
       <>
         <PageHero
           register="compact"
-          eyebrow="Delivery plans"
+          eyebrow="Delivery Monitor"
           headline="Reading the imported DevOps extract…"
         />
         <p className="sr-live" role="status">
@@ -170,7 +172,7 @@ export function Plans({ canEdit }: PlansProps) {
       <>
         <PageHero
           register="compact"
-          eyebrow="Delivery plans"
+          eyebrow="Delivery Monitor"
           headline="The imported DevOps extract could not be read"
         />
         <div className="plans-status page-inset">
@@ -221,7 +223,7 @@ export function Plans({ canEdit }: PlansProps) {
       <div className="plans-head page-inset">
         <SectionHead title={head.title} note={head.note} />
         <SegSwitch
-          label="Plans view"
+          label="Delivery Monitor view"
           options={PLANS_VIEWS}
           value={view}
           onChange={(v) => setView(parsePlansView(v))}

@@ -47,27 +47,28 @@ claim:
 
 ## Operating Context
 
-Six surfaces: **Team**, one page with a view switch between the skill × month
+Two workspaces, one in the bar at a time. **Financials**: **Team**, one page with a view switch between the skill × month
 supply-minus-demand heatmap and the editable weekly FTE roster (`/capacity` now
 redirects to its roster view); project estimate cards with role × month grids and
-live €; **Delivery plans**, DevOps effort read against the quotations: burn and headroom
-in man-days per project name, and a mapping of project names to DevOps tags
-(the Plans page's own planning — plan exports, a Gantt, quotation-to-plan links —
-stays parked, because the better planner now exists, see below); a packed-lane
-roadmap over the full horizon, cut where the contract stops; a contract page where
-contracted + net pipeline must foot to a portfolio total; and settings.
+live €; a packed-lane roadmap over the full horizon, cut where the contract stops;
+a contract page where contracted + net pipeline must foot to a portfolio total; and
+settings. **Planning**: **Delivery Monitor**, DevOps effort read against the
+quotations: burn and headroom in man-days per project name, and a mapping of project
+names to DevOps tags (its own planning — plan exports, a Gantt, quotation-to-plan
+links — stays parked, because the better planner now exists, see below); **Project
+Planning**; and settings.
 
-Two of those are scoped by a quarter picker; four are full-horizon. That split is
+Two of the cockpit pages are scoped by a quarter picker; the rest are full-horizon. That split is
 real and the interface has never made it legible.
 
-**Timelines** (`/timelines`) is a seventh surface, and it is a different kind of
-one: it is where the plan is _edited_, by several people at once, which none of the
-six is. It is the planner the Plans page was parked for: monday-style boards of
+**Project Planning** (`/timelines`; the Timelines module in code) is a different
+kind of surface: it is where the plan is _edited_, by several people at once, which
+no other page is. It is the planner the Plans page was parked for: monday-style boards of
 groups, items and sub-items, a table and an editable Gantt, dependencies, baselines
 and per-user view state. It has its own route group, its own shell and its own
 data, and it never loads the cockpit store. A board can be **linked to one or more
 quotations**, and the burn of the work those quotations sold is read from the
-Delivery plans engine, so the plan and the contract are judged against one number.
+Delivery Monitor engine, so the plan and the contract are judged against one number.
 
 The roadmap and the project summary are also **generated deck output** — two canvas
 renderers produce PNGs sized to drop onto the steering deck's 1280×720 stage, which
@@ -89,21 +90,21 @@ is using; this is a settled rule with a recorded bug behind it.
   ever disagree, the endpoint decides.
 - **FTE averages over months, never sums.** Restated in six places in the code.
 - **"Not priced yet" is an em dash, never €0.**
-- **Delivery plans are imported, never edited.** An editor uploads the DevOps CSV
-  (and, with planning on, the planning tool's HTML export) on the Plans page; each import is a dated,
+- **Delivery Monitor data is imported, never edited.** An editor uploads the DevOps CSV
+  (and, with planning on, the planning tool's HTML export) on the Delivery Monitor page; each import is a dated,
   append-only snapshot outside `/api/state`. The server rebuilds every payload from
   whitelisted fields and stores no people: owners, leads, Assigned To and emails are
   dropped. DevOps effort is attributable only to a project **name**, so tranches that
   share a name share one delivery group. Only User Stories count. DevOps Effort is
-  **story points**; one global factor in Data & Settings converts it to man-days
+  **story points**; one global factor in Planning settings converts it to man-days
   before any figure is shown.
-- **Timelines permission is its own axis.** A per-user, per-module level (`none`,
+- **Project Planning permission is its own axis.** A per-user, per-module level (`none`,
   `read`, `write`) sits beside the cockpit role and does not change it. An admin
-  holds `write` implicitly; a `pending` user with a grant can use Timelines and
-  nothing else. **A user with only Timelines never sees money.** The commercial
-  strip and its endpoint need Timelines `read` **and** a cockpit role of at least
-  `viewer`; linking a quotation needs Timelines `write` and the same role.
-- **Timelines concurrency is field-level, not last-writer-wins.** Its data is
+  holds `write` implicitly; a `pending` user with a grant can use Project Planning
+  and nothing else. **A user with only Project Planning never sees money.** The commercial
+  strip and its endpoint need Project Planning `read` **and** a cockpit role of at least
+  `viewer`; linking a quotation needs Project Planning `write` and the same role.
+- **Project Planning concurrency is field-level, not last-writer-wins.** Its data is
   row-level, outside the snapshot, so two people editing one plan do not overwrite
   each other. An edit is an operation carrying the value the client started from;
   it conflicts only if the server's value differs from both that and the new one,
@@ -121,9 +122,9 @@ is using; this is a settled rule with a recorded bug behind it.
   "Not priced yet" is still an em dash.
 - **Archived ≠ descoped.** Descoped was priced and cut, so its client estimate
   lands as a negative adjustment. Archived contributes nothing in either direction.
-- **Privacy exception: Timelines stores people's names.** Everything else in this
-  product stores no people, and the Delivery plans importer drops owners, leads,
-  Assigned To and emails on purpose. Timelines cannot follow that rule, because
+- **Privacy exception: Project Planning stores people's names.** Everything else in this
+  product stores no people, and the Delivery Monitor importer drops owners, leads,
+  Assigned To and emails on purpose. Project Planning cannot follow that rule, because
   **planning by owner is the whole workflow**: who owns this item, who is
   overloaded, whose work is late. A planner that cannot say who is a spreadsheet
   with bars. So `tl_person` holds a short name, an optional full name, an area, a
