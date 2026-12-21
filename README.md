@@ -295,7 +295,7 @@ or `edit`. No row means `none`. The eight pages are the eight the bar can show:
 | Financials | Financials settings | None, View, Edit | skill profiles, rate card, WO registry, business days, project names       |
 | Planning   | Delivery Monitor    | None, View, Edit | tag rules, plan links, the story-point conversion, the archive, CSV import |
 | Planning   | Project Planning    | None, View, Edit | boards, rows, dependencies, baselines                                      |
-| Planning   | Planning settings   | None, Edit       | people, areas, budget groups (it has no read-only view)                    |
+| Planning   | Planning settings   | None, Edit       | people, areas, budget groups, work emails (it has no read-only view)       |
 
 The page ids, labels and offered levels are `src/domain/pages.ts`; that file is
 the one definition the migration, the server, the admin grid and the bar share.
@@ -308,10 +308,18 @@ the one definition the migration, the server, the admin grid and the bar share.
 - **View on any Financials page sends every Financials figure to that browser.**
   The Financials pages share one snapshot (`/api/state`), loaded whole, so a
   person with View on Roadmap alone receives the rate card and the contract
-  values too, readable in the browser's developer tools. Delivery Monitor still
-  boots from the same snapshot, so View on it sends them as well. Project
-  Planning and Planning settings on their own send none of it. The admin page
-  says this above the grid, because it is what a grant actually costs.
+  values too, readable in the browser's developer tools. Project Planning and
+  Planning settings on their own send none of it. The admin page says this above
+  the grid, because it is what a grant actually costs.
+- **Delivery Monitor sends no money.** It has its own feed, `GET /api/monitor`
+  (`src/domain/monitor.ts`, `server/monitor.ts`): each project's name, months, WO
+  codes and quoted effort in man-days, the standard names, the plan links and
+  the Monitor's settings. No rate, contract value or Team member is in it, so a
+  Monitor-only person cannot read one in developer tools either. Its settings
+  (tag rulings, the burn archive, the story-point factor) are saved one change
+  at a time by `POST /api/monitor`, and a Financials save no longer writes them
+  (`db/snapshot.ts`, `MONITOR_TABLES`): a Financials Import, Export or Reset
+  leaves them where they are.
 - **A save is checked by what it changes, not by where it came from.** A `PUT
 /api/state` carries the whole snapshot and nothing in it says which page sent
   it, so the server compares it with the stored one, names the page that owns
@@ -323,9 +331,10 @@ the one definition the migration, the server, the admin grid and the bar share.
   next request. A revoked user holds nothing whatever the table says.
 - **A page someone cannot open refuses in place**, with the pages they can open as
   links ("Project Estimates isn't granted to you"). The one exception is a person
-  who can open no Financials page and not Delivery Monitor: `/` and those
-  addresses send them to the first page they can open, so a Planning-only person
-  signs in to Project Planning rather than to a refusal.
+  who can open no Financials page: `/` and those addresses send them to the
+  first page they can open, so a Planning-only person signs in to Project
+  Planning and a Monitor-only person to Delivery Monitor, rather than to a
+  refusal.
 
 Who may do what on Project Planning, which needs money from the Financials
 snapshot in two places:
@@ -335,12 +344,14 @@ snapshot in two places:
 | `/timelines` pages, board `GET`, export    | Project Planning View                         |
 | Edit boards, rows, dependencies, baselines | Project Planning Edit                         |
 | People, areas, budget groups               | Planning settings Edit                        |
+| Read or change work emails                 | Planning settings Edit                        |
 | Commercial strip and `/commercial`         | Project Planning View **and** a snapshot page |
 | Link quotations to a board                 | Project Planning Edit **and** a snapshot page |
 | Grant access                               | admin                                         |
 
-"A snapshot page" is View on any Financials page or on Delivery Monitor: a person
-who holds only Project Planning never sees a euro or a man-day of quoted effort,
+"A snapshot page" is View on any Financials page (Delivery Monitor stopped
+counting when it got its own feed): a person who holds only Project Planning, or
+Project Planning and Delivery Monitor, never sees a euro,
 because the money lives in the snapshot and the endpoints that join it check for
 it (`server/timelines/http.ts`, `TimelinesNeed`).
 
@@ -390,8 +401,9 @@ the panel does.
 `/admin`, admin-only, enforced server-side. **A grid: one row per person, one
 column per page**, grouped under Financials and Planning, each cell a None /
 View / Edit select offering only the levels that page has. A key explains the
-levels and, above the grid, the disclosure that View on any Financials page (or
-Delivery Monitor, for now) sends every Financials figure to that browser. People
+levels and, above the grid, the disclosure that View on any Financials page
+sends every Financials figure to that browser, and that Delivery Monitor sends
+quoted effort and no money. People
 waiting for access are listed first. An admin's row is one cell, "Admin: edit on
 every page, and this one". Each row also offers **make / remove admin** (with a
 confirm step), **revoke** and **delete**.
@@ -487,11 +499,14 @@ grants), and on **every** surface that carries client data:
 
 | surface                      | requires                                                                        |
 | ---------------------------- | ------------------------------------------------------------------------------- |
-| `GET`/`HEAD /api/state`      | View on any Financials page or Delivery Monitor                                 |
+| `GET`/`HEAD /api/state`      | View on any Financials page                                                     |
 | `PUT`/`POST /api/state`      | Edit on a page that owns something in the snapshot, and on each page it changes |
 | `GET /api/plans`             | Delivery Monitor View                                                           |
 | `POST /api/plans`            | Delivery Monitor Edit                                                           |
-| the cockpit layout           | View on any Financials page or Delivery Monitor                                 |
+| `GET /api/monitor`           | Delivery Monitor View                                                           |
+| `POST /api/monitor`          | Delivery Monitor Edit                                                           |
+| the cockpit layout           | View on any Financials page                                                     |
+| the `(monitor)` layout       | Delivery Monitor View                                                           |
 | each cockpit page            | its own page at View                                                            |
 | `/admin`, `/api/admin/users` | `admin`                                                                         |
 
@@ -805,10 +820,11 @@ and the normalised run for **order**.
   script (`layout.tsx`), the `(cockpit)` route group that holds the boot
   sequence (`boot-gate.tsx`, `providers.tsx`, `app-tree.tsx`) and the six route
   segments, the two refusal pages, the admin panel, the single stylesheet
-  entry, `/api/state`, `/api/plans` and `/api/admin/users`. The route group is the boundary
+  entry, `/api/state`, `/api/plans`, `/api/monitor` and `/api/admin/users`. The route group is the boundary
   between "needs a store" and "must not need one". `(timelines)` is a second
   group on the same rule: it has its own layout and shell and never loads the
-  cockpit store. Its API is `app/api/timelines/`.
+  cockpit store. Its API is `app/api/timelines/`. `(monitor)` is the third:
+  Delivery Monitor's two pages, which read `/api/monitor` instead of the snapshot.
 - **`server/`** — the process-wide `StateStore`, the boot snapshot read, and
   `auth/`: the Auth0 client and its fail-closed configuration check, the
   passkey `amr` rule, the gate's decision, the role decision every data-bearing

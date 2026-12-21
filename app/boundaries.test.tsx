@@ -33,8 +33,8 @@ import CockpitError from './(cockpit)/error';
 import ContractError from './(cockpit)/contract/error';
 import DataError from './(cockpit)/data/error';
 import DemandError from './(cockpit)/demand/error';
-import PlansError from './(cockpit)/plans/error';
-import PlansSettingsError from './(cockpit)/plans/settings/error';
+import PlansError from './(monitor)/plans/error';
+import PlansSettingsError from './(monitor)/plans/settings/error';
 import RoadmapError from './(cockpit)/roadmap/error';
 import RootError from './error';
 import TimelinesError from './(timelines)/error';
@@ -48,8 +48,8 @@ const IN_SHELL = [
   ['(cockpit)/demand/error.tsx', DemandError, 'Project Estimates'],
   ['(cockpit)/roadmap/error.tsx', RoadmapError, 'Roadmap'],
   ['(cockpit)/contract/error.tsx', ContractError, 'Contracting'],
-  ['(cockpit)/plans/error.tsx', PlansError, 'Delivery Monitor'],
-  ['(cockpit)/plans/settings/error.tsx', PlansSettingsError, 'Planning settings'],
+  ['(monitor)/plans/error.tsx', PlansError, 'Delivery Monitor'],
+  ['(monitor)/plans/settings/error.tsx', PlansSettingsError, 'Planning settings'],
   ['(cockpit)/data/error.tsx', DataError, 'Financials settings'],
 ] as const;
 

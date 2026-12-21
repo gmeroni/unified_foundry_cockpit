@@ -116,15 +116,13 @@ export function hasAnyGrant(grants: PageGrants): boolean {
  * snapshot is one document; the page grant decides what is shown and what may
  * be saved, not what is sent. The admin page says so beside the grid.
  *
- * DELIVERY MONITOR TOO, FOR NOW: it still boots from the same snapshot (it
- * reads projects for its links and the burn view). Giving it its own feed is
- * the next change; until then a Monitor-only person receives the figures, and
- * the admin page says that as well.
+ * NOT DELIVERY MONITOR, since A3. It reads its own feed (GET /api/monitor,
+ * src/domain/monitor.ts): names, months, WO codes and quoted man-days, with no
+ * rate, euro or person in it. Until A3 it booted from this snapshot and a
+ * Monitor-only person received every figure; the admin page said so.
  */
 export function readsSnapshot(grants: PageGrants): boolean {
-  return [...FINANCIALS_PAGES, 'delivery_monitor' as const].some((p) =>
-    pageAtLeast(grants[p], 'view'),
-  );
+  return FINANCIALS_PAGES.some((p) => pageAtLeast(grants[p], 'view'));
 }
 
 /**

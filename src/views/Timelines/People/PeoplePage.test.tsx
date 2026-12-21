@@ -1,6 +1,7 @@
 // PeoplePage (Project Planning's settings page) over a real workspace store and a
-// stubbed fetch for /access and /portfolio: the settings heading and the tabs slot,
-// grouping, usage, writer controls, reader text, admin settings.
+// stubbed fetch for /access, /portfolio and /people/emails: the settings heading and
+// the tabs slot, grouping, usage, writer controls, reader text, admin settings, and
+// the work-email column only a Planning settings editor gets.
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,23 +25,35 @@ const person = (id: string, name: string, areaId: string | null) => ({
   active: true,
 });
 
-async function mount(access: { level: 'read' | 'write'; admin: boolean }) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      const body = url.endsWith('/access')
-        ? // Planning settings edit follows the old write level: migration 0012 granted it.
-          { ...access, cockpit: true, settings: access.level === 'write', sub: 'u1' }
-        : {
-            boards: [{ id: 'b1', leadId: 'p2' }],
-            rows: [
-              { boardId: 'b1', ownerId: 'p1', coOwnerId: null },
-              { boardId: 'b1', ownerId: 'p1', coOwnerId: 'p2' },
-            ],
-          };
-      return new Response(JSON.stringify(body), { status: 200 });
-    }),
-  );
+const EMAILS = '/api/timelines/people/emails';
+
+async function mount(
+  access: { level: 'read' | 'write'; admin: boolean },
+  emails: { put?: (body: unknown) => Response } = {},
+) {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === EMAILS && init?.method === 'PUT') {
+      const body: unknown = JSON.parse(String(init.body));
+      return emails.put?.(body) ?? new Response(JSON.stringify(body), { status: 200 });
+    }
+    if (url === EMAILS) {
+      return new Response(JSON.stringify({ emails: { p1: 'person.a@example.test' } }), {
+        status: 200,
+      });
+    }
+    const body = url.endsWith('/access')
+      ? // Planning settings edit follows the old write level: migration 0012 granted it.
+        { ...access, cockpit: true, settings: access.level === 'write', sub: 'u1' }
+      : {
+          boards: [{ id: 'b1', leadId: 'p2' }],
+          rows: [
+            { boardId: 'b1', ownerId: 'p1', coOwnerId: null },
+            { boardId: 'b1', ownerId: 'p1', coOwnerId: 'p2' },
+          ],
+        };
+    return new Response(JSON.stringify(body), { status: 200 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
   const server = fakeServer(payloadOf([]));
   server.workspace = {
     people: [person('p1', 'Person A', 'a1'), person('p2', 'Person B', null)],
@@ -56,8 +69,17 @@ async function mount(access: { level: 'read' | 'write'; admin: boolean }) {
       <PeoplePage />
     </WorkspaceProvider>,
   );
-  return { store, server };
+  return { store, server, fetchMock };
 }
+
+async function openEmails() {
+  fireEvent.click(await screen.findByRole('tab', { name: 'Work emails' }));
+}
+
+const puts = (fetchMock: ReturnType<typeof vi.fn>) =>
+  fetchMock.mock.calls
+    .filter(([url, init]) => url === EMAILS && (init as RequestInit | undefined)?.method === 'PUT')
+    .map(([, init]) => JSON.parse(String((init as RequestInit).body)));
 
 describe('PeoplePage', () => {
   it('reads as the Planning settings page, with the people under their own section', async () => {
@@ -126,5 +148,91 @@ describe('PeoplePage', () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reassign and delete' }));
     await waitFor(() => expect(store.getState().people.has('p1')).toBe(false));
+  });
+
+  it('keeps the addresses off the details view, and asks for none until the switch', async () => {
+    const { fetchMock } = await mount({ level: 'write', admin: false });
+    await screen.findByText('2 rows · 1 board');
+    expect(await screen.findByRole('tab', { name: 'Details' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('columnheader', { name: 'Work email' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete Person A' })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => url === EMAILS)).toBe(false);
+  });
+
+  it('gives an editor a Work emails view with the stored address', async () => {
+    await mount({ level: 'write', admin: false });
+    await openEmails();
+    expect(await screen.findByRole('columnheader', { name: 'Work email' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Role' })).toBeNull();
+    const cell = await screen.findByRole('textbox', { name: 'Work email of Person A' });
+    expect(cell).toHaveValue('person.a@example.test');
+    expect(screen.getByRole('textbox', { name: 'Work email of Person B' })).toHaveValue('');
+    expect(screen.getByText(/Only Planning settings editors and admins see them/)).toBeVisible();
+  });
+
+  it('gives a reader no switch and no column, and never asks for the addresses', async () => {
+    const { fetchMock } = await mount({ level: 'read', admin: false });
+    await screen.findByText('2 rows · 1 board');
+    expect(screen.queryByRole('tab', { name: 'Work emails' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Work email' })).toBeNull();
+    expect(screen.queryByText(/Work emails fill/)).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => url === EMAILS)).toBe(false);
+  });
+
+  it('saves an address, normalised, and clears one with an empty cell', async () => {
+    const { fetchMock } = await mount({ level: 'write', admin: false });
+    await openEmails();
+    const b = await screen.findByRole('textbox', { name: 'Work email of Person B' });
+    fireEvent.change(b, { target: { value: ' Person.B@Example.Test ' } });
+    fireEvent.blur(b);
+    await waitFor(() =>
+      expect(puts(fetchMock)).toEqual([{ personId: 'p2', email: 'person.b@example.test' }]),
+    );
+    expect(screen.getByRole('textbox', { name: 'Work email of Person B' })).toHaveValue(
+      'person.b@example.test',
+    );
+    const a = screen.getByRole('textbox', { name: 'Work email of Person A' });
+    fireEvent.change(a, { target: { value: '' } });
+    fireEvent.blur(a);
+    await waitFor(() => expect(puts(fetchMock)).toHaveLength(2));
+    expect(puts(fetchMock)[1]).toEqual({ personId: 'p1', email: null });
+  });
+
+  it('refuses something that is not one address without sending it', async () => {
+    const { fetchMock } = await mount({ level: 'write', admin: false });
+    await openEmails();
+    const b = await screen.findByRole('textbox', { name: 'Work email of Person B' });
+    fireEvent.change(b, { target: { value: 'Person B <b@example.test>' } });
+    fireEvent.blur(b);
+    expect(screen.getByRole('alert')).toHaveTextContent('That is not one work email address');
+    expect(b).toHaveValue('');
+    expect(puts(fetchMock)).toEqual([]);
+  });
+
+  it('puts the stored address back and says why when the server refuses', async () => {
+    await mount(
+      { level: 'write', admin: false },
+      {
+        put: () =>
+          new Response(JSON.stringify({ error: 'This person does not exist or was deleted.' }), {
+            status: 404,
+          }),
+      },
+    );
+    await openEmails();
+    const a = await screen.findByRole('textbox', { name: 'Work email of Person A' });
+    fireEvent.change(a, { target: { value: 'other@example.test' } });
+    fireEvent.blur(a);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This person does not exist or was deleted.',
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Work email of Person A' })).toHaveValue(
+        'person.a@example.test',
+      ),
+    );
   });
 });

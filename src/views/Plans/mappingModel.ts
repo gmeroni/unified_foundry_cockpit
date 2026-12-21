@@ -45,7 +45,8 @@
 // the ones an editor made at the bottom.
 
 import type { DevopsItem, MatchReport, NameRef, StoryMatch, TagRule } from '@/domain/plan';
-import type { ID, Project } from '@/domain/types';
+import type { ID } from '@/domain/types';
+import type { QuotedProject } from '@/domain/monitor';
 import { projectNameKey } from '@/derive/projectNames';
 import { matchStories } from '@/engine/devopsMatch';
 import type { PlansModel } from './plansModel';
@@ -412,7 +413,7 @@ export function monthsSpan(months: readonly string[]): string {
     : `${label(first)} ${first.slice(0, 4)}–${label(last)} ${last.slice(0, 4)}`;
 }
 
-function quotationOf(p: Project, projectMD: Map<ID, number>): Quotation {
+function quotationOf(p: QuotedProject, projectMD: Map<ID, number>): Quotation {
   const wos = Object.entries(p.woByQuarter)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, code]) => code)
@@ -429,7 +430,7 @@ function quotationOf(p: Project, projectMD: Map<ID, number>): Quotation {
 /** The quotations under a name: non-archived, non-descoped, the same name key. */
 export function quotationsOf(
   key: string,
-  projects: Project[],
+  projects: QuotedProject[],
   projectMD: Map<ID, number>,
 ): Quotation[] {
   return projects
@@ -443,7 +444,7 @@ export function quotationsOf(
 
 export function buildMapping(
   model: PlansModel,
-  projects: Project[],
+  projects: QuotedProject[],
   projectMD: Map<ID, number>,
 ): MappingModel {
   const report = model.report;

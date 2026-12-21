@@ -328,15 +328,23 @@ opposite sides of the snapshot line.
   `plan_id` has no foreign key, because a plan that drops out of the next export
   must not make every later save a 400. The Delivery Monitor page lists such links
   as stale rather than hiding them.
-- **`devops_tag_rule`** is snapshot content too: `AppState.tagRules`, one
-  `{ tag, projectName }` per DevOps tag that names no project, made with
-  "Assign" in the Links view's matching report. `projectName` null means "not
+- **The Monitor's settings are read with the snapshot but not written by it**
+  (since A3). `devops_tag_rule`, `delivery_config` and `burn_archive` still appear
+  in `AppState` (`assembleSnapshot` reads them), but a `PUT /api/state` leaves
+  them alone (`db/snapshot.ts`, `MONITOR_TABLES`): Delivery Monitor changes them
+  one op at a time through `POST /api/monitor` (`db/monitor.ts`), so a Financials
+  page holding an old copy cannot put a rule back. A full copy
+  (`push:live`, `gen:seed`, `check:live-fidelity`) still carries them, by passing
+  `{ monitor: 'replace' }`.
+- **`devops_tag_rule`**: `AppState.tagRules`, one
+  `{ tag, projectName }` per DevOps tag that names no project, made by dragging
+  a tag onto a name (or Connect…) in the Mapping view. `projectName` null means "not
   project work": those stories are counted nowhere but no longer listed as
   unmatched. A rule never beats a tag that is a project name, applies to every
   import (past ones too, so the burn history moves with the backlog), and one
   whose project name no longer exists is shown stale and decides nothing. Where
   rules sit in the match order: `src/domain/plan.ts`, "THE MATCH RULES".
-- **`delivery_config`** is snapshot content too, and a singleton like `rate_config`:
+- **`delivery_config`**, a singleton like `rate_config`:
   `AppState.deliveryConfig`, one `{ mdPerSp }` — the man-days one DevOps story
   point is worth. DevOps Effort is in story points and the quotations are in man-days;
   Delivery Monitor multiplies by this one global factor so they compare. Set in
@@ -344,7 +352,7 @@ opposite sides of the snapshot line.
   CHECKs refuse 0, negatives, NaN and Infinity). Schema v16 (migration
   `0009_delivery_settings.sql`) inserts the row with 1, so a story point counts as
   a man-day until somebody sets a real value.
-- **`burn_archive`** is snapshot content: `AppState.burnArchive`, one
+- **`burn_archive`**: `AppState.burnArchive`, one
   `{ projectName }` per project name whose burn line is hidden because nobody
   needs to monitor its burn rate any more. Archiving hides the line and deletes
   nothing — no plan, link or quotation is touched — and Restore brings it back.

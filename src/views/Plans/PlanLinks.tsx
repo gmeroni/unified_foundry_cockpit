@@ -31,7 +31,8 @@ import { useState, type DragEvent } from 'react';
 import { Banner, Button, CloseIcon, GripIcon, SearchField } from '@/components/ui';
 import { announce } from '@/components/announce';
 import type { PlanLink } from '@/domain/plan';
-import type { ID, Project } from '@/domain/types';
+import type { ID } from '@/domain/types';
+import type { QuotedProject } from '@/domain/monitor';
 import { formatDate, formatMD } from '@/lib/format';
 import type { ReactNode } from 'react';
 import { alsoLinkedTo, linkedProjects, planRows, trayItems, type TrayFilter } from './linksModel';
@@ -43,7 +44,7 @@ import type { PlansModel } from './plansModel';
 export interface PlanLinksProps {
   model: PlansModel;
   /** Every project in the store, archived included; the tray filters. */
-  projects: Project[];
+  projects: QuotedProject[];
   planLinks: PlanLink[];
   /** A hint: false hides dragging and the link controls. */
   canEdit: boolean;

@@ -793,6 +793,14 @@
   margin-block-end: var(--sp-3);
 }
 
+/* Search and the Details / Work emails switch sit together on the left; the add
+   buttons keep the right edge. */
+.tl-root .tl-people__find {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
 .tl-root .tl-people__actions {
   display: flex;
   gap: var(--sp-2);
@@ -900,6 +908,27 @@
 
 .tl-root .tl-people__table thead th:nth-child(9) {
   inline-size: 88px;
+}
+
+/* THE WORK EMAILS VIEW is three columns -- Name, Work email, Used in -- so it drops the
+   detail table's minimum and re-sizes columns 2 and 3: an address gets room for a long
+   firstname.lastname@company form, and Used in takes the rest again. */
+.tl-root .tl-people__table--emails {
+  min-inline-size: 0;
+}
+
+.tl-root .tl-people__table--emails thead th:nth-child(2) {
+  inline-size: 360px;
+}
+
+.tl-root .tl-people__table--emails thead th:nth-child(3) {
+  inline-size: auto;
+}
+
+/* Over the emails view: what the addresses are for and who sees them, in the quiet ink. */
+.tl-root .tl-people__note {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-sm);
 }
 
 /* The flex row sits in a div, not on the th: a flex th is no longer a table cell and its

@@ -44,7 +44,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { SearchIcon } from '@/components/ui';
-import type { ID, Project } from '@/domain/types';
+import type { ID } from '@/domain/types';
+import type { QuotedProject } from '@/domain/monitor';
 import { projectNameKey } from '@/derive/projectNames';
 import { ConfirmBar, UndoBar } from './MappingBar';
 import { MapLines } from './MappingLines';
@@ -77,7 +78,7 @@ import type { PlansModel } from './plansModel';
 
 export interface MappingViewProps {
   model: PlansModel;
-  projects: Project[];
+  projects: QuotedProject[];
   projectMD: Map<ID, number>;
   /** A hint from the server page; the endpoints decide. */
   canEdit: boolean;

@@ -92,9 +92,13 @@ is using; this is a settled rule with a recorded bug behind it.
   login.
 - **A Financials grant sends every Financials figure.** The Financials data is one
   document; view on any one of its pages puts all of it in the browser, and the grant
-  decides what is shown and what may be saved, not what is sent. Delivery Monitor
-  reads the same document until it gets its own feed. The admin page says both
-  beside the grid, where the grant is made.
+  decides what is shown and what may be saved, not what is sent. The admin page says
+  so beside the grid, where the grant is made.
+- **Delivery Monitor sends no money.** It reads its own feed: each project's quoted
+  effort in man-days, its WO codes, the standard names and the Monitor's settings, with
+  no rate, contract value or Team member. Its settings (tag rulings, the burn archive,
+  the story-point factor) are saved change by change, not with the Financials data, so
+  a Financials Import, Export or Reset no longer carries them.
 - **The endpoint is the authority on permission, never the button.** A save is
   checked against the pages it changes: the server diffs the stored snapshot against
   the incoming one, names the page each change belongs to, and refuses the whole save
@@ -133,7 +137,7 @@ is using; this is a settled rule with a recorded bug behind it.
   "Not priced yet" is still an em dash.
 - **Archived ≠ descoped.** Descoped was priced and cut, so its client estimate
   lands as a negative adjustment. Archived contributes nothing in either direction.
-- **Privacy exception: Project Planning stores people's names.** Everything else in this
+- **Privacy exception: Project Planning stores people's names, and work emails for the DevOps export.** Everything else in this
   product stores no people, and the Delivery Monitor importer drops owners, leads,
   Assigned To and emails on purpose. Project Planning cannot follow that rule, because
   **planning by owner is the whole workflow**: who owns this item, who is
@@ -141,8 +145,15 @@ is using; this is a settled rule with a recorded bug behind it.
   with bars. So `tl_person` holds a short name, an optional full name, an area, a
   role, whether they are staff or a vendor, a colour and an active flag. The
   exception is bounded, and each bound is enforced rather than promised:
-  - **No emails.** There is no email column, and `stripEmails` runs over every
-    free-text field before it is stored.
+  - **No email in anything a viewer receives.** `tl_person` has no email column, and
+    `stripEmails` runs over every free-text field before it is stored. The one place
+    an address is kept is `tl_person_email` (migration 0013): a person's work email,
+    because the Azure DevOps export fills Assigned To with an address, not a name.
+    Only Planning settings Edit (and admins) can read or change it, through its own
+    endpoint; it never joins the workspace feed, a board, the change log or the
+    activity view, so a Project Planning viewer cannot find one even in developer
+    tools. The importer fills it from the planning tool's owner records, never
+    overwrites one someone corrected, and never prints an address.
   - **Actors are not names.** The author of a change is stored as the Auth0 `sub`
     and resolved to a display name at read time. Delete the `app_user` and the
     history reads "Former user"; nothing was copied.

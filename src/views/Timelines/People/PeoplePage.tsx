@@ -20,6 +20,19 @@
 // store refuses a reassign target equal to the deleted person; so does the
 // dialog, before asking. Deleting an area keeps its people ("No area").
 //
+// WORK EMAILS ARE A VIEW ONLY AN EDITOR GETS. They feed the Azure DevOps
+// export's Assigned To. The "Work emails" switch, and the request behind it,
+// exist only with Planning settings edit (usePersonEmails); a reader has no
+// switch and their browser never asks. They are not part of the workspace
+// store, because the store's people reach every Project Planning viewer.
+//
+// A VIEW, NOT A TENTH COLUMN. The editor's table already fills a 1280 laptop's
+// card (1207px of 1160px minimum); a 240px email column pushed "Delete…" out of
+// sight there. The emails view swaps the detail columns for Name, Work email
+// and Used in, so both views fit at 1280, and the addresses stay off screen
+// until someone asks for them -- which matters when this page is shared in a
+// call.
+//
 // READERS get text, not inputs: the route guard keeps them away, but a page
 // reached at level `read` must still render without any edit control.
 //
@@ -43,11 +56,13 @@ import {
   Field,
   Modal,
   SearchField,
+  SegSwitch,
   Select,
   Toggle,
 } from '@/components/ui';
 import { useWorkspace, useWorkspaceApi } from '@/state/timelines';
 import { useJsonResource } from '../Activity/useJsonResource';
+import { usePersonEmails } from './usePersonEmails';
 import { PersonPicker } from '../ui/PersonPicker';
 import { Avatar } from '../ui/Avatar';
 import { personColor } from '../ui/avatarUtil';
@@ -74,6 +89,7 @@ function TextCell({
   readOnly,
   required = false,
   placeholder,
+  type = 'text',
 }: {
   value: string;
   label: string;
@@ -81,12 +97,14 @@ function TextCell({
   readOnly: boolean;
   required?: boolean;
   placeholder?: string;
+  type?: 'text' | 'email';
 }) {
   if (readOnly) return <span>{value || <span className="tl-muted">—</span>}</span>;
   return (
     <input
       key={value}
       className="tl-cell-input"
+      type={type}
       defaultValue={value}
       aria-label={label}
       autoComplete="off"
@@ -128,6 +146,9 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
   // include editing the team list every board draws from.
   const canEdit = access.data?.settings === true;
   const admin = access.data?.admin === true;
+  const [view, setView] = useState<'details' | 'emails'>('details');
+  const emailView = canEdit && view === 'emails';
+  const emails = usePersonEmails(emailView);
 
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -221,15 +242,29 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
         </p>
 
         <div className="tl-people__bar">
-          <SearchField
-            aria-label="Find a person"
-            placeholder="Find a person…"
-            autoComplete="off"
-            spellCheck={false}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            size="sm"
-          />
+          <div className="tl-people__find">
+            <SearchField
+              aria-label="Find a person"
+              placeholder="Find a person…"
+              autoComplete="off"
+              spellCheck={false}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              size="sm"
+            />
+            {canEdit ? (
+              <SegSwitch
+                label="People columns"
+                options={[
+                  { value: 'details', label: 'Details' },
+                  { value: 'emails', label: 'Work emails' },
+                ]}
+                value={view}
+                onChange={(v) => setView(v === 'emails' ? 'emails' : 'details')}
+                panelId="tl-people-panel"
+              />
+            ) : null}
+          </div>
           {canEdit ? (
             <div className="tl-people__actions">
               <Button
@@ -245,6 +280,14 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
             </div>
           ) : null}
         </div>
+
+        {emailView ? (
+          <p className="tl-people__note tl-muted">
+            Work emails fill Assigned To in the Azure DevOps export. Only Planning settings editors
+            and admins see them.
+            {emails.status === 'error' ? ` They did not load: ${emails.failure ?? ''}` : null}
+          </p>
+        ) : null}
 
         {message ? (
           <p className="tl-people__msg" role="alert">
@@ -263,29 +306,47 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
             }
           />
         ) : (
-          <div className="tl-people__scroll">
-            <table className="tl-people__table">
+          <div
+            className="tl-people__scroll"
+            id="tl-people-panel"
+            role={canEdit ? 'tabpanel' : undefined}
+          >
+            <table
+              className={
+                emailView ? 'tl-people__table tl-people__table--emails' : 'tl-people__table'
+              }
+            >
               <thead>
                 <tr>
                   <th scope="col">Name</th>
-                  <th scope="col">Full name</th>
-                  <th scope="col">Role</th>
-                  <th scope="col">Area</th>
-                  <th scope="col">Kind</th>
-                  <th scope="col">Colour</th>
-                  <th scope="col">Active</th>
-                  <th scope="col">Used in</th>
-                  {canEdit ? (
-                    <th scope="col">
-                      <span className="tl-sr">Actions</span>
-                    </th>
+                  {emailView ? (
+                    <>
+                      <th scope="col">Work email</th>
+                      <th scope="col">Used in</th>
+                    </>
                   ) : null}
+                  {emailView ? null : (
+                    <>
+                      <th scope="col">Full name</th>
+                      <th scope="col">Role</th>
+                      <th scope="col">Area</th>
+                      <th scope="col">Kind</th>
+                      <th scope="col">Colour</th>
+                      <th scope="col">Active</th>
+                      <th scope="col">Used in</th>
+                      {canEdit ? (
+                        <th scope="col">
+                          <span className="tl-sr">Actions</span>
+                        </th>
+                      ) : null}
+                    </>
+                  )}
                 </tr>
               </thead>
               {groups.map((g) => (
                 <tbody key={g.area?.id ?? 'none'}>
                   <tr className="tl-people__area">
-                    <th scope="rowgroup" colSpan={canEdit ? 9 : 8}>
+                    <th scope="rowgroup" colSpan={emailView ? 3 : canEdit ? 9 : 8}>
                       <span className="tl-people__areaname">
                         {g.area ? g.area.name : 'No area'}
                       </span>
@@ -346,99 +407,132 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
                           {p.active ? null : <span className="chip chip--quiet">Inactive</span>}
                         </div>
                       </th>
-                      <td>
-                        <TextCell
-                          value={p.fullName ?? ''}
-                          label={`Full name of ${p.name}`}
-                          readOnly={!canEdit}
-                          onCommit={(v) => update(p.id, { fullName: v === '' ? null : v })}
-                        />
-                      </td>
-                      <td>
-                        <TextCell
-                          value={p.role ?? ''}
-                          label={`Role of ${p.name}`}
-                          readOnly={!canEdit}
-                          onCommit={(v) => update(p.id, { role: v === '' ? null : v })}
-                        />
-                      </td>
-                      <td>
-                        {canEdit ? (
-                          <Select
-                            size="sm"
-                            ariaLabel={`Area of ${p.name}`}
-                            value={p.areaId ?? ''}
-                            options={areaOptions}
-                            onChange={(v) => update(p.id, { areaId: v === '' ? null : v })}
-                          />
-                        ) : (
-                          <span>{areas.find((a) => a.id === p.areaId)?.name ?? 'No area'}</span>
-                        )}
-                      </td>
-                      <td>
-                        {canEdit ? (
-                          <Select
-                            size="sm"
-                            ariaLabel={`Kind of ${p.name}`}
-                            value={p.kind}
-                            options={[
-                              { value: 'member', label: 'Member' },
-                              { value: 'vendor', label: 'Vendor' },
-                            ]}
-                            onChange={(v) =>
-                              update(p.id, { kind: v === 'vendor' ? 'vendor' : 'member' })
-                            }
-                          />
-                        ) : (
-                          <span>{p.kind === 'vendor' ? 'Vendor' : 'Member'}</span>
-                        )}
-                      </td>
-                      <td>
-                        <span
-                          className="tl-swatch"
-                          style={{ '--tl-swatch': personColor(p.color) } as CSSProperties}
-                          aria-hidden="true"
-                        />
-                        {canEdit ? (
-                          <Select
-                            size="sm"
-                            ariaLabel={`Colour of ${p.name}`}
-                            value={p.color ?? 'tl-group-8'}
-                            options={COLOUR_NAMES.map((c) => ({ value: c.token, label: c.label }))}
-                            onChange={(v) => update(p.id, { color: v })}
-                          />
-                        ) : (
-                          <span>
-                            {COLOUR_NAMES.find((c) => c.token === p.color)?.label ?? 'Slate'}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        {canEdit ? (
-                          <Toggle
-                            checked={p.active}
-                            onChange={(v) => update(p.id, { active: v })}
-                            label={<span className="tl-sr">{`${p.name} is active`}</span>}
-                          />
-                        ) : (
-                          <span>{p.active ? 'Active' : 'Inactive'}</span>
-                        )}
-                      </td>
-                      <td className="tl-people__used">
-                        {portfolio.status === 'ready' ? usageText(usageOf(usage, p.id)) : '…'}
-                      </td>
-                      {canEdit ? (
-                        <td>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Delete ${p.name}`}
-                            onClick={() => startDelete(p)}
-                          >
-                            Delete…
-                          </Button>
-                        </td>
-                      ) : null}
+                      {emailView ? (
+                        <>
+                          <td className="tl-people__email">
+                            {emails.status === 'ready' ? (
+                              <TextCell
+                                type="email"
+                                value={emails.emailOf(p.id)}
+                                label={`Work email of ${p.name}`}
+                                readOnly={false}
+                                placeholder="name@company.com"
+                                onCommit={(v) => {
+                                  const refused = emails.commit(p.id, v, setMessage);
+                                  setMessage(refused);
+                                  return refused === null;
+                                }}
+                              />
+                            ) : (
+                              <span className="tl-muted">
+                                {emails.status === 'error' ? 'Unavailable' : '…'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="tl-people__used">
+                            {portfolio.status === 'ready' ? usageText(usageOf(usage, p.id)) : '…'}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td>
+                            <TextCell
+                              value={p.fullName ?? ''}
+                              label={`Full name of ${p.name}`}
+                              readOnly={!canEdit}
+                              onCommit={(v) => update(p.id, { fullName: v === '' ? null : v })}
+                            />
+                          </td>
+                          <td>
+                            <TextCell
+                              value={p.role ?? ''}
+                              label={`Role of ${p.name}`}
+                              readOnly={!canEdit}
+                              onCommit={(v) => update(p.id, { role: v === '' ? null : v })}
+                            />
+                          </td>
+                          <td>
+                            {canEdit ? (
+                              <Select
+                                size="sm"
+                                ariaLabel={`Area of ${p.name}`}
+                                value={p.areaId ?? ''}
+                                options={areaOptions}
+                                onChange={(v) => update(p.id, { areaId: v === '' ? null : v })}
+                              />
+                            ) : (
+                              <span>{areas.find((a) => a.id === p.areaId)?.name ?? 'No area'}</span>
+                            )}
+                          </td>
+                          <td>
+                            {canEdit ? (
+                              <Select
+                                size="sm"
+                                ariaLabel={`Kind of ${p.name}`}
+                                value={p.kind}
+                                options={[
+                                  { value: 'member', label: 'Member' },
+                                  { value: 'vendor', label: 'Vendor' },
+                                ]}
+                                onChange={(v) =>
+                                  update(p.id, { kind: v === 'vendor' ? 'vendor' : 'member' })
+                                }
+                              />
+                            ) : (
+                              <span>{p.kind === 'vendor' ? 'Vendor' : 'Member'}</span>
+                            )}
+                          </td>
+                          <td>
+                            <span
+                              className="tl-swatch"
+                              style={{ '--tl-swatch': personColor(p.color) } as CSSProperties}
+                              aria-hidden="true"
+                            />
+                            {canEdit ? (
+                              <Select
+                                size="sm"
+                                ariaLabel={`Colour of ${p.name}`}
+                                value={p.color ?? 'tl-group-8'}
+                                options={COLOUR_NAMES.map((c) => ({
+                                  value: c.token,
+                                  label: c.label,
+                                }))}
+                                onChange={(v) => update(p.id, { color: v })}
+                              />
+                            ) : (
+                              <span>
+                                {COLOUR_NAMES.find((c) => c.token === p.color)?.label ?? 'Slate'}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {canEdit ? (
+                              <Toggle
+                                checked={p.active}
+                                onChange={(v) => update(p.id, { active: v })}
+                                label={<span className="tl-sr">{`${p.name} is active`}</span>}
+                              />
+                            ) : (
+                              <span>{p.active ? 'Active' : 'Inactive'}</span>
+                            )}
+                          </td>
+                          <td className="tl-people__used">
+                            {portfolio.status === 'ready' ? usageText(usageOf(usage, p.id)) : '…'}
+                          </td>
+                          {canEdit ? (
+                            <td>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Delete ${p.name}`}
+                                onClick={() => startDelete(p)}
+                              >
+                                Delete…
+                              </Button>
+                            </td>
+                          ) : null}
+                        </>
+                      )}
                     </tr>
                   ))}
                 </tbody>

@@ -24,9 +24,10 @@
  * THE SNAPSHOT IS ONE DOCUMENT, AND THE ADMIN PAGE SAYS SO. Every Financials
  * page boots from the same AppState (app/(cockpit)/layout.tsx renders it into
  * the page, GET /api/state returns it), so View on any one of them puts every
- * Financials figure in the browser. Delivery Monitor reads that snapshot too
- * until it gets its own feed. `readsSnapshot` is that fact as a function; the
- * page grant decides what is SHOWN and what may be SAVED, not what is sent.
+ * Financials figure in the browser. Delivery Monitor does not: it reads its own
+ * feed (GET /api/monitor, server/monitor.ts), which carries no rate, euro or person.
+ * `readsSnapshot` is that fact as a function; the page grant decides what is
+ * SHOWN and what may be SAVED, not what is sent.
  */
 
 import {
@@ -73,8 +74,8 @@ export function mayOpen(
 }
 
 /**
- * May this access receive the AppState snapshot: View on any Financials page, or
- * on Delivery Monitor while it still boots from the snapshot.
+ * May this access receive the AppState snapshot: View on any Financials page.
+ * Delivery Monitor and Project Planning never need it.
  */
 export function readsSnapshot(access: Access, grants: PageGrants): boolean {
   return access.status === 'signed-in' && grantsReadSnapshot(grants);

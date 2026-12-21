@@ -11,9 +11,10 @@
 // READ NEEDS VIEW ON A SNAPSHOT PAGE; WRITE NEEDS EDIT, AND STAYS INSIDE IT
 // -------------------------------------------------------------------------
 //
-// THE SNAPSHOT IS ONE DOCUMENT. View on any Financials page -- or on Delivery
-// Monitor, until it has its own feed -- is what lets the browser hold it, and
-// the admin page says beside the grid that this means every Financials figure.
+// THE SNAPSHOT IS ONE DOCUMENT. View on any Financials page is what lets the
+// browser hold it, and the admin page says beside the grid that this means every
+// Financials figure. Delivery Monitor does not read it: it has its own feed,
+// GET /api/monitor, with no money in it (src/domain/monitor.ts).
 //
 // A WRITE IS CHECKED TWICE. Here, before the body is read: the caller must hold
 // edit on at least one page that owns something in the snapshot, or the PUT

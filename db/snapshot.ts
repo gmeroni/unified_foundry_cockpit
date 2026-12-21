@@ -21,13 +21,15 @@
 //
 //   read   ONE batch of 20 parameterless SELECTs -> 1 round trip.
 //   write  BEGIN, the THREE lock statements (the `lock_timeout` the bound needs,
-//          the advisory lock, the `FOR UPDATE` read), ONE batch of 18 DELETEs,
+//          the advisory lock, the `FOR UPDATE` read), ONE batch of 15 DELETEs,
 //          then ONE INSERT per non-empty table (`unnest` of column arrays, so
-//          842 rows arrive as 18 statements rather than 842), then COMMIT. 23 at
-//          the outside: 21 was measured rather than counted by eye, and
-//          `project_name` (migration 0007), `plan_link` and `devops_tag_rule` (0008), `burn_archive` and `delivery_config` (0009) each added one
-//          table -- one more SELECT in the read batch, one more DELETE in its
-//          batch, one more INSERT.
+//          842 rows arrive as 16 statements rather than 842), then COMMIT. 21 at
+//          the outside. 21 was measured rather than counted by eye before
+//          `project_name` (migration 0007), `plan_link` and `devops_tag_rule`
+//          (0008), `burn_archive` and `delivery_config` (0009) each added a
+//          table; A3 took the Monitor's three back out of the write
+//          (`MONITOR_TABLES`), leaving one `delivery_config` statement that only
+//          makes sure the singleton exists.
 //
 //          This said "the two revision locks" and 19, which undercounted by one
 //          for as long as the bound has existed: `lock_timeout` is a statement
@@ -45,6 +47,7 @@
 
 import { withAdvisoryLock, WRITE_LOCK, WRITE_LOCK_TIMEOUT_MS } from './locks.ts';
 import type { PgConnection, Queryable } from './pg.ts';
+import { writeMonitorSettings } from './monitorSettings.ts';
 import type {
   DbAllocation,
   DbBurnArchive,
@@ -437,12 +440,8 @@ export const CLEAR_ORDER = [
   // sibling in migration 0008, is deliberately NOT here: it is not snapshot
   // content, for the reason `app_user` is not.
   'plan_link',
-  // No foreign key in or out (project names are open strings), so its place is
-  // free. Snapshot content: left out, a removed ruling would be back after reload.
-  'devops_tag_rule',
-  // No foreign key in or out, like `devops_tag_rule`. Snapshot content: left out, an
-  // archived burn line would be back after reload.
-  'burn_archive',
+  // `devops_tag_rule` and `burn_archive` were here until A3; they are
+  // `MONITOR_TABLES` now, below.
   'estimate',
   'estimate_row',
   'project_wo',
@@ -467,10 +466,40 @@ export const CLEAR_ORDER = [
   'estimate_month',
   'period_month',
   'rate_config',
-  // A singleton like `rate_config` (schema v16), cleared and re-inserted with it.
-  'delivery_config',
   'meta',
 ] as const;
+
+/**
+ * Delivery Monitor's own settings: in the snapshot's READ, not in its WRITE.
+ *
+ * WHY THEY LEFT CLEAR_ORDER (A3). The Monitor writes them row by row through
+ * /api/monitor (db/monitor.ts) and no longer loads the snapshot at all. Left in
+ * the clear list, every Financials autosave would delete them and re-insert
+ * whatever that tab held when it last loaded -- so a tag rule made on the
+ * Monitor would be undone by a Financials editor's next keystroke, silently.
+ * That is the stale-client erasure LockedMeta's comment describes, aimed at
+ * different tables.
+ *
+ * STILL READ BY `assembleSnapshot`, so the AppState shape and its schema
+ * version do not change: Project Planning's commercial strip reads them from
+ * there (server/timelines/commercial.ts), and a schema bump written by a
+ * preview would make production refuse the store until it deployed. A save's
+ * copies of them are ignored, and src/state/pageOwnership.ts ignores them too.
+ *
+ * A FULL COPY STILL CARRIES THEM: `writeSnapshot(..., { monitor: 'replace' })`
+ * is what the seed generator and the live-data scripts pass.
+ */
+export const MONITOR_TABLES = ['devops_tag_rule', 'burn_archive', 'delivery_config'] as const;
+
+export interface WriteSnapshotOptions {
+  /**
+   * 'keep' (the default, and what PUT /api/state uses): leave the Monitor's
+   * settings as stored and ignore `data`'s copies. 'replace': write them from
+   * `data` too, for a full copy of a store. The default is the one a forgotten
+   * argument cannot lose data with.
+   */
+  monitor?: 'keep' | 'replace';
+}
 
 /** A column and the Postgres type its array parameter is cast to. */
 type Column = readonly [name: string, type: string];
@@ -534,6 +563,7 @@ export async function writeSnapshot(
   tx: PgConnection,
   data: AppState,
   nextRevision: number,
+  { monitor = 'keep' }: WriteSnapshotOptions = {},
 ): Promise<number> {
   await tx.batch(CLEAR_ORDER.map((table) => `DELETE FROM ${table}`));
 
@@ -736,27 +766,6 @@ export async function writeSnapshot(
 
   await insertAll(
     tx,
-    'devops_tag_rule',
-    [
-      ['tag', TEXT],
-      ['project_name', TEXT],
-      ['seq', INT],
-    ],
-    data.tagRules.map((r, seq) => [r.tag, r.projectName, seq]),
-  );
-
-  await insertAll(
-    tx,
-    'burn_archive',
-    [
-      ['project_name', TEXT],
-      ['seq', INT],
-    ],
-    data.burnArchive.map((b, seq) => [b.projectName, seq]),
-  );
-
-  await insertAll(
-    tx,
     'business_day_override',
     [
       ['month_key', TEXT],
@@ -803,9 +812,20 @@ export async function writeSnapshot(
     ],
   );
 
-  await tx.query('INSERT INTO delivery_config (id, md_per_sp) VALUES (1, $1)', [
-    data.deliveryConfig.mdPerSp,
-  ]);
+  if (monitor === 'replace') {
+    await writeMonitorSettings(tx, {
+      tagRules: data.tagRules,
+      burnArchive: data.burnArchive,
+      deliveryConfig: data.deliveryConfig,
+    });
+  } else {
+    // Migration 0009 inserts the singleton; this keeps `assembleSnapshot`
+    // working on a store that somehow lost it, without overwriting a factor
+    // the Monitor set.
+    await tx.query(
+      'INSERT INTO delivery_config (id, md_per_sp) VALUES (1, 1) ON CONFLICT (id) DO NOTHING',
+    );
+  }
 
   await tx.query(
     `INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_label, revision)

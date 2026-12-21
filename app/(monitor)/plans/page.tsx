@@ -9,11 +9,10 @@ import Plans from '@/views/Plans';
 
 export const metadata: Metadata = { title: 'Delivery Monitor' };
 
-// `canEdit` is a HINT for the view (hide Import and dragging without Delivery
-// Monitor edit), read from the same `cache()`d grants the layout and the guard
-// use, so asking again costs no query. The authority is the endpoints -- POST
-// /api/plans needs Delivery Monitor edit, and PUT /api/state refuses a link or a
-// tag rule from anyone without it.
+// `canEdit` is a HINT for the view (hide Import, the tag rulings and the archive
+// without Delivery Monitor edit), read from the same `cache()`d grants the layout
+// and the guard use, so asking again costs no query. The authority is the
+// endpoints: POST /api/plans and POST /api/monitor need Delivery Monitor edit.
 export default async function Page(): Promise<React.ReactNode> {
   // A failed read is the guard's to answer; the hint must not throw first.
   const grants = await cockpitPageGrants().catch(() => null);
