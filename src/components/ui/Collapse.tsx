@@ -79,7 +79,14 @@ function canAnimate(): boolean {
   return typeof Element !== 'undefined' && typeof Element.prototype.getAnimations === 'function';
 }
 
-export function Collapse({ open, children, id, className, keepMounted = false, onExited }: CollapseProps) {
+export function Collapse({
+  open,
+  children,
+  id,
+  className,
+  keepMounted = false,
+  onExited,
+}: CollapseProps) {
   const [phase, setPhase] = useState<Phase>(open ? 'open' : 'closed');
   const [prevOpen, setPrevOpen] = useState(open);
   const lastPhase = useRef<Phase>(phase);
@@ -92,7 +99,9 @@ export function Collapse({ open, children, id, className, keepMounted = false, o
     if (open) {
       setPhase(!canAnimate() ? 'open' : phase === 'closing' ? 'opening' : 'enter-start');
     } else {
-      setPhase(canAnimate() && phase !== 'closed' && phase !== 'enter-start' ? 'closing' : 'closed');
+      setPhase(
+        canAnimate() && phase !== 'closed' && phase !== 'enter-start' ? 'closing' : 'closed',
+      );
     }
   }
 

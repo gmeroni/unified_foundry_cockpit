@@ -47,13 +47,7 @@ test.describe('a Delivery Monitor-only person', () => {
     await expect(landmark(page, 'plans')).toBeVisible();
     const bar = page.getByRole('banner');
     await expect(bar.getByRole('link', { name: 'Delivery Monitor', exact: true })).toBeVisible();
-    for (const name of [
-      'Team',
-      'Quotations',
-      'Roadmap',
-      'Contracting',
-      'Project Planning',
-    ]) {
+    for (const name of ['Team', 'Quotations', 'Roadmap', 'Contracting', 'Project Planning']) {
       await expect(bar.getByRole('link', { name, exact: true })).toHaveCount(0);
     }
   });

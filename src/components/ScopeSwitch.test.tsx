@@ -39,9 +39,7 @@ describe('ScopeSwitch', () => {
   });
 
   it('disables the step that would run off either end', () => {
-    const { unmount } = render(
-      <ScopeSwitch value="Q1.26" options={OPTIONS} onChange={() => {}} />,
-    );
+    const { unmount } = render(<ScopeSwitch value="Q1.26" options={OPTIONS} onChange={() => {}} />);
     expect(screen.getByRole('button', { name: 'Previous quarter' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /^Next quarter/ })).toBeEnabled();
     unmount();

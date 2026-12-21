@@ -126,12 +126,15 @@ is using; this is a settled rule with a recorded bug behind it.
   and a conflict is shown, never silently resolved. Each board has a revision
   counter, clients poll for changes, and an operation resent after a lost
   response is applied once.
-- **Dependencies have three modes per board: none, flexible, strict.** `none`
-  records the link and flags a violation. `flexible` moves a successor only when
-  the link is broken, and only as far as it takes to repair it, keeping its
-  duration. `strict` shifts every downstream row by the same number of working
-  days as the row that moved, keeping their spacing. A cascade is one undoable
-  step and is always reported in words, never only by bars moving.
+- **Every dependency is strict or flexible on its own.** A link is Finish to
+  start, Start to start, Finish to finish or Start to finish, with a lag in
+  working days. A `flexible` link moves its successor only when the link is
+  broken, and only as far as it takes to repair it, keeping its duration. A
+  `strict` link shifts the successor by the same number of working days as its
+  predecessor moved, keeping their spacing. A link with no setting of its own
+  follows the board's default, and a board set to "Record only" moves nothing:
+  it records links and flags violations. A cascade is one undoable step and is
+  always reported in words, never only by bars moving.
 - **A board's burn is the quotation's burn.** Quoted, planned, earned and burned
   man-days are four different numbers and are never merged or left unlabelled.
   "Not priced yet" is still an em dash.

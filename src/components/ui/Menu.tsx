@@ -191,24 +191,27 @@ export function Menu({
     [],
   );
 
-  const close = useCallback((returnFocus: boolean) => {
-    setOpen(false);
-    if (exitTimer.current) clearTimeout(exitTimer.current);
-    if (canAnimate()) {
-      // Exit plays; the anchor stays so the popover does not jump. Timer is
-      // --dur-1 plus margin and the backstop for an animationend that never comes.
-      setClosing(true);
-      exitTimer.current = setTimeout(finishExit, EXIT_FALLBACK_MS);
-    } else {
-      setMounted(false);
-      setAnchor(null);
-    }
-    // Optional-chained because the trigger may have unmounted with the thing the
-    // command acted on — archiving a project takes its card off the page, menu
-    // and all. Focus then falls to <body>, which is the pre-existing behaviour
-    // of the icon buttons this menu replaces.
-    if (returnFocus) triggerRef.current?.focus();
-  }, [finishExit]);
+  const close = useCallback(
+    (returnFocus: boolean) => {
+      setOpen(false);
+      if (exitTimer.current) clearTimeout(exitTimer.current);
+      if (canAnimate()) {
+        // Exit plays; the anchor stays so the popover does not jump. Timer is
+        // --dur-1 plus margin and the backstop for an animationend that never comes.
+        setClosing(true);
+        exitTimer.current = setTimeout(finishExit, EXIT_FALLBACK_MS);
+      } else {
+        setMounted(false);
+        setAnchor(null);
+      }
+      // Optional-chained because the trigger may have unmounted with the thing the
+      // command acted on — archiving a project takes its card off the page, menu
+      // and all. Focus then falls to <body>, which is the pre-existing behaviour
+      // of the icon buttons this menu replaces.
+      if (returnFocus) triggerRef.current?.focus();
+    },
+    [finishExit],
+  );
 
   /** Position from the trigger's rect, flipping up when it would overflow. */
   const openAt = useCallback(

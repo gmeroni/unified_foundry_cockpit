@@ -104,11 +104,7 @@ export function QuarterScope({ section, children }: QuarterScopeProps) {
   if (!children) {
     return (
       <div className="scope-row">
-        <ScopeSwitch
-          value={selectedQuarter}
-          options={availableQuarters}
-          onChange={handleChange}
-        />
+        <ScopeSwitch value={selectedQuarter} options={availableQuarters} onChange={handleChange} />
       </div>
     );
   }

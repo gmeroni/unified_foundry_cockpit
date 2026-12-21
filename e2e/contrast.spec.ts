@@ -229,6 +229,14 @@ test.describe('every rendered pixel behind every glyph', () => {
           `the app should have read ${THEME_KEY} and rendered ${theme}`,
         ).toHaveAttribute('data-theme', theme);
 
+        // Financials settings opens with every panel folded to its header. The
+        // bodies are where the inputs and tables are, so open them all: a
+        // sweep that measured six headers would be green and blind.
+        if (route === 'data') {
+          await page.getByRole('button', { name: 'Expand all' }).click();
+          await expect(page.getByRole('spinbutton').first()).toBeVisible();
+        }
+
         // Fonts, and the 70ms colour transitions a theme carries — the probe's
         // own header records measuring an INTERPOLATED link colour by reading
         // in the same tick as the flip. Shared, so both gates wait the same.
