@@ -87,9 +87,9 @@ import type { Queryable } from '../../db/pg.ts';
 import {
   auth0ClientFor,
   DENIED_PATH,
-  LOGIN_PATH,
   NO_ACCESS_PATH,
   readAuth0Config,
+  SIGN_IN_PATH,
   UNAUTHENTICATED_ERROR,
   type Auth0Env,
 } from './auth0.ts';
@@ -100,12 +100,12 @@ import { describePasskeyRefusal, isPasskeyAuthentication, passkeyEvidence } from
  *
  * A DISCRIMINATED UNION RATHER THAN `AppUser | null`, because the refusals need
  * different answers and a boolean cannot carry which. The client is told the
- * same sentence for all of them; the SHAPE differs (401 versus 403, Auth0
+ * same sentence for all of them; the SHAPE differs (401 versus 403, `/sign-in`
  * versus `/denied` versus `/no-access`) and that difference is what stops the
  * redirect loops ./auth0.ts's `DENIED_PATH` and `NO_ACCESS_PATH` describe.
  */
 export type Access =
-  /** No session at all, or one that does not decrypt. 401; a browser goes to Auth0. */
+  /** No session at all, or one that does not decrypt. 401; a browser goes to `/sign-in`. */
   | { readonly status: 'anonymous' }
   /** A session, but not from a passkey. 403; a browser goes to `/denied`. */
   | { readonly status: 'wrong-method' }
@@ -300,7 +300,7 @@ export function accessStatusCode(access: Access): 401 | 403 | 503 {
  */
 export type PageOutcome =
   | { readonly kind: 'allow'; readonly user: AppUser }
-  /** Send the browser somewhere terminal: Auth0, `/denied`, or `/no-access`. */
+  /** Send the browser somewhere terminal: `/sign-in`, `/denied`, or `/no-access`. */
   | { readonly kind: 'redirect'; readonly to: string }
   /** Render a refusal in place. A viewer who asked for the admin panel. */
   | { readonly kind: 'forbidden' }
@@ -319,14 +319,18 @@ export type PageOutcome =
  *
  * `anonymous` IS HANDLED HERE TOO even though ./gate.ts refuses it first. That
  * is the entire point of a second check: it must be correct on its own, on the
- * day the allowlist is wrong.
+ * day the allowlist is wrong. It goes to the same place the gate sends an
+ * anonymous browser, the public sign-in page, so the two checks agree on the
+ * destination as well as on the refusal. The path carries no `returnTo` here
+ * (the gate adds one; this function does not know the request), and the page
+ * treats an absent one as `/`.
  */
 export function pageOutcome(access: Access, required: Requirement): PageOutcome {
   switch (access.status) {
     case 'unavailable':
       return { kind: 'unavailable' };
     case 'anonymous':
-      return { kind: 'redirect', to: LOGIN_PATH };
+      return { kind: 'redirect', to: SIGN_IN_PATH };
     case 'wrong-method':
       return { kind: 'redirect', to: DENIED_PATH };
     case 'revoked':

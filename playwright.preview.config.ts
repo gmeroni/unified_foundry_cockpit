@@ -70,7 +70,7 @@
 //
 // e2e/gate.spec.ts, entire. Signed out, so it asserts nothing about the dataset
 // and could not write to it if it tried. With Vercel's protection bypassed, a
-// 401 or a 303 to `/auth/login` can only have come from THIS app's gate -- and
+// 401 or a 303 to `/sign-in` can only have come from THIS app's gate -- and
 // it newly proves three things no local run can:
 //
 //   * that the app's OWN gate is the thing refusing. Without the bypass secret

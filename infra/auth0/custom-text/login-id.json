@@ -1,0 +1,8 @@
+{
+  "login-id": {
+    "title": "Sign in to Unified Foundry",
+    "description": "Use your passkey. This cockpit has no passwords.",
+    "passkeyButtonText": "Sign in with your passkey",
+    "signupActionLinkText": "Create your account"
+  }
+}

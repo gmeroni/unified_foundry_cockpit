@@ -32,7 +32,7 @@ import {
   requireAccess,
   type Access,
 } from './access.ts';
-import { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH, SESSION_COOKIE } from './auth0.ts';
+import { DENIED_PATH, NO_ACCESS_PATH, SESSION_COOKIE, SIGN_IN_PATH } from './auth0.ts';
 import { FIXTURE_AUTH0_ENV, fixtureCookieHeader, fixtureSessionCookie } from './fixture.ts';
 
 let db: PgDatabase;
@@ -307,12 +307,13 @@ describe('the refusals that are not about a role', () => {
     expect(access).toEqual({ status: 'unavailable' });
   });
 
-  it('sends an anonymous browser to the login route, even though the gate got there first', async () => {
+  it('sends an anonymous browser to the sign-in page, even though the gate got there first', async () => {
     // The whole point of a second check is that it is correct on its own, on
-    // the day the allowlist is wrong.
+    // the day the allowlist is wrong -- and it must agree with the gate on where
+    // an anonymous browser goes.
     expect(pageOutcome({ status: 'anonymous' }, 'viewer')).toEqual({
       kind: 'redirect',
-      to: LOGIN_PATH,
+      to: SIGN_IN_PATH,
     });
   });
 });
