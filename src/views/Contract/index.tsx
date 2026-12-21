@@ -133,7 +133,7 @@ export function Contract() {
 
       <div className="layout page-inset">
         <div>
-          <WorkOrderLedger model={model} />
+          <WorkOrderLedger model={model} projects={data.projects} today={today} />
         </div>
         <aside>
           <ExposureRail model={model} />

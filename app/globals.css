@@ -139,6 +139,7 @@
 @import '../src/views/Contract/band.css';
 @import '../src/views/Contract/portfolioLedger.css';
 @import '../src/views/Contract/workOrderLedger.css';
+@import '../src/views/Contract/workOrderGantt.css';
 @import '../src/views/Contract/exposureRail.css';
 @import '../src/views/Contract/fundingLedger.css';
 

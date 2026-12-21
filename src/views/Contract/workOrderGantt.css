@@ -1,0 +1,595 @@
+/*
+ * workOrderGantt.css — the Work Order Gantt (WorkOrderGantt.tsx).
+ *
+ * THE ROADMAP'S SHEET, RESTATED UNDER ITS OWN PREFIX (`wg-`), not imported from
+ * it: `.rm-grid` is a CSS grid of month columns that bars span by column, and
+ * this one is rows of [gutter | track] whose bars are placed by DAY on a track
+ * (a Work Order's term is not month-aligned). What carries over is the grammar:
+ * the sticky name gutter (`--wg-gutter` is the Roadmap's clamp), FY / quarter /
+ * month rows of fixed height that stick, quarter and month rules, a Today line
+ * whose tag flips left near the right edge, a 48px month floor, and `data-wide`
+ * (bounded scroller) when the months do not fit.
+ *
+ * LAYERS, BOTTOM TO TOP: the rules overlay (0) · each row (1) · the gutter inside
+ * it (2) · a row whose bar is hovered or whose button has focus, so its tooltip
+ * clears the rows below (3) · the sticky header (6), whose corner sits over the
+ * month cells that scroll under it.
+ *
+ * COLOUR IS NEVER THE ONLY CHANNEL. Open bar = accent pill; closed bar = faint
+ * ink with squared ends and it sits behind the Archive disclosure; open-ended =
+ * faded end and a dashed cap. Strips: this order = solid, another order =
+ * outline that prints its code, pipeline = hatch.
+ */
+
+.wg-card {
+  /* `clip`, not `hidden`: hidden is a scrollport and the sticky header would
+     stop sticking to the page. The card's radius still clips. */
+  overflow: clip;
+}
+
+/* ---- the toolbar ------------------------------------------------------- */
+.wg-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-5);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: var(--keyline);
+}
+
+.wg-textbtn {
+  padding: var(--sp-1) var(--sp-2);
+  margin-left: calc(var(--sp-2) * -1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--c-text);
+  cursor: pointer;
+}
+.wg-textbtn:hover {
+  background: color-mix(in srgb, var(--c-text) 6%, transparent);
+}
+
+.wg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+.wg-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.wg-key {
+  display: block;
+  width: 20px;
+  height: 12px;
+  border-radius: 3px;
+}
+.wg-key--this {
+  background: var(--c-accent);
+}
+.wg-key--other {
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+}
+.wg-key--pipeline {
+  background: var(--c-hatch);
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+}
+
+/* ---- the scroller ------------------------------------------------------ */
+.wg-scroll {
+  overflow-x: clip;
+}
+.wg-scroll[data-wide] {
+  overflow: auto;
+  max-height: calc(100dvh - var(--nav-dock) - var(--sp-5));
+}
+
+.wg-grid {
+  --wg-gutter: clamp(184px, 16vw, 288px);
+  --wg-h-fy: 28px;
+  --wg-h-q: 28px;
+  --wg-h-m: 32px;
+  --wg-h-t: 24px;
+  --wg-head: calc(var(--wg-h-fy) + var(--wg-h-q) + var(--wg-h-m) + var(--wg-h-t));
+  --wg-stick: var(--nav-dock);
+  --wg-month-rule: color-mix(in srgb, var(--c-border) 55%, var(--c-surface));
+  position: relative;
+  /* The month floor: gutter + months × 48px. Below it the scroller scrolls. */
+  min-width: calc(var(--wg-gutter) + var(--wg-months) * var(--wg-col-min));
+  background: var(--c-surface);
+}
+.wg-scroll[data-wide] .wg-grid {
+  --wg-stick: 0px;
+}
+
+/* ---- the header -------------------------------------------------------- */
+.wg-head {
+  position: sticky;
+  top: var(--wg-stick);
+  z-index: 6;
+  display: grid;
+  grid-template-columns: var(--wg-gutter) minmax(0, 1fr);
+  background: var(--c-surface);
+}
+
+.wg-corner {
+  position: sticky;
+  left: 0;
+  z-index: 7;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 var(--sp-3) var(--sp-2);
+  background: var(--c-surface);
+  border-right: var(--keyline);
+  border-bottom: 1px solid var(--c-border);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.wg-hrows {
+  min-width: 0;
+}
+
+.wg-hrow {
+  position: relative;
+}
+.wg-hrow--fy {
+  height: var(--wg-h-fy);
+}
+.wg-hrow--q {
+  height: var(--wg-h-q);
+}
+.wg-hrow--m {
+  height: var(--wg-h-m);
+  border-bottom: 1px solid var(--c-border);
+}
+.wg-hrow--t {
+  height: var(--wg-h-t);
+  border-bottom: var(--keyline);
+}
+
+.wg-hcells {
+  position: absolute;
+  inset: 0;
+}
+
+.wg-hcell {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: var(--sp-1);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  border-left: 1px solid var(--wg-month-rule);
+}
+.wg-hcell:first-child {
+  border-left: 0;
+}
+.wg-hcell--fy {
+  padding-inline: var(--sp-2);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-left-color: var(--c-border);
+}
+.wg-hcell--q {
+  padding-inline: var(--sp-2);
+  font-weight: 600;
+  color: var(--c-text);
+  border-left-color: var(--c-border);
+}
+
+/* The Today tag has a row of its own, so it can never sit on a year or quarter
+   label (it is within a fortnight of one in late December). The line starts in
+   it and carries on down the field. */
+.wg-today-h {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px solid var(--c-text-muted);
+}
+.wg-today__tag {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  transform: translateY(-50%);
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--c-text-muted);
+}
+/* Past ~82% of the axis the tag hangs left of its own line: the card clips, and
+   "Tod" is a worse failure than a tag on the other side of its rule. */
+.wg-today__tag--flip {
+  left: auto;
+  right: 4px;
+}
+
+/* ---- the rules and the Today line -------------------------------------- */
+.wg-rules {
+  position: absolute;
+  z-index: 0;
+  top: var(--wg-head);
+  bottom: 0;
+  left: var(--wg-gutter);
+  right: 0;
+  pointer-events: none;
+}
+.wg-rule {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.wg-rule--q {
+  border-left: 1px solid var(--c-border);
+}
+.wg-rule--m {
+  border-left: 1px solid var(--wg-month-rule);
+}
+.wg-today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px solid var(--c-text-muted);
+}
+
+/* ---- rows -------------------------------------------------------------- */
+.wg-body {
+  position: relative;
+}
+
+.wg-row,
+.wg-subrow {
+  display: grid;
+  grid-template-columns: var(--wg-gutter) minmax(0, 1fr);
+  border-top: 1px solid var(--c-border);
+}
+.wg-row {
+  position: relative;
+  z-index: 1;
+  min-height: 44px;
+}
+.wg-row:has(.wg-bar:hover, .wg-name--btn:focus-visible) {
+  z-index: 3;
+}
+.wg-sub {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wg-subrow {
+  position: relative;
+  z-index: 1;
+  min-height: 32px;
+  border-top-color: color-mix(in srgb, var(--c-border) 50%, var(--c-surface));
+}
+
+/* ---- the gutter -------------------------------------------------------- */
+.wg-name {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--c-surface);
+  border-right: var(--keyline);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  color: var(--c-text);
+}
+button.wg-name {
+  width: 100%;
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 0;
+  cursor: pointer;
+}
+button.wg-name:hover {
+  background: color-mix(in srgb, var(--c-text) 5%, var(--c-surface));
+}
+.wg-name__chev {
+  display: flex;
+  flex: none;
+  width: 14px;
+  margin-top: 1px;
+  color: var(--c-text-muted);
+}
+.wg-name__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wg-name__code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.wg-name__label {
+  color: var(--c-text-muted);
+  overflow-wrap: break-word;
+}
+.wg-name__meta {
+  color: var(--c-text-faint);
+}
+.wg-group--closed .wg-name__code,
+.wg-group--closed .wg-name__label {
+  color: var(--c-text-muted);
+}
+.wg-name--sub {
+  align-items: center;
+  padding-block: var(--sp-1);
+  padding-left: calc(var(--sp-3) + 14px + var(--sp-2));
+}
+.wg-name__link {
+  min-width: 0;
+  overflow-wrap: break-word;
+  color: var(--c-text);
+  text-decoration: underline;
+  text-decoration-color: var(--c-border-strong);
+  text-underline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+.wg-name__link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ---- the track and the bar ---------------------------------------------- */
+.wg-track {
+  position: relative;
+  min-width: 0;
+}
+
+.wg-bar {
+  position: absolute;
+  top: 50%;
+  height: 14px;
+  margin-top: -7px;
+}
+/* A hit zone taller than the pill: a 14px target is a precision task. */
+.wg-bar::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+.wg-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+  transform-origin: left center;
+}
+
+/* CLOSED: faint ink AND squared ends. --c-text-faint is 5.07 against the card
+   in light, clear of the 3:1 a non-text mark needs; the shape is the second
+   channel and the Archive row is the third. */
+.wg-bar--closed .wg-bar__fill {
+  border-radius: 3px;
+  background: var(--c-text-faint);
+}
+
+/* OPEN-ENDED: no end date, so the bar runs to the edge of the axis, fades, and
+   stops on a dashed cap. The fade is the claim "this has no stated end". */
+.wg-bar--openended .wg-bar__fill {
+  background: linear-gradient(to right, var(--c-accent) 0, var(--c-accent) 45%, transparent 100%);
+}
+.wg-bar--openended::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-right: 2px dashed var(--c-accent);
+}
+
+.wg-bar__code {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  color: var(--c-text-muted);
+  pointer-events: none;
+}
+.wg-bar__code--right {
+  margin-left: 6px;
+}
+.wg-bar__code--left {
+  margin-right: 6px;
+}
+
+/* ---- the tooltip --------------------------------------------------------- */
+.wg-tip {
+  position: absolute;
+  z-index: 4;
+  left: clamp(0px, calc(var(--wg-l) * 1%), calc(100% - 17rem));
+  width: 16rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  box-shadow:
+    inset 0 0 0 1px var(--c-border-strong),
+    0 4px 16px color-mix(in srgb, var(--c-text) 14%, transparent);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    visibility 0s linear var(--dur-1);
+}
+.wg-row[data-tip='down'] .wg-tip {
+  top: calc(50% + 12px);
+}
+.wg-row[data-tip='up'] .wg-tip {
+  bottom: calc(50% + 12px);
+}
+.wg-row:has(.wg-bar:hover, .wg-name--btn:focus-visible) .wg-tip {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.wg-tip__code {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--c-text);
+}
+.wg-tip__label {
+  color: var(--c-text);
+  overflow-wrap: break-word;
+}
+
+/* ---- project strips ------------------------------------------------------ */
+.wg-track--sub {
+  min-height: 32px;
+}
+.wg-seg {
+  position: absolute;
+  top: 50%;
+  height: 18px;
+  margin-top: -9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 3px;
+}
+/* THIS order: the same ink as its bar. */
+.wg-seg--this {
+  background: var(--c-accent);
+}
+/* ANOTHER order: an outline that prints that order's code, so the hand-off
+   reads without a hover. */
+.wg-seg--other {
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+}
+.wg-seg__code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  color: var(--c-text-muted);
+}
+/* PIPELINE: the Roadmap's hatch (`--c-hatch`, styles/recipes.css) and its keyline. */
+.wg-seg--pipeline {
+  background: var(--c-hatch);
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+}
+
+/* ---- the archive disclosure ------------------------------------------------ */
+.wg-arch {
+  border-top: 1px solid var(--c-border);
+}
+.wg-arch__in {
+  position: sticky;
+  left: 0;
+  width: var(--wg-gutter);
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--c-surface);
+  z-index: 2;
+}
+.wg-arch__in .ct-wo__toggle {
+  margin-left: calc(var(--sp-2) * -1);
+}
+
+/* ---- no term, and the empty state ------------------------------------------ */
+.wg-undated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: var(--keyline);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+.wg-undated__t {
+  font-weight: 600;
+  color: var(--c-text);
+}
+.wg-undated__codes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  font-family: var(--font-mono);
+}
+.wg-link {
+  color: var(--c-text);
+  text-decoration: underline;
+  text-decoration-color: var(--c-border-strong);
+  text-underline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+.wg-link:hover {
+  text-decoration-color: currentColor;
+}
+.wg-empty {
+  margin: 0;
+  padding: var(--sp-5);
+  color: var(--c-text-muted);
+}
+
+/* ---- motion ----------------------------------------------------------------
+ * Bars grow from their start edge when the panel is first shown. The animation is
+ * on the fill's own mount, so a re-render replays nothing; only open rows take
+ * it (the archive's rows mount later, on a click, and have no entrance of their
+ * own beyond the Collapse). The stagger is inline (40ms a row, capped at 140ms),
+ * so the last bar starts at 140 and ends at 400 at --dur-3. Compositor only. */
+.wg-grid[data-reveal] .wg-group:not(.wg-group--closed) .wg-bar__fill {
+  animation: wg-grow var(--dur-3) var(--ease-out) backwards;
+}
+@keyframes wg-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes wg-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wg-grid[data-reveal] .wg-group:not(.wg-group--closed) .wg-bar__fill {
+    animation: wg-fade var(--dur-1) linear backwards;
+    animation-delay: 0ms !important;
+  }
+  .wg-tip {
+    transition: none;
+  }
+}

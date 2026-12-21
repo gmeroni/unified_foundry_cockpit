@@ -36,13 +36,33 @@
 // bands, a footer row API — and this is five columns and a disclosure.
 
 import { useState } from 'react';
-import { ChevronIcon, MoneyInput, SectionHead } from '@/components/ui';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ChevronIcon, MoneyInput, SectionHead, SegSwitch } from '@/components/ui';
+import type { Project } from '@/domain/types';
 import { formatMoney } from '@/lib/format';
 import { useStore } from '@/state/store';
 import type { ContractModel, SowLine } from './contractModel';
+import { WorkOrderGantt } from './WorkOrderGantt';
+
+/** The page's own path; `replace` writes the query onto it and nothing else. */
+const CONTRACT_PATH = '/contract';
+const PANEL_ID = 'ct-wo-panel';
+
+type WoView = 'table' | 'gantt';
+const WO_VIEWS: { value: WoView; label: string }[] = [
+  { value: 'table', label: 'Table' },
+  { value: 'gantt', label: 'Gantt' },
+];
+/** `?wo=gantt` is the Gantt; anything else (absent, empty, a typo) is the table, so a stale link still lands. */
+const parseWoView = (raw: string | null | undefined): WoView =>
+  raw === 'gantt' ? 'gantt' : 'table';
 
 export interface WorkOrderLedgerProps {
   model: ContractModel;
+  /** The Gantt places each order's projects by quarter, which the model does not carry. */
+  projects: ReadonlyArray<Project>;
+  /** 'YYYY-MM-DD', the same value the model was built with. */
+  today: string;
 }
 
 const ARCHIVE_ID = 'ct-wo-archive';
@@ -87,8 +107,29 @@ function WoRow({ s }: { s: SowLine }) {
   );
 }
 
-export function WorkOrderLedger({ model }: WorkOrderLedgerProps) {
+export function WorkOrderLedger({ model, projects, today }: WorkOrderLedgerProps) {
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const router = useRouter();
+  const params = useSearchParams();
+  const urlView = parseWoView(params.get('wo'));
+  // Adjusted during render, not in an effect: an effect would paint one frame of
+  // the old view after every back-button press (the Team page does the same).
+  const [view, setViewState] = useState<WoView>(urlView);
+  const [seenUrlView, setSeenUrlView] = useState<WoView>(urlView);
+  // `.ui-enter` marks a panel that REPLACED another; the first paint is not a swap.
+  const [swapped, setSwapped] = useState(false);
+  if (urlView !== seenUrlView) {
+    setSeenUrlView(urlView);
+    setSwapped(true);
+    setViewState(urlView);
+  }
+  const setView = (next: WoView) => {
+    setViewState(next);
+    setSwapped(true);
+    router.replace(next === 'table' ? CONTRACT_PATH : `${CONTRACT_PATH}?wo=${next}`, {
+      scroll: false,
+    });
+  };
 
   const open = model.sows.filter((s) => !s.closed);
   const closed = model.sows.filter((s) => s.closed);
@@ -98,96 +139,125 @@ export function WorkOrderLedger({ model }: WorkOrderLedgerProps) {
 
   return (
     <section className="ct-sect" aria-labelledby="ct-wo-h">
-      <SectionHead
-        id="ct-wo-h"
-        title="Work orders"
-        note={
-          <>
-            <span className="ct-sect__c num">
-              {model.woCount} {model.woCount === 1 ? 'order' : 'orders'} ·{' '}
-              {formatMoney(model.sowEffectiveTotal)} contracted
-            </span>
-            {model.woClaim}
-          </>
-        }
-      />
-
-      <div className="card ct-card">
-        <table className="num ct-led ct-wo">
-          <caption className="ct-led__cap">
-            <span className="ct-led__capin">
-              Value is the client estimate behind the order. Where an override is set it counts
-              instead, and Value goes quiet.
-            </span>
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Work order</th>
-              <th scope="col">Owner</th>
-              <th scope="col">Projects</th>
-              <th scope="col">Value</th>
-              <th scope="col">Override</th>
-            </tr>
-          </thead>
-          <tbody>
-            {open.map((s) => (
-              <WoRow key={s.code} s={s} />
-            ))}
-          </tbody>
-
-          {closed.length > 0 && (
+      <div className="ct-wo__head">
+        <SectionHead
+          id="ct-wo-h"
+          title="Work orders"
+          note={
             <>
-              <tbody className="ct-wo__arch">
+              <span className="ct-sect__c num">
+                {model.woCount} {model.woCount === 1 ? 'order' : 'orders'} ·{' '}
+                {formatMoney(model.sowEffectiveTotal)} contracted
+              </span>
+              {model.woClaim}
+            </>
+          }
+        />
+        <SegSwitch
+          label="Work orders view"
+          options={WO_VIEWS}
+          value={view}
+          onChange={(v) => setView(parseWoView(v))}
+          panelId={PANEL_ID}
+        />
+      </div>
+
+      {view === 'gantt' ? (
+        <div
+          key="gantt"
+          id={PANEL_ID}
+          role="tabpanel"
+          aria-label="Work orders, Gantt"
+          className={swapped ? 'ui-enter' : undefined}
+        >
+          <WorkOrderGantt sows={model.sows} projects={projects} today={today} />
+        </div>
+      ) : (
+        <div
+          key="table"
+          id={PANEL_ID}
+          role="tabpanel"
+          aria-label="Work orders, table"
+          className={swapped ? 'ui-enter' : undefined}
+        >
+          <div className="card ct-card">
+            <table className="num ct-led ct-wo">
+              <caption className="ct-led__cap">
+                <span className="ct-led__capin">
+                  Value is the client estimate behind the order. Where an override is set it counts
+                  instead, and Value goes quiet.
+                </span>
+              </caption>
+              <thead>
                 <tr>
-                  <th scope="row" colSpan={3}>
-                    <button
-                      type="button"
-                      className="ct-wo__toggle focus-ring"
-                      aria-expanded={archiveOpen}
-                      aria-controls={ARCHIVE_ID}
-                      onClick={() => setArchiveOpen((v) => !v)}
-                    >
-                      <ChevronIcon dir={archiveOpen ? 'down' : 'right'} />
-                      Archive · {closed.length} closed
-                    </button>
-                  </th>
-                  <td className="ct-wo__val">{formatMoney(closedValue)}</td>
-                  <td className={closedOverrides.length === 0 ? 'ct-nil' : 'ct-warn'}>
-                    {closedOverrides.length === 0 ? '—' : formatMoney(closedOverrideTotal)}
-                  </td>
+                  <th scope="col">Work order</th>
+                  <th scope="col">Owner</th>
+                  <th scope="col">Projects</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Override</th>
                 </tr>
-              </tbody>
-              <tbody id={ARCHIVE_ID} hidden={!archiveOpen}>
-                {closed.map((s) => (
+              </thead>
+              <tbody>
+                {open.map((s) => (
                   <WoRow key={s.code} s={s} />
                 ))}
               </tbody>
-            </>
-          )}
 
-          <tfoot>
-            <tr>
-              <th scope="row">All work orders</th>
-              <td />
-              <td>{model.woProjectCount}</td>
-              <td>{formatMoney(model.sowEstimateTotal - model.sowCreditTotal)}</td>
-              <td className={model.overrideCount === 0 ? 'ct-nil' : 'ct-warn'}>
-                {model.overrideCount === 0 ? '—' : formatMoney(model.sowOverrideTotal)}
-              </td>
-            </tr>
-            <tr className="ct-wo__eff">
-              <th scope="row" colSpan={3}>
-                Contracted, override where one is set
-              </th>
-              <td className={model.overrideCount === 0 ? undefined : 'ct-warn'}>
-                {formatMoney(model.sowEffectiveTotal)}
-              </td>
-              <td />
-            </tr>
-          </tfoot>
-        </table>
-        <p className="ct-cap">{model.woCap}</p>
-      </div>
+              {closed.length > 0 && (
+                <>
+                  <tbody className="ct-wo__arch">
+                    <tr>
+                      <th scope="row" colSpan={3}>
+                        <button
+                          type="button"
+                          className="ct-wo__toggle focus-ring"
+                          aria-expanded={archiveOpen}
+                          aria-controls={ARCHIVE_ID}
+                          onClick={() => setArchiveOpen((v) => !v)}
+                        >
+                          <ChevronIcon dir={archiveOpen ? 'down' : 'right'} />
+                          Archive · {closed.length} closed
+                        </button>
+                      </th>
+                      <td className="ct-wo__val">{formatMoney(closedValue)}</td>
+                      <td className={closedOverrides.length === 0 ? 'ct-nil' : 'ct-warn'}>
+                        {closedOverrides.length === 0 ? '—' : formatMoney(closedOverrideTotal)}
+                      </td>
+                    </tr>
+                  </tbody>
+                  <tbody id={ARCHIVE_ID} hidden={!archiveOpen}>
+                    {closed.map((s) => (
+                      <WoRow key={s.code} s={s} />
+                    ))}
+                  </tbody>
+                </>
+              )}
+
+              <tfoot>
+                <tr>
+                  <th scope="row">All work orders</th>
+                  <td />
+                  <td>{model.woProjectCount}</td>
+                  <td>{formatMoney(model.sowEstimateTotal - model.sowCreditTotal)}</td>
+                  <td className={model.overrideCount === 0 ? 'ct-nil' : 'ct-warn'}>
+                    {model.overrideCount === 0 ? '—' : formatMoney(model.sowOverrideTotal)}
+                  </td>
+                </tr>
+                <tr className="ct-wo__eff">
+                  <th scope="row" colSpan={3}>
+                    Contracted, override where one is set
+                  </th>
+                  <td className={model.overrideCount === 0 ? undefined : 'ct-warn'}>
+                    {formatMoney(model.sowEffectiveTotal)}
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+            <p className="ct-cap">{model.woCap}</p>
+          </div>
+        </div>
+      )}
 
       {model.orphanWos.length > 0 && (
         <p className="ct-orphan">
