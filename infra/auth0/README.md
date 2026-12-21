@@ -11,7 +11,7 @@ What lives here:
 | --------------------------- | --------------------------------------------------------------------------------- |
 | `theme.json`                | The Universal Login theme: cockpit colours, pill buttons, keyline card, no shadow |
 | `custom-text/<prompt>.json` | English text for the login, sign-up, password and passkey screens                 |
-| this file                   | The connection, application and Action settings, and why                          |
+| this file                   | The connection, applications and Action settings, and why                         |
 
 ## Why the tenant only hides passwords
 
@@ -58,6 +58,59 @@ one people forget: a deployed Action that is not in the Login flow does nothing.
 
 Check it with `GET /api/v2/actions/triggers/post-login/bindings`: one binding,
 with a deployed version.
+
+## The admin panel's delete client (`Cockpit admin panel (delete users)`)
+
+Deleting a person from the admin panel removes them from Auth0 first and from
+`app_user` second, and `server/auth/management.ts` explains why the order is
+the design. The Auth0 half needs a Management API token, and this application
+is the only thing that can get one.
+
+| What           | Value                                                             |
+| -------------- | ----------------------------------------------------------------- |
+| Type           | Machine to Machine (`non_interactive`), `client_credentials` only |
+| Client id      | `5KEW…`, in Vercel as `AUTH0_MANAGEMENT_CLIENT_ID`                |
+| Client secret  | In Vercel as `AUTH0_MANAGEMENT_CLIENT_SECRET`, type Secret        |
+| Client grant   | `cgr_R3gx…`, audience `https://<tenant>/api/v2/`                  |
+| Scopes         | `delete:users`, and nothing else                                  |
+| Vercel targets | Production only                                                   |
+
+**Its own application, not `client-erin-island`.** The login client is a
+regular web application whose secret signs people in. Granting it the
+Management API would let the credential that admits users also delete them.
+`readManagementConfig` refuses to fall back to it for the same reason.
+
+**`delete:users` and nothing else, because the code makes one call.**
+`deleteAuth0User` sends `DELETE /api/v2/users/{id}`, and that is the only
+Management API request in the repository. It does not need `read:users`: it
+never looks a user up first, and a 404 counts as "already gone", which is the
+state it was asked for. Whoever adds a Management API call adds its scope to
+this grant and to this table in the same pull request, and not before.
+
+**What the secret can do if it leaks:** delete any user in the tenant,
+admins included. It cannot read profiles, create users, change connections,
+mint a login or grant itself more. That is destructive but not an escalation,
+and the people it removes can sign up again and be re-approved. Rotate it with
+`POST /api/v2/clients/{id}/rotate-secret`, set the new value on Vercel, and
+redeploy.
+
+**Production only, on purpose.** This secret deletes users from the production
+tenant wherever it runs, and a preview deployment runs code nobody has merged
+(on schema branches, against the production database too). Without it, Delete
+on a preview answers 503 and Revoke still works.
+
+**The secret is never on disk.** It was created and piped into
+`vercel env add AUTH0_MANAGEMENT_CLIENT_SECRET --environment production
+--sensitive` in one process. Vercel will not show a Secret again, so a lost
+value is a rotation, not a lookup.
+
+**Measured 2026-12-21:** a client-credentials request with these credentials
+for `https://<tenant>/api/v2/` answers 200 with `scope` `delete:users`, `gty`
+`client-credentials` and a 24-hour token. The app caches that token per warm
+instance until a minute before it expires, so Delete mints at most one per
+cold start. The panel's Delete has not yet run against the tenant: an
+environment change reaches only deployments made after it, and production is
+promoted by hand.
 
 ## Re-applying
 

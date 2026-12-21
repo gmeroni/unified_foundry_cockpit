@@ -48,6 +48,12 @@
 //     works, and it is the one an admin should reach for: it survives a
 //     re-login, it bites on the next request, and it needs no second system.
 //
+// 2026-12-21: THE GRANT EXISTS, FOR PRODUCTION ONLY. A dedicated
+// machine-to-machine client holds `delete:users` on the Management API and
+// nothing else, and its credentials are Vercel Production variables;
+// infra/auth0/README.md says what it is and why. Its client-credentials request
+// answers 200. Preview deployments still answer `not-configured`, on purpose.
+//
 // This module is written, typed and tested against a stubbed transport so that
 // it works the moment the grant exists. It has never made a successful call
 // against the real tenant, and ./management.test.ts cannot make one either.
