@@ -107,16 +107,19 @@ real run should wait.
 ```
 node scripts/timelines-import.mjs --file <projects.json> [--dry-run] [--replace] [--force]
                                   [--env-file <path>] [--verbose]
+node scripts/timelines-import.mjs --file <projects.json> --emails-only [--dry-run]
+                                  [--env-file <path>] [--verbose]
 ```
 
-| Flag         | Meaning                                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `--file`     | The export. Required.                                                                                                           |
-| `--dry-run`  | Run everything in a transaction, roll it back, print the report. Without `DATABASE_URL` it uses a throwaway in-memory database. |
-| `--replace`  | Delete the boards imported earlier, then import again.                                                                          |
-| `--force`    | Accept a file that does not look like the live export. In replace mode, also delete boards someone has edited in the app.       |
-| `--env-file` | Read `DATABASE_URL` and friends from this file. Fills only variables that are unset or blank. Never printed.                    |
-| `--verbose`  | Print every warning, not only the count per category.                                                                           |
+| Flag            | Meaning                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `--file`        | The export. Required.                                                                                                           |
+| `--dry-run`     | Run everything in a transaction, roll it back, print the report. Without `DATABASE_URL` it uses a throwaway in-memory database. |
+| `--replace`     | Delete the boards imported earlier, then import again.                                                                          |
+| `--force`       | Accept a file that does not look like the live export. In replace mode, also delete boards someone has edited in the app.       |
+| `--env-file`    | Read `DATABASE_URL` and friends from this file. Fills only variables that are unset or blank. Never printed.                    |
+| `--verbose`     | Print every warning, not only the count per category.                                                                           |
+| `--emails-only` | Skip the boards; only fill in owners' work emails for people already in the store. See "Work emails" below.                     |
 
 **Default mode inserts what is missing.** A board is matched to the old project by
 its id (`legacy_id`), so a second run skips every board already imported and changes
@@ -175,7 +178,24 @@ The report lists each of these with its count so the omission is visible.
 | `devops` (`last`, `removed`)                | Timelines reads DevOps effort from the cockpit's own extracts, never from a copy in the plan.                                               |
 | `ui`, `share`, `titles`, `theme`, backups   | Per-user and per-session state, not shared data.                                                                                            |
 | `collapsed` on rows, `planClosed` on boards | Collapse is personal. These seed each person's own first view only; they are not stored on the board and a board is never archived by them. |
-| Emails                                      | There is nowhere to store one. See the privacy exception in `PRODUCT.md`.                                                                   |
+| Emails                                      | Not by the board import: `--emails-only` loads them into their own table afterwards. See "Work emails" below and `PRODUCT.md`.              |
+
+## Work emails
+
+Production was imported before emails were kept. `--emails-only` fills them in, into
+`tl_person_email` (migration 0013), for the Azure DevOps export's Assigned To:
+
+1. Dry run against the target and read the counts: `--emails-only --dry-run --env-file <path>`.
+   On the live export expect 36 owners with an email and 2 without, no warnings, and
+   36 to add with nobody unmatched.
+2. Run it for real: the same command without `--dry-run`.
+3. Open Planning settings as an admin, switch the table to Work emails and check a few addresses.
+
+A person is matched by name, the way the import matches owners. An address already
+stored is **kept** even when the file differs (someone may have corrected it on the
+People page); the report names those people. It prints names and counts, never an
+address, and a second run changes nothing. To undo: `DELETE FROM tl_person_email` in a
+transaction; nothing else reads the table.
 
 ## Rollback
 

@@ -11,7 +11,10 @@
 //                     receives the Financials snapshot: the Monitor reads its own
 //                     feed, GET /api/monitor, which has no money in it (A3).
 //   tlReaderPending   Project Planning view, nothing else. Never receives the
-//                     snapshot; a cockpit address sends them to Project Planning.
+//                     snapshot or a work email; a cockpit address sends them to
+//                     Project Planning.
+//   tlWriterViewer    Project Planning and Planning settings edit: the person
+//                     who may read and change work emails (migration 0013).
 //   estimatesEditor   Team view, Quotations edit. The server takes their
 //                     estimate edit and refuses their Team edit, by diffing the
 //                     stored snapshot against the incoming one
@@ -37,6 +40,7 @@ import { ADMIN_URL, NO_ACCESS_PATH, PLANS_SETTINGS_URL, STATE_URL, TIMELINES_URL
 const PLANS_URL = '/plans';
 const MONITOR_API = '/api/monitor';
 const DEMAND_URL = '/demand';
+const EMAILS_API = '/api/timelines/people/emails';
 
 test.describe('a Delivery Monitor-only person', () => {
   test.use({ storageState: PERSONA_STORAGE_STATE.monitorOnly });
@@ -155,6 +159,18 @@ test.describe('a Project Planning-only person', () => {
     await api.dispose();
   });
 
+  test('never receives a work email: the endpoint refuses, the workspace carries none', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const api = await personaSessionRequest(playwright, baseURL as string, 'tlReaderPending');
+    expect((await api.get(EMAILS_API)).status()).toBe(403);
+    const ws = await api.get('/api/timelines/workspace');
+    expect(ws.status()).toBe(200);
+    expect(await ws.text()).not.toContain('@');
+    await api.dispose();
+  });
+
   test('is refused Delivery Monitor in place: it is a surface of its own since A3', async ({
     page,
   }) => {
@@ -178,6 +194,24 @@ test.describe('a Project Planning-only person', () => {
     await page.goto(NO_ACCESS_PATH);
     await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
     await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();
+  });
+});
+
+test.describe('a Planning settings editor', () => {
+  test('may read work emails, and a bad one is refused without being echoed', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const api = await personaSessionRequest(playwright, baseURL as string, 'tlWriterViewer');
+    const read = await api.get(EMAILS_API);
+    expect(read.status()).toBe(200);
+    expect(Object.keys(await read.json())).toEqual(['emails']);
+    const bad = await api.put(EMAILS_API, {
+      data: { personId: 'person-none', email: 'Someone <x@example.test>' },
+    });
+    expect(bad.status()).toBe(400);
+    expect(await bad.text()).not.toContain('x@example.test');
+    await api.dispose();
   });
 });
 
@@ -254,6 +288,9 @@ test.describe('the admin grid', () => {
       page.getByText('View on any Financials page sends every Financials figure to that browser'),
     ).toBeVisible();
     await expect(page.getByText('Delivery Monitor sends none of them.')).toBeVisible();
+    await expect(
+      page.getByText('Planning settings Edit also sends people’s work emails'),
+    ).toBeVisible();
 
     // Each persona's row shows its own grants, read back from the table.
     const sub = E2E_MODULE_PERSONAS.monitorOnly.sub;

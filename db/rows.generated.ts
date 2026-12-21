@@ -300,6 +300,13 @@ export interface DbTlPerson {
   updated_at: string;
 }
 
+export interface DbTlPersonEmail {
+  person_id: string;
+  email: string;
+  updated_at: string;
+  updated_by: string | null;
+}
+
 export interface DbTlRow {
   id: string;
   board_id: string;
@@ -389,6 +396,7 @@ export interface TableRows {
   tl_dependency: DbTlDependency;
   tl_op: DbTlOp;
   tl_person: DbTlPerson;
+  tl_person_email: DbTlPersonEmail;
   tl_row: DbTlRow;
   tl_workspace: DbTlWorkspace;
   user_module_permission: DbUserModulePermission;

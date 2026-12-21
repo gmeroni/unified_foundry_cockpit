@@ -157,7 +157,9 @@ export default async function AdminPage() {
         has to know that before choosing View. Delivery Monitor is NOT in that
         document since A3: it reads its own feed (src/domain/monitor.ts), and the
         second paragraph says what that feed holds, so a Monitor grant is a
-        decision about effort, not about money.
+        decision about effort, not about money. The third is the one place
+        addresses reach a browser: Planning settings Edit reads and writes work
+        emails (db/migrations/0013_person_email.sql), Project Planning never does.
       */}
       <aside className="state-admin__disclose" aria-label="What a grant sends to the browser">
         <p>
@@ -171,6 +173,11 @@ export default async function AdminPage() {
           no rate, contract value or Team member. Project Planning and Planning settings on their
           own send none of them either; a board&rsquo;s contract strip appears only for someone who
           also holds a Financials page.
+        </p>
+        <p>
+          <strong>Planning settings Edit also sends people&rsquo;s work emails</strong>, which fill
+          Assigned To in the Azure DevOps export, and lets them change those addresses. Project
+          Planning on its own never receives an address.
         </p>
       </aside>
 

@@ -50,6 +50,7 @@ Row-level tables, none of them in the AppState snapshot or in `CLEAR_ORDER`.
 | `user_module_permission`                  | The level per user and module (migration `0010`)                                                   |
 | `tl_workspace`                            | One row: the workspace revision, time zone, Azure DevOps base URL                                  |
 | `tl_area`, `tl_person`, `tl_budget_group` | Areas, people (names, no emails), budget groups                                                    |
+| `tl_person_email`                         | A person's work email, for the DevOps export (migration `0013`)                                    |
 | `tl_board`                                | A board, with its revision counter, dependency mode and working days                               |
 | `tl_row`                                  | Groups (level 1), items (2) and sub-items (3)                                                      |
 | `tl_dependency`                           | Links between rows: FS, SS, FF or SF, a lag in days, and an optional strictness (migration `0014`) |
@@ -102,6 +103,8 @@ All under `/api/timelines/`, all Node runtime, all guarded before any work.
 | `GET workspace`                          | read                                | People, areas, budget groups, settings              |
 | `POST workspace/ops`                     | write (settings: admin)             | The same envelope, scoped to the workspace          |
 | `GET workspace/changes?since=`           | read                                | The workspace's change feed                         |
+| `GET people/emails`                      | Planning settings Edit              | Work emails by person id; never in the feed         |
+| `PUT people/emails`                      | Planning settings Edit              | Set or clear one person's work email; not logged    |
 
 The admin API gains a third body shape, `{sub, timelines}`, on `PATCH /api/admin/users`.
 
