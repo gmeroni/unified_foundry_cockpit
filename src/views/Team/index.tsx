@@ -45,7 +45,7 @@
 //
 // THE QUARTER PICKER IS THE FIRST CHILD (QuarterScope.tsx): a zero-height anchor
 // that puts the pill in the hero's top-right corner, the same corner as on
-// Project Estimates. It is also a direct child of <main>, so the cap selector
+// Quotations. It is also a direct child of <main>, so the cap selector
 // treats it like the hero.
 //
 // A WORKING SURFACE OPENS ON ITS INSTRUMENT (DESIGN.md): the head carrying the

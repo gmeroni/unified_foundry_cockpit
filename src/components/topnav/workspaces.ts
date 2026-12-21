@@ -1,6 +1,6 @@
 // THE TWO WORKSPACES AND WHAT EACH ONE'S BAR OFFERS.
 //
-// Financials is the cockpit's money side: Team, Project Estimates, Roadmap,
+// Financials is the cockpit's money side: Team, Quotations, Roadmap,
 // Contracting and their Settings. Planning is delivery: Delivery Monitor (the
 // DevOps burn read against quotations, at /plans), Project Planning (the boards
 // and Gantt, at /timelines) and their Settings. The bar shows ONE workspace's
@@ -114,7 +114,7 @@ export function workspaceLinks(ws: WorkspaceId, perms: NavPerms): NavLink[] {
   if (ws === 'financials') {
     const all: Array<[PageId, NavLink]> = [
       ['team', { to: '/', label: 'Team', current: exact('/') }],
-      ['estimates', { to: '/demand', label: 'Project Estimates', current: section('/demand') }],
+      ['estimates', { to: '/demand', label: 'Quotations', current: section('/demand') }],
       ['roadmap', { to: '/roadmap', label: 'Roadmap', current: section('/roadmap') }],
       ['contracting', { to: '/contract', label: 'Contracting', current: section('/contract') }],
       ['financials_settings', { to: '/data', label: 'Settings', current: section('/data') }],

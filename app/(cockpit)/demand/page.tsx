@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import { GuardedPage } from '../../guarded-page';
 import Demand from '@/views/Demand';
 
-export const metadata: Metadata = { title: 'Project Estimates' };
+export const metadata: Metadata = { title: 'Quotations' };
 
 export default function Page(): React.ReactNode {
   return (

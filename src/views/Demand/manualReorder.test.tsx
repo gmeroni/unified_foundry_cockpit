@@ -1,4 +1,4 @@
-// Reordering the Project Estimates cards by hand, as the page does it.
+// Reordering the Quotations cards by hand, as the page does it.
 //
 // The store test pins what `setManualOrder` writes. What only the page can get
 // wrong, and what this file pins:

@@ -15,7 +15,7 @@
  *
  * WHO OWNS WHAT, from every store action and the page that calls it:
  *   Team                 resources, allocations, resourceQuarters
- *   Project Estimates    projects, estimateRows, estimates (estimateMonths derived)
+ *   Quotations    projects, estimateRows, estimates (estimateMonths derived)
  *   Contracting          a SOW's overrideValue, and nothing else
  *   Financials settings  skillProfiles, sows, rateConfig, businessDayOverrides,
  *                        projectNames, period, schemaVersion, meta
@@ -151,13 +151,13 @@ const RULES: Record<keyof AppState, FieldRule> = {
       if (was.name !== now.name) renamed = true;
       if (!same(without(was, 'name'), without(now, 'name'))) edited = true;
     }
-    if (edited) units.push({ what: 'project estimates', pages: ESTIMATES });
+    if (edited) units.push({ what: 'quotations', pages: ESTIMATES });
     // A rename of a standard name (Financials settings) renames its projects.
     if (renamed) units.push({ what: 'project names', pages: ['estimates', 'financials_settings'] });
     return units;
   },
-  estimateRows: ordered('estimateRows', 'project estimates', ESTIMATES),
-  estimates: unordered('estimates', 'project estimates', ESTIMATES),
+  estimateRows: ordered('estimateRows', 'quotations', ESTIMATES),
+  estimates: unordered('estimates', 'quotations', ESTIMATES),
   estimateMonths: (prev, next) =>
     same(prev.estimateMonths, next.estimateMonths) ||
     same(next.estimateMonths, unionEstimateMonths(next.projects, next.period))

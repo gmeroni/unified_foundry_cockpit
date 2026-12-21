@@ -1,5 +1,5 @@
 /*
- * demand.css — Project Estimates, in the Stripi direction.
+ * demand.css — Quotations, in the Stripi direction.
  *
  * THE PAGE IS A FRAGMENT, SO THERE IS NO `.demand` ANY MORE. AppShell.css
  * caps every non-grid child at 1800 in a 2680 container, with `.shell__content > :not(.layout):not(.meas)`

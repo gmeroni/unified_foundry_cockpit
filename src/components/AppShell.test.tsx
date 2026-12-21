@@ -3,7 +3,7 @@
 //
 // THE QUARTER PICKER IS NOT HERE. It rendered on two routes and not on the
 // others, so every link after it moved when you changed page. It lives in Team
-// and Project Estimates now (QuarterScope.tsx), and the bar is the same on every
+// and Quotations now (QuarterScope.tsx), and the bar is the same on every
 // route OF A WORKSPACE.
 
 import { FINANCIALS_PAGES, NO_GRANTS, type PageGrants } from '@/domain/pages';
@@ -91,7 +91,7 @@ describe('AppShell', () => {
     expect(screen.getByRole('navigation', { name: 'Financials' })).toBeInTheDocument();
     expect(navLinks()).toEqual([
       ['Team', '/'],
-      ['Project Estimates', '/demand'],
+      ['Quotations', '/demand'],
       ['Roadmap', '/roadmap'],
       ['Contracting', '/contract'],
       ['Settings', '/data'],

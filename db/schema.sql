@@ -205,7 +205,7 @@ CREATE TABLE project (
   -- COLUMN, which appends, and db/schemaParity.test.ts compares columns by
   -- ordinal_position. Moving it up the list breaks parity, not readability.
   archived         boolean NOT NULL,
-  -- The order a person dragged the Project Estimates cards into. NULL = never
+  -- The order a person dragged the Quotations cards into. NULL = never
   -- placed by hand. NOT `ord`: that is the cost engine's baseline-cutoff walk,
   -- and a display order written there reprices projects. Nothing in
   -- src/engine reads this. Last column for the same parity reason as

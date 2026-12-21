@@ -1,7 +1,7 @@
 // The quarter picker, placed in the page it scopes.
 //
 // IT LEFT THE TOP NAV BECAUSE IT WAS PRESENT ON TWO ROUTES OF SIX. A control
-// that exists on Team and Project Estimates only gave the bar two different
+// that exists on Team and Quotations only gave the bar two different
 // widths, and every link after it moved 132px when the user went anywhere else
 // (measured at every width: docs/audits/2026-12-layout-alignment-audit.md). The
 // nav is now identical on every route, and the quarter is a property of the two

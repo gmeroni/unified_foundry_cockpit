@@ -1,4 +1,4 @@
-// The Project Estimates list's sections.
+// The Quotations list's sections.
 //
 // The test that matters most here is the LAST one. Three of these could pass
 // while the page still dropped a project on the floor, because "is this project

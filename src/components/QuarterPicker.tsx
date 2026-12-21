@@ -1,6 +1,6 @@
 // Quarter picker: a calendar mark + the selected quarter, opening a popover of
 // quarters grouped by year. Placed by QuarterScope.tsx in the hero corner of the
-// two pages it scopes (Team, Project Estimates); it is no longer in the top nav.
+// two pages it scopes (Team, Quotations); it is no longer in the top nav.
 //
 // IT IS THE PAGE'S ONE FILLED INDIGO PILL, which is an IA statement rather than
 // a paint job. Stripi allows exactly one filled pill per band; this is the only

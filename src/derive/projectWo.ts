@@ -2,7 +2,7 @@
 //
 // A project's contract state is PER QUARTER (`woByQuarter`; absent = pipeline),
 // so "which WO is this project on" has no single answer — it has a sequence.
-// The collapsed Project Estimates card answers it with one chip: the distinct
+// The collapsed Quotations card answers it with one chip: the distinct
 // codes in the order the quarters run, so a project that moves from one Work
 // Order to the next reads "WO04 › WO05", not a code repeated per quarter.
 //

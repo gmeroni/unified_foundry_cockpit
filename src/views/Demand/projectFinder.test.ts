@@ -1,4 +1,4 @@
-// Search and sort for the Project Estimates list.
+// Search and sort for the Quotations list.
 //
 // The behaviours worth pinning are the ones a reasonable implementation gets
 // wrong: that an empty query matches everything (so the caller can apply the

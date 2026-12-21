@@ -21,7 +21,7 @@ function renderScope() {
   return render(
     <SelectedQuarterProvider>
       <Announcer />
-      <QuarterScope section="Project Estimates" />
+      <QuarterScope section="Quotations" />
     </SelectedQuarterProvider>,
   );
 }
@@ -52,11 +52,11 @@ describe('QuarterScope announcement', () => {
     renderScope();
     await pickAnotherQuarter(user);
 
-    // 'Project Estimates' is the nav label for /demand. Naming the view is the
+    // 'Quotations' is the nav label for /demand. Naming the view is the
     // content of the announcement: "Q1 2027" alone tells a user their quarter
     // changed, not that the page under them was rebuilt.
     expect(screen.getByRole('status')).toHaveTextContent(
-      /^Q[1-4] 20\d{2} selected\. Project Estimates updated\.$/,
+      /^Q[1-4] 20\d{2} selected\. Quotations updated\.$/,
     );
   });
 

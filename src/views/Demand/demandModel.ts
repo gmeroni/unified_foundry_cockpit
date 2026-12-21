@@ -1,4 +1,4 @@
-// Project Estimates — every figure and every sentence this screen renders, in
+// Quotations — every figure and every sentence this screen renders, in
 // one pass.
 //
 // NOTHING IS DERIVED IN A COMPONENT, for the reason views/Contract/index.tsx

@@ -401,7 +401,7 @@ const LANDMARK: Record<RouteName, { role: Parameters<Page['getByRole']>[0]; name
   // (src/views/Capacity/index.tsx). The tablist is present on this view too, so
   // it could not tell the two views apart.
   roster: { role: 'form', name: 'Add resource' },
-  demand: { role: 'heading', name: 'Project Estimates' },
+  demand: { role: 'heading', name: 'Quotations' },
   // NOT A HEADING AT ALL, and that is the third instance on this branch of
   // the same finding. This view's <h1> is a computed claim now, so "Roadmap"
   // survives only as the NAV LINK's label and no heading by that name exists.

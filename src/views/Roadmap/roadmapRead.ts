@@ -186,7 +186,7 @@ export interface RoadmapRead {
    * The quarter `ctaLabel` names, or null when it names none.
    *
    * Travels WITH the label rather than being re-derived at the call site:
-   * Project Estimates scopes its cards to the selected quarter, so a CTA
+   * Quotations scopes its cards to the selected quarter, so a CTA
    * reading 'Price Q4.26' beside a handler that selects anything else is a
    * button lying about where it goes.
    */
@@ -488,7 +488,7 @@ export function buildRoadmapRead(
         : `All ${quarterCountPhrase(footTotal)} on this horizon sit on a Work Order, through ${coverEndsMonth}. Nothing below needs a signature.`;
 
   // THE CTA NAMES THE QUARTER IT OPENS, AND `ctaQuarter` IS WHY IT CAN.
-  // Project Estimates renders cards for the SELECTED quarter only, so a link
+  // Quotations renders cards for the SELECTED quarter only, so a link
   // reading 'Price Q4.26' that leaves the picker on Q3.26 lands the reader on
   // Q3.26's cards — a button lying about where it goes. `PageHero.primary`
   // takes `href` and `onClick` together now (it did not when this screen was
@@ -515,7 +515,7 @@ export function buildRoadmapRead(
     ? 'Price the horizon'
     : ctaQuarter !== null
       ? `Price ${ctaQuarter}${tail.length > 1 ? ' onward' : ''}`
-      : 'Open Project Estimates';
+      : 'Open Quotations';
 
   const fieldClaim =
     cutIndex === null

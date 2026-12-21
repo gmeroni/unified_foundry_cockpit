@@ -8,7 +8,7 @@
 //
 // THE QUARTER PICKER IS NOT IN THE BAR. It used to ride in the first cluster,
 // present on two routes and absent on four, so every link after it moved 132px
-// when you left Team or Project Estimates. It renders in the page it scopes
+// when you left Team or Quotations. It renders in the page it scopes
 // (QuarterScope.tsx).
 
 import type { ReactNode } from 'react';

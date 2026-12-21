@@ -137,7 +137,7 @@ describe('RouteError', () => {
   });
 
   it('leaks no part of a message that dumps the failing component’s props', () => {
-    render(<RouteError error={thrown(PROP_DUMP)} reset={() => {}} heading="Project Estimates" />);
+    render(<RouteError error={thrown(PROP_DUMP)} reset={() => {}} heading="Quotations" />);
     const text = screen.getByRole('alert').textContent ?? '';
     expect(text).not.toContain('Northwind');
     expect(text).not.toContain('1120');

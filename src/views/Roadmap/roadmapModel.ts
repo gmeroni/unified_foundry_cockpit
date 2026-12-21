@@ -237,7 +237,7 @@ export interface RoadmapMember {
   firstMonth: MonthKey;
   lastMonth: MonthKey;
   /**
-   * The quarter to select before navigating to Project Estimates — see
+   * The quarter to select before navigating to Quotations — see
    * {@link firstEstimatedQuarter}.
    */
   targetQuarter: string;
@@ -548,15 +548,15 @@ function monthKeyOf(date: Date): MonthKey {
 }
 
 /**
- * The quarter to put the picker on before navigating to Project Estimates.
+ * The quarter to put the picker on before navigating to Quotations.
  *
  * Without this the deep link is dead for exactly the projects a roadmap makes
- * you want to click: Project Estimates renders a full `ProjectCard` — the thing
+ * you want to click: Quotations renders a full `ProjectCard` — the thing
  * that carries `id="project-card-…"` — only for projects with effort in the
  * SELECTED quarter. Everything else is not on that page at all, so the hash
  * matches nothing and the click appears to do nothing.
  *
- * THIS CARRIES MORE WEIGHT THAN IT USED TO. Project Estimates once listed the
+ * THIS CARRIES MORE WEIGHT THAN IT USED TO. Quotations once listed the
  * out-of-quarter projects in a section at the foot of the page, so a dead hash
  * at least landed somewhere the project was named. That section is gone, and
  * this function is now the only thing standing between a roadmap click and a

@@ -21,5 +21,5 @@ export default function DemandError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return <RouteError error={error} reset={reset} heading="Project Estimates" assureDataIsSafe />;
+  return <RouteError error={error} reset={reset} heading="Quotations" assureDataIsSafe />;
 }

@@ -67,7 +67,7 @@ const round4 = (v: number): number => Math.round(v * 1e4) / 1e4;
  * off the standard list still forms a group -- and with the list alone, no
  * story could ever match it: its group would read "no DevOps work" however its
  * stories are tagged. Filling the list in part would silently empty those
- * groups. Off-list names are drift the Project Estimates page already reports;
+ * groups. Off-list names are drift the Quotations page already reports;
  * they are not a reason to drop the effort.
  */
 export function matchNames(projectNames: ProjectName[], projects: NamedProject[]): NameRef[] {

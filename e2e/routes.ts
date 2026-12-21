@@ -145,13 +145,13 @@ export function routeUrl(name: RouteName): string {
  * are the suite's entire model of "how you get to a view" and they have to agree.
  * Team's nav link serves both of its views, so `roster` carries the same label
  * (a test that wants the roster clicks the link and then the "Weekly roster" tab);
- * Demand's link and heading are both "Project Estimates", so tests that want the
+ * Demand's link and heading are both "Quotations", so tests that want the
  * link must ask for the link role.
  */
 export const NAV_LABEL: Record<RouteName, string> = {
   cockpit: 'Team',
   roster: 'Team',
-  demand: 'Project Estimates',
+  demand: 'Quotations',
   roadmap: 'Roadmap',
   plans: 'Delivery Monitor',
   contract: 'Contracting',

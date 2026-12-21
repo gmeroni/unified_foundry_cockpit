@@ -59,14 +59,14 @@ describe('changeUnits', () => {
     ]);
   });
 
-  it('puts an estimate cell on Project Estimates', () => {
+  it('puts an estimate cell on Quotations', () => {
     const row = s().data.estimateRows[0]!;
     const month = s().data.estimateMonths[0]!;
     const units = pagesFor(() => s().setEstimate(row.id, month, 3.25));
     expect(units).toEqual([['estimates']]);
   });
 
-  it('puts a project attribute on Project Estimates', () => {
+  it('puts a project attribute on Quotations', () => {
     const project = s().data.projects[0]!;
     expect(pagesFor(() => s().updateProject(project.id, { descoped: !project.descoped }))).toEqual([
       ['estimates'],

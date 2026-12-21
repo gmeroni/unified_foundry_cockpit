@@ -165,7 +165,7 @@ export async function exportProjectsSummaryImage(params: ProjectsSummaryParams):
   ctx.textAlign = 'left';
   ctx.font = `600 22px ${FONT}`;
   ctx.fillStyle = INK;
-  ctx.fillText('Project Estimates — summary', COL_NAME_X, y);
+  ctx.fillText('Quotations — summary', COL_NAME_X, y);
 
   // Subtitle.
   y += 24;

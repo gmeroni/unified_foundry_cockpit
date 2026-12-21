@@ -468,7 +468,7 @@
  * moves the left edge. The nav reads the same value (`--nav-cap`, above).
  *
  * `.layout` IS STILL THE ONLY WAY TO SPEND THE WIDTH. It is defined in
- * styles/app.css and declared by the Team, Project Estimates, Contract and
+ * styles/app.css and declared by the Team, Quotations, Contract and
  * Roadmap pages.
   */
 .shell__content {

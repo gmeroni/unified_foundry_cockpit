@@ -12,7 +12,7 @@
 //                     feed, GET /api/monitor, which has no money in it (A3).
 //   tlReaderPending   Project Planning view, nothing else. Never receives the
 //                     snapshot; a cockpit address sends them to Project Planning.
-//   estimatesEditor   Team view, Project Estimates edit. The server takes their
+//   estimatesEditor   Team view, Quotations edit. The server takes their
 //                     estimate edit and refuses their Team edit, by diffing the
 //                     stored snapshot against the incoming one
 //                     (src/state/pageOwnership.ts).
@@ -49,7 +49,7 @@ test.describe('a Delivery Monitor-only person', () => {
     await expect(bar.getByRole('link', { name: 'Delivery Monitor', exact: true })).toBeVisible();
     for (const name of [
       'Team',
-      'Project Estimates',
+      'Quotations',
       'Roadmap',
       'Contracting',
       'Project Planning',
@@ -194,7 +194,7 @@ test.describe('saving with edit on one page and view on another', () => {
   }) => {
     const api = await personaSessionRequest(playwright, baseURL as string, 'estimatesEditor');
     try {
-      // Project Estimates: edit. A project rename is theirs to make.
+      // Quotations: edit. A project rename is theirs to make.
       const first = await readState(api);
       const renamed = structuredClone(first.data);
       renamed.projects[0]!.name = `${renamed.projects[0]!.name} (renamed)`;
@@ -233,7 +233,7 @@ test.describe('the admin grid', () => {
       'Financials',
       'Planning',
       'Team',
-      'Project Estimates',
+      'Quotations',
       'Roadmap',
       'Contracting',
       'Delivery Monitor',

@@ -129,7 +129,7 @@ describe('a horizon that runs past its cover', () => {
     expect(read.lede).toBe(
       'Cover ends Sep 26. Three project-quarters fall past it. One renegotiation, not three.',
     );
-    // THE LABEL AND THE QUARTER TRAVEL AS A PAIR. Project Estimates scopes
+    // THE LABEL AND THE QUARTER TRAVEL AS A PAIR. Quotations scopes
     // its cards to the selected quarter, so a CTA naming one quarter beside a
     // handler selecting another is a button lying about where it goes.
     expect(read.ctaLabel).toBe('Price Q4.26');

@@ -233,7 +233,7 @@ describe('UserActions: the grant cells', () => {
     await user.click(saveButton());
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(`Not saved: Project Estimates. ${REFUSED_409}`);
+    expect(alert).toHaveTextContent(`Not saved: Quotations. ${REFUSED_409}`);
     expect(alert).toHaveTextContent('Saved before it: Team.');
     expect(alert).toHaveTextContent('Not sent: Contracting.');
     expect(fetchMock).toHaveBeenCalledTimes(2);

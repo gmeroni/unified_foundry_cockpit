@@ -84,7 +84,7 @@ is using; this is a settled rule with a recorded bug behind it.
   store and writers serialise on an advisory lock.
 - **Auth0 owns identity; this app owns authorisation.** Passkey-only; a session
   that did not come from a passkey is refused even if Auth0 accepted it. Access is
-  granted **per page**: each of the eight pages of the bar (Team, Project Estimates,
+  granted **per page**: each of the eight pages of the bar (Team, Quotations,
   Roadmap, Contracting, Financials settings, Delivery Monitor, Project Planning,
   Planning settings) holds `none`, `view` or `edit` per person, and `admin` holds
   edit everywhere plus the admin page. Roadmap has no edit; Planning settings has no

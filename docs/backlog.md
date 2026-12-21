@@ -237,9 +237,9 @@ step is a checklist rather than a debugging session.
   quarter shows the all-red heatmap with no explanation, which is the same
   confusion in a place the default no longer sends you.
 
-## Surfaced by making project estimates findable (2026-09-15)
+## Surfaced by making quotations findable (2026-09-15)
 
-The Project Estimates page now groups the selected quarter's cards into
+The Quotations page now groups the selected quarter's cards into
 Contracted / Pipeline / Descoped and lists everything staffed in OTHER quarters
 at the foot of the page, searchable across all of them. That closed the reported
 problem -- an estimate written for Q3.26 was not merely far down a list, it was
@@ -277,7 +277,7 @@ oracle:live` is byte-identical before and after a project is marked.
   Archived is excluded from `computeCost` (`classifyCells` AND the descoped
   phase, so a project that is both subtracts nothing), `demandBySkillMonth`,
   `deriveOfficialContract`, both Contract panels, and the global
-  `estimateMonths` union. It is a shelf at the foot of Project Estimates,
+  `estimateMonths` union. It is a shelf at the foot of Quotations,
   collapsed by default, searchable, with Unarchive on the collapsed row.
 
   _Accept (met):_ the oracle and every seed-pinned euro is unchanged -- nothing
