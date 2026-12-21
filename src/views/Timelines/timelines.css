@@ -7,6 +7,11 @@
    Shared bits (.tl-sr, .tl-muted, .tl-chip, .tl-linkbtn) live in surfaces.css;
    this sheet adds only what the shell, Home and the board frame need.
 
+   THE BOARD IS THE ONE EXCEPTION TO THE PAGE CAP. An editable Gantt is an axis;
+   it takes the width. The board keeps its LEFT edge on the frame (the wordmark
+   and the h1 still line up) and its right edge runs out to the viewport gutter
+   at every width. See "Board frame" below.
+
    Modals portal to <body>, outside the page's .tl-root, so each dialog body is
    wrapped in its own .tl-root element and these rules still apply. */
 
@@ -768,6 +773,41 @@
   min-block-size: 480px;
 }
 
+/* THE BOARD TAKES THE WIDTH. The shell caps a page at --page-max (1480) and, from
+   2560, caps its children at --page-col (1800) left-aligned. That cap is about
+   ROWS (DESIGN.md, "The 1800 cap is about ROWS"); a time axis is not a column of
+   rows and wants every pixel. So the board keeps its left edge where the frame
+   puts it and grows its RIGHT edge out to the viewport gutter:
+
+     width = 100% of the content box + the empty margin to the right of the frame
+     margin = max(0, (100vw - frameMax) / 2),  frameMax = --page-max, --page-wide from 2560
+
+   which is 100vw - left edge - gutter, at 1280 (+0), 1920 (+220), 2560 (+0, the
+   frame is already --page-wide), 3440 (+380).
+
+   WHY `vw` AND NOT 100%: a percentage resolves against the content box, which is
+   what we are extending, and nothing above it is a container to measure. `100vw`
+   counts a vertical scrollbar, but only inside the margin term, so a scrollbar of
+   width S moves the right edge by S/2 into the gutter (>= 16px) and never past
+   the viewport: no horizontal page overflow. The page itself does not scroll
+   vertically (the board is 100dvh less the nav), so in practice S is 0.
+
+   SPECIFICITY (0,4,0): .tl-root + .tl-main + .tl-board + .tl-board. The shell's
+   ultrawide cap `.shell__content > :not(.layout):not(.meas)` is (0,3,0), and an
+   override of it with three classes ties on weight and the source order of two
+   different sheets decides. The doubled class is deliberate; see
+   scripts/specificity.test.mjs. */
+.tl-root .tl-main > .tl-board.tl-board {
+  max-inline-size: none;
+  inline-size: calc(100% + max(0px, (100vw - var(--page-max)) / 2));
+}
+
+@media (min-width: 2560px) {
+  .tl-root .tl-main > .tl-board.tl-board {
+    inline-size: calc(100% + max(0px, (100vw - var(--page-wide)) / 2));
+  }
+}
+
 .tl-root .tl-board > * {
   flex: none;
 }
@@ -971,8 +1011,10 @@
     display: none;
   }
 
-  .tl-root .tl-board {
+  .tl-root .tl-board,
+  .tl-root .tl-main > .tl-board.tl-board {
     block-size: auto;
+    inline-size: auto;
   }
 
   .tl-root .tl-board__scroller {
