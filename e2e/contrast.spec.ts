@@ -146,15 +146,17 @@ const THEMES: readonly Theme[] = ['light', 'dark'];
  * These elements' own animations only, never `document.getAnimations()`: the
  * probe's `settle` records why a whole-document wait cost minutes. A cancelled
  * animation rejects `finished`; that also means it is no longer playing.
+ *
+ * A string, not a function, like frame.spec.ts's: this file compiles under
+ * tsconfig.node.json, which has no DOM lib.
  */
 async function entranceDone(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      Array.from(document.querySelectorAll('main.shell__content, .ui-enter'))
-        .flatMap((el) => el.getAnimations())
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
-  );
+  await page.evaluate(`(async () => {
+    const animations = Array.from(
+      document.querySelectorAll('main.shell__content, .ui-enter'),
+    ).flatMap((el) => el.getAnimations());
+    await Promise.all(animations.map((a) => a.finished.catch(() => undefined)));
+  })()`);
 }
 
 /**
