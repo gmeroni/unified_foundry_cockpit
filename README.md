@@ -200,8 +200,17 @@ else crosses.
 
 ### Signing in
 
-There is **no password**. The tenant has a **passkey-only** connection, and a
-session that did not come from a passkey is refused even if Auth0 accepted it.
+There is **no password**, and a session that did not come from a passkey is
+refused even if Auth0 accepted it.
+
+**The front door is `/sign-in`, not Auth0.** A signed-out visitor to any page
+lands there (`refuse()` in `server/auth/gate.ts`; `returnTo` is cleaned by
+`server/auth/return-to.ts`). It has two doors: **Sign in with your passkey**
+(`/auth/login?returnTo=…`) and **Create your account**
+(`/auth/login?screen_hint=signup&returnTo=…`; `screen_hint=signup` is the one
+extra parameter the gate lets through to Auth0). Three steps tell a new person
+what happens next, administrator approval included. The doors are plain anchors,
+so nothing prefetches a login transaction.
 
 `server/auth/passkey.ts` judges that from a **namespaced claim an Auth0
 post-login Action writes** — `https://cockpit.unified-foundry/authn_methods`,
@@ -226,13 +235,24 @@ names the **wrong** method (`pwd`, `federated`) still goes straight to
 `/denied`, and API paths still get a 403. The refusal log line prints both raw
 values, `amr=` and the claim.
 
-Two layers, because they fail differently. The tenant having no password
-connection is what stops an account being password-guessable at all; that is a
-dashboard setting anyone with the dashboard can change in one click, with no
-diff, no review and no deploy. The `amr` check is the half that lives in git,
-and it is a tenant-drift alarm as much as a gate — the refusal names the actual
-`amr` in the server log, so a tenant that has drifted is diagnosed from one
-line.
+**The tenant cannot switch passwords off.** Auth0 keeps password enabled on any
+database connection that offers passkeys. So the tenant takes away every
+password path it can: password **sign-up is blocked** (a new account can only
+be made with a passkey), there is no "Forgot password", the screens say passkey,
+and the password screens say they are refused. An account made before the block
+can still sign in with its password at Auth0; that session goes to `/denied`,
+and Auth0 offers a passkey right after the password sign-in, which is the
+recovery `/denied` describes. `infra/auth0/` records every setting, why, and the
+commands to re-apply it.
+
+Two layers, because they fail differently. The tenant settings are what make a
+password account hard to create; anyone with the dashboard can change them in
+one click, with no diff, no review and no deploy. The claim check is the half
+that lives in git, and it is a tenant-drift alarm as much as a gate: the refusal
+log line names the actual methods, so a tenant that has drifted is diagnosed
+from one line. **The Action drifts too.** On 2026-12-21 the production tenant
+had no Actions at all, so every sign-in failed closed; `infra/auth0/README.md`
+says how to check and re-install it.
 
 **A lost credential is reset by an administrator in the Auth0 dashboard**, not
 by a code path here. There is deliberately no recovery flow to attack. Passkeys
