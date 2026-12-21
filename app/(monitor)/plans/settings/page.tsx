@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: 'Planning settings' };
 // as they may read the burn it drives.
 //
 // `canEdit` is a HINT (a viewer sees the factor as text), computed as
-// app/(cockpit)/plans/page.tsx computes it. The authority is PUT /api/state.
+// app/(monitor)/plans/page.tsx computes it. The authority is POST /api/monitor.
 //
 // THE PAGE IS COMPOSED HERE, the tabs and the panel handed to the view as
 // children, because a view may not reach into another view (src/views/PlansSettings

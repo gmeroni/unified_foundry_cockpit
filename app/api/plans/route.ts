@@ -28,8 +28,7 @@ import { failureReference } from '../../../db/reference.ts';
 import { insertSourceImport, parsePlanSourceUpload, readPlanSources } from '../../../db/sources.ts';
 import { accessUser, type Access } from '../../../server/auth/access.ts';
 import { apiAccess, openStore } from '../../../server/auth/guard.ts';
-import { refusal, requirePage } from '../../../server/auth/page-access.ts';
-import { apiGrants } from '../../../server/auth/page-guard.ts';
+import { requireApiPage } from '../../../server/auth/page-guard.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,21 +88,9 @@ async function readCapped(request: NextRequest): Promise<Body> {
   return { ok: true, text: new TextDecoder().decode(bytes) };
 }
 
-/**
- * Delivery Monitor's own data: view to read it, edit to import into it.
- *
- * ANONYMOUS AND THE OTHER REFUSALS ARE DECIDED BEFORE ANY GRANT IS READ, so a
- * stranger's request opens no store. A signed-in one reads its grants first.
- */
-async function requireMonitor(
-  access: Access,
-  need: 'view' | 'edit',
-  where: string,
-): Promise<Response | null> {
-  if (access.status !== 'signed-in') return refusal(access);
-  const gate = await apiGrants(access, where);
-  if (!gate.ok) return gate.response;
-  return requirePage(access, gate.grants, 'delivery_monitor', need);
+/** Delivery Monitor's own data: view to read it, edit to import into it. */
+function requireMonitor(access: Access, need: 'view' | 'edit', where: string) {
+  return requireApiPage(access, 'delivery_monitor', need, where);
 }
 
 export async function GET(request: NextRequest): Promise<Response> {

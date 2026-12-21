@@ -73,9 +73,10 @@ export default async function CockpitLayout({ children }: { children: React.Reac
   // does: `BootGate` below renders the whole snapshot -- client projects with
   // euro contract values and named people, ~124 KB -- into this document's
   // React Server Component payload. Exactly the bytes the endpoint returns, so
-  // exactly the endpoint's rule: view on a Financials page or on Delivery
-  // Monitor (src/domain/pages.ts `readsSnapshot`, where the admin page's
-  // disclosure is argued).
+  // exactly the endpoint's rule: view on a Financials page (src/domain/pages.ts
+  // `readsSnapshot`, where the admin page's disclosure is argued). Delivery
+  // Monitor is not one of these pages since A3: it lives in app/(monitor)/ and
+  // reads its own feed.
   //
   // server/auth/access.ts carries the argument, and Next's own proxy
   // documentation is the short version of it: "A matcher change or a refactor
@@ -91,8 +92,8 @@ export default async function CockpitLayout({ children }: { children: React.Reac
   // OUTSIDE `<Suspense>` AND ABOVE `BootGate`, so a request that will be
   // refused does not cause a snapshot read on its way to being refused -- which
   // is the other half of what this route group exists for. A person who can
-  // open only Project Planning is sent there; one who can open nothing lands on
-  // /no-access. e2e/page-access.spec.ts drives both.
+  // open only Project Planning or Delivery Monitor is sent there; one who can
+  // open nothing lands on /no-access. e2e/page-access.spec.ts drives both.
   return (
     <GuardedSurface surface="cockpit" allows={readsSnapshot}>
       <Suspense fallback={<BootPending />}>

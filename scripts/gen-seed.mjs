@@ -171,7 +171,7 @@ async function fromLegacyTs() {
   });
 
   const db = await openMemoryDb();
-  await db.transact((tx) => writeSnapshot(tx, frozen, 0));
+  await db.transact((tx) => writeSnapshot(tx, frozen, 0, { monitor: 'replace' }));
   const header = [
     '-- THE SEED DATASET: the demo data a fresh database starts from.',
     '--',

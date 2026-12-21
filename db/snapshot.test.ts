@@ -7,12 +7,13 @@
 // store. That matters here for a boring reason: booting PGlite is about a second
 // and this file used to open twenty of them.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { openMemoryDb, type PgDatabase } from './pg.ts';
 import {
   assembleSnapshot,
   CLEAR_ORDER,
   hasSnapshot,
+  MONITOR_TABLES,
   readRevision,
   writeSnapshot,
 } from './snapshot.ts';
@@ -31,6 +32,15 @@ afterAll(async () => {
 
 const store = (data: AppState, revision = 1): Promise<number> =>
   db.transact((tx) => writeSnapshot(tx, data, revision));
+
+/** A full copy: the Monitor's settings too (`push:live`, `gen:seed`). */
+const storeFull = (data: AppState, revision = 1): Promise<number> =>
+  db.transact((tx) => writeSnapshot(tx, data, revision, { monitor: 'replace' }));
+
+async function roundTripFull(data: AppState, revision = 1): Promise<AppState> {
+  await storeFull(data, revision);
+  return (await assembleSnapshot(db)).data;
+}
 
 async function roundTrip(data: AppState, revision = 1): Promise<AppState> {
   await store(data, revision);
@@ -412,7 +422,22 @@ describe('CLEAR_ORDER', () => {
       'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
     tl_op:
       'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    // A3: read INTO the snapshot, but written by Delivery Monitor's ops, so a
+    // Financials tab holding an old copy cannot put back a rule the Monitor removed.
+    devops_tag_rule:
+      'Delivery Monitor settings (A3): written one op at a time by POST /api/monitor, and by a full copy',
+    burn_archive:
+      'Delivery Monitor settings (A3): written one op at a time by POST /api/monitor, and by a full copy',
+    delivery_config:
+      'Delivery Monitor settings (A3): a singleton row; written by POST /api/monitor and by a full copy',
   };
+
+  it('lists every Monitor table here, and CLEAR_ORDER clears none of them', () => {
+    for (const table of MONITOR_TABLES) {
+      expect(table in NOT_IN_THE_SNAPSHOT, table).toBe(true);
+      expect(CLEAR_ORDER).not.toContain(table);
+    }
+  });
 
   it('clears every table that IS part of the snapshot', async () => {
     const rows = await db.query<{ table_name: string }>(
@@ -514,21 +539,33 @@ describe('tagRules', () => {
     { tag: 'Alpha', projectName: 'Lumen' },
   ];
 
-  it('round-trips the rules in array order, null included', async () => {
-    const seed = seedState();
-    expect((await roundTrip({ ...seed, tagRules: rules })).tagRules).toEqual(rules);
+  // Each test here writes Monitor rows, which a plain save leaves behind; put the
+  // seed's back so the rest of the file starts where it expects.
+  afterEach(async () => {
+    await storeFull(seedState());
   });
 
-  it('clears a removed rule on the next whole-snapshot write (CLEAR_ORDER)', async () => {
+  it('round-trips the rules in array order, null included, through a full copy', async () => {
     const seed = seedState();
-    await store({ ...seed, tagRules: rules });
-    expect((await roundTrip({ ...seed, tagRules: rules.slice(1) }, 2)).tagRules).toEqual(
+    expect((await roundTripFull({ ...seed, tagRules: rules })).tagRules).toEqual(rules);
+  });
+
+  it('clears a removed rule on the next full copy', async () => {
+    const seed = seedState();
+    await storeFull({ ...seed, tagRules: rules });
+    expect((await roundTripFull({ ...seed, tagRules: rules.slice(1) }, 2)).tagRules).toEqual(
       rules.slice(1),
     );
   });
 
+  it('is left alone by a plain save, whatever the saved copy says (A3)', async () => {
+    const seed = seedState();
+    await storeFull({ ...seed, tagRules: rules });
+    expect((await roundTrip({ ...seed, tagRules: [] }, 2)).tagRules).toEqual(rules);
+  });
+
   it('refuses the same tag twice -- the primary key', async () => {
-    await expect(store({ ...seedState(), tagRules: [rules[0]!, rules[0]!] })).rejects.toThrow(
+    await expect(storeFull({ ...seedState(), tagRules: [rules[0]!, rules[0]!] })).rejects.toThrow(
       /devops_tag_rule_pkey/,
     );
   });
@@ -582,32 +619,45 @@ describe('planLinks', () => {
 describe('deliveryConfig and burnArchive (schema v16)', () => {
   const archive = [{ projectName: 'Lumen' }, { projectName: 'Alpha' }];
 
-  it('round-trips the factor', async () => {
-    const seed = seedState();
-    expect((await roundTrip({ ...seed, deliveryConfig: { mdPerSp: 0.8 } })).deliveryConfig).toEqual(
-      {
-        mdPerSp: 0.8,
-      },
-    );
+  afterEach(async () => {
+    await storeFull(seedState());
   });
 
-  it('round-trips the archive in array order and clears a removed entry (CLEAR_ORDER)', async () => {
+  it('round-trips the factor through a full copy', async () => {
     const seed = seedState();
-    expect((await roundTrip({ ...seed, burnArchive: archive })).burnArchive).toEqual(archive);
-    await store({ ...seed, burnArchive: archive });
-    expect((await roundTrip({ ...seed, burnArchive: archive.slice(1) }, 2)).burnArchive).toEqual(
-      archive.slice(1),
-    );
+    const after = await roundTripFull({ ...seed, deliveryConfig: { mdPerSp: 0.8 } });
+    expect(after.deliveryConfig).toEqual({ mdPerSp: 0.8 });
+  });
+
+  it('round-trips the archive in array order and clears a removed entry on a full copy', async () => {
+    const seed = seedState();
+    expect((await roundTripFull({ ...seed, burnArchive: archive })).burnArchive).toEqual(archive);
+    expect(
+      (await roundTripFull({ ...seed, burnArchive: archive.slice(1) }, 2)).burnArchive,
+    ).toEqual(archive.slice(1));
+  });
+
+  it('keeps both on a plain save, whatever the saved copy says (A3)', async () => {
+    const seed = seedState();
+    await storeFull({ ...seed, deliveryConfig: { mdPerSp: 0.8 }, burnArchive: archive });
+    const after = await roundTrip({ ...seed, deliveryConfig: { mdPerSp: 1 }, burnArchive: [] }, 2);
+    expect(after.deliveryConfig).toEqual({ mdPerSp: 0.8 });
+    expect(after.burnArchive).toEqual(archive);
+  });
+
+  it('still has a factor after a plain save into an empty table', async () => {
+    await db.query('DELETE FROM delivery_config');
+    expect((await roundTrip(seedState(), 2)).deliveryConfig).toEqual({ mdPerSp: 1 });
   });
 
   it('refuses the same name twice -- the primary key', async () => {
     await expect(
-      store({ ...seedState(), burnArchive: [archive[0]!, archive[0]!] }),
+      storeFull({ ...seedState(), burnArchive: [archive[0]!, archive[0]!] }),
     ).rejects.toThrow(/burn_archive_pkey/);
   });
 
   it('refuses a factor of 0 -- the CHECK', async () => {
-    await expect(store({ ...seedState(), deliveryConfig: { mdPerSp: 0 } })).rejects.toThrow(
+    await expect(storeFull({ ...seedState(), deliveryConfig: { mdPerSp: 0 } })).rejects.toThrow(
       /delivery_config/,
     );
   });

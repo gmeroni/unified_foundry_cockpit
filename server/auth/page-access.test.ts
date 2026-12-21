@@ -168,9 +168,9 @@ describe('adminAccessOutcome', () => {
 describe('the API helpers', () => {
   const someone = signedIn(user('auth0|s', 'viewer'));
 
-  it('lets any Financials view or Delivery Monitor view read the snapshot, and nothing else', () => {
+  it('lets any Financials view read the snapshot, and nothing else: not Delivery Monitor (A3)', () => {
     expect(readsSnapshot(someone, grants({ contracting: 'view' }))).toBe(true);
-    expect(readsSnapshot(someone, grants({ delivery_monitor: 'view' }))).toBe(true);
+    expect(readsSnapshot(someone, grants({ delivery_monitor: 'edit' }))).toBe(false);
     expect(
       readsSnapshot(someone, grants({ project_planning: 'edit', planning_settings: 'edit' })),
     ).toBe(false);

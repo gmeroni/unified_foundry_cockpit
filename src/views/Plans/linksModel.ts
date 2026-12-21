@@ -26,7 +26,8 @@
 import type { DevopsItem, PlanLink, PlanProject, TagRule } from '@/domain/plan';
 import { projectNameKey } from '@/derive/projectNames';
 import { matchStories } from '@/engine/devopsMatch';
-import type { ID, Project } from '@/domain/types';
+import type { ID } from '@/domain/types';
+import type { QuotedProject } from '@/domain/monitor';
 import { formatMD } from '@/lib/format';
 import { matchesQuery, normalizeQuery } from '@/derive/projectSearch';
 import type { PlansModel } from './plansModel';
@@ -71,16 +72,16 @@ export interface PlanRow {
 /** The quotations linked to one plan, in the cockpit's order. */
 export function linkedProjects(
   planId: string,
-  projects: Project[],
+  projects: QuotedProject[],
   planLinks: PlanLink[],
-): Project[] {
+): QuotedProject[] {
   const ids = new Set(planLinks.filter((l) => l.planId === planId).map((l) => l.projectId));
   return projects.filter((p) => ids.has(p.id));
 }
 
 export function planRows(
   plans: PlanProject[],
-  projects: Project[],
+  projects: QuotedProject[],
   planLinks: PlanLink[],
 ): PlanRow[] {
   return plans.map((plan) => {
@@ -99,7 +100,7 @@ export function planRows(
 }
 
 export interface TrayItem {
-  project: Project;
+  project: QuotedProject;
   /** Names of the plans it is on (stale plan ids carry no name and are left out). */
   planNames: string[];
   /** True when it has any entry in planLinks, stale or not. */
@@ -117,7 +118,7 @@ export interface Tray {
 }
 
 export interface TrayInput {
-  projects: Project[];
+  projects: QuotedProject[];
   planLinks: PlanLink[];
   plans: PlanProject[];
   selectedPlanId: string | null;
@@ -160,7 +161,7 @@ export function trayItems({
 /** Other plans the given quotations are on, by name, for the selected plan's card. */
 export function alsoLinkedTo(
   planId: string,
-  members: Project[],
+  members: QuotedProject[],
   planLinks: PlanLink[],
   plans: PlanProject[],
 ): string[] {

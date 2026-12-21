@@ -212,7 +212,8 @@ async function seedExtracts(withClosedDates: boolean): Promise<void> {
 
 beforeAll(async () => {
   db = await openMemoryDb();
-  await db.transact((tx) => writeSnapshot(tx, baseState(), 1));
+  // A full copy: the Monitor settings in baseState() (the factor) must land too.
+  await db.transact((tx) => writeSnapshot(tx, baseState(), 1, { monitor: 'replace' }));
 });
 afterAll(async () => {
   await db.close();

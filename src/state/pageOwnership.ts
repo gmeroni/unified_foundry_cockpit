@@ -19,8 +19,12 @@
  *   Contracting          a SOW's overrideValue, and nothing else
  *   Financials settings  skillProfiles, sows, rateConfig, businessDayOverrides,
  *                        projectNames, period, schemaVersion, meta
- *   Delivery Monitor     planLinks, tagRules, deliveryConfig, burnArchive
+ *   Delivery Monitor     planLinks (parked with planning; read-only on the Monitor)
  *   Roadmap              nothing: it has no store action
+ *   nobody               tagRules, deliveryConfig, burnArchive. The Monitor writes
+ *                        them through /api/monitor since A3 and a snapshot save
+ *                        does not store them (db/snapshot.ts MONITOR_TABLES), so a
+ *                        tab's stale copy is no change at all, not a refused one.
  * Two cross-page effects are allowed rather than refused, because the store
  * does them for the user: renaming a standard project name on Financials
  * settings renames the projects that carry it, and removing a project prunes
@@ -193,21 +197,23 @@ const RULES: Record<keyof AppState, FieldRule> = {
     const kept = prev.planLinks.filter((l) => live.has(l.projectId));
     return sameSet(kept, next.planLinks) ? [] : [{ what: 'plan links', pages: MONITOR }];
   },
-  tagRules: unordered('tagRules', 'tag rules', MONITOR),
-  deliveryConfig: ordered('deliveryConfig', 'the story-point conversion', MONITOR),
-  burnArchive: unordered('burnArchive', 'the burn archive', MONITOR),
+  // Not stored by a snapshot save (see the header), so never a change.
+  tagRules: () => [],
+  deliveryConfig: () => [],
+  burnArchive: () => [],
 };
 
 /**
- * The pages that own something in the snapshot. Roadmap owns nothing, so edit
- * on it would not widen anything.
+ * The pages that own something a snapshot save can change. Roadmap owns
+ * nothing, so edit on it would not widen anything. Delivery Monitor is not here
+ * since A3: its settings go through /api/monitor, and the plan links it owns are
+ * parked and cannot be edited from its page.
  */
 export const SNAPSHOT_OWNERS: readonly PageId[] = [
   'team',
   'estimates',
   'contracting',
   'financials_settings',
-  'delivery_monitor',
 ];
 
 /** Edit on every owner: nothing this person sends can be out of scope, so skip the diff. */

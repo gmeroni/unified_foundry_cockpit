@@ -94,7 +94,11 @@ try {
   // ---------------------------------------------------------------------
   // 3. the round trip
   // ---------------------------------------------------------------------
-  await target.transact((tx) => writeSnapshot(tx, sourceSnapshot.data, sourceSnapshot.revision));
+  await target.transact((tx) =>
+    writeSnapshot(tx, sourceSnapshot.data, sourceSnapshot.revision, {
+      monitor: 'replace',
+    }),
+  );
   const after = await readAllRows(target, layout);
   const targetSnapshot = await assembleSnapshot(target);
 

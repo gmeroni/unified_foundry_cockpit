@@ -114,16 +114,23 @@ describe('changeUnits', () => {
     expect(pagesFor(() => s().setBusinessDayOverride(month, 7))).toEqual([['financials_settings']]);
   });
 
-  it('puts links, tag rules, the SP factor and the burn archive on Delivery Monitor', () => {
+  it('puts links on Delivery Monitor', () => {
     const project = s().data.projects[0]!;
     expect(pagesFor(() => s().linkPlan(project.id, 'plan-x'))).toEqual([['delivery_monitor']]);
-    expect(pagesFor(() => s().setTagRule('some-tag', project.name))).toEqual([
-      ['delivery_monitor'],
-    ]);
-    expect(pagesFor(() => s().setMdPerSp(s().data.deliveryConfig.mdPerSp + 1))).toEqual([
-      ['delivery_monitor'],
-    ]);
-    expect(pagesFor(() => s().archiveBurnName('Some burn name'))).toEqual([['delivery_monitor']]);
+  });
+
+  // A3: a snapshot save no longer writes these (db/snapshot.ts MONITOR_TABLES), so
+  // a difference in them is no change at all. A Financials tab holding an old copy
+  // must not be refused for a rule the Monitor changed after it booted.
+  it('counts no change for the Monitor settings: a snapshot save does not write them', () => {
+    const data = s().data;
+    const moved: AppState = {
+      ...data,
+      tagRules: [{ tag: 'some-tag', projectName: null }],
+      deliveryConfig: { mdPerSp: data.deliveryConfig.mdPerSp + 1 },
+      burnArchive: [{ projectName: 'Some burn name' }],
+    };
+    expect(changeUnits(data, moved)).toEqual([]);
   });
 
   it('accepts a recomputed horizon as no change of its own, and refuses an invented one', () => {

@@ -1,8 +1,8 @@
 'use client';
 
-// A CLIENT BOUNDARY OF ITS OWN: app/(cockpit)/plans/settings/page.tsx is a server
+// A CLIENT BOUNDARY OF ITS OWN: app/(monitor)/plans/settings/page.tsx is a server
 // component and imports this panel directly, so without the directive its hooks
-// (useState, useCommittedDraft, the store) would be compiled as server code.
+// (useState, useCommittedDraft, the feed) would be compiled as server code.
 //
 // DevOps conversion — how many man-days one story point is worth.
 //
@@ -24,15 +24,20 @@
 // stricter (the rate card allows zero). The refusal is announced once, by
 // useCommittedDraft through the app's persistent live region.
 //
+// THE FACTOR IS THE MONITOR FEED'S (src/state/monitorFeed.tsx), not the cockpit
+// store's: a `config.set` op, shown at once and saved by POST /api/monitor. Until
+// the feed has answered there is no committed value to edit, so the panel says
+// it is reading rather than offering a box that would start from a guess.
+//
 // A VIEWER SEES THE VALUE AS TEXT (`ReadValue`), not a disabled box. `canEdit` is a
-// hint from the server page; the authority is PUT /api/state, which refuses a
+// hint from the server page; the authority is POST /api/monitor, which refuses a
 // viewer. The section id `devops-conversion` is a link target: Delivery Monitor's
 // burn head points at /plans/settings#devops-conversion (burnModel.ts).
 
 import { useState } from 'react';
+import { Banner, Button } from '@/components/ui';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
-import { useData } from '@/state/hooks';
-import { useStore } from '@/state/store';
+import { useMonitorFeed } from '@/state/monitorFeedClient';
 import { Panel, ReadValue } from './Panel';
 
 /** Why a draft cannot be the factor, or null. */
@@ -46,9 +51,43 @@ function factorProblem(draft: string): string | null {
   return null;
 }
 
+const DESCRIPTION = (
+  <>
+    DevOps Effort is in story points. Delivery Monitor converts it with this factor so it compares
+    with the quotations in man-days.
+  </>
+);
+
 export function DevopsConversionPanel({ canEdit = true }: { canEdit?: boolean }) {
-  const mdPerSp = useData().deliveryConfig.mdPerSp;
-  const setMdPerSp = useStore((s) => s.setMdPerSp);
+  const { feed, status, error, refresh } = useMonitorFeed();
+  if (feed === null) {
+    return (
+      <Panel id="devops-conversion" title="DevOps conversion" description={DESCRIPTION}>
+        {status === 'error' ? (
+          <Banner
+            type="critical"
+            title="The conversion factor could not be read."
+            detail={error?.message}
+            action={
+              <Button variant="secondary" onClick={refresh}>
+                Try again
+              </Button>
+            }
+          />
+        ) : (
+          <p className="ui-field-help" role="status">
+            Reading the conversion factor…
+          </p>
+        )}
+      </Panel>
+    );
+  }
+  return <FactorField mdPerSp={feed.deliveryConfig.mdPerSp} canEdit={canEdit} />;
+}
+
+function FactorField({ mdPerSp, canEdit }: { mdPerSp: number; canEdit: boolean }) {
+  const { apply } = useMonitorFeed();
+  const setMdPerSp = (value: number) => apply({ op: 'config.set', mdPerSp: value });
   const [reason, setReason] = useState<string | null>(null);
 
   const { inputProps } = useCommittedDraft<number>({
@@ -64,16 +103,7 @@ export function DevopsConversionPanel({ canEdit = true }: { canEdit?: boolean })
   });
 
   return (
-    <Panel
-      id="devops-conversion"
-      title="DevOps conversion"
-      description={
-        <>
-          DevOps Effort is in story points. Delivery Monitor converts it with this factor so it
-          compares with the quotations in man-days.
-        </>
-      }
-    >
+    <Panel id="devops-conversion" title="DevOps conversion" description={DESCRIPTION}>
       {canEdit ? (
         <div className="dfield">
           <label className="ui-field-label" htmlFor="md-per-sp">

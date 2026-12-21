@@ -10,12 +10,12 @@
 // again, so narrowing a grant bites on the next click, as a revocation does.
 
 import { cache } from 'react';
-import type { PageGrants } from '../../db/pageAccess.ts';
+import type { PageGrants, PageId } from '../../db/pageAccess.ts';
 import { UNAUTHENTICATED_ERROR } from './auth0.ts';
 import type { Access } from './access.ts';
 import { adminPageAccess, cockpitPageAccess, openStore } from './guard.ts';
 import { timelinesPageAccess } from './module-guard.ts';
-import { grantsOf } from './page-access.ts';
+import { grantsOf, refusal, requirePage } from './page-access.ts';
 
 /** The cockpit render's grants: one read however many components ask. */
 export const cockpitPageGrants = cache(
@@ -60,4 +60,23 @@ export async function apiGrants(access: Access, where: string): Promise<GrantsGa
       }),
     };
   }
+}
+
+/**
+ * An API route's page check: `null` to go on, or the response to send.
+ *
+ * ANONYMOUS AND THE OTHER REFUSALS ARE DECIDED BEFORE ANY GRANT IS READ, so a
+ * stranger's request opens no store. A signed-in one reads its grants, and a
+ * failed read is the 503 `apiGrants` explains.
+ */
+export async function requireApiPage(
+  access: Access,
+  page: PageId,
+  need: 'view' | 'edit',
+  where: string,
+): Promise<Response | null> {
+  if (access.status !== 'signed-in') return refusal(access);
+  const gate = await apiGrants(access, where);
+  if (!gate.ok) return gate.response;
+  return requirePage(access, gate.grants, page, need);
 }

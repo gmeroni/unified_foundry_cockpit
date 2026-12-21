@@ -199,7 +199,9 @@ try {
       'the target already holds a snapshot. Pass --overwrite if replacing it is what you mean.',
     ];
   } else {
-    await db.transact((tx) => writeSnapshot(tx, snapshot.data, snapshot.revision));
+    await db.transact((tx) =>
+      writeSnapshot(tx, snapshot.data, snapshot.revision, { monitor: 'replace' }),
+    );
 
     const layout = await readLayout(db);
     const after = await readAllRows(db, layout);

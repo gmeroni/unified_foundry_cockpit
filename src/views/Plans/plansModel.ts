@@ -60,7 +60,8 @@ import type {
   SourceImport,
   TagRule,
 } from '@/domain/plan';
-import type { AppState, ID, Project } from '@/domain/types';
+import type { AppState, ID } from '@/domain/types';
+import type { QuotedProject } from '@/domain/monitor';
 import { projectNameKey } from '@/derive/projectNames';
 import { deliveryGroups, effortByName, groupTotals } from '@/engine/burn';
 import { matchNames, matchStories } from '@/engine/devopsMatch';
@@ -92,7 +93,7 @@ export interface PlanGroupRow {
    */
   quiet: boolean;
   /** Its quotations, non-archived, in the cockpit's order. */
-  projects: Project[];
+  projects: QuotedProject[];
   /** Its plans, in the export's order. Always empty with planning off. */
   plans: PlanProject[];
   totals: GroupTotals;
@@ -158,11 +159,17 @@ export interface PlansModel {
 
 export interface PlansModelInput {
   sources: PlanSources | null;
+  /**
+   * What the model reads of the data: the Monitor feed (src/domain/monitor.ts).
+   * A project is only its quoted fields, so nothing here can reach a rate.
+   */
   state: Pick<
     AppState,
-    'projects' | 'projectNames' | 'planLinks' | 'tagRules' | 'deliveryConfig' | 'burnArchive'
-  >;
-  /** computeCost(state).projectMD. */
+    'projectNames' | 'planLinks' | 'tagRules' | 'deliveryConfig' | 'burnArchive'
+  > & {
+    projects: QuotedProject[];
+  };
+  /** Quoted man-days per project id: the feed's `quotedMD`, computeCost(state).projectMD on the server. */
   projectMD: Map<ID, number>;
   /** 'YYYY-MM-DD', used only when there is no DevOps import. */
   today: IsoDate;
@@ -296,7 +303,7 @@ export function buildPlansModel({
     });
     const groupProjects = group.projectIds
       .map((id) => projectById.get(id))
-      .filter((p): p is Project => p !== undefined);
+      .filter((p): p is QuotedProject => p !== undefined);
     const groupPlans = group.planIds
       .map((id) => planById.get(id))
       .filter((p): p is PlanProject => p !== undefined);

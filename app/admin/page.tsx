@@ -167,10 +167,12 @@ export default async function AdminPage() {
         THE DISCLOSURE THE PAGE GRANTS NEED, said where the grant is made. The
         Financials figures are one document (src/domain/pages.ts,
         `readsSnapshot`): a page grant decides what is shown and what may be
-        saved, not what reaches the browser. Delivery Monitor reads the same
-        document until it gets its own feed. Hiding a column is not a control
+        saved, not what reaches the browser. Hiding a column is not a control
         over the numbers in it, and an admin deciding who may see client rates
-        has to know that before choosing View.
+        has to know that before choosing View. Delivery Monitor is NOT in that
+        document since A3: it reads its own feed (src/domain/monitor.ts), and the
+        second paragraph says what that feed holds, so a Monitor grant is a
+        decision about effort, not about money.
       */}
       <aside className="state-admin__disclose" aria-label="What a grant sends to the browser">
         <p>
@@ -179,10 +181,11 @@ export default async function AdminPage() {
           grant decides what they see and what they may save, not what they receive.
         </p>
         <p>
-          <strong>Delivery Monitor reads the same figures</strong> until it gets its own feed, so a
-          Delivery Monitor grant sends them too. Project Planning and Planning settings on their own
-          send none of them; a board&rsquo;s contract strip appears only for someone who also holds
-          a Financials page.
+          <strong>Delivery Monitor sends none of them.</strong> It receives each project&rsquo;s
+          quoted effort in man-days, its WO codes and the imported DevOps and plan extracts &mdash;
+          no rate, contract value or Team member. Project Planning and Planning settings on their
+          own send none of them either; a board&rsquo;s contract strip appears only for someone who
+          also holds a Financials page.
         </p>
       </aside>
 

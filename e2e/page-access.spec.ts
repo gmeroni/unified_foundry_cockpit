@@ -7,9 +7,9 @@
 // `E2E_MODULE_PERSONAS`):
 //
 //   monitorOnly       Delivery Monitor view, nothing else. Lands on the Monitor,
-//                     is refused every Financials page in place, and RECEIVES
-//                     the Financials snapshot -- the disclosed cost of Monitor
-//                     still booting from it (the admin page says so).
+//                     is sent there from every Financials address, and never
+//                     receives the Financials snapshot: the Monitor reads its own
+//                     feed, GET /api/monitor, which has no money in it (A3).
 //   tlReaderPending   Project Planning view, nothing else. Never receives the
 //                     snapshot; a cockpit address sends them to Project Planning.
 //   estimatesEditor   Team view, Project Estimates edit. The server takes their
@@ -20,18 +20,22 @@
 // And the admin grid itself, at the width the user works at.
 //
 // THE STORE IS RESET BEFORE EVERY TEST (`pristineStore` in e2e/fixtures.ts), so
-// the accepted write below costs the next test nothing.
+// the accepted write below costs the next test nothing. EXCEPT the Monitor's
+// settings: a snapshot PUT no longer writes them (db/snapshot.ts MONITOR_TABLES),
+// so the one test that changes one puts it back itself.
 
 import {
   E2E_MODULE_PERSONAS,
   PERSONA_STORAGE_STATE,
   personaSessionRequest,
+  sessionRequest,
   STORAGE_STATE,
 } from './auth';
 import { expect, landmark, readState, test, writeState } from './fixtures';
-import { ADMIN_URL, NO_ACCESS_PATH, STATE_URL, TIMELINES_URL } from './routes';
+import { ADMIN_URL, NO_ACCESS_PATH, PLANS_SETTINGS_URL, STATE_URL, TIMELINES_URL } from './routes';
 
 const PLANS_URL = '/plans';
+const MONITOR_API = '/api/monitor';
 const DEMAND_URL = '/demand';
 
 test.describe('a Delivery Monitor-only person', () => {
@@ -54,19 +58,17 @@ test.describe('a Delivery Monitor-only person', () => {
     }
   });
 
-  test('is refused a Financials page in place, with a link back to the Monitor', async ({
+  test('is sent from a Financials address to the Monitor: no Financials page opens', async ({
     page,
   }) => {
+    // Until A3 the Monitor booted from the snapshot, so the cockpit layout let
+    // this person in and the page refused them in place. Now they read no
+    // snapshot, and the layout sends them where they can go, as it does a
+    // Planning-only person.
     await page.goto(DEMAND_URL);
-    await expect(page).toHaveURL(new RegExp(`${DEMAND_URL}$`));
-    await expect(
-      page.getByRole('heading', { name: "Project Estimates isn't granted to you" }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${PLANS_URL}$`));
+    await expect(landmark(page, 'plans')).toBeVisible();
     await expect(landmark(page, 'demand')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Delivery Monitor' }).last()).toHaveAttribute(
-      'href',
-      PLANS_URL,
-    );
   });
 
   test('is sent on from /no-access to the Monitor, not told to wait', async ({ page }) => {
@@ -77,19 +79,74 @@ test.describe('a Delivery Monitor-only person', () => {
     await expect(landmark(page, 'plans')).toBeVisible();
   });
 
-  test('receives the snapshot (the disclosed cost) and may not write it', async ({
+  test('never receives the snapshot, and reads a feed with no money in it', async ({
     playwright,
     baseURL,
   }) => {
     const api = await personaSessionRequest(playwright, baseURL as string, 'monitorOnly');
-    const read = await api.get(STATE_URL);
-    expect(read.status(), 'Delivery Monitor still boots from the snapshot').toBe(200);
-    const res = await api.put(STATE_URL, {
-      headers: { 'Content-Type': 'application/json' },
-      data: await read.text(),
-    });
-    expect(res.status(), 'no snapshot page at edit').toBe(403);
-    await api.dispose();
+    try {
+      const state = await api.get(STATE_URL);
+      expect(state.status(), 'Delivery Monitor no longer reads the snapshot').toBe(403);
+      expect(await state.text()).not.toContain('projects');
+
+      const feed = await api.get(MONITOR_API);
+      expect(feed.status()).toBe(200);
+      const body = (await feed.json()) as { projects: Record<string, unknown>[] };
+      expect(body.projects.length).toBeGreaterThan(0);
+      expect(Object.keys(body.projects[0]!).sort()).toEqual([
+        'archived',
+        'descoped',
+        'estimateMonths',
+        'id',
+        'name',
+        'quotedMD',
+        'woByQuarter',
+      ]);
+      expect(Object.keys(body).sort()).not.toContain('resources');
+      expect(Object.keys(body).sort()).not.toContain('rateConfig');
+
+      const write = await api.post(MONITOR_API, { data: { op: 'config.set', mdPerSp: 2 } });
+      expect(write.status(), 'view, not edit').toBe(403);
+    } finally {
+      await api.dispose();
+    }
+  });
+});
+
+test.describe('a Delivery Monitor editor', () => {
+  test.use({ storageState: STORAGE_STATE.editor });
+
+  test('saves the story-point factor as one Monitor change, and it outlives a reload', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const api = await sessionRequest(playwright, baseURL as string, 'editor');
+    const read = (await (await api.get(MONITOR_API)).json()) as {
+      deliveryConfig: { mdPerSp: number };
+    };
+    const before = read.deliveryConfig.mdPerSp;
+    const next = before === 0.75 ? 0.8 : 0.75;
+    try {
+      await page.goto(PLANS_SETTINGS_URL);
+      const input = page.getByLabel('1 story point =');
+      await expect(input).toHaveValue(String(before));
+      await input.fill(String(next));
+      const saved = page.waitForResponse(
+        (r) => r.url().endsWith(MONITOR_API) && r.request().method() === 'POST',
+      );
+      await input.blur();
+      const res = await saved;
+      expect(res.status()).toBe(200);
+      expect(res.request().postDataJSON()).toEqual({ op: 'config.set', mdPerSp: next });
+
+      await page.reload();
+      await expect(page.getByLabel('1 story point =')).toHaveValue(String(next));
+    } finally {
+      // pristineStore does not reset Monitor settings (see the header).
+      await api.post(MONITOR_API, { data: { op: 'config.set', mdPerSp: before } });
+      await api.dispose();
+    }
   });
 });
 
@@ -104,8 +161,19 @@ test.describe('a Project Planning-only person', () => {
     await api.dispose();
   });
 
-  test('is sent from a cockpit address to Project Planning', async ({ page }) => {
+  test('is refused Delivery Monitor in place: it is a surface of its own since A3', async ({
+    page,
+  }) => {
     await page.goto(PLANS_URL);
+    await expect(page).toHaveURL(new RegExp(`${PLANS_URL}$`));
+    await expect(
+      page.getByRole('heading', { name: "Delivery Monitor isn't granted to you" }),
+    ).toBeVisible();
+    await expect(landmark(page, 'plans')).toHaveCount(0);
+  });
+
+  test('is sent from a cockpit address to Project Planning', async ({ page }) => {
+    await page.goto(DEMAND_URL);
     await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
     await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();
   });
@@ -190,7 +258,7 @@ test.describe('the admin grid', () => {
     await expect(
       page.getByText('View on any Financials page sends every Financials figure to that browser'),
     ).toBeVisible();
-    await expect(page.getByText('Delivery Monitor reads the same figures')).toBeVisible();
+    await expect(page.getByText('Delivery Monitor sends none of them.')).toBeVisible();
 
     // Each persona's row shows its own grants, read back from the table.
     const sub = E2E_MODULE_PERSONAS.monitorOnly.sub;

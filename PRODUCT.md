@@ -92,9 +92,13 @@ is using; this is a settled rule with a recorded bug behind it.
   login.
 - **A Financials grant sends every Financials figure.** The Financials data is one
   document; view on any one of its pages puts all of it in the browser, and the grant
-  decides what is shown and what may be saved, not what is sent. Delivery Monitor
-  reads the same document until it gets its own feed. The admin page says both
-  beside the grid, where the grant is made.
+  decides what is shown and what may be saved, not what is sent. The admin page says
+  so beside the grid, where the grant is made.
+- **Delivery Monitor sends no money.** It reads its own feed: each project's quoted
+  effort in man-days, its WO codes, the standard names and the Monitor's settings, with
+  no rate, contract value or Team member. Its settings (tag rulings, the burn archive,
+  the story-point factor) are saved change by change, not with the Financials data, so
+  a Financials Import, Export or Reset no longer carries them.
 - **The endpoint is the authority on permission, never the button.** A save is
   checked against the pages it changes: the server diffs the stored snapshot against
   the incoming one, names the page each change belongs to, and refuses the whole save
