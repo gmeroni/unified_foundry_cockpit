@@ -404,6 +404,8 @@ describe('CLEAR_ORDER', () => {
       'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
     tl_person:
       'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
+    tl_person_email:
+      'work emails, migration 0013: written one person at a time by /api/timelines/people/emails',
     tl_budget_group:
       'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
     tl_board:
