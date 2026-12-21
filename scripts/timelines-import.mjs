@@ -35,6 +35,14 @@
 // their work, unless `--force`. `--force` also waives the "is this the live
 // export" check (>= 16 projects, changeLog and budgetGroups present).
 //
+// EMAILS. `--emails-only` skips the boards and only fills in work emails
+// (db/personEmail.ts) for people the store already holds, matched by name the
+// way the import matches owners. It never overwrites an address that is
+// already stored -- the People page may have corrected it -- and it prints
+// names and counts, never an address. Production was imported before emails
+// were kept; this is how its 36 addresses get there. Same dry-run, env-file
+// and DATABASE_URL rules as the import.
+//
 // EXIT CODES. 0 done (or a dry run that would succeed); 1 refused or invalid
 // input (stale file, replace over edited boards, missing DATABASE_URL, bad
 // flags); 2 an error while running.
@@ -44,6 +52,7 @@ import { argv, env, exit, stderr, stdout } from 'node:process';
 // STATIC, RELATIVE, WITH THE `.ts` EXTENSION, as scripts/role.mjs does: an
 // absolute Windows path handed to the ESM loader is refused.
 import { openDb } from '../db/pg.ts';
+import { executeEmailTopUp, planEmailTopUp } from '../db/personEmail.ts';
 import {
   buildReport,
   executeImport,
@@ -55,6 +64,8 @@ import {
 const USAGE = `Usage:
   node scripts/timelines-import.mjs --file <projects.json> [--dry-run] [--replace] [--force]
                                     [--env-file <path>] [--verbose]
+  node scripts/timelines-import.mjs --file <projects.json> --emails-only [--dry-run]
+                                    [--env-file <path>] [--verbose]
 
   --dry-run   run everything in a transaction and roll it back; print the report
   --replace   delete the boards imported earlier, then import again
@@ -62,6 +73,8 @@ const USAGE = `Usage:
               mode, delete boards even if someone edited them in the app
   --env-file  read DATABASE_URL (and friends) from this file; never printed
   --verbose   print every warning, not only the counts per category
+  --emails-only  import only owners' work emails, for people already in the store;
+              never overwrites a stored address, never prints one
 
 A real run needs DATABASE_URL. Without it, only --dry-run works, against a
 throwaway in-memory database.
@@ -142,13 +155,18 @@ async function main() {
     refuse(`Refused: ${file} is not a usable export.\n  - ${parsed.errors.join('\n  - ')}`);
   }
 
-  const plan = planImport(parsed.data);
   const target =
     databaseUrl !== undefined
       ? `database at ${hostOf(databaseUrl)}`
       : dataDir !== undefined
         ? 'the local PGlite directory'
         : 'a throwaway in-memory database';
+  if (hasFlag('emails-only')) {
+    await importEmails(parsed.data, { dryRun, target, databaseUrl, dataDir });
+    return;
+  }
+
+  const plan = planImport(parsed.data);
   stdout.write(
     `${dryRun ? 'DRY RUN (rolled back)' : 'REAL RUN'} -- ${mode} -- target: ${target}\n\n`,
   );
@@ -181,6 +199,35 @@ async function main() {
         `Skipped ${result.skippedBoards.length} board(s) already imported (use --replace to redo them).\n`,
       );
     }
+    stdout.write(dryRun ? 'Nothing was changed.\n' : 'Done.\n');
+  } finally {
+    await db.close();
+  }
+}
+
+/** `--emails-only`: the top-up, reported by name and count, never by address. */
+async function importEmails(data, { dryRun, target, databaseUrl, dataDir }) {
+  if (hasFlag('replace') || hasFlag('force')) {
+    refuse('--emails-only takes neither --replace nor --force: it never overwrites anything.');
+  }
+  const plan = planEmailTopUp(data.owners);
+  stdout.write(
+    `${dryRun ? 'DRY RUN (rolled back)' : 'REAL RUN'} -- emails only -- target: ${target}\n\n`,
+  );
+  stdout.write(
+    `Owners with an email: ${plan.entries.length}; without one: ${plan.withoutEmail}; ` +
+      `warnings: ${plan.warnings.length}.\n`,
+  );
+  if (hasFlag('verbose')) for (const w of plan.warnings) stdout.write(`  - ${w.message}\n`);
+  const db = await openDb({ databaseUrl, dataDir });
+  try {
+    const out = await executeEmailTopUp(db, plan, { now: new Date().toISOString(), dryRun });
+    stdout.write(
+      `\n${dryRun ? 'Would add' : 'Added'}: ${out.added.length}. Already set: ${out.unchanged}. ` +
+        `Kept a different stored address: ${out.kept.length}. No such person: ${out.unmatched.length}.\n`,
+    );
+    if (out.kept.length > 0) stdout.write(`  kept (stored address wins): ${out.kept.join(', ')}\n`);
+    if (out.unmatched.length > 0) stdout.write(`  no such person: ${out.unmatched.join(', ')}\n`);
     stdout.write(dryRun ? 'Nothing was changed.\n' : 'Done.\n');
   } finally {
     await db.close();

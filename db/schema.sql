@@ -505,6 +505,21 @@ CREATE TABLE tl_person (
 
 CREATE UNIQUE INDEX tl_person_name_lower_key ON tl_person (lower(name));
 
+-- Work emails, apart from tl_person so no viewer payload can carry one
+-- (migration 0013 says why; only /api/timelines/people/emails reads it).
+CREATE TABLE tl_person_email (
+  person_id  text NOT NULL REFERENCES tl_person (id) ON DELETE CASCADE,
+  email      text NOT NULL,
+  updated_at text NOT NULL,
+  updated_by text,
+  CONSTRAINT tl_person_email_pkey PRIMARY KEY (person_id),
+  CONSTRAINT tl_person_email_normalised CHECK (
+    email = lower(btrim(email))
+    AND char_length(email) <= 254
+    AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+  )
+);
+
 CREATE TABLE tl_budget_group (
   id                text    PRIMARY KEY,
   name              text    NOT NULL,

@@ -18,9 +18,10 @@
 //
 // PEOPLE ARE NAMES. The source keys owners by display name, so a name is
 // resolved by exact trimmed match. A name no owner record carries creates an
-// INACTIVE person (the plan still names them) with a warning; email is dropped
-// (tl_person stores no addresses) and colour is not carried over (colours repeat
-// in the source, so they were never an identity).
+// INACTIVE person (the plan still names them) with a warning. Email is not
+// written here (tl_person stores no addresses): `--emails-only` runs the
+// top-up in db/personEmail.ts into its own table, migration 0013. Colour is not
+// carried over (colours repeat in the source, so they were never an identity).
 //
 // POSITIONS ARE (index + 1) * 1000, 1-based, so the first sibling has room above
 // it for an insert without renumbering anybody.

@@ -275,7 +275,7 @@ or `edit`. No row means `none`. The eight pages are the eight the bar can show:
 | Financials | Financials settings | None, View, Edit | skill profiles, rate card, WO registry, business days, project names       |
 | Planning   | Delivery Monitor    | None, View, Edit | tag rules, plan links, the story-point conversion, the archive, CSV import |
 | Planning   | Project Planning    | None, View, Edit | boards, rows, dependencies, baselines                                      |
-| Planning   | Planning settings   | None, Edit       | people, areas, budget groups (it has no read-only view)                    |
+| Planning   | Planning settings   | None, Edit       | people, areas, budget groups, work emails (it has no read-only view)       |
 
 The page ids, labels and offered levels are `src/domain/pages.ts`; that file is
 the one definition the migration, the server, the admin grid and the bar share.
@@ -324,6 +324,7 @@ snapshot in two places:
 | `/timelines` pages, board `GET`, export    | Project Planning View                         |
 | Edit boards, rows, dependencies, baselines | Project Planning Edit                         |
 | People, areas, budget groups               | Planning settings Edit                        |
+| Read or change work emails                 | Planning settings Edit                        |
 | Commercial strip and `/commercial`         | Project Planning View **and** a snapshot page |
 | Link quotations to a board                 | Project Planning Edit **and** a snapshot page |
 | Grant access                               | admin                                         |
