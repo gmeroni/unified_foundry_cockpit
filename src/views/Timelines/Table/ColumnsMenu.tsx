@@ -3,6 +3,7 @@
 /**
  * The Columns show/hide menu (design.md section 5.2): a checkbox row per
  * toggleable column. ID and Name are frozen and not listed. Changes apply live.
+ * "Reset column widths" below the list drops every width the person set.
  */
 
 import { useRef, useState } from 'react';
@@ -16,10 +17,21 @@ export interface ColumnsMenuProps {
   hidden: readonly ColumnKey[];
   cockpit: boolean;
   onChange(hidden: ColumnKey[]): void;
+  /** Any column has a stored width (the reset item is disabled otherwise). */
+  canReset: boolean;
+  onResetWidths(): void;
   onClose(): void;
 }
 
-export function ColumnsMenu({ anchor, hidden, cockpit, onChange, onClose }: ColumnsMenuProps) {
+export function ColumnsMenu({
+  anchor,
+  hidden,
+  cockpit,
+  onChange,
+  canReset,
+  onResetWidths,
+  onClose,
+}: ColumnsMenuProps) {
   const cols = toggleableColumns({ cockpit });
   const off = new Set(hidden);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -33,8 +45,9 @@ export function ColumnsMenu({ anchor, hidden, cockpit, onChange, onClose }: Colu
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    const last = cols.length;
     const move = (i: number): void => {
-      const k = Math.max(0, Math.min(cols.length - 1, i));
+      const k = Math.max(0, Math.min(last, i));
       setActive(k);
       refs.current[k]?.focus();
     };
@@ -49,7 +62,7 @@ export function ColumnsMenu({ anchor, hidden, cockpit, onChange, onClose }: Colu
       move(0);
     } else if (e.key === 'End') {
       e.preventDefault();
-      move(cols.length - 1);
+      move(last);
     }
   };
 
@@ -97,6 +110,23 @@ export function ColumnsMenu({ anchor, hidden, cockpit, onChange, onClose }: Colu
             <span className="tl-menu__text">{c.label}</span>
           </button>
         ))}
+        <button
+          ref={(el) => {
+            refs.current[cols.length] = el;
+          }}
+          type="button"
+          role="menuitem"
+          tabIndex={active === cols.length ? 0 : -1}
+          aria-disabled={!canReset || undefined}
+          className="tl-menu__item tl-menu__item--sep focus-ring-inset"
+          onClick={() => {
+            if (!canReset) return;
+            onResetWidths();
+            onClose();
+          }}
+        >
+          <span className="tl-menu__text">Reset column widths</span>
+        </button>
       </div>
     </Popup>
   );

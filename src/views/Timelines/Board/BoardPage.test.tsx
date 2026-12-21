@@ -43,6 +43,7 @@ interface PaneProps {
   width?: number;
   prefs?: { filter: unknown; collapsed: string[]; view: string };
   canEdit: boolean;
+  setPrefs?(patch: Record<string, unknown>): void;
 }
 vi.mock('../Table/TablePane', () => ({
   TablePane: (p: PaneProps) => (
@@ -53,6 +54,12 @@ vi.mock('../Table/TablePane', () => ({
       data-can-edit={String(p.canEdit)}
     >
       {JSON.stringify({ filter: p.prefs?.filter, collapsed: p.prefs?.collapsed })}
+      <button
+        type="button"
+        onClick={() => p.setPrefs?.({ sort: { column: 'owner', direction: 'desc' } })}
+      >
+        stub: sort by owner
+      </button>
     </div>
   ),
 }));
@@ -201,6 +208,20 @@ describe('BoardFrame, ready', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters (1)' }));
     expect(screen.queryByRole('button', { name: /Clear filters/ })).not.toBeInTheDocument();
+  });
+
+  it('a sort shows as a chip in every layout, clears to board order, and offers Sort by #', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    expect(screen.queryByRole('button', { name: 'Clear sort' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'stub: sort by owner' }));
+    expect(screen.getByText(/Sorted by Owner/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Sort by # / }));
+    expect(screen.getByText(/Sorted by ID/)).toBeInTheDocument();
+    // Already ID ascending: no second way to say it.
+    expect(screen.queryByRole('button', { name: /^Sort by # / })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear sort' }));
+    expect(screen.queryByText(/Sorted by/)).not.toBeInTheDocument();
   });
 
   it('Levels 1 collapses every container and marks itself pressed', async () => {

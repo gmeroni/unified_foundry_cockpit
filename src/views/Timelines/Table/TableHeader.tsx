@@ -6,14 +6,17 @@
  * two rows. Sortable headers hold a button named for the column (never "Sort
  * ascending"); the arrow shows only on the sorted column. A funnel button
  * appears on hover and focus, and stays filled while the column is filtered.
- * Widths drag from a 24px hit zone at the right edge; double-click resets.
+ * Widths drag from a 16px hit zone centred on each column's right edge; a 2px grip
+ * line shows on header hover (accent while dragging or focused); double-click fits
+ * the column to its widest content (the Columns menu holds "Reset column widths").
  *
  * HEADER CELLS ARE GRID STOPS. Row key "h" in the pane's roving model: the sort
  * button (or the cell, for a column that does not sort), the filter button
  * ("{col}#f") and the select-all checkbox are reachable with the arrow keys.
  */
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronIcon } from '@/components/ui';
 import type { ColumnKey, SortState } from '@/state/timelines';
@@ -26,7 +29,6 @@ export interface TableHeaderProps {
   filteredColumns: ReadonlySet<ColumnKey>;
   allState: boolean | 'mixed';
   activeCol: NavCol | null;
-  hiddenCount: number;
   canSelect: boolean;
   columnsMenuOpen: boolean;
   registerCell(key: string, el: HTMLElement | null): void;
@@ -36,7 +38,7 @@ export interface TableHeaderProps {
   onSelectAll(): void;
   onResize(col: ColumnKey, width: number): void;
   onResizeEnd(col: ColumnKey, width: number): void;
-  onResizeReset(col: ColumnKey): void;
+  onResizeFit(col: ColumnKey): void;
   onColumnsMenu(anchor: HTMLElement): void;
 }
 
@@ -46,16 +48,17 @@ function Resizer({
   getWidth,
   onResize,
   onResizeEnd,
-  onResizeReset,
+  onResizeFit,
 }: {
   col: ColumnKey;
   label: string;
   getWidth(col: ColumnKey): number;
   onResize(col: ColumnKey, width: number): void;
   onResizeEnd(col: ColumnKey, width: number): void;
-  onResizeReset(col: ColumnKey): void;
+  onResizeFit(col: ColumnKey): void;
 }) {
   const drag = useRef<{ x: number; w: number; last: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
   const min = COLUMN_BY_KEY.get(col)?.min ?? 48;
   const clamp = (w: number): number => Math.min(MAX_COLUMN_W, Math.max(min, w));
 
@@ -65,6 +68,7 @@ function Resizer({
     e.stopPropagation();
     const w = getWidth(col);
     drag.current = { x: e.clientX, w, last: w };
+    setDragging(true);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -80,6 +84,7 @@ function Resizer({
   const onUp = (): void => {
     const d = drag.current;
     drag.current = null;
+    setDragging(false);
     if (d) onResizeEnd(col, d.last);
   };
 
@@ -94,12 +99,12 @@ function Resizer({
       aria-valuemin={min}
       aria-valuemax={MAX_COLUMN_W}
       tabIndex={-1}
-      className="tl-resizer"
+      className={dragging ? 'tl-resizer is-dragging' : 'tl-resizer'}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onUp}
-      onDoubleClick={() => onResizeReset(col)}
+      onDoubleClick={() => onResizeFit(col)}
       onKeyDown={(e) => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
@@ -131,7 +136,7 @@ export function TableHeader(p: TableHeaderProps) {
           />
         ) : null}
       </div>
-      {p.cols.map((col) => {
+      {p.cols.map((col, index) => {
         const d = COLUMN_BY_KEY.get(col);
         if (!d) return null;
         const sorted = p.sort?.column === col ? p.sort.direction : null;
@@ -148,6 +153,9 @@ export function TableHeader(p: TableHeaderProps) {
             tabIndex={!d.sortable && p.activeCol === col ? 0 : d.sortable ? undefined : -1}
             data-nav-row={d.sortable ? undefined : 'h'}
             data-nav-col={d.sortable ? undefined : col}
+            // Earlier columns stack higher, so a column's resize zone (which overhangs its
+            // right neighbour) is not painted over by that neighbour. Frozen cells sit above all.
+            style={{ '--tl-z': p.cols.length - index } as CSSProperties}
             className={`tl-th tl-th--${col}${d.align === 'right' ? ' is-right' : ''}${filtered ? ' is-filtered' : ''}`}
           >
             {d.sortable ? (
@@ -204,7 +212,7 @@ export function TableHeader(p: TableHeaderProps) {
               getWidth={p.getWidth}
               onResize={p.onResize}
               onResizeEnd={p.onResizeEnd}
-              onResizeReset={p.onResizeReset}
+              onResizeFit={p.onResizeFit}
             />
           </div>
         );
@@ -214,7 +222,7 @@ export function TableHeader(p: TableHeaderProps) {
           type="button"
           tabIndex={-1}
           className="tl-rowmenu focus-ring-inset"
-          aria-label={p.hiddenCount > 0 ? `Columns, ${p.hiddenCount} more hidden` : 'Columns'}
+          aria-label="Columns"
           aria-haspopup="dialog"
           aria-expanded={p.columnsMenuOpen}
           onClick={(e) => p.onColumnsMenu(e.currentTarget)}

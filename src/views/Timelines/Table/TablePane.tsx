@@ -9,6 +9,26 @@
  * itself sticky at the left of the board's scroller with an opaque ground; in the
  * Table layout the gutter, ID and Name cells are sticky inside the scroller.
  *
+ * ROWS ARE FLEX, NOT GRID (the "header/ID/Name drift" fix). A `position: sticky`
+ * grid item is constrained to its own grid AREA, which for a one-row grid is the
+ * cell itself, so `left: <offset>` on the gutter, ID and Name cells had nowhere to
+ * travel and they scrolled away with everything else. A flex row's containing
+ * block is the whole row, so the same offsets now pin. Each column's width comes
+ * from a `--tl-w-<key>` custom property set here (live while a resize drags), and
+ * `--tl-left-name` is built from the same ID width, so the offsets cannot disagree
+ * with the cells.
+ *
+ * SPLIT SCROLLS SIDEWAYS WITHOUT A SCROLLER. The pane must stay `overflow-x: clip`:
+ * a nested overflow-x:auto scroller would capture the sticky top of the header and
+ * break the shared vertical scroll. So the non-frozen cells (header and body)
+ * translate by `--tl-tx`, and the input is a PROXY scrollbar: a thin native
+ * overflow-x:auto element pinned at the bottom of the pane whose spacer is as wide
+ * as those columns. Its (passive, rAF-throttled) scroll event sets --tl-tx. A
+ * non-passive wheel listener on the pane moves the proxy for sideways wheel or
+ * Shift+wheel only, and focus entering an off-screen cell moves it to reveal the
+ * cell. The proxy is aria-hidden and out of the tab order: keyboard users move by
+ * cells.
+ *
  * FOCUS IS THE SOURCE OF TRUTH FOR "ACTIVE". The grid keeps one roving stop
  * (tabindex 0). Moving with the keyboard focuses the target element; the pane's
  * focus handler records it (and tells the store, so the Gantt's roving bar
@@ -33,7 +53,7 @@ import type {
 } from 'react';
 import { announce } from '@/components/announce';
 import { Button, ConfirmDialog, EmptyState } from '@/components/ui';
-import { isFilterActive } from '@/engine/timelines';
+import { effectiveStrictness, isFilterActive } from '@/engine/timelines';
 import type { TlFilter } from '@/engine/timelines';
 import {
   timelinesEvents,
@@ -53,15 +73,16 @@ import { ColumnsMenu } from './ColumnsMenu';
 import {
   COLUMN_BY_KEY,
   SPLIT_COMPACT,
+  autoFitWidth,
   columnWidth,
-  fitColumns,
   GUTTER_W,
-  MENU_W,
   nameOnly,
+  revealDelta,
+  splitLayout,
   totalWidth,
   visibleColumns,
 } from './columns';
-import type { PredecessorItem } from './columns';
+import type { FitResult, PredecessorItem } from './columns';
 import { CLICK_TO_EDIT, isEditable } from './editable';
 import { filterSummary, filterValuesFor } from './filterValues';
 import type { EditOutcome, GridCtx, NavCol } from './gridTypes';
@@ -117,6 +138,7 @@ export function TablePane({
   const tree = useBoard((s) => s.tree);
   const storeDerived = useBoard((s) => s.derived);
   const deps = useBoard((s) => s.deps);
+  const depMode = useBoard((s) => s.board?.dependencyMode ?? 'none');
   const violated = useBoard((s) => s.violated);
   const selection = useBoard((s) => s.selection);
   const focusedId = useBoard((s) => s.focusedId);
@@ -152,6 +174,9 @@ export function TablePane({
   const [seenFocused, setSeenFocused] = useState<string | null>(focusedId);
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const paneRef = useRef<HTMLDivElement | null>(null);
+  const proxyRef = useRef<HTMLDivElement | null>(null);
   // A Map held in state: filled by ref callbacks, never read while rendering.
   const [cellRefs] = useState(() => new Map<string, HTMLElement>());
   const refocus = useRef(false);
@@ -175,34 +200,36 @@ export function TablePane({
     () => visibleColumns(prefs.hiddenColumns, { cockpit }),
     [prefs.hiddenColumns, cockpit],
   );
-  const fit = useMemo(() => {
+  const split = useMemo(
+    () => (layout === 'split' ? splitLayout(wanted, splitWidths, width) : null),
+    [layout, wanted, splitWidths, width],
+  );
+  const fit = useMemo<FitResult>(() => {
     if (layout === 'gantt') return nameOnly(width);
-    if (layout === 'split') return fitColumns(wanted, splitWidths, width);
+    if (split) return { shown: wanted, hiddenCount: 0, nameWidth: split.nameWidth, total: width };
     return {
       shown: wanted,
       hiddenCount: 0,
       nameWidth: columnWidth('name', widths),
       total: totalWidth(wanted, widths),
     };
-  }, [layout, wanted, widths, splitWidths, width]);
+  }, [layout, wanted, widths, split, width]);
   const cols = fit.shown;
-  const fluid = layout !== 'table';
-  const template = [
-    `${GUTTER_W}px`,
-    ...cols.map((k) =>
-      k === 'name' && fluid
-        ? `minmax(${fit.nameWidth}px, 1fr)`
-        : `${columnWidth(k, shownWidths)}px`,
-    ),
-    `${MENU_W}px`,
-  ].join(' ');
-  const numW = columnWidth('num', widths);
+  const nameGrows = layout === 'gantt' || (split?.fills ?? false);
+  const numW = cols.includes('num') ? columnWidth('num', shownWidths) : 0;
+  const widthVars: Record<string, string> = {};
+  for (const k of cols) {
+    widthVars[`--tl-w-${k}`] = `${k === 'name' ? fit.nameWidth : columnWidth(k, shownWidths)}px`;
+  }
   const paneStyle = {
-    '--tl-cols': template,
+    ...widthVars,
+    '--tl-name-grow': nameGrows ? 1 : 0,
     '--tl-left-num': `${GUTTER_W}px`,
     '--tl-left-name': `${GUTTER_W + numW}px`,
     width: layout === 'table' ? Math.max(width, fit.total) : width,
   } as CSSProperties;
+  const maxTx = split?.maxTx ?? 0;
+  const frozenW = split?.frozenW ?? 0;
 
   // ---- derived lookups -------------------------------------------------------
   const predsOf = useMemo(() => {
@@ -211,12 +238,18 @@ export function TablePane({
       const pred = tree.byId.get(d.predId);
       if (!pred || !tree.byId.has(d.succId)) continue;
       const list = m.get(d.succId) ?? [];
-      list.push({ num: pred.num, type: d.type, lagDays: d.lagDays, violated: violated.has(d.id) });
+      list.push({
+        num: pred.num,
+        type: d.type,
+        lagDays: d.lagDays,
+        violated: violated.has(d.id),
+        strict: effectiveStrictness(d, depMode) === 'strict',
+      });
       m.set(d.succId, list);
     }
     for (const l of m.values()) l.sort((a, b) => a.num - b.num);
     return m;
-  }, [deps, tree, violated]);
+  }, [deps, tree, violated, depMode]);
   const leafCount = useMemo(() => {
     const m = new Map<string, number>();
     for (const r of tree.order)
@@ -228,6 +261,62 @@ export function TablePane({
     for (const r of tree.order) for (const t of r.tags) s.add(t);
     return [...s].sort((a, b) => a.localeCompare(b));
   }, [tree]);
+
+  // ---- split: the proxy scrollbar drives --tl-tx -----------------------------------
+  const scrolls = maxTx > 0;
+  useEffect(() => {
+    const bar = proxyRef.current;
+    const pane = paneRef.current;
+    if (!scrolls || !bar || !pane) return;
+    let raf = 0;
+    const sync = (): void => {
+      raf = 0;
+      pane.style.setProperty('--tl-tx', `${bar.scrollLeft}px`);
+    };
+    const onScroll = (): void => {
+      if (raf === 0) raf = requestAnimationFrame(sync);
+    };
+    sync();
+    bar.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      bar.removeEventListener('scroll', onScroll);
+      if (raf !== 0) cancelAnimationFrame(raf);
+      pane.style.removeProperty('--tl-tx');
+    };
+  }, [scrolls]);
+
+  // Sideways wheel (or Shift+wheel) over the pane moves the proxy. Non-passive so it can
+  // cancel the browser's own scroll; it only does so for those gestures, so a plain
+  // vertical wheel still scrolls the shared scroller untouched.
+  useEffect(() => {
+    const pane = paneRef.current;
+    if (!scrolls || !pane) return;
+    const onWheel = (e: WheelEvent): void => {
+      const bar = proxyRef.current;
+      if (!bar || e.ctrlKey) return;
+      if (!(Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)) return;
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? bar.clientWidth : 1;
+      const d = (e.deltaX !== 0 ? e.deltaX : e.deltaY) * unit;
+      if (d === 0) return;
+      e.preventDefault();
+      bar.scrollLeft += d;
+    };
+    pane.addEventListener('wheel', onWheel, { passive: false });
+    return () => pane.removeEventListener('wheel', onWheel);
+  }, [scrolls]);
+
+  /** Keyboard focus on a cell the translation hides scrolls the proxy until it shows. */
+  const revealCell = (target: HTMLElement): void => {
+    const bar = proxyRef.current;
+    const pane = paneRef.current;
+    if (!scrolls || !bar || !pane) return;
+    const cell = target.closest<HTMLElement>('.tl-tcell, .tl-th');
+    if (!cell || cell.matches('[class*="--gutter"], [class*="--num"], [class*="--name"]')) return;
+    const p = pane.getBoundingClientRect();
+    const r = cell.getBoundingClientRect();
+    const dx = revealDelta(r.left - p.left, r.right - p.left, frozenW, p.width);
+    if (dx !== 0) bar.scrollLeft += dx;
+  };
 
   // ---- navigation model ----------------------------------------------------------
   const navRows = useMemo<NavRow[]>(() => {
@@ -441,6 +530,30 @@ export function TablePane({
     );
   };
 
+  /**
+   * Double-click on a resize edge: the column becomes as wide as its widest content.
+   * The pane goes into a measuring state (cells shrink-wrap, nothing clips), the cells
+   * are read, and the state is cleared in the same task, so nothing paints between.
+   * Footer and add rows are left out: their summary text spans columns.
+   */
+  const fitColumn = (col: ColumnKey): void => {
+    const pane = paneRef.current;
+    if (!pane) return;
+    pane.classList.add('is-measuring');
+    let need = 0;
+    pane
+      .querySelectorAll<HTMLElement>(
+        `.tl-th--${col}, .tl-trow:not(.tl-trow--footer, .tl-trow--add, .tl-trow--addgroup) .tl-tcell--${col}`,
+      )
+      .forEach((el) => {
+        need = Math.max(need, el.getBoundingClientRect().width);
+      });
+    pane.classList.remove('is-measuring');
+    if (need === 0) return;
+    setLiveWidths({});
+    setPrefs({ columnWidths: { ...prefs.columnWidths, [col]: autoFitWidth(col, need) } });
+  };
+
   const onSort = (col: ColumnKey): void => {
     const cur = prefs.sort;
     const label = COLUMN_BY_KEY.get(col)?.label ?? col;
@@ -640,6 +753,7 @@ export function TablePane({
     if (!(t instanceof HTMLElement)) return;
     const host = t.closest<HTMLElement>('[data-nav-row]');
     if (!host) return;
+    revealCell(host);
     const key = host.getAttribute('data-nav-row') as string;
     const col = host.getAttribute('data-nav-col') as NavCol;
     if (active?.key !== key || active.col !== col) setActive({ key, col });
@@ -746,7 +860,12 @@ export function TablePane({
   const activeKey = activeEff.key;
 
   return (
-    <div className={`tl-table tl-table--${layout}`} style={paneStyle} data-layout={layout}>
+    <div
+      ref={paneRef}
+      className={`tl-table tl-table--${layout}`}
+      style={paneStyle}
+      data-layout={layout}
+    >
       {/* The treegrid routes keys from its stops; the stops are the focusable elements. */}
       {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus */}
       <div
@@ -756,6 +875,7 @@ export function TablePane({
         aria-colcount={cols.length + 2}
         aria-multiselectable="true"
         className="tl-grid"
+        ref={gridRef}
         onKeyDown={onKeyDown}
         onFocus={onFocusIn}
       >
@@ -766,7 +886,6 @@ export function TablePane({
             filteredColumns={filteredColumns}
             allState={selectedAll}
             activeCol={activeKey === 'h' ? activeEff.col : null}
-            hiddenCount={fit.hiddenCount}
             canSelect
             columnsMenuOpen={colsMenu !== null}
             registerCell={registerCell}
@@ -782,23 +901,9 @@ export function TablePane({
               setLiveWidths({});
               setPrefs({ columnWidths: { ...prefs.columnWidths, [c]: w } });
             }}
-            onResizeReset={(c) => {
-              const next = { ...prefs.columnWidths };
-              delete next[c];
-              setLiveWidths({});
-              setPrefs({ columnWidths: next });
-            }}
+            onResizeFit={fitColumn}
             onColumnsMenu={(a) => setColsMenu(a)}
           />
-          {fit.hiddenCount > 0 ? (
-            <button
-              type="button"
-              className="tl-morecols focus-ring-inset"
-              onClick={(e) => setColsMenu(e.currentTarget)}
-            >
-              +{fit.hiddenCount} {fit.hiddenCount === 1 ? 'column' : 'columns'}
-            </button>
-          ) : null}
         </div>
         {hasRows ? (
           <div
@@ -883,12 +988,28 @@ export function TablePane({
           </div>
         )}
       </div>
+      {scrolls && split ? (
+        // The proxy scrollbar (see the header comment): decoration for the pointer, not a stop.
+        <div
+          ref={proxyRef}
+          className="tl-hscroll"
+          aria-hidden="true"
+          style={{ marginLeft: split.frozenW, width: split.viewW }}
+        >
+          <div className="tl-hscroll__spacer" style={{ width: split.scrollW }} />
+        </div>
+      ) : null}
       {colsMenu ? (
         <ColumnsMenu
           anchor={colsMenu}
           hidden={prefs.hiddenColumns}
           cockpit={cockpit}
           onChange={(hidden) => setPrefs({ hiddenColumns: hidden })}
+          canReset={Object.keys(prefs.columnWidths).length > 0}
+          onResetWidths={() => {
+            setLiveWidths({});
+            setPrefs({ columnWidths: {} });
+          }}
           onClose={() => setColsMenu(null)}
         />
       ) : null}

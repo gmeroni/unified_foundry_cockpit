@@ -3,7 +3,14 @@
 // The board toolbar (design.md §3.3, §11.3): one 40 px row of 32 px controls.
 //
 // LEFT GROUP, ALWAYS: Undo, Redo, the view switch, search, Filters, Clear filters,
-// Levels 1 2 3 and New item (writers). RIGHT GROUP, Split and Gantt views only,
+// the sort chip, Levels 1 2 3 and New item (writers).
+//
+// THE SORT CHIP IS THE SORT'S HOME. A column sort lives in a header button, and a
+// layout can hide that header (Gantt-only) or scroll it away (split), so the state
+// would be easy to lose and impossible to undo: sorting by Owner then wanting the
+// order back. While a sort is on, "Sorted by Owner" and its arrow show here in every
+// layout, with a x that returns to board order and, unless it already is ID
+// ascending, "Sort by #". RIGHT GROUP, Split and Gantt views only,
 // after a 1 px seam: zoom, scale, Today, Go to date, Fit, Baseline, then either the
 // inline Critical path and Dependencies toggles with Legend (toolbar 1500 px and
 // wider) or one View menu holding them (narrower). The Legend POPOVER is mounted
@@ -20,6 +27,7 @@
 
 import { useImperativeHandle, useRef, useState } from 'react';
 import type { Ref, RefObject } from 'react';
+import { announce } from '@/components/announce';
 import {
   Button,
   ConfirmDialog,
@@ -55,6 +63,7 @@ import { filterFacetCount } from './boardLogic';
 import { collapsedForLevel, shownLevel } from './levels';
 import type { ShownLevel } from './levels';
 import { ToolPopover } from './ToolPopover';
+import { COLUMN_BY_KEY } from '../Table/columns';
 
 export interface ToolbarHandle {
   focusSearch(): void;
@@ -395,6 +404,49 @@ export function BoardToolbar(props: BoardToolbarProps) {
           <Button variant="ghost" size="sm" onClick={() => setPrefs({ filter: {} })}>
             Clear filters ({facets})
           </Button>
+        ) : null}
+
+        {prefs.sort ? (
+          <>
+            <span className="chip tl-sortchip">
+              <span>
+                Sorted by {COLUMN_BY_KEY.get(prefs.sort.column)?.label ?? prefs.sort.column}{' '}
+                <span aria-hidden="true">
+                  {prefs.sort.direction === 'asc' ? '\u2191' : '\u2193'}
+                </span>
+                <span className="tl-sr">
+                  , {prefs.sort.direction === 'asc' ? 'ascending' : 'descending'}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="tl-sortchip__x focus-ring-inset"
+                aria-label="Clear sort"
+                title="Clear sort (back to board order)"
+                disabled={disabled}
+                onClick={() => {
+                  setPrefs({ sort: null });
+                  announce('Sorting off.');
+                }}
+              >
+                <span aria-hidden="true">{'\u00d7'}</span>
+              </button>
+            </span>
+            {prefs.sort.column !== 'num' || prefs.sort.direction !== 'asc' ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                aria-label="Sort by # (ID), ascending"
+                onClick={() => {
+                  setPrefs({ sort: { column: 'num', direction: 'asc' } });
+                  announce('Sorted by ID, ascending.');
+                }}
+              >
+                Sort by #
+              </Button>
+            ) : null}
+          </>
         ) : null}
 
         <div className="tl-toolbar__levels" role="group" aria-label="Show levels">
