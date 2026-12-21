@@ -230,18 +230,19 @@ test.describe('the admin grid', () => {
     await expect(grid).toBeVisible();
 
     for (const name of [
-      'Financials',
-      'Planning',
+      'Financials · 5 pages',
+      'Planning · 3 pages',
       'Team',
       'Quotations',
       'Roadmap',
       'Contracting',
+      'Financials settings',
       'Delivery Monitor',
       'Project Planning',
+      'Planning settings',
     ]) {
       await expect(grid.getByRole('columnheader', { name, exact: true })).toBeVisible();
     }
-    await expect(grid.getByRole('columnheader', { name: 'Settings', exact: true })).toHaveCount(2);
 
     // NO HORIZONTAL SCROLLER at the width the panel is used at: a clipped
     // actions column is the failure the old six-column table had. Read through

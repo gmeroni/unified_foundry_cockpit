@@ -18,8 +18,10 @@
 // A value imported here lands in a chunk under `/_next/static/`, which
 // server/auth/gate.ts's `PUBLIC_PREFIXES` serves to anybody. The page list
 // comes from src/domain/pages.ts, which imports nothing, holds nothing but the
-// eight page names and their labels, and is already in the bar's chunk. db/
-// modules carry SQL next to their exports, so they stay out.
+// eight page names and their labels, and is already in the bar's chunk. The
+// workspace names come from src/components/topnav/workspaces.ts (it imports only
+// pages.ts) and ./grid-head.tsx (the same). db/ modules carry SQL next to their
+// exports, so they stay out.
 //
 // -------------------------------------------------------------------------
 // WHAT IT DOES WITH A REFUSAL: SHOWS IT, ONCE, AND STOPS
@@ -69,6 +71,8 @@ import {
   type PageId,
   type PageLevel,
 } from '@/domain/pages';
+import { WORKSPACE_LABEL } from '@/components/topnav/workspaces';
+import { workspaceOf } from './workspace-of';
 
 /** The words in each grant select. */
 const LEVEL_LABEL: Readonly<Record<PageLevel, string>> = {
@@ -304,16 +308,24 @@ export function UserActions({ sub, identity, admin, revoked, isSelf, pages }: Us
     PAGES.map((page) => {
       const value = drafts[page] ?? shown[page];
       const isChanged = drafts[page] !== undefined && drafts[page] !== shown[page];
+      const workspace = WORKSPACE_LABEL[workspaceOf(page)];
+      // The workspace's tint and its line are classes on the cell, so the grid's
+      // header band and its body cells agree on which page is in which group.
+      const classes = [
+        'state-grant',
+        workspaceOf(page) === 'financials' ? 'state-grant--financials' : null,
+        page === PLANNING_PAGES[0] ? 'state-grant--ws' : null,
+      ]
+        .filter((name) => name !== null)
+        .join(' ');
       return (
-        <td
-          key={page}
-          className={page === PLANNING_PAGES[0] ? 'state-grant state-grant--ws' : 'state-grant'}
-        >
+        <td key={page} className={classes}>
           <select
             className={`ui-select ui-select--sm state-grant__select state-grant__select--${value}${isChanged ? ' state-grant__select--changed' : ''}`}
             value={value}
             aria-disabled={ariaBusy}
             aria-label={`${PAGE_LABEL[page]} access for ${identity}`}
+            title={`${workspace} · ${PAGE_LABEL[page]} access`}
             onChange={(event) => choose(page, event.target.value)}
           >
             {choicesFor(page, shown[page]).map((level) => (
