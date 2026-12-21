@@ -26,6 +26,7 @@
 // action that follows an edit is reading what it did to the gap. A button and not
 // a link: the view is state in the URL, and the head below owns the write.
 
+import type { ReactNode } from 'react';
 import { PageHero, type HeroFigure } from '@/components/ui';
 import { formatFte, formatSignedFte } from '@/lib/format';
 import type { CapacityModel } from '@/views/Capacity/capacityModel';
@@ -38,11 +39,19 @@ export interface TeamHeroProps {
   capacity: CapacityModel;
   view: TeamView;
   onViewChange: (view: TeamView) => void;
+  /** The quarter switch (QuarterScope.tsx); it leads the eyebrow row. */
+  scope?: ReactNode;
+  /** The morph key; undefined until the user first changes quarter. */
+  scopeKey?: string;
 }
 
-/** 'Q3 2026 · Jul to Sep · 12 people · 9 skills' */
+/**
+ * 'Jul to Sep · 12 people · 9 skills'. NO LEADING QUARTER: the scope switch that
+ * opens this row already says "Q3 2026", and repeating it beside the control
+ * would be the same fact twice. The hero is only ever rendered with that switch
+ * (the no-skills state has no hero), so the sentence needs no stand-in.
+ */
 function eyebrowFor(cockpit: CockpitModel, capacity: CapacityModel): string {
-  const [q, yy] = cockpit.quarterKey.replace('Q', '').split('.');
   const first = cockpit.totals[0];
   const last = cockpit.totals[cockpit.totals.length - 1];
   const span =
@@ -50,7 +59,6 @@ function eyebrowFor(cockpit: CockpitModel, capacity: CapacityModel): string {
       ? `${monthName(first.monthKey).slice(0, 3)} to ${monthName(last.monthKey).slice(0, 3)}`
       : '';
   return [
-    `Q${q} 20${yy}`,
     span,
     `${capacity.headcount} ${capacity.headcount === 1 ? 'person' : 'people'}`,
     `${cockpit.skillCount} ${cockpit.skillCount === 1 ? 'skill' : 'skills'}`,
@@ -117,10 +125,19 @@ function figuresFor(cockpit: CockpitModel, capacity: CapacityModel): HeroFigure[
   ];
 }
 
-export function TeamHero({ cockpit, capacity, view, onViewChange }: TeamHeroProps) {
+export function TeamHero({
+  cockpit,
+  capacity,
+  view,
+  onViewChange,
+  scope,
+  scopeKey,
+}: TeamHeroProps) {
   return (
     <PageHero
       register="compact"
+      scope={scope}
+      scopeKey={scopeKey}
       eyebrow={eyebrowFor(cockpit, capacity)}
       headline={cockpit.headline}
       lede={cockpit.lede}

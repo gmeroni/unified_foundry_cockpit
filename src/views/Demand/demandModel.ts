@@ -362,8 +362,10 @@ export function buildDemandModel(input: DemandModelInput): DemandModel {
   const scopeWord = scoped ? 'in view' : `in ${quarterKey}`;
   const projectsPhrase = `${countWord(inView)} ${plural(inView, 'project')}`;
 
+  // NO LEADING QUARTER KEY: the scope switch that opens the hero's eyebrow row
+  // says "Q3 2026", and this sentence is read straight after it.
   const eyebrow =
-    `${quarterKey} · ${inView} ${plural(inView, 'project')}` +
+    `${inView} ${plural(inView, 'project')}` +
     (woCodes.size > 0 ? ` · ${woCodes.size} ${plural(woCodes.size, 'work order')}` : '');
 
   const demandSentence =

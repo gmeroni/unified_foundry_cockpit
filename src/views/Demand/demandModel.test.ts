@@ -115,7 +115,7 @@ describe('demandModel — the seed, figure by figure', () => {
 
 describe('demandModel — every sentence, whole', () => {
   it('pins the hero', () => {
-    expect(model.eyebrow).toBe('Q3.26 · 8 projects · 2 work orders');
+    expect(model.eyebrow).toBe('8 projects · 2 work orders');
     expect(model.headline).toBe('No project in Q3.26 carries a client estimate');
     expect(model.lede).toBe(
       'Eight projects in Q3.26 cost €618,480 to run — €523,480 of it on a Work Order, ' +

@@ -1,11 +1,28 @@
 // Quarter picker: a calendar mark + the selected quarter, opening a popover of
-// quarters grouped by year. Placed by QuarterScope.tsx in the hero corner of the
-// two pages it scopes (Team, Quotations); it is no longer in the top nav.
+// quarters grouped by year. It is the LABEL SEGMENT of ScopeSwitch.tsx (the
+// `[‹] [Q3 2026 ▾] [›]` pill that opens each scoped page's hero and its dock);
+// it is no longer a pill of its own and no longer in the top nav.
 //
-// IT IS THE PAGE'S ONE FILLED INDIGO PILL, which is an IA statement rather than
-// a paint job. Stripi allows exactly one filled pill per band; this is the only
-// control on these pages that rewrites every figure on them, and it renders only
-// where it does.
+// IT IS THE PAGE'S ONE FILLED INDIGO PILL (as part of that group), which is an
+// IA statement rather than a paint job. Stripi allows exactly one filled pill per
+// band; this is the only control on these pages that rewrites every figure on
+// them, and it renders only where it does.
+//
+// THE GRID IS IN THE TOP LAYER (`popover="manual"`, `showPopover()`), POSITIONED
+// FROM THE TRIGGER'S RECTANGLE WHEN IT OPENS. The control now lives inside
+// `.hero`, which clips (overflow: hidden), and a popover that is merely
+// `position: absolute` would be cut at the hero's edge, which is why the picker
+// used to be a SIBLING of the hero. Promoting the panel to the top layer lets the
+// control sit where it is read while the grid still rises above everything.
+// Where the Popover API is missing (jsdom, old engines) it is a fixed box.
+// Pattern and reasoning: views/Timelines/Board/ToolPopover.tsx. MANUAL, not
+// auto: native light dismiss would close the grid on a focus move, and dismissal
+// is already explicit here (Esc, press outside, tab out, choosing).
+//
+// THE EXIT IS SEEN. Closing keeps the panel mounted for --dur-2 under
+// `.is-closing` (opacity + a 4px drop on --ease-in) and unmounts on animationend,
+// a timer as the backstop: the pattern ui/Menu.tsx uses. Without the Popover API
+// there is nothing to animate out of, so it unmounts at once.
 //
 // THE `disabled` PROP IS GONE AND SO IS THE STATIC INDICATOR IT RENDERED. It
 // drew a dashed, greyed pill on Contract & SOW and Data, which is a control
@@ -15,11 +32,14 @@
 // Absent beats disabled whenever the answer is "this view has no quarter".
 
 import {
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { CalendarIcon, ChevronIcon } from './ui';
@@ -30,7 +50,14 @@ export interface QuarterPickerProps {
   options: string[];
   onChange: (q: string) => void;
   ariaLabel?: string;
+  /** What the trigger SAYS ('Q3 2026'); the storage key stays the value. */
+  label?: string;
 }
+
+/** Exit length: --dur-2 plus margin, and the backstop for a missing animationend. */
+const EXIT_FALLBACK_MS = 220;
+/** Width the grid is clamped against at the viewport's right edge. */
+const MENU_W = 280;
 
 /** 'Q3.26' -> { q: 3, year: 2026 }; null if not a quarter key. */
 function parseQuarterKey(key: string): { q: number; year: number } | null {
@@ -44,8 +71,13 @@ export function QuarterPicker({
   options,
   onChange,
   ariaLabel = 'Quarter',
+  label,
 }: QuarterPickerProps) {
-  const [open, setOpen] = useState(false);
+  // 'closing' is the exit: still mounted, no longer open. See the header.
+  const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
+  const open = phase === 'open';
+  const mounted = phase !== 'closed';
+  const [pos, setPos] = useState<CSSProperties | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -85,8 +117,43 @@ export function QuarterPicker({
   const openMenu = () => {
     const at = flat.indexOf(value);
     setActiveIndex(at >= 0 ? at : 0);
-    setOpen(true);
+    // Placed from the trigger's rectangle, measured in the event that opens it,
+    // so no effect has to write state. The one allowed inline style.
+    const r = triggerRef.current?.getBoundingClientRect();
+    if (r) {
+      setPos({
+        position: 'fixed',
+        top: r.bottom + 8,
+        left: Math.max(8, Math.min(r.left, window.innerWidth - MENU_W - 8)),
+      });
+    }
+    setPhase('open');
   };
+
+  // Stable, because the dismissal effect below depends on it. Where the top layer
+  // exists the panel plays its exit; elsewhere it is simply gone.
+  const close = useCallback(() => {
+    const canExit = typeof menuRef.current?.showPopover === 'function';
+    setPhase(canExit ? 'closing' : 'closed');
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!mounted) return;
+    const el = menuRef.current;
+    if (el && typeof el.showPopover === 'function' && !el.matches(':popover-open')) {
+      try {
+        el.showPopover();
+      } catch {
+        // Not connected yet; the fixed box still shows.
+      }
+    }
+  }, [mounted]);
+
+  useEffect(() => {
+    if (phase !== 'closing') return;
+    const t = setTimeout(() => setPhase('closed'), EXIT_FALLBACK_MS);
+    return () => clearTimeout(t);
+  }, [phase]);
 
   // The effect that remains touches only the DOM — focus is an external system,
   // which is what effects are for. Without it the arrow keys reach the document
@@ -109,11 +176,11 @@ export function QuarterPicker({
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) close();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpen(false);
+        close();
         triggerRef.current?.focus();
       }
     };
@@ -123,11 +190,11 @@ export function QuarterPicker({
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, close]);
 
   const choose = (q: string) => {
     onChange(q);
-    setOpen(false);
+    close();
     triggerRef.current?.focus();
   };
 
@@ -172,7 +239,7 @@ export function QuarterPicker({
       // relatedTarget (window blur) is left alone.
       onBlur={(e) => {
         const next = e.relatedTarget;
-        if (open && next instanceof Node && !rootRef.current?.contains(next)) setOpen(false);
+        if (open && next instanceof Node && !rootRef.current?.contains(next)) close();
       }}
     >
       <button
@@ -182,8 +249,8 @@ export function QuarterPicker({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? `${baseId}-menu` : undefined}
-        aria-label={`${ariaLabel}: ${value}`}
-        onClick={() => (open ? setOpen(false) : openMenu())}
+        aria-label={`${ariaLabel}: ${label ?? value}`}
+        onClick={() => (open ? close() : openMenu())}
         onKeyDown={(e) => {
           // Open on the keys the listbox pattern opens on, landing on the
           // selected quarter. Without this the only way in is Enter/Space,
@@ -197,17 +264,23 @@ export function QuarterPicker({
         <span className="qpick__icon" aria-hidden="true">
           <CalendarIcon />
         </span>
-        <span className="qpick__value num">{value}</span>
+        <span className="qpick__value">{label ?? value}</span>
         <span className="qpick__caret" aria-hidden="true">
           <ChevronIcon dir={open ? 'up' : 'down'} size={12} />
         </span>
       </button>
 
-      {open && (
+      {mounted && (
         <div
           id={`${baseId}-menu`}
           ref={menuRef}
-          className="qpick__menu"
+          popover="manual"
+          className={'qpick__menu' + (phase === 'closing' ? ' is-closing' : '')}
+          style={pos ?? undefined}
+          inert={phase === 'closing' || undefined}
+          onAnimationEnd={(e) => {
+            if (phase === 'closing' && e.target === e.currentTarget) setPhase('closed');
+          }}
           role="listbox"
           aria-label={ariaLabel}
           // -1, not 0: this is focused programmatically on open and must not

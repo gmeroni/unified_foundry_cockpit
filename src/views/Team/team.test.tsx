@@ -67,6 +67,15 @@ describe('the Team page', () => {
     ]);
   });
 
+  it('leads the eyebrow with the scope switch, and the sentence no longer repeats the quarter', () => {
+    const { container } = renderTeam();
+    const row = container.querySelector('.hero__eyebrow');
+    expect(row?.firstElementChild).toHaveClass('scope');
+    const sentence = row?.querySelector('.hero__eyebrow-text')?.textContent ?? '';
+    expect(sentence).not.toMatch(/Q\d/);
+    expect(sentence).toMatch(/people?/);
+  });
+
   it('puts the month table in the rail, above the shortfall panel, and no band above the heatmap', () => {
     const { container } = renderTeam();
     expect(container.querySelector('.band')).toBeNull();

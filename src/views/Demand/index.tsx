@@ -571,16 +571,20 @@ export function Demand() {
           here harder than anywhere: this is the surface somebody opens forty
           times a day to change a number, and a full hero would put the first
           card below the fold on a 1080-tall screen. */}
-      <QuarterScope section="Quotations" />
-
-      <PageHero
-        eyebrow={model.eyebrow}
-        headline={model.headline}
-        lede={model.lede}
-        primary={{ label: model.ctaLabel, href: '/contract' }}
-        secondary={{ label: 'See when it lands →', href: '/roadmap' }}
-        figures={heroFigures(model)}
-      />
+      <QuarterScope section="Quotations">
+        {(scope, scopeKey) => (
+          <PageHero
+            scope={scope}
+            scopeKey={scopeKey}
+            eyebrow={model.eyebrow}
+            headline={model.headline}
+            lede={model.lede}
+            primary={{ label: model.ctaLabel, href: '/contract' }}
+            secondary={{ label: 'See when it lands →', href: '/roadmap' }}
+            figures={heroFigures(model)}
+          />
+        )}
+      </QuarterScope>
 
       <QuarterLedger model={model} />
 

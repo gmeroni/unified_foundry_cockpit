@@ -417,6 +417,23 @@
   width: fit-content;
 }
 
+/* THE SCOPE ROW. `[‹ Q3 2026 ▾ ›]` then the sentence, on one wrapping line
+   (the sentence drops under the control on a narrow hero). The control is 36px
+   against an eyebrow line of ~16, so the row is ~20px taller. The 16px pulled
+   off the top comes out of the hero's 48px top padding, which leaves the 4px the
+   taller control needs and keeps the usual 12px between the pill and the h1.
+   COST: the sentence is centred on the pill, so its glyphs sit ~6px higher than
+   they did. They are still well clear of the mesh's hottest row (the reason for
+   the 48), but this is the number to re-measure in the contrast sweep. */
+.hero__eyebrow--scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-1);
+  margin-block: calc(-1 * var(--sp-4)) 0;
+}
+
 /* THE DISPLAY STEP ARRIVES WITH THE HERO, WHICH IS WHAT DESIGN.md SAID WOULD
    HAPPEN. The type scale tops out at --fs-2xl (28px), where 300 reads as an
    editorial title rather than as a signature; the mockup's signature lives at

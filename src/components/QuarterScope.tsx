@@ -1,71 +1,145 @@
-// The quarter picker, placed in the page it scopes.
-//
-// IT LEFT THE TOP NAV BECAUSE IT WAS PRESENT ON TWO ROUTES OF SIX. A control
-// that exists on Team and Quotations only gave the bar two different
-// widths, and every link after it moved 132px when the user went anywhere else
-// (measured at every width: docs/audits/2026-12-layout-alignment-audit.md). The
-// nav is now identical on every route, and the quarter is a property of the two
-// PAGES that read it.
-//
-// THE SLOT IS THE HERO'S TOP-RIGHT CORNER, on both pages, and it is the same
-// corner on both. It sits level with the eyebrow ("Q3 2026 · Jul to Sep · ..."),
-// which is the sentence that names the scope, so the control that changes the
-// scope is read with it. It costs no height: `.qscope` is a zero-height anchor
-// the picker is positioned out of, so the h1 sits where it sits on every page
-// that has no picker. It is a SIBLING rendered before the hero, not a child of
-// it, because `.hero` clips (overflow: hidden) and the popover would be cut off
-// at the hero's edge. Below 700px the anchor stops overlaying and becomes a
-// right-aligned row above the hero, where the eyebrow could otherwise collide.
-//
-// THE ANNOUNCEMENT MOVED WITH IT, and is still made from the change handler and
-// not from an effect: the provider also resets the selection during render when
-// the planning horizon shifts (state/quarter.tsx), and an effect would read out a
-// quarter the user did not choose. `section` is the page's name, because "which
-// view was just rewritten" is the whole content of the sentence. Selection is
-// shared through the same context, so the other page opens on the same quarter.
+'use client';
 
-import { useCallback } from 'react';
-import { QuarterPicker } from './QuarterPicker';
+// The quarter scope of a page: the switch in the hero, its twin in a dock, and
+// the one handler behind both. Used by the two pages a quarter scopes (Team,
+// Quotations).
+//
+// WHERE THE CONTROL LIVES, AND WHY. It was a 32px pill in the hero's far
+// top-right corner. At 3440 that corner is ~2000px from the headline, which is
+// the failure DESIGN.md already bans for the view switch ("never pushed to the
+// far edge where a 3440 reader loses it"), and once the hero scrolled away
+// nothing on a long list of cards said which quarter it was. So the control sits
+// at the START of the hero's eyebrow row (PageHero's `scope` slot): the control
+// that changes the scope is read with the sentence that names it ("Jul to Sep ·
+// 8 projects · 3 work orders"), at the same x as the wordmark and the h1. When
+// the hero scrolls out of view, a compact twin is pinned under the nav (the
+// dock), so the scope is never more than a glance away.
+//
+// USE IT AS A WRAPPER:
+//
+//   <QuarterScope section="Quotations">
+//     {(scope, scopeKey) => <PageHero scope={scope} scopeKey={scopeKey} … />}
+//   </QuarterScope>
+//
+// With no children it is the BARE variant, a single left-aligned row, for a page
+// state that has no hero (Team's no-skills state): without it the user could not
+// leave a quarter that has nothing in it. No dock there; there is nothing to scroll.
+//
+// THE DOCK IS A PAGE-LEVEL ELEMENT, NOT PART OF THE NAV (DESIGN.md: nothing in the
+// nav may depend on the route). It is a ZERO-HEIGHT `position: sticky` wrapper, so
+// it reserves no space and the page does not shift when it appears. A sticky
+// element needs somewhere to travel (DESIGN.md "A sticky rail needs somewhere to
+// travel": an `align-items: start` grid ancestor collapses it to its own height).
+// This one is a direct child of <main> (`.shell__content`), a plain block that is
+// as tall as the page and carries no overflow or grid, so its containing block is
+// the whole page and it rides along for the full scroll. It is NOT inside
+// `.layout`/`.dm-layout`, which are start-aligned grids. Whether it is showing is
+// decided by an IntersectionObserver on the HERO'S switch (no scroll listeners,
+// which DESIGN.md bans): when that control has gone up under the nav band, the
+// twin takes over. While hidden it is `inert` and `aria-hidden` (out of the tab
+// order and the accessibility tree) but stays mounted so its exit can play.
+//
+// THE FIGURES MORPH, BUT NEVER ON FIRST LOAD. DESIGN.md Motion: the quarter
+// switch changes figures rather than swapping them. `scopeKey` is undefined until
+// the user picks a quarter, and PageHero only keys and animates (`.ui-enter`,
+// which plays on mount) once it has a value; the first change then remounts the
+// figures and headline, and each later change remounts them again because the key
+// differs. State lives in this component, so arriving on a page (a fresh mount)
+// is never animated, and neither is the provider's own reset of an invalid
+// selection, which does not go through the handler.
+//
+// THE ANNOUNCEMENT IS MADE FROM THE CHANGE HANDLER and not from an effect: the
+// provider also resets the selection during render when the planning horizon
+// shifts (state/quarter.tsx), and an effect would read out a quarter the user did
+// not choose. It covers every way of changing quarter (‹, ›, the grid, the dock),
+// because they all report through the same `onChange`. `section` is the page's
+// name, because "which view was just rewritten" is the whole content of the
+// sentence. Selection is shared through the same context, so the other page opens
+// on the same quarter.
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ScopeSwitch } from './ScopeSwitch';
+import { quarterLabel } from './quarterLabel';
 import { announce } from './announce';
 import { useSelectedQuarter } from '@/state/quarter';
 
-/**
- * 'Q3.26' -> 'Q3 2026', for saying out loud. The key is a storage format that
- * happens to be legible; a screen reader voices it as "Q three point two six",
- * and a live region is read once, in passing, with no chance to re-inspect it.
- */
-function spokenQuarter(key: string): string {
-  const m = /^Q([1-4])\.(\d{2})$/.exec(key);
-  return m ? `Q${m[1]} 20${m[2]}` : key;
+export interface QuarterScopeProps {
+  section: string;
+  /** Hero mode: receives the hero's switch and the morph key. Omit for the bare row. */
+  children?: (scope: ReactNode, scopeKey: string | undefined) => ReactNode;
 }
 
-/**
- * `bare`: the page has no hero to sit in (the Team page's no-skills state), so
- * the picker is an ordinary right-aligned row instead of an overlay. Without it
- * the user could not leave a quarter that has nothing in it.
- */
-export function QuarterScope({ section, bare = false }: { section: string; bare?: boolean }) {
+export function QuarterScope({ section, children }: QuarterScopeProps) {
   const { selectedQuarter, setSelectedQuarter, availableQuarters } = useSelectedQuarter();
+  const [morphKey, setMorphKey] = useState<string | undefined>(undefined);
+  const [heroSwitch, setHeroSwitch] = useState<HTMLDivElement | null>(null);
+  const [docked, setDocked] = useState(false);
+  const dockRef = useRef<HTMLDivElement>(null);
 
   // `useCallback` keeps the prop as stable as the bare setter it replaced.
   const handleChange = useCallback(
     (q: string) => {
       setSelectedQuarter(q);
-      announce(`${spokenQuarter(q)} selected. ${section} updated.`);
+      setMorphKey(q);
+      announce(`${quarterLabel(q)} selected. ${section} updated.`);
     },
     [section, setSelectedQuarter],
   );
 
-  return (
-    <div className={bare ? 'qscope qscope--row' : 'qscope'}>
-      <div className="qscope__slot">
-        <QuarterPicker
+  // Dock on when the hero's switch has gone ABOVE the dock's own resting line
+  // (read from the dock's computed `top`, so the two never disagree), off when it
+  // is back. `boundingClientRect.top < line` is what separates "scrolled past"
+  // from "not yet reached", which both report not-intersecting.
+  useEffect(() => {
+    if (!heroSwitch || typeof IntersectionObserver === 'undefined') return;
+    const line = parseFloat(getComputedStyle(dockRef.current ?? heroSwitch).top) || 0;
+    const io = new IntersectionObserver(
+      ([entry]) => setDocked(!entry.isIntersecting && entry.boundingClientRect.top < line),
+      { rootMargin: `-${line}px 0px 0px 0px` },
+    );
+    io.observe(heroSwitch);
+    return () => io.disconnect();
+  }, [heroSwitch]);
+
+  if (!children) {
+    return (
+      <div className="scope-row">
+        <ScopeSwitch
           value={selectedQuarter}
           options={availableQuarters}
           onChange={handleChange}
         />
       </div>
-    </div>
+    );
+  }
+
+  return (
+    <>
+      <div
+        ref={dockRef}
+        className={'scope-dock' + (docked ? ' is-docked' : '')}
+        aria-hidden={docked ? undefined : true}
+        inert={docked ? undefined : true}
+      >
+        <div className="scope-dock__pill">
+          <ScopeSwitch
+            size="sm"
+            value={selectedQuarter}
+            options={availableQuarters}
+            onChange={handleChange}
+          />
+        </div>
+      </div>
+      {children(
+        <ScopeSwitch
+          ref={setHeroSwitch}
+          value={selectedQuarter}
+          options={availableQuarters}
+          onChange={handleChange}
+        />,
+        morphKey,
+      )}
+    </>
   );
 }
 
