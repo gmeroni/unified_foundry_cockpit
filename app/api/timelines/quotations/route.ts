@@ -10,9 +10,9 @@
 
 import type { NextRequest } from 'next/server';
 import { failureReference } from '../../../../db/reference.ts';
-import { requireModuleAndCockpit, moduleLevelOf } from '../../../../server/auth/module-access.ts';
 import { apiAccess, openStore } from '../../../../server/auth/guard.ts';
 import { listQuotations } from '../../../../server/timelines/commercial.ts';
+import { timelinesGate } from '../../../../server/timelines/http.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,9 +25,8 @@ function json(status: number, body: unknown): Response {
 
 export async function GET(request: NextRequest): Promise<Response> {
   const access = await apiAccess(request, 'GET /api/timelines/quotations');
-  const level = await moduleLevelOf(access, 'timelines', openStore);
-  const refusal = requireModuleAndCockpit(access, level, 'write');
-  if (refusal !== null) return refusal;
+  const gate = await timelinesGate(access, 'quotations');
+  if (!gate.ok) return gate.response;
   try {
     const q = request.nextUrl.searchParams.get('q') ?? '';
     return json(200, await listQuotations((await openStore()).db, q));

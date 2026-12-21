@@ -7,6 +7,7 @@
 // path. The database behind it is a real PGlite one; names are invented.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { backfillPageGrants } from '../../../../../db/pageAccess.ts';
 import { NextRequest } from 'next/server';
 import type { Access } from '../../../../../server/auth/access.ts';
 import { UNAUTHENTICATED_ERROR } from '../../../../../server/auth/auth0.ts';
@@ -91,6 +92,8 @@ beforeAll(async () => {
          VALUES ($1, 'timelines', 'read', $2, NULL)`,
         [u.sub, '2026-01-01T00:00:00.000Z'],
       );
+      // The old Timelines row, mirrored into page grants the way migration 0012 does.
+      await backfillPageGrants(db);
     }
   }
 });

@@ -41,9 +41,9 @@ and the light/dark theme are the icons at the right of the bar.
 it is the Timelines module (`timelines` in routes, tables and grants). It lives
 in its own route group, `app/(timelines)/`, with its own shell
 (`TimelinesShell`). It never loads the cockpit store, never runs the boot
-sequence, and a user may hold Project Planning without holding the cockpit at
-all. Access to it is a separate per-module permission, see
-[the gate](#module-permissions-timelines). The module is documented in
+sequence, and a user may hold Project Planning without holding any Financials
+page at all. Access is granted page by page, see
+[Page access](#page-access-none-view-edit). The module is documented in
 [`docs/timelines/`](docs/timelines/README.md).
 
 ## The money model
@@ -194,9 +194,9 @@ server. The reference they show is minted in the browser and exists nowhere else
 
 **Auth0 owns identity. This app owns authorisation.** That split is the whole
 design. Auth0 holds the users, the passkeys, the dashboard and the audit log;
-an `app_user` table in the cockpit's own Postgres holds who may read and who
-may write. The two meet at exactly one value — the Auth0 `sub` — and nothing
-else crosses.
+an `app_user` table in the cockpit's own Postgres holds who administers and who
+is revoked, and `user_page_access` holds what each person may do on each page.
+The two meet at exactly one value — the Auth0 `sub` — and nothing else crosses.
 
 ### Signing in
 
@@ -239,82 +239,105 @@ by a code path here. There is deliberately no recovery flow to attack. Passkeys
 sync through iCloud Keychain, Google Password Manager and 1Password, so a dead
 phone is usually not a lost passkey.
 
-### Four states, and a new sign-up gets nothing
+### A new sign-up gets nothing
 
 Registration is **open** — anyone Auth0 admits can create an account — and
-production is a **public URL**. Those two facts are why the default role is not
-`viewer`:
+production is a **public URL**. So a first sign-in creates an `app_user` row with
+**no page granted**, and that person sees no data, no API and no page. They land
+on `/no-access`, which says "awaiting approval" and shows them their own Auth0
+`sub` so they can give it to an administrator. The admin panel lists them first,
+marked "Waiting for access".
 
-| state     | can                                     |
-| --------- | --------------------------------------- |
-| `pending` | **nothing.** No data, no API, no pages. |
-| `viewer`  | read                                    |
-| `editor`  | read + write                            |
-| `admin`   | read + write + manage users             |
-
-A first sign-in creates a `pending` row and lands on `/no-access`, which says
-"awaiting approval" and shows the visitor their own Auth0 `sub` so they can
-give it to an administrator. An admin promotes them from there.
-
-`pending` is ranked below `viewer` in `db/roles.ts`, and `viewer` is the
-weakest thing any surface in the app requires — so "pending grants nothing" is
-one comparison rather than a list of exclusions. The `Requirement` type
-**excludes** `pending`, so `requireAccess(access, 'pending')` — a guard that
-would admit everybody while reading exactly like a guard — is a compile error.
+`/no-access` asks the same question as the layouts that send people there: can
+this person open any page (`firstOpenableHref` in
+`src/components/topnav/workspaces.ts`)? If not, they wait there; if so, they are
+sent to the first page they can open. It used to ask the role column instead, and
+an old `viewer` whose pages were all set to None bounced between `/` and
+`/no-access` until the browser gave up.
 
 **Revoking is a separate column, not a demotion.** A revoked row keeps its
-role, survives every later sign-in (so signing out and back in is not a way
+grants, survives every later sign-in (so signing out and back in is not a way
 around it), and gives the check a second, independent reason to refuse. A
 stranger has to beat both.
 
-### Module permissions: Timelines
+### Page access: None, View, Edit
 
-The cockpit role answers "may this person use the cockpit". It does not answer
-"may this person use Timelines", because the people who plan are not the people
-who read contract value. Timelines has its own axis: a row in
-`user_module_permission` (`sub`, `module`, `level`), one per user per module,
-with `level` one of `none`, `read` or `write`. No row means `none`.
+Access is granted **per page**, one row per person per page in
+`user_page_access` (`sub`, `page`, `level`), with `level` one of `none`, `view`
+or `edit`. No row means `none`. The eight pages are the eight the bar can show:
 
-- **Cockpit access is unchanged.** It is still the role and nothing else. A grant
-  never widens it, and an `editor` with level `none` cannot open `/timelines`.
-- **`admin` implies `write`** whatever is stored, so the first administrator can
-  use Timelines on the day it ships.
-- **An admin cannot change their own level.** The row reads "Write (admin)" and is
-  disabled, and the endpoint refuses it. The same reasoning as the last-admin
-  guard: the one change that locks you out should not be one click.
-- **A `pending` user with a grant can use Timelines.** A person an admin has given
-  Timelines but not the cockpit is exactly "pending, level read or write", and
-  `/no-access` shows them a link in. This is why Timelines has its own page
-  decision, `modulePageOutcome` in `server/auth/module-access.ts`: the cockpit's
-  `pageOutcome` sends every `pending` user to `/no-access`, by design.
-- **The grant is read per request**, in the same query as the role, so revoking a
-  level bites on the next request at no extra round trip. A revoked user has
-  level `none` whatever the table says.
+| Workspace  | Page                | Levels offered   | Edit lets them change                                                      |
+| ---------- | ------------------- | ---------------- | -------------------------------------------------------------------------- |
+| Financials | Team                | None, View, Edit | people, allocations, quarter rosters                                       |
+| Financials | Project Estimates   | None, View, Edit | projects, estimate rows and their months                                   |
+| Financials | Roadmap             | None, View       | nothing: it is read-only                                                   |
+| Financials | Contracting         | None, View, Edit | a SOW's official-value override                                            |
+| Financials | Financials settings | None, View, Edit | skill profiles, rate card, WO registry, business days, project names       |
+| Planning   | Delivery Monitor    | None, View, Edit | tag rules, plan links, the story-point conversion, the archive, CSV import |
+| Planning   | Project Planning    | None, View, Edit | boards, rows, dependencies, baselines                                      |
+| Planning   | Planning settings   | None, Edit       | people, areas, budget groups (it has no read-only view)                    |
 
-Who may do what:
+The page ids, labels and offered levels are `src/domain/pages.ts`; that file is
+the one definition the migration, the server, the admin grid and the bar share.
 
-| Capability                                         | admin | editor, level none | viewer, level write | pending, level read | revoked |
-| -------------------------------------------------- | :---: | :----------------: | :-----------------: | :-----------------: | :-----: |
-| Cockpit pages and `/api/state`                     | write |       write        |        read         |          –          |    –    |
-| `/timelines` pages, board `GET`, export            |   ✓   | – (403, redirect)  |          ✓          |          ✓          |    –    |
-| Edit boards, rows, dependencies, baselines, people |   ✓   |         –          |          ✓          |   – (no controls)   |    –    |
-| Commercial strip and `/commercial`                 |   ✓   |         –          |          ✓          |  – (403, no chips)  |    –    |
-| Link quotations to a board                         |   ✓   |         –          |          ✓          |          –          |    –    |
-| Grant module access                                |   ✓   |         –          |          –          |          –          |    –    |
+- **`admin` is the one role still read.** `app_user.role = 'admin'` means edit on
+  every page and `/admin`, whatever `user_page_access` holds; an admin has no rows
+  there, and the API refuses to store one for them (`409`). The `viewer` and
+  `editor` values stay in the column for the code that ran before page access,
+  and nothing new reads them.
+- **View on any Financials page sends every Financials figure to that browser.**
+  The Financials pages share one snapshot (`/api/state`), loaded whole, so a
+  person with View on Roadmap alone receives the rate card and the contract
+  values too, readable in the browser's developer tools. Delivery Monitor still
+  boots from the same snapshot, so View on it sends them as well. Project
+  Planning and Planning settings on their own send none of it. The admin page
+  says this above the grid, because it is what a grant actually costs.
+- **A save is checked by what it changes, not by where it came from.** A `PUT
+/api/state` carries the whole snapshot and nothing in it says which page sent
+  it, so the server compares it with the stored one, names the page that owns
+  each difference (`src/state/pageOwnership.ts`) and refuses the whole save with
+  a `403` naming the first page the person may not edit. The store runs the same
+  check before an edit commits, so the refusal is rare in practice; it is the
+  server's that decides.
+- **The grant is read per request**, so narrowing or revoking one bites on the
+  next request. A revoked user holds nothing whatever the table says.
+- **A page someone cannot open refuses in place**, with the pages they can open as
+  links ("Project Estimates isn't granted to you"). The one exception is a person
+  who can open no Financials page and not Delivery Monitor: `/` and those
+  addresses send them to the first page they can open, so a Planning-only person
+  signs in to Project Planning rather than to a refusal.
 
-The commercial rows need **both** Timelines `read` and a cockpit role of at least
-`viewer`, and linking needs Timelines `write` and the same role. A user who holds
-only Timelines never sees a euro or a man-day of quoted effort: the money lives in
-the cockpit's data, and the endpoint that joins it checks the cockpit role.
+Who may do what on Project Planning, which needs money from the Financials
+snapshot in two places:
 
-Administrators grant a level in the admin panel, or with
-`npm run role set -- --sub "<sub>" --timelines read|write|none` when no panel is
-within reach.
+| Capability                                 | needs                                         |
+| ------------------------------------------ | --------------------------------------------- |
+| `/timelines` pages, board `GET`, export    | Project Planning View                         |
+| Edit boards, rows, dependencies, baselines | Project Planning Edit                         |
+| People, areas, budget groups               | Planning settings Edit                        |
+| Commercial strip and `/commercial`         | Project Planning View **and** a snapshot page |
+| Link quotations to a board                 | Project Planning Edit **and** a snapshot page |
+| Grant access                               | admin                                         |
+
+"A snapshot page" is View on any Financials page or on Delivery Monitor: a person
+who holds only Project Planning never sees a euro or a man-day of quoted effort,
+because the money lives in the snapshot and the endpoints that join it check for
+it (`server/timelines/http.ts`, `TimelinesNeed`).
+
+**Migration 0012 backfilled everyone with what they had**: role `viewer` became
+View on the five Financials pages and Delivery Monitor, `editor` became Edit on
+the same six (Roadmap: View), Timelines `read` became Project Planning View, and
+`write` became Edit on Project Planning and Planning settings. The old
+`user_module_permission` table and role values stay, because a preview shares
+production's database while production still runs the code that reads them. A
+role changed by that older code after the migration ran is not followed;
+`npm run role backfill-pages` repeats the backfill without undoing a grant made
+since.
 
 ### The first administrator
 
-Everyone defaults to `pending`, so somebody has to be an admin before anybody
-can be promoted. **Not "the first user wins"** — on a public URL with open
+Everyone starts with no page granted, so somebody has to be an admin before
+anybody can be let in. **Not "the first user wins"** — on a public URL with open
 registration that is a race an attacker can win by registering before the
 intended owner.
 
@@ -322,36 +345,47 @@ Set **`COCKPIT_BOOTSTRAP_SUB`** to the Auth0 `sub` that should be an
 administrator. It is checked **at row creation only**, which is what stops it
 re-promoting an admin somebody deliberately demoted, or un-revoking anybody.
 
-| if it is…                                          | then…                                                                               |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| unset                                              | everybody is `pending`. Nobody can approve anybody. A locked door, not an open one. |
-| mistyped, or a `sub` that never signs in           | exactly the same as unset. It grants admin to nobody.                               |
-| set **after** the intended admin already signed in | nothing happens — their row already exists.                                         |
+| if it is…                                          | then…                                                                         |
+| -------------------------------------------------- | ----------------------------------------------------------------------------- |
+| unset                                              | nobody is an admin. Nobody can grant anybody. A locked door, not an open one. |
+| mistyped, or a `sub` that never signs in           | exactly the same as unset. It grants admin to nobody.                         |
+| set **after** the intended admin already signed in | nothing happens — their row already exists.                                   |
 
 All three have the same symptom and the same remedy:
 
 ```bash
 npm run role list                                        # who exists, and how many admins
-npm run role set -- --sub "auth0|…" --role admin         # the break-glass path
+npm run role set -- --sub "auth0|…" --admin true         # the break-glass path
 ```
 
 `npm run role` needs `DATABASE_URL` and a terminal, which is a higher bar than
 an environment variable — and unlike the variable it can act on a row that
-already exists. It does **not** bypass the last-admin guard.
+already exists. It does **not** bypass the last-admin guard. It also sets one
+page (`set -- --sub "auth0|…" --page estimates --level edit`) and repeats
+migration 0012's backfill (`backfill-pages`); `--page` refuses an admin's row, as
+the panel does.
 
 ### The admin panel
 
-`/admin`, admin-only, enforced server-side. Lists every user with **role,
-Project Planning level, registration date and last seen**, and offers **change role**,
-**set Project Planning level**, **revoke** and **delete**.
+`/admin`, admin-only, enforced server-side. **A grid: one row per person, one
+column per page**, grouped under Financials and Planning, each cell a None /
+View / Edit select offering only the levels that page has. A key explains the
+levels and, above the grid, the disclosure that View on any Financials page (or
+Delivery Monitor, for now) sends every Financials figure to that browser. People
+waiting for access are listed first. An admin's row is one cell, "Admin: edit on
+every page, and this one". Each row also offers **make / remove admin** (with a
+confirm step), **revoke** and **delete**.
 
-- **The Project Planning level is its own control, on its own request.** `PATCH
-/api/admin/users` takes one change per call, and there are now three shapes:
-  `{sub, role}`, `{sub, revoked}` and `{sub, timelines: 'none'|'read'|'write'}`.
-  The exactly-two-keys rule is kept, so a body that combines them is refused
-  rather than half-applied. `GET` returns each user's level, read for the whole
-  list in one query. An admin's own row reads "Write (admin)" and cannot be
-  changed.
+- **Changes are staged, then saved per row.** Changed cells are marked; "Save N
+  changes" sends one `PATCH` per page in the bar's order and stops at the first
+  refusal, saying what was saved before it and what was not sent.
+- **One change per request.** `PATCH /api/admin/users` takes exactly one of
+  `{sub, admin: true|false}`, `{sub, revoked: true|false}` or
+  `{sub, page, level}`; a body that combines them is refused rather than
+  half-applied. A page edit on an admin's row is refused with a `409`: remove
+  admin first, so the grid shows what they would really hold. `GET` returns each
+  user's `admin` flag and level on every page, read for the whole list in one
+  query.
 
 - **`last_seen_at` is written by the same upsert that reads the role**, so
   "last used the cockpit" costs no extra round trip and no Auth0 API call. It
@@ -405,19 +439,20 @@ Exactly six things answer without a session: `/auth/login`, `/auth/callback`,
 list, and the difference is the reason there are two refusal pages: a `/denied`
 visitor holds a session the gate itself refuses, so a gated page could never be
 shown to them, while a `/no-access` visitor holds a session the gate accepts
-and only the role refuses.
+and only the page grants refuse.
 
 **Timelines routes are gated twice, like `/admin`.** `/timelines/**` and
 `/api/timelines/**` need no exemption and get none: the gate is deny-by-default,
 so an unauthenticated request is redirected to login (pages) or answered `401`
-(API). Behind it, the `app/(timelines)/` layout asks `modulePageOutcome` for
-Timelines `read`, and every page asks again before it renders. Every handler
-under `app/api/timelines/` starts with the access check, then
-`requireModule(access, 'timelines', level)`. `npm run check:gate` asks a running
-build the three questions that matter: no session redirects a page to login, no
-session gets `401` and no data from the API, and a passkey session with no grant
-gets `403`. The module check never replaces the role check; where a route needs
-money it calls `requireModuleAndCockpit`, which asks for both.
+(API). Behind it, the `app/(timelines)/` layout asks for Project Planning or
+Planning settings, and every page asks again for its own page before it renders.
+Every handler under `app/api/timelines/` starts with the access check, then
+`timelinesGate(access, need)` (`server/timelines/http.ts`), whose `need` names
+the page and level. `npm run check:gate` asks a running build the three
+questions that matter: no session redirects a page to login, no session gets
+`401` and no data from the API, and a passkey session with no grant gets `403`.
+Where a Timelines route needs money (`commercial`, `quotations`) the need asks
+for a snapshot page as well.
 
 `/auth/login` is public and is **not simply handed over**. The SDK forwards
 every query parameter except `returnTo` straight into Auth0's `/authorize`, so
@@ -426,27 +461,30 @@ parameters — `screen_hint=signup`, `connection=…`, `prompt=none` — from an
 on the internet. This app sends none of them, so the allowed set is exactly
 `returnTo`.
 
-**Authorisation is decided separately, where the data is** (`server/auth/access.ts`),
-and on **every** surface that carries client data:
+**Authorisation is decided separately, where the data is**
+(`server/auth/access.ts` for the session, `server/auth/page-access.ts` for the
+grants), and on **every** surface that carries client data:
 
-| surface                      | requires |
-| ---------------------------- | -------- |
-| `GET`/`HEAD /api/state`      | `viewer` |
-| `PUT`/`POST /api/state`      | `editor` |
-| `GET /api/plans`             | `viewer` |
-| `POST /api/plans`            | `editor` |
-| the cockpit pages            | `viewer` |
-| `/admin`, `/api/admin/users` | `admin`  |
+| surface                      | requires                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| `GET`/`HEAD /api/state`      | View on any Financials page or Delivery Monitor                                 |
+| `PUT`/`POST /api/state`      | Edit on a page that owns something in the snapshot, and on each page it changes |
+| `GET /api/plans`             | Delivery Monitor View                                                           |
+| `POST /api/plans`            | Delivery Monitor Edit                                                           |
+| the cockpit layout           | View on any Financials page or Delivery Monitor                                 |
+| each cockpit page            | its own page at View                                                            |
+| `/admin`, `/api/admin/users` | `admin`                                                                         |
 
-A viewer gets **`403` on `PUT /api/state`**, not a hidden button. The button is
-hidden too, but if the two ever disagree the endpoint is the one that decides.
+A person with View gets **`403` on `PUT /api/state`**, not a hidden button. The
+button is hidden too, and the store refuses the edit before it is made, but if
+they ever disagree the endpoint is the one that decides.
 
 The cockpit pages check **individually as well as through their shared layout**.
 Whether Next re-executes a shared layout for a client-side navigation between
 two of its own children is a framework scheduling detail, and a check that is
 only correct while that detail holds is not a boundary — those pages render the
 same ~124 KB of client data into their RSC payload that the endpoint returns as
-a body. Both checks read one request-scoped decision, so the pair costs one
+a body. Both checks read one request-scoped set of grants, so the pair costs one
 query rather than six.
 
 **It fails closed.** Without `AUTH0_SECRET` (or with one under 32 characters),
@@ -494,8 +532,8 @@ The planner, its design contract and the one-off import of the existing planning
 data are documented in [`docs/timelines/`](docs/timelines/README.md): the
 overview, [`design.md`](docs/timelines/design.md) (the UI contract) and
 [`import-runbook.md`](docs/timelines/import-runbook.md) (the production import).
-Access is granted per user, see
-[Module permissions](#module-permissions-timelines); where its data lives and
+Access is granted per page, see
+[Page access](#page-access-none-view-edit); where its data lives and
 why it is not in the snapshot is under
 [Architecture](#timelines-data-lives-outside-the-snapshot).
 
@@ -790,7 +828,8 @@ neither `engine/` nor `domain/` may depend upward.
 Everything above describes the cockpit, whose data is one `AppState` snapshot
 that every save deletes and re-inserts. **Timelines does not use it.** Its data
 is row-level, in the `tl_*` tables (`db/migrations/0011_timelines.sql`) and the
-grant table `user_module_permission` (`0010`), and none of them is in
+grant tables `user_module_permission` (`0010`) and `user_page_access` (`0012`),
+and none of them is in
 `CLEAR_ORDER`. They are listed in `NOT_IN_THE_SNAPSHOT` with a reason each, and a
 test asserts that `CLEAR_ORDER` contains no `tl_*` table. Neither migration bumps
 `meta.schema_version`.

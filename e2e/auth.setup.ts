@@ -27,7 +27,8 @@
 //      before it decides anything, so the request both creates the row and tells
 //      us the decision: the admin's is a 200, the other three are 403s as
 //      `pending`.
-//   3. The admin then PATCHes two of them through `/api/admin/users`.
+//   3. The admin then grants pages to two of them through `/api/admin/users`,
+//      one PATCH per page.
 //
 // STEP 3 IS THE ONE WORTH DEFENDING. Seeding roles by any other route -- a SQL
 // fixture, a `?role=` parameter, an env var per user -- would need a mechanism
@@ -67,8 +68,8 @@
 // A mint that produced an undecryptable cookie, a bootstrap variable that did
 // not reach the server, a promotion that silently 404'd: each of those would
 // otherwise surface as an unexplained 403 in eighteen downstream specs. So this
-// file ends with a 200 for the admin over the API, a listing that names all four
-// identities with the roles they are supposed to have, and a real browser
+// file ends with a 200 for the admin over the API, a listing that names every seeded
+// identity with the pages it is supposed to hold, and a real browser
 // loading the cockpit from the admin jar.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -81,21 +82,24 @@ import {
   PERSONA_STORAGE_STATE,
   personaSessionCookie,
   personaSessionRequest,
+  ROLE_PAGES,
   SEEDED_ROLES,
   seededSessionCookie,
   sessionRequest,
   STORAGE_STATE,
   type ModulePersona,
+  type PersonaPages,
 } from './auth';
 import { landmark } from './fixtures';
 import { test as setup } from './options';
 import { ADMIN_USERS_URL, STATE_URL } from './routes';
 import { SESSION_COOKIE } from '../server/auth/auth0.ts';
 import type { AppUser, Role } from '../db/roles.ts';
+import type { PageGrants } from '../src/domain/pages.ts';
 
 /** What `GET /api/admin/users` answers with. Narrow: only the fields asserted below. */
 interface UserListing {
-  readonly users: readonly AppUser[];
+  readonly users: readonly (AppUser & { admin: boolean; pages: PageGrants })[];
 }
 
 /**
@@ -243,20 +247,25 @@ setup(
     }
 
     // -----------------------------------------------------------------------
-    // The promotions, through the panel's own API.
+    // The grants, through the panel's own API: one PATCH per page.
     // -----------------------------------------------------------------------
 
+    async function grant(sub: string, pages: PersonaPages, who: string): Promise<void> {
+      for (const [page, level] of Object.entries(pages)) {
+        const patched = await admin.patch(ADMIN_USERS_URL, {
+          headers: { 'Content-Type': 'application/json' },
+          data: JSON.stringify({ sub, page, level }),
+        });
+        expect(patched.status(), `granting ${who} ${level} on ${page}`).toBe(200);
+      }
+    }
+
     for (const role of ['viewer', 'editor'] as const) {
-      const patched = await admin.patch(ADMIN_USERS_URL, {
-        headers: { 'Content-Type': 'application/json' },
-        data: JSON.stringify({ sub: E2E_SUBS[role], role }),
-      });
-      expect(patched.status(), `promoting ${role} through ${ADMIN_USERS_URL}`).toBe(200);
+      await grant(E2E_SUBS[role], ROLE_PAGES[role], role);
     }
 
     // -----------------------------------------------------------------------
-    // The two Timelines personas: a row each, a cockpit role, a module grant --
-    // all through the same panel API a human administrator uses.
+    // The personas: a row each, then their pages -- through the same API.
     // -----------------------------------------------------------------------
 
     for (const persona of MODULE_PERSONAS) {
@@ -265,18 +274,7 @@ setup(
       const context = await personaSessionRequest(playwright, origin, persona);
       expect((await context.get(STATE_URL)).status(), `${persona}'s first request`).toBe(403);
       await context.dispose();
-      if (spec.role !== 'pending') {
-        const promoted = await admin.patch(ADMIN_USERS_URL, {
-          headers: { 'Content-Type': 'application/json' },
-          data: JSON.stringify({ sub: spec.sub, role: spec.role }),
-        });
-        expect(promoted.status(), `promoting ${persona} to ${spec.role}`).toBe(200);
-      }
-      const granted = await admin.patch(ADMIN_USERS_URL, {
-        headers: { 'Content-Type': 'application/json' },
-        data: JSON.stringify({ sub: spec.sub, timelines: spec.timelines }),
-      });
-      expect(granted.status(), `granting ${persona} Timelines ${spec.timelines}`).toBe(200);
+      await grant(spec.sub, spec.pages, persona);
     }
 
     const listing = await admin.get(ADMIN_USERS_URL);
@@ -284,16 +282,22 @@ setup(
     const { users } = (await listing.json()) as UserListing;
 
     // BY `sub`, NOT BY POSITION. `listAppUsers` orders by `created_at, sub` and
-    // these four rows are created inside the same millisecond often enough that
-    // ordering by creation time is a coin toss between them.
-    const roleBySub = Object.fromEntries(users.map((user) => [user.sub, user.role]));
-    expect(roleBySub, 'the four seeded identities and their roles').toEqual({
+    // these rows are created inside the same millisecond often enough that
+    // ordering by creation time is a coin toss between them. Only the levels
+    // above `none` are compared, because the listing reports all eight pages.
+    const held = (pages: PageGrants) =>
+      Object.fromEntries(Object.entries(pages).filter(([, level]) => level !== 'none'));
+    const seen = Object.fromEntries(
+      users.map((user) => [user.sub, user.admin ? 'admin' : held(user.pages)]),
+    );
+    expect(seen, 'every seeded identity and the pages it holds').toEqual({
       [E2E_SUBS.admin]: 'admin',
-      [E2E_SUBS.viewer]: 'viewer',
-      [E2E_SUBS.editor]: 'editor',
-      [E2E_SUBS.pending]: 'pending',
-      [E2E_MODULE_PERSONAS.tlWriterViewer.sub]: 'viewer',
-      [E2E_MODULE_PERSONAS.tlReaderPending.sub]: 'pending',
+      [E2E_SUBS.viewer]: ROLE_PAGES.viewer,
+      [E2E_SUBS.editor]: ROLE_PAGES.editor,
+      [E2E_SUBS.pending]: {},
+      ...Object.fromEntries(
+        MODULE_PERSONAS.map((p) => [E2E_MODULE_PERSONAS[p].sub, E2E_MODULE_PERSONAS[p].pages]),
+      ),
     });
     await admin.dispose();
 

@@ -89,7 +89,7 @@ beforeEach(() => {
 /** Every method the route exports, so a new one cannot skip the table below. */
 const METHODS = [
   ['GET', () => GET(req('GET'))],
-  ['PATCH', () => PATCH(req('PATCH', '{"sub":"auth0|x","role":"viewer"}'))],
+  ['PATCH', () => PATCH(req('PATCH', '{"sub":"auth0|x","admin":true}'))],
   ['DELETE', () => DELETE(req('DELETE', '{"sub":"auth0|x"}'))],
 ] as const;
 
@@ -164,7 +164,7 @@ describe('an admin gets through to the handler', () => {
       statements.push({ sql, params });
       if (sql.includes('FOR UPDATE')) return [{ sub: 'auth0|admin' }, { sub: 'auth0|other' }];
       if (sql.trimStart().startsWith('SELECT')) return [row];
-      if (sql.includes('UPDATE')) return [{ ...row, role: 'viewer' }];
+      if (sql.includes('UPDATE')) return [{ ...row, role: 'admin' }];
       return [];
     };
 
@@ -174,7 +174,7 @@ describe('an admin gets through to the handler', () => {
       transact: (fn: (tx: { query: typeof query }) => unknown) => fn({ query }),
     });
 
-    const response = await PATCH(req('PATCH', '{"sub":"auth0|target","role":"viewer"}'));
+    const response = await PATCH(req('PATCH', '{"sub":"auth0|target","admin":true}'));
     expect(response.status).toBe(200);
 
     // The UPDATE's parameters, in db/roles.ts's order: [sub, role, now, updatedBy].
@@ -193,16 +193,13 @@ describe('an admin gets through to the handler', () => {
     expect(store).not.toHaveBeenCalled();
   });
 
-  it('refuses an admin changing their own Timelines level, and never opens the store', async () => {
-    access.mockResolvedValue({ status: 'signed-in', user: ADMIN });
-    const response = await PATCH(req('PATCH', '{"sub":"auth0|admin","timelines":"read"}'));
-    expect(response.status).toBe(400);
-    expect(store).not.toHaveBeenCalled();
-  });
-
-  it('refuses a Timelines grant from a non-admin, even a Timelines writer', async () => {
+  it('refuses a page grant from a non-admin, and never opens the store', async () => {
+    // Edit on every page is not admin: granting is the panel's, and only an
+    // admin's. server/auth/admin-api.test.ts drives the refusals past this guard.
     access.mockResolvedValue({ status: 'signed-in', user: VIEWER });
-    const response = await PATCH(req('PATCH', '{"sub":"auth0|x","timelines":"write"}'));
+    const response = await PATCH(
+      req('PATCH', '{"sub":"auth0|x","page":"project_planning","level":"edit"}'),
+    );
     expect(response.status).toBe(403);
     expect(store).not.toHaveBeenCalled();
   });

@@ -46,31 +46,46 @@ import { argv, env, exit, stderr, stdout } from 'node:process';
 // A relative specifier is resolved against this module's own URL and works
 // from any working directory.
 import { StateStore } from '../db/store.ts';
-import { isModuleLevel, listModuleGrants, MODULE_LEVELS, setModuleLevel } from '../db/modules.ts';
+import {
+  ALL_EDIT,
+  backfillPageGrants,
+  isPageId,
+  isPageLevel,
+  listPageGrants,
+  NO_GRANTS,
+  PAGE_LEVELS,
+  PAGES,
+  setPageLevel,
+} from '../db/pageAccess.ts';
 import {
   countAdmins,
-  isRole,
   listAppUsers,
-  ROLES,
+  readAppUser,
   setAppUserRevoked,
   setAppUserRole,
 } from '../db/roles.ts';
 
 const USAGE = `Usage:
   npm run role list
-  npm run role set -- --sub "<auth0 sub>" --role admin|editor|viewer|pending
-  npm run role set -- --sub "<auth0 sub>" --timelines none|read|write
-  npm run role set -- --sub "<auth0 sub>" --role viewer --timelines write
+  npm run role set -- --sub "<auth0 sub>" --admin true|false
+  npm run role set -- --sub "<auth0 sub>" --page <page> --level none|view|edit
   npm run role revoke -- --sub "<auth0 sub>"
   npm run role restore -- --sub "<auth0 sub>"
+  npm run role backfill-pages
 
 Reads DATABASE_URL from the environment (or .env.local). The \`sub\` is the
 opaque identifier Auth0 minted for a person; the signed-in user can read their
 own on the /no-access page, and \`list\` shows every one this store knows.
 
---timelines sets the Timelines level, a separate axis from the cockpit
-role (an admin holds write on Timelines whatever is stored). set takes --role,
---timelines or both; both are applied role first.
+Pages: ${PAGES.join(', ')}.
+An admin opens and edits every page whatever is stored, so --page refuses an
+admin's row; set --admin false first. set takes --admin or --page/--level, not
+both, for the reason the panel's PATCH does: one change, one guard.
+
+backfill-pages re-runs migration 0012's backfill: old viewer/editor roles and
+Timelines grants become page grants for anyone who has none for that page. It
+never narrows an existing grant. Run it once after the per-page release ships,
+to pick up role changes made on the old panel in between.
 `;
 
 /** `.env.local` is not loaded by bare node, and this script is run by hand. */
@@ -131,11 +146,15 @@ async function open() {
   return StateStore.open({ databaseUrl });
 }
 
-function formatRow(user, timelines) {
+/** One letter per page, in PAGES order: `-` none, `v` view, `E` edit. */
+const LETTER = { none: '-', view: 'v', edit: 'E' };
+
+function formatRow(user, pages) {
   const status = user.revokedAt === null ? 'active' : `revoked ${user.revokedAt}`;
+  const grid = PAGES.map((page) => LETTER[pages[page]]).join('');
   return [
-    user.role.padEnd(8),
-    timelines.padEnd(9),
+    (user.role === 'admin' ? 'admin' : '').padEnd(5),
+    grid.padEnd(PAGES.length),
     status.padEnd(34),
     (user.lastSeenAt ?? 'never').padEnd(26),
     user.sub,
@@ -158,16 +177,23 @@ async function main() {
         stdout.write('No users yet. Nobody has signed in.\n');
         return;
       }
-      const grants = await listModuleGrants(store.db, 'timelines');
+      const grants = await listPageGrants(store.db);
+      stdout.write(`Pages, one letter each: ${PAGES.join(', ')}\n\n`);
       stdout.write(
-        `${'ROLE'.padEnd(8)}  ${'TIMELINES'.padEnd(9)}  ${'STATUS'.padEnd(34)}  ${'LAST SEEN'.padEnd(26)}  SUB\n`,
+        `${'ADMIN'.padEnd(5)}  ${'PAGES'.padEnd(PAGES.length)}  ${'STATUS'.padEnd(34)}  ${'LAST SEEN'.padEnd(26)}  SUB\n`,
       );
       for (const user of users) {
-        // What the user HOLDS: an admin is write on every module whatever is stored.
-        const held = user.role === 'admin' ? 'write' : (grants.get(user.sub) ?? 'none');
+        // What the user HOLDS: an admin edits every page whatever is stored.
+        const held = user.role === 'admin' ? ALL_EDIT : (grants.get(user.sub) ?? NO_GRANTS);
         stdout.write(`${formatRow(user, held)}\n`);
       }
       stdout.write(`\n${await countAdmins(store.db)} usable administrator(s).\n`);
+      return;
+    }
+
+    if (command === 'backfill-pages') {
+      const added = await backfillPageGrants(store.db);
+      stdout.write(`${added} page grant(s) added. Existing grants were left as they were.\n`);
       return;
     }
 
@@ -175,35 +201,48 @@ async function main() {
     if (sub === undefined || sub.trim() === '') die('--sub is required.\n\n' + USAGE);
 
     if (command === 'set') {
-      const role = flag('role');
-      const timelines = flag('timelines');
-      if (role === undefined && timelines === undefined) {
-        die('set needs --role, --timelines or both.\n\n' + USAGE);
-      }
-      // Both validated BEFORE either is applied, so a typo in the second flag
-      // cannot leave the first one half-done.
-      if (role !== undefined && !isRole(role)) die(`--role must be one of ${ROLES.join(', ')}.`);
-      if (timelines !== undefined && !isModuleLevel(timelines)) {
-        die(`--timelines must be one of ${MODULE_LEVELS.join(', ')}.`);
+      const admin = flag('admin');
+      const page = flag('page');
+      const level = flag('level');
+      const pageEdit = page !== undefined || level !== undefined;
+      if ((admin === undefined) === !pageEdit) {
+        die('set needs either --admin, or --page with --level.\n\n' + USAGE);
       }
       // `updatedBy` records that this was a console action rather than an
       // admin in the panel. It is not a `sub`, and it is deliberately not
       // shaped like one, so the panel's "who granted this" column cannot be
       // misread as naming a person.
-      if (role !== undefined) {
-        const change = await setAppUserRole(store.db, sub.trim(), role, 'console:npm run role');
-        report(change, `${sub} is now ${role}.`);
-      }
-      if (timelines !== undefined) {
-        const change = await setModuleLevel(
+      if (admin !== undefined) {
+        if (admin !== 'true' && admin !== 'false') die('--admin must be true or false.');
+        const role = (await readAppUser(store.db, sub.trim()))?.role ?? null;
+        if (role === null) report({ ok: false, reason: 'no-such-user' }, '');
+        // The panel's rule: `--admin false` on somebody who is not one leaves
+        // their old role value alone.
+        if (admin === 'false' && role !== 'admin') {
+          stdout.write(`${sub} is not an admin. Nothing was changed.\n`);
+          return;
+        }
+        const change = await setAppUserRole(
           store.db,
           sub.trim(),
-          'timelines',
-          timelines,
+          admin === 'true' ? 'admin' : 'pending',
           'console:npm run role',
         );
-        report(change, `${sub} now has Timelines level ${timelines}.`);
+        report(
+          change,
+          admin === 'true' ? `${sub} is now an admin.` : `${sub} is no longer an admin.`,
+        );
+        return;
       }
+      if (!isPageId(page)) die(`--page must be one of ${PAGES.join(', ')}.`);
+      if (!isPageLevel(level)) die(`--level must be one of ${PAGE_LEVELS.join(', ')}.`);
+      const role = (await readAppUser(store.db, sub.trim()))?.role ?? null;
+      if (role === null) report({ ok: false, reason: 'no-such-user' }, '');
+      if (role === 'admin') {
+        die(`${sub} is an admin and edits every page already. Run set --admin false first.`);
+      }
+      const change = await setPageLevel(store.db, sub.trim(), page, level, 'console:npm run role');
+      report(change, `${sub} now has ${level} on ${page}.`);
       return;
     }
 

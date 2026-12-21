@@ -50,6 +50,13 @@
 // component cannot make a write succeed or fail. It reports; it does not
 // decide.
 //
+// THE SECOND KIND, A WRITE OUTSIDE THE PERSON'S PAGES, is reported the same
+// way: by an event (`write-refused`), from the store's own check or from the
+// endpoint's 403. The store's check is src/state/writeScope.ts, and it is not a
+// second source of truth either -- it runs the endpoint's function
+// (src/state/pageOwnership.ts) so the two cannot disagree, and it exists so a
+// refused change never sits in the store poisoning every later save.
+//
 // It also matches on `NOT_PERMITTED_MESSAGE` by identity, not by sniffing a
 // status code it cannot see: src/state/persistence.ts is the only thing that
 // knows whether a refusal was a 401 or a 403, and it has already made that
@@ -76,13 +83,23 @@ import { Banner } from '@/components/ui';
 import { onPersistenceEvent, NOT_PERMITTED_MESSAGE } from '@/state/persistence';
 
 export function SaveRefusal() {
-  const [refused, setRefused] = useState(false);
+  // `account`: the account may save nothing (persistence.ts's one sentence).
+  // `scope`: it may save, but not this change; the sentence names the page
+  // (src/state/pageOwnership.ts). The edit is already gone in that case, so
+  // the banner is a caution rather than critical.
+  const [refused, setRefused] = useState<{ kind: 'account' | 'scope'; message: string } | null>(
+    null,
+  );
 
   useEffect(
     () =>
       onPersistenceEvent((event) => {
         if (event.kind === 'save-failed' && event.message === NOT_PERMITTED_MESSAGE) {
-          setRefused(true);
+          setRefused({ kind: 'account', message: NOT_PERMITTED_MESSAGE });
+          return;
+        }
+        if (event.kind === 'write-refused') {
+          setRefused({ kind: 'scope', message: event.message });
           return;
         }
         // A save that got through means the account may write after all, so
@@ -94,13 +111,24 @@ export function SaveRefusal() {
           event.kind === 'save-recovered' ||
           (event.kind === 'save-settled' && event.outcome === 'saved')
         ) {
-          setRefused(false);
+          setRefused(null);
         }
       }),
     [],
   );
 
-  if (!refused) return null;
+  if (refused === null) return null;
+
+  if (refused.kind === 'scope') {
+    return (
+      <Banner
+        className="state-refusal"
+        type="caution"
+        title="That change needs edit access"
+        detail={refused.message}
+      />
+    );
+  }
 
   return (
     <Banner

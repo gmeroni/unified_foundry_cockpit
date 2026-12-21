@@ -32,16 +32,15 @@
 // next click, and a cached document would be one admin's panel served to
 // somebody else.
 
-import { Guarded } from '../guarded';
-import { adminPageAccess } from '../../server/auth/guard.ts';
+import { GuardedAdmin } from '../guarded-page';
 import { AdminFrame } from './admin-frame';
 
 export const dynamic = 'force-dynamic';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Guarded required="admin" access={adminPageAccess()}>
+    <GuardedAdmin>
       <AdminFrame>{children}</AdminFrame>
-    </Guarded>
+    </GuardedAdmin>
   );
 }

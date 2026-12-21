@@ -16,15 +16,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { openMemoryDb, type PgDatabase } from '../../db/pg.ts';
 import { ensureAppUser, listAppUsers, readAppUser, setAppUserRole } from '../../db/roles.ts';
 import { INVALID_EDIT, INVALID_TARGET } from '../../db/adminWire.ts';
-import { readModuleLevel, setModuleLevel } from '../../db/modules.ts';
+import { ALL_EDIT, NO_GRANTS, readPageGrants, setPageLevel } from '../../db/pageAccess.ts';
 import {
+  ADMIN_TARGET_PAGE_ERROR,
   DELETE_UNAVAILABLE_ERROR,
   handleAdminDelete,
   handleAdminList,
   handleAdminPatch,
   LAST_ADMIN_ERROR,
   NO_SUCH_USER_ERROR,
-  OWN_TIMELINES_ERROR,
 } from './admin-api.ts';
 import type { Fetcher, ManagementEnv } from './management.ts';
 
@@ -86,15 +86,16 @@ async function body(response: Response): Promise<Record<string, unknown>> {
 }
 
 describe('GET', () => {
-  it('lists every user with the panel s three columns', async () => {
+  it('lists every user with the panel s columns', async () => {
     await ensureAppUser(db, 'auth0|new', 'new@example.test');
     const response = await handleAdminList(store);
     expect(response.status).toBe(200);
     const users = (await body(response))['users'] as Array<Record<string, unknown>>;
     expect(users).toHaveLength(2);
     for (const user of users) {
-      // role, registration date, last login -- the three the brief named.
-      expect(user).toHaveProperty('role');
+      // registration date and last login, plus the admin flag and the grid.
+      expect(user).toHaveProperty('admin');
+      expect(user).toHaveProperty('pages');
       expect(user).toHaveProperty('createdAt');
       expect(user).toHaveProperty('lastSeenAt');
     }
@@ -104,144 +105,133 @@ describe('GET', () => {
     expect((await handleAdminList(store)).headers.get('cache-control')).toBe('no-store');
   });
 
-  it('returns each user s Timelines level: stored grant, none when absent, write for admins', async () => {
-    await ensureAppUser(db, 'auth0|r', null);
-    await ensureAppUser(db, 'auth0|n', null);
+  it('returns each user s page grants: stored rows, none when absent, edit everywhere for admins', async () => {
+    await ensureAppUser(db, 'auth0|v', null);
     await ensureAppUser(db, 'auth0|absent', null);
     await ensureAppUser(db, 'auth0|a', null);
     await setAppUserRole(db, 'auth0|a', 'admin', BOSS);
-    await setModuleLevel(db, 'auth0|r', 'timelines', 'read', BOSS);
-    await setModuleLevel(db, 'auth0|n', 'timelines', 'none', BOSS);
-    // A stored none on an admin row must still read as write.
-    await setModuleLevel(db, 'auth0|a', 'timelines', 'none', BOSS);
+    await setPageLevel(db, 'auth0|v', 'roadmap', 'view', BOSS);
+    await setPageLevel(db, 'auth0|v', 'project_planning', 'edit', BOSS);
+    // A stored none on an admin row must still read as edit.
+    await setPageLevel(db, 'auth0|a', 'team', 'none', BOSS);
     const users = (await body(await handleAdminList(store)))['users'] as Array<
       Record<string, unknown>
     >;
-    const levels = Object.fromEntries(users.map((u) => [u['sub'], u['timelines']]));
-    expect(levels).toEqual({
-      [BOSS]: 'write',
-      'auth0|r': 'read',
-      'auth0|n': 'none',
-      'auth0|absent': 'none',
-      'auth0|a': 'write',
+    const bySub = new Map(users.map((u) => [u['sub'], u]));
+    expect(bySub.get(BOSS)).toMatchObject({ admin: true, pages: ALL_EDIT });
+    expect(bySub.get('auth0|a')).toMatchObject({ admin: true, pages: ALL_EDIT });
+    expect(bySub.get('auth0|absent')).toMatchObject({ admin: false, pages: NO_GRANTS });
+    expect(bySub.get('auth0|v')).toMatchObject({
+      admin: false,
+      pages: { ...NO_GRANTS, roadmap: 'view', project_planning: 'edit' },
     });
   });
 });
 
 describe('PATCH', () => {
-  it('promotes a pending user and records who did it', async () => {
+  it('promotes a pending user to admin and records who did it', async () => {
     await ensureAppUser(db, 'auth0|new', null);
-    const response = await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","role":"viewer"}');
+    const response = await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","admin":true}');
     expect(response.status).toBe(200);
-    expect((await readAppUser(db, 'auth0|new'))?.role).toBe('viewer');
+    expect((await body(response))['user']).toMatchObject({ admin: true, pages: ALL_EDIT });
+    expect((await readAppUser(db, 'auth0|new'))?.role).toBe('admin');
     expect((await readAppUser(db, 'auth0|new'))?.updatedBy).toBe(BOSS);
   });
 
-  it('revokes, and the row survives with its role intact', async () => {
+  it('demotes an admin to pending, leaving only what the grid stores', async () => {
+    await spareAdmin();
+    const response = await handleAdminPatch(store, BOSS, `{"sub":"${SPARE}","admin":false}`);
+    expect(response.status).toBe(200);
+    expect((await body(response))['user']).toMatchObject({ admin: false, pages: NO_GRANTS });
+    expect((await readAppUser(db, SPARE))?.role).toBe('pending');
+  });
+
+  it('leaves a non-admin s old role value alone on admin:false', async () => {
+    // `main` still reads viewer/editor against the same database until this
+    // ships, so a no-op must not rewrite the column.
     await ensureAppUser(db, 'auth0|e', null);
     await setAppUserRole(db, 'auth0|e', 'editor', BOSS);
+    const response = await handleAdminPatch(store, BOSS, '{"sub":"auth0|e","admin":false}');
+    expect(response.status).toBe(200);
+    expect((await readAppUser(db, 'auth0|e'))?.role).toBe('editor');
+  });
+
+  it('revokes, and the row survives with its role and grants intact', async () => {
+    await ensureAppUser(db, 'auth0|e', null);
+    await setAppUserRole(db, 'auth0|e', 'editor', BOSS);
+    await setPageLevel(db, 'auth0|e', 'team', 'edit', BOSS);
     const response = await handleAdminPatch(store, BOSS, '{"sub":"auth0|e","revoked":true}');
     expect(response.status).toBe(200);
     const after = await readAppUser(db, 'auth0|e');
     expect(after?.revokedAt).not.toBeNull();
     expect(after?.role).toBe('editor');
+    expect((await readPageGrants(db, 'auth0|e')).team).toBe('edit');
   });
 
-  it('answers 404 for a sub with no row, and creates nothing', async () => {
-    const response = await handleAdminPatch(store, BOSS, '{"sub":"auth0|ghost","role":"admin"}');
-    expect(response.status).toBe(404);
-    expect((await body(response))['error']).toBe(NO_SUCH_USER_ERROR);
-    expect(await listAppUsers(db)).toHaveLength(1);
-  });
+  for (const payload of [
+    '{"sub":"auth0|ghost","admin":true}',
+    '{"sub":"auth0|ghost","revoked":true}',
+    '{"sub":"auth0|ghost","page":"team","level":"view"}',
+  ]) {
+    it(`answers 404 for a sub with no row, and creates nothing: ${payload}`, async () => {
+      const response = await handleAdminPatch(store, BOSS, payload);
+      expect(response.status).toBe(404);
+      expect((await body(response))['error']).toBe(NO_SUCH_USER_ERROR);
+      expect(await listAppUsers(db)).toHaveLength(1);
+      expect(await db.query('SELECT 1 FROM user_page_access')).toHaveLength(0);
+    });
+  }
 
-  describe('a Timelines grant', () => {
-    it('sets the level, records the actor, and answers with the user and the level', async () => {
+  describe('a page grant', () => {
+    it('sets the level, records the actor, and answers with the whole grid', async () => {
       await ensureAppUser(db, 'auth0|new', null);
       const response = await handleAdminPatch(
         store,
         BOSS,
-        '{"sub":"auth0|new","timelines":"write"}',
+        '{"sub":"auth0|new","page":"estimates","level":"edit"}',
       );
       expect(response.status).toBe(200);
       const user = (await body(response))['user'] as Record<string, unknown>;
       expect(user['sub']).toBe('auth0|new');
-      expect(user['timelines']).toBe('write');
-      expect(await readModuleLevel(db, 'auth0|new', 'timelines')).toBe('write');
+      expect(user['pages']).toEqual({ ...NO_GRANTS, estimates: 'edit' });
       const rows = await db.query<{ updated_by: string }>(
-        'SELECT updated_by FROM user_module_permission WHERE sub = $1',
+        'SELECT updated_by FROM user_page_access WHERE sub = $1',
         ['auth0|new'],
       );
       expect(rows[0]?.updated_by).toBe(BOSS);
     });
 
-    it('leaves the cockpit role alone', async () => {
+    it('leaves the role column alone', async () => {
       await ensureAppUser(db, 'auth0|new', null);
-      await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","timelines":"read"}');
+      await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","page":"team","level":"view"}');
       expect((await readAppUser(db, 'auth0|new'))?.role).toBe('pending');
     });
 
     it('stores none when an admin takes a grant away', async () => {
       await ensureAppUser(db, 'auth0|new', null);
-      await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","timelines":"write"}');
+      await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","page":"team","level":"edit"}');
       const response = await handleAdminPatch(
         store,
         BOSS,
-        '{"sub":"auth0|new","timelines":"none"}',
+        '{"sub":"auth0|new","page":"team","level":"none"}',
       );
       expect(response.status).toBe(200);
-      expect(await readModuleLevel(db, 'auth0|new', 'timelines')).toBe('none');
+      expect((await readPageGrants(db, 'auth0|new')).team).toBe('none');
     });
 
-    it('answers 404 for a sub with no row, and creates nothing', async () => {
-      const response = await handleAdminPatch(
-        store,
-        BOSS,
-        '{"sub":"auth0|ghost","timelines":"write"}',
-      );
-      expect(response.status).toBe(404);
-      expect((await body(response))['error']).toBe(NO_SUCH_USER_ERROR);
-      expect(await listAppUsers(db)).toHaveLength(1);
-      expect(await db.query('SELECT 1 FROM user_module_permission')).toHaveLength(0);
-    });
-
-    it('refuses an admin changing their OWN level with a plain 400, before opening the store', async () => {
-      let opened = 0;
-      const counting = (): Promise<PgDatabase> => {
-        opened += 1;
-        return Promise.resolve(db);
-      };
-      const response = await handleAdminPatch(
-        counting,
-        BOSS,
-        `{"sub":"${BOSS}","timelines":"none"}`,
-      );
-      expect(response.status).toBe(400);
-      expect((await body(response))['error']).toBe(OWN_TIMELINES_ERROR);
-      expect(opened).toBe(0);
-      expect(await db.query('SELECT 1 FROM user_module_permission')).toHaveLength(0);
-    });
-
-    it('lets one admin set another admin s level', async () => {
+    it('refuses a grant on an admin row with 409, own row included, and stores nothing', async () => {
       await spareAdmin();
-      const response = await handleAdminPatch(store, BOSS, `{"sub":"${SPARE}","timelines":"read"}`);
-      expect(response.status).toBe(200);
-      expect(await readModuleLevel(db, SPARE, 'timelines')).toBe('read');
+      for (const sub of [BOSS, SPARE]) {
+        const response = await handleAdminPatch(
+          store,
+          BOSS,
+          `{"sub":"${sub}","page":"team","level":"none"}`,
+        );
+        expect(response.status).toBe(409);
+        expect((await body(response))['error']).toBe(ADMIN_TARGET_PAGE_ERROR);
+      }
+      expect(await db.query('SELECT 1 FROM user_page_access')).toHaveLength(0);
     });
-
-    for (const [name, payload] of [
-      ['an unknown level', '{"sub":"auth0|new","timelines":"admin"}'],
-      ['a role and a level together', '{"sub":"auth0|new","role":"viewer","timelines":"read"}'],
-      ['a level with an unknown key', '{"sub":"auth0|new","timelines":"read","x":1}'],
-    ] as const) {
-      it(`answers 400 for ${name}, and writes nothing`, async () => {
-        await ensureAppUser(db, 'auth0|new', null);
-        const response = await handleAdminPatch(store, BOSS, payload);
-        expect(response.status).toBe(400);
-        expect((await body(response))['error']).toBe(INVALID_EDIT);
-        expect(await db.query('SELECT 1 FROM user_module_permission')).toHaveLength(0);
-        expect((await readAppUser(db, 'auth0|new'))?.role).toBe('pending');
-      });
-    }
   });
 
   const MALFORMED = [
@@ -249,27 +239,37 @@ describe('PATCH', () => {
     ['a JSON array', '[]'],
     ['JSON null', 'null'],
     ['a bare string', '"admin"'],
-    ['no sub', '{"role":"viewer"}'],
-    ['an empty sub', '{"sub":"","role":"viewer"}'],
-    ['a whitespace sub', '{"sub":"   ","role":"viewer"}'],
-    ['a non-string sub', '{"sub":123,"role":"viewer"}'],
+    ['no sub', '{"admin":true}'],
+    ['an empty sub', '{"sub":"","admin":true}'],
+    ['a whitespace sub', '{"sub":"   ","admin":true}'],
+    ['a non-string sub', '{"sub":123,"admin":true}'],
     ['no change key', '{"sub":"auth0|new"}'],
-    ['an unknown role', '{"sub":"auth0|new","role":"superuser"}'],
-    ['a case-folded role', '{"sub":"auth0|new","role":"Admin"}'],
+    ['the old role shape', '{"sub":"auth0|new","role":"editor"}'],
+    ['the old Timelines shape', '{"sub":"auth0|new","timelines":"write"}'],
+    ['a non-boolean admin', '{"sub":"auth0|new","admin":"true"}'],
     ['a non-boolean revoked', '{"sub":"auth0|new","revoked":"true"}'],
-    ['BOTH change keys', '{"sub":"auth0|new","role":"admin","revoked":false}'],
-    ['an unknown extra key', '{"sub":"auth0|new","role":"admin","force":true}'],
-    ['an unknown Timelines level', '{"sub":"auth0|new","timelines":"owner"}'],
+    ['BOTH change keys', '{"sub":"auth0|new","admin":true,"revoked":false}'],
+    ['an unknown extra key', '{"sub":"auth0|new","admin":true,"force":true}'],
+    ['an unknown page', '{"sub":"auth0|new","page":"admin","level":"edit"}'],
+    ['an unknown level', '{"sub":"auth0|new","page":"team","level":"owner"}'],
+    ['a page edit with an extra key', '{"sub":"auth0|new","page":"team","level":"view","x":1}'],
   ] as const;
 
   for (const [name, payload] of MALFORMED) {
-    it(`answers 400 for ${name}, and writes nothing`, async () => {
+    it(`answers 400 for ${name}, writes nothing, and opens no store`, async () => {
       await ensureAppUser(db, 'auth0|new', null);
       const before = await readAppUser(db, 'auth0|new');
-      const response = await handleAdminPatch(store, BOSS, payload);
+      let opened = 0;
+      const counting = (): Promise<PgDatabase> => {
+        opened += 1;
+        return Promise.resolve(db);
+      };
+      const response = await handleAdminPatch(counting, BOSS, payload);
       expect(response.status).toBe(400);
       expect((await body(response))['error']).toBe(INVALID_EDIT);
+      expect(opened).toBe(0);
       expect(await readAppUser(db, 'auth0|new')).toEqual(before);
+      expect(await db.query('SELECT 1 FROM user_page_access')).toHaveLength(0);
     });
   }
 
@@ -281,7 +281,7 @@ describe('PATCH', () => {
     const response = await handleAdminPatch(
       store,
       BOSS,
-      `{"sub":"${SPARE}","role":"viewer","revoked":true}`,
+      `{"sub":"${SPARE}","admin":false,"revoked":true}`,
     );
     expect(response.status).toBe(400);
     expect((await readAppUser(db, SPARE))?.role).toBe('admin');
@@ -293,7 +293,7 @@ describe('PATCH', () => {
     const response = await handleAdminPatch(
       store,
       BOSS,
-      '{"sub":"auth0|new","role":"<script>alert(1)</script>"}',
+      '{"sub":"auth0|new","page":"<script>alert(1)</script>","level":"view"}',
     );
     expect(await response.text()).not.toContain('script');
   });
@@ -303,7 +303,7 @@ describe('the last-admin guard, through the API', () => {
   it('answers 409 -- not 403 -- when the only admin demotes themselves', async () => {
     // 403 would mean "you may not do this". The caller may; the state of the
     // world refuses. Same distinction db/api.ts draws for a stale If-Match.
-    const response = await handleAdminPatch(store, BOSS, `{"sub":"${BOSS}","role":"viewer"}`);
+    const response = await handleAdminPatch(store, BOSS, `{"sub":"${BOSS}","admin":false}`);
     expect(response.status).toBe(409);
     expect((await body(response))['error']).toBe(LAST_ADMIN_ERROR);
     expect((await readAppUser(db, BOSS))?.role).toBe('admin');
@@ -335,8 +335,9 @@ describe('the last-admin guard, through the API', () => {
 
   it('permits a handover once a second admin exists', async () => {
     await spareAdmin();
-    const response = await handleAdminPatch(store, BOSS, `{"sub":"${BOSS}","role":"viewer"}`);
+    const response = await handleAdminPatch(store, BOSS, `{"sub":"${BOSS}","admin":false}`);
     expect(response.status).toBe(200);
+    expect((await readAppUser(db, BOSS))?.role).toBe('pending');
   });
 });
 

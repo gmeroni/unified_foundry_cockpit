@@ -62,6 +62,7 @@ import {
 import { EMPTY_STORE_REMEDY, EmptyStoreError, StaleRevisionError, StateStore } from './store.ts';
 import { seedState } from '../src/state/seed';
 import type { AppState } from '../src/domain/types';
+import { ALL_EDIT, NO_GRANTS, type PageGrants } from '../src/domain/pages.ts';
 
 let store: StateStore;
 const url = `http://localhost${ROUTE}`;
@@ -270,6 +271,73 @@ describe('PUT /api/state', () => {
     const res = await put(data);
     expect(res.status).toBe(200);
     expect((await store.read()).data.projects[0]!.description).toBe(data.projects[0]!.description);
+  });
+});
+
+describe('PUT /api/state inside a write scope', () => {
+  // The caller holds edit on Team only. db/api.ts measures the change against
+  // the stored snapshot, so what the body contains decides, not where it came from.
+  const TEAM_ONLY: PageGrants = { ...NO_GRANTS, team: 'edit', estimates: 'view' };
+  const scoped = (data: AppState, ifMatch?: number, writeScope: PageGrants = TEAM_ONLY) =>
+    handleStateRequest(
+      opened(store),
+      new Request(url, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(ifMatch === undefined ? {} : { 'If-Match': String(ifMatch) }),
+        },
+        body: JSON.stringify(data),
+      }),
+      { mayAutoSeed: EMBEDDED, writeScope },
+    );
+
+  it('accepts a change to a page the caller may edit', async () => {
+    const { data, revision } = await store.read();
+    const a = data.allocations[0]!;
+    data.allocations[0] = { ...a, fte: a.fte + 0.25 };
+    const res = await scoped(data, revision);
+    expect(res.status).toBe(200);
+    expect(await store.revision()).toBe(revision + 1);
+  });
+
+  it('accepts an unchanged snapshot with a new updatedAt, which is every boot', async () => {
+    const { data, revision } = await store.read();
+    data.meta = { ...data.meta, updatedAt: new Date().toISOString() };
+    expect((await scoped(data, revision)).status).toBe(200);
+  });
+
+  it('refuses a change to a page the caller may only view, names it, and writes nothing', async () => {
+    const { data, revision } = await store.read();
+    data.projects[0] = { ...data.projects[0]!, descoped: !data.projects[0]!.descoped };
+    const res = await scoped(data, revision);
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: string; scope: boolean };
+    expect(body.scope).toBe(true);
+    expect(body.error).toContain('Project Estimates');
+    expect(await store.revision()).toBe(revision);
+  });
+
+  it('measures an unconditional write against the store, and still refuses', async () => {
+    const { data, revision } = await store.read();
+    data.rateConfig = { ...data.rateConfig, baselineRate: data.rateConfig.baselineRate + 1 };
+    const res = await scoped(data);
+    expect(res.status).toBe(403);
+    expect(await store.revision()).toBe(revision);
+  });
+
+  it('answers a behind client with the usual 409, not a refusal measured against the wrong base', async () => {
+    const { data, revision } = await store.read();
+    await put(data, revision); // someone else commits first
+    const res = await scoped(data, revision);
+    expect(res.status).toBe(409);
+  });
+
+  it('skips the measurement for edit on every page that owns something', async () => {
+    const { data, revision } = await store.read();
+    data.rateConfig = { ...data.rateConfig, baselineRate: data.rateConfig.baselineRate + 1 };
+    const res = await scoped(data, revision, { ...ALL_EDIT, roadmap: 'none' });
+    expect(res.status).toBe(200);
   });
 });
 

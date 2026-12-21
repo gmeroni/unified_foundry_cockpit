@@ -1,24 +1,24 @@
-// Who may open Timelines, who may change it, and what each of them is shown.
+// Who may open Project Planning, who may change it, and what each of them is shown.
 //
-// THIS IS THE SECOND PERMISSION AXIS. e2e/authz.spec.ts proves the cockpit's four
-// roles; Timelines is decided by a MODULE GRANT (none | read | write) held beside
-// the role, and the two can disagree in the ways that matter: a cockpit `pending`
-// user with a Timelines grant is a legitimate Timelines-only person, and a cockpit
-// `editor` with no grant is locked out of a module they can see a link to
-// elsewhere. The five identities below are the corners of that matrix.
+// PROJECT PLANNING IS TWO PAGE GRANTS: Project Planning (none | view | edit) and
+// Planning settings (none | edit), held beside the Financials pages and decided
+// separately from them. They disagree in the ways that matter: a person holding
+// only Project Planning is a legitimate Planning-only person who never receives
+// the Financials figures, and an editor of every Financials page with no
+// Project Planning grant is locked out of it. The identities below are the
+// corners (e2e/auth.ts `ROLE_PAGES` and `E2E_MODULE_PERSONAS`):
 //
-//   admin             admin      -- write everywhere, the grant is implicit
-//   editor            editor     -- Timelines NONE: the "no grant" corner
-//   tlWriterViewer    viewer     -- Timelines WRITE: may edit, may read the cockpit
-//   tlReaderPending   pending    -- Timelines READ:  no cockpit at all
+//   admin             edit everywhere, without a grant row
+//   editor            Financials pages and Delivery Monitor, NO Project Planning
+//   tlWriterViewer    viewer's pages + Project Planning edit + Planning settings edit
+//   tlReaderPending   Project Planning view and nothing else
 //   revoked           (a live tlWriterViewer, revoked mid-test)
 //
-// WHAT "REFUSED" LOOKS LIKE, READ OFF THE CODE AND NOT GUESSED. A page is decided by
-// `modulePageOutcome` in server/auth/module-access.ts: a signed-in user below the
-// level gets an in-place refusal (`forbidden`, an h1 on the same URL) UNLESS their
-// cockpit role is `pending`, who is redirected to /no-access instead -- a pending
-// user needs a destination and their own identifier, not a sentence about a grant.
-// An API route answers 403 for the same people and 401 only for a stranger.
+// WHAT "REFUSED" LOOKS LIKE, READ OFF THE CODE AND NOT GUESSED. The Timelines
+// layout is app/guarded-page.tsx's `GuardedSurface` with `refuseAs`: a person
+// who can open other pages is told in place that Project Planning is not granted;
+// a person who can open nothing goes to /no-access. An API route answers 403 for
+// the same people and 401 only for a stranger.
 //
 // ROLE CHANGES ARE PUT BACK IN A `finally`. The revoke and grant cases mutate rows
 // every later test reads. Nothing else would restore them, and one stuck revocation
@@ -72,15 +72,15 @@ const COMMERCIAL: Record<Who, number> = {
   admin: 200,
   editor: 403,
   tlWriterViewer: 200,
-  // Timelines read is not enough: the commercial figures are cockpit data, and a
-  // pending cockpit role reads none of it.
+  // Project Planning view is not enough: the contract strip shows Financials
+  // figures, and a person with no Financials page receives none of them.
   tlReaderPending: 403,
 };
 const QUOTATIONS: Record<Who, number> = {
   admin: 200,
   editor: 403,
   tlWriterViewer: 200,
-  // Needs Timelines WRITE and a cockpit viewer; this one has neither.
+  // Needs Project Planning edit and a Financials page; this one has neither.
   tlReaderPending: 403,
 };
 
@@ -151,20 +151,21 @@ test.describe('the /timelines page', () => {
     test('is refused where they stand, with a way back to the cockpit', async ({ page }) => {
       await page.goto(TIMELINES_URL);
 
-      // In place, not a redirect: a cockpit role of viewer or above is `forbidden`.
+      // In place, not a redirect: they can open other pages, so they are told
+      // this one is not granted, with links to the ones that are.
       await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
       await expect(
-        page.getByRole('heading', { name: 'Project Planning needs an access grant' }),
+        page.getByRole('heading', { name: "Project Planning isn't granted to you" }),
       ).toBeVisible();
       await expect(page.getByRole('table', { name: 'Boards' })).toHaveCount(0);
-      await expect(page.getByRole('link', { name: 'Back to the cockpit' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Team', exact: true })).toBeVisible();
     });
   });
 
-  test.describe('as a cockpit pending user with no grant', () => {
+  test.describe('as a person with no grant at all', () => {
     test.use({ storageState: STORAGE_STATE.pending });
 
-    test('is sent to the approval page, not shown a refusal about a grant', async ({ page }) => {
+    test('is sent to the waiting page, not shown a refusal about a grant', async ({ page }) => {
       await page.goto(TIMELINES_URL);
       await expect(page).toHaveURL(new RegExp(`${NO_ACCESS_PATH}$`));
       await expect(page.getByRole('table', { name: 'Boards' })).toHaveCount(0);
@@ -172,15 +173,14 @@ test.describe('the /timelines page', () => {
   });
 });
 
-test.describe('a Timelines-only person on /no-access', () => {
+test.describe('a Planning-only person', () => {
   test.use({ storageState: PERSONA_STORAGE_STATE.tlReaderPending });
 
-  test('is told they have access, and the link opens Project Planning', async ({ page }) => {
-    await page.goto(NO_ACCESS_PATH);
-    await expect(
-      page.getByRole('heading', { name: 'You have access to Project Planning' }),
-    ).toBeVisible();
-    await page.getByRole('link', { name: 'Open Project Planning' }).click();
+  test('opening / lands on Project Planning, not on a wall', async ({ page }) => {
+    // `/` is where sign-in returns. The cockpit layout cannot render for
+    // somebody who may not receive the Financials figures, so it sends them to
+    // the first page they can open.
+    await page.goto('/');
     await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
     await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();
   });
@@ -212,11 +212,13 @@ test.describe('Planning settings', () => {
   test.describe('as a Project Planning reader', () => {
     test.use({ storageState: PERSONA_STORAGE_STATE.tlReaderPending });
 
-    test('is told in place that the page is for editors', async ({ page }) => {
+    test('is told in place that the page needs edit access', async ({ page }) => {
       await page.goto(TIMELINES_SETTINGS_URL);
       await expect(page).toHaveURL(new RegExp(`${TIMELINES_SETTINGS_URL}$`));
-      await expect(page.getByText('Planning settings are for editors')).toBeVisible();
-      // No cockpit role, so no Delivery Monitor tab and no tab bar at all.
+      await expect(
+        page.getByRole('heading', { name: 'Planning settings needs edit access' }),
+      ).toBeVisible();
+      // The refusal replaces the page, tabs and all.
       await expect(page.getByRole('navigation', { name: 'Planning settings' })).toHaveCount(0);
     });
   });
@@ -487,7 +489,7 @@ test.describe('the Project Planning link in the Planning workspace', () => {
 // Granting a level
 // ===========================================================================
 
-test.describe('an admin granting a Timelines level', () => {
+test.describe('an admin granting Project Planning', () => {
   test.use({ storageState: STORAGE_STATE.admin });
 
   test('takes effect for that person on their next request', async ({
@@ -496,7 +498,7 @@ test.describe('an admin granting a Timelines level', () => {
     baseURL,
   }) => {
     // THE SEEDED VIEWER IS THE SUBJECT: no other test in this file or in authz.spec.ts
-    // assumes anything about its Timelines level, and it starts at none.
+    // assumes anything about its Project Planning grant, and it starts at none.
     const origin = baseURL as string;
     const sub = E2E_SUBS.viewer;
     const viewer = await sessionRequest(playwright, origin, 'viewer');
@@ -505,17 +507,23 @@ test.describe('an admin granting a Timelines level', () => {
       await expectStatus(await viewer.get(TIMELINES_API.boards), 403, 'before the grant');
 
       await page.goto(ADMIN_URL);
-      const select = page.getByRole('combobox', { name: `Project Planning level for ${sub}` });
-      await select.selectOption('read');
+      const select = page.getByRole('combobox', { name: `Project Planning access for ${sub}` });
+      await select.selectOption('view');
       const patched = page.waitForResponse(
         (res) => res.url().endsWith(ADMIN_USERS_URL) && res.request().method() === 'PATCH',
       );
-      await page.getByRole('button', { name: `Apply Project Planning level for ${sub}` }).click();
-      expect((await patched).status()).toBe(200);
+      await page.getByRole('button', { name: `Save 1 change for ${sub}` }).click();
+      const response = await patched;
+      expect(response.status()).toBe(200);
+      expect(JSON.parse(response.request().postData() ?? '')).toEqual({
+        sub,
+        page: 'project_planning',
+        level: 'view',
+      });
 
       // The same session, no sign-in in between.
       await expectStatus(await viewer.get(TIMELINES_API.boards), 200, 'after the grant');
-      // Read is read: the same person still cannot write.
+      // View is view: the same person still cannot write.
       await expectStatus(
         await viewer.post(TIMELINES_API.boards, {
           headers: JSON_HEADERS,
@@ -527,9 +535,9 @@ test.describe('an admin granting a Timelines level', () => {
     } finally {
       const restored = await admin.patch(ADMIN_USERS_URL, {
         headers: JSON_HEADERS,
-        data: JSON.stringify({ sub, timelines: 'none' }),
+        data: JSON.stringify({ sub, page: 'project_planning', level: 'none' }),
       });
-      expect(restored.status(), 'putting the viewer back to no Timelines access').toBe(200);
+      expect(restored.status(), 'putting the viewer back to no Project Planning').toBe(200);
       await expectStatus(await viewer.get(TIMELINES_API.boards), 403, 'after the grant is removed');
       await viewer.dispose();
       await admin.dispose();

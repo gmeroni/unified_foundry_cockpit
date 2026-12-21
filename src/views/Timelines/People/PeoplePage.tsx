@@ -124,7 +124,9 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
   const access = useJsonResource<TlAccess>('/api/timelines/access');
   const portfolio = useJsonResource<PortfolioLite>('/api/timelines/portfolio');
 
-  const canEdit = access.data?.level === 'write';
+  // Planning settings edit, not Project Planning edit: editing plans does not
+  // include editing the team list every board draws from.
+  const canEdit = access.data?.settings === true;
   const admin = access.data?.admin === true;
 
   const [query, setQuery] = useState('');

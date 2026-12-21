@@ -386,6 +386,8 @@ describe('CLEAR_ORDER', () => {
       'imported plan and DevOps files; migration 0008. Append-only, and Import or a stale tab must not erase them',
     user_module_permission:
       'per-module grants beside app_user.role; migration 0010, and autosave would erase every grant',
+    user_page_access:
+      'per-page view/edit grants; migration 0012, and autosave would erase every grant',
     tl_workspace:
       'Timelines module, migration 0011: written row by row under a board lock, never by writeSnapshot',
     tl_area:

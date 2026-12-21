@@ -5,9 +5,10 @@
 // copy for the same reason; this is that copy, once, for fifteen handlers).
 //
 // THE GATE COMES FIRST AND READS NOTHING ELSE. `timelinesGate` takes the access
-// decision a handler has already made with `apiAccess` and turns it into a
-// module level -- admin is write, otherwise the stored grant -- refusing with
-// the one body requireAccess uses. A refused request has not read its body or
+// decision a handler has already made with `apiAccess`, reads the caller's page
+// grants (db/pageAccess.ts; an admin holds edit everywhere) and checks what the
+// route needs -- Project Planning for boards, Planning settings for the
+// workspace -- refusing with the one body requireAccess uses. A refused request has not read its body or
 // touched a Timelines table. A store that fails while reading the grant is the
 // 503 a failing session check would give, never a 500 with a driver message.
 //
@@ -21,7 +22,8 @@ import { isSqlClientError } from '../../db/timelinesOps.ts';
 import type { Access } from '../auth/access.ts';
 import { UNAUTHENTICATED_ERROR } from '../auth/auth0.ts';
 import { openStore } from '../auth/guard.ts';
-import { moduleLevelOf, requireModule } from '../auth/module-access.ts';
+import { grantsOf, refusal } from '../auth/page-access.ts';
+import { pageAtLeast, readsSnapshot, type PageGrants } from '../../db/pageAccess.ts';
 
 /** 1 MB: a 500-op batch of full rows is a few hundred KB. */
 export const MAX_BODY_BYTES = 1024 * 1024;
@@ -64,25 +66,81 @@ export const NOT_FOUND_BOARD = (): Response =>
       'This board does not exist or was deleted. Nothing was changed; go back to the board list.',
   });
 
-export type Gate = { ok: true; level: ModuleLevel } | { ok: false; response: Response };
+export type Gate =
+  | { ok: true; level: ModuleLevel; grants: PageGrants }
+  | { ok: false; response: Response };
 
-/** Module level for `access`, or the refusal. Call right after `apiAccess`. */
-export async function timelinesGate(
-  access: Access,
-  required: Exclude<ModuleLevel, 'none'>,
-): Promise<Gate> {
-  let level: ModuleLevel;
+/**
+ * The Timelines level a set of page grants amounts to: Project Planning view is
+ * `read`, edit is `write`. The client and the routes still speak in levels.
+ */
+export function planningLevelOf(grants: PageGrants): ModuleLevel {
+  if (pageAtLeast(grants.project_planning, 'edit')) return 'write';
+  if (pageAtLeast(grants.project_planning, 'view')) return 'read';
+  return 'none';
+}
+
+/**
+ * What a Timelines surface needs.
+ *
+ *   'read' / 'write'     Project Planning view / edit: the boards and the portfolio.
+ *   'settings'           Planning settings edit: people, areas, budget groups.
+ *   'workspace-read'     Either of the above: boards draw people, and the settings
+ *                        page lists them.
+ *   'commercial'         Project Planning view AND the Financials snapshot, because
+ *                        the strip shows contract figures.
+ *   'quotations'         Project Planning edit AND the Financials snapshot: creating
+ *                        a board from a quotation reads the estimates.
+ */
+export type TimelinesNeed =
+  | 'read'
+  | 'write'
+  | 'settings'
+  | 'workspace-read'
+  | 'commercial'
+  | 'quotations';
+
+function meets(grants: PageGrants, need: TimelinesNeed): boolean {
+  const view = pageAtLeast(grants.project_planning, 'view');
+  const edit = pageAtLeast(grants.project_planning, 'edit');
+  const settings = pageAtLeast(grants.planning_settings, 'edit');
+  switch (need) {
+    case 'read':
+      return view;
+    case 'write':
+      return edit;
+    case 'settings':
+      return settings;
+    case 'workspace-read':
+      return view || settings;
+    case 'commercial':
+      return view && readsSnapshot(grants);
+    case 'quotations':
+      return edit && readsSnapshot(grants);
+  }
+}
+
+/**
+ * The page grants for `access`, or the refusal. Call right after `apiAccess`.
+ *
+ * A NON-SIGNED-IN REQUEST IS REFUSED BEFORE ANY GRANT IS READ, so a stranger
+ * opens no store; a grant read that fails is the 503 a store going away
+ * mid-request deserves.
+ */
+export async function timelinesGate(access: Access, need: TimelinesNeed): Promise<Gate> {
+  if (access.status !== 'signed-in') return { ok: false, response: refusal(access) };
+  let grants: PageGrants;
   try {
-    level = await moduleLevelOf(access, 'timelines', openStore);
+    grants = await grantsOf(access, openStore);
   } catch (error) {
-    console.error('[timelines] module grant read failed:', error);
+    console.error('[timelines] page grant read failed:', error);
     return {
       ok: false,
       response: json(503, { error: UNAUTHENTICATED_ERROR }, { 'Retry-After': '2' }),
     };
   }
-  const refused = requireModule(access, level, required);
-  return refused === null ? { ok: true, level } : { ok: false, response: refused };
+  if (!meets(grants, need)) return { ok: false, response: refusal(access) };
+  return { ok: true, level: planningLevelOf(grants), grants };
 }
 
 type Body = { ok: true; text: string } | { ok: false; response: Response };

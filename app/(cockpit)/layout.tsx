@@ -45,39 +45,37 @@
 
 import { Suspense } from 'react';
 import { BootGate } from '../boot-gate';
-import { Guarded } from '../guarded';
-import { permits } from '../../server/auth/access.ts';
-import { cockpitPageAccess, openStore } from '../../server/auth/guard.ts';
-import { moduleLevelOf } from '../../server/auth/module-access.ts';
+import { GuardedSurface } from '../guarded-page';
+import { NO_GRANTS, readsSnapshot } from '../../db/pageAccess.ts';
+import { cockpitPageAccess } from '../../server/auth/guard.ts';
+import { isAdmin as isAdminAccess } from '../../server/auth/page-access.ts';
+import { cockpitPageGrants } from '../../server/auth/page-guard.ts';
 import { BootPending } from '@/components/Boot';
 
 export const dynamic = 'force-dynamic';
 
 export default async function CockpitLayout({ children }: { children: React.ReactNode }) {
-  // WHETHER TO OFFER THE ADMIN LINK, decided here because the client tree has
-  // no way to ask and Next gives a layout no way to pass props past
-  // `children`. It costs NO extra query: `cockpitPageAccess` is `cache()`d, so
-  // this and the `<Guarded>` below are the same `SELECT`.
+  // WHETHER TO OFFER THE ADMIN LINK, AND WHICH PAGE LINKS, decided here because
+  // the client tree has no way to ask and Next gives a layout no way to pass
+  // props past `children`. They cost NO extra query: the access and the grants
+  // are `cache()`d, so these and the `<GuardedSurface>` below are the same reads.
   //
-  // IT IS A HINT. `/admin` re-derives the answer for itself, above its own
-  // store read, so a browser that flips this boolean gets a link to a page
-  // that refuses it. src/components/AppShell.tsx's prop docblock says the same
-  // thing at the other end.
+  // THEY ARE HINTS. Every page and every API route re-derives the answer for
+  // itself, so a browser that flips one gets a link to a page that refuses it.
+  // src/components/AppShell.tsx's prop docblock says the same at the other end.
   const access = await cockpitPageAccess();
-  const isAdmin = permits(access, 'admin');
+  const isAdmin = isAdminAccess(access);
+  // A failed grant read is `<GuardedSurface>`'s to answer (unavailable); here
+  // it only must not throw first. A stranger's grants are read from no store.
+  const pages = await cockpitPageGrants().catch(() => NO_GRANTS);
 
-  // THE PROJECT PLANNING LEVEL, for the Planning workspace's links: the same
-  // kind of hint. It is read from the grant table (write for an admin; nothing
-  // for a non-signed-in request, which `Guarded` is about to refuse), and
-  // /timelines re-checks for itself.
-  const planningLevel = await moduleLevelOf(access, 'timelines', openStore);
-
-  // THE SECOND CHECK, and these six pages need it for the same reason
-  // /api/state does: `BootGate` below renders the whole snapshot -- 23 client
-  // projects with euro contract values and 15 named people, ~124 KB -- into this
-  // document's React Server Component payload. Exactly the bytes the endpoint
-  // returns, and for one draft they had half its defence: `proxy.ts` refused
-  // both, and only the endpoint re-checked.
+  // THE SECOND CHECK, and these pages need it for the same reason /api/state
+  // does: `BootGate` below renders the whole snapshot -- client projects with
+  // euro contract values and named people, ~124 KB -- into this document's
+  // React Server Component payload. Exactly the bytes the endpoint returns, so
+  // exactly the endpoint's rule: view on a Financials page or on Delivery
+  // Monitor (src/domain/pages.ts `readsSnapshot`, where the admin page's
+  // disclosure is argued).
   //
   // server/auth/access.ts carries the argument, and Next's own proxy
   // documentation is the short version of it: "A matcher change or a refactor
@@ -85,28 +83,23 @@ export default async function CockpitLayout({ children }: { children: React.Reac
   // coverage. Always verify authentication and authorization inside each Server
   // Function rather than relying on Proxy alone."
   //
-  // AND IT IS NOT THE LAST CHECK EITHER. Whether Next re-executes this layout
-  // for a client-side navigation from `/capacity` to `/demand` is a framework
-  // scheduling detail, so each of the six pages carries its own `<Guarded>`
-  // too; app/guarded.tsx has the whole argument and says plainly what could not
-  // be verified about that detail. Both share one request-scoped decision, so
-  // the pair costs one query rather than six.
+  // AND IT IS NOT THE LAST CHECK EITHER. Each page carries its own
+  // `<GuardedPage>` for its own page (app/guarded-page.tsx), because whether
+  // Next re-executes this layout on a client navigation is a framework
+  // scheduling detail; app/guarded.tsx has that argument in full.
   //
   // OUTSIDE `<Suspense>` AND ABOVE `BootGate`, so a request that will be
-  // refused does not cause a database read on its way to being refused -- which
-  // is the other half of what this route group exists for.
-  //
-  // `viewer`, WHICH IS THE WEAKEST THING ANYTHING HERE REQUIRES. A `pending`
-  // self-registration does not meet it and is sent to `/no-access`; that is the
-  // sentence the whole phase turns on, and e2e/authz.spec.ts drives it through
-  // a real browser rather than trusting this comment.
+  // refused does not cause a snapshot read on its way to being refused -- which
+  // is the other half of what this route group exists for. A person who can
+  // open only Project Planning is sent there; one who can open nothing lands on
+  // /no-access. e2e/page-access.spec.ts drives both.
   return (
-    <Guarded required="viewer">
+    <GuardedSurface surface="cockpit" allows={readsSnapshot}>
       <Suspense fallback={<BootPending />}>
-        <BootGate isAdmin={isAdmin} planningLevel={planningLevel}>
+        <BootGate isAdmin={isAdmin} pages={pages}>
           {children}
         </BootGate>
       </Suspense>
-    </Guarded>
+    </GuardedSurface>
   );
 }

@@ -434,6 +434,27 @@ CREATE TABLE user_module_permission (
 );
 
 -- ---------------------------------------------------------------------------
+-- Per-page access (0012): view or edit, per user, per page of the two
+-- workspaces. What the app asks; app_user.role is read only for 'admin', and
+-- user_module_permission stays for the code that ran before it. OUTSIDE
+-- CLEAR_ORDER for the same reason as the grants above.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE user_page_access (
+  sub        text NOT NULL REFERENCES app_user (sub) ON DELETE CASCADE,
+  page       text NOT NULL,
+  level      text NOT NULL,
+  updated_at text NOT NULL,
+  updated_by text,
+  CONSTRAINT user_page_access_pkey PRIMARY KEY (sub, page),
+  CONSTRAINT user_page_access_page_known CHECK (page IN (
+    'team', 'estimates', 'roadmap', 'contracting', 'financials_settings',
+    'delivery_monitor', 'project_planning', 'planning_settings'
+  )),
+  CONSTRAINT user_page_access_level_known CHECK (level IN ('none', 'view', 'edit'))
+);
+
+-- ---------------------------------------------------------------------------
 -- Timelines (0011): planning boards, rows, dependencies, baselines, people,
 -- quotation links and the change feed. ALL OUTSIDE THE SNAPSHOT and outside
 -- CLEAR_ORDER -- written row by row through /api/timelines under a per-board

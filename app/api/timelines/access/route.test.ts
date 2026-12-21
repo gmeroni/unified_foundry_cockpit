@@ -6,6 +6,7 @@
 // leaving the real module gate in the path over a real PGlite database.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { backfillPageGrants } from '../../../../db/pageAccess.ts';
 import { NextRequest } from 'next/server';
 import type { Access } from '../../../../server/auth/access.ts';
 import { UNAUTHENTICATED_ERROR } from '../../../../server/auth/auth0.ts';
@@ -54,6 +55,8 @@ beforeAll(async () => {
        ($1, 'timelines', 'write', $3), ($2, 'timelines', 'read', $3), ($4, 'timelines', 'none', $3)`,
     [VIEWER_WRITE.sub, PENDING_READ.sub, NOW, EDITOR_NONE.sub],
   );
+  // The old Timelines row, mirrored into page grants the way migration 0012 does.
+  await backfillPageGrants(db);
 });
 afterAll(async () => {
   await db.close();
@@ -68,16 +71,20 @@ const get = () => GET(new NextRequest('https://cockpit.test/api/timelines/access
 
 describe('GET /api/timelines/access', () => {
   const MATRIX: Array<[string, AppUser, object]> = [
-    ['an admin', ADMIN, { level: 'write', cockpit: true, admin: true, sub: ADMIN.sub }],
+    [
+      'an admin',
+      ADMIN,
+      { level: 'write', cockpit: true, admin: true, settings: true, sub: ADMIN.sub },
+    ],
     [
       'a cockpit viewer with write',
       VIEWER_WRITE,
-      { level: 'write', cockpit: true, admin: false, sub: VIEWER_WRITE.sub },
+      { level: 'write', cockpit: true, admin: false, settings: true, sub: VIEWER_WRITE.sub },
     ],
     [
       'a pending person with read',
       PENDING_READ,
-      { level: 'read', cockpit: false, admin: false, sub: PENDING_READ.sub },
+      { level: 'read', cockpit: false, admin: false, settings: false, sub: PENDING_READ.sub },
     ],
   ];
   for (const [who, u, expected] of MATRIX) {

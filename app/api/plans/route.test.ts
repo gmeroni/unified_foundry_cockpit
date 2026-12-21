@@ -4,14 +4,17 @@
 // not a mock's.
 //
 // Same seam as app/api/admin/users/route.test.ts: server/auth/guard.ts is
-// replaced, which leaves the real `requireAccess` and the real handlers in the
-// path. What is faked is the cookie and the connection pool.
+// replaced, which leaves the real page check and the real handlers in the
+// path. What is faked is the cookie and the connection pool. The page grants
+// are real rows: Delivery Monitor view for the viewer, edit for the editor.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { Access } from '../../../server/auth/access.ts';
 import type { AppUser } from '../../../db/roles.ts';
 import { openMemoryDb, type PgDatabase } from '../../../db/pg.ts';
+import { ensureAppUser } from '../../../db/roles.ts';
+import { setPageLevel } from '../../../db/pageAccess.ts';
 
 const access = vi.fn<() => Promise<Access>>();
 const store = vi.fn();
@@ -79,6 +82,14 @@ const req = (method: string, body?: BodyInit, headers: Record<string, string> = 
 let db: PgDatabase;
 beforeAll(async () => {
   db = await openMemoryDb();
+  await ensureAppUser(db, EDITOR.sub, null);
+  await ensureAppUser(db, VIEWER.sub, null);
+  await setPageLevel(db, EDITOR.sub, 'delivery_monitor', 'edit', 'test');
+  await setPageLevel(db, VIEWER.sub, 'delivery_monitor', 'view', 'test');
+  // Edit everywhere else is not Delivery Monitor.
+  for (const page of ['team', 'estimates', 'project_planning'] as const) {
+    await setPageLevel(db, VIEWER.sub, page, 'edit', 'test');
+  }
 });
 afterAll(async () => {
   await db.close();
@@ -90,14 +101,13 @@ beforeEach(async () => {
   store.mockResolvedValue({ db });
 });
 
-describe('the role is required before anything is read', () => {
+describe('the Delivery Monitor grant is required before anything is read', () => {
   const REFUSED: Array<[string, Access, number]> = [
     ['no session', { status: 'anonymous' }, 401],
-    ['a pending sign-up', { status: 'signed-in', user: { ...VIEWER, role: 'pending' } }, 403],
     ['an unreachable store', { status: 'unavailable' }, 503],
   ];
   for (const [who, decision, status] of REFUSED) {
-    it(`GET and POST refuse ${who} with ${status}`, async () => {
+    it(`GET and POST refuse ${who} with ${status}, opening no store`, async () => {
       access.mockResolvedValue(decision);
       expect((await GET(req('GET'))).status).toBe(status);
       expect((await POST(req('POST', JSON.stringify(plan())))).status).toBe(status);
@@ -105,7 +115,13 @@ describe('the role is required before anything is read', () => {
     });
   }
 
-  it('a viewer may GET and gets 403 on POST, with the store never opened for it', async () => {
+  it('refuses a signed-in account with no Delivery Monitor grant, whatever its role', async () => {
+    access.mockResolvedValue({ status: 'signed-in', user: { ...EDITOR, sub: 'auth0|nobody' } });
+    expect((await GET(req('GET'))).status).toBe(403);
+    expect((await POST(req('POST', JSON.stringify(plan())))).status).toBe(403);
+  });
+
+  it('a Monitor viewer may GET and gets 403 on POST, with nothing written', async () => {
     access.mockResolvedValue({ status: 'signed-in', user: VIEWER });
     const ok = await GET(req('GET'));
     expect(ok.status).toBe(200);
@@ -115,10 +131,9 @@ describe('the role is required before anything is read', () => {
       history: { plan: [], devops: [] },
     });
 
-    store.mockClear();
     const refused = await POST(req('POST', JSON.stringify(plan())));
     expect(refused.status).toBe(403);
-    expect(store).not.toHaveBeenCalled();
+    expect(await db.query('SELECT 1 FROM source_import')).toHaveLength(0);
   });
 });
 

@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest): Promise<Response> {
   const access = await apiAccess(request, 'GET /api/timelines/workspace');
-  const gate = await timelinesGate(access, 'read');
+  const gate = await timelinesGate(access, 'workspace-read');
   if (!gate.ok) return gate.response;
   try {
     return json(200, await readWorkspace((await openStore()).db));

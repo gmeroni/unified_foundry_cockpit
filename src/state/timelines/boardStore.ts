@@ -112,7 +112,13 @@ interface BoardBatch extends QueueItem {
   inverses: TlBoardOp[][];
 }
 
-const DEFAULT_ACCESS: TlAccess = { level: 'read', cockpit: false, admin: false, sub: '' };
+const DEFAULT_ACCESS: TlAccess = {
+  level: 'read',
+  cockpit: false,
+  admin: false,
+  settings: false,
+  sub: '',
+};
 const OWN_OP_MEMORY = 500;
 
 const pad = (n: number): string => String(n).padStart(2, '0');

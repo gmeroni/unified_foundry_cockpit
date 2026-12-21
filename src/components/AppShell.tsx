@@ -15,11 +15,12 @@ import type { ReactNode } from 'react';
 import { SaveStatus } from './SaveStatus';
 import { ShellFrame } from './topnav/ShellFrame';
 import type { NavPerms } from './topnav/workspaces';
+import { NO_GRANTS, type PageGrants } from '@/domain/pages';
 
 export function AppShell({
   children,
   isAdmin = false,
-  planningLevel = 'none',
+  pages = NO_GRANTS,
 }: {
   children: ReactNode;
   /**
@@ -34,16 +35,13 @@ export function AppShell({
    */
   isAdmin?: boolean;
   /**
-   * The person's Project Planning level. It decides whether the Planning
-   * workspace offers Project Planning (read) and its people and budget settings
-   * (write). Same contract as `isAdmin`: defaults to none, and every Project
-   * Planning page and API route re-checks the grant per request.
+   * The person's level on every page. It decides which links each workspace
+   * offers. Same contract as `isAdmin`: defaults to nothing, and every page and
+   * API route re-checks the grant per request.
    */
-  planningLevel?: 'none' | 'read' | 'write';
+  pages?: PageGrants;
 }) {
-  // Every cockpit page is behind `<Guarded required="viewer">`, so a person who
-  // sees this shell reads the cockpit.
-  const perms: NavPerms = { cockpit: true, planning: planningLevel, admin: isAdmin };
+  const perms: NavPerms = { pages, admin: isAdmin };
   return (
     <ShellFrame perms={perms} status={<SaveStatus />}>
       {children}

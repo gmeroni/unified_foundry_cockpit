@@ -18,8 +18,8 @@
 // control that does nothing.
 //
 // WHO SEES WHICH TAB IS A HINT, like every NavPerms value (navPerms.tsx). Both
-// pages re-check on the server: /timelines/settings refuses a reader in place,
-// /plans/settings is Guarded at viewer.
+// pages re-check on the server: /timelines/settings needs Planning settings
+// edit, /plans/settings Delivery Monitor view.
 //
 // NOT IMPORTED BY EITHER VIEW. The route pages compose it (a `tabs` slot on
 // PeoplePage, a child of PlansSettings), because a view may not reach into
@@ -28,6 +28,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useNavPerms } from '@/components/topnav/navPerms';
+import { opensPage } from '@/domain/pages';
 import {
   DELIVERY_MONITOR_SETTINGS,
   PROJECT_PLANNING_SETTINGS,
@@ -38,10 +39,12 @@ export function SettingsTabs({ className }: { className?: string }) {
   const pathname = usePathname() ?? '';
 
   const tabs: { href: string; label: string }[] = [];
-  if (perms.planning === 'write') {
+  if (opensPage(perms.pages, 'planning_settings')) {
     tabs.push({ href: PROJECT_PLANNING_SETTINGS, label: 'Project Planning' });
   }
-  if (perms.cockpit) tabs.push({ href: DELIVERY_MONITOR_SETTINGS, label: 'Delivery Monitor' });
+  if (opensPage(perms.pages, 'delivery_monitor')) {
+    tabs.push({ href: DELIVERY_MONITOR_SETTINGS, label: 'Delivery Monitor' });
+  }
   if (tabs.length < 2) return null;
 
   return (

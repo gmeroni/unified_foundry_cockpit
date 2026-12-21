@@ -31,7 +31,13 @@ vi.mock('../Portfolio/PortfolioView', () => ({
   PortfolioView: () => <div data-testid="portfolio">portfolio</div>,
 }));
 
-const READ: TlAccess = { level: 'read', cockpit: false, admin: false, sub: 'u1' };
+const READ: TlAccess = {
+  level: 'read',
+  cockpit: false,
+  admin: false,
+  settings: false,
+  sub: 'u1',
+};
 
 function summary(over: Partial<TlBoardSummary> & { id: string }): TlBoardSummary {
   return {

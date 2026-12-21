@@ -344,6 +344,14 @@ export interface DbUserModulePermission {
   updated_by: string | null;
 }
 
+export interface DbUserPageAccess {
+  sub: string;
+  page: string;
+  level: string;
+  updated_at: string;
+  updated_by: string | null;
+}
+
 /** Every table in the schema, keyed by its SQL name. */
 export interface TableRows {
   allocation: DbAllocation;
@@ -383,4 +391,5 @@ export interface TableRows {
   tl_row: DbTlRow;
   tl_workspace: DbTlWorkspace;
   user_module_permission: DbUserModulePermission;
+  user_page_access: DbUserPageAccess;
 }

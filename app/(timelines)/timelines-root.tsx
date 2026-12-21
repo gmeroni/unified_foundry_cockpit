@@ -20,6 +20,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { TlAccess } from '@/domain/timelines';
+import type { PageGrants } from '@/domain/pages';
 import { TimelinesShell } from '@/components/TimelinesShell';
 import { EmptyState } from '@/components/ui';
 import { WorkspaceProvider, useTimelinesEvents, useUserPrefs } from '@/state/timelines';
@@ -62,14 +63,19 @@ function Body({ access, children }: { access: TlAccess; children: ReactNode }) {
   );
 }
 
-export function TimelinesRoot({ access, children }: { access: TlAccess; children: ReactNode }) {
+export function TimelinesRoot({
+  access,
+  pages,
+  children,
+}: {
+  access: TlAccess;
+  /** The person's level on every page, for the bar's links. A hint: every page re-checks. */
+  pages: PageGrants;
+  children: ReactNode;
+}) {
   return (
     <TimelinesAccessContext.Provider value={access}>
-      <TimelinesShell
-        canWrite={access.level === 'write'}
-        canReadCockpit={access.cockpit}
-        isAdmin={access.admin}
-      >
+      <TimelinesShell pages={pages} isAdmin={access.admin}>
         <WorkspaceProvider>
           <Body access={access}>{children}</Body>
         </WorkspaceProvider>

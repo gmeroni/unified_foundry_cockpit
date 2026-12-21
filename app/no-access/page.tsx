@@ -1,13 +1,22 @@
 // Where a passkey-authenticated visitor lands when the tenant let them in and
 // this app has not.
 //
-// TWO READERS, ONE PATH, AND THEY MUST NOT BE TOLD THE SAME THING. A `pending`
-// self-registration is at the START of something -- somebody has to look at
-// their row -- and a revoked account is at the END of one. server/auth/access.ts
-// already separates them into two statuses precisely so this page does not have
-// to guess, and `pageOutcome` sends both here because the alternative was a
-// second URL whose name ("/revoked") is itself the answer, readable off the
-// address bar by anyone standing behind them.
+// TWO READERS, ONE PATH, AND THEY MUST NOT BE TOLD THE SAME THING. A signed-in
+// account with no page granted is at the START of something -- somebody has to
+// look at their row -- and a revoked account is at the END of one.
+// server/auth/access.ts already separates them into two statuses precisely so
+// this page does not have to guess, and `pageOutcome` sends both here because
+// the alternative was a second URL whose name ("/revoked") is itself the
+// answer, readable off the address bar by anyone standing behind them.
+//
+// "NO PAGE GRANTED" IS READ FROM THE GRANTS, NOT FROM `app_user.role`. Access is
+// per page (db/pageAccess.ts) and the role column now only says who is admin.
+// This page used to ask `role === 'pending'`, while the layouts that send people
+// here ask whether any page opens. The two disagreed for an old `viewer` whose
+// pages an admin had set to None: the cockpit sent them here, this page sent
+// them back to `/`, and the browser bounced between the two until it gave up.
+// Asking the layouts' own question (`firstOpenableHref`) makes the two agree by
+// construction: nothing opens, so wait here; something opens, so go there.
 //
 // IT RENDERS THE PENDING VISITOR'S OWN `sub`, WHICH IS THE POINT OF THE PAGE.
 // server/auth/auth0.ts's NO_ACCESS_PATH says why in full: it is how the first
@@ -25,7 +34,8 @@
 // IT DOES NOT READ THE STORE SNAPSHOT. No `BootGate`, no `readBootSnapshot`,
 // no AppProviders: this is the one page whose entire audience is people who may
 // not see the client dataset, so the dataset must not be in the document they
-// receive. The access check below reads `app_user` and nothing else.
+// receive. The access check below reads `app_user` and `user_page_access` and
+// nothing else.
 //
 // `force-dynamic` because the answer is per-session by definition. It is also
 // what app/layout.tsx needs for its CSP nonce, and a page cached across two
@@ -33,11 +43,12 @@
 // worst thing this file could do.
 
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
-import { cockpitPageAccess, openStore } from '../../server/auth/guard.ts';
-import { moduleLevelOf } from '../../server/auth/module-access.ts';
-import { moduleAtLeast } from '../../db/modules.ts';
+import type { PageGrants } from '../../db/pageAccess.ts';
+import { cockpitPageAccess } from '../../server/auth/guard.ts';
+import { cockpitPageGrants } from '../../server/auth/page-guard.ts';
+import { firstOpenableHref } from '@/components/topnav/workspaces';
 
+import { AccessUnavailable } from '../access-refused';
 import { StatePage } from '../state-page';
 import type { Metadata } from 'next';
 
@@ -84,35 +95,11 @@ function SignOut() {
 // something is true and you should know it. This reader has done nothing
 // wrong, nothing failed, and the one thing on screen is a task for somebody
 // else. A red rule here would be the app blaming them for a queue.
-/**
- * A pending account an admin has granted Project Planning (the Timelines module)
- * but not the cockpit.
- *
- * NOT "AWAITING APPROVAL": they have been approved for something, and the
- * approval copy would send them to ask for what they already hold. The
- * cockpit stays closed to them; the way in is the link.
- */
-function TimelinesOnly() {
-  return (
-    <StatePage>
-      <section className="card state-panel">
-        <p className="eyebrow state-panel__kind">Project Planning</p>
-        <h1 className="state-panel__h">You have access to Project Planning</h1>
-        <p className="state-panel__p">
-          An admin has given you access to Project Planning. The rest of this deployment is not open
-          to your account.
-        </p>
-        <div className="state-panel__cta">
-          <Link className="ui-btn ui-btn--sm ui-btn--primary" href="/timelines">
-            Open Project Planning
-          </Link>
-        </div>
-        <SignOut />
-      </section>
-    </StatePage>
-  );
-}
-
+//
+// THERE IS NO "YOU HAVE PROJECT PLANNING" BRANCH ANY MORE. It existed because a
+// Timelines grant did not open the cockpit and this page was the cockpit's
+// refusal. With page grants, a person who holds any page is sent to it below,
+// and the page they land on links the rest.
 function AwaitingApproval({ sub }: { sub: string }) {
   return (
     <StatePage>
@@ -168,25 +155,39 @@ function Revoked() {
  * `/`'s refusal lands, so asking a differently-labelled one would put a second
  * surface's name in the log for a redirect the cockpit caused.
  *
- * EVERY OTHER STATUS REDIRECTS TO `/`, INCLUDING A PERFECTLY GOOD `viewer`.
- * Anonymous, wrong-method and unavailable each have their own terminal answer
- * and it is not this one -- rendering "awaiting approval" to a browser with no
- * session would tell the internet that this deployment has an approval queue,
- * which is exactly what server/auth/auth0.ts keeps this path out of the public
- * allowlist to avoid. An approved user who bookmarked this URL is bounced for
- * the opposite reason: they are not waiting for anything, and the gate and the
- * layout can decide where they belong better than a page whose two sentences
- * are both wrong for them.
+ * EVERY OTHER STATUS REDIRECTS TO `/`. Anonymous, wrong-method and unavailable
+ * each have their own terminal answer and it is not this one -- rendering
+ * "awaiting approval" to a browser with no session would tell the internet that
+ * this deployment has an approval queue, which is exactly what
+ * server/auth/auth0.ts keeps this path out of the public allowlist to avoid.
+ *
+ * A SIGNED-IN PERSON WHO CAN OPEN A PAGE GOES TO THE FIRST ONE, not to `/`. They
+ * are not waiting for anything (an admin included: their grants are every
+ * page), and `/` is Team, which a Planning-only person cannot open; sending
+ * them there would cost a second redirect to reach the same place. It is the
+ * same `firstOpenableHref` app/guarded-page.tsx redirects with, which is what
+ * keeps this page and the layouts from sending a browser back and forth.
+ *
+ * A GRANT READ THAT FAILS IS "UNAVAILABLE", NOT "AWAITING APPROVAL". Telling a
+ * person with pages that they have none, because the store blinked, would send
+ * them to an admin about a problem that fixes itself on reload.
  */
 export default async function NoAccessPage() {
   const access = await cockpitPageAccess();
 
   if (access.status === 'revoked') return <Revoked />;
-  if (access.status === 'signed-in' && access.user.role === 'pending') {
-    // A grant read per request, so a revoked Timelines grant stops showing the link at once.
-    const timelines = await moduleLevelOf(access, 'timelines', openStore);
-    if (moduleAtLeast(timelines, 'read')) return <TimelinesOnly />;
-    return <AwaitingApproval sub={access.user.sub} />;
+  if (access.status === 'signed-in') {
+    let grants: PageGrants;
+    try {
+      grants = await cockpitPageGrants();
+    } catch (error) {
+      console.error('[access] /no-access page grant read failed:', error);
+      return <AccessUnavailable />;
+    }
+    const elsewhere = firstOpenableHref(grants);
+    if (elsewhere === null) return <AwaitingApproval sub={access.user.sub} />;
+    redirect(elsewhere);
+    return null;
   }
 
   redirect('/');

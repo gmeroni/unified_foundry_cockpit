@@ -11,7 +11,7 @@ export default async function TimelinesActivity({
 }: {
   params: Promise<{ boardId: string }>;
 }) {
-  const refused = await refuseUnless('read');
+  const refused = await refuseUnless('project_planning', 'view');
   if (refused !== null) return refused;
   const { boardId } = await params;
   return <ActivityPage boardId={boardId} />;
