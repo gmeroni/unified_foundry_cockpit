@@ -45,18 +45,42 @@ only Timelines never sees money. The full matrix is in the README.
 
 Row-level tables, none of them in the AppState snapshot or in `CLEAR_ORDER`.
 
-| Table                                     | Holds                                                                |
-| ----------------------------------------- | -------------------------------------------------------------------- |
-| `user_module_permission`                  | The level per user and module (migration `0010`)                     |
-| `tl_workspace`                            | One row: the workspace revision, time zone, Azure DevOps base URL    |
-| `tl_area`, `tl_person`, `tl_budget_group` | Areas, people (names, no emails), budget groups                      |
-| `tl_person_email`                         | A person's work email, for the DevOps export (migration `0013`)      |
-| `tl_board`                                | A board, with its revision counter, dependency mode and working days |
-| `tl_row`                                  | Groups (level 1), items (2) and sub-items (3)                        |
-| `tl_dependency`                           | Links between rows: FS, SS, FF or SF, with a lag in days             |
-| `tl_baseline`, `tl_baseline_row`          | Saved snapshots of the dates, for variance                           |
-| `tl_board_quotation`                      | The link from a board to a quotation, a soft reference               |
-| `tl_change`, `tl_op`                      | The change feed (90 days) and the retry ledger (7 days)              |
+| Table                                     | Holds                                                                                              |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `user_module_permission`                  | The level per user and module (migration `0010`)                                                   |
+| `tl_workspace`                            | One row: the workspace revision, time zone, Azure DevOps base URL                                  |
+| `tl_area`, `tl_person`, `tl_budget_group` | Areas, people (names, no emails), budget groups                                                    |
+| `tl_person_email`                         | A person's work email, for the DevOps export (migration `0013`)                                    |
+| `tl_board`                                | A board, with its revision counter, dependency mode and working days                               |
+| `tl_row`                                  | Groups (level 1), items (2) and sub-items (3)                                                      |
+| `tl_dependency`                           | Links between rows: FS, SS, FF or SF, a lag in days, and an optional strictness (migration `0014`) |
+| `tl_baseline`, `tl_baseline_row`          | Saved snapshots of the dates, for variance                                                         |
+| `tl_board_quotation`                      | The link from a board to a quotation, a soft reference                                             |
+| `tl_change`, `tl_op`                      | The change feed (90 days) and the retry ledger (7 days)                                            |
+
+## Dependency modes
+
+A board is **Automatic** or **Record only** (`tl_board.dependency_mode`: `flexible` or
+`strict` mean Automatic, `none` means Record only).
+
+- **Record only.** Links are recorded and violations flagged; nothing moves. Imported
+  boards start here.
+- **Automatic.** Moving a task reschedules the tasks that wait for it, link by link.
+  Each link is **flexible** (the successor moves only when the link breaks, only as far
+  as needed, keeping its length) or **strict** (the successor keeps the gap and moves by
+  the same working days as its predecessor, earlier or later). `tl_dependency.strictness`
+  holds the link's own choice; `NULL` follows the board. The board's value is the
+  default stored on NEW links (the item drawer's switch changes one link later), and
+  `effectiveStrictness(dep, mode)` in `src/engine/timelines/deps.ts` is the one place that
+  resolves it.
+- **Cascade per link** (`src/engine/timelines/schedule.ts`): successors are visited in
+  topological order. A successor first shifts by the delta its moved strict predecessors
+  impose, then, if any link (strict or flexible) is still violated, is pushed later by the
+  minimum that satisfies them all. Its final shift feeds its own successors. A cascade is
+  one undo step and is reported in words.
+- Migration `0014` is nullable with no backfill and no `schema_version` step: a preview
+  deployment migrates production while production's code never reads the column, and the
+  links that code makes meanwhile are `NULL`, which is what they meant.
 
 ## API
 

@@ -16,6 +16,7 @@ import {
   buildOutdent,
   buildPaste,
   buildSetDates,
+  buildUpdateDependency,
   buildShiftDates,
   buildUpdateField,
   collectClip,
@@ -495,8 +496,36 @@ describe('dependencies', () => {
     const b = ok(buildAddDependency(c, 'a', 'b', 'SS', 2));
     expect(b.ops[0]).toMatchObject({
       kind: 'dep.create',
-      dep: { id: 'n1', type: 'SS', lagDays: 2 },
+      dep: { id: 'n1', type: 'SS', lagDays: 2, strictness: 'flexible' },
     });
+  });
+
+  it('stores the board default strictness, or the one asked for', () => {
+    const strictBoard = ctxFor(board(), [], { dependencyMode: 'strict' });
+    expect(ok(buildAddDependency(strictBoard, 'a', 'b')).ops[0]).toMatchObject({
+      dep: { strictness: 'strict' },
+    });
+    expect(ok(buildAddDependency(strictBoard, 'a', 'b', 'FS', 0, 'flexible')).ops[0]).toMatchObject(
+      {
+        dep: { strictness: 'flexible' },
+      },
+    );
+    // Record only has no default: new links are flexible.
+    const recordOnly = ctxFor(board(), [], { dependencyMode: 'none' });
+    expect(ok(buildAddDependency(recordOnly, 'a', 'b')).ops[0]).toMatchObject({
+      dep: { strictness: 'flexible' },
+    });
+  });
+
+  it('patches a link strictness field by field', () => {
+    const c = ctxFor(board(), [dep('a', 'b')]);
+    const b = ok(buildUpdateDependency(c, 'a>b', { strictness: 'strict' }));
+    expect(b.ops[0]).toEqual({
+      kind: 'dep.update',
+      id: 'a>b',
+      fields: { strictness: { from: null, to: 'strict' } },
+    });
+    expect(ok(buildUpdateDependency(c, 'a>b', { strictness: null })).ops).toEqual([]);
   });
 });
 

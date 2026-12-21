@@ -314,7 +314,7 @@ describe('PUT /api/state inside a write scope', () => {
     expect(res.status).toBe(403);
     const body = (await res.json()) as { error: string; scope: boolean };
     expect(body.scope).toBe(true);
-    expect(body.error).toContain('Project Estimates');
+    expect(body.error).toContain('Quotations');
     expect(await store.revision()).toBe(revision);
   });
 

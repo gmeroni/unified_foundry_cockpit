@@ -15,7 +15,7 @@
 //                     Project Planning.
 //   tlWriterViewer    Project Planning and Planning settings edit: the person
 //                     who may read and change work emails (migration 0013).
-//   estimatesEditor   Team view, Project Estimates edit. The server takes their
+//   estimatesEditor   Team view, Quotations edit. The server takes their
 //                     estimate edit and refuses their Team edit, by diffing the
 //                     stored snapshot against the incoming one
 //                     (src/state/pageOwnership.ts).
@@ -51,13 +51,7 @@ test.describe('a Delivery Monitor-only person', () => {
     await expect(landmark(page, 'plans')).toBeVisible();
     const bar = page.getByRole('banner');
     await expect(bar.getByRole('link', { name: 'Delivery Monitor', exact: true })).toBeVisible();
-    for (const name of [
-      'Team',
-      'Project Estimates',
-      'Roadmap',
-      'Contracting',
-      'Project Planning',
-    ]) {
+    for (const name of ['Team', 'Quotations', 'Roadmap', 'Contracting', 'Project Planning']) {
       await expect(bar.getByRole('link', { name, exact: true })).toHaveCount(0);
     }
   });
@@ -228,7 +222,7 @@ test.describe('saving with edit on one page and view on another', () => {
   }) => {
     const api = await personaSessionRequest(playwright, baseURL as string, 'estimatesEditor');
     try {
-      // Project Estimates: edit. A project rename is theirs to make.
+      // Quotations: edit. A project rename is theirs to make.
       const first = await readState(api);
       const renamed = structuredClone(first.data);
       renamed.projects[0]!.name = `${renamed.projects[0]!.name} (renamed)`;
@@ -264,18 +258,19 @@ test.describe('the admin grid', () => {
     await expect(grid).toBeVisible();
 
     for (const name of [
-      'Financials',
-      'Planning',
+      'Financials · 5 pages',
+      'Planning · 3 pages',
       'Team',
-      'Project Estimates',
+      'Quotations',
       'Roadmap',
       'Contracting',
+      'Financials settings',
       'Delivery Monitor',
       'Project Planning',
+      'Planning settings',
     ]) {
       await expect(grid.getByRole('columnheader', { name, exact: true })).toBeVisible();
     }
-    await expect(grid.getByRole('columnheader', { name: 'Settings', exact: true })).toHaveCount(2);
 
     // NO HORIZONTAL SCROLLER at the width the panel is used at: a clipped
     // actions column is the failure the old six-column table had. Read through

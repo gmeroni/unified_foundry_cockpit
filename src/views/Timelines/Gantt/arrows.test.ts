@@ -137,6 +137,33 @@ describe('layoutArrows', () => {
   });
 });
 
+describe('layoutArrows strictness', () => {
+  const anchors = new Map<string, Anchor>([
+    ['a', pred],
+    ['b', succAfter],
+  ]);
+  const anchorOf = (id: string) => ({ rowId: id, anchor: anchors.get(id) as Anchor });
+
+  it('carries the pane effective strictness through to the geometry', () => {
+    const base = { predId: 'a', succId: 'b', type: 'FS' as const, violated: false };
+    const out = layoutArrows(
+      [
+        { ...base, id: 'strict', strict: true },
+        { ...base, id: 'flexible', strict: false },
+        { ...base, id: 'unset' },
+        { ...base, id: 'both', strict: true, violated: true },
+      ],
+      anchorOf,
+    );
+    expect(out.map((o) => [o.id, o.strict ?? false, o.violated])).toEqual([
+      ['strict', true, false],
+      ['flexible', false, false],
+      ['unset', false, false],
+      ['both', true, true],
+    ]);
+  });
+});
+
 describe('mark geometry', () => {
   const axis = { start: toDay('2026-03-02'), ppd: 10 };
 

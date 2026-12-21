@@ -10,6 +10,11 @@
  * ink at 2px and are moved last in the SVG so they paint over the rest; other
  * arrows do not dim. Routing (`arrows`) is memoised by the pane and does not
  * change on hover.
+ *
+ * STRICT LINKS ARE 2px, the rest 1px. The width is set on the path itself
+ * (`strokeWidth`), not by a class, so it holds whatever gantt.css says; the
+ * active and violated treatments keep their own rules (active is 2px anyway,
+ * violated stays dashed).
  */
 
 import { memo, useMemo, useSyncExternalStore } from 'react';
@@ -51,8 +56,13 @@ export const GanttArrows = memo(function GanttArrows({
             key={a.id}
             className={`tl-link${on ? ' tl-link--active' : ''}${a.violated ? ' tl-link--violated' : ''}`}
             data-link={a.id}
+            data-strictness={a.strict === true ? 'strict' : 'flexible'}
           >
-            <path className="tl-link__line" d={a.d} />
+            <path
+              className="tl-link__line"
+              d={a.d}
+              style={{ strokeWidth: a.strict === true ? 2 : 1 }}
+            />
             <polygon className="tl-link__head" points={a.head} />
           </g>
         );

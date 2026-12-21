@@ -1,8 +1,13 @@
 'use client';
 
-// Board settings (design.md §11.2): name, lead, planned MD, budget group, what
-// happens to successors when a predecessor moves, the working week, ADO ids and the
-// linked quotations. One `updateBoard` with only the fields that changed, so the
+// Board settings (design.md §11.2): name, lead, planned MD, budget group, how
+// dependencies schedule, the working week, ADO ids and the linked quotations.
+//
+// SCHEDULING IS TWO CHOICES OVER ONE COLUMN (tl_board.dependency_mode). "Record
+// only" is 'none'. "Automatic" is 'flexible' or 'strict', and the second choice,
+// "New dependencies are", is which: the strictness NEW links start with (each
+// link can then be switched on its own, in the item drawer). Switching to Record
+// only and back keeps the default the person had picked. One `updateBoard` with only the fields that changed, so the
 // whole dialog is one undo step and an untouched field is never overwritten.
 //
 // MOUNTED OPEN ONLY, so the form starts from the board each time without an effect
@@ -18,10 +23,32 @@ import type { TlBoardEditable } from '@/domain/timelines';
 import { PersonPicker } from '../ui/PersonPicker';
 import { daysFromMask, maskFromDays, mdFromTenths, tenthsFromMd } from './boardLogic';
 
-const MODES: { value: TlDependencyMode; label: string }[] = [
-  { value: 'none', label: 'Leave other items where they are' },
-  { value: 'flexible', label: 'Push items that would start too early' },
-  { value: 'strict', label: 'Move every later item by the same amount' },
+type Scheduling = 'automatic' | 'record';
+type Default = Exclude<TlDependencyMode, 'none'>;
+
+const SCHEDULING: { value: Scheduling; label: string; help: string }[] = [
+  {
+    value: 'automatic',
+    label: 'Automatic',
+    help: 'Moving a task reschedules the tasks that wait for it.',
+  },
+  {
+    value: 'record',
+    label: 'Record only',
+    help: 'Dependencies are recorded and broken ones are flagged. Nothing moves. Imported boards start here, so real dates never shift on import.',
+  },
+];
+const DEFAULTS: { value: Default; label: string; help: string }[] = [
+  {
+    value: 'flexible',
+    label: 'Flexible',
+    help: 'A task moves only when its dependency breaks, and only as far as needed.',
+  },
+  {
+    value: 'strict',
+    label: 'Strict',
+    help: 'A task keeps its gap: it moves whenever the task it waits for moves.',
+  },
 ];
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -50,7 +77,12 @@ export function BoardSettingsDialog({
   const [leadId, setLeadId] = useState<string | null>(board.leadId);
   const [planned, setPlanned] = useState(mdFromTenths(board.plannedMdTenths));
   const [groupId, setGroupId] = useState(board.budgetGroupId ?? '');
-  const [mode, setMode] = useState<TlDependencyMode>(board.dependencyMode);
+  const [scheduling, setScheduling] = useState<Scheduling>(
+    board.dependencyMode === 'none' ? 'record' : 'automatic',
+  );
+  const [newLinks, setNewLinks] = useState<Default>(
+    board.dependencyMode === 'strict' ? 'strict' : 'flexible',
+  );
   const [days, setDays] = useState(() => daysFromMask(board.workingDays));
   const [ado, setAdo] = useState(board.adoFeatureId === null ? '' : String(board.adoFeatureId));
   const [area, setArea] = useState(board.adoAreaPath ?? '');
@@ -68,6 +100,7 @@ export function BoardSettingsDialog({
     if (Number.isNaN(tenths)) problems.planned = 'Enter a number of man-days, such as 120 or 12.5.';
     else if (tenths !== board.plannedMdTenths) patch.plannedMdTenths = tenths;
     if ((groupId || null) !== board.budgetGroupId) patch.budgetGroupId = groupId || null;
+    const mode: TlDependencyMode = scheduling === 'record' ? 'none' : newLinks;
     if (mode !== board.dependencyMode) patch.dependencyMode = mode;
     const mask = maskFromDays(days);
     if (mask === 0) problems.days = 'Tick at least one working day.';
@@ -151,22 +184,37 @@ export function BoardSettingsDialog({
           </select>
         </div>
         <fieldset className="tl-form__group">
-          <legend className="tl-form__legend">When a predecessor moves</legend>
-          {MODES.map((m) => (
+          <legend className="tl-form__legend">Scheduling</legend>
+          {SCHEDULING.map((m) => (
             <label key={m.value} className="tl-form__radio">
               <input
                 type="radio"
-                name="mode"
-                checked={mode === m.value}
-                onChange={() => setMode(m.value)}
+                name="scheduling"
+                checked={scheduling === m.value}
+                onChange={() => setScheduling(m.value)}
               />
               {m.label}
             </label>
           ))}
-          <p className="tl-form__help">
-            Imported boards start on the first option, so real dates never shift on import.
-          </p>
+          <p className="tl-form__help">{SCHEDULING.find((m) => m.value === scheduling)?.help}</p>
         </fieldset>
+        {scheduling === 'automatic' ? (
+          <fieldset className="tl-form__group">
+            <legend className="tl-form__legend">New dependencies are</legend>
+            {DEFAULTS.map((m) => (
+              <label key={m.value} className="tl-form__radio">
+                <input
+                  type="radio"
+                  name="new-links"
+                  checked={newLinks === m.value}
+                  onChange={() => setNewLinks(m.value)}
+                />
+                {m.label}
+              </label>
+            ))}
+            <p className="tl-form__help">{DEFAULTS.find((m) => m.value === newLinks)?.help}</p>
+          </fieldset>
+        ) : null}
         <fieldset className="tl-form__group">
           <legend className="tl-form__legend">Working week</legend>
           <div className="tl-form__days">

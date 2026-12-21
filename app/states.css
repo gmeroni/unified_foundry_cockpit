@@ -430,11 +430,20 @@
   margin-top: var(--sp-5);
 }
 
-/* Six columns of identifiers do not fit a laptop in portrait, and a table that
-   overflows its card silently clips the actions column -- the one column the
-   page exists for. */
+/* THE GRID IS ITS OWN SCROLLER, in both axes. A long list scrolls under a
+   header that stays put, and a wide one scrolls sideways under an identity
+   column that stays put (the sticky rules are in the grant-grid block below).
+   It takes focus so a keyboard user can scroll it, the same as .pl-trayscroll. */
 .state-admin__scroll {
-  overflow-x: auto;
+  overflow: auto;
+  max-block-size: min(70vh, 760px);
+  overscroll-behavior: contain;
+  border-radius: var(--r-input);
+}
+
+.state-admin__scroll:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
 }
 
 .state-admin__t {
@@ -623,33 +632,109 @@
   margin-top: var(--sp-2);
 }
 
-.state-admin__t--grid th[scope='colgroup'] {
-  padding: var(--sp-2) var(--sp-2) var(--sp-1);
-  border-bottom: var(--keyline);
-  text-align: left;
+/* THE STICKY GRID. Two header rows and an identity column stay put while the
+   list and the page columns scroll under them, so every cell that scrolls under
+   another has an OPAQUE ground: a token, never a transparent mix. The header
+   rows are row 1 (the workspace bands, and the rowspanned Identity and Actions)
+   and row 2 (one heading per page). Row 1 has a fixed height, so row 2 sticks at
+   exactly that offset.
+   The grid's borders are separated, not collapsed: a collapsed border belongs to
+   no cell, so it does not travel with a sticky one and leaves a gap at its edge.
+   Specificity here is the table's own (`.state-admin__t` and the cell tags), so
+   each rule below wins by being later, not by being longer. */
+.state-admin__t--grid {
+  --admin-band: 2.75rem;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
-/* Page headings wrap ("Project / Estimates"), unlike the identity and actions
-   headings, so eight columns fit a 1280 laptop without a scroller. */
-.state-admin__t th.state-admin__page {
+/* Row 1. A band is the workspace name in ink, its page count in muted ink, on
+   the subtle ground: the only tinted header, so the two workspaces read as two
+   groups from the top of the grid. */
+.state-admin__t--grid th.state-admin__ws {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--admin-band);
+  padding: 0 var(--sp-3);
+  background: var(--c-surface-2);
+  border-bottom: none;
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.state-admin__count {
+  color: var(--c-text-muted);
+  font-weight: 400;
+}
+
+/* The rowspanned headers hold both rows, so they stick in both: the corner
+   above the two header rows and the identity column. */
+.state-admin__t--grid th.state-admin__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0 var(--sp-2);
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.state-admin__t--grid th.state-admin__head:first-child {
+  left: 0;
+  z-index: 4;
+  min-width: 12rem;
+  padding-inline: var(--sp-3);
+  border-right: var(--keyline);
+}
+
+/* Row 2. Page headings wrap ("Financials settings"), so eight columns fit a 1280
+   laptop without a scroller; they sit on the surface, the band is the only tint. */
+.state-admin__t--grid th.state-admin__page {
+  position: sticky;
+  top: var(--admin-band);
+  z-index: 2;
   padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
   white-space: normal;
   vertical-align: bottom;
 }
 
-/* The line between the workspaces, drawn on both header rows and every cell. */
-.state-admin__t--grid th[scope='colgroup'] + th[scope='colgroup'],
-.state-admin__t th.state-admin__page--first,
-.state-admin__t td.state-grant--ws {
-  border-left: var(--keyline);
+/* THE WORKSPACE LINE: a 2px keyline between the two groups, on both header rows
+   and every body row. Everything else is a 1px keyline. */
+.state-admin__t--grid th.state-admin__ws + th.state-admin__ws,
+.state-admin__t--grid th.state-admin__page--first,
+.state-admin__t--grid td.state-grant--ws {
+  border-left: 2px solid var(--c-border-strong);
 }
 
 .state-admin__t--grid th[scope='row'] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
   min-width: 12rem;
+  background: var(--c-surface);
+  border-right: var(--keyline);
 }
 
-.state-admin__t td.state-grant {
+.state-admin__t--grid td.state-grant {
   padding-inline: var(--sp-2);
+  background: var(--c-surface);
+}
+
+/* The Financials column group carries the subtle ground down every row, so the
+   group reads top to bottom with its band. Planning stays on the plain surface:
+   the line and the band already tell the two apart. */
+.state-admin__t--grid td.state-grant--financials {
+  background: var(--c-surface-2);
 }
 
 /* Level as weight as well as word: None recedes, Edit stands out, so a row can
@@ -706,9 +791,12 @@
   color: var(--c-warn);
 }
 
-.state-admin__waiting > th,
-.state-admin__waiting > td {
-  background: color-mix(in srgb, var(--c-warn) 6%, transparent);
+/* Opaque, because the identity cell is sticky and scrolls over the grid: a
+   translucent wash would show the cells under it. The grant cells keep their
+   own ground, so a waiting row's Financials tint still reads down the column. */
+.state-admin__t tr.state-admin__waiting > th,
+.state-admin__t tr.state-admin__waiting > td.state-admin__right {
+  background: color-mix(in srgb, var(--c-warn) 6%, var(--c-surface));
 }
 
 /* ---------------------------------------------------------------------------

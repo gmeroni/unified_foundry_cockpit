@@ -36,7 +36,7 @@
 // ---------------------------------------------------------------------------
 //
 // A bar was an <a>. A merged bar cannot be: it stands for several projects, and
-// Project Estimates opens ONE card. The rule this file has always kept is not
+// Quotations opens ONE card. The rule this file has always kept is not
 // "a bar is a link" — it is that a click must land on a card that EXISTS, which
 // is why firstEstimatedQuarter is called on the way out.
 //
@@ -197,7 +197,7 @@ export function RoadmapRow({
               left: `${((member.startIndex - row.startIndex) / row.span) * 100}%`,
               width: `${(member.span / row.span) * 100}%`,
             }}
-            aria-label={`${describe(member)} Open on Project Estimates.`}
+            aria-label={`${describe(member)} Open on Quotations.`}
             title={describe(member)}
             data-project={member.projectId}
             data-rm="hit"

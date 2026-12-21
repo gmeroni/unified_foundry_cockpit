@@ -6,12 +6,15 @@
 .project-card {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  /* NO GAP: the space between the header and the body is the body's own
+     padding-top (`.project-card__body`), because a flex gap would open 16px
+     the instant the card expands while the body is still zero tall. */
+  gap: 0;
   /* Keep the floating nav + pinned header clear when scrolled/focused into view. */
   scroll-margin-top: calc(var(--nav-dock) + 96px);
   transition:
-    border-color 160ms ease,
-    background-color 160ms ease;
+    border-color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
 }
 
 /* Descoped: keep full legibility (no grayscale/opacity dimming, which just
@@ -168,10 +171,10 @@
   color: var(--c-text-muted);
   cursor: pointer;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease,
-    transform 120ms ease;
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
 }
 
 .pc-merge:hover {
@@ -272,8 +275,8 @@
   color: var(--c-text-muted);
   cursor: pointer;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease;
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
 }
 
 .project-card__collapse:hover {
@@ -290,7 +293,7 @@
   border-right: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   transform: rotate(45deg) translate(-1px, -1px);
-  transition: transform 160ms ease;
+  transition: transform var(--dur-2) var(--ease-out);
 }
 
 .project-card__collapse[aria-expanded='false'] .project-card__chevron {
@@ -384,7 +387,44 @@
   box-shadow: 0 11px 0 -8px var(--c-accent);
 }
 
-/* ---- Estimate grid body (rendered only when the card is expanded) --------- */
+/* ---- Estimate grid body (rendered only when the card is expanded) ---------
+ *
+ * The body sits inside a <Collapse> (ProjectCard.tsx), whose inner box clips
+ * while it moves. The gap above it and between its two parts is PADDING AND GAP
+ * ON THIS CHILD, not on the card: inside the clipped box they shrink with the
+ * row, so nothing pops open at the first frame of the opening. */
+.project-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-top: var(--sp-4);
+}
+
+/* ---- The header swap -------------------------------------------------------
+ *
+ * Collapsed and expanded headers are different layouts (the --pc-cols grid vs
+ * the attribute bar), so the swap cannot tween geometry, and it must not try:
+ * the grid belongs to the card and is what lines the columns up across cards
+ * (projectSections.css). What it CAN do is make the new variant arrive instead
+ * of cut in: everything in the header but the chevron cell fades in over
+ * --dur-2. The chevron's cell holds still, so the thing you pressed does not
+ * move or flicker, and the body below opens in the same moment as one
+ * movement. `.pc-swap` is set from a card's first toggle, so page load plays
+ * nothing, and `.pc-bulk` (projectSections.css) switches it off for Expand all.
+ * Reduced: the same fade, shorter and linear; it was only ever opacity. */
+.pc-swap .project-card__header > :not(.project-card__lead) {
+  animation: pc-header-in var(--dur-2) var(--ease-out) both;
+}
+
+@keyframes pc-header-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .project-card__grid-inner {
   min-width: 0;
 }

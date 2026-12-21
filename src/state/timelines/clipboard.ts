@@ -116,6 +116,8 @@ export function parsePayload(text: string): ClipboardPayload | null {
       succId: d.succId,
       type: d.type as ClipDep['type'],
       lagDays: d.lagDays as number,
+      // absent in a clip from before per-link strictness: follow the board
+      strictness: d.strictness === 'flexible' || d.strictness === 'strict' ? d.strictness : null,
     });
   }
   return { kind: 'timelines-rows', v: 1, rows, deps };

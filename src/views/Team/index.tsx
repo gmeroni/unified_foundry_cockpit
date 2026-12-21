@@ -43,10 +43,10 @@
 // is what stops the hero and the body disagreeing. Each is memoised on its own
 // inputs; switching views recomputes nothing.
 //
-// THE QUARTER PICKER IS THE FIRST CHILD (QuarterScope.tsx): a zero-height anchor
-// that puts the pill in the hero's top-right corner, the same corner as on
-// Project Estimates. It is also a direct child of <main>, so the cap selector
-// treats it like the hero.
+// THE QUARTER SWITCH WRAPS THE HERO (QuarterScope.tsx): it hands the hero its
+// scope line (the first thing in the eyebrow row, same x as the h1) and renders the
+// dock, a zero-height sticky twin, as a direct child of <main> ahead of it. With
+// no skills there is no hero, so the switch is a plain left-aligned row.
 //
 // A WORKING SURFACE OPENS ON ITS INSTRUMENT (DESIGN.md): the head carrying the
 // switch is one row, directly under the compact hero, and the instrument
@@ -96,7 +96,7 @@ export function Team() {
   if (view === 'gap' && cockpit.skillCount === 0) {
     return (
       <>
-        <QuarterScope section="Team" bare />
+        <QuarterScope section="Team" />
         <CockpitGapBody model={cockpit} lastStaffedQuarter={lastStaffedQuarter} />
       </>
     );
@@ -104,8 +104,18 @@ export function Team() {
 
   return (
     <>
-      <QuarterScope section="Team" />
-      <TeamHero cockpit={cockpit} capacity={capacity} view={view} onViewChange={setView} />
+      <QuarterScope section="Team">
+        {(scope, scopeKey) => (
+          <TeamHero
+            cockpit={cockpit}
+            capacity={capacity}
+            view={view}
+            onViewChange={setView}
+            scope={scope}
+            scopeKey={scopeKey}
+          />
+        )}
+      </QuarterScope>
 
       <div className="team-head page-inset">
         {view === 'gap' ? (

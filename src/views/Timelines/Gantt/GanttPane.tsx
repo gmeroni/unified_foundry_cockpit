@@ -53,7 +53,7 @@ import {
 import type { CSSProperties, RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { MON_TO_FRI } from '@/domain/timelines';
-import { fromDay } from '@/engine/timelines';
+import { effectiveStrictness, fromDay } from '@/engine/timelines';
 import { useBoard, useBoardApi, useWorkspace } from '@/state/timelines';
 import type { TimeScale, ViewPrefs } from '@/state/timelines';
 import type { RowModel } from '../Board/rowModel';
@@ -124,6 +124,7 @@ export function GanttPane({
   const tree = useBoard((s) => s.tree);
   const deps = useBoard((s) => s.deps);
   const violated = useBoard((s) => s.violated);
+  const dependencyMode = useBoard((s) => s.board?.dependencyMode ?? 'none');
   const critical = useBoard((s) => s.critical);
   const selection = useBoard((s) => s.selection);
   const focusedId = useBoard((s) => s.focusedId);
@@ -179,11 +180,12 @@ export function GanttPane({
       succId: d.succId,
       type: d.type,
       violated: violated.has(d.id),
+      strict: effectiveStrictness(d, dependencyMode) === 'strict',
     }));
     return layoutArrows(links, (id) =>
       resolveEndpoint(id, model, anchors, (x) => tree.ancestorsOf(x)),
     );
-  }, [prefs.showDependencies, deps, violated, model, anchors, tree]);
+  }, [prefs.showDependencies, deps, violated, dependencyMode, model, anchors, tree]);
 
   // ---- latest props for the native handlers ------------------------------------
 

@@ -56,6 +56,7 @@ import type {
   TlChangesResponse,
   TlDependency,
   TlDependencyMode,
+  TlDepStrictness,
   TlDepType,
   TlEntity,
   TlLevel,
@@ -147,6 +148,7 @@ export function depFromDb(r: DbTlDependency): TlDependency {
     succId: r.succ_id,
     type: r.type as TlDepType,
     lagDays: r.lag_days,
+    strictness: r.strictness as TlDepStrictness | null,
     updatedRev: r.updated_rev,
   };
 }
@@ -401,6 +403,7 @@ export interface TlPortfolioDep {
   succId: string;
   type: TlDepType;
   lagDays: number;
+  strictness: TlDepStrictness | null;
 }
 
 export interface TlPortfolio {
@@ -465,6 +468,7 @@ export async function readPortfolio(db: Queryable): Promise<TlPortfolio> {
       succId: d.succ_id,
       type: d.type as TlDepType,
       lagDays: d.lag_days,
+      strictness: d.strictness as TlDepStrictness | null,
     })),
   };
 }

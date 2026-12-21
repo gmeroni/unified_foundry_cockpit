@@ -87,7 +87,7 @@ export interface Project {
   id: ID;
   name: string;
   /** Free-text description of the project's scope/intent (may be empty). Shown
-   * and edited from the Project Estimates card's description popup. */
+   * and edited from the Quotations card's description popup. */
   description: string;
   order: number;
   /** ISO-8601 timestamp of when the project was created. Drives newest-first
@@ -145,7 +145,7 @@ export interface Project {
    */
   archived: boolean;
   /**
-   * Where a person placed this project in the Project Estimates list, by hand.
+   * Where a person placed this project in the Quotations list, by hand.
    * `null` = never placed. Read ONLY by that page's Manual sort
    * (src/views/Demand/manualOrder.ts), which lists unranked projects first,
    * newest first, then ranked ones ascending.

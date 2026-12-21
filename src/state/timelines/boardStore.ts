@@ -38,6 +38,7 @@ import type {
   TlBoardOp,
   TlChange,
   TlChangesResponse,
+  TlDepStrictness,
   TlDepType,
   TlRowEditable,
 } from '@/domain/timelines';
@@ -637,8 +638,8 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       },
 
       // -- dependencies ------------------------------------------------------
-      addDependency: (p, s, type?: TlDepType, lag?: number) =>
-        run((c) => buildAddDependency(c, p, s, type, lag)),
+      addDependency: (p, s, type?: TlDepType, lag?: number, strictness?: TlDepStrictness) =>
+        run((c) => buildAddDependency(c, p, s, type, lag, strictness)),
       updateDependency: (id, fields) => run((c) => buildUpdateDependency(c, id, fields)),
       removeDependency: (id) => run((c) => buildRemoveDependency(c, id)),
 

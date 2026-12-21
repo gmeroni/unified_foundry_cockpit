@@ -345,7 +345,7 @@ export const ROLE_PAGES: Readonly<Record<Exclude<Role, 'admin'>, PersonaPages>> 
  *                    person, who never receives the Financials figures.
  *   monitorOnly      view on Delivery Monitor and nothing else -- receives the
  *                    figures (Monitor still boots from them) but opens one page.
- *   estimatesEditor  view on Team, edit on Project Estimates -- the person whose
+ *   estimatesEditor  view on Team, edit on Quotations -- the person whose
  *                    save of a Team change the server must refuse.
  *
  * e2e/auth.setup.ts creates each through the app's own API, exactly as it does

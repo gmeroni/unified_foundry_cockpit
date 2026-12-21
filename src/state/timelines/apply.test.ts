@@ -40,6 +40,7 @@ describe('applyOps', () => {
       succId: 'b',
       type: 'FS',
       lagDays: 1,
+      strictness: 'strict',
       updatedRev: 1,
     });
     const { entities, inverses, dropped } = applyOps(e, [{ kind: 'row.delete', id: 'g' }], CTX);
@@ -49,7 +50,7 @@ describe('applyOps', () => {
     expect(dropped).toHaveLength(1);
     const back = applyOps(entities, flattenInverses(inverses), CTX).entities;
     expect([...back.rows.keys()].sort()).toEqual(['a', 'b', 'g']);
-    expect(back.deps.get('d1')).toMatchObject({ predId: 'a', lagDays: 1 });
+    expect(back.deps.get('d1')).toMatchObject({ predId: 'a', lagDays: 1, strictness: 'strict' });
     expect(back.rows.get('a')?.deletedAt).toBeNull();
   });
 
@@ -218,6 +219,7 @@ describe('remote changes and the field-level merge', () => {
       succId: 'b',
       type: 'FS' as const,
       lagDays: 0,
+      strictness: null,
       updatedRev: 2,
     };
     e = applyChanges(

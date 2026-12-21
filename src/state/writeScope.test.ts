@@ -38,7 +38,7 @@ describe('the store under a write scope', () => {
     s().updateProject(project.id, { descoped: !project.descoped });
     expect(s().data).toBe(before);
     expect(heard).toHaveLength(1);
-    expect(heard[0]).toContain('Project Estimates');
+    expect(heard[0]).toContain('Quotations');
   });
 
   it('refuses an import that changes pages the person cannot edit', () => {

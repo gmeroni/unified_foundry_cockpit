@@ -416,7 +416,7 @@ describe('idempotency and rev order', () => {
 describe('dependencies', () => {
   const dep = (id: string, predId: string, succId: string): TlBoardOp => ({
     kind: 'dep.create',
-    dep: { id, predId, succId, type: 'FS', lagDays: 0 },
+    dep: { id, predId, succId, type: 'FS', lagDays: 0, strictness: null },
   });
 
   it('refuses a self link, a family link, a duplicate and a cycle', async () => {
@@ -469,7 +469,27 @@ describe('dependencies', () => {
     ]);
     expect(up.applied).toEqual([0]);
     const payload = await readBoardPayload(db, b);
-    expect(payload!.deps[0]).toMatchObject({ type: 'SS', lagDays: 2 });
+    expect(payload!.deps[0]).toMatchObject({ type: 'SS', lagDays: 2, strictness: null });
+    const strictly = await apply(b, [
+      {
+        kind: 'dep.update',
+        id: 'dep-00020',
+        fields: { strictness: { from: null, to: 'strict' } },
+      },
+    ]);
+    expect(strictly.applied).toEqual([0]);
+    expect((await readBoardPayload(db, b))!.deps[0]).toMatchObject({ strictness: 'strict' });
+    // A stale `from` is a field-level conflict, like the other dependency fields.
+    const stale = await apply(b, [
+      {
+        kind: 'dep.update',
+        id: 'dep-00020',
+        fields: { strictness: { from: null, to: 'flexible' } },
+      },
+    ]);
+    expect(stale.conflicts).toEqual([
+      expect.objectContaining({ opIndex: 0, field: 'strictness', server: 'strict' }),
+    ]);
     await apply(b, [{ kind: 'dep.delete', id: 'dep-00020' }]);
     const gone = await apply(b, [
       { kind: 'dep.update', id: 'dep-00020', fields: { lagDays: { from: 2, to: 3 } } },
@@ -574,7 +594,14 @@ describe('row.move', () => {
     await apply(b, [
       {
         kind: 'dep.create',
-        dep: { id: 'dep-00040', predId: 'item-bbb', succId: 'subitem-a1', type: 'FS', lagDays: 0 },
+        dep: {
+          id: 'dep-00040',
+          predId: 'item-bbb',
+          succId: 'subitem-a1',
+          type: 'FS',
+          lagDays: 0,
+          strictness: null,
+        },
       },
     ]);
     const r = await apply(b, [
@@ -898,7 +925,14 @@ describe('createBoard', () => {
       { kind: 'row.update', id: 'item-aaa', fields: { adoId: { from: null, to: 77 } } },
       {
         kind: 'dep.create',
-        dep: { id: 'dep-00050', predId: 'subitem-a1', succId: 'item-bbb', type: 'SS', lagDays: 3 },
+        dep: {
+          id: 'dep-00050',
+          predId: 'subitem-a1',
+          succId: 'item-bbb',
+          type: 'SS',
+          lagDays: 3,
+          strictness: 'strict',
+        },
       },
       { kind: 'baseline.create', id: 'baseline-2', name: 'Plan' },
     ]);
@@ -924,6 +958,7 @@ describe('createBoard', () => {
         succId: byNum.get(3)!.id,
         type: 'SS',
         lagDays: 3,
+        strictness: 'strict',
       }),
     ]);
     expect(copy!.baselines).toEqual([]);

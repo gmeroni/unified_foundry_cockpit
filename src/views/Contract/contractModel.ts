@@ -172,6 +172,9 @@ export interface SowLine {
   owner: string | null;
   /** The term as words ("Jan 2026 – Mar 2027"). Null when neither date is set. */
   term: string | null;
+  /** The term's raw ISO dates, for the Gantt. Null when unset or unreadable. */
+  startDate: string | null;
+  endDate: string | null;
   /** The end date has passed. No end date is open. See derive/workOrderTerm.ts. */
   closed: boolean;
 }
@@ -623,6 +626,8 @@ export function buildContractModel(input: ContractModelInput): ContractModel {
       overridden: s.override !== null && s.override !== s.estimateComputed - s.credit,
       owner: row?.owner ? row.owner : null,
       term: row ? formatTerm(row) : null,
+      startDate: row && isIsoDate(row.startDate) ? row.startDate : null,
+      endDate: row && isIsoDate(row.endDate) ? row.endDate : null,
       closed: row ? isClosed(row, today) : false,
     };
   });

@@ -288,6 +288,12 @@ export interface DataModel {
   projectNamesFootnote: string;
   /** The rail's opening sentence, which names how many panels are shared state. */
   railNote: string;
+  /**
+   * One line per panel, shown in its header (Panel.tsx) so a CLOSED panel still
+   * states the one fact you would have opened it to read. A claim, not a label:
+   * the title is already beside it. Same numbers as the hero and the footnotes.
+   */
+  summaries: Record<PanelId, string>;
 }
 
 export interface BuildDataModelInput {
@@ -718,7 +724,46 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
       ? `${capitalise(countWord(uncontracted))} ${plural(uncontracted, 'project')} ${plural(uncontracted, 'is', 'are')} contracted to nothing at all and ${plural(uncontracted, 'counts', 'count')} as pipeline until ${plural(uncontracted, 'it is', 'they are')} assigned, a quarter at a time, on the estimates screen.`
       : 'Every project is contracted to a Work Order for at least one quarter.');
 
+  // ---- panel summaries ----------------------------------------------------
+  // What a closed panel says. Each reads the counts already built above, so a
+  // header and its footnote cannot disagree. A problem is worded in the line
+  // (never left to colour), because a closed panel hides the very banner that
+  // would otherwise flag it.
+  const undated = sowRows.filter((s) => !s.startDate || !s.endDate).length;
+  const rateText =
+    rateSpan == null
+      ? 'no rates'
+      : `${card.length} day ${plural(card.length, 'rate')}${rateSpan.min === rateSpan.max ? ' · flat' : ''}`;
+  const summaries: Record<PanelId, string> = {
+    skills:
+      skillRows.length === 0
+        ? 'no profiles yet'
+        : `${skillRows.length} ${plural(skillRows.length, 'profile')} · ${premiumFlexCount} premium flex`,
+    rates:
+      issues.length > 0 ? `${rateText} · ${issues.length} priced the wrong way round` : rateText,
+    days:
+      monthRows.length === 0
+        ? 'no months on file'
+        : `${monthRows.length} ${plural(monthRows.length, 'month')} · ${
+            overriddenCount === 0 ? 'all on the calendar' : `${overriddenCount} set by hand`
+          }`,
+    wo:
+      sowRows.length === 0
+        ? 'no Work Orders yet'
+        : `${sowRows.length} ${plural(sowRows.length, 'Work Order')} · ${
+            undated === 0 ? 'all dated' : `${undated} without dates`
+          }`,
+    names:
+      projectNameRows.length === 0
+        ? 'no standard names yet'
+        : `${projectNameRows.length} ${plural(projectNameRows.length, 'name')}${
+            offListRows.length > 0 ? ` · ${offListRows.length} in use off the list` : ''
+          }`,
+    dataset: `${peopleTotal} ${plural(peopleTotal, 'person', 'people')} · ${live.length} ${plural(live.length, 'project')} · autosaved, shared`,
+  };
+
   return {
+    summaries,
     skillCount: skillRows.length,
     premiumFlexCount,
     peopleTotal,

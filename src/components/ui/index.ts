@@ -90,3 +90,12 @@ export type { SectionHeadProps, SectionCaptionProps } from './SectionHead';
 
 export { Sparkline } from './Sparkline';
 export type { SparklineProps } from './Sparkline';
+
+/* ---- Motion --------------------------------------------------------------
+ *
+ * Collapse is the disclosure primitive (see its header for the API and the
+ * argument for animating the track size). `.ui-enter` and the --dur-/--ease-
+ * tokens are CSS-only and need no import. */
+
+export { Collapse } from './Collapse';
+export type { CollapseProps } from './Collapse';

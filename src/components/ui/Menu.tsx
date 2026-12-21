@@ -114,6 +114,13 @@ export interface MenuProps {
   className?: string;
 }
 
+/** --dur-1 (the exit, Menu.css) plus the backstop margin. */
+const EXIT_FALLBACK_MS = 170;
+
+function canAnimate(): boolean {
+  return typeof Element !== 'undefined' && typeof Element.prototype.getAnimations === 'function';
+}
+
 /** Gap between trigger and popover, and the viewport margin for the flip. */
 const GAP = 8;
 
@@ -146,6 +153,12 @@ export function Menu({
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  // The popover stays in the tree for the length of its exit (`closing`), then
+  // `mounted` drops. `open` is the logical state and drives focus, aria and the
+  // listeners; `mounted` is only whether there is still something to see.
+  const [mounted, setMounted] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -164,15 +177,41 @@ export function Menu({
    * click elsewhere has already moved the user's attention, and pulling focus
    * out from under them is hostile. QuarterPicker draws the same distinction.
    */
-  const close = useCallback((returnFocus: boolean) => {
-    setOpen(false);
+  const finishExit = useCallback(() => {
+    if (exitTimer.current) clearTimeout(exitTimer.current);
+    setClosing(false);
+    setMounted(false);
     setAnchor(null);
-    // Optional-chained because the trigger may have unmounted with the thing the
-    // command acted on — archiving a project takes its card off the page, menu
-    // and all. Focus then falls to <body>, which is the pre-existing behaviour
-    // of the icon buttons this menu replaces.
-    if (returnFocus) triggerRef.current?.focus();
   }, []);
+
+  useEffect(
+    () => () => {
+      if (exitTimer.current) clearTimeout(exitTimer.current);
+    },
+    [],
+  );
+
+  const close = useCallback(
+    (returnFocus: boolean) => {
+      setOpen(false);
+      if (exitTimer.current) clearTimeout(exitTimer.current);
+      if (canAnimate()) {
+        // Exit plays; the anchor stays so the popover does not jump. Timer is
+        // --dur-1 plus margin and the backstop for an animationend that never comes.
+        setClosing(true);
+        exitTimer.current = setTimeout(finishExit, EXIT_FALLBACK_MS);
+      } else {
+        setMounted(false);
+        setAnchor(null);
+      }
+      // Optional-chained because the trigger may have unmounted with the thing the
+      // command acted on — archiving a project takes its card off the page, menu
+      // and all. Focus then falls to <body>, which is the pre-existing behaviour
+      // of the icon buttons this menu replaces.
+      if (returnFocus) triggerRef.current?.focus();
+    },
+    [finishExit],
+  );
 
   /** Position from the trigger's rect, flipping up when it would overflow. */
   const openAt = useCallback(
@@ -191,6 +230,9 @@ export function Menu({
           : { top: (rect?.bottom ?? 0) + GAP }),
       });
       setActiveIndex(index);
+      if (exitTimer.current) clearTimeout(exitTimer.current);
+      setClosing(false);
+      setMounted(true);
       setOpen(true);
     },
     [align],
@@ -340,10 +382,22 @@ export function Menu({
         )}
       </Button>
 
-      {open &&
+      {mounted &&
         anchor &&
         createPortal(
-          <div ref={popoverRef} className="ui-menu__popover panel panel--raised" style={anchor}>
+          <div
+            ref={popoverRef}
+            className={
+              closing
+                ? 'ui-menu__popover panel panel--raised is-closing'
+                : 'ui-menu__popover panel panel--raised'
+            }
+            style={anchor}
+            inert={closing || undefined}
+            onAnimationEnd={(e) => {
+              if (closing && e.target === e.currentTarget) finishExit();
+            }}
+          >
             {/* The keys are handled HERE, on the element that carries the role,
                 rather than on the popover wrapper: every key this menu cares
                 about originates on a row inside it, and a bare <div> with an

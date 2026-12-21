@@ -1352,6 +1352,7 @@ async function writePlan(
     await insertMany(
       tx,
       'tl_dependency',
+      // strictness is left out: an imported link is NULL, it follows the board.
       ['id', 'board_id', 'pred_id', 'succ_id', 'type', 'lag_days', 'created_at', 'updated_at'],
       b.dependencies.map((d) => [
         newId(),

@@ -45,7 +45,7 @@ export const PLANNING_PAGES: readonly PageId[] = [
  */
 export const PAGE_LABEL: Readonly<Record<PageId, string>> = {
   team: 'Team',
-  estimates: 'Project Estimates',
+  estimates: 'Quotations',
   roadmap: 'Roadmap',
   contracting: 'Contracting',
   financials_settings: 'Financials settings',

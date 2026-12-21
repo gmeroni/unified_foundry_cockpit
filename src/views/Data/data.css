@@ -155,7 +155,7 @@
 
 .dpanel__d {
   max-width: 72ch;
-  margin-top: var(--sp-2);
+  margin-top: var(--sp-4);
   font-size: var(--fs-md);
   line-height: var(--lh-normal);
   color: var(--c-text-muted);
@@ -176,6 +176,86 @@
   font-size: var(--fs-sm);
   line-height: var(--lh-normal);
   color: var(--c-text-faint);
+}
+
+/* THE HEADER IS THE DISCLOSURE. One row: ordinal, title, summary, chevron. The
+   <button> sits inside the <h3> and its ::after covers the whole row, so the
+   target is the row and not the words (the number and the summary are text
+   beside it, not a second control). The summary is muted shut and fainter open:
+   open, the panel below says it all and the line becomes a caption. */
+.dpanel--collapsible .dpanel__h {
+  position: relative;
+  align-items: center;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.dpanel--collapsible.is-open .dpanel__h {
+  padding-bottom: var(--sp-4);
+  border-bottom: var(--keyline);
+}
+.dpanel__tg {
+  all: unset;
+  cursor: pointer;
+}
+.dpanel__tg::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--sp-2) * -1) calc(var(--sp-3) * -1);
+  border-radius: var(--r-card);
+}
+.dpanel__tg:focus-visible::after {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+.dpanel__s {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+  transition: color var(--dur-2) var(--ease-out);
+}
+.dpanel--collapsible.is-open .dpanel__s {
+  color: var(--c-text-faint);
+}
+.dpanel__c {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--c-text-muted);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.dpanel--collapsible.is-open .dpanel__c {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dpanel__s,
+  .dpanel__c {
+    transition: none;
+  }
+}
+
+/* Expand all / Collapse all: plain text buttons above the first panel. */
+.dpanels__all {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+.dpanels__a {
+  all: unset;
+  cursor: pointer;
+  color: var(--c-text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dpanels__a:hover {
+  color: var(--c-text);
+}
+.dpanels__a:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -795,107 +875,128 @@
 }
 
 /* ---------------------------------------------------------------------- */
-/* Business days, grouped by quarter                                       */
+/* Business days: month strip and editor                                   */
 /* ---------------------------------------------------------------------- */
 
-/* THREE MONTHS IS THE ROW, SO THE GRID SAYS SO. A flat run of identical
-   fields hides the one thing a reader is looking for — which quarter has been
-   touched — and that is a layout failure rather than a copy one. */
-.dq {
-  /* A <fieldset>: drop the UA frame, and let the grid squeeze it. */
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-  display: grid;
-  gap: var(--sp-4);
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.dq + .dq {
-  margin-top: var(--sp-5);
-  padding-top: var(--sp-5);
-  border-top: var(--keyline);
-}
-
-@media (min-width: 560px) {
-  .dq {
-    grid-template-columns: 76px minmax(0, 1fr);
-    align-items: start;
-  }
-}
-
-.dq__k {
+/* BUSINESS DAYS: A STRIP AND ONE EDITOR. The strip is read-only chips grouped by
+   quarter (a native radio group; the chip is the label). A month set by hand is
+   marked by weight, a dot and its accessible name, never by colour alone; the
+   pressed chip takes the control boundary. Colour changes on hover/press are
+   --dur-1 and are not motion, so they need no reduced-motion variant. */
+.bdq {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-5);
+}
+
+.bdq__q {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.bdq__k {
+  min-width: 3.5ch;
   font-size: var(--fs-xs);
   color: var(--c-text-faint);
 }
 
-.dq__k b {
-  font-size: var(--fs-md);
-  font-weight: 500;
-  color: var(--c-text-muted);
-  letter-spacing: -0.01em;
+.bdq__c {
+  position: relative;
+  display: inline-flex;
 }
 
-.dq__m {
-  display: grid;
-  gap: var(--sp-4) var(--sp-5);
-  grid-template-columns: minmax(0, 1fr);
+/* The real radio, kept in the accessibility tree and out of the picture. */
+.bdq__r {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
-@media (min-width: 720px) {
-  .dq__m {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.dmonth {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.dmonth__hd {
-  display: flex;
+.bdq__v {
+  position: relative;
+  display: inline-flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  margin-bottom: var(--sp-3);
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-card);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out);
 }
 
-.dmonth__m {
-  font-size: var(--fs-md);
-  font-weight: 500;
+.bdq__v--on {
+  font-weight: 600;
   color: var(--c-text);
 }
 
-/* The calendar value inside a month card is a smaller object than the ones in
-   the dataset panel: it sits beside a field rather than standing on its own. */
-.dmonth .dro {
-  align-items: flex-end;
-  gap: 0;
-}
-.dmonth .dro__k {
-  font-size: var(--fs-xs);
-  color: var(--c-text-faint);
-}
-.dmonth .dro__v {
-  font-size: var(--fs-md);
-  padding-bottom: 2px;
+.bdq__r:hover + .bdq__v {
+  border-color: var(--c-border-strong);
 }
 
-/* AN OVERRIDDEN MONTH IS MARKED BY THE FIELD, NOT BY A TINT ON THE CARD. The
-   previous panel washed the whole row in --c-accent at 6%, which spends the
-   interaction colour on a state that is not interactive and puts a second
-   chromatic ground under a control whose boundary already owes 3:1. The
-   marker is a 2px edge on the field itself, in the ink the figure is already
-   drawn in, plus the sentence underneath. */
-.dmonth--on .dstep__f {
-  border-color: var(--c-text-muted);
-  border-left-width: 2px;
+.bdq__r:checked + .bdq__v {
+  border-color: var(--c-text);
+  color: var(--c-text);
+  background: var(--c-surface);
+}
+
+.bdq__r:focus-visible + .bdq__v {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.bdq__d {
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.bdq__n {
+  margin-top: var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+/* The one editor: month, business days, the calendar hint and the reset. */
+.bde {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-4) var(--sp-5);
+}
+
+.bde__f {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.bde__r {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.bde__r .dstep {
+  width: 8ch;
+  min-width: 96px;
+}
+
+.bde__cal {
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+
+.bde__cal b {
+  font-weight: 500;
+  color: var(--c-text);
 }
 
 .dstep {
@@ -909,10 +1010,6 @@
   flex: 1 1 auto;
   min-width: 0;
   text-align: right;
-}
-
-.dstep__x {
-  flex: 0 0 auto;
 }
 
 /* ---------------------------------------------------------------------- */

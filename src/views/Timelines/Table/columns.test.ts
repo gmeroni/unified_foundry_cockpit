@@ -7,14 +7,16 @@ import {
   columnWidth,
   dependencyText,
   effortOptions,
-  fitColumns,
   formatDaysLeft,
   formatDuration,
   formatEffort,
   formatPct,
   formatSpan,
   highlightSegments,
+  autoFitWidth,
   nameOnly,
+  revealDelta,
+  splitLayout,
   SPLIT_COMPACT,
   parseAdo,
   parseEffortValue,
@@ -58,39 +60,59 @@ describe('columnWidth', () => {
   });
 });
 
-describe('fitColumns', () => {
+describe('splitLayout', () => {
   const wanted = visibleColumns(['coOwner', 'sprint', 'devops', 'ado'], { cockpit: false });
+  const widths = { ...SPLIT_COMPACT };
 
-  it('keeps every column when the pane is wide enough', () => {
-    const r = fitColumns(wanted, {}, 5000);
-    expect(r.shown).toEqual(wanted);
-    expect(r.hiddenCount).toBe(0);
+  it('fills the pane and travels nowhere when every column fits', () => {
+    const r = splitLayout(wanted, widths, 5000);
+    expect(r.maxTx).toBe(0);
+    expect(r.fills).toBe(true);
+    expect(r.nameWidth).toBe(232);
   });
 
-  it('drops trailing columns, in order, and counts them', () => {
-    const r = fitColumns(wanted, {}, 700);
-    expect(r.shown.slice(0, 2)).toEqual(['num', 'name']);
-    expect(r.hiddenCount).toBeGreaterThan(0);
-    expect(r.shown.length + r.hiddenCount).toBe(wanted.length);
-    expect(r.total).toBeLessThanOrEqual(700);
+  it('keeps every column and lets the scrolling ones travel when the pane is narrow', () => {
+    const r = splitLayout(wanted, widths, 640);
+    // gutter 48 + ID 56 + Name 232 frozen; the rest is the scrolling block.
+    expect(r.frozenW).toBe(48 + 56 + 232);
+    expect(r.viewW).toBe(640 - r.frozenW);
+    expect(r.scrollW).toBe(
+      32 +
+        wanted
+          .filter((k) => k !== 'num' && k !== 'name')
+          .reduce((s, k) => s + columnWidth(k, widths), 0),
+    );
+    expect(r.maxTx).toBe(r.scrollW - r.viewW);
+    expect(r.fills).toBe(false);
   });
 
-  it('gives Owner, Status and End their place before Start', () => {
-    const r = fitColumns(wanted, { ...SPLIT_COMPACT }, 640);
-    expect(r.shown).toEqual(['num', 'name', 'owner', 'status', 'end']);
-    const r2 = fitColumns(wanted, { ...SPLIT_COMPACT }, 576);
-    expect(r2.shown).toEqual(['num', 'name', 'owner', 'status']);
-  });
-
-  it('stops at the first column that does not fit', () => {
-    const r = fitColumns(wanted, { owner: 500 }, 700);
-    expect(r.shown).toEqual(['num', 'name']);
-  });
-
-  it('shrinks Name to its minimum before dropping anything frozen', () => {
-    const r = fitColumns(wanted, {}, 250);
-    expect(r.shown).toEqual(['num', 'name']);
+  it('holds Name back so the scrolling columns keep a window', () => {
+    const r = splitLayout(wanted, widths, 300);
     expect(r.nameWidth).toBe(160);
+    expect(r.viewW).toBeGreaterThanOrEqual(0);
+  });
+
+  it('follows a resized ID column', () => {
+    const r = splitLayout(wanted, { ...widths, num: 100 }, 640);
+    expect(r.frozenW).toBe(48 + 100 + 232);
+  });
+});
+
+describe('revealDelta and autoFitWidth', () => {
+  it('moves left to show a cell under the frozen block, right for one past the pane', () => {
+    expect(revealDelta(300, 400, 336, 640)).toBe(-36);
+    expect(revealDelta(560, 700, 336, 640)).toBe(60);
+    expect(revealDelta(400, 500, 336, 640)).toBe(0);
+  });
+
+  it('never scrolls a too-wide cell past its own left edge', () => {
+    expect(revealDelta(400, 900, 336, 640)).toBe(64);
+  });
+
+  it('clamps a measured width to the column bounds', () => {
+    expect(autoFitWidth('owner', 10)).toBe(104);
+    expect(autoFitWidth('owner', 150.2)).toBe(153);
+    expect(autoFitWidth('owner', 99999)).toBe(800);
   });
 });
 
@@ -133,6 +155,7 @@ describe('value text', () => {
       type: 'FS' as const,
       lagDays: 0,
       violated: false,
+      strict: false,
     }));
     const s = predecessorSummary(items);
     expect(s.shown).toHaveLength(2);

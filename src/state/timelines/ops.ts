@@ -37,6 +37,7 @@ import type {
   IsoDate,
   FieldPatch,
   TlBoardOp,
+  TlDepStrictness,
   TlDepType,
   TlLevel,
   TlRow,
@@ -815,6 +816,8 @@ export interface ClipDep {
   succId: string;
   type: TlDepType;
   lagDays: number;
+  /** Absent or null = follow the board. */
+  strictness?: TlDepStrictness | null;
 }
 
 export function clipRowOf(row: TlRow, parentKey: string | null): ClipRow {
@@ -922,7 +925,14 @@ function instantiate(
     if (pred === undefined || succ === undefined) continue;
     b.push({
       kind: 'dep.create',
-      dep: { id: b.ctx.newId(), predId: pred, succId: succ, type: d.type, lagDays: d.lagDays },
+      dep: {
+        id: b.ctx.newId(),
+        predId: pred,
+        succId: succ,
+        type: d.type,
+        lagDays: d.lagDays,
+        strictness: d.strictness ?? null,
+      },
     });
   }
 }
@@ -940,7 +950,13 @@ export function buildDuplicateRows(ctx: OpsContext, ids: readonly string[]): Bui
   }
   const deps: ClipDep[] = [...ctx.state.deps.values()]
     .filter((d) => inSet.has(d.predId) && inSet.has(d.succId))
-    .map((d) => ({ predId: d.predId, succId: d.succId, type: d.type, lagDays: d.lagDays }));
+    .map((d) => ({
+      predId: d.predId,
+      succId: d.succId,
+      type: d.type,
+      lagDays: d.lagDays,
+      strictness: d.strictness,
+    }));
 
   const b = newBuilder(ctx);
   instantiate(
@@ -1032,7 +1048,13 @@ export function collectClip(
   }
   const deps = [...ctx.state.deps.values()]
     .filter((d) => inSet.has(d.predId) || inSet.has(d.succId))
-    .map((d) => ({ predId: d.predId, succId: d.succId, type: d.type, lagDays: d.lagDays }));
+    .map((d) => ({
+      predId: d.predId,
+      succId: d.succId,
+      type: d.type,
+      lagDays: d.lagDays,
+      strictness: d.strictness,
+    }));
   return { rows, deps };
 }
 
@@ -1046,6 +1068,7 @@ export function buildAddDependency(
   succId: string,
   type: TlDepType = 'FS',
   lagDays = 0,
+  strictness?: TlDepStrictness,
 ): BuildResult {
   if (!Number.isInteger(lagDays)) return refuse('Lag is a whole number of working days.');
   const deps = [...ctx.state.deps.values()];
@@ -1055,14 +1078,21 @@ export function buildAddDependency(
     return refuse('These rows are already linked.');
   }
   const b = newBuilder(ctx);
-  b.push({ kind: 'dep.create', dep: { id: ctx.newId(), predId, succId, type, lagDays } });
+  // An explicit value is stored, so the link keeps behaving as it was made even
+  // if the board's default changes later. A record-only board has no default.
+  const mode = ctx.state.board?.dependencyMode ?? 'flexible';
+  const chosen: TlDepStrictness = strictness ?? (mode === 'strict' ? 'strict' : 'flexible');
+  b.push({
+    kind: 'dep.create',
+    dep: { id: ctx.newId(), predId, succId, type, lagDays, strictness: chosen },
+  });
   return finish(b);
 }
 
 export function buildUpdateDependency(
   ctx: OpsContext,
   depId: string,
-  fields: { type?: TlDepType; lagDays?: number },
+  fields: { type?: TlDepType; lagDays?: number; strictness?: TlDepStrictness | null },
 ): BuildResult {
   const dep = ctx.state.deps.get(depId);
   if (!dep) return refuse('That link no longer exists.');
@@ -1076,12 +1106,19 @@ export function buildUpdateDependency(
   if (fields.lagDays !== undefined && fields.lagDays !== dep.lagDays) {
     patch.lagDays = { from: dep.lagDays, to: fields.lagDays };
   }
+  if (fields.strictness !== undefined && fields.strictness !== dep.strictness) {
+    patch.strictness = { from: dep.strictness, to: fields.strictness };
+  }
   const b = newBuilder(ctx);
   if (Object.keys(patch).length > 0) {
     b.push({
       kind: 'dep.update',
       id: depId,
-      fields: patch as FieldPatch<{ type: TlDepType; lagDays: number }>,
+      fields: patch as FieldPatch<{
+        type: TlDepType;
+        lagDays: number;
+        strictness: TlDepStrictness | null;
+      }>,
     });
   }
   return finish(b);

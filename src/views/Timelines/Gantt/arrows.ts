@@ -16,6 +16,11 @@
  * collapse maps to its nearest visible ancestor's bracket; a row hidden by a
  * filter maps to nothing and its arrows are not drawn. Two ends that resolve to
  * the same row draw nothing.
+ *
+ * STRICT LINKS DRAW AT 2px, flexible and record-only ones at 1px (design.md
+ * §4.5): the weight says which links carry their successor along. `strict` is
+ * the link's EFFECTIVE strictness (effectiveStrictness(dep, board mode) ===
+ * 'strict'); the pane decides it, this file only draws it. Absent = not strict.
  */
 
 import type { TlDepType } from '@/domain/timelines';
@@ -156,6 +161,8 @@ export interface ArrowLink {
   succId: string;
   type: TlDepType;
   violated: boolean;
+  /** Effective strictness is 'strict'. Absent or false: drawn at 1px. */
+  strict?: boolean;
 }
 
 export interface ArrowGeom extends ArrowLink {

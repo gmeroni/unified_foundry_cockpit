@@ -46,13 +46,8 @@ import { withPages, type AdminListedUser } from '../../server/auth/admin-api.ts'
 import { adminDecision } from './admin-decision';
 import { isRevoked, listAppUsers } from '../../db/roles.ts';
 import { listPageGrants } from '../../db/pageAccess.ts';
-import {
-  FINANCIALS_PAGES,
-  hasAnyGrant,
-  PAGE_LABEL,
-  PLANNING_PAGES,
-  type PageId,
-} from '@/domain/pages';
+import { hasAnyGrant } from '@/domain/pages';
+import { GridHead } from './grid-head';
 import { UserActions } from './user-actions';
 import type { Metadata } from 'next';
 
@@ -60,16 +55,6 @@ export const metadata: Metadata = { title: 'Administration' };
 
 // THE INLINE OBJECTS THAT WERE HERE ARE app/states.css's `.state-admin*`, and
 // the panel takes the shell's page measure rather than inventing one.
-
-/**
- * The column headings under each workspace. The workspace row above says which
- * Settings is which, so the cell says only "Settings".
- */
-const COLUMN_LABEL: Readonly<Record<PageId, string>> = {
-  ...PAGE_LABEL,
-  financials_settings: 'Settings',
-  planning_settings: 'Settings',
-};
 
 /**
  * Waiting for access: signed in, not revoked, not an admin, and no page at
@@ -197,47 +182,21 @@ export default async function AdminPage() {
       </aside>
 
       <section className="card state-admin__card">
-        <div className="state-admin__scroll">
+        {/* THE GRID SCROLLS, so it is focusable and named: a keyboard user
+            scrolls it to reach the rows and columns the sticky headers hold. */}
+        <div
+          className="state-admin__scroll"
+          role="region"
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll region must be focusable so a keyboard user can scroll it
+          tabIndex={0}
+          aria-label="Access by person and page"
+        >
           <table className="state-admin__t state-admin__t--grid">
             <caption className="eyebrow">
               {users.length === 1 ? '1 identity' : `${users.length} identities`}
               {waiting > 0 ? `, ${waiting} waiting for access (listed first)` : ''}
             </caption>
-            <thead>
-              <tr>
-                <th scope="col" rowSpan={2} className="eyebrow">
-                  Identity
-                </th>
-                <th
-                  scope="colgroup"
-                  colSpan={FINANCIALS_PAGES.length}
-                  className="eyebrow state-admin__ws"
-                >
-                  Financials
-                </th>
-                <th
-                  scope="colgroup"
-                  colSpan={PLANNING_PAGES.length}
-                  className="eyebrow state-admin__ws"
-                >
-                  Planning
-                </th>
-                <th scope="col" rowSpan={2} className="eyebrow state-admin__right">
-                  Actions
-                </th>
-              </tr>
-              <tr>
-                {[...FINANCIALS_PAGES, ...PLANNING_PAGES].map((page) => (
-                  <th
-                    key={page}
-                    scope="col"
-                    className={`eyebrow state-admin__page${page === 'delivery_monitor' ? ' state-admin__page--first' : ''}`}
-                  >
-                    {COLUMN_LABEL[page]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            <GridHead />
             <tbody>
               {users.map((user) => {
                 const revoked = isRevoked(user);

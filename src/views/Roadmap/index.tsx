@@ -163,12 +163,12 @@ export function Roadmap() {
         {data.projects.length > 0 ? (
           <EmptyState
             title="Every project is archived"
-            hint="Turn on Show archived to see them here, or un-archive one on Project Estimates."
+            hint="Turn on Show archived to see them here, or un-archive one on Quotations."
           />
         ) : (
           <EmptyState
             title="No projects yet"
-            hint="Add one on Project Estimates and its horizon appears here."
+            hint="Add one on Quotations and its horizon appears here."
           />
         )}
       </div>
@@ -187,7 +187,7 @@ export function Roadmap() {
         headline={read.headline}
         lede={read.lede}
         // `href` AND `onClick`, which is the shape the shared component grew
-        // for this screen. Project Estimates scopes its cards to the selected
+        // for this screen. Quotations scopes its cards to the selected
         // quarter, so the link has to move the picker on its way out or the
         // label is a lie — the same pairing the bar hit zones have always
         // used. Synchronous and side-effect-only: it must not preventDefault

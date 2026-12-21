@@ -452,6 +452,13 @@ so the cap buys it nothing and costs it axis; a field whose labels are local to
 their marks takes the full width. Capping a time axis at 1800 on a 3440 screen
 defeats the point.
 
+**An editable Gantt takes the width.** The Project Planning board keeps its left
+edge on the frame (so `wordmark.left === h1.left` still holds) and bleeds to the
+viewport's right gutter: ~1616px at 1920, ~2930px at 3440, against the shell's
+1480/1800. It is CSS only, in `src/views/Timelines/timelines.css`, at the (0,4,0)
+specificity `scripts/specificity.test.mjs` records. Every other page keeps the
+cap.
+
 ### The ultrawide dividend is not always an axis
 
 The plan predicted the roadmap would use 3440 to fit a horizon that otherwise
@@ -515,15 +522,24 @@ between screens reads as a different site, which is a worse failure than an
 imperfect seam on one page. Financials Settings keeps a narrow body measure _and_ a
 full-width nav, and its body starts at the same left edge as every other page.
 Nothing in the nav may depend on the route _within a workspace_. The bar shows
-one workspace's links at a time — Financials (Team, Project Estimates, Roadmap,
+one workspace's links at a time — Financials (Team, Quotations, Roadmap,
 Contracting, Settings) or Planning (Delivery Monitor, Project Planning,
 Settings) — chosen with the switcher right after the wordmark
 (`src/components/topnav/`). Every page of a workspace shows the same links in
 the same places; the box, the wordmark and the switcher sit in the same places
 on every page of both. Within a workspace the old rule holds unchanged: the
 quarter picker used to sit in the bar on the two quarter views only, and every
-link after it jumped 132px under the cursor on the others. It now sits in the Team and Project Estimates heroes, top
-right, level with the eyebrow that names the scope (`QuarterScope`). The active
+link after it jumped 132px under the cursor on the others. It now **opens the
+Team and Quotations heroes' eyebrow row** (`ScopeSwitch` inside `QuarterScope`):
+`‹ Q3 2026 ▾ ›`, the page's one filled indigo pill, ahead of the sentence that
+names the scope and at the same x as the wordmark and the h1. It used to sit in
+the hero's top-right corner, which on a 3440 screen is ~2000px from the h1 — the
+failure this file already bans for `SegSwitch`, and the reason nobody saw it.
+Once the hero scrolls out, a compact twin docks under the nav at the h1's x
+(an IntersectionObserver on the hero's switch, never a scroll listener), so a
+40-card Quotations list always says which quarter it is. The year grid opens in
+the top layer (`popover="manual"`), which is why it can live inside the clipping
+hero. The nav itself still never changes with the route. The active
 link is heavier, so each link reserves its bold width (a hidden `::after` copy)
 or the links after it shift 2px. `e2e/frame.spec.ts` measures all of it.
 
@@ -747,9 +763,14 @@ the name column takes the slack.
 [`docs/timelines/design.md`](docs/timelines/design.md)). One scroller holds both
 panes: the table and the Gantt are two columns of the same scrolling box, split by
 a draggable `Splitter`, so a row is one row in both and vertical scroll cannot
-drift them apart. The Gantt gets at least 55% of the width, and the table shows the
-columns that fit and then "+N columns", because the failure to avoid is a table
-that eats the chart. **Status is a shape, and the colour belongs to the group.** A
+drift them apart. The Gantt gets at least 55% of the width, because the failure
+to avoid is a table that eats the chart — but the table no longer drops columns
+to make room. Its gutter, ID and Name stay frozen; the rest slide under them,
+driven by one `--tl-tx` offset from a proxy scrollbar pinned to the pane's foot
+(Shift+wheel and keyboard focus move it too). Rows are flex, not grid, because a
+sticky cell in a grid row is confined to its own grid area and drifts. Column
+edges show a grip on header hover; double-click auto-fits. Empty Gantt area pans
+the board when dragged. **Status is a shape, and the colour belongs to the group.** A
 bar's fill says where the work stands (outline only, track plus fill to the
 percent, solid, hatched for on hold) while its hue says which group it is in, so
 status never spends a colour and red is left to mean late. Group hues are
@@ -761,6 +782,21 @@ Motion contract's "cells ripple in dependency order" taken literally. Every
 surface follows the house rules above: a keyline instead of a shadow, indigo for
 the interactive only, no translucency. `docs/timelines/design.md` is that module's
 contract, and records in its §13 where it departs from this file.
+
+**The Work Order Gantt (Contracting, `?wo=gantt`)** (`.wg-*`). The Roadmap's
+grammar — sticky name gutter, year / quarter / month bands, a Today line that
+flips near the edge — with one difference: WO terms are not month-aligned, so
+every bar is placed **day-accurately**, `left`/`width` as a percentage of the
+horizon on one absolutely positioned track per row. Expanding a WO shows its
+projects' quarters: solid on this WO, an outline carrying the other WO's code,
+hatched for pipeline, so a hand-off between WOs is visible. Money stays in the
+tooltip and the ledger, never on a bar (rule 13).
+
+**The access grid (`/admin`)**. Every column says which workspace it grants:
+the two settings columns read "Financials settings" and "Planning settings",
+each workspace is a tinted band with its page count, both header rows stick
+inside the grid's own scroller, and each select's title is "Financials · Team
+access". An unlabelled None/View/Edit is a grant nobody can read.
 
 ---
 
@@ -781,6 +817,21 @@ has zero instances; that record holds). Interruptible: a mid-animation click
 wins. `window.addEventListener('scroll')` is banned. **`prefers-reduced-motion`
 is a second design, not a fallback** — every motion has a reduced variant that
 still communicates the same change, never a frozen mid-frame.
+
+**Tokens, not hand-typed values** (`src/styles/tokens.css`): `--dur-1` 120ms
+(hover, press), `--dur-2` 180ms (pop-overs, chevrons), `--dur-3` 260ms
+(disclosure, drawer), `--dur-4` 360ms (morph); `--ease-out` to arrive,
+`--ease-in` to leave, `--ease-inout` to travel. Leaving is faster than arriving.
+
+**A disclosure animates its track size — the one exception to "compositor
+only".** `Collapse` (`src/components/ui/Collapse.tsx`) runs `grid-template-rows`
+0fr → 1fr with an opacity and 4px rise, because the change it encodes _is_ the
+space opening; a fade over a jump would tell the eye the wrong thing. It unmounts
+when closed, so forty closed Quotations cards keep no DOM, and a bulk change of
+more than six cards snaps instead of animating forty at once. **Exits are seen**:
+menus, the quarter grid and modals play a short `is-closing` keyframe before they
+unmount, instead of vanishing. A quarter change remounts the hero's figures with
+a 6px rise; arriving on a page never animates.
 
 ---
 

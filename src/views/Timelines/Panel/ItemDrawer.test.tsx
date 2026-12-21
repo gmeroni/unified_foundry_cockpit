@@ -72,7 +72,7 @@ describe('ItemDrawer', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Quay wall' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('spinbutton')).toBeNull();
-    expect(screen.queryByRole('combobox', { name: 'Add predecessor' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Add a task this waits for' })).toBeNull();
     expect(screen.getByText('40%')).toBeInTheDocument();
     expect(screen.getByText('5 MD')).toBeInTheDocument();
   });
@@ -86,14 +86,20 @@ describe('ItemDrawer', () => {
     expect(screen.getByText('02/03/26')).toBeInTheDocument();
   });
 
-  it('adds a predecessor through the store', async () => {
+  it('adds a dependency through the store, with the board default strictness', async () => {
     const { h } = await mount(() => <ItemDrawer rowId="a" onClose={() => undefined} canEdit />);
-    const picker = screen.getByRole('combobox', { name: 'Add predecessor' });
+    const picker = screen.getByRole('combobox', { name: 'Add a task this waits for' });
     fireEvent.change(picker, { target: { value: 'b' } });
     const deps = [...h.store.getState().deps.values()];
     expect(deps).toHaveLength(1);
-    expect(deps[0]).toMatchObject({ predId: 'b', succId: 'a', type: 'FS', lagDays: 0 });
-    expect(screen.getByRole('list', { name: 'Predecessors' })).toHaveTextContent('#3');
+    expect(deps[0]).toMatchObject({
+      predId: 'b',
+      succId: 'a',
+      type: 'FS',
+      lagDays: 0,
+      strictness: 'flexible',
+    });
+    expect(screen.getByRole('list', { name: 'Waits for' })).toHaveTextContent('#3');
     await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
   });
 
@@ -102,7 +108,7 @@ describe('ItemDrawer', () => {
     const { h } = await mount(() => <ItemDrawer rowId="b" onClose={() => undefined} canEdit />, {
       deps: [dep('a', 'b')],
     });
-    const list = screen.getByRole('list', { name: 'Predecessors' });
+    const list = screen.getByRole('list', { name: 'Waits for' });
     expect(within(list).getByText('Not met')).toBeInTheDocument();
 
     fireEvent.change(within(list).getByRole('combobox'), { target: { value: 'SS' } });
@@ -111,9 +117,66 @@ describe('ItemDrawer', () => {
     fireEvent.click(within(list).getByRole('button', { name: 'Increase lag by 1' }));
     expect(h.store.getState().deps.get('a>b')?.lagDays).toBe(1);
 
-    fireEvent.click(within(list).getByRole('button', { name: /^Remove link to #2/ }));
+    fireEvent.click(within(list).getByRole('button', { name: /^Remove dependency, #2/ }));
     expect(h.store.getState().deps.size).toBe(0);
     await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+
+  it('names the types in plain words and says what the chosen strictness does', async () => {
+    await mount(() => <ItemDrawer rowId="b" onClose={() => undefined} canEdit />, {
+      deps: [dep('a', 'b')],
+    });
+    const list = screen.getByRole('list', { name: 'Waits for' });
+    expect(within(list).getByRole('option', { name: 'Finish to start' })).toBeInTheDocument();
+    expect(within(list).getByRole('option', { name: 'Start to finish' })).toBeInTheDocument();
+    // A board that follows flexible: the switch shows Flexible, the help says so.
+    expect(within(list).getByRole('radio', { name: 'Flexible' })).toBeChecked();
+    expect(within(list).getByText('Moves this only when the link breaks.')).toBeInTheDocument();
+  });
+
+  it('sets strictness explicitly, and words the help from the row side', async () => {
+    const { h } = await mount(() => <ItemDrawer rowId="a" onClose={() => undefined} canEdit />, {
+      deps: [dep('a', 'b')],
+    });
+    const list = screen.getByRole('list', { name: 'Blocks' });
+    fireEvent.click(within(list).getByRole('radio', { name: 'Strict' }));
+    expect(h.store.getState().deps.get('a>b')?.strictness).toBe('strict');
+    expect(
+      within(list).getByText('Keeps the gap: moves #3 whenever this moves.'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+
+  it('moves the switch with the arrow keys', async () => {
+    const { h } = await mount(() => <ItemDrawer rowId="b" onClose={() => undefined} canEdit />, {
+      deps: [dep('a', 'b')],
+    });
+    const flexible = screen.getByRole('radio', { name: 'Flexible' });
+    flexible.focus();
+    fireEvent.keyDown(flexible, { key: 'ArrowRight' });
+    expect(h.store.getState().deps.get('a>b')?.strictness).toBe('strict');
+    expect(screen.getByRole('radio', { name: 'Strict' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('radio', { name: 'Flexible' })).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('disables the switch on a Record only board and says why', async () => {
+    const h = await loadedStore(rows(), [dep('a', 'b', 'FS', 0, 'strict')], {
+      dependencyMode: 'none',
+    });
+    const ws = createWorkspaceStore({ api: h.server.api });
+    await ws.getState().load();
+    render(
+      <WorkspaceProvider store={ws}>
+        <BoardProvider boardId="b1" store={h.store} sync={false}>
+          <ItemDrawer rowId="b" onClose={() => undefined} canEdit />
+        </BoardProvider>
+      </WorkspaceProvider>,
+    );
+    expect(screen.getByRole('radio', { name: 'Strict' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Strict' })).toBeChecked();
+    expect(
+      screen.getByText('Record only: nothing moves automatically (Board settings)'),
+    ).toBeInTheDocument();
   });
 
   it('loads the item activity on the Activity tab', async () => {

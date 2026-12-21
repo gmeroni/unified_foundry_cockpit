@@ -49,10 +49,19 @@ export type TlDepType = 'FS' | 'SS' | 'FF' | 'SF';
 export const TL_DEP_TYPES: readonly TlDepType[] = ['FS', 'SS', 'FF', 'SF'];
 
 /**
- * What editing one row does to the rows that depend on it.
- *   none      flag a violated link, move nothing (imported boards start here)
- *   flexible  push a successor only when the edit makes its link violated
- *   strict    successors keep their spacing: they move by the same delta
+ * How one link reacts when its predecessor moves.
+ *   flexible  the successor moves only when the link breaks
+ *   strict    the successor keeps the gap: it moves by the same delta
+ */
+export type TlDepStrictness = 'flexible' | 'strict';
+
+/**
+ * Board scheduling mode (UI: "Scheduling" and "New dependencies are").
+ *   none      "Record only": links are recorded and violations flagged, nothing
+ *             moves (imported boards start here)
+ *   flexible  "Automatic"; new links default to flexible
+ *   strict    "Automatic"; new links default to strict
+ * A link's own strictness (null = follow the board) overrides the default.
  */
 export type TlDependencyMode = 'none' | 'flexible' | 'strict';
 
@@ -131,6 +140,8 @@ export interface TlDependency {
   type: TlDepType;
   /** Working days; may be negative. */
   lagDays: number;
+  /** null = follow the board's mode (see effectiveStrictness). */
+  strictness: TlDepStrictness | null;
   updatedRev: number;
 }
 
@@ -248,9 +259,24 @@ export type TlBoardOp =
   | { kind: 'row.restore'; id: string }
   | {
       kind: 'dep.create';
-      dep: { id: string; predId: string; succId: string; type: TlDepType; lagDays: number };
+      dep: {
+        id: string;
+        predId: string;
+        succId: string;
+        type: TlDepType;
+        lagDays: number;
+        strictness: TlDepStrictness | null;
+      };
     }
-  | { kind: 'dep.update'; id: string; fields: FieldPatch<{ type: TlDepType; lagDays: number }> }
+  | {
+      kind: 'dep.update';
+      id: string;
+      fields: FieldPatch<{
+        type: TlDepType;
+        lagDays: number;
+        strictness: TlDepStrictness | null;
+      }>;
+    }
   | { kind: 'dep.delete'; id: string }
   | { kind: 'baseline.create'; id: string; name: string }
   | { kind: 'baseline.delete'; id: string }

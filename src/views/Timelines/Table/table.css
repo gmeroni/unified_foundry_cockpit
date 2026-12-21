@@ -2,10 +2,18 @@
    pickers the table owns (popup, menu, calendar, person picker, status, avatar).
    Scoped under .tl-root. See docs/timelines/design.md sections 5 and 6.
 
-   GEOMETRY COMES FROM CUSTOM PROPERTIES SET BY THE PANE: --tl-cols (the grid
-   template shared by the header and every row), --tl-left-num / --tl-left-name
-   (sticky offsets of the frozen columns). Row heights are inline, exactly the
-   row model's entry height, so the Gantt pane's rows line up.
+   GEOMETRY COMES FROM CUSTOM PROPERTIES SET BY THE PANE: --tl-w-<column> (each
+   column's width, shared by the header and every row), --tl-name-grow (1 when
+   Name takes the spare room), --tl-left-num / --tl-left-name (sticky offsets of
+   the frozen columns), --tl-tx (split only: how far the scrolling columns have
+   slid left). Row heights are inline, exactly the row model's entry height, so the
+   Gantt pane's rows line up.
+
+   ROWS ARE FLEX, NOT GRID. A sticky grid item is constrained to its own grid
+   area, i.e. its own cell, so a sticky-left gutter/ID/Name cell in a grid row
+   could not leave its cell and scrolled away with the rest: the reported
+   "header/ID/Name drift". A flex row is the cells' containing block, so
+   `left: <offset>` pins them. Do not turn .tl-thead / .tl-trow back into grids.
 
    NO TRANSLUCENCY, NO `transition: all`: only transform and opacity animate, each
    with a reduced-motion variant next to it. Colours are tokens only. */
@@ -47,37 +55,80 @@
 
 .tl-root .tl-thead,
 .tl-root .tl-trow {
-  display: grid;
-  grid-template-columns: var(--tl-cols);
+  display: flex;
 }
 
 .tl-root .tl-thead {
   height: 100%;
-  align-items: end;
+  align-items: flex-end;
+}
+
+/* Every cell is a fixed-width flex item that never shrinks; the width is the
+   column's --tl-w-<key>. Name optionally grows (see --tl-name-grow). */
+.tl-root .tl-th,
+.tl-root .tl-tcell {
+  flex: 0 0 auto;
+}
+
+.tl-root :is(.tl-th--gutter, .tl-tcell--gutter) {
+  flex-basis: 48px;
+}
+
+.tl-root :is(.tl-th--menu, .tl-tcell--menu) {
+  flex-basis: 32px;
+}
+
+.tl-root :is(.tl-th--num, .tl-tcell--num) {
+  flex-basis: var(--tl-w-num);
+}
+.tl-root :is(.tl-th--name, .tl-tcell--name) {
+  flex: var(--tl-name-grow, 0) 0 var(--tl-w-name);
+}
+.tl-root :is(.tl-th--owner, .tl-tcell--owner) {
+  flex-basis: var(--tl-w-owner);
+}
+.tl-root :is(.tl-th--status, .tl-tcell--status) {
+  flex-basis: var(--tl-w-status);
+}
+.tl-root :is(.tl-th--start, .tl-tcell--start) {
+  flex-basis: var(--tl-w-start);
+}
+.tl-root :is(.tl-th--end, .tl-tcell--end) {
+  flex-basis: var(--tl-w-end);
+}
+.tl-root :is(.tl-th--pct, .tl-tcell--pct) {
+  flex-basis: var(--tl-w-pct);
+}
+.tl-root :is(.tl-th--effort, .tl-tcell--effort) {
+  flex-basis: var(--tl-w-effort);
+}
+.tl-root :is(.tl-th--duration, .tl-tcell--duration) {
+  flex-basis: var(--tl-w-duration);
+}
+.tl-root :is(.tl-th--daysLeft, .tl-tcell--daysLeft) {
+  flex-basis: var(--tl-w-daysLeft);
+}
+.tl-root :is(.tl-th--coOwner, .tl-tcell--coOwner) {
+  flex-basis: var(--tl-w-coOwner);
+}
+.tl-root :is(.tl-th--predecessors, .tl-tcell--predecessors) {
+  flex-basis: var(--tl-w-predecessors);
+}
+.tl-root :is(.tl-th--tags, .tl-tcell--tags) {
+  flex-basis: var(--tl-w-tags);
+}
+.tl-root :is(.tl-th--ado, .tl-tcell--ado) {
+  flex-basis: var(--tl-w-ado);
+}
+.tl-root :is(.tl-th--sprint, .tl-tcell--sprint) {
+  flex-basis: var(--tl-w-sprint);
+}
+.tl-root :is(.tl-th--devops, .tl-tcell--devops) {
+  flex-basis: var(--tl-w-devops);
 }
 
 .tl-root .tl-tbody {
   position: relative;
-}
-
-.tl-root .tl-morecols {
-  position: absolute;
-  top: 0;
-  right: 40px;
-  height: 24px;
-  padding: 0 var(--sp-2);
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--c-text-muted);
-  font: inherit;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
-
-.tl-root .tl-morecols:hover {
-  background: var(--tl-row-hover);
-  color: var(--c-text);
 }
 
 /* ---- Header cells --------------------------------------------------------- */
@@ -95,16 +146,20 @@
   color: var(--c-text-muted);
   font-size: var(--fs-sm);
   font-weight: 600;
+  z-index: var(--tl-z, auto);
 }
 
 .tl-root .tl-th.is-right {
   justify-content: flex-end;
 }
 
+/* Frozen header cells sit above every scrolling one (their z-index is at most the
+   column count, see TableHeader). ID is above Name so its resize zone, which overhangs
+   Name by 8px, is not painted over. All are opaque (.tl-th's ground). */
 .tl-root .tl-th--gutter {
   position: sticky;
   left: 0;
-  z-index: 6;
+  z-index: 40;
   justify-content: center;
   padding: 0;
 }
@@ -112,13 +167,13 @@
 .tl-root .tl-th--num {
   position: sticky;
   left: var(--tl-left-num);
-  z-index: 6;
+  z-index: 42;
 }
 
 .tl-root .tl-th--name {
   position: sticky;
   left: var(--tl-left-name);
-  z-index: 6;
+  z-index: 41;
 }
 
 .tl-root .tl-th__label {
@@ -184,13 +239,16 @@
   background: var(--tl-row-hover);
 }
 
-/* 24px hit zone on the header's right edge; the 1px line shows on hover. */
+/* Resize handle: a 16px hit zone centred on the header cell's right edge. A 2px grip
+   line shows whenever the header is hovered, so the edge is findable before the
+   pointer reaches it; it turns accent while the handle is hovered, focused or
+   dragged. Touch has no hover, so the grip stays faintly visible there. */
 .tl-root .tl-resizer {
   position: absolute;
   top: 0;
-  right: -12px;
-  z-index: 7;
-  width: 24px;
+  right: -8px;
+  z-index: 1;
+  width: 16px;
   height: 100%;
   cursor: col-resize;
   touch-action: none;
@@ -201,15 +259,37 @@
   position: absolute;
   top: 4px;
   bottom: 4px;
-  left: 11px;
-  width: 1px;
+  left: 7px;
+  width: 2px;
+  border-radius: 1px;
   background: var(--c-border-strong);
   opacity: 0;
+  transition: opacity 100ms ease-out;
+}
+
+.tl-root .tl-thead:hover .tl-resizer::after,
+.tl-root .tl-resizer:hover::after,
+.tl-root .tl-resizer:focus-visible::after,
+.tl-root .tl-resizer.is-dragging::after {
+  opacity: 1;
 }
 
 .tl-root .tl-resizer:hover::after,
-.tl-root .tl-resizer:focus-visible::after {
-  opacity: 1;
+.tl-root .tl-resizer:focus-visible::after,
+.tl-root .tl-resizer.is-dragging::after {
+  background: var(--c-accent);
+}
+
+@media (hover: none) {
+  .tl-root .tl-resizer::after {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-root .tl-resizer::after {
+    transition: none;
+  }
 }
 
 /* ---- Rows ------------------------------------------------------------------ */
@@ -318,8 +398,10 @@
   padding: 0;
 }
 
+/* The add rows' tail cell: the row's own ground already fills the rest. */
 .tl-root .tl-tcell--fill {
-  grid-column: 4 / -1;
+  flex: 0 0 0;
+  padding: 0;
 }
 
 .tl-root .tl-tcell.is-editable {
@@ -359,6 +441,92 @@
 .tl-root .tl-tcell--add .tl-add__plus {
   flex: none;
   color: var(--c-text-muted);
+}
+
+/* ---- Split: sideways travel without a scroller ------------------------------------
+   The pane is overflow-x: clip, so its header stays sticky in the shared vertical
+   scroller. Everything that is not the gutter, ID or Name slides left by --tl-tx
+   (set from the proxy scrollbar below). Frozen cells do not move; they are opaque
+   and stacked above (z-index 1 in the body, 40+ in the header), so the sliding cells
+   pass under them. No transition: the value follows the scrollbar directly, which is
+   as reduced-motion-safe as scrolling is. */
+.tl-root
+  .tl-table--split
+  :is(.tl-th, .tl-tcell):not(
+    .tl-th--gutter,
+    .tl-th--num,
+    .tl-th--name,
+    .tl-tcell--gutter,
+    .tl-tcell--num,
+    .tl-tcell--name
+  ) {
+  transform: translateX(calc(var(--tl-tx, 0px) * -1));
+}
+
+/* The proxy scrollbar: a native overflow-x: auto strip pinned to the bottom of the
+   pane inside the shared scroller. aria-hidden and not focusable (cells are the
+   keyboard's way along). Its spacer is as wide as the scrolling columns. */
+.tl-root .tl-hscroll {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  height: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  background: var(--c-surface);
+  border-top: 1px solid var(--c-border);
+}
+
+.tl-root .tl-hscroll__spacer {
+  height: 1px;
+}
+
+/* Auto-fit (double-click on a resize edge) measures cells shrink-wrapped and unclipped;
+   TablePane adds this class and removes it in the same task, so it never paints. */
+.tl-root .tl-table.is-measuring :is(.tl-th, .tl-tcell) {
+  flex: 0 0 auto;
+  width: max-content;
+  overflow: visible;
+  transform: none;
+}
+
+.tl-root .tl-table.is-measuring :is(.tl-th, .tl-tcell) * {
+  overflow: visible;
+  text-overflow: clip;
+  max-width: none;
+}
+
+/* Sort state chip in the board toolbar (BoardToolbar): "Sorted by Owner ↑  ×". */
+.tl-root .tl-sortchip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 28px;
+  padding-inline: var(--sp-2) var(--sp-1);
+  white-space: nowrap;
+}
+
+.tl-root .tl-sortchip__x {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tl-root .tl-sortchip__x:hover {
+  background: var(--tl-row-hover);
+  color: var(--c-text);
 }
 
 /* Late rows: the End date reads in the late ink. */
@@ -761,6 +929,11 @@
 }
 
 .tl-root .tl-preds__flag {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tl-root .tl-preds__lock {
   display: inline-flex;
   align-items: center;
 }

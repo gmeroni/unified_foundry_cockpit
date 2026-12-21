@@ -121,6 +121,16 @@ describe('UserActions: the grant cells', () => {
     expect(cell('contracting')).toHaveValue('none');
   });
 
+  it('says the workspace and page in a hover title, so a sighted pointer user is told too', () => {
+    render(row({ pages: NO_GRANTS }));
+    expect(cell('team')).toHaveAttribute('title', 'Financials · Team access');
+    expect(cell('project_planning')).toHaveAttribute('title', 'Planning · Project Planning access');
+    expect(cell('financials_settings')).toHaveAttribute(
+      'title',
+      'Financials · Financials settings access',
+    );
+  });
+
   it('offers only the levels each page can hold: Roadmap has no Edit, Planning settings no View', () => {
     render(row());
     const options = (page: keyof PageGrants) =>
@@ -233,7 +243,7 @@ describe('UserActions: the grant cells', () => {
     await user.click(saveButton());
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(`Not saved: Project Estimates. ${REFUSED_409}`);
+    expect(alert).toHaveTextContent(`Not saved: Quotations. ${REFUSED_409}`);
     expect(alert).toHaveTextContent('Saved before it: Team.');
     expect(alert).toHaveTextContent('Not sent: Contracting.');
     expect(fetchMock).toHaveBeenCalledTimes(2);

@@ -188,11 +188,13 @@ test.describe('the board page', () => {
     await expect(page.getByRole('group', { name: `${board.name} timeline` })).toBeVisible();
     await expect(page.locator('[data-bar-id]')).toHaveCount(8);
 
-    // Split shows the compact working set (ID, Name, Owner, Status from 1280 wide), the
-    // rest behind "+N columns"; Gantt-only keeps a narrow strip of names: no other column.
+    // Split keeps every column: the ones past the pane's width are reached with the
+    // pinned scrollbar at its foot, not dropped behind "+N columns". Gantt-only keeps
+    // a narrow strip of names: no other column.
     const statusCells = grid.locator('[data-col="status"]');
     await expect(statusCells.first()).toBeVisible();
-    await expect(grid.locator('[data-col="pct"]')).toHaveCount(0);
+    await expect(grid.locator('[data-col="pct"]').first()).toBeAttached();
+    await expect(page.getByText(/^\+\d+ columns?$/)).toHaveCount(0);
     await page.getByRole('tab', { name: 'Gantt' }).click();
     await expect(page).toHaveURL(/view=gantt/);
     await expect(statusCells).toHaveCount(0);
@@ -405,7 +407,7 @@ test.describe('the Gantt', () => {
     await page.keyboard.press('Enter');
     const drawer = page.getByRole('dialog', { name: 'Item details' });
     await expect(drawer).toBeVisible();
-    const preds = drawer.getByRole('list', { name: 'Predecessors' });
+    const preds = drawer.getByRole('list', { name: 'Waits for' });
     await expect(preds.getByRole('listitem')).toContainText(['Build pipeline']);
     await expect(preds).toContainText('Not met');
     await page.keyboard.press('Escape');
@@ -413,7 +415,7 @@ test.describe('the Gantt', () => {
     await barOf(page, board.rows.pipeline).focus();
     await page.keyboard.press('Enter');
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole('list', { name: 'Predecessors' })).not.toContainText('Not met');
+    await expect(drawer.getByRole('list', { name: 'Waits for' })).not.toContainText('Not met');
   });
 
   test('arrow keys on a focused bar move it one working day and announce it', async ({

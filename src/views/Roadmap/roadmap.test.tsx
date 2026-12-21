@@ -164,7 +164,7 @@ describe('the page', () => {
     // stretch -- see RoadmapRow.tsx.
     const name = hitFor(project.id).getAttribute('aria-label') ?? '';
     expect(name).toContain(project.name);
-    expect(name).toContain('Open on Project Estimates');
+    expect(name).toContain('Open on Quotations');
     // The label a sighted reader sees is clipped by the bar's width; the
     // accessible name never is.
     expect(rowFor(project.id).querySelector('.rm-name__text')?.textContent).toBe(project.name);

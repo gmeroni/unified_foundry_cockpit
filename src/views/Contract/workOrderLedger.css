@@ -143,3 +143,59 @@
   font-size: var(--fs-sm);
   color: var(--c-deficit);
 }
+
+/* ---- the view switch ------------------------------------------------------
+ *
+ * ON THE HEAD'S ROW, LEFT-ALIGNED beside the claim and not pushed to the far
+ * edge, as the Team and Delivery plans heads do (DESIGN.md "The view switch"):
+ * at 3440 a switch at the edge is a long way from the claim it switches.
+ * `.ct-wo__head .sect` zeroes the head's own bottom margin so the two do not
+ * stack, the same (0,2,0)-over-(0,1,0) move `.team-head .sect` makes. */
+.ct-wo__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: var(--sp-3) var(--sp-6);
+  margin-bottom: var(--sp-4);
+}
+.ct-wo__head .sect {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+/* ---- the archive's entrance -------------------------------------------------
+ *
+ * The archive rows sit in a `<tbody hidden>`, and a table body cannot live inside
+ * Collapse's div, so the disclosure keeps its `hidden` semantics and the rows
+ * take an entrance instead: opacity and a 4px rise over --dur-2. `hidden` ->
+ * shown is display:none -> table-row-group, which starts the animation; closing
+ * is instant (an exit would need the rows to stay displayed). Reduced motion:
+ * opacity only. */
+#ct-wo-archive:not([hidden]) > tr {
+  animation: ct-arch-in var(--dur-2) var(--ease-out) backwards;
+}
+@keyframes ct-arch-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ct-arch-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ct-wo-archive:not([hidden]) > tr {
+    animation-name: ct-arch-fade;
+  }
+}

@@ -66,8 +66,18 @@ export function dep(
   succId: string,
   type: TlDependency['type'] = 'FS',
   lagDays = 0,
+  strictness: TlDependency['strictness'] = null,
 ): TlDependency {
-  return { id: `${predId}>${succId}`, boardId: 'b1', predId, succId, type, lagDays, updatedRev: 1 };
+  return {
+    id: `${predId}>${succId}`,
+    boardId: 'b1',
+    predId,
+    succId,
+    type,
+    lagDays,
+    strictness,
+    updatedRev: 1,
+  };
 }
 
 export function person(id: string, name: string): TlPerson {

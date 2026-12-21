@@ -36,12 +36,45 @@
   max-width: min(320px, calc(100vw - 2 * var(--sp-4)));
   padding: var(--sp-1);
   border-radius: var(--r-card);
-  animation: ui-menu-pop 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ui-menu-pop var(--dur-1) var(--ease-out) both;
 }
 
+/* The exit: ~120ms, opacity and a 4px drop on --ease-in. Menu.tsx keeps the
+   popover mounted through `is-closing` and unmounts it on animationend (timer
+   backstop), because the popover is rendered conditionally and portalled, so
+   there is no display flip for @starting-style + allow-discrete to hold open.
+   Keyframes work in every browser the entrance does. */
+.ui-menu__popover.is-closing {
+  animation: ui-menu-out var(--dur-1) var(--ease-in) both;
+}
+
+@keyframes ui-menu-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Reduced: no entrance; the exit is an opacity fade only. */
 @media (prefers-reduced-motion: reduce) {
   .ui-menu__popover {
     animation: none;
+  }
+  .ui-menu__popover.is-closing {
+    animation: ui-menu-fade-out var(--dur-1) linear both;
+  }
+}
+
+@keyframes ui-menu-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -81,7 +114,7 @@
   font-size: var(--fs-md);
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color var(--dur-1) var(--ease-out);
 }
 
 .ui-menu__item:hover {

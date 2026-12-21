@@ -205,7 +205,7 @@ CREATE TABLE project (
   -- COLUMN, which appends, and db/schemaParity.test.ts compares columns by
   -- ordinal_position. Moving it up the list breaks parity, not readability.
   archived         boolean NOT NULL,
-  -- The order a person dragged the Project Estimates cards into. NULL = never
+  -- The order a person dragged the Quotations cards into. NULL = never
   -- placed by hand. NOT `ord`: that is the cost engine's baseline-cutoff walk,
   -- and a display order written there reprices projects. Nothing in
   -- src/engine reads this. Last column for the same parity reason as
@@ -612,10 +612,12 @@ CREATE TABLE tl_dependency (
   updated_rev integer NOT NULL DEFAULT 0,
   created_at  text    NOT NULL,
   updated_at  text    NOT NULL,
+  strictness  text,
   CONSTRAINT tl_dependency_pair_key UNIQUE (pred_id, succ_id),
   CONSTRAINT tl_dependency_not_self CHECK (pred_id <> succ_id),
   CONSTRAINT tl_dependency_type_known CHECK (type IN ('FS', 'SS', 'FF', 'SF')),
-  CONSTRAINT tl_dependency_lag_range CHECK (lag_days BETWEEN -365 AND 365)
+  CONSTRAINT tl_dependency_lag_range CHECK (lag_days BETWEEN -365 AND 365),
+  CONSTRAINT tl_dependency_strictness_known CHECK (strictness IN ('flexible', 'strict'))
 );
 
 CREATE INDEX tl_dependency_board_idx ON tl_dependency (board_id);

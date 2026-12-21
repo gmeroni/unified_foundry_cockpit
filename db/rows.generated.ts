@@ -275,6 +275,7 @@ export interface DbTlDependency {
   updated_rev: number;
   created_at: string;
   updated_at: string;
+  strictness: string | null;
 }
 
 export interface DbTlOp {

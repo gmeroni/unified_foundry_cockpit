@@ -45,7 +45,7 @@ const boom = () => new Error('boom') as Error & { digest?: string };
 /** The seven that sit below StateProvider, and the heading each one claims. */
 const IN_SHELL = [
   ['(cockpit)/error.tsx', CockpitError, 'The Team page'],
-  ['(cockpit)/demand/error.tsx', DemandError, 'Project Estimates'],
+  ['(cockpit)/demand/error.tsx', DemandError, 'Quotations'],
   ['(cockpit)/roadmap/error.tsx', RoadmapError, 'Roadmap'],
   ['(cockpit)/contract/error.tsx', ContractError, 'Contracting'],
   ['(monitor)/plans/error.tsx', PlansError, 'Delivery Monitor'],

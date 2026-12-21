@@ -20,7 +20,21 @@
 //
 // It bit the shift dialog first only because that one is the tallest. Nothing
 // about it was specific to that dialog.
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+//
+// THE EXIT. Closing keeps the <dialog> mounted for one short `is-closing` phase
+// (ui.css plays opacity + an 8px drop, the scrim fades) and unmounts it when that
+// animation ends, with a timer backstop. Keyframes on a class, not
+// `@starting-style` + `transition-behavior: allow-discrete`: this component
+// removes the element from the tree, so there is no display/overlay flip for a
+// discrete transition to hold open, and the keyframes work in every browser the
+// entrance already does. Where nothing animates (jsdom, no getAnimations) the
+// phase is skipped and close is synchronous, as before.
+//
+// FOCUS RETURNS AFTER THE UNMOUNT, not at the moment `open` flips. While a
+// showModal() dialog is up the page behind it is inert, and focus() on an inert
+// element is a silent no-op; the old cleanup could return focus only because it
+// ran in the same commit that removed the dialog.
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from './icons';
 
@@ -37,6 +51,13 @@ export interface ModalProps {
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** --dur-1 plus the backstop margin: the exit is --dur-1 (ui.css). */
+const EXIT_FALLBACK_MS = 170;
+
+function canAnimate(): boolean {
+  return typeof Element !== 'undefined' && typeof Element.prototype.getAnimations === 'function';
+}
+
 function supportsShowModal(): boolean {
   return typeof HTMLDialogElement !== 'undefined' && 'showModal' in HTMLDialogElement.prototype;
 }
@@ -45,6 +66,56 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
+  const needsFocusReturn = useRef(false);
+  // `rendered` is whether the dialog is in the tree; `closing` is the exit phase.
+  const [rendered, setRendered] = useState(open);
+  const [closing, setClosing] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(open);
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setRendered(true);
+      setClosing(false);
+    } else if (rendered && canAnimate()) {
+      setClosing(true);
+    } else {
+      setRendered(false);
+    }
+  }
+
+  const finishClose = () => {
+    setClosing(false);
+    setRendered(false);
+  };
+
+  useEffect(() => {
+    if (!closing) return;
+    const timer = setTimeout(() => {
+      setClosing(false);
+      setRendered(false);
+    }, EXIT_FALLBACK_MS);
+    return () => clearTimeout(timer);
+  }, [closing]);
+
+  const returnFocus = () => {
+    if (!needsFocusReturn.current) return;
+    needsFocusReturn.current = false;
+    previouslyFocused.current?.focus();
+  };
+
+  // The dialog is gone from the tree: now the page behind it is live again.
+  useEffect(() => {
+    if (!rendered) returnFocus();
+  });
+
+  // Unmounted while still open (a route change under it): nothing else will.
+  useEffect(
+    () => () => {
+      returnFocus();
+    },
+    [],
+  );
   // The latest onClose, read at event time. The effect below depends on `open`
   // alone: a parent that re-renders with a new onClose must not run its cleanup
   // (which refocuses the opener) and steal focus from the modal's own fields.
@@ -60,7 +131,11 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   useEffect(() => {
     if (!open) return;
 
-    previouslyFocused.current = document.activeElement as HTMLElement | null;
+    // Reopened while its exit was still playing: focus is inside this dialog, and
+    // the opener to return to is the one recorded the first time.
+    const active = document.activeElement as HTMLElement | null;
+    if (!dialogRef.current?.contains(active)) previouslyFocused.current = active;
+    needsFocusReturn.current = true;
     const dialog = dialogRef.current;
     if (dialog && typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
     panelRef.current?.focus();
@@ -103,7 +178,9 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
     return () => {
       if (!native) document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = originalOverflow;
-      previouslyFocused.current?.focus();
+      // With an exit to play the dialog is still up and the page still inert;
+      // the `rendered` effect returns focus once it is gone.
+      if (!canAnimate()) returnFocus();
     };
   }, [open, native]);
 
@@ -112,13 +189,14 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   // that cannot arise -- app/providers.tsx loads this tree with `ssr: false`,
   // so there is no server render to protect. The guard costs one comparison
   // and keeps that from being an assumption.
-  if (!open || typeof document === 'undefined') return null;
+  if (!rendered || typeof document === 'undefined') return null;
 
   return createPortal(
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- click-out duplicates Close and Escape
     <dialog
       ref={dialogRef}
-      className="ui-modal__backdrop"
+      className={closing ? 'ui-modal__backdrop is-closing' : 'ui-modal__backdrop'}
+      inert={closing || undefined}
       // Without showModal the dialog is shown by the attribute alone.
       open={native ? undefined : true}
       aria-labelledby={title != null ? titleId : undefined}
@@ -138,6 +216,9 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
         ref={panelRef}
         className={'ui-modal panel panel--raised' + (className ? ` ${className}` : '')}
         tabIndex={-1}
+        onAnimationEnd={(e) => {
+          if (closing && e.target === e.currentTarget) finishClose();
+        }}
       >
         <div className="ui-modal__header">
           <div className="ui-modal__title" id={titleId}>

@@ -23,6 +23,15 @@
  * write; Esc animates the bar home over 150ms (instant under reduced motion).
  * Polling pauses for the drag's duration (`setDragging`).
  *
+ * GRAB-TO-PAN (pan.ts). A primary-button press on empty body, or on a bar that
+ * is not editable, becomes a pan after 4px; a middle-button press pans from
+ * anywhere in the body, bars included. It writes the board scroller's
+ * scrollLeft / scrollTop and nothing else, so it does NOT pause polling. Esc,
+ * pointercancel, lostpointercapture and window blur end it; release glides on
+ * for at most 400ms unless reduced motion is asked for. Touch is left to the
+ * browser's own scrolling. Empty-area press had no meaning before (no marquee,
+ * no deselect), so nothing is displaced.
+ *
  * READERS AND CONTAINERS GET NOTHING TO GRAB. Only bars marked
  * `data-editable` start a gesture, and only those render handles; the keyboard
  * nudge checks the same `canEdit && leaf` rule.
@@ -43,6 +52,8 @@ import { markGeometry } from './geometry';
 import type { PaneCtx } from './paneModel';
 import { rowEntry } from './paneModel';
 import { DRAG_RETURN_MS } from './ripple';
+import { decayStep, glideDone, panStarted, pushSample, releaseVelocity, shouldGlide } from './pan';
+import type { PanSample, Velocity } from './pan';
 import type { GanttView } from './useGanttView';
 
 /** Hover delay before the tooltip opens (design.md §4.4). */
@@ -85,6 +96,22 @@ interface Gesture {
   raf: number;
 }
 
+/** Anything a press on should do its own job instead of starting a pan. */
+const PAN_BLOCKERS =
+  'button, a[href], input, select, textarea, summary, [contenteditable], [role="button"], [role="menuitem"], [tabindex], [data-handle]';
+
+interface Pan {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  active: boolean;
+  anchorX: number;
+  anchorY: number;
+  anchorLeft: number;
+  anchorTop: number;
+  samples: PanSample[];
+}
+
 export function useGanttInteractions(args: {
   pane: RefObject<HTMLDivElement | null>;
   scroller: RefObject<HTMLDivElement | null>;
@@ -104,6 +131,8 @@ export function useGanttInteractions(args: {
     let g: Gesture | null = null;
     let suppressClick = false;
     let wheelLock = false;
+    let pan: Pan | null = null;
+    let glideRaf = 0;
 
     const mask = (): number => store.getState().board?.workingDays ?? MON_TO_FRI;
 
@@ -129,7 +158,7 @@ export function useGanttInteractions(args: {
     const focusedBar = (): HTMLElement | null => barOf(document.activeElement);
 
     const onOver = (e: PointerEvent): void => {
-      if (g?.active) return;
+      if (g?.active || pan?.active) return;
       const bar = barOf(e.target);
       if (!bar || barOf(e.relatedTarget) === bar) return;
       const id = bar.dataset.barId as string;
@@ -573,9 +602,152 @@ export function useGanttInteractions(args: {
       finish(false, false);
     };
 
+    // ---- pan -----------------------------------------------------------------
+
+    function cancelGlide(): void {
+      if (glideRaf) cancelAnimationFrame(glideRaf);
+      glideRaf = 0;
+      window.removeEventListener('keydown', cancelGlide, true);
+    }
+
+    const startGlide = (v: Velocity): void => {
+      cancelGlide();
+      let vel = v;
+      let elapsed = 0;
+      let last: number | null = null;
+      window.addEventListener('keydown', cancelGlide, true);
+      const step = (now: number): void => {
+        const sc = scroller.current;
+        if (!sc) return cancelGlide();
+        const dt = last === null ? 16 : now - last;
+        last = now;
+        const r = decayStep(vel, dt);
+        const l = sc.scrollLeft;
+        const t = sc.scrollTop;
+        sc.scrollLeft = l + r.dx;
+        sc.scrollTop = t + r.dy;
+        const moved = sc.scrollLeft !== l || sc.scrollTop !== t;
+        vel = r.next;
+        elapsed += Math.min(dt, 32);
+        if (!moved || glideDone(vel, elapsed)) return cancelGlide();
+        glideRaf = requestAnimationFrame(step);
+      };
+      glideRaf = requestAnimationFrame(step);
+    };
+
+    const endPan = (glide: boolean, at = 0): void => {
+      const p = pan;
+      if (!p) return;
+      pan = null;
+      window.removeEventListener('keydown', onPanKey, true);
+      window.removeEventListener('blur', onPanBlur);
+      root.removeEventListener('lostpointercapture', onPanLost);
+      try {
+        if (root.hasPointerCapture?.(p.pointerId)) root.releasePointerCapture(p.pointerId);
+      } catch {
+        // Capture already gone.
+      }
+      if (!p.active) return;
+      root.classList.remove('is-panning');
+      suppressClick = true;
+      setTimeout(() => {
+        suppressClick = false;
+      }, 0);
+      if (!glide || prefersReducedMotion()) return;
+      const v = releaseVelocity(p.samples, at);
+      // The pointer moves opposite to the scroll position it drags.
+      const scrollV = { vx: -v.vx, vy: -v.vy };
+      if (shouldGlide(scrollV)) startGlide(scrollV);
+    };
+
+    function onPanKey(e: KeyboardEvent): void {
+      if (e.key !== 'Escape' || !pan) return;
+      e.preventDefault();
+      e.stopPropagation();
+      endPan(false);
+    }
+    function onPanBlur(): void {
+      endPan(false);
+    }
+    function onPanLost(): void {
+      endPan(false);
+    }
+
+    const onPanDown = (e: PointerEvent): void => {
+      cancelGlide();
+      if (pan || g || e.isPrimary === false || e.pointerType === 'touch') return;
+      if (e.button !== 0 && e.button !== 1) return;
+      const el = e.target instanceof Element ? e.target : null;
+      const b = body();
+      if (!el || !b || !b.contains(el)) return;
+      if (e.button === 0) {
+        const bar = barOf(el);
+        // An editable bar owns the press (move / resize / link).
+        if (bar?.hasAttribute('data-editable')) return;
+        // Only a control INSIDE the chart owns the press. `closest` walks past the
+        // chart to the page, where <main tabindex="-1"> (the shell's focus target)
+        // matches [tabindex] and would make every press a press on a control.
+        const hit = el.closest(PAN_BLOCKERS);
+        if (hit && hit !== bar && b.contains(hit)) return;
+      } else {
+        e.preventDefault(); // no browser autoscroll
+      }
+      pan = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        active: false,
+        anchorX: e.clientX,
+        anchorY: e.clientY,
+        anchorLeft: 0,
+        anchorTop: 0,
+        samples: [],
+      };
+      window.addEventListener('keydown', onPanKey, true);
+      window.addEventListener('blur', onPanBlur);
+    };
+    const onPanMove = (e: PointerEvent): void => {
+      const p = pan;
+      const sc = scroller.current;
+      if (!p || !sc || e.pointerId !== p.pointerId) return;
+      if (!p.active) {
+        if (!panStarted(e.clientX - p.startX, e.clientY - p.startY)) return;
+        // The pan anchors where it begins, so the 4px of slack is not a jump.
+        p.active = true;
+        p.anchorX = e.clientX;
+        p.anchorY = e.clientY;
+        p.anchorLeft = sc.scrollLeft;
+        p.anchorTop = sc.scrollTop;
+        hideTip();
+        root.classList.add('is-panning');
+        try {
+          root.setPointerCapture(e.pointerId);
+        } catch {
+          // No capture (old engine, test DOM): the pane still sees the moves.
+        }
+        root.addEventListener('lostpointercapture', onPanLost);
+      }
+      p.samples = pushSample(p.samples, { t: e.timeStamp, x: e.clientX, y: e.clientY });
+      sc.scrollLeft = p.anchorLeft - (e.clientX - p.anchorX);
+      sc.scrollTop = p.anchorTop - (e.clientY - p.anchorY);
+    };
+    const onPanUp = (e: PointerEvent): void => {
+      if (!pan || e.pointerId !== pan.pointerId) return;
+      endPan(true, e.timeStamp);
+    };
+    const onPanCancel = (e: PointerEvent): void => {
+      if (!pan || e.pointerId !== pan.pointerId) return;
+      endPan(false);
+    };
+    // A middle press over a bar would otherwise start the browser's autoscroll.
+    const onMiddleMouseDown = (e: MouseEvent): void => {
+      if (e.button === 1 && body()?.contains(e.target as Node)) e.preventDefault();
+    };
+
     // ---- wheel ---------------------------------------------------------------
 
     const onWheel = (e: WheelEvent): void => {
+      cancelGlide();
       if (cells.tip.get()) hideTip();
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
@@ -607,8 +779,15 @@ export function useGanttInteractions(args: {
     root.addEventListener('pointerup', onPointerUp);
     root.addEventListener('pointercancel', onPointerCancel);
     root.addEventListener('wheel', onWheel, { passive: false });
+    root.addEventListener('pointerdown', onPanDown);
+    root.addEventListener('pointermove', onPanMove);
+    root.addEventListener('pointerup', onPanUp);
+    root.addEventListener('pointercancel', onPanCancel);
+    root.addEventListener('mousedown', onMiddleMouseDown);
     return () => {
       finish(false, false);
+      endPan(false);
+      cancelGlide();
       unTipHover();
       clearTimeout(tipTimer);
       clearTimeout(hideTimer);
@@ -624,6 +803,11 @@ export function useGanttInteractions(args: {
       root.removeEventListener('pointerup', onPointerUp);
       root.removeEventListener('pointercancel', onPointerCancel);
       root.removeEventListener('wheel', onWheel);
+      root.removeEventListener('pointerdown', onPanDown);
+      root.removeEventListener('pointermove', onPanMove);
+      root.removeEventListener('pointerup', onPanUp);
+      root.removeEventListener('pointercancel', onPanCancel);
+      root.removeEventListener('mousedown', onMiddleMouseDown);
     };
   }, [pane, scroller, ctx, view, cells, store]);
 }

@@ -1,6 +1,6 @@
 /**
  * The table's column catalogue and the pure helpers around it: which columns
- * show, how wide, how many fit a split pane, and how values read as text
+ * show, how wide, how the split pane scrolls them, and how values read as text
  * (design.md section 5.2 and 11.4).
  *
  * DEFAULT WIDTHS FIT THEIR FULL HEADER LABEL. A header cell is padding + label +
@@ -60,7 +60,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   def('duration', 'Duration', 96, 64, 'right'),
   def('daysLeft', 'Days left', 104, 72, 'right'),
   def('coOwner', 'Co-owner', 144, 104, 'left', { filterable: true }),
-  def('predecessors', 'Predecessors', 148, 96, 'left', { sortable: false }),
+  def('predecessors', 'Dependencies', 148, 96, 'left', { sortable: false }),
   def('tags', 'Tags', 160, 96, 'left', { filterable: true }),
   def('ado', 'ADO', 88, 72, 'right'),
   def('sprint', 'Sprint', 104, 88),
@@ -85,12 +85,11 @@ export const SPLIT_COMPACT: Partial<Record<ColumnKey, number>> = {
   end: 88,
 };
 
-/** Split-pane columns that win a place before the rest, in this order. */
-const SPLIT_PRIORITY: readonly ColumnKey[] = ['owner', 'status', 'end'];
-
 export const GUTTER_W = 48;
 export const MENU_W = 32;
 export const MAX_COLUMN_W = 800;
+/** Room the split pane always leaves to the scrolling columns, so Name cannot eat the whole pane. */
+export const SPLIT_SCROLL_RESERVE = 120;
 
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
 
@@ -120,52 +119,81 @@ export function columnWidth(key: ColumnKey, widths: Partial<Record<ColumnKey, nu
 
 export interface FitResult {
   shown: ColumnKey[];
-  /** Columns the person turned on that did not fit. */
+  /** Always 0: no layout drops columns (the split pane scrolls them instead). */
   hiddenCount: number;
-  /** Name column width after fitting (it gives way first, down to its minimum). */
+  /** Name column width. */
   nameWidth: number;
   /** Width of the whole row: gutter + columns + menu. */
   total: number;
 }
 
+export interface SplitFit {
+  /** Name width in px (its wanted width, held back so the scrolling columns keep a window). */
+  nameWidth: number;
+  /** True when nothing travels: Name then grows to fill the pane. */
+  fills: boolean;
+  /** Gutter + ID + Name: the block that never moves. */
+  frozenW: number;
+  /** The window the scrolling columns show through (pane width minus the frozen block). */
+  viewW: number;
+  /** Width of the scrolling columns plus the row-menu column: the proxy scrollbar's spacer. */
+  scrollW: number;
+  /** How far the scrolling columns can travel (0 when nothing scrolls). */
+  maxTx: number;
+}
+
 /**
- * Fit the visible columns into `available` px. ID and Name always show. Name
- * reserves only its minimum first; Owner, Status and End then claim room in that
- * order, the remaining columns follow in catalogue order until one does not fit,
- * and Name takes back whatever is left up to its wanted width. The result is
- * returned in catalogue order.
+ * The split pane keeps EVERY visible column. Gutter, ID and Name are frozen; the
+ * rest (and the row-menu column) slide under one custom property, `--tl-tx`,
+ * driven by a proxy scrollbar (TablePane). Name keeps its wanted width unless that
+ * would leave the scrolling columns less than SPLIT_SCROLL_RESERVE px of window.
+ * When everything fits there is no travel and Name takes the spare room.
  */
-export function fitColumns(
+export function splitLayout(
   cols: readonly ColumnKey[],
   widths: Partial<Record<ColumnKey, number>>,
   available: number,
-): FitResult {
+): SplitFit {
   const nameMin = COLUMN_BY_KEY.get('name')?.min ?? 160;
-  const fixed = GUTTER_W + MENU_W + columnWidth('num', widths);
-  const rest: ColumnKey[] = cols.filter((k) => k !== 'num' && k !== 'name');
-  const order = [
-    ...SPLIT_PRIORITY.filter((k) => rest.includes(k)),
-    ...rest.filter((k) => !SPLIT_PRIORITY.includes(k)),
-  ];
-  const picked = new Set<ColumnKey>();
-  let used = fixed + nameMin;
-  for (const k of order) {
-    const w = columnWidth(k, widths);
-    if (used + w > available) break;
-    picked.add(k);
-    used += w;
+  const wantedName = columnWidth('name', widths);
+  const base = GUTTER_W + columnWidth('num', widths);
+  const scrollW =
+    MENU_W +
+    cols.reduce((s, k) => (k === 'num' || k === 'name' ? s : s + columnWidth(k, widths)), 0);
+  if (base + wantedName + scrollW <= available) {
+    return {
+      nameWidth: wantedName,
+      fills: true,
+      frozenW: base + wantedName,
+      viewW: available - base - wantedName,
+      scrollW,
+      maxTx: 0,
+    };
   }
-  const nameW = Math.max(
-    nameMin,
-    Math.min(columnWidth('name', widths), available - (used - nameMin)),
-  );
-  const shown: ColumnKey[] = ['num', 'name', ...rest.filter((k) => picked.has(k))];
-  return {
-    shown,
-    hiddenCount: rest.length - picked.size,
-    nameWidth: nameW,
-    total: used - nameMin + nameW,
-  };
+  const cap = Math.max(nameMin, available - base - SPLIT_SCROLL_RESERVE);
+  const nameWidth = Math.min(wantedName, cap);
+  const frozenW = base + nameWidth;
+  const viewW = Math.max(0, available - frozenW);
+  const maxTx = Math.max(0, scrollW - viewW);
+  return { nameWidth, fills: maxTx === 0, frozenW, viewW, scrollW, maxTx };
+}
+
+/**
+ * How far the proxy scrollbar must move so a focused scrolling cell sits inside
+ * the window. `left` and `right` are the cell's edges in pane coordinates NOW
+ * (after the current translation). Positive = scroll right. A cell wider than the
+ * window aligns its left edge.
+ */
+export function revealDelta(left: number, right: number, frozenW: number, paneW: number): number {
+  if (left < frozenW) return left - frozenW;
+  if (right > paneW) return Math.min(right - paneW, left - frozenW);
+  return 0;
+}
+
+/** A measured content width as a column width: a little air, then the column's own bounds. */
+export function autoFitWidth(col: ColumnKey, measured: number): number {
+  const lo = COLUMN_BY_KEY.get(col)?.min ?? 48;
+  return clamp(Math.ceil(measured) + 2, lo, MAX_COLUMN_W);
 }
 
 /** Gantt-only layout: the gutter and a Name column that fills the pane. */
@@ -245,6 +273,8 @@ export interface PredecessorItem {
   type: TlDepType;
   lagDays: number;
   violated: boolean;
+  /** The link's effective strictness is 'strict': the cell shows a lock after it. */
+  strict: boolean;
 }
 
 /** "#4 FS", "#4 FS +2", "#4 FS \u22122". */

@@ -1,6 +1,6 @@
 'use client';
 
-// Project Estimates — where the client estimate gets written, and where the
+// Quotations — where the client estimate gets written, and where the
 // cost of writing it shows up.
 //
 // THE SHAPE IS THE STRIPI ESTIMATES SCREEN: a compact mesh hero asserting
@@ -571,16 +571,20 @@ export function Demand() {
           here harder than anywhere: this is the surface somebody opens forty
           times a day to change a number, and a full hero would put the first
           card below the fold on a 1080-tall screen. */}
-      <QuarterScope section="Project Estimates" />
-
-      <PageHero
-        eyebrow={model.eyebrow}
-        headline={model.headline}
-        lede={model.lede}
-        primary={{ label: model.ctaLabel, href: '/contract' }}
-        secondary={{ label: 'See when it lands →', href: '/roadmap' }}
-        figures={heroFigures(model)}
-      />
+      <QuarterScope section="Quotations">
+        {(scope, scopeKey) => (
+          <PageHero
+            scope={scope}
+            scopeKey={scopeKey}
+            eyebrow={model.eyebrow}
+            headline={model.headline}
+            lede={model.lede}
+            primary={{ label: model.ctaLabel, href: '/contract' }}
+            secondary={{ label: 'See when it lands →', href: '/roadmap' }}
+            figures={heroFigures(model)}
+          />
+        )}
+      </QuarterScope>
 
       <QuarterLedger model={model} />
 
@@ -590,7 +594,7 @@ export function Demand() {
             below is a stretch item of this one box, which is the whole of why
             collapsed rows line up across sections — projectSections.css. */}
         <div className="dm-main">
-          <SectionHead title="Project Estimates" note={model.listNote} />
+          <SectionHead title="Quotations" note={model.listNote} />
 
           <EstimatesToolbar
             query={query}

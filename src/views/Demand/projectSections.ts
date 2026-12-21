@@ -1,4 +1,4 @@
-// Which section the Project Estimates list files a project under, for ONE quarter.
+// Which section the Quotations list files a project under, for ONE quarter.
 //
 // A SEPARATE FILE FOR A SMALL FUNCTION, following src/views/Capacity/areaSections.ts
 // and for the same reason: the version of this that lives inline in a view is a

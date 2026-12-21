@@ -1,5 +1,7 @@
-/* QuarterPicker — calendar mark + quarter label + popover. Lives in the hero
- * corner of Team and Project Estimates (QuarterScope.tsx), not in the top nav.
+/* The scope switch (ScopeSwitch.tsx) and its label segment's popover
+ * (QuarterPicker.tsx). It opens the hero's eyebrow row on Team and Quotations
+ * and has a compact twin in a dock under the nav (QuarterScope.tsx); it is not
+ * in the top nav.
  *
  * THE ONE FILLED INDIGO PILL. Stripi allows one per band, and the choice of
  * which control gets it is the whole content of the decision: this is the
@@ -17,6 +19,55 @@
  * The static `--static` indicator is deleted with the `disabled` prop; see
  * QuarterPicker.tsx's header. */
 
+/* ---- The pill: [‹] [▣ Q3 2026 ▾] [›] ---------------------------------------
+   ONE FILL, THREE HIT ZONES. The group carries the accent fill and its radius;
+   the three segments are transparent on it and differ only in hover. The label
+   inherits the eyebrow's uppercase/tracking from the hero row it sits in, so it
+   resets both: this is a control and it says "Q3 2026", not "Q3 2026" shouted. */
+.scope {
+  --scope-h: 36px;
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  height: var(--scope-h);
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+  color: var(--c-accent-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1;
+}
+.scope--sm {
+  --scope-h: 32px;
+  font-size: var(--fs-sm);
+}
+
+.scope__step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--scope-h);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.scope__step--prev {
+  border-radius: var(--r-pill) 0 0 var(--r-pill);
+}
+.scope__step--next {
+  border-radius: 0 var(--r-pill) var(--r-pill) 0;
+}
+.scope__step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .qpick {
   position: relative;
   display: inline-flex;
@@ -26,26 +77,25 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
-  height: 32px;
-  padding: 0 var(--sp-4);
-  border-radius: var(--r-pill);
-  border: 1px solid var(--c-accent);
-  background: var(--c-accent);
-  color: var(--c-accent-text);
+  height: 100%;
+  padding: 0 var(--sp-3);
+  /* A hairline of the label's own colour between the segments, so the three
+     read as parts of one pill. */
+  border: 0;
+  border-inline: 1px solid color-mix(in srgb, var(--c-accent-text) 24%, transparent);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
   font: inherit;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+  transition: background-color var(--dur-1) var(--ease-out);
 }
 
 /* Icon + caret never shrink or wrap, so the quarter value always has its room. */
 .qpick__icon,
-.qpick__caret {
-  flex: none;
-}
+.qpick__caret,
 .qpick__value {
   flex: none;
 }
@@ -59,10 +109,19 @@
    next one), so a distinct open colour would exist in light only. The channel
    that works in both themes is already here and is the stronger one — the
    caret flips, and `aria-expanded` says the same thing out loud. */
+.scope__step:hover:not(:disabled),
 .qpick__trigger:hover,
 .qpick.is-open .qpick__trigger {
   background: var(--c-accent-hover);
-  border-color: var(--c-accent-hover);
+}
+
+/* The global ring is --c-accent, which vanishes on an accent fill. Draw it
+   INSIDE the segment in the label colour, the one ink guaranteed to read there
+   (the same move as the grid's selected-and-highlighted option below). */
+.scope__step:focus-visible,
+.qpick__trigger:focus-visible {
+  outline: 2px solid var(--c-accent-text);
+  outline-offset: -4px;
 }
 
 /* Inside a filled pill the mark and the caret are the label's own colour. They
@@ -75,17 +134,23 @@
 }
 
 .qpick__value {
-  font-size: var(--fs-sm);
-  font-weight: 600;
   letter-spacing: 0.01em;
 }
 
 /* ---- Popover ---- */
+/* TOP LAYER (`popover="manual"`), so `.hero`'s overflow: hidden cannot clip it
+   and no z-index is needed. The UA gives a popover `margin: auto; inset: 0`, which
+   would centre it in the viewport; QuarterPicker.tsx sets top/left inline from
+   the trigger's rectangle, so both are reset here. Without the Popover API it is
+   the same fixed box. */
 .qpick__menu {
-  position: absolute;
-  top: calc(100% + var(--sp-2));
-  right: 0;
-  z-index: 40;
+  margin: 0;
+  inset: auto;
+  max-inline-size: calc(100vw - 2 * var(--sp-2));
+  color: var(--c-text);
+  font-size: var(--fs-md);
+  letter-spacing: 0;
+  text-transform: none;
   min-width: 180px;
   padding: var(--sp-3);
   display: flex;
@@ -95,12 +160,22 @@
   border: 1px solid var(--c-border);
   background: var(--c-surface);
   box-shadow: var(--sh-2);
-  animation: qpick-pop 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: qpick-pop var(--dur-2) var(--ease-out) both;
 }
 
+/* The exit: opacity and a 4px drop on --ease-in. QuarterPicker.tsx keeps the
+   panel mounted through `is-closing` and unmounts it on animationend. */
+.qpick__menu.is-closing {
+  animation: qpick-out var(--dur-2) var(--ease-in) both;
+}
+
+/* Reduced: no entrance; the exit is an opacity fade only. */
 @media (prefers-reduced-motion: reduce) {
   .qpick__menu {
     animation: none;
+  }
+  .qpick__menu.is-closing {
+    animation: qpick-fade-out var(--dur-1) linear both;
   }
 }
 
@@ -112,6 +187,26 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes qpick-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes qpick-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -140,9 +235,15 @@
   border: 1px solid var(--c-border);
   background: var(--c-surface);
   color: var(--c-text-muted);
+  font-family: var(--font-sans);
   font-size: var(--fs-sm);
   font-weight: 600;
-  padding: var(--sp-1) 0;
+  font-variant-numeric: tabular-nums;
+  /* Inline padding, so the inset ring on the selected quarter (outline-offset
+     -4px, below) sits around the label instead of over it. With 0 the top-layer
+     menu shrank to the glyphs and the ring cut "Q3.26" to "03.2". */
+  padding: var(--sp-1) var(--sp-2);
+  white-space: nowrap;
   border-radius: var(--r-sm);
   cursor: pointer;
   transition:
@@ -193,43 +294,61 @@
   }
 }
 
-/* ---- Placement (QuarterScope.tsx) -------------------------------------------
-   A ZERO-HEIGHT ANCHOR, so the picker adds no row and the h1 stays where it is
-   on pages with none. The slot is pulled into the hero's top-right corner,
-   level with the eyebrow; the container caps this anchor at the same width as
-   the hero, so "right" is the hero's right edge. z-index lifts the pill over
-   the hero's mesh and the popover over the cards below. Under 700px the anchor
-   stops overlaying: a right-aligned row above the hero, where the eyebrow could
-   otherwise run under the pill. */
-.qscope {
-  position: relative;
-  height: 0;
-  z-index: 3;
-}
-.qscope__slot {
-  position: absolute;
-  top: var(--sp-4);
-  right: var(--sp-5);
-}
-@media (max-width: 700px) {
-  .qscope,
-  .qscope--row {
-    height: auto;
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: var(--sp-2);
-  }
-  .qscope__slot {
-    position: static;
-  }
-}
-/* The same row at every width, for a page with no hero to overlay (`bare`). */
-.qscope--row {
-  height: auto;
+/* ---- Bare row (QuarterScope.tsx, no hero) -----------------------------------
+   Left-aligned, at the page's edge like the hero's own scope line. */
+.scope-row {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--sp-2);
+  margin-bottom: var(--sp-3);
 }
-.qscope--row .qscope__slot {
-  position: static;
+
+/* ---- The dock (QuarterScope.tsx) ---------------------------------------------
+   A ZERO-HEIGHT STICKY WRAPPER: it reserves no space, so nothing shifts when
+   the twin appears. It is a direct child of <main>, a plain block as tall as the
+   page, so the sticky has the whole page to travel; an `align-items: start` grid
+   ancestor would collapse it (DESIGN.md "A sticky rail needs somewhere to
+   travel"), which is why it is not inside `.layout`. z-index: above cards
+   (<= 5) and sticky rails, below the nav (20); the grid popover is in the top
+   layer and needs none. The wrapper takes no pointer events; only the pill does. */
+.scope-dock {
+  position: sticky;
+  top: calc(var(--nav-dock) + var(--sp-2));
+  z-index: 12;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Left edge = the h1's: the hero's 1px keyline + its inline padding. */
+.scope-dock__pill {
+  width: fit-content;
+  margin-inline-start: calc(var(--sp-4) + 1px);
+  border-radius: var(--r-pill);
+  box-shadow: var(--sh-2);
+  /* Hidden: out of sight AND out of the pointer path. `visibility` flips at the
+     END of the leave so the exit is seen; the wrapper is also `inert`. */
+  opacity: 0;
+  transform: translateY(-6px);
+  visibility: hidden;
+  transition:
+    opacity var(--dur-1) var(--ease-in),
+    transform var(--dur-1) var(--ease-in),
+    visibility 0s linear var(--dur-1);
+}
+.scope-dock.is-docked .scope-dock__pill {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  /* Enters on --ease-out and takes longer than it leaves. */
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out),
+    visibility 0s;
+}
+
+/* Reduced: opacity only, no travel. */
+@media (prefers-reduced-motion: reduce) {
+  .scope-dock__pill,
+  .scope-dock.is-docked .scope-dock__pill {
+    transform: none;
+  }
 }

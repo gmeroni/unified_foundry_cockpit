@@ -251,3 +251,130 @@ describe('GanttPane: api', () => {
     }
   });
 });
+
+describe('GanttPane: grab to pan', () => {
+  function press(
+    target: Element,
+    type: string,
+    x: number,
+    y: number,
+    opts: { button?: number; pointerType?: string } = {},
+  ) {
+    const e = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      button: opts.button ?? 0,
+    });
+    Object.defineProperty(e, 'pointerId', { value: 1 });
+    Object.defineProperty(e, 'isPrimary', { value: true });
+    Object.defineProperty(e, 'pointerType', { value: opts.pointerType ?? 'mouse' });
+    act(() => {
+      target.dispatchEvent(e);
+    });
+  }
+  const bodyOf = (c: HTMLElement) => {
+    const el = c.querySelector<HTMLElement>('.tl-gantt__body');
+    if (!el) throw new Error('no body');
+    return el;
+  };
+  /** The harness scroller is the pane's parent. */
+  const scrollerOf = (c: HTMLElement) =>
+    c.querySelector<HTMLElement>('.tl-gantt')?.parentElement as HTMLElement;
+
+  it('dragging empty body scrolls both axes, writes nothing and never pauses polling', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const sc = scrollerOf(container);
+    sc.scrollLeft = 300;
+    sc.scrollTop = 50;
+    const empty = bodyOf(container);
+    press(empty, 'pointerdown', 200, 200);
+    press(empty, 'pointermove', 202, 201); // under the 4px threshold
+    expect(sc.scrollLeft).toBe(300);
+    expect(container.querySelector('.tl-gantt')).not.toHaveClass('is-panning');
+    press(empty, 'pointermove', 210, 200); // crosses: anchors here
+    expect(container.querySelector('.tl-gantt')).toHaveClass('is-panning');
+    press(empty, 'pointermove', 250, 230);
+    expect(sc.scrollLeft).toBe(260);
+    expect(sc.scrollTop).toBe(20);
+    expect(h.store.getState().dragging).toBe(false);
+    press(empty, 'pointerup', 250, 230);
+    expect(container.querySelector('.tl-gantt')).not.toHaveClass('is-panning');
+    expect(h.server.posted).toHaveLength(0);
+  });
+
+  it('pans inside a focusable page: an ancestor with tabindex is not a control', async () => {
+    // The real shell renders the board inside <main tabindex="-1">. A blocker
+    // check that walked out of the chart matched it and no press ever panned.
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    container.setAttribute('tabindex', '-1');
+    const sc = scrollerOf(container);
+    sc.scrollLeft = 300;
+    const empty = bodyOf(container);
+    press(empty, 'pointerdown', 200, 200);
+    press(empty, 'pointermove', 210, 200);
+    press(empty, 'pointermove', 250, 200);
+    expect(sc.scrollLeft).toBe(260);
+    press(empty, 'pointerup', 250, 200);
+  });
+
+  it('Escape ends the pan', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const sc = scrollerOf(container);
+    sc.scrollLeft = 300;
+    const empty = bodyOf(container);
+    press(empty, 'pointerdown', 200, 200);
+    press(empty, 'pointermove', 220, 200);
+    press(empty, 'pointermove', 240, 200);
+    expect(sc.scrollLeft).toBe(280);
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(container.querySelector('.tl-gantt')).not.toHaveClass('is-panning');
+    press(empty, 'pointermove', 400, 200);
+    expect(sc.scrollLeft).toBe(280);
+  });
+
+  it('a primary drag on an editable bar moves the bar, it does not pan', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const sc = scrollerOf(container);
+    sc.scrollLeft = 300;
+    const a = bar(container, 'a');
+    press(a, 'pointerdown', 100, 10);
+    press(a, 'pointermove', 160, 10);
+    expect(sc.scrollLeft).toBe(300);
+    expect(container.querySelector('.tl-gantt')).not.toHaveClass('is-panning');
+    expect(a).toHaveAttribute('data-dragging');
+    press(a, 'pointerup', 160, 10);
+  });
+
+  it('a middle-button drag pans from over a bar', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const sc = scrollerOf(container);
+    sc.scrollLeft = 300;
+    const a = bar(container, 'a');
+    press(a, 'pointerdown', 100, 10, { button: 1 });
+    press(a, 'pointermove', 120, 10, { button: 1 });
+    press(a, 'pointermove', 150, 10, { button: 1 });
+    expect(sc.scrollLeft).toBe(270);
+    expect(a).not.toHaveAttribute('data-dragging');
+    press(a, 'pointerup', 150, 10, { button: 1 });
+  });
+
+  it('touch is left to native scrolling', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const sc = scrollerOf(container);
+    sc.scrollLeft = 300;
+    const empty = bodyOf(container);
+    press(empty, 'pointerdown', 200, 200, { pointerType: 'touch' });
+    press(empty, 'pointermove', 260, 200, { pointerType: 'touch' });
+    expect(sc.scrollLeft).toBe(300);
+  });
+});

@@ -61,15 +61,17 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    transform 100ms ease,
-    box-shadow 140ms ease,
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
+    transform 80ms var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
 }
 
+/* Press feedback: a 2% shrink over 80ms, on --ease-out so it lands at once and
+   springs back on release. Icon buttons carry the same rule below. */
 .ui-btn:active:not([aria-disabled='true']) {
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 /* DISABLED IS DRAWN, NOT FADED. It was `opacity: 0.5`, which is the state
@@ -140,7 +142,7 @@
    DARK, which is not an inconsistency — it is what the ladder has. tokens.css
    carries the measurement: the one rung past dark's hover fails the navy label
    at 3.99, and everything that clears the label sits within 1.3 of hover.
-   --c-accent-press encodes the choice; the 1px depression above is the channel
+   --c-accent-press encodes the choice; the 2% press scale above is the channel
    that is identical in both themes, which is why it is the one doing the work. */
 .ui-btn--primary:active:not(:disabled, [aria-disabled='true']) {
   background: var(--c-accent-press);
@@ -357,7 +359,7 @@
      the other, with every contrast pair still passing. A scrim has to darken
      in both themes, which is a job no text token can hold. */
   background: var(--c-scrim);
-  animation: ui-backdrop-in 160ms ease both;
+  animation: ui-backdrop-in var(--dur-2) var(--ease-out) both;
 }
 
 .ui-modal {
@@ -368,7 +370,7 @@
   max-height: calc(100vh - var(--sp-7) * 2);
   border-radius: var(--r-card);
   overflow: hidden;
-  animation: ui-modal-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ui-modal-in var(--dur-2) var(--ease-out) both;
 }
 
 /* NO OPAQUE-FILL OVERRIDE HERE ANY MORE. `.ui-modal.glass { background:
@@ -396,10 +398,60 @@
   }
 }
 
+/* The exit (Modal.tsx holds the dialog mounted through `is-closing`). Shorter than
+   the entrance and on --ease-in: a dismissal the user asked for should not make
+   them wait. Keyframes, not @starting-style + allow-discrete, because the element
+   is removed from the tree rather than hidden, so there is no display flip for a
+   discrete transition to hold open and no browser is left without the exit. */
+.ui-modal__backdrop.is-closing {
+  animation: ui-backdrop-out var(--dur-1) var(--ease-in) both;
+}
+
+.ui-modal__backdrop.is-closing .ui-modal {
+  animation: ui-modal-out var(--dur-1) var(--ease-in) both;
+}
+
+@keyframes ui-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-modal-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Reduced: no entrance, and the exit is a bare opacity fade (the panel's own
+   animation-name stays so Modal.tsx still gets its animationend). */
 @media (prefers-reduced-motion: reduce) {
   .ui-modal__backdrop,
   .ui-modal {
     animation: none;
+  }
+  .ui-modal__backdrop.is-closing {
+    animation: ui-backdrop-out var(--dur-1) linear both;
+  }
+  .ui-modal__backdrop.is-closing .ui-modal {
+    animation: ui-fade-out var(--dur-1) linear both;
+  }
+}
+
+@keyframes ui-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -794,7 +846,7 @@
   height: 20px;
   border-radius: var(--r-pill);
   background: var(--c-border-strong);
-  transition: background-color 120ms ease;
+  transition: background-color var(--dur-1) var(--ease-out);
 }
 
 .ui-toggle--on .ui-toggle__track {
@@ -818,7 +870,7 @@
   border-radius: var(--r-pill);
   background: var(--c-accent-text);
   box-shadow: var(--sh-1);
-  transition: transform 120ms ease;
+  transition: transform var(--dur-1) var(--ease-out);
 }
 
 .ui-toggle--on .ui-toggle__thumb {
@@ -946,11 +998,11 @@
   font-size: var(--fs-sm);
   color: var(--c-text);
   border-left: 3px solid var(--c-border-strong);
-  animation: ui-toast-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: ui-toast-in var(--dur-2) var(--ease-out);
 }
 
 .ui-toast.is-leaving {
-  animation: ui-toast-out 180ms ease forwards;
+  animation: ui-toast-out var(--dur-2) var(--ease-in) forwards;
 }
 
 .ui-toast__icon {
@@ -978,8 +1030,8 @@
   color: var(--c-text-faint);
   cursor: pointer;
   transition:
-    background-color 120ms ease,
-    color 120ms ease;
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
 }
 .ui-toast__close:hover {
   background: color-mix(in srgb, var(--c-text) 8%, transparent);
@@ -1035,5 +1087,223 @@
   .ui-toast,
   .ui-toast.is-leaving {
     animation: none;
+  }
+}
+
+/* ---- Motion primitives -------------------------------------------------------
+ *
+ * Durations and curves are tokens (styles/tokens.css: --dur-1..4, --ease-out /
+ * --ease-in / --ease-inout). Nothing here loops, nothing runs on page load, and
+ * every rule has its reduced-motion variant beside it.
+ */
+
+/* -- Collapse (ui/Collapse.tsx) ----------------------------------------------
+ *
+ * The wrapper is a one-row grid whose row animates 0fr <-> 1fr: the documented
+ * exception to "compositor only" (argued in Collapse.tsx). Resting geometry for
+ * every state except opening/open is the CLOSED one, and each state declares the
+ * transition it ARRIVES with, so a mid-close reopen reverses from where it is.
+ * Overflow is clipped only while the row is moving: at rest a menu or popover
+ * inside an open card must not be cut. */
+.ui-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.ui-collapse__inner {
+  min-height: 0;
+  transform: translateY(calc(-1 * var(--sp-1)));
+}
+
+.ui-collapse[data-state='closed'] {
+  display: none;
+}
+
+.ui-collapse[data-state='opening'],
+.ui-collapse[data-state='open'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.ui-collapse[data-state='open'] > .ui-collapse__inner,
+.ui-collapse[data-state='opening'] > .ui-collapse__inner {
+  transform: none;
+}
+
+.ui-collapse[data-state='opening'] {
+  transition:
+    grid-template-rows var(--dur-3) var(--ease-out),
+    opacity var(--dur-3) var(--ease-out);
+}
+
+.ui-collapse[data-state='opening'] > .ui-collapse__inner {
+  transition: transform var(--dur-3) var(--ease-out);
+}
+
+.ui-collapse[data-state='closing'] {
+  transition:
+    grid-template-rows var(--dur-2) var(--ease-in),
+    opacity var(--dur-2) var(--ease-in);
+}
+
+.ui-collapse[data-state='closing'] > .ui-collapse__inner {
+  transition: transform var(--dur-2) var(--ease-in);
+}
+
+.ui-collapse[data-state='enter-start'] > .ui-collapse__inner,
+.ui-collapse[data-state='opening'] > .ui-collapse__inner,
+.ui-collapse[data-state='closing'] > .ui-collapse__inner {
+  overflow: clip;
+}
+
+/* Reduced: opacity only, 120ms. The row does not move and nothing rises, so the
+   body is simply there (or not) and fades. While closing the row stays open so
+   the fade is seen; the unmount that follows is the only snap. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-collapse[data-state='opening'],
+  .ui-collapse[data-state='closing'] {
+    transition: opacity var(--dur-1) linear;
+  }
+  .ui-collapse[data-state='enter-start'],
+  .ui-collapse[data-state='opening'],
+  .ui-collapse[data-state='closing'] {
+    grid-template-rows: 1fr;
+  }
+  .ui-collapse[data-state='enter-start'] > .ui-collapse__inner,
+  .ui-collapse[data-state='opening'] > .ui-collapse__inner,
+  .ui-collapse[data-state='closing'] > .ui-collapse__inner {
+    transform: none;
+    transition: none;
+    overflow: visible;
+  }
+}
+
+/* -- .ui-enter ----------------------------------------------------------------
+ *
+ * For a panel that has just REPLACED another: a view switch (Team's tabs, a
+ * segmented control). Put it on the keyed panel:
+ *
+ *   <div key={view} className="ui-enter" role="tabpanel">…</div>
+ *
+ * The key matters: it is the remount that replays the animation. A fade and a
+ * 6px rise over --dur-2 says "this is new" without making anyone wait. It is a
+ * keyframe on the element's own mount, so it plays on first render too; apply it
+ * only to a panel whose swap is the change being shown, not to a page's first
+ * paint. Reduced: opacity only. */
+.ui-enter {
+  animation: ui-enter var(--dur-2) var(--ease-out) both;
+}
+
+@keyframes ui-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-enter {
+    animation: ui-enter-fade var(--dur-1) linear both;
+  }
+}
+
+@keyframes ui-enter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* -- Press on the modal's close control (the .ui-btn rule's sibling) ---------- */
+.ui-modal__close {
+  transition: transform 80ms var(--ease-out);
+}
+
+.ui-modal__close:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-modal__close {
+    transition: none;
+  }
+  .ui-modal__close:active {
+    transform: none;
+  }
+}
+
+/* -- SegSwitch indicator (ui/SegSwitch.tsx) -----------------------------------
+ *
+ * ONE element carries the pressed ground and slides between options. Until it
+ * has been measured (`data-measured`, set in a layout effect, so after SSR and
+ * before first client paint) the active option keeps recipes.css's own ground,
+ * which is also what a no-JS render shows. Specificity (0,3,0) outranks
+ * recipes.css's `.seg-switch__opt.is-active`, and this sheet loads after it. */
+.seg-switch--slide {
+  position: relative;
+}
+
+.seg-switch__ind {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--ind-w, 0);
+  transform: translateX(var(--ind-x, 0));
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  box-shadow: var(--sh-1);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.seg-switch--slide[data-measured] > .seg-switch__ind {
+  opacity: 1;
+}
+
+.seg-switch--slide[data-measured] > .seg-switch__opt {
+  position: relative;
+}
+
+.seg-switch--slide[data-measured] > .seg-switch__opt.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The slide is enabled one frame after the first measure (`data-anim`), so the
+   indicator appears in place instead of travelling in from the left edge. Width
+   animates alongside translateX because the options differ in width; it is a
+   tiny absolutely-positioned box, the one other layout-touching transition. */
+.seg-switch--slide[data-anim] > .seg-switch__ind {
+  transition:
+    transform var(--dur-3) var(--ease-out),
+    width var(--dur-3) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg-switch--slide[data-anim] > .seg-switch__ind {
+    transition: none;
+  }
+}
+
+/* Forced colors drops background and box-shadow, which would leave the active
+   tab with HighlightText on Canvas. Put the Highlight ground back on the option
+   itself (recipes.css's rule, which the override above outranks) and hide the
+   indicator. */
+@media (forced-colors: active) {
+  .seg-switch__ind {
+    display: none;
+  }
+  .seg-switch--slide[data-measured] > .seg-switch__opt.is-active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }

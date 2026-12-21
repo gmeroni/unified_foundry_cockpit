@@ -41,10 +41,8 @@ describe('Announcer', () => {
 
   it('carries what was announced', () => {
     render(<Announcer />);
-    act(() => announce('Q3 2026 selected. Project Estimates updated.'));
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Q3 2026 selected. Project Estimates updated.',
-    );
+    act(() => announce('Q3 2026 selected. Quotations updated.'));
+    expect(screen.getByRole('status')).toHaveTextContent('Q3 2026 selected. Quotations updated.');
   });
 
   it('REPLACES the previous message rather than stacking them', () => {

@@ -2,8 +2,8 @@
 
 /**
  * The table's row boxes: a data row, an add row, a group footer and the "Add
- * group" ghost row. Each renders at exactly the entry's height inside a CSS grid
- * whose columns come from `--tl-cols` on the pane, so every row lines up with the
+ * group" ghost row. Each renders at exactly the entry's height as a flex row whose
+ * cell widths come from `--tl-w-<column>` on the pane, so every row lines up with the
  * header and with the Gantt pane's row of the same index.
  *
  * ONE FOCUS STOP PER ROW, ONE ROW HOLDS IT. The cell that is the grid's roving
@@ -383,7 +383,11 @@ export function FooterRowView({ entry, cols }: { entry: FooterEntry; cols: Colum
             key={col}
             role="gridcell"
             className={`tl-tcell tl-tcell--${col}${right ? ' is-right' : ''}`}
-            style={col === 'start' && startAndEnd ? { gridColumn: 'span 2' } : undefined}
+            style={
+              col === 'start' && startAndEnd
+                ? { flexBasis: 'calc(var(--tl-w-start) + var(--tl-w-end))' }
+                : undefined
+            }
           >
             {content}
           </div>

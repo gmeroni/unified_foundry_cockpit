@@ -1,5 +1,5 @@
 /*
- * projectSections.css — the Project Estimates list, grouped.
+ * projectSections.css — the Quotations list, grouped.
  *
  * Two things live here: the section headings that split the selected quarter's
  * cards into Contracted / Pipeline / Descoped / Not yet priced, and the
@@ -121,7 +121,7 @@
   border-top: 5px solid transparent;
   border-bottom: 5px solid transparent;
   border-left: 7px solid currentColor;
-  transition: transform 120ms ease;
+  transition: transform var(--dur-2) var(--ease-out);
   transform-origin: 30% 50%;
 }
 
@@ -129,10 +129,16 @@
   transform: rotate(90deg);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dm-disclosure__chevron {
-    transition: none;
-  }
+/* The shelf opens inside a <Collapse> (EstimatesSections.tsx). The gap that
+   .dm-sect would put above the list is padding inside the clipped box instead,
+   so it grows with the row rather than popping open when the shelf is asked
+   for. Reduced motion for the chevron is in demand.css, next to the others. */
+.dm-sect--archived {
+  gap: 0;
+}
+
+.dm-sect__shelf {
+  padding-top: var(--sp-3);
 }
 
 /* ---- The card column ------------------------------------------------------
@@ -145,4 +151,23 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
+}
+
+/* ---- Bulk changes snap ----------------------------------------------------
+ *
+ * ProjectList sets `.pc-bulk` on the column when more than a handful of cards
+ * flip in one commit (Expand all / Collapse all). Forty heights animating at
+ * once is jank, and a wall of motion encodes nothing: each card says the same
+ * thing, so none of them is worth watching. Transitions and the header fade are
+ * switched off for every descendant; <Collapse>'s own timer (duration + 50ms)
+ * still completes each state, so the cards end exactly where they would have.
+ * The class is held a little longer than that timer and then removed. */
+.pc-bulk .ui-collapse[data-state],
+.pc-bulk .ui-collapse[data-state] > .ui-collapse__inner,
+.pc-bulk .project-card__chevron {
+  transition: none;
+}
+
+.pc-bulk .project-card.pc-swap .project-card__header > :not(.project-card__lead) {
+  animation: none;
 }

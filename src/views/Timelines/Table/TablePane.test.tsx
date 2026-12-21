@@ -3,11 +3,11 @@
 // (and their refusals), selection, collapse, sort, add rows, the row menu and the
 // read-only state. People and rows are invented.
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { TlPerson, TlRow } from '@/domain/timelines';
+import type { TlDependency, TlPerson, TlRow } from '@/domain/timelines';
 import {
   BoardProvider,
   WorkspaceProvider,
@@ -16,7 +16,7 @@ import {
 } from '@/state/timelines';
 import type { ViewMode, ViewPrefs } from '@/state/timelines';
 import { loadedStore, leaf, row, WRITE } from '@/state/timelines/testkit';
-import { wd } from '@/engine/timelines/testkit';
+import { dep, wd } from '@/engine/timelines/testkit';
 import { useRowModel } from '../Board/useRowModel';
 import { TablePane } from './TablePane';
 
@@ -52,6 +52,8 @@ interface MountOpts {
   layout?: ViewMode;
   prefs?: Partial<ViewPrefs>;
   width?: number;
+  deps?: TlDependency[];
+  dependencyMode?: 'none' | 'flexible' | 'strict';
 }
 
 function Host({
@@ -90,7 +92,12 @@ function Host({
 
 async function mount(opts: MountOpts = {}) {
   const level = opts.level ?? 'write';
-  const h = await loadedStore(fixture(), [], {}, { access: { ...WRITE, level } });
+  const h = await loadedStore(
+    fixture(),
+    opts.deps ?? [],
+    { dependencyMode: opts.dependencyMode ?? 'flexible' },
+    { access: { ...WRITE, level } },
+  );
   h.server.workspace.people = [person('p1', 'Person A'), person('p2', 'Person B')];
   const ws = createWorkspaceStore({ api: h.server.api, bus: h.bus });
   await ws.getState().load();
@@ -171,9 +178,93 @@ describe('structure', () => {
     expect(rowEl('a').querySelector('[data-nav-col="owner"]')).toBeNull();
   });
 
-  it('fits columns to a split pane and offers the rest', async () => {
+  it('keeps every column in a split pane and scrolls them with a proxy scrollbar', async () => {
     await mount({ layout: 'split', width: 520 });
-    expect(screen.getByRole('button', { name: /^\+\d+ columns?$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^\+\d+ columns?$/ })).toBeNull();
+    // Columns past the pane are rendered, not dropped.
+    expect(cell('a', 'pct')).toBeInTheDocument();
+    const bar = document.querySelector('.tl-hscroll') as HTMLElement;
+    expect(bar).toHaveAttribute('aria-hidden', 'true');
+    expect(bar.querySelector('[tabindex]')).toBeNull();
+    // -1, not absent: Chrome 130+ makes a scroller with no focusable child a tab
+    // stop of its own, and this one is aria-hidden.
+    expect(bar.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('moves the scrolling columns with --tl-tx when the proxy scrolls', async () => {
+    await mount({ layout: 'split', width: 520 });
+    const pane = document.querySelector('.tl-table') as HTMLElement;
+    const bar = document.querySelector('.tl-hscroll') as HTMLElement;
+    bar.scrollLeft = 90;
+    bar.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(pane.style.getPropertyValue('--tl-tx')).toBe('90px'));
+  });
+
+  it('turns a sideways wheel into proxy travel and leaves a vertical wheel alone', async () => {
+    await mount({ layout: 'split', width: 520 });
+    const pane = document.querySelector('.tl-table') as HTMLElement;
+    const bar = document.querySelector('.tl-hscroll') as HTMLElement;
+    const side = new WheelEvent('wheel', {
+      deltaX: 40,
+      deltaY: 2,
+      cancelable: true,
+      bubbles: true,
+    });
+    pane.dispatchEvent(side);
+    expect(side.defaultPrevented).toBe(true);
+    expect(bar.scrollLeft).toBe(40);
+    const vertical = new WheelEvent('wheel', { deltaY: 40, cancelable: true, bubbles: true });
+    pane.dispatchEvent(vertical);
+    expect(vertical.defaultPrevented).toBe(false);
+    const shift = new WheelEvent('wheel', {
+      deltaY: 10,
+      shiftKey: true,
+      cancelable: true,
+      bubbles: true,
+    });
+    pane.dispatchEvent(shift);
+    expect(shift.defaultPrevented).toBe(true);
+  });
+
+  it('has no proxy scrollbar in the table layout, which scrolls natively', async () => {
+    await mount({ layout: 'table', width: 520 });
+    expect(document.querySelector('.tl-hscroll')).toBeNull();
+  });
+
+  it('puts the ID header in the sort cycle in the split layout', async () => {
+    const { user, prefs } = await mount({ layout: 'split', width: 520 });
+    await user.click(screen.getByRole('button', { name: 'ID' }));
+    expect(prefs().sort).toEqual({ column: 'num', direction: 'asc' });
+  });
+
+  it('sizes every cell from its --tl-w custom property and keeps the sticky offsets in step', async () => {
+    await mount({ prefs: { ...defaultViewPrefs(), hiddenColumns: [], columnWidths: { num: 80 } } });
+    const pane = document.querySelector('.tl-table') as HTMLElement;
+    expect(pane.style.getPropertyValue('--tl-w-num')).toBe('80px');
+    expect(pane.style.getPropertyValue('--tl-left-name')).toBe('128px');
+  });
+
+  it('marks a strict link with a lock and the word, and leaves a flexible one plain', async () => {
+    await mount({
+      deps: [dep('a', 'b', 'FS', 0, 'strict'), dep('g', 'b', 'SS', 2, null)],
+    });
+    const text = cell('b', 'predecessors');
+    expect(text).toHaveTextContent('#2 FS');
+    expect(text).toHaveTextContent('#1 SS +2');
+    const locks = text.querySelectorAll('.tl-preds__lock');
+    expect(locks).toHaveLength(1);
+    expect(locks[0]).toHaveTextContent('strict');
+    expect(locks[0].querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('follows the board default for a link with no strictness of its own', async () => {
+    await mount({ deps: [dep('a', 'b')], dependencyMode: 'strict' });
+    expect(cell('b', 'predecessors').querySelectorAll('.tl-preds__lock')).toHaveLength(1);
+  });
+
+  it('names the column Dependencies', async () => {
+    await mount();
+    expect(screen.getByRole('columnheader', { name: /Dependencies/ })).toBeInTheDocument();
   });
 
   it('highlights the search text in names', async () => {
@@ -422,6 +513,34 @@ describe('selection, collapse, sort, add', () => {
     await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' }));
     expect(prefs().hiddenColumns).toContain('owner');
     expect(screen.queryByRole('button', { name: 'Owner' })).toBeNull();
+  });
+
+  it('resets every column width from the Columns menu', async () => {
+    const { user, prefs } = await mount({
+      prefs: { ...defaultViewPrefs(), hiddenColumns: [], columnWidths: { owner: 200 } },
+    });
+    await user.click(screen.getByRole('button', { name: 'Columns' }));
+    const menu = await screen.findByRole('menu', { name: 'Columns' });
+    await user.click(within(menu).getByRole('menuitem', { name: 'Reset column widths' }));
+    expect(prefs().columnWidths).toEqual({});
+  });
+
+  it('resizes a column with the arrow keys', async () => {
+    const { prefs } = await mount();
+    const sep = screen.getByRole('separator', { name: 'Resize Owner' });
+    sep.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(prefs().columnWidths.owner).toBe(144);
+  });
+
+  it('a click on a column edge, with no drag, saves no width', async () => {
+    // In split the compact width is what is drawn; saving it on a stray click
+    // would pin it into the Table layout as if the person had chosen it.
+    const { prefs } = await mount({ layout: 'split', width: 520 });
+    const sep = screen.getByRole('separator', { name: 'Resize Status' });
+    fireEvent.pointerDown(sep, { button: 0, clientX: 100, pointerId: 1 });
+    fireEvent.pointerUp(sep, { button: 0, clientX: 100, pointerId: 1 });
+    expect(prefs().columnWidths).toEqual({});
   });
 });
 

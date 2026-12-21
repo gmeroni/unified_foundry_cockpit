@@ -85,7 +85,7 @@ export function Contract() {
       <div className="card">
         <EmptyState
           title="No horizon to contract against"
-          hint="Give a project an estimate month in Project Estimates and this page gets a ledger."
+          hint="Give a project an estimate month in Quotations and this page gets a ledger."
         />
       </div>
     );
@@ -133,7 +133,7 @@ export function Contract() {
 
       <div className="layout page-inset">
         <div>
-          <WorkOrderLedger model={model} />
+          <WorkOrderLedger model={model} projects={data.projects} today={today} />
         </div>
         <aside>
           <ExposureRail model={model} />

@@ -248,7 +248,7 @@ export const CATALOGUE: readonly CatalogueBlock[] = [
           another agent’s this week.
         </Invention>
         <div className="statecat__stack">
-          <Specimen caption="Project Estimates, when the dataset holds no projects. The one that names a missing record rather than a filter, which is why it is the only one of the three with a filled control.">
+          <Specimen caption="Quotations, when the dataset holds no projects. The one that names a missing record rather than a filter, which is why it is the only one of the three with a filled control.">
             <EmptyState
               title="No projects yet"
               hint="Demand starts with a project. Add one and the skill estimate grid opens with it."

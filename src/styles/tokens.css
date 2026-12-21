@@ -313,6 +313,30 @@
   --sp-8: 64px;
   --sp-9: 96px;
 
+  /* ---- Motion: a short scale on purpose ----
+     DESIGN.md's rule is that every animation encodes a change, so there are
+     four durations named for what moves and three curves, and nothing else.
+       --dur-1  120ms  colour and border on hover/press
+       --dur-2  180ms  a pop, a chevron turn, a collapse closing
+       --dur-3  260ms  a disclosure opening, a drawer, a sliding indicator
+       --dur-4  360ms  a morph: one figure becoming another
+     Exits are shorter than entrances (a close the user asked for should not
+     make them wait), which is why --dur-2 closes what --dur-3 opened.
+       --ease-out    entrances; the curve the app already typed by hand, so
+                     adopting the token changes nothing visible
+       --ease-in     exits: leaving accelerates away
+       --ease-inout  a thing that moves from one place to another and stays
+     Linear is for the spinner only and stays a literal there. These are not
+     colours, so there is no dark arm. Every consumer pairs its motion with a
+     prefers-reduced-motion variant next to it. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 260ms;
+  --dur-4: 360ms;
+
   /* ---- Radius (one scale rule: inputs=--r-input, cards=--r-card, pills=--r-pill, chips=--r-sm) ----
      --r-sm and --r-input are one value and two names: Stripe Apps gives a chip
      and a field the same 6px, and the two names say which rule a call site is

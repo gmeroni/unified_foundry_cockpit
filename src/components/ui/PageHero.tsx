@@ -50,6 +50,17 @@
 // keeps `wordmark.left === h1.left` — the rule DESIGN.md kept when the
 // wrap-edge one stopped holding — which full bleed would break at every width.
 //
+// THE `scope` SLOT is the quarter switch (components/QuarterScope.tsx, ScopeSwitch
+// .tsx). It is the FIRST thing in the eyebrow row, ahead of the sentence that
+// names the scope, so the control that changes the scope is read with that
+// sentence and sits at the wordmark's and the h1's x, instead of in the hero's far
+// corner where a 3440 reader never finds it. The row is a wrapping flex line; a
+// hero without a scope keeps the plain <p>. `scopeKey` is the morph: when it
+// changes the figures and the headline remount under `.ui-enter` (a fade and a
+// 6px rise) so a new quarter is SEEN arriving. It is undefined until the user
+// first changes quarter, and that is what keeps the first paint still:
+// `.ui-enter` plays on mount, so it is only ever applied once there is a key.
+//
 // ONE FILLED PILL. `primary` is it. A second one is two primaries, which is
 // why `secondary` renders as a text link and cannot be talked into a button.
 
@@ -123,6 +134,13 @@ export interface PageHeroAction {
 export interface PageHeroProps {
   /** 'Q3 2026 · Jul to Sep · 9 skills · 27 cells'. Scope, not a title. */
   eyebrow?: ReactNode;
+  /** The scope control, rendered first in the eyebrow row. See the header. */
+  scope?: ReactNode;
+  /**
+   * Changes when the scope changes BY THE USER; undefined before the first
+   * change. Remounts the figures and the headline under `.ui-enter`.
+   */
+  scopeKey?: string;
   /**
    * THE CLAIM. Computed by the view from the data on screen. Required, and
    * there is no default, because a default would be a sentence nobody checked.
@@ -194,6 +212,8 @@ function Figure({ figure }: { figure: HeroFigure }) {
 
 export function PageHero({
   eyebrow,
+  scope,
+  scopeKey,
   headline,
   lede,
   register = 'compact',
@@ -209,8 +229,17 @@ export function PageHero({
     <header className={`hero hero--${register}`}>
       <div className="hero__cols">
         <div className="hero__copy">
-          {eyebrow != null ? <p className="eyebrow hero__eyebrow">{eyebrow}</p> : null}
-          <h1 className="hero__h1">{headline}</h1>
+          {scope != null ? (
+            <div className="eyebrow hero__eyebrow hero__eyebrow--scope">
+              {scope}
+              {eyebrow != null ? <span className="hero__eyebrow-text">{eyebrow}</span> : null}
+            </div>
+          ) : eyebrow != null ? (
+            <p className="eyebrow hero__eyebrow">{eyebrow}</p>
+          ) : null}
+          <h1 className={`hero__h1${scopeKey ? ' ui-enter' : ''}`} key={scopeKey}>
+            {headline}
+          </h1>
           {lede != null ? <p className="hero__lede">{lede}</p> : null}
           {primary || secondary ? (
             <div className="hero__cta">
@@ -222,7 +251,8 @@ export function PageHero({
 
         {figures && figures.length > 0 ? (
           <div
-            className={`figs${cols === 2 && figures.length % 2 === 1 ? ' figs--odd' : ''}`}
+            key={scopeKey}
+            className={`figs${cols === 2 && figures.length % 2 === 1 ? ' figs--odd' : ''}${scopeKey ? ' ui-enter' : ''}`}
             style={figsStyle}
           >
             {figures.map((f) => (

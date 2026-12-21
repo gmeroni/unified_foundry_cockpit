@@ -263,7 +263,7 @@ test('the contract rule and the cover cliff are the same vertical line', async (
   expect(cutBox!.y).toBeLessThan(laneBox!.y);
 });
 
-test('a bar opens that project on Project Estimates', async ({ page }) => {
+test('a bar opens that project on Quotations', async ({ page }) => {
   await gotoRoute(page, 'roadmap');
 
   const first = page.locator('[data-rm="bar"]').first();

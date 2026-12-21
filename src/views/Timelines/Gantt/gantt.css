@@ -221,6 +221,9 @@
 
 .tl-root .tl-gantt__body {
   position: relative;
+  /* Empty body is a handle: grab it and the board moves (useGanttInteractions,
+     pan.ts). Bars and handles set their own cursors, which beat this one. */
+  cursor: grab;
 }
 
 .tl-root .tl-gantt__calendar {
@@ -762,6 +765,15 @@
 .tl-root .tl-ms[data-dragging] {
   z-index: 3;
   cursor: grabbing;
+}
+
+/* Panning: the whole pane shows the closed hand (pointer capture keeps the pane the
+   cursor's owner), and nothing selects as the hand sweeps over text. Declared after
+   the bar rules so it wins their tie. No motion here, so no reduced variant. */
+.tl-root .tl-gantt.is-panning,
+.tl-root .tl-gantt.is-panning * {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .tl-root .tl-gantt[data-gesture='link'] [data-dragging] {

@@ -33,6 +33,7 @@ import {
   type FieldPatch,
   type TlBoardEditable,
   type TlBoardOp,
+  type TlDepStrictness,
   type TlOpBatch,
   type TlPersonEditable,
   type TlPlacement,
@@ -286,9 +287,11 @@ const SETTINGS_FIELDS: Spec<TlWorkspaceSettings> = {
   adoBaseUrl: httpsUrl,
 };
 
-const DEP_FIELDS: Spec<{ type: string; lagDays: number }> = {
+const DEP_FIELDS: Spec<{ type: string; lagDays: number; strictness: string | null }> = {
   type: oneOf(TL_DEP_TYPES),
   lagDays: int(-LAG_MAX, LAG_MAX),
+  // null = follow the board's mode
+  strictness: oneOf(['flexible', 'strict'], { nullable: true }),
 };
 
 // ---------------------------------------------------------------------------
@@ -449,7 +452,15 @@ function boardOp(raw: unknown, at: string, e: Errors): TlBoardOp | undefined {
       const succId = field(dep.succId, id(), `${at}.dep.succId`, e);
       const type = field(dep.type, DEP_FIELDS.type, `${at}.dep.type`, e);
       const lagDays = field(dep.lagDays, DEP_FIELDS.lagDays, `${at}.dep.lagDays`, e);
-      if ([depId, predId, succId, type, lagDays].some((v) => v === undefined)) return undefined;
+      // Absent = null: a client that predates per-link strictness still works.
+      const strictness = field(
+        dep.strictness === undefined ? null : dep.strictness,
+        DEP_FIELDS.strictness,
+        `${at}.dep.strictness`,
+        e,
+      );
+      if ([depId, predId, succId, type, lagDays, strictness].some((v) => v === undefined))
+        return undefined;
       return {
         kind: 'dep.create',
         dep: {
@@ -458,6 +469,7 @@ function boardOp(raw: unknown, at: string, e: Errors): TlBoardOp | undefined {
           succId: succId as string,
           type: type as 'FS' | 'SS' | 'FF' | 'SF',
           lagDays: lagDays as number,
+          strictness: strictness as TlDepStrictness | null,
         },
       };
     }
@@ -469,7 +481,11 @@ function boardOp(raw: unknown, at: string, e: Errors): TlBoardOp | undefined {
         : {
             kind: 'dep.update',
             id: depId,
-            fields: fields as FieldPatch<{ type: 'FS' | 'SS' | 'FF' | 'SF'; lagDays: number }>,
+            fields: fields as FieldPatch<{
+              type: 'FS' | 'SS' | 'FF' | 'SF';
+              lagDays: number;
+              strictness: TlDepStrictness | null;
+            }>,
           };
     }
     case 'baseline.create': {

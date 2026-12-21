@@ -133,6 +133,33 @@ type Theme = 'light' | 'dark';
 const THEMES: readonly Theme[] = ['light', 'dark'];
 
 /**
+ * WAIT OUT THE PAGE'S OWN ENTRANCE BEFORE MEASURING. `<main>` fades in from
+ * opacity 0 on every navigation (AppShell.css, `shell-fade-in`, --dur-3), and a
+ * quarter switch remounts the hero under `.ui-enter`. `settle` waits a fixed
+ * 300ms from when the test asks, not from when the animation starts, and a CSS
+ * animation holds its first keyframe until the page paints a frame. On a busy
+ * runner that frame came late: the probe read every glyph on the route at
+ * opacity 0 and reported ink on identical ground, 1.00:1, for all of them
+ * (roadmap on main 2026-12-18, roster on PR #46 2026-12-21; both green on
+ * rerun of the same commit).
+ *
+ * These elements' own animations only, never `document.getAnimations()`: the
+ * probe's `settle` records why a whole-document wait cost minutes. A cancelled
+ * animation rejects `finished`; that also means it is no longer playing.
+ *
+ * A string, not a function, like frame.spec.ts's: this file compiles under
+ * tsconfig.node.json, which has no DOM lib.
+ */
+async function entranceDone(page: Page): Promise<void> {
+  await page.evaluate(`(async () => {
+    const animations = Array.from(
+      document.querySelectorAll('main.shell__content, .ui-enter'),
+    ).flatMap((el) => el.getAnimations());
+    await Promise.all(animations.map((a) => a.finished.catch(() => undefined)));
+  })()`);
+}
+
+/**
  * The key app/theme-script.tsx reads before first paint.
  *
  * A THIRD COPY OF THIS STRING, and the other two are deliberate: that file's
@@ -229,9 +256,18 @@ test.describe('every rendered pixel behind every glyph', () => {
           `the app should have read ${THEME_KEY} and rendered ${theme}`,
         ).toHaveAttribute('data-theme', theme);
 
+        // Financials settings opens with every panel folded to its header. The
+        // bodies are where the inputs and tables are, so open them all: a
+        // sweep that measured six headers would be green and blind.
+        if (route === 'data') {
+          await page.getByRole('button', { name: 'Expand all' }).click();
+          await expect(page.getByRole('spinbutton').first()).toBeVisible();
+        }
+
         // Fonts, and the 70ms colour transitions a theme carries — the probe's
         // own header records measuring an INTERPOLATED link colour by reading
         // in the same tick as the flip. Shared, so both gates wait the same.
+        await entranceDone(page);
         await settle(page);
 
         const { fails, checked } = await measure(page, { exempt: EXEMPT });
@@ -338,6 +374,7 @@ test.describe('every rendered pixel behind every glyph', () => {
             `the app should have read ${THEME_KEY} and rendered ${theme}`,
           ).toHaveAttribute('data-theme', theme);
           await page.waitForLoadState('networkidle');
+          await entranceDone(page);
           await settle(page);
           const { fails, checked } = await measure(page, { exempt: EXEMPT });
           results.push({ name: surface.name, fails, checked });
@@ -348,6 +385,7 @@ test.describe('every rendered pixel behind every glyph', () => {
         await page.locator(`[data-bar-id="${board.rows.handover}"]`).focus();
         await page.keyboard.press('Enter');
         await expect(page.getByRole('dialog', { name: 'Item details' })).toBeVisible();
+        await entranceDone(page);
         await settle(page);
         const drawer = await measure(page, { exempt: EXEMPT });
         // ONLY THE DIALOG'S OWN TEXT COUNTS HERE. The modal drawer sits over the board, and

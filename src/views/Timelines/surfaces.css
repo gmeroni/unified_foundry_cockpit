@@ -458,9 +458,24 @@
   align-items: center;
   gap: var(--sp-2);
   min-block-size: 40px;
-  padding: 0 var(--sp-2);
+  padding: var(--sp-2);
   border: var(--keyline);
   border-radius: var(--r-sm);
+}
+
+/* The lag stepper keeps its own size here. Table/table.css gives every
+   .tl-stepper `width: 100%` for the cell editor, and at the same weight it
+   stretched this one across the whole row. (0,3,0) wins without !important. */
+.tl-root .tl-dep .tl-stepper {
+  inline-size: auto;
+  flex: none;
+}
+
+/* One line of plain help under the controls: what this link will do. */
+.tl-root .tl-dep__help {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--fs-sm);
 }
 
 .tl-root .tl-dep__name {

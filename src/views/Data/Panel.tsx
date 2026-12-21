@@ -20,6 +20,14 @@
 // contents and these heads read the same `PANELS` array in dataModel.ts, so a
 // panel cannot be on the page and missing from the list.
 //
+// EVERY PANEL ON THIS PAGE COLLAPSES, and the header is the disclosure: a <button
+// aria-expanded aria-controls> inside the <h3> (the accessible accordion
+// pattern), a one-line summary beside it that says what the panel holds while it
+// is shut, and a chevron that turns. Open state, its memory and the links that
+// open a panel live in panelState.tsx; the summaries are computed in
+// dataModel.ts. The description, the body and the footnote all sit inside the
+// Collapse, so a closed panel is one row.
+//
 // ONE PANEL IS HOSTED ELSEWHERE, and the type says so. The DevOps conversion is
 // built from this furniture but renders on Delivery Monitor's settings page
 // (/plans/settings), where there is no list to be numbered in. A panel whose id is
@@ -28,7 +36,9 @@
 // it sits straight under the h1, with no band claim between them.
 
 import type { ReactNode } from 'react';
+import { Collapse, ChevronIcon } from '@/components/ui';
 import { PANELS, type PanelId } from './dataModel';
+import { usePanels } from './panelContext';
 
 /** A panel of this page, titled and numbered by PANELS, or one hosted on another page. */
 type PanelHead = { id: PanelId; title?: never } | { id: string; title: string };
@@ -43,25 +53,80 @@ export type PanelProps = PanelHead & {
 
 export function Panel({ id, title, description, footnote, children }: PanelProps) {
   const meta = PANELS.find((p) => p.id === id);
+  const panels = usePanels();
   const headingId = `panel-${id}-h`;
+  const bodyId = `panel-${id}-b`;
+  const summaryId = `panel-${id}-s`;
   const Heading = meta ? 'h3' : 'h2';
-  return (
-    <section className="card dpanel" id={id} aria-labelledby={headingId}>
-      <div className="dpanel__h">
-        {meta ? (
-          <span className="dpanel__n num" aria-hidden="true">
-            {meta.n}
-          </span>
-        ) : null}
-        <div>
-          <Heading className="dpanel__t" id={headingId}>
-            {title ?? meta?.title}
-          </Heading>
-          <p className="dpanel__d">{description}</p>
-        </div>
-      </div>
+  const name = title ?? meta?.title;
+
+  const body = (
+    <>
+      <p className="dpanel__d">{description}</p>
       <div className="dpanel__b">{children}</div>
       {footnote != null ? <p className="dpanel__f">{footnote}</p> : null}
+    </>
+  );
+
+  // Hosted elsewhere, or mounted alone: open, no toggle (see panelState.tsx).
+  if (!meta || !panels) {
+    return (
+      <section className="card dpanel" id={id} aria-labelledby={headingId}>
+        <div className="dpanel__h">
+          {meta ? (
+            <span className="dpanel__n num" aria-hidden="true">
+              {meta.n}
+            </span>
+          ) : null}
+          <div>
+            <Heading className="dpanel__t" id={headingId}>
+              {name}
+            </Heading>
+          </div>
+        </div>
+        {body}
+      </section>
+    );
+  }
+
+  const open = panels.isOpen(id);
+  return (
+    <section
+      className={`card dpanel dpanel--collapsible${open ? ' is-open' : ''}`}
+      id={id}
+      aria-labelledby={headingId}
+    >
+      <div className="dpanel__h">
+        <span className="dpanel__n num" aria-hidden="true">
+          {meta.n}
+        </span>
+        {/* THE HEADING CONTAINS THE BUTTON, and the button holds only the title:
+            the heading's name stays exactly "Work Order registry" open or
+            closed (the e2e landmark), and the summary is read as the button's
+            description rather than glued into its name. The button's ::after
+            stretches over the whole header, so the row is the target. */}
+        <Heading className="dpanel__t" id={headingId}>
+          <button
+            type="button"
+            className="dpanel__tg"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            aria-describedby={summaryId}
+            onClick={() => panels.toggle(id as PanelId)}
+          >
+            {name}
+          </button>
+        </Heading>
+        <span className="dpanel__s" id={summaryId}>
+          {panels.summaries[id as PanelId]}
+        </span>
+        <span className="dpanel__c" aria-hidden="true">
+          <ChevronIcon dir="down" size={16} />
+        </span>
+      </div>
+      <Collapse open={open} id={bodyId} className="dpanel__wrap">
+        {body}
+      </Collapse>
     </section>
   );
 }
