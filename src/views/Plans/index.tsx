@@ -89,9 +89,16 @@ function holdsAnchor(group: DeliveryGroup, anchor: string): boolean {
 
 const EMPTY_MD: Map<ID, number> = new Map();
 
-/** The feed's quoted man-days as the id -> man-days map the models read. */
+/**
+ * The feed's quoted man-days as the id -> man-days map the models read. A
+ * project with no quote is left out, never 0: the engine reads absent as
+ * "not quoted" (src/engine/burn.ts `groupTotals`).
+ */
 function quotedMDOf(projects: readonly MonitorProject[] | undefined): Map<ID, number> {
-  return projects === undefined ? EMPTY_MD : new Map(projects.map((p) => [p.id, p.quotedMD]));
+  if (projects === undefined) return EMPTY_MD;
+  const out = new Map<ID, number>();
+  for (const p of projects) if (p.quotedMD !== null) out.set(p.id, p.quotedMD);
+  return out;
 }
 
 // Links cannot be saved from this page (see the header).

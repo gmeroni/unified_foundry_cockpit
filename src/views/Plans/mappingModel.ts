@@ -27,7 +27,8 @@
 // already multiplied by `mdPerSp`, but every figure here is summed from
 // `devopsImport.payload.items`, which are raw: a tag row says "71 SP" and
 // DevOps agrees, whatever the conversion factor. Man-days appear only for the
-// quotations (`projectMD`), which are man-days in the first place.
+// quotations (`projectMD`: each one's client Estimate in man-days, the feed's
+// `quotedMD`), which are man-days in the first place.
 //
 // STORIES ARE COUNTED TWO WAYS, and each is labelled by what it is:
 //   a tag row     the live stories that CARRY the tag; for a RULE, the stories

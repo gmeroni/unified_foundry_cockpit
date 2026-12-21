@@ -2,19 +2,24 @@
 // screen, and who is never shown it.
 //
 // A QUOTATION IS A COCKPIT PROJECT. The picker lists `state.projects`, so the
-// quotations here are the committed seed's own (db/seed.sql: "Atlas Consolidation"
-// quoted at 185.4 MD, "Beacon Rollout" at 57.8). Nothing is invented and nothing is
-// written to the cockpit snapshot: linking only adds a row to the board, which is
-// why this file needs no `writeState` and does not disturb `pristineStore`.
+// quotations here are the committed seed's own (db/seed.sql: "Atlas Consolidation",
+// "Beacon Rollout"). Nothing is invented and nothing is written to the cockpit
+// snapshot: linking only adds a row to the board, which is why this file needs no
+// `writeState` and does not disturb `pristineStore`.
 //
-// THE STRIP NEEDS A DEVOPS EXTRACT TO SHOW A QUOTED FIGURE. Without one the burn
-// block is null by design (src/engine/timelines/commercial.ts) and "Quoted" prints
-// an em dash with the spoken reason "not priced yet" even though the quotation has a
-// price -- the board has nothing to measure it against. So the test imports one the
-// way the app does, through POST /api/plans: two user stories tagged with the
-// project's name, 20 MD closed and 10 MD still open. The arithmetic the strip then
-// shows is fixed by the seed and the extract and by nothing about today's date:
-// 185.4 quoted - 30 backlog = 155.4 MD headroom, 20 MD burned.
+// THE QUOTE IS THE CLIENT ESTIMATE, AND THE SEED HAS NONE. "Quoted" is the client
+// Estimate in man-days (src/derive/project.ts `quotedMDByProject`), never the
+// planned staffing (`projectMD`, 185.4 MD for Atlas). Every seeded project's
+// Estimate is null, so the honest strip says "not priced yet" and gives no
+// headroom -- and until 2026-12-21 it printed the 185.4 planned man-days as the
+// quote, which is the bug this pins. The positive path (an Estimate, a quoted
+// figure, a headroom) is pinned on PGlite in server/timelines/commercial.test.ts.
+//
+// THE BURN SIDE NEEDS A DEVOPS EXTRACT. So the test imports one the way the app
+// does, through POST /api/plans: two user stories tagged with the project's
+// name, 20 MD closed and 10 MD still open, no closed dates and so no rate. The
+// strip then shows 20 MD burned and 10 MD remaining, fixed by the extract and by
+// nothing about today's date.
 //
 // THE CHIP'S SECOND HALF IS THE ONE THING THAT DEPENDS ON THE CALENDAR: the seeded
 // work order for this quotation is in Q3.26, so the chip reads "Pipeline" in every
@@ -90,7 +95,7 @@ async function linkedBoard(
 test.describe('as an admin', () => {
   test.use({ storageState: STORAGE_STATE.admin });
 
-  test('a linked quotation shows the quoted MD, the headline and the chip', async ({
+  test('a linked quotation with no Estimate is not priced, never quoted at its planned MD', async ({
     page,
     playwright,
     baseURL,
@@ -100,10 +105,13 @@ test.describe('as an admin', () => {
 
     const strip = page.getByRole('region', { name: 'Commercial' });
     await expect(strip).toBeVisible();
-    // The headline sentence, then the figure it is built from.
-    await expect(strip.locator('.tl-strip__headline')).toHaveText('Headroom 155.4 MD');
+    // No quote, so no headroom: the headline falls through to what is left.
+    await expect(strip.locator('.tl-strip__headline')).toHaveText(
+      'No burn rate yet · 10 MD remaining',
+    );
     const quoted = strip.locator('.tl-strip__fig').filter({ hasText: 'Quoted' });
-    await expect(quoted).toContainText('185.4 MD');
+    await expect(quoted).toContainText('—');
+    await expect(quoted).not.toContainText('185.4');
     await expect(quoted).toContainText('from 1 linked quotation');
     await expect(strip.locator('.tl-strip__fig').filter({ hasText: 'Burned' })).toContainText(
       '20 MD',
@@ -119,12 +127,16 @@ test.describe('as an admin', () => {
     const res = await admin.get(TIMELINES_API.commercial(board.id));
     expect(res.status()).toBe(200);
     const body = (await res.json()) as {
-      quotations: { id: string; quotedMd: number | null }[];
-      burn: { quotedMd: number; headroomMd: number } | null;
+      quotations: { id: string; quotedMd: number | null; quotedEur: number | null }[];
+      burn: { quotedMd: number | null; headroomMd: number | null; burnedMd: number } | null;
     };
-    expect(body.quotations.map((q) => [q.id, q.quotedMd])).toEqual([['prj-01', 185.4]]);
-    expect(body.burn?.quotedMd).toBe(185.4);
-    expect(body.burn?.headroomMd).toBe(155.4);
+    // The seed has no client Estimate: nothing is quoted, in days or in euros.
+    expect(body.quotations.map((q) => [q.id, q.quotedMd, q.quotedEur])).toEqual([
+      ['prj-01', null, null],
+    ]);
+    expect(body.burn?.quotedMd).toBeNull();
+    expect(body.burn?.headroomMd).toBeNull();
+    expect(body.burn?.burnedMd).toBe(20);
   });
 
   test('a quotation linked through the picker appears as a chip, and on the list', async ({

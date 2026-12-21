@@ -103,10 +103,10 @@ const extract = (at: string, items: DevopsItem[]): SourceImport<DevopsExport> =>
 });
 
 const projects = [
-  fxProject('h1', { name: 'Harbour', woByQuarter: { 'Q4.26': 'WO-1' } }),
-  fxProject('h2', { name: ' harbour ' }),
-  fxProject('l1', { name: 'Lumen', descoped: true }),
-  fxProject('q1', { name: 'Quarry', archived: true }),
+  fxProject('h1', { name: 'Harbour', woByQuarter: { 'Q4.26': 'WO-1' }, clientEstimate: 32000 }),
+  fxProject('h2', { name: ' harbour ', clientEstimate: 16000 }),
+  fxProject('l1', { name: 'Lumen', descoped: true, clientEstimate: 4000 }),
+  fxProject('q1', { name: 'Quarry', archived: true, clientEstimate: 9000 }),
 ];
 
 const base = (over: Partial<CommercialInput> = {}): CommercialInput => ({
@@ -114,17 +114,10 @@ const base = (over: Partial<CommercialInput> = {}): CommercialInput => ({
   target: { rows: rows(), plannedMdTenths: 80, links: ['h1'] },
   boards: [{ id: 'b1', rows: rows(), links: ['h1'] }],
   state: { projects, projectNames: [], tagRules: [], deliveryConfig: { mdPerSp: 1 } },
+  // Quoted MD as quotedMDByProject gives it: descoped and archived are absent.
   projectMD: new Map([
     ['h1', 40],
     ['h2', 20],
-    ['l1', 5],
-    ['q1', 0],
-  ]),
-  projectCost: new Map([
-    ['h1', 32000],
-    ['h2', 16000],
-    ['l1', 4000],
-    ['q1', 0],
   ]),
   devops: extract('2026-12-14', [
     story('500', ['HARBOUR'], { state: 'Closed', effort: 3, closedDate: '2026-12-01' }),

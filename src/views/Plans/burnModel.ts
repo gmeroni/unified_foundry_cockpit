@@ -197,7 +197,8 @@ export function planEndOf(plan: PlanGroupRow['plans'][number]): IsoDate | null {
  * The footer's "All projects". Backlog, burned, stories, sized and the over-quote
  * count are the portfolio's own; the quote and in-flight totals are summed over
  * the same set of rows (quoted, not quiet) because the portfolio does not carry
- * them.
+ * them. Headroom sums the rows' own headroom, so a row with no Estimate (no
+ * quote, null headroom) does not count its backlog against nothing.
  */
 export function portfolioFigures(model: PlansModel) {
   const rows = readRows(model);
@@ -212,7 +213,7 @@ export function portfolioFigures(model: PlansModel) {
     backlogMD: p.backlogMD,
     burnedMD: p.burnedMD,
     inFlightMD: r4(rows.reduce((s, r) => s + r.totals.effort.inFlightMD, 0)),
-    headroomMD: r4(quotedMD - p.backlogMD),
+    headroomMD: r4(rows.reduce((s, r) => s + (r.totals.headroomMD ?? 0), 0)),
   };
 }
 

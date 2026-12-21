@@ -18,6 +18,7 @@ import type { AppState } from '../../src/domain/types.ts';
 import type { DevopsItem, PlanLink, PlanSources } from '../../src/domain/plan.ts';
 import type { TlRow } from '../../src/domain/timelines.ts';
 import { computeCost } from '../../src/engine/cost.ts';
+import { quotedMDByProject } from '../../src/derive/project.ts';
 import { boardAsPlan } from '../../src/engine/timelines/commercial.ts';
 import { seedState } from '../../src/state/seed.ts';
 import { buildPlansModel } from '../../src/views/Plans/plansModel.ts';
@@ -28,10 +29,20 @@ const TODAY = '2026-12-14';
 
 function baseState(): AppState {
   const s = seedState();
+  // The seed carries no client Estimate, and the quote IS the Estimate: give the
+  // quotations under test one, or every quoted figure is null.
   const rename: Record<string, Partial<AppState['projects'][number]>> = {
-    'prj-01': { name: 'Harbour Intake', woByQuarter: { 'Q4.26': 'SOW-A1' } },
-    'prj-02': { name: '  harbour   intake ', woByQuarter: {} },
-    'prj-03': { name: 'Lumen Gateway', description: 'Gateway for the Lumen estate' },
+    'prj-01': {
+      name: 'Harbour Intake',
+      woByQuarter: { 'Q4.26': 'SOW-A1' },
+      clientEstimate: 60000,
+    },
+    'prj-02': { name: '  harbour   intake ', woByQuarter: {}, clientEstimate: 40000 },
+    'prj-03': {
+      name: 'Lumen Gateway',
+      description: 'Gateway for the Lumen estate',
+      clientEstimate: 50000,
+    },
     'prj-08': { archived: true },
   };
   return {
@@ -272,7 +283,11 @@ describe('EQUIVALENCE with the Delivery page', () => {
       const model = buildPlansModel({
         sources,
         state: { ...state, planLinks },
-        projectMD: computeCost(state).projectMD,
+        projectMD: quotedMDByProject(
+          state.projects,
+          computeCost(state),
+          state.rateConfig.baselineRate,
+        ),
         today: TODAY,
         planning: true,
       });

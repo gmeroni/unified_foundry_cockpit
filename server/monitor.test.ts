@@ -16,6 +16,7 @@ import { applyMonitorOpToStore } from '../db/monitor.ts';
 import { assembleSnapshot, writeSnapshot } from '../db/snapshot.ts';
 import { readMonitorFeed } from './monitor.ts';
 import { computeCost } from '../src/engine/cost.ts';
+import { projectEffortSplit, quotedMDByProject } from '../src/derive/project.ts';
 import { seedState } from '../src/state/seed';
 import type { AppState } from '../src/domain/types';
 
@@ -29,8 +30,13 @@ afterAll(async () => {
   await db.close();
 });
 
+// The seed carries no client Estimate, and the quote IS the Estimate: give all
+// but the last project one, so the feed has quoted and unquoted projects both.
 const seeded = (): AppState => ({
   ...seedState(),
+  projects: seedState().projects.map((p, i, all) =>
+    i < all.length - 1 ? { ...p, clientEstimate: 50000 + i * 10000 } : p,
+  ),
   tagRules: [{ tag: 'Admin', projectName: null }],
   burnArchive: [{ projectName: 'Old name' }],
   deliveryConfig: { mdPerSp: 0.5 },
@@ -54,7 +60,11 @@ describe('readMonitorFeed', () => {
     const feed = await readMonitorFeed(db);
     expect(feed).not.toBeNull();
     const state = seeded();
-    const { projectMD } = computeCost(state);
+    const quoted = quotedMDByProject(
+      state.projects,
+      computeCost(state),
+      state.rateConfig.baselineRate,
+    );
     expect(feed!.projects).toHaveLength(state.projects.length);
     for (const p of feed!.projects) {
       expect(Object.keys(p).sort()).toEqual([
@@ -66,7 +76,7 @@ describe('readMonitorFeed', () => {
         'quotedMD',
         'woByQuarter',
       ]);
-      expect(p.quotedMD).toBe(projectMD.get(p.id) ?? 0);
+      expect(p.quotedMD).toBe(quoted.get(p.id) ?? null);
     }
     expect(Object.keys(feed!).sort()).toEqual([
       'burnArchive',
@@ -76,6 +86,32 @@ describe('readMonitorFeed', () => {
       'projects',
       'tagRules',
     ]);
+  });
+
+  it('quotes the client Estimate in man-days, not the planned man-days (the Actual)', async () => {
+    const feed = await readMonitorFeed(db);
+    const state = seeded();
+    const cost = computeCost(state);
+    const live = state.projects.filter(
+      (p) => !p.archived && !p.descoped && p.clientEstimate !== null,
+    );
+    expect(live.length).toBeGreaterThan(0);
+    for (const p of live) {
+      const sent = feed!.projects.find((f) => f.id === p.id)!.quotedMD;
+      const { estimateMD } = projectEffortSplit(p, cost, state.rateConfig.baselineRate);
+      expect(sent).toBe(estimateMD);
+    }
+    // and on the seed the two differ somewhere, so this cannot pass by coincidence
+    expect(
+      live.some(
+        (p) => feed!.projects.find((f) => f.id === p.id)!.quotedMD !== cost.projectMD.get(p.id),
+      ),
+    ).toBe(true);
+    // no quote is null, never 0
+    for (const p of state.projects.filter(
+      (x) => x.archived || x.descoped || x.clientEstimate === null,
+    ))
+      expect(feed!.projects.find((f) => f.id === p.id)!.quotedMD).toBeNull();
   });
 
   it('carries no rate, euro or person anywhere in it', async () => {

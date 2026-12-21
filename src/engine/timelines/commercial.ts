@@ -25,8 +25,12 @@
 //   * `burn` is null with no DevOps extract (the Delivery page shows today's
 //     date and zeros) and also when the board's group holds no live quotation
 //     (nothing to burn against).
-//   * `burn.quotedMd` and `headroomMd` are null when the group's quotations sum to
-//     0 MD (all descoped): "not priced yet", never 0.
+//   * `burn.quotedMd` and `headroomMd` are null when no live quotation in the
+//     group carries a quote (all descoped, or no client Estimate): "not priced
+//     yet", never 0.
+//   * QUOTED means the client Estimate: `quotedMd` is it in man-days
+//     (`quotedMDByProject`), `quotedEur` is it in euros. Neither is the planned
+//     effort or the computed Actual cost.
 //   * A DevOps item's `effortMd` is null unless it is a User Story: other types'
 //     Effort is not man-days (an Epic carries euros).
 //
@@ -141,9 +145,12 @@ export interface CommercialInput {
   /** EVERY board that has links, target included or not (replaced by `target`). */
   boards: CommercialBoard[];
   state: Pick<AppState, 'projects' | 'projectNames' | 'tagRules' | 'deliveryConfig'>;
-  /** computeCost(state).projectMD / .projectCost. */
+  /**
+   * Quoted man-days per project: `quotedMDByProject` (src/derive/project.ts), the
+   * client Estimate in MD. NOT computeCost(state).projectMD, which is the
+   * planned staffing behind the Actual. Absent = no quote.
+   */
   projectMD: Map<ID, number>;
-  projectCost: Map<ID, number>;
   /** Latest DevOps extract, and every stored one newest first (the latest included). */
   devops: SourceImport<DevopsExport> | null;
   devopsHistory: SourceImport<DevopsExport>[];
@@ -184,7 +191,7 @@ function burnedByName(
 const positive = (n: number | undefined): number | null => (n !== undefined && n > 0 ? n : null);
 
 export function buildCommercial(input: CommercialInput): TlCommercial {
-  const { boardId, target, state, projectMD, projectCost, devops, today } = input;
+  const { boardId, target, state, projectMD, devops, today } = input;
   const planId = boardPlanId(boardId);
 
   // Every linked board is a plan; the target is one even with no links.
@@ -232,7 +239,8 @@ export function buildCommercial(input: CommercialInput): TlCommercial {
       woCurrentQuarter: p.woByQuarter[input.currentQuarterKey] ?? null,
       quotedMd: p.descoped ? null : positive(projectMD.get(id)),
       linkedBoardIds: linkedBoardsOf(id),
-      quotedEur: p.descoped ? null : positive(projectCost.get(id)),
+      // The client Estimate (€), not the computed Actual cost.
+      quotedEur: p.descoped || p.archived ? null : positive(p.clientEstimate ?? undefined),
       woByQuarter: { ...p.woByQuarter },
       missing: false,
     };
@@ -273,8 +281,8 @@ export function buildCommercial(input: CommercialInput): TlCommercial {
         burnedMD: group.nameKeys.reduce((sum, k) => sum + (h.burned.get(k) ?? 0), 0),
       })),
     });
-    // A group whose quotations are all descoped sums to 0 MD: that is "not
-    // priced", and a headroom of minus the backlog would be a false alarm.
+    // A group with no live quote (null) or a 0-MD one is "not priced", and a
+    // headroom of minus the backlog would be a false alarm.
     const priced = (totals.quotedMD ?? 0) > 0;
     burn = {
       asOf,

@@ -2,7 +2,7 @@
 
 import type { CostBreakdown } from '@/engine';
 import { orderedQuarters, resolveCreditWo } from '@/engine';
-import type { FundingSource, MonthKey, Project, Sow } from '@/domain/types';
+import type { FundingSource, ID, MonthKey, Project, Sow } from '@/domain/types';
 import { proratedEstimateByQuarter } from './estimateSplit';
 
 /**
@@ -228,6 +228,39 @@ export function projectEffortSplit(
     rate,
     rateBasis,
   };
+}
+
+/**
+ * What each project is QUOTED at, in man-days: its client Estimate converted at
+ * its own ADR (`projectEffortSplit().estimateMD`) -- the "Estimate (… MD)" the
+ * project card shows.
+ *
+ * NOT `projectMD`. That is the planned man-days behind the Actual (Σ FTE ×
+ * business days of the staffing grid): what we plan to spend, not what the
+ * client was quoted. The Delivery Monitor and the Timelines commercial panel
+ * read it as the quote until 2026-12-21, so a project staffed below its
+ * Estimate showed as over its quote.
+ *
+ * A PROJECT WITH NO QUOTE IS ABSENT, never 0: no Estimate, descoped, archived,
+ * or no rate to convert at. 0 would read as "quoted at nothing" and every story
+ * against it as over quote.
+ */
+export function quotedMDByProject(
+  projects: ReadonlyArray<
+    Pick<Project, 'id' | 'estimateMonths' | 'clientEstimate' | 'descoped' | 'archived'>
+  >,
+  cost: Pick<
+    CostBreakdown,
+    'projectCost' | 'projectCostByQuarter' | 'projectMD' | 'projectMDByQuarter'
+  >,
+  baselineRate: number,
+): Map<ID, number> {
+  const out = new Map<ID, number>();
+  for (const p of projects) {
+    const { estimateMD } = projectEffortSplit(p, cost, baselineRate);
+    if (estimateMD !== null) out.set(p.id, estimateMD);
+  }
+  return out;
 }
 
 /** One funding source's share of a project's cost. */
