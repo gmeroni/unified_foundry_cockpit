@@ -15,10 +15,12 @@ import { assembleSnapshot, hasSnapshot } from '../db/snapshot.ts';
 import type { Queryable } from '../db/pg.ts';
 import { monitorFeedOf, type MonitorFeed } from '../src/domain/monitor.ts';
 import { computeCost } from '../src/engine/cost.ts';
+import { quotedMDByProject } from '../src/derive/project.ts';
 
 /** The Monitor's feed, or null when the store holds no snapshot yet. */
 export async function readMonitorFeed(db: Queryable): Promise<MonitorFeed | null> {
   if (!(await hasSnapshot(db))) return null;
   const { data } = await assembleSnapshot(db);
-  return monitorFeedOf(data, computeCost(data).projectMD);
+  const quoted = quotedMDByProject(data.projects, computeCost(data), data.rateConfig.baselineRate);
+  return monitorFeedOf(data, quoted);
 }

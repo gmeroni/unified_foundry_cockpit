@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Project } from '@/domain/types';
-import { projectEffortSplit } from './project';
+import { projectEffortSplit, quotedMDByProject } from './project';
 
 const Q3Q4 = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
 
@@ -145,5 +145,22 @@ describe('projectEffortSplit — nothing to convert', () => {
     expect(e.rateBasis).toBeNull();
     expect(e.estimateMDByQuarter.size).toBe(0);
     expect(e.actualMD).toBe(20);
+  });
+});
+
+describe('quotedMDByProject — the quote is the Estimate, not the plan', () => {
+  it('is each project’s Estimate in man-days, not its planned man-days', () => {
+    // Planned 20 MD (Actual); Estimate €30,000 = 40 MD at the project's own rates.
+    const quoted = quotedMDByProject([project()], cost(), BASELINE);
+    expect(quoted.get('p1')).toBeCloseTo(40, 9);
+    expect(quoted.get('p1')).not.toBe(cost().projectMD.get('p1'));
+  });
+
+  it.each([
+    ['no Estimate', { clientEstimate: null }],
+    ['descoped', { descoped: true }],
+    ['archived', { archived: true }],
+  ] as const)('%s: absent, never 0', (_label, over) => {
+    expect(quotedMDByProject([project(over)], cost(), BASELINE).has('p1')).toBe(false);
   });
 });

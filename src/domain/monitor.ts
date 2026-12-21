@@ -10,8 +10,10 @@
 //
 // WHAT IS IN IT, AND WHY EACH IS NOT MONEY:
 //   projects       id, name, archived, descoped, months, WO codes, and quotedMD:
-//                  the effort a project is quoted at, in man-days. No rate, no
-//                  euro, no person. A WO code is a contract's name, not its value.
+//                  the effort a project is quoted at, in man-days -- its client
+//                  Estimate converted at its ADR (src/derive/project.ts
+//                  `quotedMDByProject`), null with no quote. No rate, no euro, no
+//                  person. A WO code is a contract's name, not its value.
 //   projectNames   the standard names the matching offers.
 //   planLinks      read-only while planning is parked (plansFeatures.ts):
 //                  `plan_link` references `project`, so it stays in the snapshot.
@@ -41,8 +43,11 @@ export type QuotedProject = Pick<
 
 /** A project as the Monitor receives it: the fields above and its quoted effort. */
 export interface MonitorProject extends QuotedProject {
-  /** Man-days the project is quoted at: computeCost(state).projectMD. Effort, not money. */
-  quotedMD: number;
+  /**
+   * Man-days the project is quoted at: the client Estimate in MD (`quotedMDByProject`),
+   * NOT the planned `projectMD`. Null when it has no quote. Effort, not money.
+   */
+  quotedMD: number | null;
 }
 
 /** Everything GET /api/monitor sends. */
@@ -56,12 +61,12 @@ export interface MonitorFeed {
 }
 
 /**
- * The feed from a snapshot and its quoted man-days (computeCost(data).projectMD,
+ * The feed from a snapshot and its quoted man-days (`quotedMDByProject`,
  * computed by the caller so this file stays free of the engine). A project keeps
  * exactly the QuotedProject fields: anything else on it, now or added later,
  * stays on the server unless it is named here.
  */
-export function monitorFeedOf(data: AppState, projectMD: ReadonlyMap<ID, number>): MonitorFeed {
+export function monitorFeedOf(data: AppState, quotedMD: ReadonlyMap<ID, number>): MonitorFeed {
   return {
     projects: data.projects.map((p) => ({
       id: p.id,
@@ -70,7 +75,7 @@ export function monitorFeedOf(data: AppState, projectMD: ReadonlyMap<ID, number>
       descoped: p.descoped,
       estimateMonths: p.estimateMonths,
       woByQuarter: p.woByQuarter,
-      quotedMD: projectMD.get(p.id) ?? 0,
+      quotedMD: quotedMD.get(p.id) ?? null,
     })),
     projectNames: data.projectNames,
     planLinks: data.planLinks,

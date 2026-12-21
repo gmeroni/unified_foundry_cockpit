@@ -38,9 +38,13 @@
 //     A plan nobody linked is a group of its own; a quotation nobody linked
 //     still is, because its name carries DevOps effort. The id is the sorted
 //     member ids joined, stable for the same membership.
-//   * QUOTE counts non-archived, non-descoped projects' `projectMD`; null only
-//     when the group has no project at all. The plan end is the latest `end`
-//     among LEAF tasks (a phase's end is a roll-up, not a deliverable).
+//   * QUOTE sums the quoted man-days (the client Estimate in MD,
+//     src/derive/project.ts `quotedMDByProject` -- never the planned
+//     `projectMD`) of non-archived, non-descoped projects. A project absent from
+//     the map has no quote. Null when no live project in the group has one, so a
+//     group nobody quoted has no headroom rather than minus its backlog. The
+//     plan end is the latest `end` among LEAF tasks (a phase's end is a
+//     roll-up, not a deliverable).
 //
 // Numbers are rounded to 4 decimals at the edge so float noise never reaches a
 // display or an equality. Pure: the clock is always the `asOf` argument.
@@ -337,16 +341,12 @@ export function deliveryGroups(
 export function groupTotals(input: GroupTotalsInput): GroupTotals {
   const { group, efforts, projectMD, projects, plans, stories, asOf, history } = input;
 
-  const quoted = new Set(projects.filter((p) => !p.archived && !p.descoped).map((p) => p.id));
-  const quotedMD =
-    group.projectIds.length === 0
-      ? null
-      : r4(
-          group.projectIds.reduce(
-            (n, id) => n + (quoted.has(id) ? (projectMD.get(id) ?? 0) : 0),
-            0,
-          ),
-        );
+  const live = new Set(projects.filter((p) => !p.archived && !p.descoped).map((p) => p.id));
+  const quotes = group.projectIds
+    .filter((id) => live.has(id))
+    .map((id) => projectMD.get(id))
+    .filter((md): md is number => md !== undefined);
+  const quotedMD = quotes.length === 0 ? null : r4(quotes.reduce((n, md) => n + md, 0));
 
   const effort = {
     stories: 0,

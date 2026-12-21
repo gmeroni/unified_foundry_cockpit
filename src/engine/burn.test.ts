@@ -548,6 +548,35 @@ describe('the full pipeline on the closed-date fixture', () => {
     expect(t.forecast.planEnd).toBe('2026-12-31');
   });
 
+  it('quotations with no quote (absent from the map) leave the group unquoted, not over by its backlog', () => {
+    const t = groupTotals({
+      group: groups[0],
+      efforts,
+      projectMD: new Map([['p6', 7]]), // only the descoped one is quoted
+      projects,
+      plans,
+      stories: [],
+      asOf,
+    });
+    expect(t.quotedMD).toBeNull();
+    expect(t.headroomMD).toBeNull();
+    expect(t.effort.backlogMD).toBe(18.5);
+  });
+
+  it('sums only the live quotations that carry a quote', () => {
+    const t = groupTotals({
+      group: groups[0],
+      efforts,
+      projectMD: new Map([['p2', 10]]), // p1 has none
+      projects,
+      plans,
+      stories: [],
+      asOf,
+    });
+    expect(t.quotedMD).toBe(10);
+    expect(t.headroomMD).toBe(-8.5);
+  });
+
   it('falls back to import history when no story carries a closed date', () => {
     const g = groups[0];
     const t = groupTotals({

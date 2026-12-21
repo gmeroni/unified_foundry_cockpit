@@ -169,7 +169,10 @@ export interface PlansModelInput {
   > & {
     projects: QuotedProject[];
   };
-  /** Quoted man-days per project id: the feed's `quotedMD`, computeCost(state).projectMD on the server. */
+  /**
+   * Quoted man-days per project id: the feed's `quotedMD`, the client Estimate in
+   * MD (`quotedMDByProject` on the server). A project with no quote is absent.
+   */
   projectMD: Map<ID, number>;
   /** 'YYYY-MM-DD', used only when there is no DevOps import. */
   today: IsoDate;

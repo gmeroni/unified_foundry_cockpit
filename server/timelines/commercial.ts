@@ -28,6 +28,7 @@ import type { TlCommercial, TlQuotation, TlRow } from '../../src/domain/timeline
 import { computeCost } from '../../src/engine/cost.ts';
 import { quarterKeyOf } from '../../src/engine/time.ts';
 import { matchesQuery, normalizeQuery } from '../../src/derive/projectSearch.ts';
+import { quotedMDByProject } from '../../src/derive/project.ts';
 import {
   buildCommercial,
   toQuotation,
@@ -39,6 +40,11 @@ export interface CommercialOptions {
   readState?: (db: Queryable) => Promise<AppState>;
   /** The clock. Defaults to now. */
   now?: Date;
+}
+
+/** Quoted man-days per project: the client Estimate in MD, as the Delivery Monitor reads it. */
+function quotedMDOf(state: AppState): Map<string, number> {
+  return quotedMDByProject(state.projects, computeCost(state), state.rateConfig.baselineRate);
 }
 
 async function defaultReadState(db: Queryable): Promise<AppState> {
@@ -189,7 +195,6 @@ export async function loadCommercial(
     links: links.get(id) ?? [],
   }));
 
-  const cost = computeCost(state);
   return buildCommercial({
     boardId,
     target: {
@@ -200,8 +205,7 @@ export async function loadCommercial(
     },
     boards,
     state,
-    projectMD: cost.projectMD,
-    projectCost: cost.projectCost,
+    projectMD: quotedMDOf(state),
     devops: sources.devops,
     devopsHistory: sources.history.devops,
     today,
@@ -252,10 +256,10 @@ export async function listQuotations(
     }
   }
   const needle = normalizeQuery(q);
-  const cost = computeCost(state);
+  const quoted = quotedMDOf(state);
   return state.projects
     .filter((p) => matchesQuery(p, needle))
-    .map((p) => toQuotation(p, cost.projectMD, quarter, boardsOf.get(p.id) ?? []))
+    .map((p) => toQuotation(p, quoted, quarter, boardsOf.get(p.id) ?? []))
     .sort(
       (a, b) =>
         Number(a.archived) - Number(b.archived) ||

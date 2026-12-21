@@ -15,8 +15,10 @@
 //     add a million "man-days"; tasks, bugs and issues carry none worth
 //     counting. Every other type is kept only so a story can inherit its
 //     parent's tag.
-//   * The COCKPIT gives what was SOLD: each quotation's man-days, from
-//     `computeCost(state).projectMD` (src/engine/cost.ts).
+//   * The COCKPIT gives what was SOLD: each quotation's client Estimate in
+//     man-days, from `quotedMDByProject` (src/derive/project.ts). NOT
+//     `computeCost(state).projectMD`: that is the planned staffing behind the
+//     Actual, not the quote.
 //
 // MATCHING IS BY PROJECT NAME, NOT BY QUOTATION. Tranches share one standard
 // name on purpose (schema v14, `AppState.projectNames`), and a DevOps tag cannot
@@ -455,7 +457,10 @@ export interface DeliveryGroup {
 export interface GroupTotalsInput {
   group: DeliveryGroup;
   efforts: Map<string, NameEffort>;
-  /** projectId -> man-days (computeCost(state).projectMD). */
+  /**
+   * projectId -> QUOTED man-days (`quotedMDByProject`: the client Estimate in MD,
+   * not the planned `projectMD` the name suggests). Absent = no quote.
+   */
   projectMD: Map<ID, number>;
   /** The projects, to drop archived and descoped from the quote. */
   projects: Pick<Project, 'id' | 'archived' | 'descoped'>[];
@@ -468,7 +473,7 @@ export interface GroupTotalsInput {
 
 export interface GroupTotals {
   groupId: string;
-  /** Null when the group has no quotation (a plan nobody linked). */
+  /** Null when no live quotation in the group has a quote (or it has none: a plan nobody linked). */
   quotedMD: number | null;
   effort: Omit<NameEffort, 'nameKey'>;
   /** quoted - backlog; positive = room left in the quote. Null without a quote. */
