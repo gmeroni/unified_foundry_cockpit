@@ -44,7 +44,7 @@
 // matcher, a pure `isPublicPath`, one exported decision, fail-closed on
 // misconfiguration, a 401 for an API client and a redirect for a browser.
 //
-// THE ALLOWLIST GREW BY EXACTLY FIVE ENTRIES, and each one is a decision:
+// THE ALLOWLIST GREW BY EXACTLY SIX ENTRIES, and each one is a decision:
 //
 //   * `/auth/login`, `/auth/callback`, `/auth/logout` -- the login round trip
 //     cannot complete without them. They are EXACT MATCHES taken from
@@ -59,17 +59,22 @@
 //     session, which returns a fresh code, which mints the same refused
 //     session, forever. Public because the browser reaching it holds a session
 //     this app will not accept, so a page needing one could not be shown.
+//   * `/sign-in` -- the app's own front door, where `refuse` sends a signed-out
+//     browser instead of straight to Auth0. Public because its visitor has no
+//     session, and read BEFORE the Auth0 configuration like `/denied`: a
+//     misconfigured deployment refuses every sign-in, and the page that says
+//     "sign in" must still render rather than redirect to itself.
 //   * `/robots.txt` -- unchanged from the password gate.
 //
 // AND `/auth/login` IS NOT SIMPLY HANDED OVER. Read `handleLogin` in
 // node_modules/@auth0/nextjs-auth0/dist/server/auth-client.js: it takes every
 // query parameter except `returnTo` and FORWARDS THEM to Auth0's `/authorize`.
-// So `/auth/login?screen_hint=signup` asks for the sign-up screen and
+// So `/auth/login?screen_hint=login` asks for a screen and
 // `/auth/login?connection=Username-Password-Authentication` asks for a password
 // connection -- from anyone on the internet, since the route has to be public.
-// `hasOnlyAllowedLoginParams` below refuses both. It is the narrowest fix that
-// works: this app never sends an authorization parameter of its own, so the
-// allowed set is `returnTo` and nothing else.
+// `hasOnlyAllowedAuthParams` below refuses both. The allowed set is `returnTo`
+// and the single pair `screen_hint=signup`, which /sign-in's "Create your
+// account" door sends; its comment argues why that one value is safe.
 //
 // WRITES TO /api/ ARE ALSO REFUSED WHEN `Sec-Fetch-Site` SAYS `cross-site` (403,
 // before any session is read); see `isCrossSiteWrite`.
@@ -90,6 +95,7 @@ import {
   DENIED_PATH,
   LOGIN_PATH,
   readAuth0Config,
+  SIGN_IN_PATH,
   UNAUTHENTICATED_ERROR,
   type Auth0Env,
 } from './auth0.ts';
@@ -100,6 +106,10 @@ import {
   isPasskeyAuthentication,
   passkeyEvidence,
 } from './passkey.ts';
+import { safeReturnTo } from './return-to.ts';
+
+// Re-exported so the gate's callers have one import for "the rule for a returnTo".
+export { safeReturnTo };
 
 /**
  * The one-shot marker that makes "log in again" happen at most once.
@@ -137,7 +147,7 @@ const REAUTH_SECONDS = 10 * 60;
  * `/denied/../api/state` is already gone by the time this is called -- but
  * `%2E%2E` is not decoded, and an exact match refuses that as well.
  */
-export const PUBLIC_PATHS: readonly string[] = [DENIED_PATH, '/robots.txt'];
+export const PUBLIC_PATHS: readonly string[] = [DENIED_PATH, SIGN_IN_PATH, '/robots.txt'];
 
 /**
  * The SDK routes, which answer without a session because the login round trip
@@ -267,21 +277,45 @@ export function isPublicPath(pathname: string): boolean {
 }
 
 /**
- * Query parameters `/auth/login` and `/auth/logout` may carry.
+ * Query parameters `/auth/login` and `/auth/logout` may carry, and for each the
+ * values it may carry: `null` is any value, a string is that value only.
  *
- * ONE NAME. The SDK forwards every OTHER parameter on `/auth/login` straight
- * into Auth0's `/authorize` call -- see `handleLogin` in the SDK's
- * auth-client.js, which destructures `returnTo` out and spreads the rest into
- * `authorizationParameters`. On a route that MUST be public that turns the
+ * The SDK forwards every parameter but `returnTo` on `/auth/login` straight into
+ * Auth0's `/authorize` call -- see `handleLogin` in the SDK's auth-client.js,
+ * which destructures `returnTo` out and spreads the rest into
+ * `authorizationParameters`. On a route that MUST be public that would turn the
  * login endpoint into an open proxy for authorization parameters:
- * `screen_hint=signup` asks for the registration screen, `connection=…` picks a
- * different connection, `prompt=none` asks for a silent grant, `login_hint=…`
- * pre-fills an address.
+ * `screen_hint=…` picks the screen, `connection=…` picks a different connection,
+ * `prompt=none` asks for a silent grant, `login_hint=…` pre-fills an address.
  *
- * This app never sends any of them, so the allowed set is exactly the one
- * parameter this gate itself adds.
+ * TWO NAMES ARE ALLOWED, and the second is new:
+ *
+ *   * `returnTo`, any value. The SDK validates it against `appBaseUrl`; the
+ *     gate and /sign-in both restrict what they write into it (./return-to.ts).
+ *   * `screen_hint`, ONLY `signup`. This app's own /sign-in page sends it from
+ *     its "Create your account" door, which makes Universal Login open on its
+ *     sign-up screen instead of its sign-in screen. That is the whole of what the
+ *     value does: it chooses which screen renders. It cannot pick a connection,
+ *     skip the interaction (`prompt` does that, and is refused), or pre-fill an
+ *     identity (`login_hint`, refused). The person still has to complete a
+ *     passkey ceremony, and the session that results is judged by the same
+ *     passkey and role checks as any other.
+ *
+ * THE VALUE IS PINNED, NOT THE NAME. Allowing the name `screen_hint` would admit
+ * `screen_hint=login` and `screen_hint=none` as well, plus whatever values Auth0
+ * adds later; every value this app does not send is a value nobody has
+ * reviewed. Comparison is exact: `SIGNUP` is refused, because the tenant's
+ * reading of a differently-cased value is not something to depend on.
+ *
+ * EACH NAME AT MOST ONCE. `searchParams.get` returns the first of a repeated
+ * name and the SDK's own reader may take another, so a doubled `screen_hint` or
+ * `returnTo` is a request whose meaning depends on which component reads it.
+ * Refused rather than disambiguated.
  */
-const ALLOWED_AUTH_PARAMS: readonly string[] = ['returnTo'];
+const ALLOWED_AUTH_PARAMS: Readonly<Record<string, string | null>> = {
+  returnTo: null,
+  screen_hint: 'signup',
+};
 
 /**
  * Does this auth-route request carry only parameters this app would have sent?
@@ -293,8 +327,13 @@ const ALLOWED_AUTH_PARAMS: readonly string[] = ['returnTo'];
  */
 export function hasOnlyAllowedAuthParams(url: URL): boolean {
   if (normalise(url.pathname) === AUTH_ROUTES.callback) return true;
-  for (const name of url.searchParams.keys()) {
-    if (!ALLOWED_AUTH_PARAMS.includes(name)) return false;
+  const seen = new Set<string>();
+  for (const [name, value] of url.searchParams) {
+    // `Object.hasOwn`, not `in`: `__proto__` and `constructor` are names too.
+    if (!Object.hasOwn(ALLOWED_AUTH_PARAMS, name) || seen.has(name)) return false;
+    seen.add(name);
+    const pinned = ALLOWED_AUTH_PARAMS[name];
+    if (pinned !== null && value !== pinned) return false;
   }
   return true;
 }
@@ -422,7 +461,7 @@ export function contentSecurityPolicy(nonce: string, isDev: boolean): string {
  *   * `Referrer-Policy: no-referrer` -- the URL of a page in this app names a
  *     client engagement. It does not travel to anything the user clicks through
  *     to, and -- newly load-bearing in this phase -- it does not travel to the
- *     AUTH0 TENANT either, on the redirect this gate issues to `/auth/login`.
+ *     AUTH0 TENANT either, on the redirect this gate issues to `/sign-in`, whose own doors lead to `/auth/login`.
  *   * `X-Frame-Options: DENY` -- superseded by `frame-ancestors 'none'` and kept
  *     for browsers that only implement the older one.
  *
@@ -469,14 +508,16 @@ function isHttpsRequest(request: NextRequest): boolean {
 }
 
 /**
- * `?returnTo=` for the login route, or `undefined` when there is nothing worth
+ * `?returnTo=` for the sign-in page, or `undefined` when there is nothing worth
  * remembering.
  *
  * PATHNAME ONLY, never the query string: a query is not needed to return
  * someone to a view, and the fewer bytes of the original request travel through
- * the login round trip the less there is to think about. The SDK validates the
- * value against `appBaseUrl` with its own `toSafeRedirect` before using it,
- * which is a second check on a value this function already restricts to a path.
+ * the login round trip the less there is to think about. The path also goes
+ * through `safeReturnTo` (./return-to.ts), the same rule /sign-in applies to the
+ * value it receives, and the SDK validates it against `appBaseUrl` with its own
+ * `toSafeRedirect` before using it: three checks on a value this function
+ * already restricts to a path.
  *
  * `/` is dropped because it is the default, and non-GET is dropped because
  * "sign in and we will re-POST that for you" is not something this gate is going
@@ -495,11 +536,12 @@ function isHttpsRequest(request: NextRequest): boolean {
  *
  * AND AN AUTH ROUTE IS NEVER REMEMBERED. The one path that reaches here is
  * `/auth/login` carrying a parameter `hasOnlyAllowedAuthParams` refused -- say
- * `?screen_hint=signup` from a link somebody was sent. Without this clause the
- * refusal redirects to `/auth/login?returnTo=%2Fauth%2Flogin`, which is not a
- * loop (the second login has no `returnTo`, so the third lands on `/`) but IS
- * two full Auth0 round trips to arrive at the home page. Traced, not assumed.
- * A login route is not a destination; it is the way to one.
+ * `?connection=x` from a link somebody was sent. Without this clause the
+ * refusal redirects to `/sign-in?returnTo=%2Fauth%2Flogin`, and the door on that
+ * page would send the visitor round the login route for nothing. A login route
+ * is not a destination; it is the way to one. `safeReturnTo` refuses `/auth/`
+ * and `/sign-in` for the same reason, which is what makes the page safe on a
+ * value it did not write.
  */
 function returnTo(request: NextRequest, pathname: string): string | undefined {
   if (request.method !== 'GET') return undefined;
@@ -507,7 +549,8 @@ function returnTo(request: NextRequest, pathname: string): string | undefined {
   if (dest !== null && dest !== 'document') return undefined;
   const path = normalise(pathname);
   if (path === '/' || isAuthRoute(path) || PUBLIC_PATHS.includes(path)) return undefined;
-  return path;
+  const safe = safeReturnTo(path);
+  return safe === '/' ? undefined : safe;
 }
 
 /**
@@ -564,8 +607,8 @@ export async function gate(
   }
 
   // BEFORE THE CONFIGURATION IS READ, so a misconfigured deployment still
-  // serves its robots.txt and can still render the page that explains a refused
-  // session. Neither carries data and neither needs Auth0 to render.
+  // serves its robots.txt and can still render the pages that explain a refused
+  // session and offer a sign-in. None carries data and none needs Auth0 to render.
   if (PUBLIC_PATHS.includes(normalise(pathname))) return pass(request, nonce, csp, headers);
 
   const auth = readAuth0Config(env);
@@ -585,7 +628,8 @@ export async function gate(
   if (isAuthRoute(pathname)) {
     // The parameter filter, and the reason it is not the SDK's problem: the SDK
     // is a library that cannot know which authorization parameters an
-    // application meant to allow. This one sends none.
+    // application meant to allow. This one sends `screen_hint=signup` and
+    // nothing else.
     if (!hasOnlyAllowedAuthParams(url)) {
       return refuse(request, pathname, nonce, csp, headers);
     }
@@ -733,7 +777,11 @@ function withHeaders(
 }
 
 /**
- * Refuse: a 401 for an API client, a redirect to the login route for a browser.
+ * Refuse: a 401 for an API client, a redirect to the sign-in page for a browser.
+ *
+ * THE SIGN-IN PAGE, NOT `/auth/login`. The page is the app's own front door and
+ * carries the `returnTo` on to both of its doors; it is public, so this cannot
+ * loop. `reauthenticate` below deliberately still goes to the login route.
  *
  * NOT THE SAME ANSWER FOR BOTH, and the difference is not cosmetic. A 303 to an
  * HTML page is a lie to `fetch`: `saveToServer` in src/state/persistence.ts
@@ -759,7 +807,7 @@ function refuse(
         { error: UNAUTHENTICATED_ERROR },
         { status: 401, headers: { 'Cache-Control': 'no-store' } },
       )
-    : NextResponse.redirect(loginUrl(request, pathname), 303);
+    : NextResponse.redirect(entryUrl(SIGN_IN_PATH, request, pathname), 303);
 
   return withHeaders(response, nonce, csp, headers);
 }
@@ -820,7 +868,7 @@ function reauthenticate(
   csp: string,
   headers: Record<string, string>,
 ): NextResponse {
-  const response = NextResponse.redirect(loginUrl(request, pathname), 303);
+  const response = NextResponse.redirect(entryUrl(LOGIN_PATH, request, pathname), 303);
   response.cookies.set(REAUTH_COOKIE, '1', {
     httpOnly: true,
     secure: true,
@@ -846,8 +894,9 @@ function rawEvidence(user: Readonly<Record<string, unknown>>): string {
   return `amr=${show(user['amr'])} ${AUTHN_METHODS_CLAIM}=${show(user[AUTHN_METHODS_CLAIM])}`;
 }
 
-function loginUrl(request: NextRequest, pathname: string): URL {
-  const url = new URL(LOGIN_PATH, request.url);
+/** `target` -- the sign-in page or the login route -- relative to the request, with the remembered `returnTo`. */
+function entryUrl(target: string, request: NextRequest, pathname: string): URL {
+  const url = new URL(target, request.url);
   const next = returnTo(request, pathname);
   if (next !== undefined) url.searchParams.set('returnTo', next);
   return url;

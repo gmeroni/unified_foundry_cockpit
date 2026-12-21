@@ -22,7 +22,7 @@
 // this app's own and are spelled out here, next to `/api/state`, for the reason
 // the header gives.
 
-import { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH } from '../server/auth/auth0.ts';
+import { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH, SIGN_IN_PATH } from '../server/auth/auth0.ts';
 
 export const ROUTE_NAMES = [
   'cockpit',
@@ -114,8 +114,11 @@ export const TIMELINES_API = {
   workspaceOps: '/api/timelines/workspace/ops',
 } as const;
 
-/** Where an unauthenticated browser is sent, and the two terminal pages. From the app. */
-export { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH };
+/**
+ * Where an unauthenticated browser is sent (`SIGN_IN_PATH`, the public page that
+ * offers the two doors into `LOGIN_PATH`), and the two terminal pages. From the app.
+ */
+export { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH, SIGN_IN_PATH };
 
 /** The application path each view answers on, independent of how it is addressed. */
 const PATHS: Record<RouteName, string> = {

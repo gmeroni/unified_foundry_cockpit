@@ -56,7 +56,9 @@
 // would issue a session it accepts. Nothing local can: that needs a tenant, a
 // passkey and a browser, which is e2e/real-auth.spec.ts, and that has never run
 // (its header says so). What IS checked below is that the login route is
-// reachable and filtered; where it leads is out of scope by construction.
+// reachable and filtered; where it leads is out of scope by construction. A
+// signed-out page request never reaches it directly any more: the gate sends it
+// to /sign-in, a public page, and that page's two links are the way in.
 //
 // THE TENANT IS ALWAYS THE INVENTED ONE, deliberately, even for a developer who
 // has `COCKPIT_E2E_AUTH0_*` exported for the real-auth spec. `E2E_AUTH0_ENV` is
@@ -168,12 +170,12 @@ async function refuseIfPortTaken() {
 /** Every check: a name, the request, and what the answer has to be. */
 const CHECKS = [
   {
-    name: 'a gated page redirects to the login route',
-    // `redirect: 'manual'` THROUGHOUT, and in Phase 6 it is load-bearing rather
-    // than tidy: with an invented tenant, `/auth/login` cannot complete
-    // discovery, `gate()` refuses back to `/auth/login`, and anything that
-    // FOLLOWS walks that loop until it gives up. e2e/gate.spec.ts has the same
-    // note.
+    name: 'a gated page redirects to the sign-in page',
+    // `redirect: 'manual'` THROUGHOUT, and it is load-bearing rather than tidy:
+    // the gate's refusal lands on /sign-in, whose doors lead to `/auth/login`,
+    // and with an invented tenant that route cannot complete discovery -- so
+    // anything that FOLLOWS ends on the SDK's 500. e2e/gate.spec.ts has the
+    // same note.
     run: () => fetch(`${BASE}/demand`, { redirect: 'manual' }),
     expect: (res) => {
       // 303 AND NOT 307 IS THE WHOLE SIGNAL. A 307 is what
@@ -182,8 +184,8 @@ const CHECKS = [
       // instead. The advice printed at the bottom turns that into a sentence.
       if (res.status !== 303) return `expected 303, got ${res.status}`;
       const location = res.headers.get('location');
-      if (location === null || !location.includes('/auth/login')) {
-        return `expected a Location naming /auth/login, got ${String(location)}`;
+      if (location === null || !location.includes('/sign-in')) {
+        return `expected a Location naming /sign-in, got ${String(location)}`;
       }
       return null;
     },
@@ -218,13 +220,43 @@ const CHECKS = [
     // Auth0's /authorize call, on a route that HAS to be public -- so without
     // `hasOnlyAllowedAuthParams` the login endpoint is an open proxy for
     // authorization parameters. Only a running server shows that the proxy sees
-    // the query string on a route the SDK also claims.
-    run: () => fetch(`${BASE}/auth/login?screen_hint=signup`, { redirect: 'manual' }),
+    // the query string on a route the SDK also claims. `screen_hint=login` is
+    // the probe because `screen_hint=signup` is the one value /sign-in sends.
+    run: () => fetch(`${BASE}/auth/login?screen_hint=login`, { redirect: 'manual' }),
     expect: (res) => {
       if (res.status !== 303) return `expected 303, got ${res.status}`;
       const location = res.headers.get('location') ?? '';
       if (location.includes('screen_hint')) return 'the parameter was carried onwards';
+      if (!location.includes('/sign-in'))
+        return `expected a Location naming /sign-in, got ${location}`;
       return null;
+    },
+  },
+  {
+    name: 'the login route admits screen_hint=signup, which the sign-in page sends',
+    // The other half of the filter: if the allowlist pin were dropped to nothing
+    // the check above would still pass, and if it were too tight the sign-up
+    // door would be dead in production with every test green. Admitted means the
+    // gate did not refuse -- with the invented tenant the SDK answers its own
+    // 500, so the assertion is "no 303 to /sign-in".
+    run: () => fetch(`${BASE}/auth/login?screen_hint=signup`, { redirect: 'manual' }),
+    expect: (res) => {
+      const location = res.headers.get('location') ?? '';
+      if (res.status === 303 && location.includes('/sign-in')) {
+        return 'the gate refused screen_hint=signup';
+      }
+      return null;
+    },
+  },
+  {
+    name: 'the sign-in page is public and carries the gate headers',
+    run: () => fetch(`${BASE}/sign-in`, { redirect: 'manual' }),
+    expect: (res) => {
+      if (res.status !== 200) return `expected 200, got ${res.status}`;
+      const missing = ['x-robots-tag', 'content-security-policy'].filter(
+        (h) => res.headers.get(h) === null,
+      );
+      return missing.length === 0 ? null : `missing ${missing.join(', ')}`;
     },
   },
   {
@@ -272,15 +304,15 @@ const CHECKS = [
     },
   },
   {
-    name: 'a Timelines page redirects to the login route',
+    name: 'a Timelines page redirects to the sign-in page',
     // The gate is deny-by-default, so /timelines needs no allowlist entry. This
     // check is what proves that stays true for the new route group.
     run: () => fetch(`${BASE}/timelines`, { redirect: 'manual' }),
     expect: (res) => {
       if (res.status !== 303) return `expected 303, got ${res.status}`;
       const location = res.headers.get('location');
-      if (location === null || !location.includes('/auth/login')) {
-        return `expected a Location naming /auth/login, got ${String(location)}`;
+      if (location === null || !location.includes('/sign-in')) {
+        return `expected a Location naming /sign-in, got ${String(location)}`;
       }
       return null;
     },

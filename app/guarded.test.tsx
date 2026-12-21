@@ -127,7 +127,7 @@ describe('GuardedModule', () => {
   });
 
   it.each([
-    ['anonymous', { status: 'anonymous' } as Access, 'redirect:/auth/login'],
+    ['anonymous', { status: 'anonymous' } as Access, 'redirect:/sign-in'],
     ['wrong-method', { status: 'wrong-method' } as Access, 'redirect:/denied'],
     ['revoked', { status: 'revoked', user: appUser('viewer') } as Access, 'redirect:/no-access'],
   ])('redirects %s, never reading the grant', async (_n, access, expected) => {

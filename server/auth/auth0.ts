@@ -350,7 +350,7 @@ export const AUTH_ROUTES = {
   logout: '/auth/logout',
 } as const;
 
-/** Where an unauthenticated browser is sent. */
+/** The Auth0 login route: where `SIGN_IN_PATH`'s doors lead, and where a one-bounce re-authentication goes. */
 export const LOGIN_PATH = AUTH_ROUTES.login;
 
 /**
@@ -367,6 +367,21 @@ export const LOGIN_PATH = AUTH_ROUTES.login;
  * It carries no data -- one sentence and a sign-out link.
  */
 export const DENIED_PATH = '/denied';
+
+/**
+ * The app's own front door: where a signed-out browser is sent first.
+ *
+ * A PUBLIC PAGE THE APP OWNS, rather than a redirect straight into Auth0. It
+ * explains that sign-in is by passkey and offers two doors -- "sign in" (to
+ * `/auth/login`) and "create your account" (to `/auth/login?screen_hint=signup`)
+ * -- so a first-time visitor is not dropped on a Universal Login screen with no
+ * context. Public for the reason `DENIED_PATH` is: its visitor has no session.
+ * Only the gate's `refuse` and ./access.ts's `pageOutcome` send anonymous
+ * browsers here; `reauthenticate` still goes straight to `LOGIN_PATH`, because a
+ * person who has just created a passkey needs the round trip, not an
+ * explanation of it.
+ */
+export const SIGN_IN_PATH = '/sign-in';
 
 /**
  * Where a browser that IS signed in, by a passkey, and still may not see the

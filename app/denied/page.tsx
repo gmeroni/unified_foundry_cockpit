@@ -67,8 +67,19 @@ export default function DeniedPage() {
         <p className="eyebrow state-panel__kind">Sign-in not accepted</p>
         <h1 className="state-panel__h">This deployment requires a passkey</h1>
         <p className="state-panel__p">
-          You are signed in, but not with a passkey, and that is the only way in here — so sign out
-          and start again with one.
+          You are signed in, but not with a passkey, and that is the only way in here. Sign out,
+          then choose <strong>Sign in with your passkey</strong>.
+        </p>
+        {/* THE RECOVERY FOR AN ACCOUNT THAT HAS NO PASSKEY YET, without naming
+            what it has instead (see the header: the page must not confirm the
+            factor). It works because the tenant's database connection has
+            progressive enrollment on (infra/auth0/connection-options.md): after
+            any other sign-in, Auth0 offers to create a passkey on the spot. That
+            session is still refused here, so the last step is a fresh sign-in
+            with the new passkey. */}
+        <p className="state-panel__p">
+          No passkey on this account yet? Sign in once more the way you did before, accept when
+          Auth0 offers to create a passkey, then sign out and sign in again with it.
         </p>
         <div className="state-panel__cta">
           {/* A plain anchor: `/auth/logout` is an SDK route that answers a 302,

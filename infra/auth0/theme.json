@@ -1,0 +1,59 @@
+{
+  "displayName": "Unified Foundry",
+  "borders": {
+    "button_border_radius": 10,
+    "button_border_weight": 1,
+    "buttons_style": "pill",
+    "input_border_radius": 6,
+    "input_border_weight": 1,
+    "inputs_style": "rounded",
+    "show_widget_shadow": false,
+    "widget_border_weight": 1,
+    "widget_corner_radius": 12
+  },
+  "colors": {
+    "base_focus_color": "#533afd",
+    "base_hover_color": "#4434d4",
+    "body_text": "#0d253d",
+    "captcha_widget_theme": "light",
+    "error": "#a8113f",
+    "header": "#0d253d",
+    "icons": "#616f88",
+    "input_background": "#ffffff",
+    "input_border": "#6b8fb5",
+    "input_filled_text": "#0d253d",
+    "input_labels_placeholders": "#616f88",
+    "links_focused_components": "#533afd",
+    "primary_button": "#533afd",
+    "primary_button_label": "#ffffff",
+    "read_only_background": "#f6f9fc",
+    "secondary_button_border": "#6b8fb5",
+    "secondary_button_label": "#0d253d",
+    "success": "#0e6027",
+    "widget_background": "#ffffff",
+    "widget_border": "#e3e8ee"
+  },
+  "fonts": {
+    "body_text": { "bold": false, "size": 87.5 },
+    "buttons_text": { "bold": true, "size": 100 },
+    "font_url": "",
+    "input_labels": { "bold": false, "size": 100 },
+    "links": { "bold": true, "size": 87.5 },
+    "links_style": "normal",
+    "reference_text_size": 16,
+    "subtitle": { "bold": false, "size": 87.5 },
+    "title": { "bold": false, "size": 150 }
+  },
+  "page_background": {
+    "background_color": "#f6f9fc",
+    "background_image_url": "",
+    "page_layout": "center"
+  },
+  "widget": {
+    "header_text_alignment": "left",
+    "logo_height": 52,
+    "logo_position": "none",
+    "logo_url": "",
+    "social_buttons_layout": "bottom"
+  }
+}

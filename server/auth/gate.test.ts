@@ -34,9 +34,10 @@ import {
   isPublicPath,
   PUBLIC_PATHS,
   REAUTH_COOKIE,
+  safeReturnTo,
   securityHeaders,
 } from './gate.ts';
-import { AUTH_ROUTES, DENIED_PATH, LOGIN_PATH, SESSION_COOKIE } from './auth0.ts';
+import { AUTH_ROUTES, DENIED_PATH, LOGIN_PATH, SESSION_COOKIE, SIGN_IN_PATH } from './auth0.ts';
 import { FIXTURE_AUTH0_ENV, fixtureActionSessionCookie, fixtureSessionCookie } from './fixture.ts';
 import { AUTHN_METHODS_CLAIM } from './passkey.ts';
 
@@ -102,6 +103,7 @@ describe('isPublicPath', () => {
     '/auth/callback',
     '/auth/logout',
     '/denied',
+    '/sign-in',
     '/robots.txt',
     '/_next/static/chunks/main.js',
   ];
@@ -179,6 +181,11 @@ describe('isPublicPath', () => {
       '/auth/callback-hijack',
       '/denied-not-really',
       '/denied/../api/state',
+      '/sign-in-x',
+      '/sign-inx',
+      '/sign-in/more',
+      '/Sign-in',
+      '/sign-in/../api/state',
       '/robots.txt.map',
       '/admin-panel',
     ];
@@ -191,7 +198,11 @@ describe('isPublicPath', () => {
     // `new URL()` collapses a literal `..` segment, so `/denied/../api/state`
     // never reaches this function as written. `%2E%2E` is not decoded, so it
     // does, and an exact match is what refuses it. A prefix would not.
-    for (const path of ['/denied/%2E%2E/api/state', '/auth/login/%2E%2E/%2E%2E/api/state']) {
+    for (const path of [
+      '/denied/%2E%2E/api/state',
+      '/sign-in/%2E%2E/api/state',
+      '/auth/login/%2E%2E/%2E%2E/api/state',
+    ]) {
       expect(isPublicPath(path), path).toBe(false);
     }
   });
@@ -217,6 +228,7 @@ describe('isPublicPath', () => {
     // `skipTrailingSlashRedirect` cannot turn `/denied/` into a gated path
     // that redirects to itself.
     expect(isPublicPath('/denied/')).toBe(true);
+    expect(isPublicPath('/sign-in/')).toBe(true);
     expect(isPublicPath('/auth/login/')).toBe(true);
     expect(isPublicPath('//denied')).toBe(false);
   });
@@ -239,7 +251,13 @@ describe('the login route is public, and is not simply handed over', () => {
   // complete otherwise -- so without a filter it is an open proxy for
   // authorization parameters, from anyone on the internet.
   const FORWARDED = [
-    'screen_hint=signup',
+    'screen_hint=login',
+    'screen_hint=none',
+    'screen_hint=SIGNUP',
+    'screen_hint=',
+    'screen_hint=signup&screen_hint=signup',
+    'screen_hint=signup&connection=x',
+    'returnTo=%2Fa&returnTo=%2Fb',
     'connection=Username-Password-Authentication',
     'prompt=none',
     'login_hint=someone%40example.test',
@@ -254,18 +272,36 @@ describe('the login route is public, and is not simply handed over', () => {
     });
   }
 
-  it('allows the one parameter this app itself sends', () => {
+  it('allows the parameters this app itself sends', () => {
     expect(hasOnlyAllowedAuthParams(new URL('/auth/login?returnTo=%2Fcapacity', ORIGIN))).toBe(
       true,
     );
     expect(hasOnlyAllowedAuthParams(new URL('/auth/login', ORIGIN))).toBe(true);
   });
 
+  it('allows screen_hint=signup, the one value /sign-in sends, and only that value', () => {
+    for (const path of ['/auth/login', '/auth/logout']) {
+      expect(hasOnlyAllowedAuthParams(new URL(`${path}?screen_hint=signup`, ORIGIN)), path).toBe(
+        true,
+      );
+    }
+    const both = new URL('/auth/login?returnTo=%2Fcapacity&screen_hint=signup', ORIGIN);
+    expect(hasOnlyAllowedAuthParams(both)).toBe(true);
+  });
+
   it('refuses returnTo ALONGSIDE a forwarded parameter', () => {
     // The bypass a "does it contain returnTo" check would leave open.
-    expect(
-      hasOnlyAllowedAuthParams(new URL('/auth/login?returnTo=%2F&screen_hint=signup', ORIGIN)),
-    ).toBe(false);
+    expect(hasOnlyAllowedAuthParams(new URL('/auth/login?returnTo=%2F&connection=x', ORIGIN))).toBe(
+      false,
+    );
+  });
+
+  it('refuses prototype-property names, which an `in` check would admit', () => {
+    for (const name of ['__proto__', 'constructor', 'toString']) {
+      expect(hasOnlyAllowedAuthParams(new URL(`/auth/login?${name}=signup`, ORIGIN)), name).toBe(
+        false,
+      );
+    }
   });
 
   it('exempts the callback, whose query is the authorization server s response', () => {
@@ -281,7 +317,7 @@ describe('the login route is public, and is not simply handed over', () => {
 
   it('refuses the forwarded parameter through `gate`, not only through the predicate', async () => {
     silenceLog();
-    const response = await gate(request('/auth/login?screen_hint=signup'), {
+    const response = await gate(request('/auth/login?screen_hint=login'), {
       env: FIXTURE_AUTH0_ENV,
       isDev: false,
     });
@@ -289,19 +325,29 @@ describe('the login route is public, and is not simply handed over', () => {
     expect(isPassThrough(response)).toBe(false);
   });
 
-  it('does not remember the login route itself as a place to return to', async () => {
-    // Without this, refusing `/auth/login?screen_hint=signup` redirects to
-    // `/auth/login?returnTo=%2Fauth%2Flogin`. Not a loop -- the second login
-    // carries no `returnTo`, so the third lands on `/` -- but two full Auth0
-    // round trips to arrive at the home page. A login route is not a
-    // destination; it is the way to one.
-    silenceLog();
+  it('lets screen_hint=signup through `gate` to the SDK, not to the sign-in page', async () => {
+    // The sign-up door. A 303 to /sign-in here would be a loop for the page that
+    // sent the visitor to this route.
     const response = await gate(request('/auth/login?screen_hint=signup'), {
       env: FIXTURE_AUTH0_ENV,
       isDev: false,
     });
     const location = new URL(response.headers.get('location') ?? '', ORIGIN);
-    expect(location.pathname).toBe(LOGIN_PATH);
+    expect(location.pathname).not.toBe(SIGN_IN_PATH);
+  });
+
+  it('does not remember the login route itself as a place to return to', async () => {
+    // Without this, refusing `/auth/login?connection=x` redirects to
+    // `/sign-in?returnTo=%2Fauth%2Flogin`, and the page's doors would send the
+    // visitor round the login route for nothing. A login route is not a
+    // destination; it is the way to one.
+    silenceLog();
+    const response = await gate(request('/auth/login?connection=x'), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    const location = new URL(response.headers.get('location') ?? '', ORIGIN);
+    expect(location.pathname).toBe(SIGN_IN_PATH);
     expect(location.searchParams.get('returnTo')).toBeNull();
   });
 
@@ -311,7 +357,7 @@ describe('the login route is public, and is not simply handed over', () => {
     // "sign in, then we will show you robots.txt" is not a promise worth
     // making.
     silenceLog();
-    for (const path of ['/denied', '/robots.txt']) {
+    for (const path of ['/denied', '/sign-in', '/robots.txt']) {
       const response = await gate(request(path), {
         env: { ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: undefined },
         isDev: false,
@@ -325,12 +371,29 @@ describe('the login route is public, and is not simply handed over', () => {
 });
 
 describe('gate, with no session', () => {
-  it('redirects a browser to the Auth0 login route', async () => {
+  it('redirects a browser to the sign-in page, carrying where it was going', async () => {
     const response = await gate(request('/capacity'), { env: FIXTURE_AUTH0_ENV, isDev: false });
     expect(response.status).toBe(303);
     const location = new URL(response.headers.get('location') ?? '');
-    expect(location.pathname).toBe(LOGIN_PATH);
+    expect(location.pathname).toBe(SIGN_IN_PATH);
     expect(location.searchParams.get('returnTo')).toBe('/capacity');
+  });
+
+  it('serves /sign-in itself without a session and without redirecting', async () => {
+    const response = await gate(request('/sign-in?returnTo=%2Fcapacity'), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(isPassThrough(response)).toBe(true);
+  });
+
+  it('sends a deployment that cannot authenticate anybody to /sign-in too', async () => {
+    silenceLog();
+    const response = await gate(request('/capacity'), {
+      env: { ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: undefined },
+      isDev: false,
+    });
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe(SIGN_IN_PATH);
   });
 
   it('answers an API caller 401 with a fixed sentence and no data', async () => {
@@ -655,11 +718,11 @@ describe('gate, misconfigured', () => {
     });
   }
 
-  it('still serves /robots.txt and /denied when it cannot authenticate anybody', async () => {
+  it('still serves /robots.txt, /denied and /sign-in when it cannot authenticate anybody', async () => {
     // Both are read BEFORE the configuration, deliberately: neither carries
     // data, and `/denied` is the only exit from a refused session.
     const env = { ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: undefined };
-    for (const path of ['/robots.txt', DENIED_PATH]) {
+    for (const path of ['/robots.txt', DENIED_PATH, SIGN_IN_PATH]) {
       const response = await gate(request(path), { env, isDev: false });
       expect(isPassThrough(response), path).toBe(true);
     }
@@ -841,5 +904,52 @@ describe('the content security policy', () => {
       expect(isPublicPath('/api/state'), value).toBe(false);
     }
     vi.unstubAllEnvs();
+  });
+});
+
+describe('safeReturnTo', () => {
+  it('keeps a relative path, with its query', () => {
+    expect(safeReturnTo('/capacity')).toBe('/capacity');
+    expect(safeReturnTo('/demand?quarter=Q3.26&q=a')).toBe('/demand?quarter=Q3.26&q=a');
+  });
+
+  it('falls back to / for anything that is not a same-origin path', () => {
+    for (const raw of [
+      '//evil.com',
+      '/\\evil',
+      '/a\\b',
+      'https://x',
+      'javascript:alert(1)',
+      'capacity',
+      '/a\nb',
+      '/a\u0000b',
+      '/a\u007fb',
+    ]) {
+      expect(safeReturnTo(raw), JSON.stringify(raw)).toBe('/');
+    }
+  });
+
+  it('falls back to / for the routes that would loop', () => {
+    for (const raw of [
+      '/auth/login',
+      '/auth/logout?returnTo=%2F',
+      '/auth/callback',
+      '/auth',
+      '/sign-in',
+      '/sign-in/',
+      '/sign-in?returnTo=%2Fx',
+    ]) {
+      expect(safeReturnTo(raw), raw).toBe('/');
+    }
+  });
+
+  it('keeps a path that only resembles those routes', () => {
+    for (const raw of ['/sign-inx', '/authors', '/sign-in-help']) {
+      expect(safeReturnTo(raw), raw).toBe(raw);
+    }
+  });
+
+  it('falls back to / for empty, null and undefined', () => {
+    for (const raw of ['', null, undefined]) expect(safeReturnTo(raw)).toBe('/');
   });
 });

@@ -79,6 +79,12 @@
    render together — so it takes the position that makes it findable instead. */
 @import './states.css';
 
+/* ---- The front door ----
+   app/sign-in. AFTER ui/page.css, and that is the only order it needs: it
+   reuses the hero and overrides one of its rules (`.signin .hero__cols`) at
+   equal specificity, so it wins on position. Nothing else renders with it. */
+@import './sign-in/sign-in.css';
+
 /* ---- Cockpit ----
    TWO SHEETS, NOT FOUR. KpiStrip.css went with the strip it styled — the hero
    figure card says everything it said — and HeatCell.css was absorbed into

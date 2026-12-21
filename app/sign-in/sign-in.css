@@ -1,0 +1,190 @@
+/*
+ * THE FRONT DOOR: app/sign-in/page.tsx. The one hero this app renders without
+ * a shell around it.
+ *
+ * IT IS THE MARKETING REGISTER ON PURPOSE. DESIGN.md asks whether the reader is
+ * being persuaded or working; on this page they are deciding which door to take
+ * and whether they believe "no password", once a week at most (sessions last
+ * seven days). So it takes the full hero, the mesh and the one indigo pill, and
+ * reuses every one of those from ui/page.css rather than drawing lookalikes.
+ * What is here is only what the shell would otherwise supply: a frame, the
+ * wordmark's row, and the card of steps where the figures usually sit.
+ *
+ * WORDMARK.LEFT === H1.LEFT STILL HOLDS, by the same arithmetic as the app. In
+ * the shell the wordmark sits one keyline and `--sp-4` inside the nav box,
+ * which is width-matched to the container the hero fills; here there is no nav
+ * box, so the bar carries that inset itself. The hero's h1 sits one keyline and
+ * `--sp-4` inside the card. Same two numbers, same x.
+ */
+
+/* THE WORDMARK AND THE CARD ARE ONE GROUP, CENTRED, THEN LIFTED. The first
+   build pinned the wordmark at the nav's place and centred the card in what
+   was left: at 3440x1440 that put 440px of empty page between the name and
+   the only thing it names, which read as two objects. A card pinned under the
+   bar instead, as an app page is, leaves a field of nothing beneath it on any
+   tall screen. Grouped, the pair keeps the app's own spacing between nav and
+   hero, and the extra bottom padding lifts it off true centre, where a short
+   group on a tall screen reads as sinking. */
+.signin {
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: center;
+  width: min(var(--page-max), 100%);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: var(--sp-3) var(--page-gutter) clamp(var(--sp-7), 10vh, var(--sp-9));
+}
+
+/* The nav's height, so the wordmark sits in the same box it will occupy on
+   every page after this one (src/components/AppShell.css `.topnav`). */
+.signin__bar {
+  display: flex;
+  align-items: center;
+  min-height: var(--topbar-h);
+  padding-inline: calc(var(--sp-4) + 1px);
+}
+
+/* The shell's gap between the nav and a page's hero (`.shell__content`'s top
+   padding), so the pair is spaced as it is everywhere else. */
+.signin__hero {
+  margin-top: var(--sp-6);
+}
+
+/* THE FULL REGISTER HOLDS ONE COLUMN UNTIL 2000, AND THIS PAGE SPLITS AT 1100.
+   page.css keeps a briefing hero's figures under its copy until there is width
+   for both at full measure, because there the copy is long and the figures are
+   four tiles. Here the copy is three lines and the right column is one short
+   card; stacked, the steps would sit a scroll below the doors on a 1280 laptop.
+   The split is the base hero's own breakpoint, where `--mesh-cool` goes to 1
+   and the indigo lands on the right column — which is opaque, as the figure
+   card is, so no copy ever sits on the hot stops. Same specificity as the
+   page.css rule and later in globals.css, so it wins on order. */
+@media (min-width: 1100px) {
+  .signin .hero__cols {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 38%);
+    align-items: center;
+  }
+}
+
+/* Each sentence of the claim is its own line, at every width (page.tsx). */
+.signin__line {
+  display: block;
+}
+
+/* THE FLOOR'S MEASURE, NOT THE HERO'S. page.css lets a lede run to 70ch for a
+   briefing paragraph; this one is two sentences read once, and at 70ch it
+   measured about 90 characters a line from 1280 up. */
+.signin .hero__lede {
+  max-width: 62ch;
+  /* BALANCE, NOT PRETTY. At 62ch the lede is three lines and the third was a
+     two-word stub, "you in."; `pretty` only guards against ONE orphaned word.
+     Balance evens the three lines (Baseline widely available; an engine
+     without it wraps greedily, which is the stub and nothing worse). */
+  text-wrap: balance;
+}
+
+/* THE WORDMARK HERE IS NOT A LINK, SO ITS SECOND WORD IS NOT INDIGO.
+   AppShell.css allows the indigo "Foundry" only because the mark sits inside
+   the home link there: "the exception is apparent rather than real". On this
+   page every destination it could link to comes back here, so it is plain
+   text, and indigo on plain text is the one thing the colour strategy forbids.
+   The two-word mark is carried by weight instead. */
+.signin__bar .topnav__brand {
+  font-weight: 400;
+}
+.signin__bar .topnav__brand b {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.signin__note {
+  max-width: 60ch;
+  margin-top: var(--sp-5);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+  color: var(--c-text-muted);
+}
+
+/* THE STEPS CARD IS THE FIGURE CARD'S OBJECT: an opaque surface, the keyline,
+   and `--sh-2`, which DESIGN.md keeps for the marketing surfaces' floating
+   card and nowhere else. It is that card's slot on that register, so it takes
+   that card's depth rather than inventing a third one. */
+.signin__steps {
+  padding: var(--sp-5);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+  box-shadow: var(--sh-2);
+}
+
+.signin__steps-h {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  color: var(--c-text);
+}
+
+/* NUMBERED BECAUSE THE ORDER IS THE INFORMATION: the passkey comes after the
+   email and the approval after both, and the third step is the one a new
+   person would otherwise discover by being refused. A counter rather than the
+   UA marker so the numeral can sit in a keyline ring at a fixed column. */
+.signin__list {
+  display: grid;
+  gap: var(--sp-4);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: signin-step;
+}
+
+.signin__list > li {
+  --ring: 28px;
+  position: relative;
+  min-height: var(--ring);
+  padding-left: calc(var(--ring) + var(--sp-3));
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+  color: var(--c-text-muted);
+  counter-increment: signin-step;
+}
+
+/* Centred on the first line box, not on the item: the ring belongs to the
+   step's title, and a two-line item would otherwise push it between lines. */
+.signin__list > li::before {
+  content: counter(signin-step);
+  position: absolute;
+  top: calc((var(--fs-md) * var(--lh-normal) - var(--ring)) / 2);
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: var(--ring);
+  height: var(--ring);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+}
+
+.signin__list strong {
+  display: block;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+/* The new-user door, after the steps it leads into, on the steps' text column. */
+.signin__join {
+  display: inline-block;
+  margin-top: var(--sp-5);
+  margin-left: calc(28px + var(--sp-3));
+}
+
+/* The one browser surface this page would otherwise leave at its default: a
+   visitor selecting the copy to read it twice gets the app's accent wash, not
+   the OS blue. */
+.signin ::selection {
+  background: var(--c-accent-weak);
+  color: var(--c-text);
+}

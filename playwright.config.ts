@@ -58,9 +58,10 @@
 //
 // THE TENANT IS INVENTED AND UNREACHABLE, on a `.invalid` name, which has one
 // consequence worth knowing before reading e2e/gate.spec.ts: `/auth/login`
-// cannot complete, `gate()` catches the discovery failure and refuses back to
-// `/auth/login`, and a browser that FOLLOWS that walks a redirect loop until
-// Chromium gives up. That spec therefore asserts on unfollowed responses. Set
+// cannot complete (the SDK answers its own 500), so the one hop a signed-out
+// page request makes past the gate's 303 to the public `/sign-in` page --
+// clicking one of its two doors -- ends nowhere local. That spec therefore
+// asserts on unfollowed responses, and e2e/sign-in.spec.ts on the page. Set
 // the `COCKPIT_E2E_AUTH0_*` variables (e2e/auth.ts) and the server gets a real
 // tenant instead -- the seeded specs are unaffected either way, because the
 // secret they mint with follows whichever environment the server got.
@@ -245,7 +246,12 @@ export default defineConfig({
     {
       name: 'chromium',
       dependencies: ['setup'],
-      testIgnore: [/gate\.spec\.ts$/, /authz\.spec\.ts$/, /real-auth\.spec\.ts$/],
+      testIgnore: [
+        /gate\.spec\.ts$/,
+        /sign-in\.spec\.ts$/,
+        /authz\.spec\.ts$/,
+        /real-auth\.spec\.ts$/,
+      ],
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE[DEFAULT_SPEC_ROLE] },
     },
 
@@ -266,10 +272,12 @@ export default defineConfig({
     },
 
     // No cookie, on purpose, and no dependency on `setup` -- so this project
-    // cannot accidentally inherit one. It runs the refusal spec.
+    // cannot accidentally inherit one. It runs the refusal spec, and the front
+    // door's: /sign-in is what a refusal now points at, and its audience is the
+    // same stranger with an empty jar.
     {
       name: 'chromium-unauthenticated',
-      testMatch: /gate\.spec\.ts$/,
+      testMatch: [/gate\.spec\.ts$/, /sign-in\.spec\.ts$/],
       use: { ...devices['Desktop Chrome'], storageState: { cookies: [], origins: [] } },
     },
 
@@ -296,10 +304,10 @@ export default defineConfig({
     command: 'npm run dev -- -H 127.0.0.1',
 
     // `/robots.txt` AND NOT `/`, WHICH IS NEW AND IS NOT COSMETIC. `/` is gated,
-    // so an unauthenticated readiness probe gets a 303 to `/auth/login` -- and
-    // with the invented tenant that route cannot complete and refuses back to
-    // itself, so anything that FOLLOWS redirects walks a loop instead of
-    // deciding the server is up. `/robots.txt` is in `server/auth/gate.ts`'s
+    // so an unauthenticated readiness probe gets a 303 to `/sign-in`. That page
+    // is public and does render, but it is a redirect target, not a signal: a
+    // probe that follows it is answered by a page whose health says nothing
+    // about the rest, and `/robots.txt` stays the probe. It is in `server/auth/gate.ts`'s
     // public allowlist, is answered before the Auth0 configuration is even read,
     // and returns a plain 200 -- which is a stronger readiness signal than a
     // redirect anyway.

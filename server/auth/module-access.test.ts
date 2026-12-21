@@ -20,7 +20,7 @@ import {
 } from '../../db/roles.ts';
 import { MODULE_LEVELS, setModuleLevel, type ModuleLevel } from '../../db/modules.ts';
 import { accessFromCookieHeader, type Access, type StoreProvider } from './access.ts';
-import { DENIED_PATH, LOGIN_PATH, NO_ACCESS_PATH, UNAUTHENTICATED_ERROR } from './auth0.ts';
+import { DENIED_PATH, NO_ACCESS_PATH, SIGN_IN_PATH, UNAUTHENTICATED_ERROR } from './auth0.ts';
 import { FIXTURE_AUTH0_ENV, fixtureCookieHeader } from './fixture.ts';
 import {
   canReadCockpit,
@@ -260,7 +260,7 @@ describe('modulePageOutcome', () => {
     for (const required of REQUIRED) {
       expect(modulePageOutcome({ status: 'anonymous' }, 'write', required)).toEqual({
         kind: 'redirect',
-        to: LOGIN_PATH,
+        to: SIGN_IN_PATH,
       });
       expect(modulePageOutcome({ status: 'wrong-method' }, 'write', required)).toEqual({
         kind: 'redirect',

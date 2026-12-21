@@ -324,6 +324,17 @@ describe('/denied', () => {
     }
   });
 
+  it('tells an account with no passkey how to get one, still without naming its factor', () => {
+    // Progressive enrollment on the tenant offers a passkey after any other
+    // sign-in; the page has to say so, or the only way out is an admin. The
+    // "names the requirement" case above already holds it to never saying
+    // which factor that other sign-in was.
+    const { container } = render(<DeniedPage />);
+    const text = (container.textContent ?? '').toLowerCase();
+    expect(text).toContain('create a passkey');
+    expect(text).toContain('sign in with your passkey');
+  });
+
   it('offers exactly one control, and it breaks the loop rather than re-entering it', () => {
     // Every other destination sends the browser back through Auth0, which
     // still holds its own session, which mints the same refused session again.
