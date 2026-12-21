@@ -28,14 +28,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import type { Access } from '../server/auth/access.ts';
 import type { AppUser, Requirement, Role } from '../db/roles.ts';
+import { ALL_EDIT, NO_GRANTS, type PageGrants } from '../src/domain/pages.ts';
 
 const guard = vi.hoisted(() => ({ cockpitPageAccess: vi.fn(), openStore: vi.fn() }));
 vi.mock('../server/auth/guard.ts', () => guard);
 
-// The Timelines grant a pending visitor holds, which /no-access reads. The real
-// moduleLevelOf is tested against a database in server/auth/module-access.test.ts.
-const modules = vi.hoisted(() => ({ moduleLevelOf: vi.fn() }));
-vi.mock('../server/auth/module-access.ts', () => modules);
+// The page grants a signed-in visitor holds, which /no-access reads. The real
+// read is tested against a database in db/migration0012.test.ts.
+const pageGuard = vi.hoisted(() => ({ cockpitPageGrants: vi.fn() }));
+vi.mock('../server/auth/page-guard.ts', () => pageGuard);
 
 // It THROWS, because `redirect()` does -- that is how Next implements it, and
 // it is the only reason `return null` in the page below is unreachable. A
@@ -162,52 +163,78 @@ describe('AccessUnavailable', () => {
 
 describe('/no-access', () => {
   beforeEach(() => {
-    modules.moduleLevelOf.mockReset();
-    modules.moduleLevelOf.mockResolvedValue('none');
+    pageGuard.cockpitPageGrants.mockReset();
+    pageGuard.cockpitPageGrants.mockResolvedValue(NO_GRANTS);
+    navigation.redirect.mockClear();
   });
 
-  it.each(['read', 'write'])(
-    'tells a pending visitor with Project Planning %s that they have it, and links there',
-    async (level) => {
-      guard.cockpitPageAccess.mockResolvedValue({
-        status: 'signed-in',
-        user: appUser('pending'),
-      } satisfies Access);
-      modules.moduleLevelOf.mockResolvedValue(level);
-      const ui = await NoAccessPage();
-      render(<>{ui}</>);
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-        'You have access to Project Planning',
-      );
-      expect(screen.getByRole('link', { name: 'Open Project Planning' })).toHaveAttribute(
-        'href',
-        '/timelines',
-      );
-      expect((document.body.textContent ?? '').toLowerCase()).not.toContain('approval');
-      expect(screen.getByRole('link', { name: /sign out/i })).toBeInTheDocument();
-    },
-  );
+  const grants = (pages: Partial<PageGrants>): PageGrants => ({ ...NO_GRANTS, ...pages });
 
-  it('keeps the approval copy for a pending visitor whose grant is none', async () => {
+  it.each<[string, Role]>([
+    ['a pending visitor', 'pending'],
+    // The loop this page used to cause: the cockpit layout sends a person with
+    // no openable page here, and the old page bounced every non-`pending` role
+    // straight back to `/`. An account migrated from the old `viewer` role
+    // whose pages an admin then set to None is exactly that person.
+    ['a former viewer whose pages are all None', 'viewer'],
+    ['a former editor whose pages are all None', 'editor'],
+  ])('shows %s the approval copy and their identifier, and never redirects', async (_n, role) => {
     guard.cockpitPageAccess.mockResolvedValue({
       status: 'signed-in',
-      user: appUser('pending'),
+      user: appUser(role),
     } satisfies Access);
     const text = await renderPage(NoAccessPage);
     expect(text).toContain(SUB);
     expect(text.toLowerCase()).toContain('approval');
-    expect(screen.queryByRole('link', { name: /project planning/i })).toBeNull();
+    expect(navigation.redirect).not.toHaveBeenCalled();
   });
 
-  it('never reads a grant for a revoked visitor, and shows no Project Planning link', async () => {
+  it.each<[string, Role, PageGrants, string]>([
+    ['a Project Planning reader', 'pending', grants({ project_planning: 'view' }), '/timelines'],
+    ['a Delivery Monitor reader', 'pending', grants({ delivery_monitor: 'view' }), '/plans'],
+    ['a Team reader', 'viewer', grants({ team: 'view' }), '/'],
+    ['an admin', 'admin', ALL_EDIT, '/'],
+  ])(
+    'sends %s to the first page they can open rather than rendering',
+    async (_n, role, held, to) => {
+      // Not waiting for anything, so both of the page's sentences are false
+      // for them. The same first page the layouts redirect to, so the two can
+      // never send a browser back and forth.
+      guard.cockpitPageAccess.mockResolvedValue({
+        status: 'signed-in',
+        user: appUser(role),
+      } satisfies Access);
+      pageGuard.cockpitPageGrants.mockResolvedValue(held);
+      await expect(NoAccessPage()).rejects.toThrow(`redirect:${to}`);
+    },
+  );
+
+  it('says unavailable, not "awaiting approval", when the grants cannot be read', async () => {
+    // A person with pages told they have none would go and ask an admin about
+    // a store that blinked.
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      guard.cockpitPageAccess.mockResolvedValue({
+        status: 'signed-in',
+        user: appUser('pending'),
+      } satisfies Access);
+      pageGuard.cockpitPageGrants.mockRejectedValue(new Error('store gone'));
+      const text = await renderPage(NoAccessPage);
+      expect(text).not.toContain(SUB);
+      expect(text.toLowerCase()).not.toContain('approval');
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    } finally {
+      quiet.mockRestore();
+    }
+  });
+
+  it('never reads the grants of a revoked visitor', async () => {
     guard.cockpitPageAccess.mockResolvedValue({
       status: 'revoked',
       user: appUser('viewer', '2026-03-04T05:06:07.000Z'),
     } satisfies Access);
-    modules.moduleLevelOf.mockResolvedValue('write');
     await renderPage(NoAccessPage);
-    expect(modules.moduleLevelOf).not.toHaveBeenCalled();
-    expect(screen.queryByRole('link', { name: /project planning/i })).toBeNull();
+    expect(pageGuard.cockpitPageGrants).not.toHaveBeenCalled();
   });
 
   it('shows a pending visitor their own identifier, which is the point of the page', async () => {
@@ -255,24 +282,21 @@ describe('/no-access', () => {
     }
   });
 
-  // Every status that is NOT one of the two branches, including two that are
-  // perfectly good sessions.
+  // Every status that is not a signed-in or revoked session. A signed-in one
+  // with pages is sent to the first of them, above.
   const BOUNCED: [string, Access][] = [
     ['anonymous', { status: 'anonymous' }],
     ['wrong-method', { status: 'wrong-method' }],
     ['unavailable', { status: 'unavailable' }],
-    ['an approved viewer', { status: 'signed-in', user: appUser('viewer') }],
-    ['an admin', { status: 'signed-in', user: appUser('admin') }],
   ];
 
   it.each(BOUNCED)('redirects %s to / rather than rendering', async (_name, access) => {
     // Rendering "awaiting approval" to a browser with no session would tell the
     // internet that this deployment has an approval queue, which is the whole
     // reason server/auth/auth0.ts keeps this path OUT of the public allowlist.
-    // An already-approved user is bounced for the opposite reason: both of the
-    // page's sentences are false for them.
     guard.cockpitPageAccess.mockResolvedValue(access);
     await expect(NoAccessPage()).rejects.toThrow('redirect:/');
+    expect(pageGuard.cockpitPageGrants).not.toHaveBeenCalled();
   });
 });
 

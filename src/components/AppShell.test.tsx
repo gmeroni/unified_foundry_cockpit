@@ -6,6 +6,7 @@
 // and Project Estimates now (QuarterScope.tsx), and the bar is the same on every
 // route OF A WORKSPACE.
 
+import { FINANCIALS_PAGES, NO_GRANTS, type PageGrants } from '@/domain/pages';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -45,10 +46,23 @@ afterEach(() => {
   osDark = false;
 });
 
-function renderShell(props: Partial<Parameters<typeof AppShell>[0]> = {}) {
+/**
+ * What the old cockpit viewer became under migration 0012 -- view on every
+ * Financials page and on Delivery Monitor -- plus the Project Planning level the
+ * old prop named: read is view, write is edit on it and on Planning settings.
+ */
+function renderShell({
+  planningLevel = 'none',
+  isAdmin = false,
+}: { planningLevel?: 'none' | 'read' | 'write'; isAdmin?: boolean } = {}) {
+  const pages: Record<string, string> = { ...NO_GRANTS };
+  for (const page of [...FINANCIALS_PAGES, 'delivery_monitor']) pages[page] = 'view';
+  if (planningLevel !== 'none')
+    pages['project_planning'] = planningLevel === 'write' ? 'edit' : 'view';
+  if (planningLevel === 'write') pages['planning_settings'] = 'edit';
   return render(
     <SelectedQuarterProvider>
-      <AppShell {...props}>
+      <AppShell pages={pages as PageGrants} isAdmin={isAdmin}>
         <p>content</p>
       </AppShell>
     </SelectedQuarterProvider>,

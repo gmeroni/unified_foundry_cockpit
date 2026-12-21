@@ -21,7 +21,7 @@ import { applyBoardOps } from '../../../../../../db/timelinesOps.ts';
 import { parseBoardOpBatch } from '../../../../../../db/timelinesWire.ts';
 import { accessUser } from '../../../../../../server/auth/access.ts';
 import { adminStore, apiAccess } from '../../../../../../server/auth/guard.ts';
-import { canReadCockpit } from '../../../../../../server/auth/module-access.ts';
+import { readsSnapshot } from '../../../../../../db/pageAccess.ts';
 import {
   NOT_FOUND_BOARD,
   dbError,
@@ -57,7 +57,7 @@ export async function POST(
       boardId,
       batch: parsed.value,
       actor: accessUser(access)?.sub ?? null,
-      canLinkQuotations: canReadCockpit(access),
+      canLinkQuotations: readsSnapshot(gate.grants),
       now: now.toISOString(),
     });
     if (out.status === 'not-found') return NOT_FOUND_BOARD();

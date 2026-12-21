@@ -4,26 +4,35 @@
 // implements it, so nothing after it runs.
 //
 // IT ASKS FOR ITS OWN DECISION, from the same request-scoped cache the layout
-// used, so the pair is one query. `level` is what this page needs: read for the
-// list and boards, write for People.
+// used, so the pair is one query. `page` and `need` are what this page needs:
+// Project Planning view for the list and boards, Planning settings edit for the
+// people and budget settings.
+//
+// A FUNCTION RATHER THAN app/guarded-page.tsx's `GuardedPage`, because these
+// pages render the refusal inside the shell's own <main> (`landmark={false}`)
+// and compose it with their own markup.
 
 import { redirect } from 'next/navigation';
-import { AccessRefusedModule, AccessUnavailable } from '../access-refused';
-import {
-  moduleLevelOf,
-  canReadCockpit,
-  modulePageOutcome,
-} from '../../server/auth/module-access.ts';
-import { openStore } from '../../server/auth/guard.ts';
+import { AccessUnavailable } from '../access-refused';
+import { PageRefused } from '../guarded-page';
+import type { PageId, PageLevel } from '../../db/pageAccess.ts';
 import { timelinesPageAccess } from '../../server/auth/module-guard.ts';
-import type { ModuleLevel } from '../../db/modules.ts';
+import { pageAccessOutcome } from '../../server/auth/page-access.ts';
+import { timelinesPageGrants } from '../../server/auth/page-guard.ts';
 
 export async function refuseUnless(
-  level: Exclude<ModuleLevel, 'none'>,
+  page: PageId,
+  need: Exclude<PageLevel, 'none'>,
 ): Promise<React.ReactNode | null> {
   const access = await timelinesPageAccess();
-  const held = await moduleLevelOf(access, 'timelines', openStore);
-  const outcome = modulePageOutcome(access, held, level);
+  let grants;
+  try {
+    grants = await timelinesPageGrants();
+  } catch (error) {
+    console.error('[access] timelines page grant read failed:', error);
+    return <AccessUnavailable landmark={false} />;
+  }
+  const outcome = pageAccessOutcome(access, grants, page, need);
   switch (outcome.kind) {
     case 'allow':
       return null;
@@ -31,13 +40,7 @@ export async function refuseUnless(
       redirect(outcome.to);
       return null;
     case 'forbidden':
-      return (
-        <AccessRefusedModule
-          module="timelines"
-          canReadCockpit={canReadCockpit(access)}
-          landmark={false}
-        />
-      );
+      return <PageRefused page={page} need={need} grants={grants} landmark={false} />;
     case 'unavailable':
       return <AccessUnavailable landmark={false} />;
   }

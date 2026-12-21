@@ -21,7 +21,13 @@ import { useRowModel } from '../Board/useRowModel';
 import type { GanttApi } from './ganttApi';
 import { GanttPane } from './GanttPane';
 
-const READ: TlAccess = { level: 'read', cockpit: false, admin: false, sub: 'u1' };
+const READ: TlAccess = {
+  level: 'read',
+  cockpit: false,
+  admin: false,
+  settings: false,
+  sub: 'u1',
+};
 
 const rows = () => [
   row({ id: 'g', level: 1, num: 1, name: 'Discovery' }),

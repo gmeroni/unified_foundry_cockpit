@@ -13,12 +13,15 @@
 // measures each set.
 //
 // WHAT A PERSON MAY SEE IS A HINT HERE, NEVER A CONTROL. Every page and every API
-// route re-checks on the server; these booleans only decide which links to offer,
-// so a flipped prop gets a refusal page, not data.
+// route re-checks on the server; the page grants here only decide which links to
+// offer, so a flipped prop gets a refusal page, not data. A page the person
+// cannot open has no link, so a workspace can show fewer than its full set.
 //
 // THE URLS DID NOT MOVE. /plans and /timelines keep their paths (and their APIs
 // theirs); only the names changed. A rename of the address would have broken
 // every bookmark and every link pasted into a chat for no gain to the reader.
+
+import { NO_GRANTS, openablePages, opensPage, type PageGrants, type PageId } from '@/domain/pages';
 
 /** The workspaces, in switcher order. */
 export const WORKSPACES = ['financials', 'planning'] as const;
@@ -32,20 +35,17 @@ export const WORKSPACE_LABEL: Record<WorkspaceId, string> = {
 /**
  * What the signed-in person may open, as the server decided it.
  *
- * `cockpit` is the cockpit role at least viewer (the Financials pages and
- * Delivery Monitor read the cockpit snapshot); `planning` is the Project
- * Planning level; `admin` opens /admin.
+ * `pages` is their level on every page (src/domain/pages.ts; an admin holds
+ * edit everywhere); `admin` opens /admin.
  */
 export interface NavPerms {
-  cockpit: boolean;
-  planning: 'none' | 'read' | 'write';
+  pages: PageGrants;
   admin: boolean;
 }
 
 /** A person who may open nothing: the safe default for a caller that forgets. */
 export const NO_PERMS: NavPerms = {
-  cockpit: false,
-  planning: 'none',
+  pages: NO_GRANTS,
   admin: false,
 };
 
@@ -77,34 +77,59 @@ export const DELIVERY_MONITOR_SETTINGS = '/plans/settings';
 
 const PLANNING_SETTINGS_PATHS = [PROJECT_PLANNING_SETTINGS, DELIVERY_MONITOR_SETTINGS];
 
-/** Where the Planning "Settings" link goes for this person, or null for none. */
+/** Where each page lives. */
+export const PAGE_HREF: Readonly<Record<PageId, string>> = {
+  team: '/',
+  estimates: '/demand',
+  roadmap: '/roadmap',
+  contracting: '/contract',
+  financials_settings: '/data',
+  delivery_monitor: '/plans',
+  project_planning: '/timelines',
+  planning_settings: PROJECT_PLANNING_SETTINGS,
+};
+
+/** The first page this person can open, in bar order, or null for none. */
+export function firstOpenableHref(pages: PageGrants): string | null {
+  const first = openablePages(pages)[0];
+  return first === undefined ? null : PAGE_HREF[first];
+}
+
+/**
+ * Where the Planning "Settings" link goes for this person, or null for none.
+ *
+ * TWO PAGES SHARE ONE LINK: Project Planning's settings (Planning settings edit)
+ * and Delivery Monitor's (Delivery Monitor view, since its one control is the
+ * Monitor's own). The tabs on either page reach the other when it is granted.
+ */
 export function planningSettingsHref(perms: NavPerms): string | null {
-  if (perms.planning === 'write') return PROJECT_PLANNING_SETTINGS;
-  if (perms.cockpit) return DELIVERY_MONITOR_SETTINGS;
+  if (opensPage(perms.pages, 'planning_settings')) return PROJECT_PLANNING_SETTINGS;
+  if (opensPage(perms.pages, 'delivery_monitor')) return DELIVERY_MONITOR_SETTINGS;
   return null;
 }
 
 /** The links of one workspace, in bar order, filtered to what this person may open. */
 export function workspaceLinks(ws: WorkspaceId, perms: NavPerms): NavLink[] {
+  const opens = (page: PageId) => opensPage(perms.pages, page);
   if (ws === 'financials') {
-    if (!perms.cockpit) return [];
-    return [
-      { to: '/', label: 'Team', current: exact('/') },
-      { to: '/demand', label: 'Project Estimates', current: section('/demand') },
-      { to: '/roadmap', label: 'Roadmap', current: section('/roadmap') },
-      { to: '/contract', label: 'Contracting', current: section('/contract') },
-      { to: '/data', label: 'Settings', current: section('/data') },
+    const all: Array<[PageId, NavLink]> = [
+      ['team', { to: '/', label: 'Team', current: exact('/') }],
+      ['estimates', { to: '/demand', label: 'Project Estimates', current: section('/demand') }],
+      ['roadmap', { to: '/roadmap', label: 'Roadmap', current: section('/roadmap') }],
+      ['contracting', { to: '/contract', label: 'Contracting', current: section('/contract') }],
+      ['financials_settings', { to: '/data', label: 'Settings', current: section('/data') }],
     ];
+    return all.filter(([page]) => opens(page)).map(([, link]) => link);
   }
   const links: NavLink[] = [];
-  if (perms.cockpit) {
+  if (opens('delivery_monitor')) {
     links.push({
       to: '/plans',
       label: 'Delivery Monitor',
       current: section('/plans', [DELIVERY_MONITOR_SETTINGS]),
     });
   }
-  if (perms.planning !== 'none') {
+  if (opens('project_planning')) {
     links.push({
       to: '/timelines',
       label: 'Project Planning',

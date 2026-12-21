@@ -566,6 +566,151 @@
   text-align: left;
 }
 
+/* The Save/Discard pair and each confirm pair: one flex item, so a pair wraps
+   to the next line together rather than splitting across two. */
+.state-act__group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* -- the grant grid (app/admin/page.tsx) -----------------------------------
+ *
+ * ONE COLUMN PER PAGE, under a workspace row, because the panel it replaced
+ * had two unlabelled selects per row and the admin could not tell which pages
+ * either decided. The key and the disclosure sit above the grid, in the page,
+ * not in tooltips: the disclosure is the one fact about a grant an admin must
+ * have read before choosing View.
+ * ------------------------------------------------------------------------ */
+
+.state-admin__key {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--sp-2) var(--sp-5);
+  margin: var(--sp-4) 0 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.state-admin__key dt {
+  font-weight: 600;
+}
+
+.state-admin__key dd {
+  margin: 0;
+  color: var(--c-text-muted);
+}
+
+/* The caution ink on its weak ground, with a rule as the second channel, so
+   the block reads as a warning in forced colours and greyscale too. */
+.state-admin__disclose {
+  max-width: 96ch;
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-left: 3px solid var(--c-warn);
+  background: var(--c-warn-weak);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.state-admin__disclose p {
+  margin: 0;
+}
+
+.state-admin__disclose p + p {
+  margin-top: var(--sp-2);
+}
+
+.state-admin__t--grid th[scope='colgroup'] {
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
+  border-bottom: var(--keyline);
+  text-align: left;
+}
+
+/* Page headings wrap ("Project / Estimates"), unlike the identity and actions
+   headings, so eight columns fit a 1280 laptop without a scroller. */
+.state-admin__t th.state-admin__page {
+  padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+/* The line between the workspaces, drawn on both header rows and every cell. */
+.state-admin__t--grid th[scope='colgroup'] + th[scope='colgroup'],
+.state-admin__t th.state-admin__page--first,
+.state-admin__t td.state-grant--ws {
+  border-left: var(--keyline);
+}
+
+.state-admin__t--grid th[scope='row'] {
+  min-width: 12rem;
+}
+
+.state-admin__t td.state-grant {
+  padding-inline: var(--sp-2);
+}
+
+/* Level as weight as well as word: None recedes, Edit stands out, so a row can
+   be read at a glance without reading every select. */
+.ui-select.state-grant__select--none {
+  color: var(--c-text-faint);
+}
+
+.ui-select.state-grant__select--edit {
+  font-weight: 600;
+}
+
+/* A chosen, unsaved level: the accent ring plus the word "changed" below it,
+   so the pending cells are findable without relying on colour. */
+.ui-select.state-grant__select--changed {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 1px var(--c-accent);
+}
+
+.state-grant__mark {
+  display: block;
+  margin-top: var(--sp-1);
+  color: var(--c-accent);
+  font-size: var(--fs-xs);
+}
+
+.state-admin__t td.state-grant__all {
+  color: var(--c-text-muted);
+  vertical-align: middle;
+}
+
+.state-admin__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+}
+
+.state-admin__tags:empty {
+  display: none;
+}
+
+.state-admin__tag {
+  padding: 0 var(--sp-1);
+  border: var(--keyline);
+  border-radius: 999px;
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.state-admin__tag--waiting {
+  border-color: currentColor;
+  color: var(--c-warn);
+}
+
+.state-admin__waiting > th,
+.state-admin__waiting > td {
+  background: color-mix(in srgb, var(--c-warn) 6%, transparent);
+}
+
 /* ---------------------------------------------------------------------------
  * 6 · THE CATALOGUE — app/states/page.tsx
  *

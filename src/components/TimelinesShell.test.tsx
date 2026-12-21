@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TimelinesShell } from './TimelinesShell';
+import { FINANCIALS_PAGES, NO_GRANTS, type PageGrants } from '@/domain/pages';
 
 let mockPath = '/timelines';
 vi.mock('next/navigation', () => ({
@@ -35,9 +36,24 @@ afterEach(() => {
   delete document.documentElement.dataset.theme;
 });
 
+/**
+ * The grants the old two booleans became under migration 0012: a Timelines
+ * writer holds Project Planning and Planning settings edit; a cockpit reader
+ * holds view on the Financials pages and Delivery Monitor.
+ */
+function pagesFor(canWrite: boolean, canReadCockpit: boolean): PageGrants {
+  const pages: Record<string, string> = { ...NO_GRANTS };
+  pages['project_planning'] = canWrite ? 'edit' : 'view';
+  if (canWrite) pages['planning_settings'] = 'edit';
+  if (canReadCockpit) {
+    for (const p of [...FINANCIALS_PAGES, 'delivery_monitor']) pages[p] = 'view';
+  }
+  return pages as PageGrants;
+}
+
 function renderShell(canWrite: boolean, canReadCockpit: boolean, isAdmin = false) {
   return render(
-    <TimelinesShell canWrite={canWrite} canReadCockpit={canReadCockpit} isAdmin={isAdmin}>
+    <TimelinesShell pages={pagesFor(canWrite, canReadCockpit)} isAdmin={isAdmin}>
       <h1>Boards</h1>
     </TimelinesShell>,
   );

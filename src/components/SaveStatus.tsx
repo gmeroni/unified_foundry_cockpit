@@ -148,6 +148,12 @@ function reduce(prev: SaveState, event: PersistenceEvent): SaveState {
     case 'save-recovered':
       return { kind: 'saved' };
 
+    case 'write-refused':
+      // Nothing unsaved is left behind: the store refused the edit before it
+      // was made, or took the server's copy back. app/save-refusal.tsx carries
+      // the sentence; the save line stays as it was.
+      return prev;
+
     case 'adopted-remote':
       // A plain remote change is usually benign — another window saved, this one
       // caught up, nothing of ours was pending. An adoption that overwrote a

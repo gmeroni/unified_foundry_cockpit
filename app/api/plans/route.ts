@@ -26,8 +26,10 @@
 import type { NextRequest } from 'next/server';
 import { failureReference } from '../../../db/reference.ts';
 import { insertSourceImport, parsePlanSourceUpload, readPlanSources } from '../../../db/sources.ts';
-import { accessUser, requireAccess } from '../../../server/auth/access.ts';
+import { accessUser, type Access } from '../../../server/auth/access.ts';
 import { apiAccess, openStore } from '../../../server/auth/guard.ts';
+import { refusal, requirePage } from '../../../server/auth/page-access.ts';
+import { apiGrants } from '../../../server/auth/page-guard.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,9 +89,27 @@ async function readCapped(request: NextRequest): Promise<Body> {
   return { ok: true, text: new TextDecoder().decode(bytes) };
 }
 
+/**
+ * Delivery Monitor's own data: view to read it, edit to import into it.
+ *
+ * ANONYMOUS AND THE OTHER REFUSALS ARE DECIDED BEFORE ANY GRANT IS READ, so a
+ * stranger's request opens no store. A signed-in one reads its grants first.
+ */
+async function requireMonitor(
+  access: Access,
+  need: 'view' | 'edit',
+  where: string,
+): Promise<Response | null> {
+  if (access.status !== 'signed-in') return refusal(access);
+  const gate = await apiGrants(access, where);
+  if (!gate.ok) return gate.response;
+  return requirePage(access, gate.grants, 'delivery_monitor', need);
+}
+
 export async function GET(request: NextRequest): Promise<Response> {
-  const refusal = requireAccess(await apiAccess(request, 'GET /api/plans'), 'viewer');
-  if (refusal !== null) return refusal;
+  const access = await apiAccess(request, 'GET /api/plans');
+  const refused = await requireMonitor(access, 'view', 'GET /api/plans');
+  if (refused !== null) return refused;
   try {
     return json(200, await readPlanSources((await openStore()).db));
   } catch (error) {
@@ -99,8 +119,8 @@ export async function GET(request: NextRequest): Promise<Response> {
 
 export async function POST(request: NextRequest): Promise<Response> {
   const access = await apiAccess(request, 'POST /api/plans');
-  const refusal = requireAccess(access, 'editor');
-  if (refusal !== null) return refusal;
+  const refused = await requireMonitor(access, 'edit', 'POST /api/plans');
+  if (refused !== null) return refused;
 
   const body = await readCapped(request);
   if (!body.ok) return body.response;

@@ -1,9 +1,8 @@
-// What the panel's three controls do with an answer, and what they do without
-// one.
+// What a row's controls do with an answer, and what they do without one.
 //
 // THE PROPERTY UNDER TEST IS NOT "THE UI WORKS". It is that this component is
-// a courier. server/auth/admin-api.ts writes three refusals a human has to act
-// on -- the last-admin 409, the no-such-user 404, and the 503 that says the
+// a courier. server/auth/admin-api.ts writes refusals a human has to act on --
+// the last-admin 409, the no-such-user 404, and the 503 that says the
 // Auth0 Management API is unreachable and NOTHING was deleted -- and each of
 // them is useless the moment a client rewords it, retries it, or swallows it
 // behind a spinner. So the sentences below are invented, distinctive, and
@@ -28,8 +27,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MODULE_LEVELS } from '../../db/modules.ts';
-import { ROLES } from '../../db/roles.ts';
+import { ALL_EDIT, NO_GRANTS, PAGE_LABEL, PAGES, type PageGrants } from '@/domain/pages';
 
 // The repo's existing pattern (app/boundaries.test.tsx): `useRouter` needs an
 // App Router context no unit render provides, so the mock supplies one and
@@ -53,104 +51,250 @@ const REFUSED_503 = 'Sentence the server sent about nothing having been deleted.
 const fetchMock = vi.fn();
 
 /**
- * The shape this component actually reads off a response: `ok`, `status`,
- * `json()`.
- *
- * A LITERAL RATHER THAN A REAL `Response`, because which global `Response`
- * exists under vitest's jsdom environment is a property of the environment and
- * not of this component -- and a test that fails when that changes fails for
- * the wrong reason.
+ * The shape this component reads off a response: `ok`, `status`, `json()`. A
+ * literal rather than a real `Response`, so a change to jsdom's globals cannot
+ * fail these tests for the wrong reason.
  */
 function respond(status: number, body: unknown) {
   return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) };
 }
 
-/**
- * SPREAD RATHER THAN WRITTEN OUT AS JSX ATTRIBUTES, and the reason is a false
- * positive worth naming: `jsx-a11y/aria-role` fires on any literal `role="..."`
- * attribute, including one on a component whose `role` prop is a db/roles.ts
- * `Role` and has nothing to do with ARIA. It cannot see through an expression,
- * so an object does what a `eslint-disable` would, without switching the rule
- * off for the real attributes in this file.
- */
 const DEFAULTS: Parameters<typeof UserActions>[0] = {
   sub: SUB,
   identity: IDENTITY,
-  role: 'viewer',
+  admin: false,
   revoked: false,
   isSelf: false,
-  roles: ROLES,
-  timelines: 'none',
-  moduleLevels: MODULE_LEVELS,
+  pages: NO_GRANTS,
 };
 
+/** The cells are `<td>`s, so they render inside a row, as on the page. */
 function row(overrides: Partial<typeof DEFAULTS> = {}) {
-  return <UserActions {...DEFAULTS} {...overrides} />;
+  return (
+    <table>
+      <tbody>
+        <tr>
+          <UserActions {...DEFAULTS} {...overrides} />
+        </tr>
+      </tbody>
+    </table>
+  );
 }
 
-const applyButton = () => screen.getByRole('button', { name: `Apply role for ${IDENTITY}` });
-const roleSelect = () => screen.getByRole('combobox', { name: `Role for ${IDENTITY}` });
-const levelSelect = () =>
-  screen.getByRole('combobox', { name: `Project Planning level for ${IDENTITY}` });
-const applyLevelButton = () =>
-  screen.getByRole('button', { name: `Apply Project Planning level for ${IDENTITY}` });
+function grants(
+  levels: Partial<Record<keyof PageGrants, PageGrants[keyof PageGrants]>>,
+): PageGrants {
+  return { ...NO_GRANTS, ...levels };
+}
 
-describe('UserActions', () => {
+const cell = (page: keyof PageGrants) =>
+  screen.getByRole('combobox', { name: `${PAGE_LABEL[page]} access for ${IDENTITY}` });
+const saveButton = () =>
+  screen.getByRole('button', { name: new RegExp(`^Save .* for ${IDENTITY}`) });
+const bodies = () =>
+  (fetchMock.mock.calls as [string, RequestInit][]).map(([, init]) =>
+    JSON.parse(String(init.body)),
+  );
+
+function stubFetch() {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
   });
-
   afterEach(() => {
     vi.unstubAllGlobals();
     fetchMock.mockReset();
     refresh.mockReset();
   });
+}
 
-  it('renders the server’s 409 in an alert and does NOT refresh the row', async () => {
-    // THE LOAD-BEARING TEST. A refused demotion that redraws the table looks
-    // exactly like a successful one for the half-second before the payload
-    // arrives, and the payload says the role did not change -- so the reader
-    // sees a flicker and concludes the panel is flaky rather than that they
-    // were refused.
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValue(respond(409, { error: REFUSED_409 }));
-    render(row({ role: 'admin' }));
+describe('UserActions: the grant cells', () => {
+  stubFetch();
 
-    await user.selectOptions(roleSelect(), 'viewer');
-    await user.click(applyButton());
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(REFUSED_409);
-    expect(refresh).not.toHaveBeenCalled();
+  it('draws one labelled select per page, in the bar order, showing the stored level', () => {
+    render(row({ pages: grants({ team: 'edit', roadmap: 'view' }) }));
+    const selects = screen.getAllByRole('combobox');
+    expect(selects.map((s) => s.getAttribute('aria-label'))).toEqual(
+      PAGES.map((p) => `${PAGE_LABEL[p]} access for ${IDENTITY}`),
+    );
+    expect(cell('team')).toHaveValue('edit');
+    expect(cell('roadmap')).toHaveValue('view');
+    expect(cell('contracting')).toHaveValue('none');
   });
 
-  it('does not send anything when the select merely changes', async () => {
-    // ArrowDown on a focused select fires `change` on every step. Only Apply sends.
+  it('offers only the levels each page can hold: Roadmap has no Edit, Planning settings no View', () => {
+    render(row());
+    const options = (page: keyof PageGrants) =>
+      within(cell(page))
+        .getAllByRole('option')
+        .map((o) => o.textContent);
+    expect(options('team')).toEqual(['None', 'View', 'Edit']);
+    expect(options('roadmap')).toEqual(['None', 'View']);
+    expect(options('planning_settings')).toEqual(['None', 'Edit']);
+  });
+
+  it('still shows a stored level the page does not offer, rather than lying with the first option', () => {
+    // The wire accepts any level, so `npm run role set --page roadmap --level
+    // edit` can store one. A select whose value matches no option shows its
+    // first, which would draw this row as None.
+    render(row({ pages: grants({ roadmap: 'edit' }) }));
+    expect(cell('roadmap')).toHaveValue('edit');
+  });
+
+  it('sends nothing when a select changes; it marks the cell and offers Save', async () => {
     const user = userEvent.setup();
-    render(row({ role: 'admin' }));
-    await user.selectOptions(roleSelect(), 'viewer');
+    render(row());
+    await user.selectOptions(cell('estimates'), 'view');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(cell('estimates')).toHaveClass('state-grant__select--changed');
+    expect(saveButton()).toHaveTextContent('Save 1 change');
+  });
+
+  it('drops the mark when the select goes back to the stored level', async () => {
+    const user = userEvent.setup();
+    render(row({ pages: grants({ team: 'view' }) }));
+    await user.selectOptions(cell('team'), 'edit');
+    await user.selectOptions(cell('team'), 'view');
+    expect(cell('team')).not.toHaveClass('state-grant__select--changed');
+    expect(screen.queryByRole('button', { name: /^Save / })).toBeNull();
+  });
+
+  it('Save sends one {sub, page, level} per changed page, in the bar order, then refreshes once', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(respond(200, { user: {} }));
+    render(row());
+
+    await user.selectOptions(cell('project_planning'), 'edit');
+    await user.selectOptions(cell('team'), 'view');
+    expect(saveButton()).toHaveTextContent('Save 2 changes');
+    await user.click(saveButton());
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(bodies()).toEqual([
+      { sub: SUB, page: 'team', level: 'view' },
+      { sub: SUB, page: 'project_planning', level: 'edit' },
+    ]);
+    for (const [url, init] of fetchMock.mock.calls as [string, RequestInit][]) {
+      expect(url).toBe(ENDPOINT);
+      expect(init.method).toBe('PATCH');
+      expect(init.credentials).toBe('same-origin');
+    }
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps showing the saved level until the refreshed row arrives, instead of snapping back', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(respond(200, { user: {} }));
+    const { rerender } = render(row());
+
+    await user.selectOptions(cell('team'), 'edit');
+    await user.click(saveButton());
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(cell('team')).toHaveValue('edit');
+
+    // The refresh lands with the new level; the prop wins from here on.
+    rerender(row({ pages: grants({ team: 'edit' }) }));
+    expect(cell('team')).toHaveValue('edit');
+    rerender(row({ pages: grants({ team: 'view' }) }));
+    expect(cell('team')).toHaveValue('view');
+  });
+
+  it('Discard puts every changed cell back and sends nothing', async () => {
+    const user = userEvent.setup();
+    render(row());
+    await user.selectOptions(cell('team'), 'edit');
+    await user.click(screen.getByRole('button', { name: `Discard changes for ${IDENTITY}` }));
+    expect(cell('team')).toHaveValue('none');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('puts the select back where the server says it is after a refusal', async () => {
-    // Leaving the rejected choice on screen is how an administrator walks away
-    // believing they demoted somebody. The value has to return to the prop,
-    // not to whatever was clicked.
+  it('relays a refusal verbatim on a single change, does not refresh, and restores the cell', async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValue(respond(409, { error: REFUSED_409 }));
-    render(row({ role: 'admin' }));
+    render(row());
 
-    await user.selectOptions(roleSelect(), 'viewer');
-    await user.click(applyButton());
-    await screen.findByRole('alert');
+    await user.selectOptions(cell('team'), 'edit');
+    await user.click(saveButton());
 
-    expect(roleSelect()).toHaveValue('admin');
+    expect(await screen.findByRole('alert')).toHaveTextContent(REFUSED_409);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(cell('team')).toHaveValue('none');
+  });
+
+  it('on a refusal mid-save, names the page, what was saved before it, and what was not sent', async () => {
+    const user = userEvent.setup();
+    fetchMock
+      .mockResolvedValueOnce(respond(200, { user: {} }))
+      .mockResolvedValueOnce(respond(409, { error: REFUSED_409 }));
+    render(row());
+
+    await user.selectOptions(cell('team'), 'view');
+    await user.selectOptions(cell('estimates'), 'view');
+    await user.selectOptions(cell('contracting'), 'view');
+    await user.click(saveButton());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(`Not saved: Project Estimates. ${REFUSED_409}`);
+    expect(alert).toHaveTextContent('Saved before it: Team.');
+    expect(alert).toHaveTextContent('Not sent: Contracting.');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // What did land is redrawn from the server.
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('draws one cell across the grid for an admin, with nothing to set', () => {
+    render(row({ admin: true, pages: ALL_EDIT }));
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0);
+    const all = screen.getByRole('cell', { name: /Admin: edit on every page/ });
+    expect(all).toHaveAttribute('colspan', String(PAGES.length));
+  });
+});
+
+describe('UserActions: admin, revoke, delete', () => {
+  stubFetch();
+
+  it('makes an admin only on the second press, sending exactly {sub, admin: true}', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(respond(200, { user: {} }));
+    render(row());
+
+    await user.click(screen.getByRole('button', { name: `Make admin ${IDENTITY}` }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: `Confirm making admin ${IDENTITY}` }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(bodies()).toEqual([{ sub: SUB, admin: true }]);
+  });
+
+  it('renders the server’s 409 on removing the last admin and does NOT refresh the row', async () => {
+    // THE LOAD-BEARING TEST. A refused demotion that redraws the table looks
+    // exactly like a successful one until the payload arrives.
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(respond(409, { error: REFUSED_409 }));
+    render(row({ admin: true, pages: ALL_EDIT }));
+
+    await user.click(screen.getByRole('button', { name: `Remove admin from ${IDENTITY}` }));
+    expect(screen.getByText(/opens only the pages granted to it one by one/)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: `Confirm removing admin from ${IDENTITY}` }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(REFUSED_409);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(bodies()).toEqual([{ sub: SUB, admin: false }]);
+  });
+
+  it('cancelling the admin change sends nothing', async () => {
+    const user = userEvent.setup();
+    render(row());
+    await user.click(screen.getByRole('button', { name: `Make admin ${IDENTITY}` }));
+    await user.click(
+      screen.getByRole('button', { name: `Cancel the admin change for ${IDENTITY}` }),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: `Make admin ${IDENTITY}` })).toBeInTheDocument();
   });
 
   it('surfaces the 503 that says nothing was deleted, rather than a retry', async () => {
-    // server/auth/management.ts measured this: the deployment cannot reach the
-    // Management API at all today, so DELETE always lands here. The message is
-    // the only thing telling the reader to use Revoke instead, and a retry
-    // would be wrong -- a tenant configuration change is what fixes it.
     const user = userEvent.setup();
     fetchMock.mockResolvedValue(respond(503, { error: REFUSED_503, reference: 'ABC123' }));
     render(row());
@@ -161,54 +305,25 @@ describe('UserActions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(REFUSED_503);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(refresh).not.toHaveBeenCalled();
-
-    // `parseAdminTarget` refuses anything but `{"sub": …}` -- a DELETE that
-    // also carried a role would be two operations in one body, which is the
-    // shape it exists to make impossible.
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(ENDPOINT);
     expect(init.method).toBe('DELETE');
     expect(JSON.parse(String(init.body))).toEqual({ sub: SUB });
   });
 
-  it('refreshes exactly once on a successful role change, and sends exactly one key', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValue(respond(200, { user: { sub: SUB, role: 'editor' } }));
-    render(row());
-
-    await user.selectOptions(roleSelect(), 'editor');
-    await user.click(applyButton());
-
-    await waitFor(() => {
-      expect(refresh).toHaveBeenCalledOnce();
-    });
-    expect(screen.queryByRole('alert')).toBeNull();
-
-    // The contract db/adminWire.ts parses: `sub` plus exactly one change key,
-    // counted, so an extra field is a 400 rather than a silent partial edit.
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(ENDPOINT);
-    expect(init.method).toBe('PATCH');
-    expect(init.credentials).toBe('same-origin');
-    expect(JSON.parse(String(init.body))).toEqual({ sub: SUB, role: 'editor' });
-  });
-
   it('never puts the identifier in the URL', async () => {
-    // A privacy property, not a formatting one, and the reason there is no
-    // dynamic route segment on this surface: a URL reaches the access log of
-    // every proxy on the path, Vercel's request log, the browser's history and
-    // the `Referer` of whatever the page loads next. A body reaches the
-    // handler and stops. db/adminWire.ts's header is the argument; this is
-    // what stops the client drifting back to `/api/admin/users/<sub>`.
+    // A URL reaches every proxy's access log, Vercel's request log, the
+    // browser's history and the `Referer` of whatever loads next; a body
+    // reaches the handler and stops.
     const user = userEvent.setup();
     fetchMock.mockResolvedValue(respond(200, { user: { sub: SUB } }));
     render(row());
 
+    await user.selectOptions(cell('team'), 'view');
+    await user.click(saveButton());
     await user.click(screen.getByRole('button', { name: `Revoke ${IDENTITY}` }));
 
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledOnce();
-    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     for (const [url] of fetchMock.mock.calls as [string][]) {
       expect(url).not.toContain('auth0');
       expect(url).not.toContain('%7C');
@@ -220,72 +335,53 @@ describe('UserActions', () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValue(respond(200, { user: { sub: SUB } }));
     render(row());
-
     await user.click(screen.getByRole('button', { name: `Revoke ${IDENTITY}` }));
-
-    await waitFor(() => {
-      expect(refresh).toHaveBeenCalledOnce();
-    });
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toEqual({ sub: SUB, revoked: true });
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(bodies()).toEqual([{ sub: SUB, revoked: true }]);
   });
 
   it('offers Restore, not Revoke, on a row that is already revoked', async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValue(respond(200, { user: { sub: SUB } }));
     render(row({ revoked: true }));
-
     await user.click(screen.getByRole('button', { name: `Restore ${IDENTITY}` }));
-
-    await waitFor(() => {
-      expect(refresh).toHaveBeenCalledOnce();
-    });
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toEqual({ sub: SUB, revoked: false });
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(bodies()).toEqual([{ sub: SUB, revoked: false }]);
   });
 
   it('does not delete on the first click', async () => {
-    // The confirm step is the only thing between a misclick and the one
-    // irreversible operation on the page.
     const user = userEvent.setup();
     render(row());
-
     await user.click(screen.getByRole('button', { name: `Delete ${IDENTITY}` }));
-
     expect(fetchMock).not.toHaveBeenCalled();
     expect(
       screen.getByRole('button', { name: `Confirm deleting ${IDENTITY}` }),
     ).toBeInTheDocument();
   });
 
-  it('disables every control on the signed-in administrator’s own row', () => {
-    render(row({ isSelf: true }));
-
-    expect(roleSelect()).toBeDisabled();
+  it('disables admin, revoke and delete on the signed-in administrator’s own row', () => {
+    render(row({ admin: true, pages: ALL_EDIT, isSelf: true }));
+    expect(screen.getByRole('button', { name: `Remove admin from ${IDENTITY}` })).toBeDisabled();
     expect(screen.getByRole('button', { name: `Revoke ${IDENTITY}` })).toBeDisabled();
     expect(screen.getByRole('button', { name: `Delete ${IDENTITY}` })).toBeDisabled();
   });
 
   it('says why its own row is disabled in visible text, not only a tooltip', () => {
-    // A `title` is not announced by every screen reader, is unreachable by
-    // touch, and never appears for a keyboard user who tabs onto a disabled
-    // control -- which is the reader most likely to be wondering.
-    const { container } = render(row({ isSelf: true }));
+    const { container } = render(row({ admin: true, pages: ALL_EDIT, isSelf: true }));
     expect(container.textContent ?? '').toContain('You are signed in as this account');
   });
 
-  it('names the identity in every control, because the rows are otherwise identical', () => {
-    // A screen reader's control list is flat: five rows of "Revoke" is five
-    // links to nowhere in particular. The row is what tells them apart, and a
-    // rotor does not read rows.
+  it('names the identity in every control, because the rows are otherwise identical', async () => {
+    const user = userEvent.setup();
     render(row());
-    for (const control of screen.getAllByRole('button')) {
-      expect(control).toHaveAccessibleName(new RegExp(IDENTITY.replace('.', '\\.')));
+    await user.selectOptions(cell('team'), 'view');
+    const name = new RegExp(IDENTITY.replace('.', '\\.'));
+    for (const control of [...screen.getAllByRole('button'), ...screen.getAllByRole('combobox')]) {
+      expect(control).toHaveAccessibleName(name);
     }
-    expect(roleSelect()).toHaveAccessibleName(new RegExp(IDENTITY.replace('.', '\\.')));
   });
 
-  it('marks the row aria-disabled (not disabled) while a request is in flight, so one click is one change', async () => {
+  it('marks the controls aria-disabled (not disabled) while a request is in flight', async () => {
     const user = userEvent.setup();
     let release: (value: unknown) => void = () => {};
     fetchMock.mockReturnValue(
@@ -303,35 +399,27 @@ describe('UserActions', () => {
         'true',
       );
     });
-    expect(roleSelect()).toHaveAttribute('aria-disabled', 'true');
+    expect(cell('team')).toHaveAttribute('aria-disabled', 'true');
     // aria-disabled, not disabled: a disabled control drops focus to <body>.
-    expect(roleSelect()).not.toBeDisabled();
+    expect(cell('team')).not.toBeDisabled();
+    // And a change while busy stages nothing.
+    await user.selectOptions(cell('team'), 'view');
+    expect(screen.queryByRole('button', { name: /^Save / })).toBeNull();
 
     release(respond(200, { user: { sub: SUB } }));
-    await waitFor(() => {
-      expect(refresh).toHaveBeenCalledOnce();
-    });
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   });
 
   it('says the answer never arrived when fetch itself rejects, and claims nothing about the change', async () => {
-    // A rejected `fetch` means the RESPONSE was lost, not that the request
-    // was. "Nothing was changed" would be a guess presented as a fact on the
-    // page that decides who reads client data.
     const user = userEvent.setup();
     fetchMock.mockRejectedValue(new Error('offline'));
     render(row());
-
     await user.click(screen.getByRole('button', { name: `Revoke ${IDENTITY}` }));
-
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(/may or may not have been applied/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/may or may not have been applied/i);
     expect(refresh).not.toHaveBeenCalled();
   });
 
   it('prints the status when a refusal carried no sentence at all', async () => {
-    // Everything this app refuses with carries an `error`; reaching this means
-    // the response came from a proxy or a platform error page. Saying so
-    // plainly beats inventing what a gateway meant.
     const user = userEvent.setup();
     fetchMock.mockResolvedValue({
       ok: false,
@@ -339,37 +427,19 @@ describe('UserActions', () => {
       json: () => Promise.reject(new Error('not json')),
     });
     render(row());
-
     await user.click(screen.getByRole('button', { name: `Revoke ${IDENTITY}` }));
-
     expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 502');
     expect(refresh).not.toHaveBeenCalled();
   });
 
   it('shows no alert until something is refused', () => {
-    // The live region is rendered only when it has something to say, so that
-    // a table of fifteen rows is not fifteen empty `role="alert"` nodes -- and
-    // so that inserting it is what triggers the announcement.
     render(row());
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('offers exactly the four roles db/roles.ts declares, in rank order', () => {
-    render(row());
-    expect(
-      within(roleSelect())
-        .getAllByRole('option')
-        .map((option) => (option as HTMLOptionElement).value),
-    ).toEqual([...ROLES]);
-  });
-
   it('rewords a 401 rather than showing the fixed refusal sentence', async () => {
-    // The one status this component rewords, and the reasoning is narrow: this
-    // code only runs inside a panel that already rendered, which required
-    // `admin`, so there is nothing left to conceal from this browser. An
-    // week-long session expiring with the panel open is the only way an admin
-    // sees a 401, and "Not signed in. Open this deployment in a browser..."
-    // reads as a permissions error at exactly that moment.
+    // The one status this component rewords: it runs only inside a panel that
+    // already rendered for an admin, so there is nothing left to conceal.
     const user = userEvent.setup();
     fetchMock.mockResolvedValue(
       respond(401, {
@@ -378,33 +448,22 @@ describe('UserActions', () => {
     );
     render(row());
     await user.click(screen.getByRole('button', { name: `Revoke ${IDENTITY}` }));
-
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/session has expired/i);
-    expect(alert).toHaveTextContent(/reload/i);
     expect(alert).not.toHaveTextContent(/Not signed in\./);
     expect(refresh).not.toHaveBeenCalled();
   });
 
   it('appends the reference on a 503, so the screenshot ties to the server log', async () => {
-    // The eight characters db/reference.ts exists to produce. Everywhere else
-    // in this app they are kept out of anything a stranger might read; the
-    // reader here is an authenticated administrator, and without it the 503 is
-    // a fixed sentence they cannot connect to anything.
     const user = userEvent.setup();
     fetchMock.mockResolvedValue(respond(503, { error: REFUSED_503, reference: 'M4K7QZ1' }));
     render(row());
     await user.click(screen.getByRole('button', { name: `Delete ${IDENTITY}` }));
     await user.click(screen.getByRole('button', { name: `Confirm deleting ${IDENTITY}` }));
-
     expect(await screen.findByRole('alert')).toHaveTextContent('reference M4K7QZ1');
-    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('does NOT print a reference that is not shaped like one', async () => {
-    // Shape-checked before it is rendered, so a body carrying a paragraph --
-    // or a sentence naming the tenant -- in that field cannot put it on
-    // screen.
     const user = userEvent.setup();
     fetchMock.mockResolvedValue(
       respond(503, { error: REFUSED_503, reference: 'https://icfg-tenant.example/api/v2/' }),
@@ -412,114 +471,8 @@ describe('UserActions', () => {
     render(row());
     await user.click(screen.getByRole('button', { name: `Delete ${IDENTITY}` }));
     await user.click(screen.getByRole('button', { name: `Confirm deleting ${IDENTITY}` }));
-
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(REFUSED_503);
     expect(alert).not.toHaveTextContent(/icfg-|reference /);
-  });
-});
-
-describe('UserActions: the Project Planning level', () => {
-  beforeEach(() => {
-    vi.stubGlobal('fetch', fetchMock);
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    fetchMock.mockReset();
-    refresh.mockReset();
-  });
-
-  it('offers No access, Read and Write, showing the server s current level', () => {
-    render(row({ timelines: 'read' }));
-    expect(levelSelect()).toHaveValue('read');
-    expect(Array.from(levelSelect().querySelectorAll('option')).map((o) => o.textContent)).toEqual([
-      'No access',
-      'Read',
-      'Write',
-    ]);
-  });
-
-  it('uses the house select and button classes', () => {
-    render(row());
-    expect(levelSelect()).toHaveClass('ui-select', 'ui-select--sm');
-    expect(applyLevelButton()).toHaveClass('ui-btn');
-  });
-
-  it('sends nothing until Apply, then PATCHes exactly {sub, timelines} and refreshes', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValue(respond(200, { user: {} }));
-    render(row());
-
-    await user.selectOptions(levelSelect(), 'write');
-    expect(fetchMock).not.toHaveBeenCalled();
-    await user.click(applyLevelButton());
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(ENDPOINT);
-    expect(init.method).toBe('PATCH');
-    expect(JSON.parse(init.body as string)).toEqual({ sub: SUB, timelines: 'write' });
-    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
-  });
-
-  it('does not send when the chosen level is the current one', async () => {
-    const user = userEvent.setup();
-    render(row({ timelines: 'read' }));
-    await user.selectOptions(levelSelect(), 'read');
-    await user.click(applyLevelButton());
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('relays the server s refusal verbatim, does not refresh, and restores the select', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValue(respond(404, { error: REFUSED_409 }));
-    render(row({ timelines: 'none' }));
-
-    await user.selectOptions(levelSelect(), 'write');
-    await user.click(applyLevelButton());
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(REFUSED_409);
-    expect(refresh).not.toHaveBeenCalled();
-    expect(levelSelect()).toHaveValue('none');
-  });
-
-  it('says the session expired on a 401, as the other controls do', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValue(respond(401, { error: 'fixed sentence' }));
-    render(row());
-    await user.selectOptions(levelSelect(), 'read');
-    await user.click(applyLevelButton());
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your session has expired');
-  });
-
-  it('says the answer may be missing when fetch rejects', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockRejectedValue(new Error('offline'));
-    render(row());
-    await user.selectOptions(levelSelect(), 'read');
-    await user.click(applyLevelButton());
-    expect(await screen.findByRole('alert')).toHaveTextContent('may or may not have been applied');
-    expect(refresh).not.toHaveBeenCalled();
-  });
-
-  it('disables the select and Apply on an admin row, showing Write (admin)', async () => {
-    const user = userEvent.setup();
-    render(row({ role: 'admin', timelines: 'write' }));
-    expect(levelSelect()).toBeDisabled();
-    expect(levelSelect()).toHaveValue('write');
-    expect(screen.getByRole('option', { name: 'Write (admin)' })).toBeInTheDocument();
-    expect(applyLevelButton()).toBeDisabled();
-    await user.click(applyLevelButton());
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('keeps the role form working beside it (a role change sends role, not timelines)', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValue(respond(200, { user: {} }));
-    render(row({ role: 'viewer', timelines: 'read' }));
-    await user.selectOptions(roleSelect(), 'editor');
-    await user.click(applyButton());
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(init.body as string)).toEqual({ sub: SUB, role: 'editor' });
   });
 });

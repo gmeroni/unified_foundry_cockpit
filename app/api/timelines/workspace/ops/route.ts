@@ -15,7 +15,7 @@ import { applyWorkspaceOps } from '../../../../../db/timelinesOps.ts';
 import { parseWorkspaceOpBatch } from '../../../../../db/timelinesWire.ts';
 import { accessUser } from '../../../../../server/auth/access.ts';
 import { adminStore, apiAccess } from '../../../../../server/auth/guard.ts';
-import { isAdminAccess } from '../../../../../server/auth/module-access.ts';
+import { isAdmin } from '../../../../../server/auth/page-access.ts';
 import {
   dbError,
   invalidBody,
@@ -29,7 +29,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest): Promise<Response> {
   const access = await apiAccess(request, 'POST /api/timelines/workspace/ops');
-  const gate = await timelinesGate(access, 'write');
+  const gate = await timelinesGate(access, 'settings');
   if (!gate.ok) return gate.response;
 
   const body = await readJson(request);
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const out = await applyWorkspaceOps(db, {
       batch: parsed.value,
       actor: accessUser(access)?.sub ?? null,
-      isAdmin: isAdminAccess(access),
+      isAdmin: isAdmin(access),
       now: now.toISOString(),
     });
     if (out.status === 'not-found') {

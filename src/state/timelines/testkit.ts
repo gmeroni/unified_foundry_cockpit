@@ -79,7 +79,13 @@ export function payloadOf(
   return { board: makeBoard(board), rows, deps, baselines: [], links: [], rev };
 }
 
-export const WRITE: TlAccess = { level: 'write', cockpit: true, admin: false, sub: 'u1' };
+export const WRITE: TlAccess = {
+  level: 'write',
+  cockpit: true,
+  admin: false,
+  settings: true,
+  sub: 'u1',
+};
 
 export function result(over: Partial<TlOpResult> & { rev: number }): TlOpResult {
   return { applied: [], conflicts: [], rejected: [], assigned: [], replayed: false, ...over };

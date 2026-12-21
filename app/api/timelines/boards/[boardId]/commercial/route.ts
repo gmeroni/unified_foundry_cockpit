@@ -13,12 +13,9 @@
 
 import type { NextRequest } from 'next/server';
 import { failureReference } from '../../../../../../db/reference.ts';
-import {
-  moduleLevelOf,
-  requireModuleAndCockpit,
-} from '../../../../../../server/auth/module-access.ts';
 import { apiAccess, openStore } from '../../../../../../server/auth/guard.ts';
 import { loadCommercial } from '../../../../../../server/timelines/commercial.ts';
+import { timelinesGate } from '../../../../../../server/timelines/http.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,9 +31,8 @@ export async function GET(
   context: { params: Promise<{ boardId: string }> },
 ): Promise<Response> {
   const access = await apiAccess(request, 'GET /api/timelines/boards/:boardId/commercial');
-  const level = await moduleLevelOf(access, 'timelines', openStore);
-  const refusal = requireModuleAndCockpit(access, level, 'read');
-  if (refusal !== null) return refusal;
+  const gate = await timelinesGate(access, 'commercial');
+  if (!gate.ok) return gate.response;
   const { boardId } = await context.params;
   try {
     const commercial = await loadCommercial((await openStore()).db, boardId);

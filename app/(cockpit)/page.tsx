@@ -3,8 +3,10 @@ import type { Metadata } from 'next';
 // (`?view=gap|roster`; see src/views/Team/index.tsx). It was the Cockpit, and
 // `/capacity` now redirects here.
 //
-// This shape is all six route segments: a view wrapped in one role check, and
-// nothing else.
+// This shape is every cockpit route segment: a view wrapped in one page check
+// (app/guarded-page.tsx), and nothing else. Team's is the LANDING one: `/` is
+// where sign-in returns, so a person who cannot open Team but can open another
+// page is sent to the first of those rather than refused.
 //
 // WHY THE CHECK IS HERE AND NOT ONLY IN app/(cockpit)/layout.tsx. Whether Next
 // re-executes a shared layout for a client-side navigation between two of its
@@ -17,15 +19,15 @@ import type { Metadata } from 'next';
 //
 // The view is unchanged and carries 'use client' itself, so a page still adds
 // no behaviour of its own.
-import { Guarded } from '../guarded';
+import { GuardedPage } from '../guarded-page';
 import Team from '@/views/Team';
 
 export const metadata: Metadata = { title: 'Team' };
 
 export default function Page(): React.ReactNode {
   return (
-    <Guarded required="viewer">
+    <GuardedPage page="team" landing>
       <Team />
-    </Guarded>
+    </GuardedPage>
   );
 }

@@ -64,7 +64,7 @@ import type { AppUser, Role } from '../db/roles.ts';
 
 /** What `GET /api/admin/users` answers with. */
 interface UserListing {
-  readonly users: readonly AppUser[];
+  readonly users: readonly (AppUser & { readonly admin: boolean })[];
 }
 
 /** A body that is deliberately NOT a snapshot. See the write tests for why. */
@@ -301,7 +301,7 @@ test.describe('an editor', () => {
 test.describe('an admin', () => {
   test.use({ storageState: STORAGE_STATE.admin });
 
-  test('sees all four identities, with role, registration and last-seen', async ({
+  test('sees every identity, with admin, registration and last-seen', async ({
     playwright,
     baseURL,
     page,
@@ -312,14 +312,16 @@ test.describe('an admin', () => {
     const { users } = (await listing.json()) as UserListing;
 
     const bySub = new Map(users.map((user) => [user.sub, user]));
-    // THE FOUR ROLE IDENTITIES AND THE TWO TIMELINES PERSONAS auth.setup.ts also seeds
-    // (e2e/auth.ts E2E_MODULE_PERSONAS): the panel lists everyone, so the set is six.
+    // THE FOUR ROLE IDENTITIES AND THE PERSONAS auth.setup.ts also seeds (e2e/auth.ts
+    // E2E_MODULE_PERSONAS): the panel lists everyone.
     const personaSubs = Object.values(E2E_MODULE_PERSONAS).map((p) => p.sub);
     expect([...bySub.keys()].sort()).toEqual([...Object.values(E2E_SUBS), ...personaSubs].sort());
 
     for (const [role, sub] of Object.entries(E2E_SUBS) as [Role, string][]) {
       const user = bySub.get(sub);
-      expect(user?.role, `${sub} should hold ${role}`).toBe(role);
+      // Admin is the one thing the role column still says; the rest is pages,
+      // which e2e/auth.setup.ts already asserted row by row.
+      expect(user?.admin, `${sub} admin`).toBe(role === 'admin');
       // THE THREE COLUMNS THE PANEL EXISTS TO SHOW. `created_at` is when they
       // first signed in and `last_seen_at` is when they last passed a session
       // check -- db/roles.ts keeps them apart on purpose, because bumping
@@ -358,7 +360,7 @@ test.describe('an admin', () => {
         'demote',
         api.patch(ADMIN_USERS_URL, {
           headers: JSON_HEADERS,
-          data: JSON.stringify({ sub: me, role: 'viewer' }),
+          data: JSON.stringify({ sub: me, admin: false }),
         }),
       ],
       [

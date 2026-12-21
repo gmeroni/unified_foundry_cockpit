@@ -2,8 +2,11 @@
 // workspace a path belongs to, and where switching lands.
 
 import { describe, expect, it } from 'vitest';
+import { ALL_EDIT, FINANCIALS_PAGES, NO_GRANTS, type PageGrants } from '@/domain/pages';
 import {
+  firstOpenableHref,
   NO_PERMS,
+  planningSettingsHref,
   visibleWorkspaces,
   workspaceLanding,
   workspaceLinks,
@@ -11,9 +14,16 @@ import {
   type NavPerms,
 } from './workspaces';
 
-const cockpitOnly: NavPerms = { cockpit: true, planning: 'none', admin: false };
-const planningReader: NavPerms = { cockpit: false, planning: 'read', admin: false };
-const everything: NavPerms = { cockpit: true, planning: 'write', admin: true };
+const grants = (levels: Partial<PageGrants>): PageGrants => ({ ...NO_GRANTS, ...levels });
+const perms = (levels: Partial<PageGrants>): NavPerms => ({ pages: grants(levels), admin: false });
+
+/** What an old `viewer` role became: view on Financials and on Delivery Monitor. */
+const cockpitOnly = perms({
+  ...Object.fromEntries(FINANCIALS_PAGES.map((p) => [p, 'view'])),
+  delivery_monitor: 'view',
+});
+const planningReader = perms({ project_planning: 'view' });
+const everything: NavPerms = { pages: ALL_EDIT, admin: true };
 
 const labels = (ws: 'financials' | 'planning', perms: NavPerms) =>
   workspaceLinks(ws, perms).map((l) => l.label);
@@ -39,6 +49,30 @@ describe('workspaceLinks', () => {
   });
 });
 
+describe('per-page links', () => {
+  it('offers only the pages granted, in bar order', () => {
+    const p = perms({ roadmap: 'view', team: 'edit' });
+    expect(labels('financials', p)).toEqual(['Team', 'Roadmap']);
+    expect(visibleWorkspaces(p)).toEqual(['financials']);
+  });
+
+  it('opens Planning settings at edit only, and falls back to Delivery Monitor settings', () => {
+    expect(planningSettingsHref(perms({ planning_settings: 'view' }))).toBeNull();
+    expect(planningSettingsHref(perms({ planning_settings: 'edit' }))).toBe('/timelines/settings');
+    expect(planningSettingsHref(perms({ delivery_monitor: 'view' }))).toBe('/plans/settings');
+    expect(labels('planning', perms({ planning_settings: 'edit' }))).toEqual(['Settings']);
+  });
+
+  it('finds the first page a person can open, or none', () => {
+    expect(firstOpenableHref(grants({ contracting: 'view', project_planning: 'edit' }))).toBe(
+      '/contract',
+    );
+    expect(firstOpenableHref(grants({ project_planning: 'view' }))).toBe('/timelines');
+    expect(firstOpenableHref(grants({ planning_settings: 'view' }))).toBeNull();
+    expect(firstOpenableHref(NO_GRANTS)).toBeNull();
+  });
+});
+
 describe('workspaceOf', () => {
   it('puts /plans and /timelines in Planning and the rest of the cockpit in Financials', () => {
     expect(workspaceOf('/plans')).toBe('planning');
@@ -60,7 +94,7 @@ describe('workspaceLanding', () => {
   });
 
   it('falls back to the first link when the last page is closed to the person now', () => {
-    // A Delivery Monitor page remembered by someone who lost the cockpit role.
+    // A Delivery Monitor page remembered by someone who lost that page.
     expect(workspaceLanding('planning', planningReader, '/plans')).toBe('/timelines');
     // A remembered page from the other workspace never counts.
     expect(workspaceLanding('planning', everything, '/roadmap')).toBe('/plans');

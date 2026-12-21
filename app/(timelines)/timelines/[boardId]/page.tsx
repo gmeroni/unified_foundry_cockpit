@@ -11,7 +11,7 @@ import { refuseUnless } from '../../guard-page';
 export const metadata: Metadata = { title: 'Project Planning' };
 
 export default async function TimelinesBoard({ params }: { params: Promise<{ boardId: string }> }) {
-  const refused = await refuseUnless('read');
+  const refused = await refuseUnless('project_planning', 'view');
   if (refused !== null) return refused;
   const { boardId } = await params;
   return <BoardPage boardId={boardId} />;

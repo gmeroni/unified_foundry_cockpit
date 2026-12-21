@@ -56,6 +56,13 @@ import {
 } from './store.ts';
 import type { StateStore } from './store.ts';
 import { parseSnapshot } from './wire.ts';
+import type { PageGrants } from '../src/domain/pages.ts';
+import {
+  changeUnits,
+  editsEverySnapshotPage,
+  refusalSentence,
+  refusedUnits,
+} from '../src/state/pageOwnership.ts';
 
 export const ROUTE = '/api/state';
 export const REVISION_HEADER = 'x-state-revision';
@@ -249,10 +256,24 @@ function refuseEmptyStore(present: boolean, mayAutoSeed: boolean): void {
  * enforcement point AND one round trip, which is what the honest version of that
  * paragraph would have looked for before conceding.
  */
+/**
+ * The 403 a write outside the caller's pages gets.
+ *
+ * A SENTENCE, NOT UNAUTHENTICATED_ERROR. That one fixed sentence exists so a
+ * client cannot tell a missing role from a revocation; here the caller is
+ * signed in, holds edit somewhere, and is told only which of the pages THEY
+ * can see the change touched. `scope: true` is what the client reads to throw
+ * the refused change away rather than resend it on every later edit.
+ */
+function scopeRefusal(error: string, revision: number): Response {
+  return jsonResponse(403, { error, scope: true }, revision);
+}
+
 async function handle(
   store: StateStoreSurface,
   request: Request,
   mayAutoSeed: boolean,
+  writeScope: PageGrants | undefined,
 ): Promise<Response> {
   const [present, revision] = await Promise.all([store.has(), store.revision()]);
   refuseEmptyStore(present, mayAutoSeed);
@@ -301,8 +322,35 @@ async function handle(
       // store again.
       return jsonResponse(400, { error: INVALID_SNAPSHOT, details: parsed.errors }, revision);
     }
+    // THE WRITE SCOPE. A person with edit on some pages only may change only
+    // what those pages own (src/state/pageOwnership.ts has the table). Nothing
+    // in the body says where it came from, so the check is on the CHANGE: the
+    // stored snapshot against the one that arrived.
+    //
+    // RACE-FREE BY THE REVISION. The write below is made conditional on the
+    // revision this read returned, and `store.write` re-checks it under the
+    // write lock -- so the snapshot the change was measured against is the one
+    // it replaces, or the write is a 409. An absent `If-Match` (an
+    // unconditional write) becomes conditional on that same read.
+    let expected = ifMatch(request);
+    if (writeScope !== undefined && !editsEverySnapshotPage(writeScope)) {
+      if (!present) {
+        return scopeRefusal(
+          'Creating the dataset needs edit access on every Financials page. Nothing was saved.',
+          revision,
+        );
+      }
+      const stored = await store.read();
+      if (expected === undefined || expected === stored.revision) {
+        expected = stored.revision;
+        const refused = refusedUnits(changeUnits(stored.data, parsed.data), writeScope);
+        if (refused.length > 0) return scopeRefusal(refusalSentence(refused), stored.revision);
+      }
+      // Otherwise the client is behind: the write below answers the usual 409
+      // and the client adopts the newer snapshot before it tries again.
+    }
     try {
-      const revision = await store.write(parsed.data, ifMatch(request));
+      const revision = await store.write(parsed.data, expected);
       return jsonResponse(200, { ok: true, revision }, revision);
     } catch (e) {
       // isStaleRevisionError, not `instanceof`: Next gives Server Components and
@@ -526,10 +574,21 @@ export const INTERNAL_ERROR =
 export async function handleStateRequest(
   openStore: () => Promise<StateStoreSurface>,
   request: Request,
-  { mayAutoSeed }: { mayAutoSeed: boolean },
+  {
+    mayAutoSeed,
+    writeScope,
+  }: {
+    mayAutoSeed: boolean;
+    /**
+     * The caller's page grants, when a write must stay inside them. Omitted, a
+     * write is unrestricted: the route passes it for every signed-in caller,
+     * and only embedded callers (tests, scripts) leave it out.
+     */
+    writeScope?: PageGrants;
+  },
 ): Promise<Response> {
   try {
-    return await handle(await openStore(), request, mayAutoSeed);
+    return await handle(await openStore(), request, mayAutoSeed, writeScope);
   } catch (e) {
     const reference = failureReference();
     if (isEmptyStoreError(e)) {

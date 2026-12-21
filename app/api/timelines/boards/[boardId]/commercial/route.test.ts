@@ -6,6 +6,7 @@
 // on a real PGlite database with real module-grant rows.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { backfillPageGrants } from '../../../../../../db/pageAccess.ts';
 import { NextRequest } from 'next/server';
 import type { Access } from '../../../../../../server/auth/access.ts';
 import type { AppUser } from '../../../../../../db/roles.ts';
@@ -45,8 +46,11 @@ const call = (boardId = 'bd-1') =>
   });
 
 let db: PgDatabase;
-const grant = (u: AppUser, level: ModuleLevel) =>
-  setModuleLevel(db, u.sub, 'timelines', level, 'test');
+const grant = async (u: AppUser, level: ModuleLevel) => {
+  await setModuleLevel(db, u.sub, 'timelines', level, 'test');
+  // Mirrored into page grants the way migration 0012 does.
+  await backfillPageGrants(db);
+};
 
 beforeAll(async () => {
   db = await openMemoryDb();
@@ -105,6 +109,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.query('DELETE FROM user_module_permission');
+  await db.query('DELETE FROM user_page_access');
   access.mockReset();
   store.mockReset();
   store.mockResolvedValue({ db });

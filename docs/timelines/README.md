@@ -17,7 +17,7 @@ quotations whose work it plans, which is how its burn is read.
 
 The product argument, including the privacy exception for person names, is in
 [`PRODUCT.md`](../../PRODUCT.md). The permission model is in the
-[README](../../README.md#module-permissions-timelines). Open work is in
+[README](../../README.md#page-access-none-view-edit). Open work is in
 [`docs/backlog.md`](../backlog.md#timelines-follow-ups-2026-12-18).
 
 ## Routes
@@ -92,7 +92,7 @@ poll `changes` every 15 seconds while the tab is visible.
 A board's burn is not stored. It is computed per request, from the cockpit's own
 engine, through the quotation link.
 
-1. A user with Timelines write and a cockpit role of `viewer` or above links a board
+1. A user with Project Planning Edit and View on a snapshot page links a board
    to one or more quotations (`link.add`). The link is in `tl_board_quotation`, with
    no foreign key to `project`, because the snapshot save deletes and re-inserts
    `project`.

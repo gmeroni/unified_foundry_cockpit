@@ -61,6 +61,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { MIN_SECRET_LENGTH, SESSION_COOKIE, type Auth0Env } from '../server/auth/auth0.ts';
 import { fixtureSessionCookie } from '../server/auth/fixture.ts';
 import type { Role } from '../db/roles.ts';
+import type { PageId, PageLevel } from '../src/domain/pages.ts';
 
 /**
  * The disposable server's port, and therefore its origin.
@@ -299,41 +300,93 @@ export const STORAGE_STATE: Readonly<Record<Role, string>> = {
 };
 
 /**
- * Two more identities, for the Timelines module's second permission axis.
+ * The pages each seeded identity holds, granted by e2e/auth.setup.ts through
+ * PATCH /api/admin/users, one `{sub, page, level}` per page.
+ *
+ * THE ROLE NAMES STAY AS THE IDENTITIES' NAMES. Every cockpit spec iterates
+ * `E2E_SUBS` by role and asserts what a "viewer" or an "editor" sees; those are
+ * now people holding these page grants rather than a role column, and the grants
+ * are chosen to be exactly what migration 0012 gives a viewer and an editor, so
+ * the specs keep asserting the same thing. `pending` holds nothing. `admin` is
+ * the bootstrap admin, who holds everything without a row.
+ */
+export type PersonaPages = Readonly<Partial<Record<PageId, PageLevel>>>;
+
+export const ROLE_PAGES: Readonly<Record<Exclude<Role, 'admin'>, PersonaPages>> = {
+  pending: {},
+  viewer: {
+    team: 'view',
+    estimates: 'view',
+    roadmap: 'view',
+    contracting: 'view',
+    financials_settings: 'view',
+    delivery_monitor: 'view',
+  },
+  editor: {
+    team: 'edit',
+    estimates: 'edit',
+    roadmap: 'view',
+    contracting: 'edit',
+    financials_settings: 'edit',
+    delivery_monitor: 'edit',
+  },
+};
+
+/**
+ * More identities, each defined by the pages it holds rather than by a role.
  *
  * NOT IN `E2E_SUBS`, deliberately. That record is `Record<Role, string>` and
- * every cockpit authz, money and smoke spec iterates it, asserting what each
- * ROLE sees in the cockpit. These two are defined by a role AND a module grant,
- * and adding them there would make the cockpit specs assert things about
- * Timelines grants they know nothing of.
+ * every cockpit authz, money and smoke spec iterates it; these exist for the
+ * corners those specs know nothing of.
  *
- *   tlWriterViewer   viewer in the cockpit, write on Timelines -- the
- *                    "read everything else, write the plans" case the admin
- *                    panel exists to express.
- *   tlReaderPending  pending in the cockpit (so: nothing there), read on
- *                    Timelines -- a Timelines-only person.
+ *   tlWriterViewer   the viewer's pages, plus edit on Project Planning and on
+ *                    Planning settings -- "read everything else, write the plans".
+ *   tlReaderPending  view on Project Planning and nothing else -- a Planning-only
+ *                    person, who never receives the Financials figures.
+ *   monitorOnly      view on Delivery Monitor and nothing else -- receives the
+ *                    figures (Monitor still boots from them) but opens one page.
+ *   estimatesEditor  view on Team, edit on Project Estimates -- the person whose
+ *                    save of a Team change the server must refuse.
  *
- * e2e/auth.setup.ts creates both through the app's own API, exactly as it does
- * the four roles, and grants the levels through PATCH /api/admin/users.
+ * e2e/auth.setup.ts creates each through the app's own API, exactly as it does
+ * the four roles.
  */
-export type ModulePersona = 'tlWriterViewer' | 'tlReaderPending';
+export type ModulePersona =
+  | 'tlWriterViewer'
+  | 'tlReaderPending'
+  | 'monitorOnly'
+  | 'estimatesEditor';
 
 export interface ModulePersonaSpec {
   readonly sub: string;
-  readonly role: Role;
-  readonly timelines: 'read' | 'write';
+  readonly pages: PersonaPages;
 }
 
 export const E2E_MODULE_PERSONAS: Readonly<Record<ModulePersona, ModulePersonaSpec>> = {
-  tlWriterViewer: { sub: 'auth0|e2e-tl-writer', role: 'viewer', timelines: 'write' },
-  tlReaderPending: { sub: 'auth0|e2e-tl-reader', role: 'pending', timelines: 'read' },
+  tlWriterViewer: {
+    sub: 'auth0|e2e-tl-writer',
+    pages: { ...ROLE_PAGES.viewer, project_planning: 'edit', planning_settings: 'edit' },
+  },
+  tlReaderPending: { sub: 'auth0|e2e-tl-reader', pages: { project_planning: 'view' } },
+  monitorOnly: { sub: 'auth0|e2e-monitor-only', pages: { delivery_monitor: 'view' } },
+  estimatesEditor: {
+    sub: 'auth0|e2e-estimates-editor',
+    pages: { team: 'view', estimates: 'edit' },
+  },
 };
 
-export const MODULE_PERSONAS = ['tlWriterViewer', 'tlReaderPending'] as const;
+export const MODULE_PERSONAS = [
+  'tlWriterViewer',
+  'tlReaderPending',
+  'monitorOnly',
+  'estimatesEditor',
+] as const;
 
 export const PERSONA_STORAGE_STATE: Readonly<Record<ModulePersona, string>> = {
   tlWriterViewer: `${AUTH_STATE_DIR}/tl-writer.json`,
   tlReaderPending: `${AUTH_STATE_DIR}/tl-reader.json`,
+  monitorOnly: `${AUTH_STATE_DIR}/monitor-only.json`,
+  estimatesEditor: `${AUTH_STATE_DIR}/estimates-editor.json`,
 };
 
 /** As `seededSessionCookie`, for a module persona. */

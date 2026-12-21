@@ -15,11 +15,13 @@ conversation, to answer two questions that otherwise live across a spreadsheet
 tangle: _do I need more or fewer people in a given month?_ and _what is this
 portfolio worth, and how much of it is actually contracted?_
 
-**Secondary: the delivery team.** Domain-literate but not tool-literate. Some hold
-`editor`, some only `viewer`. They read the same six surfaces the lead edits.
+**Secondary: the delivery team.** Domain-literate but not tool-literate. Each
+person is granted the pages they need, at view or edit: some edit estimates and
+only read the team, some see only Delivery Monitor or only Project Planning.
 
 Everyone signs in with a passkey; nobody gets any access by registering. A new
-account is `pending` and sees nothing until an administrator promotes it.
+account is waiting for access and sees nothing until an administrator grants it a
+page.
 
 ## Product Purpose
 
@@ -81,13 +83,23 @@ is using; this is a settled rule with a recorded bug behind it.
   The server serves the database over `/api/state`, so every browser shares one
   store and writers serialise on an advisory lock.
 - **Auth0 owns identity; this app owns authorisation.** Passkey-only; a session
-  that did not come from a passkey is refused even if Auth0 accepted it. Four
-  states: `pending` (nothing), `viewer` (read), `editor` (read+write), `admin`
-  (+ manage users). Revocation is a separate column from role and bites on the next
-  request, not the next login.
-- **The endpoint is the authority on permission, never the button.** A viewer gets
-  403 on `PUT /api/state`. Hiding the control as well is presentation; if the two
-  ever disagree, the endpoint decides.
+  that did not come from a passkey is refused even if Auth0 accepted it. Access is
+  granted **per page**: each of the eight pages of the bar (Team, Project Estimates,
+  Roadmap, Contracting, Financials settings, Delivery Monitor, Project Planning,
+  Planning settings) holds `none`, `view` or `edit` per person, and `admin` holds
+  edit everywhere plus the admin page. Roadmap has no edit; Planning settings has no
+  view. Revocation is a separate column and bites on the next request, not the next
+  login.
+- **A Financials grant sends every Financials figure.** The Financials data is one
+  document; view on any one of its pages puts all of it in the browser, and the grant
+  decides what is shown and what may be saved, not what is sent. Delivery Monitor
+  reads the same document until it gets its own feed. The admin page says both
+  beside the grid, where the grant is made.
+- **The endpoint is the authority on permission, never the button.** A save is
+  checked against the pages it changes: the server diffs the stored snapshot against
+  the incoming one, names the page each change belongs to, and refuses the whole save
+  (403) if any of them is only viewed. Hiding the control as well is presentation; if
+  the two ever disagree, the endpoint decides.
 - **FTE averages over months, never sums.** Restated in six places in the code.
 - **"Not priced yet" is an em dash, never €0.**
 - **Delivery Monitor data is imported, never edited.** An editor uploads the DevOps CSV
@@ -98,12 +110,11 @@ is using; this is a settled rule with a recorded bug behind it.
   share a name share one delivery group. Only User Stories count. DevOps Effort is
   **story points**; one global factor in Planning settings converts it to man-days
   before any figure is shown.
-- **Project Planning permission is its own axis.** A per-user, per-module level (`none`,
-  `read`, `write`) sits beside the cockpit role and does not change it. An admin
-  holds `write` implicitly; a `pending` user with a grant can use Project Planning
-  and nothing else. **A user with only Project Planning never sees money.** The commercial
-  strip and its endpoint need Project Planning `read` **and** a cockpit role of at least
-  `viewer`; linking a quotation needs Project Planning `write` and the same role.
+- **Project Planning is two pages, granted like the rest.** Project Planning (view or
+  edit) and Planning settings (edit). **A user with only Planning pages never sees
+  money**: they never receive the Financials document, the commercial strip and its
+  endpoint need Project Planning view **and** a Financials page, and linking a
+  quotation needs Project Planning edit and a Financials page.
 - **Project Planning concurrency is field-level, not last-writer-wins.** Its data is
   row-level, outside the snapshot, so two people editing one plan do not overwrite
   each other. An edit is an operation carrying the value the client started from;

@@ -11,41 +11,49 @@
 //
 // THE FIRST CHECK, and each page makes its own (guard-page.tsx) for the reason
 // app/guarded.tsx argues: whether Next re-runs a layout on a client-side
-// navigation is a scheduling detail, so no page relies on this one alone.
-// `GuardedModule` is the module variant of the cockpit's `Guarded`: a `pending`
-// account holding a Timelines grant is allowed in, one without goes to /no-access.
+// navigation is a scheduling detail, so no page relies on this one alone. The
+// surface opens for either Planning page that lives here -- Project Planning
+// (view) or Planning settings (edit); a person who can open neither but can
+// open something else is sent there, one who can open nothing to /no-access.
 //
-// THE SHELL PROPS ARE HINTS. Whether People and Cockpit are offered comes from the
-// server's reading of the grant table here, passed down as props because a layout
+// THE SHELL PROPS ARE HINTS. Which links the bar offers comes from the server's
+// reading of the grant table here, passed down as props because a layout
 // cannot hand anything past `children` and the client tree cannot ask. The pages
-// and APIs re-derive; a flipped boolean in the browser gets a link to a refusal.
-// The two reads (this and GuardedModule's) are the same `SELECT` for a non-admin
-// and none for an admin, who holds write by rule.
+// and APIs re-derive; a flipped value in the browser gets a link to a refusal.
+// The reads here and in each page are one `cache()`d query per request.
 
-import { GuardedModule } from '../guarded';
+import { GuardedSurface } from '../guarded-page';
 import { accessUser } from '../../server/auth/access.ts';
-import { canReadCockpit, isAdminAccess, moduleLevelOf } from '../../server/auth/module-access.ts';
-import { openStore } from '../../server/auth/guard.ts';
+import { NO_GRANTS, opensPage, pageAtLeast, readsSnapshot } from '../../db/pageAccess.ts';
+import type { PageGrants } from '../../db/pageAccess.ts';
 import { timelinesPageAccess } from '../../server/auth/module-guard.ts';
+import { isAdmin } from '../../server/auth/page-access.ts';
+import { timelinesPageGrants } from '../../server/auth/page-guard.ts';
 import { TimelinesRoot } from './timelines-root';
 
 export const dynamic = 'force-dynamic';
 
+const opensPlanning = (grants: PageGrants) =>
+  opensPage(grants, 'project_planning') || opensPage(grants, 'planning_settings');
+
 export default async function TimelinesLayout({ children }: { children: React.ReactNode }) {
   const access = await timelinesPageAccess();
-  const held = await moduleLevelOf(access, 'timelines', openStore);
+  // A failed read is `<GuardedSurface>`'s to answer; here it must not throw first.
+  const grants = await timelinesPageGrants().catch(() => NO_GRANTS);
   return (
-    <GuardedModule module="timelines" level="read" access={Promise.resolve(access)}>
+    <GuardedSurface surface="timelines" allows={opensPlanning} refuseAs="project_planning">
       <TimelinesRoot
+        pages={grants}
         access={{
-          level: held === 'write' ? 'write' : 'read',
-          cockpit: canReadCockpit(access),
-          admin: isAdminAccess(access),
+          level: pageAtLeast(grants.project_planning, 'edit') ? 'write' : 'read',
+          cockpit: readsSnapshot(grants),
+          admin: isAdmin(access),
+          settings: pageAtLeast(grants.planning_settings, 'edit'),
           sub: accessUser(access)?.sub ?? '',
         }}
       >
         {children}
       </TimelinesRoot>
-    </GuardedModule>
+    </GuardedSurface>
   );
 }

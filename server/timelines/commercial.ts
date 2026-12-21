@@ -17,7 +17,8 @@
 // group: its plan no longer says when anything finishes. The target always does.
 //
 // COCKPIT DATA: both entry points return commercial data and are only ever
-// called behind requireModuleAndCockpit (app/api/timelines/**).
+// called behind timelinesGate's 'commercial' or 'quotations' need, which asks
+// for a snapshot page as well as Project Planning (server/timelines/http.ts).
 
 import { hasSnapshot, assembleSnapshot } from '../../db/snapshot.ts';
 import { readPlanSources } from '../../db/sources.ts';

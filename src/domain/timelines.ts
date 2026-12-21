@@ -418,6 +418,8 @@ export interface TlAccess {
   cockpit: boolean;
   /** Admin: workspace settings. */
   admin: boolean;
+  /** Planning settings edit: people, areas and budget groups (src/domain/pages.ts). */
+  settings: boolean;
   /** The app_user sub, for view-preference keys. */
   sub: string;
 }

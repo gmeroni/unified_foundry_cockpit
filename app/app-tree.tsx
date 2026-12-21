@@ -26,34 +26,46 @@
 // and everything below it -- the store, the shell, the six views -- is never
 // evaluated on the server.
 
-import type { ReactNode } from 'react';
+import type { PageGrants } from '@/domain/pages';
+import { useEffect, type ReactNode } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { PersistenceStatus } from '@/components/PersistenceStatus';
 import { ToastProvider } from '@/components/ui';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { StateProvider, type LoadedSnapshot } from '@/state/StateProvider';
+import { setWriteScope } from '@/state/writeScope';
 import { SaveRefusal } from './save-refusal';
 
 export default function AppTree({
   boot,
   isAdmin,
-  planningLevel,
+  pages,
   children,
 }: {
   boot: LoadedSnapshot;
   /** Whether to offer the Admin link. See app/providers.tsx: a hint, not a control. */
   isAdmin: boolean;
-  /** The Project Planning level, for the Planning workspace links. A hint, like `isAdmin`: /timelines guards itself. */
-  planningLevel: 'none' | 'read' | 'write';
+  /** The person's level on every page, for the workspace links. A hint, like `isAdmin`: every page guards itself. */
+  pages: PageGrants;
   children: ReactNode;
 }) {
+  // THE STORE'S WRITE SCOPE, armed with the same grants the bar reads. A hint
+  // in the same sense: PUT /api/state measures every write against the stored
+  // snapshot whatever this says. What it buys is a store that stays saveable --
+  // src/state/writeScope.ts. An effect, not render: nothing edits before the
+  // first commit, and unmounting disarms it.
+  useEffect(() => {
+    setWriteScope(pages);
+    return () => setWriteScope(null);
+  }, [pages]);
+
   return (
     <ToastProvider>
       <PersistenceStatus />
       <SaveRefusal />
       <StateProvider boot={boot}>
         <SelectedQuarterProvider>
-          <AppShell isAdmin={isAdmin} planningLevel={planningLevel}>
+          <AppShell isAdmin={isAdmin} pages={pages}>
             {children}
           </AppShell>
         </SelectedQuarterProvider>

@@ -3,76 +3,77 @@
 // FOUR LINES OVER db/api.ts, for the reason proxy.ts is a few lines over
 // server/auth/gate.ts: a file convention is not a testable unit. Next discovers
 // THIS file by its path, so nothing can import it and call it. What it does --
-// re-derive the access decision, require a role that depends on the METHOD, and
-// only then hand over to the store -- is held still by
-// server/auth/access.test.ts and by e2e/authz.spec.ts.
+// re-derive the access decision, read the caller's page grants, require what
+// the METHOD needs, and only then hand over to the store -- is held still by
+// server/auth/page-access.test.ts and by e2e/page-access.spec.ts.
 //
 // -------------------------------------------------------------------------
-// READ IS `viewer`, WRITE IS `editor`, AND THAT SPLIT IS THE POINT
+// READ NEEDS VIEW ON A SNAPSHOT PAGE; WRITE NEEDS EDIT, AND STAYS INSIDE IT
 // -------------------------------------------------------------------------
 //
-// "A viewer gets 403 on PUT, not a hidden button." A UI that hides the save
-// affordance is a courtesy; this is the boundary. The two are not alternatives
-// and the button is still hidden -- but if the two ever disagree, this is the
-// one that decides.
+// THE SNAPSHOT IS ONE DOCUMENT. View on any Financials page -- or on Delivery
+// Monitor, until it has its own feed -- is what lets the browser hold it, and
+// the admin page says beside the grid that this means every Financials figure.
 //
-// THE METHOD PICKS THE REQUIREMENT BEFORE THE BODY IS READ. `serve` below
-// requires the role for the method it was called with, and refuses ahead of
-// `handleStateRequest`, so a viewer's PUT never reaches `db/wire.ts`'s parser
-// and never reaches the store. e2e/gate.spec.ts already asserts the
-// unauthenticated version of that property -- 401 and specifically NOT 400 --
-// because a 400 would prove the body had been parsed.
+// A WRITE IS CHECKED TWICE. Here, before the body is read: the caller must hold
+// edit on at least one page that owns something in the snapshot, or the PUT
+// never reaches db/wire.ts's parser (e2e/gate.spec.ts asserts the
+// unauthenticated version of that: 401 and specifically NOT 400). Then in
+// db/api.ts, against the stored snapshot: every difference must belong to a
+// page the caller may edit. A person with edit on Team cannot change an
+// estimate by sending a snapshot that has one. A UI that hides an edit control
+// is a courtesy; this is the boundary.
 //
-// `POST` IS A WRITE. It is exported because db/api.ts answers it, and it lands
-// in the same 405-with-an-`Allow`-header path a `DELETE` does -- but it is
-// listed with the writes rather than the reads, because the day it stops being
-// a 405 it must not be a hole.
+// `POST` IS A WRITE. It is exported because db/api.ts answers it as a PUT, and
+// it is listed with the writes, because the day it changes it must not be a
+// hole. `DELETE` and `PATCH` land in db/api.ts's 405; they cost a write here.
 //
 // `HEAD` IS A READ, and it returns `X-State-Revision`, which is a fact about
 // the client dataset -- how many times it has been saved. Not much of one, but
-// it is not nothing, and there is no reason for it to be cheaper to reach than
-// the body.
+// there is no reason for it to be cheaper to reach than the body.
 
 import type { NextRequest } from 'next/server';
 import { handleStateRequest } from '../../../db/api.ts';
-import { requireAccess } from '../../../server/auth/access.ts';
+import { readsSnapshot } from '../../../db/pageAccess.ts';
 import { apiAccess } from '../../../server/auth/guard.ts';
-import type { Requirement } from '../../../db/roles.ts';
+import { refusal } from '../../../server/auth/page-access.ts';
+import { apiGrants } from '../../../server/auth/page-guard.ts';
 import { mayAutoSeed, stateStore } from '../../../server/state.ts';
+import { editsAnySnapshotPage } from '../../../src/state/pageOwnership.ts';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * What each method costs, as data.
+ * What each method needs, as data.
  *
  * A TABLE RATHER THAN AN `if (method === 'PUT')`, so adding a method to the
- * exports below without deciding what it requires is a TypeScript error rather
- * than a method that inherits `viewer`. `Record<..., Requirement>` over a union
- * of the exported methods is what makes the compiler check the exhaustiveness.
+ * exports below without deciding what it needs is a TypeScript error rather
+ * than a method that inherits the read rule.
  */
-const REQUIRED: Record<'GET' | 'HEAD' | 'PUT' | 'POST' | 'DELETE' | 'PATCH', Requirement> = {
-  GET: 'viewer',
-  HEAD: 'viewer',
-  PUT: 'editor',
-  POST: 'editor',
-  DELETE: 'editor',
-  PATCH: 'editor',
+const NEEDS: Record<'GET' | 'HEAD' | 'PUT' | 'POST' | 'DELETE' | 'PATCH', 'read' | 'write'> = {
+  GET: 'read',
+  HEAD: 'read',
+  PUT: 'write',
+  POST: 'write',
+  DELETE: 'write',
+  PATCH: 'write',
 };
 
 async function serve(request: NextRequest): Promise<Response> {
   const method = request.method.toUpperCase();
-  // An unlisted method cannot reach the store. `db/api.ts` would answer it 405,
-  // and it still will -- but it will do so having been required to be an
-  // editor, which is the fail-closed direction for a method nobody has thought
-  // about yet.
-  const required = REQUIRED[method as keyof typeof REQUIRED] ?? 'editor';
+  const needs = NEEDS[method as keyof typeof NEEDS] ?? 'write';
 
   const access = await apiAccess(request, `${method} /api/state`);
-  const refusal = requireAccess(access, required);
-  // NULL-MEANS-PROCEED, so the guard cannot be forgotten without the types
-  // noticing: `refusal` is `Response | null` and the expression below has to
-  // handle both.
-  return refusal === null ? handleStateRequest(stateStore, request, { mayAutoSeed }) : refusal;
+  // Anonymous, wrong method, revoked, unavailable: refused before any grant is
+  // read, with the one sentence.
+  if (access.status !== 'signed-in') return refusal(access);
+  const gate = await apiGrants(access, `${method} /api/state`);
+  if (!gate.ok) return gate.response;
+  const { grants } = gate;
+
+  const allowed = needs === 'read' ? readsSnapshot(grants) : editsAnySnapshotPage(grants);
+  if (!allowed) return refusal(access);
+  return handleStateRequest(stateStore, request, { mayAutoSeed, writeScope: grants });
 }
 
 export const GET = serve;

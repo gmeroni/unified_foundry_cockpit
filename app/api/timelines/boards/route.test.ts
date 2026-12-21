@@ -7,6 +7,7 @@
 // are invented.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { backfillPageGrants } from '../../../../db/pageAccess.ts';
 import { NextRequest } from 'next/server';
 import type { Access } from '../../../../server/auth/access.ts';
 import { UNAUTHENTICATED_ERROR } from '../../../../server/auth/auth0.ts';
@@ -59,6 +60,8 @@ beforeAll(async () => {
        ($1, 'timelines', 'write', $3), ($2, 'timelines', 'read', $3)`,
     [WRITER.sub, READER.sub, NOW],
   );
+  // The old Timelines row, mirrored into page grants the way migration 0012 does.
+  await backfillPageGrants(db);
 });
 afterAll(async () => {
   await db.close();

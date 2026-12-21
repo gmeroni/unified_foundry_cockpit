@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NavPermsContext } from '@/components/topnav/navPerms';
 import type { NavPerms } from '@/components/topnav/workspaces';
+import { NO_GRANTS, type PageGrants } from '@/domain/pages';
 import { SettingsTabs } from './SettingsTabs';
 
 let mockPath = '/timelines/settings';
@@ -31,7 +32,11 @@ function renderTabs(perms: NavPerms) {
   );
 }
 
-const both: NavPerms = { cockpit: true, planning: 'write', admin: false };
+const perms = (levels: Partial<PageGrants>): NavPerms => ({
+  pages: { ...NO_GRANTS, ...levels },
+  admin: false,
+});
+const both = perms({ planning_settings: 'edit', delivery_monitor: 'view' });
 
 describe('SettingsTabs', () => {
   it('offers both pages, Project Planning first, as links in a named navigation', () => {
@@ -60,13 +65,13 @@ describe('SettingsTabs', () => {
     );
   });
 
-  it('renders no bar when only Delivery Monitor is open (cockpit, Project Planning read)', () => {
-    const { container } = renderTabs({ cockpit: true, planning: 'read', admin: false });
+  it('renders no bar when only Delivery Monitor is open (Project Planning edit is not its settings)', () => {
+    const { container } = renderTabs(perms({ delivery_monitor: 'view', project_planning: 'edit' }));
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders no bar when only Project Planning is open (writer without the cockpit)', () => {
-    const { container } = renderTabs({ cockpit: false, planning: 'write', admin: false });
+  it('renders no bar when only Planning settings is open (no Delivery Monitor)', () => {
+    const { container } = renderTabs(perms({ planning_settings: 'edit' }));
     expect(container).toBeEmptyDOMElement();
   });
 

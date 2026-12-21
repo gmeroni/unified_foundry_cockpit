@@ -25,6 +25,7 @@
 //
 // Revisit if the view layer ever takes its store from context.
 
+import type { PageGrants } from '@/domain/pages';
 import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 import { BootPending } from '@/components/Boot';
@@ -38,7 +39,7 @@ const AppTree = dynamic(() => import('./app-tree'), {
 export function AppProviders({
   boot,
   isAdmin,
-  planningLevel,
+  pages,
   children,
 }: {
   boot: LoadedSnapshot;
@@ -47,11 +48,11 @@ export function AppProviders({
   // `/admin` re-derives the answer for itself, so a browser that flips this
   // to `true` in devtools gets a link to a page that refuses it.
   isAdmin: boolean;
-  planningLevel: 'none' | 'read' | 'write';
+  pages: PageGrants;
   children: ReactNode;
 }) {
   return (
-    <AppTree boot={boot} isAdmin={isAdmin} planningLevel={planningLevel}>
+    <AppTree boot={boot} isAdmin={isAdmin} pages={pages}>
       {children}
     </AppTree>
   );

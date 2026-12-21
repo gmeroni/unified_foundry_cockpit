@@ -29,7 +29,8 @@ async function mount(access: { level: 'read' | 'write'; admin: boolean }) {
     'fetch',
     vi.fn(async (url: string) => {
       const body = url.endsWith('/access')
-        ? { ...access, cockpit: true, sub: 'u1' }
+        ? // Planning settings edit follows the old write level: migration 0012 granted it.
+          { ...access, cockpit: true, settings: access.level === 'write', sub: 'u1' }
         : {
             boards: [{ id: 'b1', leadId: 'p2' }],
             rows: [

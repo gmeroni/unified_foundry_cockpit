@@ -19,6 +19,7 @@
 // merely honest: `npm run push:live` is how the data arrives. server/state.ts
 // decides which failures get one.
 
+import type { PageGrants } from '@/domain/pages';
 import type { ReactNode } from 'react';
 import { readBootSnapshot } from '../server/state.ts';
 import { BootFailed } from '@/components/Boot';
@@ -27,11 +28,11 @@ import { StatePage } from './state-page';
 
 export async function BootGate({
   isAdmin,
-  planningLevel,
+  pages,
   children,
 }: {
   isAdmin: boolean;
-  planningLevel: 'none' | 'read' | 'write';
+  pages: PageGrants;
   children: ReactNode;
 }) {
   const boot = await readBootSnapshot();
@@ -42,7 +43,7 @@ export async function BootGate({
       </StatePage>
     );
   return (
-    <AppProviders boot={boot} isAdmin={isAdmin} planningLevel={planningLevel}>
+    <AppProviders boot={boot} isAdmin={isAdmin} pages={pages}>
       {children}
     </AppProviders>
   );

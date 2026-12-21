@@ -4,7 +4,7 @@
 //
 // A PAGE AND NOT A `next.config.ts` REDIRECT, for app/capacity/page.tsx's reason:
 // the request passes the same gate as every other route and only then is sent on.
-// The destination checks access for itself (refuseUnless, then writers only), so
+// The destination checks access for itself (Planning settings edit), so
 // nothing is checked here.
 //
 // TEMPORARY (307), NOT PERMANENT. A browser caches a 308 for good, so the address

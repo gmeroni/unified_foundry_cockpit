@@ -73,6 +73,7 @@ import {
 } from '@playwright/test';
 import {
   DEFAULT_SPEC_ROLE,
+  MODULE_PERSONAS,
   personaSessionRequest,
   sessionRequest,
   storedSessionCookie,
@@ -513,9 +514,13 @@ export function timelinesApi(
   baseURL: string,
   who: Role | ModulePersona,
 ): Promise<APIRequestContext> {
-  return who === 'tlWriterViewer' || who === 'tlReaderPending'
+  return isPersona(who)
     ? personaSessionRequest(playwright, baseURL, who)
     : sessionRequest(playwright, baseURL, who);
+}
+
+function isPersona(who: Role | ModulePersona): who is ModulePersona {
+  return (MODULE_PERSONAS as readonly string[]).includes(who);
 }
 
 let idCounter = 0;

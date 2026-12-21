@@ -28,6 +28,7 @@
 import type { AppState } from '@/domain/types';
 import { migrate } from './migrations';
 import { useStore } from './store';
+import { onWriteRefused, withoutScope } from './writeScope';
 
 export const LS_KEY = 'ufrm:autosave';
 const STATE_URL = '/api/state';
@@ -255,6 +256,13 @@ export type PersistenceEvent =
   | { kind: 'save-settled'; outcome: SaveOutcome }
   | { kind: 'save-failed'; message: string }
   | { kind: 'save-recovered' }
+  /**
+   * An edit outside this person's pages: refused by the store before it was
+   * made, or by the server (and then thrown away). Not a save failure -- the
+   * store holds nothing unsaved afterwards -- so it has its own kind and its own
+   * banner (app/save-refusal.tsx).
+   */
+  | { kind: 'write-refused'; message: string }
   | {
       kind: 'adopted-remote';
       reason: 'conflict' | 'remote-change';
@@ -359,8 +367,16 @@ async function fetchServerRevision(): Promise<number> {
 /** True while a remote snapshot is being applied, so autosave does not echo it back. */
 let applyingRemote = false;
 
-/** Pull the server's snapshot into the store without triggering a write back. */
-async function adoptServerState(reason: 'conflict' | 'remote-change'): Promise<boolean> {
+/**
+ * Pull the server's snapshot into the store without triggering a write back.
+ *
+ * `announce: false` is for a write-scope refusal: the save line already says
+ * what happened, and "another window changed the data" would be untrue.
+ */
+async function adoptServerState(
+  reason: 'conflict' | 'remote-change',
+  { announce = true }: { announce?: boolean } = {},
+): Promise<boolean> {
   const result = await fetchServerState();
   if (result.status !== 'data') return false;
   // CAPTURED BEFORE `replaceAll`, because this is the last moment the answer
@@ -373,13 +389,31 @@ async function adoptServerState(reason: 'conflict' | 'remote-change'): Promise<b
   revision = result.revision;
   applyingRemote = true;
   try {
-    useStore.getState().replaceAll(result.data);
+    // The server's own snapshot: not an edit, so not measured against the scope.
+    withoutScope(() => useStore.getState().replaceAll(result.data));
   } finally {
     applyingRemote = false;
   }
-  emit({ kind: 'adopted-remote', reason, discarded });
+  if (announce) emit({ kind: 'adopted-remote', reason, discarded });
   return true;
 }
+
+/**
+ * A 403 from the write scope (db/api.ts): `{ error, scope: true }`, or null for
+ * any other 403. Read from a clone so the caller can still read the body.
+ */
+async function scopeRefusal(res: Response): Promise<string | null> {
+  try {
+    const body = (await res.clone().json()) as { error?: unknown; scope?: unknown };
+    return body.scope === true && typeof body.error === 'string' ? body.error : null;
+  } catch {
+    return null;
+  }
+}
+
+// The store refuses an out-of-scope edit before it is committed
+// (src/state/writeScope.ts); this is where the person hears about it.
+onWriteRefused((message) => emit({ kind: 'write-refused', message }));
 
 export type SaveOutcome = 'saved' | 'conflict' | 'failed';
 
@@ -420,6 +454,26 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
         emit({ kind: 'save-failed', message: STALE_CONFLICT_MESSAGE });
       }
       return 'conflict';
+    }
+    if (res.status === 403) {
+      // THE WRITE SCOPE: signed in, allowed to save SOMETHING, but this
+      // snapshot changes a page they may only view. Resending it would be
+      // refused forever and would carry every later edit down with it, so the
+      // refused change is thrown away: the store takes the server's copy back.
+      // The store's own check (src/state/writeScope.ts) makes this rare -- it
+      // is for a grant narrowed while the tab was open.
+      const refused = await scopeRefusal(res);
+      if (refused !== null) {
+        await adoptServerState('conflict', { announce: false });
+        emit({
+          kind: 'write-refused',
+          message: `${refused} The page now shows the saved version.`,
+        });
+        // `conflict`, not `failed` or `saved`: the local change lost to the
+        // stored snapshot, which is what a 409 means too, and the banner must
+        // not be cleared by a "saved" it did not earn.
+        return 'conflict';
+      }
     }
     if (!res.ok) {
       // 401 is the one non-2xx with an action behind it, and it is separated out
@@ -489,7 +543,7 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
 export function adoptBootSnapshot(boot: LoadedSnapshot): void {
   revision = boot.revision;
   if (boot.status === 'data') {
-    useStore.getState().replaceAll(boot.data);
+    withoutScope(() => useStore.getState().replaceAll(boot.data));
   } else {
     // Reachable and empty — db/seed.sql was missing when the store bootstrapped.
     // The browser's own seed becomes the first snapshot, as it always has; the

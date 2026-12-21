@@ -9,7 +9,7 @@ import { refuseUnless } from '../guard-page';
 export const metadata: Metadata = { title: 'Project Planning' };
 
 export default async function TimelinesHome() {
-  const refused = await refuseUnless('read');
+  const refused = await refuseUnless('project_planning', 'view');
   if (refused !== null) return refused;
   return <HomePage />;
 }

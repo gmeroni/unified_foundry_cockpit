@@ -43,7 +43,14 @@ import {
   type AdminChange,
   type AppUser,
 } from '../../db/roles.ts';
-import { listModuleGrants, setModuleLevel, type ModuleLevel } from '../../db/modules.ts';
+import {
+  ALL_EDIT,
+  listPageGrants,
+  NO_GRANTS,
+  readPageGrants,
+  setPageLevel,
+  type PageGrants,
+} from '../../db/pageAccess.ts';
 import { parseAdminEdit, parseAdminTarget } from '../../db/adminWire.ts';
 import { failureReference } from '../../db/reference.ts';
 import type { PgDatabase } from '../../db/pg.ts';
@@ -86,8 +93,8 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
 }
 
 /** One `AdminChange` to one HTTP answer, so the three write paths cannot answer differently. */
-function respondToChange(change: AdminChange): Response {
-  if (change.ok) return json(200, { user: change.user });
+async function respondToChange(db: PgDatabase, change: AdminChange): Promise<Response> {
+  if (change.ok) return json(200, { user: await listedUser(db, change.user) });
   switch (change.reason) {
     case 'no-such-user':
       return json(404, { error: NO_SUCH_USER_ERROR });
@@ -100,33 +107,48 @@ function respondToChange(change: AdminChange): Response {
 }
 
 /**
- * What a change to your OWN Timelines level is told.
+ * What a page edit on an administrator's row is told.
  *
- * REFUSED, NOT IGNORED. An admin holds write on every module whatever the grant
- * table says (server/auth/module-access.ts), so a self-grant could change
- * nothing today and would only start to matter if the admin were later demoted
- * -- a grant made by the person it benefits. Another admin can make that grant.
+ * REFUSED, NOT STORED. An admin holds edit on every page whatever the grant
+ * table says (server/auth/page-access.ts), so a stored grant could change
+ * nothing while they stay admin and would start to matter only on a later
+ * demotion -- a grant nobody could see being made. Removing admin first makes
+ * the grid show what they would really hold. It also covers an admin editing
+ * their own row: the actor is always an admin.
  */
-export const OWN_TIMELINES_ERROR =
-  'Your own Project Planning level cannot be changed here: an admin already has write access on ' +
-  'every module. Nothing was changed. Ask another admin if you need a specific grant kept.';
+export const ADMIN_TARGET_PAGE_ERROR =
+  'An admin can open and edit every page, so their page access cannot be set here. ' +
+  'Nothing was changed. Remove admin first if they should keep only some pages.';
 
 /**
- * A user as the panel lists them: the account plus its Timelines level.
+ * A user as the panel lists them: the account, whether it administers, and
+ * its level on every page.
  *
- * ADMINS SHOW `write`, because that is what they hold whatever the table says;
- * everyone else shows the stored grant, and an absent row reads `none`.
+ * ADMINS SHOW EDIT EVERYWHERE, because that is what they hold whatever the
+ * table says; everyone else shows the stored grants, and a page without a row
+ * reads `none`. `admin` is its own field rather than `role === 'admin'` at
+ * every reader, because `role` still carries the old viewer/editor values
+ * (kept so the code on `main` keeps working against the shared database) and
+ * nothing in the panel should read them.
  */
-export type AdminListedUser = AppUser & { readonly timelines: ModuleLevel };
+export type AdminListedUser = AppUser & {
+  readonly admin: boolean;
+  readonly pages: PageGrants;
+};
 
-export function withTimelines(
+export function withPages(
   users: readonly AppUser[],
-  grants: ReadonlyMap<string, ModuleLevel>,
+  grants: ReadonlyMap<string, PageGrants>,
 ): AdminListedUser[] {
-  return users.map((user) => ({
-    ...user,
-    timelines: user.role === 'admin' ? 'write' : (grants.get(user.sub) ?? 'none'),
-  }));
+  return users.map((user) => {
+    const admin = user.role === 'admin';
+    return { ...user, admin, pages: admin ? ALL_EDIT : (grants.get(user.sub) ?? NO_GRANTS) };
+  });
+}
+
+async function listedUser(db: PgDatabase, user: AppUser): Promise<AdminListedUser> {
+  const grants = user.role === 'admin' ? ALL_EDIT : await readPageGrants(db, user.sub);
+  return withPages([user], new Map([[user.sub, grants]]))[0]!;
 }
 
 /**
@@ -150,8 +172,8 @@ export type AdminStoreProvider = () => Promise<PgDatabase>;
 export async function handleAdminList(openStore: AdminStoreProvider): Promise<Response> {
   const db = await openStore();
   const users = await listAppUsers(db);
-  const grants = await listModuleGrants(db, 'timelines');
-  return json(200, { users: withTimelines(users, grants) });
+  const grants = await listPageGrants(db);
+  return json(200, { users: withPages(users, grants) });
 }
 
 /**
@@ -171,27 +193,41 @@ export async function handleAdminPatch(
   if (!parsed.ok) return json(400, { error: parsed.error });
   const { sub, edit } = parsed.request;
 
-  // A module grant to yourself is refused before the store is opened.
-  if (edit.kind === 'timelines' && sub === actorSub) {
-    return json(400, { error: OWN_TIMELINES_ERROR });
-  }
-
   // AFTER the parse, which is the whole point of the provider. See
   // `AdminStoreProvider`.
   const db = await openStore();
-  if (edit.kind === 'timelines') {
-    const granted = await setModuleLevel(db, sub, 'timelines', edit.level, actorSub);
-    if (!granted.ok) return json(404, { error: NO_SUCH_USER_ERROR });
-    const user = await readAppUser(db, sub);
-    if (user === null) return json(404, { error: NO_SUCH_USER_ERROR });
-    return json(200, { user: withTimelines([user], new Map([[sub, granted.level]]))[0] });
-  }
-  const change =
-    edit.kind === 'role'
-      ? await setAppUserRole(db, sub, edit.role, actorSub)
-      : await setAppUserRevoked(db, sub, edit.revoked, actorSub);
 
-  return respondToChange(change);
+  if (edit.kind === 'revoked') {
+    return respondToChange(db, await setAppUserRevoked(db, sub, edit.revoked, actorSub));
+  }
+
+  const target = await readAppUser(db, sub);
+  if (target === null) return json(404, { error: NO_SUCH_USER_ERROR });
+
+  if (edit.kind === 'page') {
+    // The read above and the write below are separate statements, and a
+    // promotion landing between them stores a grant on an admin. Harmless:
+    // `grantsOf` ignores the table for an admin, and the row is what they
+    // would hold on a later demotion -- which an admin just chose.
+    if (target.role === 'admin') return json(409, { error: ADMIN_TARGET_PAGE_ERROR });
+    const granted = await setPageLevel(db, sub, edit.page, edit.level, actorSub);
+    if (!granted.ok) return json(404, { error: NO_SUCH_USER_ERROR });
+    return json(200, { user: await listedUser(db, target) });
+  }
+
+  // `admin: false` on somebody who is not one changes nothing, and must not
+  // rewrite their `role`: a `viewer` or `editor` value is still what the code
+  // on `main` reads against this same database until this branch ships.
+  if (!edit.admin && target.role !== 'admin') {
+    return json(200, { user: await listedUser(db, target) });
+  }
+  // A demoted admin becomes `pending`: from here on their page grants decide,
+  // and an admin has none stored (migration 0012 backfills no rows for one).
+  // The last-admin guard is inside `setAppUserRole`'s transaction.
+  return respondToChange(
+    db,
+    await setAppUserRole(db, sub, edit.admin ? 'admin' : 'pending', actorSub),
+  );
 }
 
 /**
@@ -265,5 +301,5 @@ export async function handleAdminDelete(
 
   const change = await deleteAppUser(db, sub);
   if (change.ok) return json(200, { ok: true });
-  return respondToChange(change);
+  return respondToChange(db, change);
 }
