@@ -39,6 +39,36 @@ export function areaSections(
 }
 
 /**
+ * One section's people, in the order its grid lists them: clustered by skill
+ * (in skill display order), then by their position in `roster`, so same-skill
+ * people sit together under the grid's skill band. Stable for equal skills.
+ */
+export function sectionPeople<T extends { area: Area }>(
+  area: Area,
+  roster: ReadonlyArray<T>,
+  skillOrder: (person: T) => number,
+): T[] {
+  return roster
+    .map((person, index) => ({ person, index }))
+    .filter(({ person }) => person.area === area)
+    .sort((a, b) => skillOrder(a.person) - skillOrder(b.person) || a.index - b.index)
+    .map(({ person }) => person);
+}
+
+/**
+ * The whole roster flattened in the order the page shows it: section by section
+ * (`areaSections`), each section in `sectionPeople` order. The roster export
+ * (RQ-0012) reads this so the file lists people as the grids do.
+ */
+export function gridOrder<T extends { area: Area }>(
+  order: ReadonlyArray<Area>,
+  roster: ReadonlyArray<T>,
+  skillOrder: (person: T) => number,
+): T[] {
+  return areaSections(order, roster).flatMap((area) => sectionPeople(area, roster, skillOrder));
+}
+
+/**
  * The areas the Add form offers: every area the engagement actually uses, in
  * the same order the page renders its sections, then any name in `order` that
  * nobody is on yet.

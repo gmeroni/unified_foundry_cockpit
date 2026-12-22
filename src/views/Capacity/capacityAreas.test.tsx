@@ -38,6 +38,7 @@ import { render, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AREAS } from '@/domain/period';
+import { ToastProvider } from '@/components/ui';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { useStore } from '@/state/store';
 import { Team } from '@/views/Team';
@@ -73,9 +74,11 @@ function repointRosterOffConstant() {
 
 function renderCapacity() {
   return render(
-    <SelectedQuarterProvider>
-      <Team />
-    </SelectedQuarterProvider>,
+    <ToastProvider>
+      <SelectedQuarterProvider>
+        <Team />
+      </SelectedQuarterProvider>
+    </ToastProvider>,
   );
 }
 
@@ -291,9 +294,11 @@ describe('the rebuilt page says what the model computed', () => {
     // text even where the CSSOM refuses it. Same tree, same column definition.
     const host = document.createElement('div');
     host.innerHTML = renderToStaticMarkup(
-      <SelectedQuarterProvider>
-        <Team />
-      </SelectedQuarterProvider>,
+      <ToastProvider>
+        <SelectedQuarterProvider>
+          <Team />
+        </SelectedQuarterProvider>
+      </ToastProvider>,
     );
     const first = host.querySelector('.capacity-grid colgroup col');
     expect(first, 'no <col> in the capacity grid').toBeTruthy();

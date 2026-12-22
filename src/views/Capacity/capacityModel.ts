@@ -37,6 +37,7 @@ import { WEEK_INDICES, WEEKS_PER_MONTH } from '@/domain/period';
 import { monthLabel, quarterKeyOf, weekKey, weekLabel } from '@/engine';
 import { formatFte } from '@/lib/format';
 import { cap, countWord, plural } from '@/lib/words';
+import { areaSections, sectionPeople } from './areaSections';
 
 // ---------------------------------------------------------------------------
 // Small shared helpers.
@@ -429,21 +430,15 @@ export function buildCapacityModel(input: CapacityModelInput): CapacityModel {
   // of the ones it knows about. areaSections.ts carries why at length — as a
   // filter it returned [] for the live store and the page went blank under a
   // Headcount tile still reading 15.
-  const present = new Set(people.map((p) => p.area));
-  const knownAreas = areaOrder.filter((a) => present.has(a));
-  const unknownAreas = [...present].filter((a) => !areaOrder.includes(a)).sort();
-  const areaNames = [...knownAreas, ...unknownAreas];
+  // The same two helpers the roster export (RQ-0012) reads, so the file and the
+  // grids cannot list people in two different orders.
+  const areaNames = areaSections(areaOrder, people);
+  const skillOrder = (p: PersonRow) => skillById.get(p.skillId)?.order ?? 0;
 
   const areas: AreaSection[] = areaNames.map((area) => {
-    const inArea = people.filter((p) => p.area === area);
     // Clustered by skill (in display order), then by the roster's own order, so
     // same-skill people sit together under the grid's skill band.
-    inArea.sort((a, b) => {
-      const sa = skillById.get(a.skillId)?.order ?? 0;
-      const sb = skillById.get(b.skillId)?.order ?? 0;
-      if (sa !== sb) return sa - sb;
-      return people.indexOf(a) - people.indexOf(b);
-    });
+    const inArea = sectionPeople(area, people, skillOrder);
     const weekTotals = weeks.map((_, i) => inArea.reduce((s, p) => s + p.weeks[i].fte, 0));
     const monthTotals: PersonMonth[] = months.map((m, i) => ({
       monthKey: m,

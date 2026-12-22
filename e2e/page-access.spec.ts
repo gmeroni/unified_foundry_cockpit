@@ -18,7 +18,9 @@
 //   estimatesEditor   Team view, Quotations edit. The server takes their
 //                     estimate edit and refuses their Team edit, by diffing the
 //                     stored snapshot against the incoming one
-//                     (src/state/pageOwnership.ts).
+//                     (src/state/pageOwnership.ts). Their roster export
+//                     (RQ-0012) has the Email column blank: addresses need
+//                     Planning settings Edit.
 //
 // And the admin grid itself, at the width the user works at.
 //
@@ -27,6 +29,7 @@
 // settings: a snapshot PUT no longer writes them (db/snapshot.ts MONITOR_TABLES),
 // so the one test that changes one puts it back itself.
 
+import { readFile } from 'node:fs/promises';
 import {
   E2E_MODULE_PERSONAS,
   PERSONA_STORAGE_STATE,
@@ -34,13 +37,14 @@ import {
   sessionRequest,
   STORAGE_STATE,
 } from './auth';
-import { expect, landmark, readState, test, writeState } from './fixtures';
+import { expect, gotoRoute, landmark, readState, test, writeState } from './fixtures';
 import { ADMIN_URL, NO_ACCESS_PATH, PLANS_SETTINGS_URL, STATE_URL, TIMELINES_URL } from './routes';
 
 const PLANS_URL = '/plans';
 const MONITOR_API = '/api/monitor';
 const DEMAND_URL = '/demand';
 const EMAILS_API = '/api/timelines/people/emails';
+const ROSTER_EXPORT_API = '/api/team/roster/export';
 
 test.describe('a Delivery Monitor-only person', () => {
   test.use({ storageState: PERSONA_STORAGE_STATE.monitorOnly });
@@ -246,6 +250,44 @@ test.describe('saving with edit on one page and view on another', () => {
     } finally {
       await api.dispose();
     }
+  });
+});
+
+test.describe('the roster export (RQ-0012)', () => {
+  test.describe('with Team view and no Planning settings', () => {
+    test.use({ storageState: PERSONA_STORAGE_STATE.estimatesEditor });
+
+    test('downloads the quarter as Name;Email;Role with every Email blank, and says why', async ({
+      page,
+    }) => {
+      await gotoRoute(page, 'roster');
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'Export CSV' }).click(),
+      ]);
+      expect(download.suggestedFilename()).toMatch(
+        /^team-roster-Q\d\.\d{2}-\d{4}-\d{2}-\d{2}\.csv$/,
+      );
+      const bytes = await readFile(await download.path());
+      expect([...bytes.subarray(0, 3)], 'a UTF-8 BOM').toEqual([0xef, 0xbb, 0xbf]);
+      const lines = bytes.subarray(3).toString('utf8').split('\r\n').filter(Boolean);
+      expect(lines[0]).toBe('Name;Email;Role');
+      expect(lines.length, 'one row per person on the roster').toBeGreaterThan(1);
+      for (const line of lines.slice(1)) {
+        expect(line.split(';')[1], 'no address without Planning settings Edit').toBe('');
+      }
+      await expect(
+        page.getByText('Emails left out: reading them needs Planning settings Edit.'),
+      ).toBeVisible();
+    });
+  });
+
+  test('is refused to a person without Team view', async ({ playwright, baseURL }) => {
+    const api = await personaSessionRequest(playwright, baseURL as string, 'tlReaderPending');
+    const res = await api.get(`${ROSTER_EXPORT_API}?quarter=Q3.26`);
+    expect(res.status()).toBe(403);
+    expect(res.headers()['content-disposition']).toBeUndefined();
+    await api.dispose();
   });
 });
 

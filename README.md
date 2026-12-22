@@ -345,6 +345,7 @@ snapshot in two places:
 | Edit boards, rows, dependencies, baselines | Project Planning Edit                         |
 | People, areas, budget groups               | Planning settings Edit                        |
 | Read or change work emails                 | Planning settings Edit                        |
+| Work emails in the Team roster CSV export  | Team View **and** Planning settings Edit      |
 | Commercial strip and `/commercial`         | Project Planning View **and** a snapshot page |
 | Link quotations to a board                 | Project Planning Edit **and** a snapshot page |
 | Grant access                               | admin                                         |
@@ -505,6 +506,7 @@ grants), and on **every** surface that carries client data:
 | `POST /api/plans`            | Delivery Monitor Edit                                                           |
 | `GET /api/monitor`           | Delivery Monitor View                                                           |
 | `POST /api/monitor`          | Delivery Monitor Edit                                                           |
+| the Team roster CSV export   | Team View; the Email column in it also needs Planning settings Edit             |
 | the cockpit layout           | View on any Financials page                                                     |
 | the `(monitor)` layout       | Delivery Monitor View                                                           |
 | each cockpit page            | its own page at View                                                            |
