@@ -18,6 +18,11 @@
 //
 // VIEW IS THE URL'S WHEN IT HAS ONE (`?view=`), else the stored preference.
 //
+// `?from=portfolio` IS THE WAY BACK, read on every render (homeModel.ts): the
+// header's back link, the missing and failed states, the deleted banner and the
+// post-delete redirect all return to that Home tab. The filter mirror keeps any
+// param it does not own, so a filter rewrite never drops it.
+//
 // EDIT RIGHTS ARE DERIVED, LIVE. `canEdit` is the store's access level AND the board
 // being neither archived nor deleted nor gone, so a permission downgrade or someone
 // else's archive removes every edit affordance at once with no state to clear.
@@ -54,6 +59,7 @@ import { ShortcutsDialog } from '../ui/ShortcutsDialog';
 import { Splitter } from '../ui/Splitter';
 import { SPLIT_FLOOR, effectiveSplit, splitCeiling, splitDefault } from '../ui/splitterModel';
 import { useTlToasts } from '../ui/toastContext';
+import { homeBackLabel, homeHref, parseHomeOrigin } from '../Home/homeModel';
 import { BoardDuplicateDialog } from './BoardDuplicateDialog';
 import { BoardHeader } from './BoardHeader';
 import { BoardLoadError, BoardMissing, BoardSkeleton } from './BoardStates';
@@ -77,6 +83,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
+  const origin = parseHomeOrigin(search);
   const ctxAccess = useTimelinesAccess();
   const api = useBoardApi();
   const toasts = useTlToasts();
@@ -291,12 +298,13 @@ export function BoardFrame({ boardId }: { boardId: string }) {
 
   // -- non-ready states ---------------------------------------------------------
   if (status === 'loading') return <BoardSkeleton />;
-  if (status === 'missing') return <BoardMissing />;
+  if (status === 'missing') return <BoardMissing origin={origin} />;
   if (status === 'error' || board === null) {
     return (
       <BoardLoadError
         failure={failure}
         boardName={board?.name ?? null}
+        origin={origin}
         onRetry={() => void api.getState().load()}
       />
     );
@@ -315,6 +323,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
     <div className="tl-board">
       <BoardHeader
         boardId={boardId}
+        origin={origin}
         claim={claim}
         canEdit={canEdit}
         archived={archived || deleted}
@@ -348,8 +357,8 @@ export function BoardFrame({ boardId }: { boardId: string }) {
           title="This board was deleted by someone else."
           detail="It stays in the trash for 30 days; your saved changes are in it."
           action={
-            <Button size="sm" variant="secondary" onClick={() => router.push('/timelines')}>
-              Back to boards
+            <Button size="sm" variant="secondary" onClick={() => router.push(homeHref(origin))}>
+              {homeBackLabel(origin).long}
             </Button>
           }
         />
@@ -489,7 +498,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
         onConfirm={() => {
           setDialog(null);
           const r = api.getState().deleteBoard();
-          if (r.ok) router.push('/timelines');
+          if (r.ok) router.push(homeHref(origin));
           else toasts.push({ key: 'delete-failed', tone: 'info', message: r.reason });
         }}
       />

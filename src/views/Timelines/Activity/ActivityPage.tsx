@@ -8,6 +8,10 @@
 // and a pasted link reopens the same view. The range is a group of aria-pressed
 // buttons, not a tablist: one list redraws and there are no panels.
 //
+// THE PLAN'S ORIGIN RIDES ALONG. `?from=portfolio` (the Home tab the plan was
+// opened from) is read the same way and carried on every link back to the plan,
+// so the plan's own back link still returns to Portfolio (homeModel.ts).
+//
 // COALESCING AND COLLAPSING happen in activityModel.ts, on the client. "Today"
 // asks the server for `day=`; 7, 30 and 90 days page until the cut-off.
 
@@ -17,6 +21,8 @@ import type { TlAccess } from '@/domain/timelines';
 import { todayIso } from '@/engine/timelines';
 import { Banner, Button, EmptyState, Select } from '@/components/ui';
 import { useUserPrefs, useWorkspace } from '@/state/timelines';
+import { boardHref, parseHomeOrigin } from '../Home/homeModel';
+import type { HomeOrigin } from '../Home/homeModel';
 import { ActivityList } from './ActivityList';
 import { RANGE_LABEL, buildLines, dayOf, rangeStart } from './activityModel';
 import type { ActivityContext, ActivityRange } from './activityModel';
@@ -25,13 +31,14 @@ import { useJsonResource } from './useJsonResource';
 
 const RANGES: ActivityRange[] = ['today', '7', '30', '90'];
 
-function initialParams(): { range: ActivityRange; row: string } {
-  if (typeof window === 'undefined') return { range: '7', row: '' };
+function initialParams(): { range: ActivityRange; row: string; origin: HomeOrigin } {
+  if (typeof window === 'undefined') return { range: '7', row: '', origin: 'list' };
   const p = new URLSearchParams(window.location.search);
   const r = p.get('range');
   return {
     range: RANGES.includes(r as ActivityRange) ? (r as ActivityRange) : '7',
     row: p.get('row') ?? '',
+    origin: parseHomeOrigin(p),
   };
 }
 
@@ -44,7 +51,7 @@ function writeParams(range: ActivityRange, row: string): void {
 }
 
 export function ActivityPage({ boardId }: { boardId: string }) {
-  const [{ range, row }, setFilters] = useState(initialParams);
+  const [{ range, row, origin }, setFilters] = useState(initialParams);
   const people = useWorkspace((s) => s.people);
   const timeZone = useWorkspace((s) => s.settings.timezone);
   const access = useJsonResource<TlAccess>('/api/timelines/access');
@@ -93,7 +100,7 @@ export function ActivityPage({ boardId }: { boardId: string }) {
   );
 
   const change = (nextRange: ActivityRange, nextRow: string) => {
-    setFilters({ range: nextRange, row: nextRow });
+    setFilters({ range: nextRange, row: nextRow, origin });
     writeParams(nextRange, nextRow);
   };
 
@@ -106,7 +113,7 @@ export function ActivityPage({ boardId }: { boardId: string }) {
   return (
     <main className="tl-activity" aria-busy={feed.status === 'loading'}>
       <h1 className="tl-activity__h1">{heading}</h1>
-      <a className="tl-activity__back" href={`/timelines/${encodeURIComponent(boardId)}`}>
+      <a className="tl-activity__back" href={boardHref(boardId, origin)}>
         ← {boardName}
       </a>
 
@@ -173,9 +180,7 @@ export function ActivityPage({ boardId }: { boardId: string }) {
         <ActivityList
           lines={lines}
           timeZone={timeZone}
-          rowHref={(id) =>
-            `/timelines/${encodeURIComponent(boardId)}?row=${encodeURIComponent(id)}`
-          }
+          rowHref={(id) => boardHref(boardId, origin, { row: id })}
         />
       ) : null}
 

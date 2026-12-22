@@ -8,10 +8,16 @@
 // data arrives. The shimmer is CSS and only under `prefers-reduced-motion:
 // no-preference`. A status line says "Loading board" and the frame replaces it with
 // "Board loaded".
+//
+// THE WAY BACK KEEPS ITS ORIGIN: the missing and failed states return to the Home
+// tab the plan was opened from (homeModel.ts, `homeHref`), never a fixed /timelines.
 
 import Link from 'next/link';
 import { Banner, Button, EmptyState } from '@/components/ui';
 import type { TimelinesFailure } from '@/state/timelines';
+import { homeBackLabel, homeHref } from '../Home/homeModel';
+import type { HomeOrigin } from '../Home/homeModel';
+import { BoardBackLink } from './BoardHeader';
 import { loadFailureCopy } from './boardLogic';
 
 export function BoardSkeleton() {
@@ -46,15 +52,15 @@ export function BoardSkeleton() {
   );
 }
 
-export function BoardMissing() {
+export function BoardMissing({ origin }: { origin: HomeOrigin }) {
   const copy = loadFailureCopy({ code: 'not-found', status: 404, message: '' });
   return (
     <EmptyState
       title="This board is not here"
       hint={copy.message}
       action={
-        <Link className="ui-btn ui-btn--primary ui-btn--sm" href="/timelines">
-          Back to boards
+        <Link className="ui-btn ui-btn--primary ui-btn--sm" href={homeHref(origin)}>
+          {homeBackLabel(origin).long}
         </Link>
       }
     />
@@ -64,8 +70,10 @@ export function BoardMissing() {
 export function BoardLoadError({
   failure,
   boardName,
+  origin,
   onRetry,
 }: {
+  origin: HomeOrigin;
   failure: TimelinesFailure | null;
   boardName?: string | null;
   onRetry(): void;
@@ -73,7 +81,10 @@ export function BoardLoadError({
   const copy = loadFailureCopy(failure);
   return (
     <div className="tl-board tl-board--error">
-      <h1 className="tl-boardhead__h1">{boardName ?? 'Board'}</h1>
+      <div className="tl-boardhead__row">
+        <BoardBackLink origin={origin} />
+        <h1 className="tl-boardhead__h1">{boardName ?? 'Board'}</h1>
+      </div>
       <Banner
         type="critical"
         title={copy.message}
@@ -87,8 +98,8 @@ export function BoardLoadError({
               Sign in
             </a>
           ) : (
-            <Link className="ui-btn ui-btn--secondary ui-btn--sm" href="/timelines">
-              Back to boards
+            <Link className="ui-btn ui-btn--secondary ui-btn--sm" href={homeHref(origin)}>
+              {homeBackLabel(origin).long}
             </Link>
           )
         }

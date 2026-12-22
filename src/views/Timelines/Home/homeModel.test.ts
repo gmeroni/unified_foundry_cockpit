@@ -3,7 +3,18 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TlBoardSummary } from '@/domain/timelines';
-import { archivedCount, filterBoards, homeHeadline, movePositions, sortBoards } from './homeModel';
+import {
+  activityHref,
+  archivedCount,
+  boardHref,
+  filterBoards,
+  homeBackLabel,
+  homeHeadline,
+  homeHref,
+  movePositions,
+  parseHomeOrigin,
+  sortBoards,
+} from './homeModel';
 
 function board(over: Partial<TlBoardSummary> & { id: string }): TlBoardSummary {
   return {
@@ -151,5 +162,47 @@ describe('movePositions', () => {
     expect(movePositions(order, 'a', 'up')).toEqual([]);
     expect(movePositions(order, 'c', 'down')).toEqual([]);
     expect(movePositions(order, 'zz', 'up')).toEqual([]);
+  });
+});
+
+describe('the way back from a plan', () => {
+  const q = (s: string) => new URLSearchParams(s);
+
+  it('reads only portfolio from ?from=, and everything else is List', () => {
+    expect(parseHomeOrigin(q('from=portfolio'))).toBe('portfolio');
+    expect(parseHomeOrigin(q(''))).toBe('list');
+    expect(parseHomeOrigin(q('from=list'))).toBe('list');
+    expect(parseHomeOrigin(q('from=https://evil.example'))).toBe('list');
+    expect(parseHomeOrigin(q('from=Portfolio'))).toBe('list');
+    expect(parseHomeOrigin(q('view=portfolio'))).toBe('list');
+  });
+
+  it('returns to the tab it came from, and never outside /timelines', () => {
+    expect(homeHref('list')).toBe('/timelines');
+    expect(homeHref('portfolio')).toBe('/timelines?view=portfolio');
+  });
+
+  it('builds plan links that encode the id and carry from only for Portfolio', () => {
+    expect(boardHref('b1')).toBe('/timelines/b1');
+    expect(boardHref('b1', 'list')).toBe('/timelines/b1');
+    expect(boardHref('a/b c', 'portfolio')).toBe('/timelines/a%2Fb%20c?from=portfolio');
+  });
+
+  it('keeps the plan\u2019s own params beside the origin', () => {
+    expect(boardHref('b1', 'portfolio', { row: 'r 1' })).toBe(
+      '/timelines/b1?row=r+1&from=portfolio',
+    );
+    expect(boardHref('b1', 'list', { row: 'r1' })).toBe('/timelines/b1?row=r1');
+    expect(boardHref('b1', 'list', { from: 'portfolio' })).toBe('/timelines/b1');
+  });
+
+  it('names the way back after the tab it returns to', () => {
+    expect(homeBackLabel('list')).toEqual({ short: 'Boards', long: 'Back to boards' });
+    expect(homeBackLabel('portfolio')).toEqual({ short: 'Portfolio', long: 'Back to portfolio' });
+  });
+
+  it('keeps the origin on the Activity round trip', () => {
+    expect(activityHref('b1', 'portfolio')).toBe('/timelines/b1/activity?from=portfolio');
+    expect(activityHref('b1', 'list')).toBe('/timelines/b1/activity');
   });
 });

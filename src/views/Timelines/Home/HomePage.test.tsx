@@ -326,6 +326,16 @@ describe('HomePage', () => {
     );
   });
 
+  it('a List row opens the plan with no origin, so its back link says Boards', async () => {
+    stubServer([summary({ id: 'Harbour Intake' })]);
+    mount();
+    const link = await screen.findByRole('link', { name: 'Harbour Intake' });
+    expect(link).toHaveAttribute('href', '/timelines/Harbour%20Intake');
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Harbour Intake' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Open' }));
+    expect(push).toHaveBeenCalledWith('/timelines/Harbour%20Intake');
+  });
+
   it('a reader\u2019s row menu is Open and Export CSV only', async () => {
     stubServer([summary({ id: 'Harbour Intake' })]);
     mount(READ);

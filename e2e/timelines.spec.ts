@@ -185,6 +185,56 @@ test.describe('the board list', () => {
     await page.getByRole('menuitem', { name: 'Restore board' }).click();
     await expect(archivedRow.getByText('Archived', { exact: true })).toHaveCount(0);
   });
+
+  // RQ-0001. Only a browser proves the origin survives a real reload and the
+  // router's own URL rewrites; the unit tests pin each link on its own.
+  test('a board opened from Portfolio returns to Portfolio, through a view switch and a reload', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Origin');
+    await page.goto(`${TIMELINES_URL}?view=portfolio`);
+    // NARROW TO THIS BOARD FIRST. Portfolio renders only the rows near the
+    // viewport, and by this point in a full run every earlier test's board sits
+    // above this one, so its row is an empty placeholder until it is scrolled to.
+    await page.getByRole('button', { name: 'Boards' }).click();
+    await page.getByRole('checkbox', { name: board.name, exact: true }).check();
+    await page.keyboard.press('Escape');
+    const portfolio = page.getByRole('table', { name: 'Portfolio timeline' });
+    await portfolio.getByRole('link', { name: board.name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/timelines/${board.id}\\?from=portfolio$`));
+    await expect(page.getByRole('treegrid', { name: `${board.name} rows` })).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Table' }).click();
+    await expect(page).toHaveURL(/view=table/);
+    await expect(page).toHaveURL(/from=portfolio/);
+    await page.reload();
+    await expect(page.getByRole('treegrid', { name: `${board.name} rows` })).toBeVisible();
+
+    const back = page.getByRole('link', { name: 'Back to portfolio' });
+    await expect(back).toHaveText('\u2190 Portfolio');
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}\\?view=portfolio$`));
+    await expect(page.getByRole('tab', { name: 'Portfolio' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  test('a board opened from List returns to the List', async ({ page, playwright, baseURL }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Origin');
+    await page.goto(TIMELINES_URL);
+    await page.getByRole('link', { name: board.name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/timelines/${board.id}$`));
+    await expect(page.getByRole('treegrid', { name: `${board.name} rows` })).toBeVisible();
+
+    const back = page.getByRole('link', { name: 'Back to boards' });
+    await expect(back).toHaveText('\u2190 Boards');
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`${TIMELINES_URL}$`));
+    await expect(page.getByRole('tab', { name: 'List' })).toHaveAttribute('aria-selected', 'true');
+  });
 });
 
 // ===========================================================================

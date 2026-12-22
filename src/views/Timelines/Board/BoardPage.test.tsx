@@ -128,6 +128,93 @@ afterEach(() => {
   vi.unstubAllGlobals();
   replace.mockReset();
   push.mockReset();
+  window.history.replaceState(null, '', '/');
+});
+
+describe('BoardFrame, the way back', () => {
+  const summaryOf = (id: string, name: string, position: number) => ({
+    id,
+    name,
+    position,
+    archived: false,
+    leafCount: 1,
+  });
+
+  it('a plan opened from List says \u2190 Boards and returns to /timelines', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    const back = screen.getByRole('link', { name: 'Back to boards' });
+    expect(back).toHaveAttribute('href', '/timelines');
+    expect(back).toHaveTextContent('\u2190 Boards');
+    const row1 = document.querySelector('.tl-boardhead__row');
+    expect(row1?.firstElementChild).toBe(back);
+  });
+
+  it('a plan opened from Portfolio says \u2190 Portfolio and returns to that tab', async () => {
+    searchString = 'from=portfolio&view=table';
+    const h = await loadedStore(rows());
+    await mount(h);
+    const back = screen.getByRole('link', { name: 'Back to portfolio' });
+    expect(back).toHaveAttribute('href', '/timelines?view=portfolio');
+    expect(back).toHaveTextContent('\u2190 Portfolio');
+  });
+
+  it('an unknown origin falls back to Boards and never leaves /timelines', async () => {
+    searchString = 'from=https%3A%2F%2Fevil.example';
+    const h = await loadedStore(rows());
+    await mount(h);
+    expect(screen.getByRole('link', { name: 'Back to boards' })).toHaveAttribute(
+      'href',
+      '/timelines',
+    );
+  });
+
+  it('a reader gets the back link too', async () => {
+    searchString = 'from=portfolio';
+    const h = await loadedStore(rows(), [], {}, { access: READ });
+    await mount(h, READ);
+    expect(screen.getByRole('link', { name: 'Back to portfolio' })).toBeInTheDocument();
+  });
+
+  it('a filter rewrite of the URL keeps ?from=', async () => {
+    searchString = 'from=portfolio';
+    window.history.replaceState(null, '', '/timelines/b1?from=portfolio');
+    const h = await loadedStore(rows());
+    await mount(h);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search this board' }), 'quay');
+    await waitFor(
+      () =>
+        expect(replace).toHaveBeenCalledWith('/timelines/b1?from=portfolio&q=quay', {
+          scroll: false,
+        }),
+      { timeout: 2000 },
+    );
+  });
+
+  it('Switch board and Activity carry the origin on', async () => {
+    searchString = 'from=portfolio';
+    vi.stubGlobal(
+      'fetch',
+      fetchStub([summaryOf('b1', 'Harbour Intake', 1000), summaryOf('b2', 'Pier Works', 2000)]),
+    );
+    const h = await loadedStore(rows());
+    await mount(h);
+    await userEvent.click(screen.getByRole('button', { name: 'Switch board' }));
+    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: /Pier Works/ }));
+    expect(push).toHaveBeenCalledWith('/timelines/b2?from=portfolio');
+    await userEvent.click(screen.getByRole('button', { name: 'Board menu' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Activity' }));
+    expect(push).toHaveBeenCalledWith('/timelines/b1/activity?from=portfolio');
+  });
+
+  it('the deleted banner returns to the origin', async () => {
+    searchString = 'from=portfolio';
+    const h = await loadedStore(rows(), [], {}, { deps: { bus: timelinesEvents } });
+    await mount(h);
+    act(() => timelinesEvents.emit({ kind: 'board-gone', archived: false }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back to portfolio' }));
+    expect(push).toHaveBeenCalledWith('/timelines?view=portfolio');
+  });
 });
 
 describe('BoardFrame, ready', () => {
@@ -401,6 +488,32 @@ describe('BoardFrame, states', () => {
     );
   });
 
+  it('a missing board opened from Portfolio goes back to Portfolio', async () => {
+    searchString = 'from=portfolio';
+    const h = await loadedStore(rows());
+    const missing = createBoardStore('b1', {
+      api: {
+        ...h.server.api,
+        fetchBoard: async () => {
+          throw new TimelinesApiError({ code: 'not-found', status: 404, message: 'gone' });
+        },
+      },
+    });
+    render(
+      <TimelinesAccessContext.Provider value={READ}>
+        <WorkspaceProvider store={createWorkspaceStore({ api: h.server.api })}>
+          <BoardProvider boardId="b1" store={missing} sync={false}>
+            <BoardFrame boardId="b1" />
+          </BoardProvider>
+        </WorkspaceProvider>
+      </TimelinesAccessContext.Provider>,
+    );
+    expect(await screen.findByRole('link', { name: 'Back to portfolio' })).toHaveAttribute(
+      'href',
+      '/timelines?view=portfolio',
+    );
+  });
+
   it('a failed load says what happened and Retry loads again', async () => {
     const h = await loadedStore(rows());
     let calls = 0;
@@ -425,6 +538,10 @@ describe('BoardFrame, states', () => {
       </TimelinesAccessContext.Provider>,
     );
     expect(await screen.findByText(/the connection dropped/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to boards' })).toHaveAttribute(
+      'href',
+      '/timelines',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('toolbar', { name: 'Board tools' })).toBeInTheDocument();
     expect(calls).toBe(2);

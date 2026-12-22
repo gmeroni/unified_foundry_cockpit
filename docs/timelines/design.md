@@ -210,7 +210,8 @@ Scoped to `.tl-root` (the Timelines layout wrapper):
 
 All widths below are CSS px at the named viewport. The page frame is the house frame:
 content column `min(--page-max, 100%) − 2 × --page-gutter`, and `--page-wide` from 2560.
-`wordmark.left === h1.left` on every Timelines page (DESIGN.md).
+`wordmark.left === h1.left` on every Timelines page (DESIGN.md), except a board, where
+row 1 opens with the back link (§3.3) and the link's text holds that edge instead.
 
 ### 3.1 Shell top bar (`TimelinesShell.tsx`)
 
@@ -324,9 +325,17 @@ Ends 30 Apr 2027 with 13 items late · Lead Person A · 46% done                
 
 **Header** (no eyebrow, no breadcrumb):
 
-- Row 1, 40px: h1 board name (28/300, house h1), then a 24×24 "Switch board" button
+- Row 1, 40px: the back link, then h1 board name (28/300, house h1), then a 24×24 "Switch board" button
   (chevron) opening a menu of boards with leaf counts; right-aligned: SavePill (or a
   "View only" quiet chip for readers), then the board "⋯" menu (house `Menu`, align end).
+- The back link (amended 2026-12-22, RQ-0001): "← Boards" to `/timelines`, or
+  "← Portfolio" to `/timelines?view=portfolio` when the board was opened from
+  Portfolio (`?from=portfolio`, kept through reload, `?view=`, filters, "Switch
+  board" and Activity). Accessible name "Back to boards" / "Back to portfolio". A
+  plain link, not a `<nav>`, so §3.1's one landmark holds, and not a breadcrumb: one
+  step back, no trail. 14px `--c-text-muted`, a 32px target, never shrinks; the h1
+  ellipsizes first, and below 600px the link drops its word and keeps the arrow. Readers see it too. The missing and failed
+  states return to the same tab.
 - Rename inline (writers): click the name or choose Rename. The h1 swaps for an input
   with identical metrics; Enter commits (IME-safe, ime-safe-enter-submit.md), Esc
   restores, blur commits. Trimmed; an empty name is refused; a duplicate gets " (2)".

@@ -33,6 +33,12 @@ The product argument, including the privacy exception for person names, is in
 They live in the route group `app/(timelines)/`, with their own layout and shell.
 That layout never reads the cockpit snapshot and never runs the boot sequence.
 
+A board opened from Portfolio carries `?from=portfolio`, and so does its Activity
+page; the header's back link then says "← Portfolio" and returns to
+`/timelines?view=portfolio`. No `from` (or any other value) means "← Boards" and
+`/timelines`. Build these links with `boardHref` / `homeHref` in
+`src/views/Timelines/Home/homeModel.ts`.
+
 ## Permission
 
 A per-user level for the module, separate from the cockpit role: `none`, `read` or

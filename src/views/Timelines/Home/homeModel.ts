@@ -9,6 +9,14 @@
 // ORDER IS SHARED, SORT IS PRIVATE. The default order is the boards' `position`,
 // the same for everyone. A header sort overrides it for this viewer only and turns
 // reordering off, because a drag in a sorted list would not mean what it shows.
+//
+// THE WAY BACK RIDES IN THE URL. A plan opened from Portfolio carries
+// `?from=portfolio` (List, the default, carries nothing), so the board header's
+// back link returns to the tab the person came from, through a reload, a view or
+// filter change, "Switch board" and the Activity round trip. Build every link to
+// a plan with `boardHref` and every link home with `homeHref`: a link built by
+// hand drops the origin and the plan quietly falls back to "← Boards". Only
+// `list` and `portfolio` are read, so the link can never leave /timelines.
 
 import type { TlBoardSummary } from '@/domain/timelines';
 import { plural } from '../ui/toastModel';
@@ -142,4 +150,46 @@ export function movePositions(
     { boardId: me.id, rev: me.rev, from: me.position, to: other.position },
     { boardId: other.id, rev: other.rev, from: other.position, to: me.position },
   ];
+}
+
+/** Where a plan was opened from: the Home tab its back link returns to. */
+export type HomeOrigin = 'list' | 'portfolio';
+
+/** The origin a plan's URL carries in `?from=`. Anything but `portfolio` is List. */
+export function parseHomeOrigin(params: { get(name: string): string | null }): HomeOrigin {
+  return params.get('from') === 'portfolio' ? 'portfolio' : 'list';
+}
+
+/** The Home tab an origin returns to. */
+export function homeHref(origin: HomeOrigin): string {
+  return origin === 'portfolio' ? '/timelines?view=portfolio' : '/timelines';
+}
+
+/**
+ * A link to one plan that keeps where it was opened from. `extra` adds the
+ * plan's own params (`row`, `view`, …); `from` is set last so it always wins.
+ */
+export function boardHref(
+  id: string,
+  origin: HomeOrigin = 'list',
+  extra: Readonly<Record<string, string>> = {},
+): string {
+  const params = new URLSearchParams(extra);
+  if (origin === 'portfolio') params.set('from', 'portfolio');
+  else params.delete('from');
+  const query = params.toString();
+  return `/timelines/${encodeURIComponent(id)}${query === '' ? '' : `?${query}`}`;
+}
+
+/** The board's Activity page, keeping the plan's origin for the round trip. */
+export function activityHref(id: string, origin: HomeOrigin): string {
+  const base = `/timelines/${encodeURIComponent(id)}/activity`;
+  return origin === 'portfolio' ? `${base}?from=portfolio` : base;
+}
+
+/** The back link's words: what it shows ("Boards") and what it says ("Back to boards"). */
+export function homeBackLabel(origin: HomeOrigin): { short: string; long: string } {
+  return origin === 'portfolio'
+    ? { short: 'Portfolio', long: 'Back to portfolio' }
+    : { short: 'Boards', long: 'Back to boards' };
 }
