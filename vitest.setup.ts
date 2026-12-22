@@ -36,3 +36,26 @@ const elementCtor = (
 if (elementCtor && !elementCtor.prototype.scrollIntoView) {
   elementCtor.prototype.scrollIntoView = function scrollIntoView() {};
 }
+
+// POPOVERS STAY VISIBLE, as they were before jsdom 29. jsdom 29 ships the UA
+// rule that hides `[popover]` until it is `:popover-open`, but not
+// `showPopover()`, so nothing can ever open one: every top-layer menu, picker
+// and toast (QuarterPicker, TlToasts, ToolPopover, …) became display:none and
+// left the accessibility tree. The shipped code already treats a missing
+// `showPopover` as "render in place" (`typeof el.showPopover === 'function'`),
+// which is exactly how jsdom 25 ran it, so this puts that back. `!important`
+// because the UA rule's `:not(:popover-open)` out-specifies a bare
+// `[popover]`. Opening and light-dismiss in a real top layer are e2e's job.
+const doc = (
+  globalThis as {
+    document?: {
+      head: { append(node: unknown): void };
+      createElement(tag: string): { textContent: string };
+    };
+  }
+).document;
+if (doc) {
+  const sheet = doc.createElement('style');
+  sheet.textContent = '[popover] { display: block !important; }';
+  doc.head.append(sheet);
+}
