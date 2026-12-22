@@ -59,7 +59,7 @@ import {
 import type { CSSProperties, RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { MON_TO_FRI } from '@/domain/timelines';
-import { effectiveStrictness, fromDay } from '@/engine/timelines';
+import { effectiveStrictness, fromDay, hueFor } from '@/engine/timelines';
 import { useBoard, useBoardApi, useWorkspace } from '@/state/timelines';
 import type { TimeScale, ViewPrefs } from '@/state/timelines';
 import type { RowModel } from '../Board/rowModel';
@@ -82,7 +82,7 @@ import { GanttRow } from './GanttRow';
 import { GanttTip } from './GanttTip';
 import { createCell } from './ganttApi';
 import type { GanttApi, TipTarget } from './ganttApi';
-import { buildAnchors, colorIndex, resolveEndpoint } from './paneModel';
+import { buildAnchors, resolveEndpoint } from './paneModel';
 import type { PaneCtx } from './paneModel';
 import { useGanttInteractions } from './useGanttInteractions';
 import type { GanttCells } from './useGanttInteractions';
@@ -323,7 +323,7 @@ export function GanttPane({
         num={row.num}
         owner={row.ownerId ? (people.get(row.ownerId)?.name ?? null) : null}
         workingDays={d.durationDays}
-        group={colorIndex(tree.byId.get(entry.groupId)?.color)}
+        hue={hueFor(d.status, tree.byId.get(entry.groupId)?.color, prefs.colourBy).key}
         critical={critical?.has(row.id) ?? false}
         selected={selection.has(row.id)}
         tabbable={row.id === roving}

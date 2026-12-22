@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LEGEND_ITEMS } from './legend';
+import { ALL_HUE_CLASSES, ALL_HUE_KEYS, LEGEND_ITEMS, colourItems } from './legend';
 
 const CSS = readFileSync(join(process.cwd(), 'src/views/Timelines/Gantt/gantt.css'), 'utf8')
   // Comments mention class names in prose; only rules count.
@@ -33,6 +33,30 @@ describe('legend swatches wear real Gantt classes', () => {
       expect(missing).toEqual([]);
     },
   );
+
+  it.each(ALL_HUE_KEYS.map((k, i) => [k, ALL_HUE_CLASSES[i]] as const))(
+    'colour row %s: every class is styled (RQ-0006)',
+    (_key, classes) => {
+      const missing = classes.filter((c) => !styled(c));
+      expect(missing).toEqual([]);
+    },
+  );
+
+  it('every colour row any mode draws is one of the checked keys', () => {
+    const groups = [1, 2, 3, 4, 5, 6, 7, 8, 0].map((n) => ({
+      name: `G${n}`,
+      color: n ? `tl-group-${n}` : null,
+    }));
+    for (const mode of ['status', 'group', 'none'] as const) {
+      for (const item of colourItems(mode, groups)) expect(ALL_HUE_KEYS).toContain(item.hue);
+    }
+  });
+
+  it('styles every status hue on the Gantt row too', () => {
+    for (const k of ALL_HUE_KEYS.filter((h) => h.startsWith('status-'))) {
+      expect(SELECTORS.some((s) => s.includes(`.tl-gantt__row[data-hue='${k}']`))).toBe(true);
+    }
+  });
 
   it('can fail: an unstyled class is reported', () => {
     expect(styled('tl-bar')).toBe(true);

@@ -1,6 +1,6 @@
 /**
- * The Gantt pane's derivations that are not geometry: which group colour a row
- * wears, where each visible mark anchors its arrows, how a hidden endpoint
+ * The Gantt pane's derivations that are not geometry: the status class a mark
+ * wears (its hue comes from engine/timelines/colourBy.ts), where each visible mark anchors its arrows, how a hidden endpoint
  * resolves, and the facts the tooltip shows. Pure functions over the row model
  * and the store state, so GanttPane.tsx stays a renderer.
  *
@@ -39,12 +39,8 @@ export const STATUS_CLASS: Readonly<Record<TlStatus, string>> = {
   'on-hold': 'hold',
 };
 
-/** A group colour token name ('tl-group-3', or a bare '3') to 1–8; slate (8) otherwise. */
-export function colorIndex(color: string | null | undefined): number {
-  if (!color) return 8;
-  const m = /(?:^|group-?)([1-8])$/.exec(color.trim());
-  return m ? Number(m[1]) : 8;
-}
+/** Moved to the engine (colourBy.ts) so the colour modes share it; re-exported for old imports. */
+export { colorIndex } from '@/engine/timelines';
 
 export function rowEntry(model: RowModel, rowId: string): RowEntry | null {
   const i = model.indexOf.get(rowId);

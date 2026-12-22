@@ -14,7 +14,7 @@
 
 import type { CSSProperties } from 'react';
 import { ChevronIcon } from '@/components/ui';
-import { formatDate, sprintLabel } from '@/engine/timelines';
+import { STATUS_HUE, formatDate, sprintLabel } from '@/engine/timelines';
 import type { ColumnKey } from '@/state/timelines';
 import type { RowEntry } from '../Board/rowModel';
 import { Avatar } from '../ui/Avatar';
@@ -228,6 +228,7 @@ export function CellView({
           late={d.late}
           auto={!entry.leaf && row.statusOverride === null}
           compact={ctx.compactStatus}
+          hue={ctx.colourBy === 'status' ? STATUS_HUE[d.status].key : undefined}
         />
       );
     case 'start':

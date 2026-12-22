@@ -792,11 +792,15 @@ driven by one `--tl-tx` offset from a proxy scrollbar pinned to the pane's foot
 (Shift+wheel and keyboard focus move it too). Rows are flex, not grid, because a
 sticky cell in a grid row is confined to its own grid area and drifts. Column
 edges show a grip on header hover; double-click auto-fits. Empty Gantt area pans
-the board when dragged. **Status is a shape, and the colour belongs to the group.** A
+the board when dragged. **Status is a shape; the hue is the person's choice.** A
 bar's fill says where the work stands (outline only, track plus fill to the
-percent, solid, hatched for on hold) while its hue says which group it is in, so
-status never spends a colour and red is left to mean late. Group hues are
-contrast-checked on every row ground in both themes. **The blast-radius ripple** is
+percent, solid, hatched for on hold). Its hue follows the person's Colour by mode
+(RQ-0006): by default the status (To start slate, In progress blue, Completed
+green, On hold olive, the table's status icon matching), or the group, or none.
+Status hues alias group hues, none is red, rose, indigo or amber, and red is
+still left to mean late. The shape and the word stay the primary signal, so
+colour is never the only one. Every hue is contrast-checked on every row ground
+in both themes. **The blast-radius ripple** is
 the module's one signature motion: when an edit moves other bars, they travel to
 their new dates in dependency order, 40 ms a generation, each leaving a dashed
 ghost where it was, and the `cascade` toast says the same in words. It is the

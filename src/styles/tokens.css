@@ -266,9 +266,11 @@
      word), none is indigo or violet-blue (interactive), none is amber (warn).
      Each clears 3:1 on every row ground in both themes: the lowest is 3.89 in
      light (green on its own track) and 4.97 in dark (blue on a selected row).
-     Status is never a bar colour; it is the bar's shape (docs/timelines/
-     design.md §2, §4). Group 8 doubles as the fallback for a group with no
-     colour. The rest alias house tokens so a theme change carries them. */
+     Shape carries status (docs/timelines/design.md §2, §4); the bar's hue
+     follows the person's Colour by mode (RQ-0006): the group's hue, slate, or
+     one of the four status aliases below. Group 8 doubles as the fallback for
+     a group with no colour. The rest alias house tokens so a theme change
+     carries them. */
   --tl-group-1: light-dark(#2160a8, #74a7e6);
   --tl-group-2: light-dark(#835530, #cf9a6c);
   --tl-group-3: light-dark(#0a7266, #4dbfae);
@@ -277,6 +279,14 @@
   --tl-group-6: light-dark(#00708c, #52c0dc);
   --tl-group-7: light-dark(#6a6b10, #c4c25c);
   --tl-group-8: light-dark(#4e5c74, #a5b0c8);
+  /* Status hues for Colour by: Status. ALIASES ONLY, no new value: each is a
+     group hue that already clears 3:1 on every row ground, none red (late owns
+     red), indigo or amber. To start slate, In progress blue, Completed green,
+     On hold olive. e2e/contrast.spec.ts measures them on the rendered rows. */
+  --tl-status-todo: var(--tl-group-8);
+  --tl-status-prog: var(--tl-group-1);
+  --tl-status-done: var(--tl-group-5);
+  --tl-status-hold: var(--tl-group-7);
   --tl-row-hover: color-mix(in srgb, var(--c-text) 6%, var(--c-surface));
   --tl-row-selected: var(--c-accent-weak);
   --tl-weekend: color-mix(in srgb, var(--c-border) 40%, var(--c-surface));

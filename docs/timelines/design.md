@@ -95,7 +95,14 @@ their dashed ghosts still visible one and two generations back.
 Monday's workflow (groups of items, split table and Gantt, side panel, selection bar,
 group footer roll-ups) is the model. Its look is not: no filled status pills, no
 coloured group header bars, no rainbow status palette, no avatars stacked as the
-primary owner signal. Status here is monochrome shape plus word, and red means late.
+primary owner signal. Status here is shape plus word, and red means late.
+
+**Amended by RQ-0006 (Colour by).** Each person chooses, per board, what a bar's hue
+follows: **Status** (the default), **Group** (the board as it was before) or **None**
+(slate). Status mode spends four hues, each an alias of a checked group hue (§2.2): To
+start slate, In progress blue, Completed green, On hold olive. It is not a rainbow: no
+red, rose, indigo or amber, so red still means late only, and shape and word stay the
+primary signal (§4.4, §6.7). Colour is never the only way to read a status.
 
 ---
 
@@ -133,6 +140,10 @@ owe 3:1, text 4.5:1.
 | `--tl-group-6`       | `light-dark(#00708c, #52c0dc)`                                    | #00708c | #52c0dc | cyan, same jobs                                                      | 5.68 / 8.65; 4.70 / 5.87; 4.12 / 5.64                                                                              |
 | `--tl-group-7`       | `light-dark(#6a6b10, #c4c25c)`                                    | #6a6b10 | #c4c25c | olive, same jobs                                                     | 5.64 / 9.77; 4.67 / 6.63; 4.14 / 6.26                                                                              |
 | `--tl-group-8`       | `light-dark(#4e5c74, #a5b0c8)`                                    | #4e5c74 | #a5b0c8 | slate, same jobs; also the fallback for a null colour                | 6.76 / 8.40; 5.59 / 5.70; 4.87 / 5.53                                                                              |
+| `--tl-status-todo`   | `var(--tl-group-8)`                                               | #4e5c74 | #a5b0c8 | Colour by: Status, To start (bars and the table's status icon)       | as `--tl-group-8`; e2e/contrast.spec.ts re-measures every status hue on every row ground and its track             |
+| `--tl-status-prog`   | `var(--tl-group-1)`                                               | #2160a8 | #74a7e6 | Colour by: Status, In progress                                       | as `--tl-group-1`                                                                                                  |
+| `--tl-status-done`   | `var(--tl-group-5)`                                               | #3d7a22 | #8ac46c | Colour by: Status, Completed                                         | as `--tl-group-5`                                                                                                  |
+| `--tl-status-hold`   | `var(--tl-group-7)`                                               | #6a6b10 | #c4c25c | Colour by: Status, On hold                                           | as `--tl-group-7`                                                                                                  |
 | `--tl-row-hover`     | `color-mix(in srgb, var(--c-text) 6%, var(--c-surface))`          | #f0f2f3 | #1c1e3f | hovered row, both panes                                              | 1.12 / 1.14 vs surface (state hint; the row's own content carries everything)                                      |
 | `--tl-row-selected`  | `var(--c-accent-weak)`                                            | #eae7ff | #2f2f5f | selected rows (selection is interaction, so indigo)                  | text 12.88 / 10.25; muted 9.70 / 7.53; focus ring 5.12 / 4.98                                                      |
 | `--tl-weekend`       | `color-mix(in srgb, var(--c-border) 40%, var(--c-surface))`       | #f4f6f8 | #1d2046 | non-working day columns, day and week scales                         | 1.08 / 1.17, decorative: weekday letters and the date rules carry the fact; letters in faint ink on it 4.68 / 4.55 |
@@ -155,7 +166,8 @@ owe 3:1, text 4.5:1.
 
 The group hues avoid the deficit family (red, rose, pink), indigo and violet-blue
 (interactive), and amber (`--c-warn`). Against the deficit ink they differ by hue, not
-luminance (1.03–1.42), which is why late is a flag and a word, never a bar colour.
+luminance (1.03–1.42), which is why late is a flag and a word, never a bar colour. The
+four `--tl-status-*` tokens are aliases, not new values, for the same reason.
 Plum sits 45° from both indigo and the dark deficit pink; it is legible as data because
 indigo never fills a bar. Default assignment cycles 1→8 in group order, so neighbours
 always differ in hue family; the importer assigns the same cycle to UF phases.
@@ -365,14 +377,18 @@ Ends 30 Apr 2027 with 13 items late · Lead Person A · 46% done                
   depth currently shown when uniform · "New item" primary (writers only; the one filled
   pill on the screen; adds an item at the end of the focused row's group, or the last
   group).
-- Right group (Split and Gantt views only), separated by a 1px `--c-border` seam:
+- Right group, separated by a 1px `--c-border` seam. In the Table view it holds only the
+  "Colour by" select and "Legend" (inline from 1100px, in a "View" menu below). In Split
+  and Gantt:
   Zoom out, scale select (house `Select`, sm: Day, Week, Month, Quarter, Year), Zoom in ·
   "Today" (secondary sm) · Go to date (icon button, calendar; opens a DateInput popover
   with "Go") · Fit (icon button) · Baseline select ("No baseline", saved names, a
-  separator, "Save baseline…", "Delete baseline…") · and either inline toggles
-  "Critical path" and "Dependencies" (house `Toggle`) plus a "Legend" ghost button when
-  `@container tl-tools (min-width: 1500px)`, or a "View" menu button holding the same
-  two as `MenuToggleItem`s plus "Legend" and "Keyboard shortcuts" below that width.
+  separator, "Save baseline…", "Delete baseline…") · and either the inline "Colour by"
+  select (Colour by status, Colour by group, No colour), toggles "Critical path" and "Dependencies"
+  (house `Toggle`) plus a "Legend" ghost button when `@container tl-tools (min-width:
+1500px)`, or a "View" menu button holding the three Colour by choices, the same two
+  toggles as `MenuToggleItem`s, "Legend" and "Keyboard shortcuts" below that width.
+  Colour by is the person's own view (ViewPrefs, per board), so readers get it too.
 - Below `@container tl-tools (max-width: 1100px)` the search field collapses to an icon
   button that expands it in place, and "New item" drops its label to "+" with an
   accessible name.
@@ -626,6 +642,10 @@ clamped to half the height and width.
 | Dragging                                 | see §4.7                                                                                                                                                                                                                                             |
 | Read-only                                | identical drawing; no handles, no `draggable`, cursor default                                                                                                                                                                                        |
 
+`--tl-bar` is set on the row box by the person's Colour by mode: `data-group` (Group,
+and slate for None) or `data-hue="status-…"` (Status, the default; RQ-0006). Every
+drawing above reads it unchanged, so the hue never replaces the shape.
+
 The name label sits 6px right of the bar end (after the late flag and date when late),
 12px `--c-text-muted`, 500 weight on containers, single line, no truncation of the
 visible part; it is `aria-hidden` (the bar's label says it). It never draws inside a
@@ -816,8 +836,9 @@ filtered. Sticky top; the gutter, ID and Name headers are also sticky left (corn
 - Row rule 1px `--tl-grid` at the bottom. Group rows: 36px, a 1px `--c-border-strong`
   top rule separating groups, `--c-surface` ground. No coloured left border on group
   rows or anywhere else (craft floor): the group colour appears as a 12×12 swatch
-  (radius 2px: a swatch is a mark, not a container) before the name, on the bracket and
-  on every bar.
+  (radius 2px: a swatch is a mark, not a container) before the name, and on the bracket
+  and every bar when the person colours by group. Colouring by status (RQ-0006) adds no
+  border or fill to a row either: only the status icon and the Gantt marks take a hue.
 - Group header cell content: grip · checkbox · chevron · swatch · name · " · {N}" count
   (muted) · then, in the Status column, the group's StatusBadge ("Auto · In progress"
   when automatic).
@@ -1039,7 +1060,9 @@ filter button reads "Filter {column}" and, when active, "Filter {column}, active
 
 ### 6.7 StatusBadge and StatusMenu (`ui/StatusBadge`, `ui/StatusMenu`)
 
-StatusBadge: icon 14px + word, 12px `--c-text`, no box, no colour; `Auto · ` prefix in
+StatusBadge: icon 14px + word, 12px `--c-text`, no box, no fill. With Colour by: Status
+the board table passes `hue` and the icon alone takes `--tl-status-*` (wrapped in
+`.tl-status__icon[data-hue]`); the word stays `--c-text`. No hue elsewhere; `Auto · ` prefix in
 muted when the container's status is automatic; a Late flag (12px `--tl-late` icon +
 "Late" 12/600 `--tl-late`) follows when late, separated by 6px. As a cell trigger it is a
 button: hover adds the inset `--c-border-strong` border and a 12px chevron; disabled
@@ -1071,8 +1094,12 @@ Popover from the toolbar (or the View menu), 320px, rows 32px: swatch 32×20 dra
 the real Gantt classes inside `.tl-legend` (DESIGN rule 10: a swatch wearing a class
 nothing defines is an invisible bug), then the label (§11.11). Rows: To start, In
 progress, Completed, On hold, Milestone, Late, Baseline, Critical path, Strict
-dependency (2px line), Flexible dependency (1px line), Not met, Today. A unit test walks the legend and asserts each swatch class appears in a rule
-of the Gantt sheet.
+dependency (2px line), Flexible dependency (1px line), Not met, Today. Then a "Colour:
+{mode}" heading and one solid-bar row per hue of the person's Colour by mode (RQ-0006):
+the four statuses, each level-1 group by name, or a one-line note for None. In the Table
+view (no bars) only Late and the colour rows are listed. The print header's legend
+follows the same mode. A unit test walks the legend and asserts each swatch class,
+every colour hue included, appears in a rule of the Gantt sheet.
 
 ### 6.11 ShortcutsDialog (`ui/ShortcutsDialog`)
 
@@ -1506,7 +1533,9 @@ Drawer status line uses the same strings.
 To start · In progress: filled to % done · Completed · On hold · Milestone · Late: past
 its end date and not completed · Baseline · Critical path: no slack · Strict dependency: the
 successor keeps the gap · Flexible dependency: the successor moves only when the link
-breaks · Not met: the successor starts too early · Today
+breaks · Not met: the successor starts too early · Today · Colour: status | group | none ·
+(Status) To start · In progress · Completed · On hold · (Group) each group's name ·
+(None) Every item uses one colour.
 
 ### 11.12 Accessible names and announcements
 
@@ -1557,7 +1586,9 @@ breaks · Not met: the successor starts too early · Today
    Banner is the only one on these screens, reused as is).
 3. Do not put indigo on anything that is not interactive: the today line, statuses,
    group colours, headings and figures stay off it.
-4. Do not colour bars or chips by status; red means late or not met, nothing else.
+4. Do not fill chips or pills by status, and do not add a status hue outside Colour by's
+   four aliases (RQ-0006: bars and the status icon only, shape and word kept); red means
+   late or not met, nothing else.
 5. Do not put text on a bar fill or a hatch.
 6. Do not use `--c-text-faint` for text inside table rows.
 7. Do not add `transition: all`, animate layout properties, or listen to `scroll`.
@@ -1586,7 +1617,7 @@ breaks · Not met: the successor starts too early · Today
 | 5   | §7.5: reuse `Toast` / `useToast`                                                     | `ui/TlToasts`, one region, house geometry, no coloured edge or tint                                                                        | The house toast has no action slot (Undo, Retry, Restore are required by §3.7–3.9) and its info register spends indigo on a non-interactive surface with a 3px coloured edge                      |
 | 6   | §7.5: `SaveStatus` if its props fit                                                  | `ui/SavePill` copying `.savestate` geometry                                                                                                | `SaveStatus` reads cockpit persistence events; Timelines has its own queue and states                                                                                                             |
 | 7   | §7.2 overlay list                                                                    | `saved` events never toast                                                                                                                 | DESIGN motion: "Saving is a record, not a toast"                                                                                                                                                  |
-| 8   | §7.4: arrows only; bars unspecified in colour                                        | Bars take the group colour; status stays shape                                                                                             | Gives the Gantt its data series without colouring status; the 8 hues are contrast-checked on every row ground                                                                                     |
+| 8   | §7.4: arrows only; bars unspecified in colour                                        | Bars take the hue of the person's Colour by mode (Status default, Group, None; RQ-0006); status stays shape                                | Gives the Gantt its data series without colouring status; the 8 hues are contrast-checked on every row ground                                                                                     |
 | 9   | §5.4: burn-up "forecast"                                                             | A labelled Forecast finish rule, no forecast line                                                                                          | The house burn-up dropped the forecast line on the user's judgement; the headline date still gets a mark                                                                                          |
 | 10  | §3.6: two-row header per scale; house Gantt has a separate marker row                | 56px header (24 + 32), today pill inside the lower row                                                                                     | Keeps the table and Gantt headers equal so row 1 aligns in both panes                                                                                                                             |
 | 11  | §7.2 Split shows the table's columns                                                 | Split renders the visible columns that fit, then "+N columns"                                                                              | One `hiddenColumns` list (ViewPrefs) serves both layouts without a contract change, and the Gantt keeps ≥55% of the width (the UF failure was a table that ate the Gantt)                         |

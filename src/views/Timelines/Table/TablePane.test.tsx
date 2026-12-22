@@ -143,6 +143,29 @@ const cell = (id: string, col: string): HTMLElement =>
 const rowName = (h: Awaited<ReturnType<typeof mount>>['h'], id: string): string | undefined =>
   h.store.getState().rows.get(id)?.name;
 
+describe('status colour (RQ-0006)', () => {
+  it('Status (the default): the status icon carries its hue, the word carries none', async () => {
+    await mount();
+    const icon = cell('a', 'status').querySelector('.tl-status__icon');
+    expect(icon).toHaveAttribute('data-hue', 'status-prog');
+    expect(cell('b', 'status').querySelector('.tl-status__icon')).toHaveAttribute(
+      'data-hue',
+      'status-todo',
+    );
+    const word = cell('a', 'status').querySelector('.tl-status__word') as HTMLElement;
+    expect(word).toHaveTextContent('In progress');
+    expect(word).not.toHaveAttribute('data-hue');
+    expect(word.className).toBe('tl-status__word');
+    expect(word.querySelector('[data-hue]')).toBeNull();
+  });
+
+  it.each(['group', 'none'] as const)('%s: the status cell is the monochrome badge', async (m) => {
+    await mount({ prefs: { colourBy: m } });
+    expect(cell('a', 'status').querySelector('[data-hue]')).toBeNull();
+    expect(cell('a', 'status').querySelector('.tl-status > svg')).not.toBeNull();
+  });
+});
+
 describe('structure', () => {
   it('is a labelled treegrid with leveled, counted, expandable rows', async () => {
     await mount();

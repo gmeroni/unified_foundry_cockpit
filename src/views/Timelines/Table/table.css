@@ -862,6 +862,30 @@
   flex: none;
 }
 
+/* Colour by: Status (RQ-0006). Only the icon takes the hue; the word stays in
+   --c-text. The icon is a non-text glyph and each hue clears 3:1 on every row
+   ground (tokens.css). */
+.tl-root .tl-status__icon {
+  flex: none;
+  display: inline-flex;
+}
+
+.tl-root .tl-status__icon[data-hue='status-todo'] {
+  color: var(--tl-status-todo);
+}
+
+.tl-root .tl-status__icon[data-hue='status-prog'] {
+  color: var(--tl-status-prog);
+}
+
+.tl-root .tl-status__icon[data-hue='status-done'] {
+  color: var(--tl-status-done);
+}
+
+.tl-root .tl-status__icon[data-hue='status-hold'] {
+  color: var(--tl-status-hold);
+}
+
 /* THE WORD GIVES WAY, THE CHIP NEVER DOES: a narrow Status cell ellipsises
    "In progress" before it would cut "Late" mid-word. */
 .tl-root .tl-status__word {

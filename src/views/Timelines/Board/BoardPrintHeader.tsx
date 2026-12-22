@@ -13,19 +13,20 @@
 // started: the board menu or Ctrl+P.
 //
 // THE GANTT LEGEND PRINTS HERE, in Split and Gantt views. As a caption above the
-// Gantt pane it pushed the Gantt rows below the table rows beside them.
+// Gantt pane it pushed the Gantt rows below the table rows beside them. It
+// lists the colours for the board's Colour by choice (RQ-0006).
 
 import { useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { TlPerson } from '@/domain/timelines';
-import type { DateFormat, TlTree } from '@/engine/timelines';
+import { legendGroups, type DateFormat, type TlTree } from '@/engine/timelines';
 import type { ViewMode, ViewPrefs } from '@/state/timelines';
 import { Legend } from '../ui/Legend';
 import { printSummary } from './printModel';
 
 export interface BoardPrintHeaderProps {
   boardName: string;
-  prefs: Pick<ViewPrefs, 'filter' | 'hiddenColumns' | 'collapsed' | 'sort'>;
+  prefs: Pick<ViewPrefs, 'filter' | 'hiddenColumns' | 'collapsed' | 'sort' | 'colourBy'>;
   view: ViewMode;
   tree: TlTree;
   people: ReadonlyMap<string, TlPerson>;
@@ -74,6 +75,8 @@ export function BoardPrintHeader(p: BoardPrintHeaderProps) {
     ],
   );
 
+  const groups = useMemo(() => legendGroups(p.tree), [p.tree]);
+
   return (
     <section className="tl-printhead" aria-label="Print summary" data-testid="print-header">
       <h2 className="tl-printhead__title">{s.title}</h2>
@@ -111,7 +114,7 @@ export function BoardPrintHeader(p: BoardPrintHeaderProps) {
       </dl>
       {p.view !== 'table' ? (
         <div className="tl-printhead__legend">
-          <Legend inline />
+          <Legend inline mode={p.prefs.colourBy} groups={groups} />
         </div>
       ) : null}
     </section>

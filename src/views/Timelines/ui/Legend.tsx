@@ -15,11 +15,19 @@
  * TWO MOUNTS. As a popover (default) the toolbar or View menu opens it with
  * `popoverTarget={id}` (`popover="auto"`: light dismiss and Esc for free). With
  * `inline` it is a plain block, which the Gantt pane prints above the grid.
+ *
+ * THE COLOURS FOLLOW THE MODE (RQ-0006). Under the shape rows a "Colour: …"
+ * section lists `colourItems(mode, groups)`: the four status hues, each level-1
+ * group by name, or a one-line note for None. In the Table layout there are no
+ * bars to decode, so the toolbar passes `shapes={false}` and only the colours
+ * (and Late, which is the table's flag too) are listed.
  */
 
+import { useId } from 'react';
 import type { CSSProperties } from 'react';
+import type { ColourMode, LegendGroup } from '@/engine/timelines';
 import { FlagGlyph } from '../Gantt/glyphs';
-import { LEGEND_ITEMS } from '../Gantt/legend';
+import { COLOUR_HEADING, LEGEND_ITEMS, colourItems } from '../Gantt/legend';
 import type { LegendSwatch } from '../Gantt/legend';
 
 export interface LegendProps {
@@ -27,6 +35,12 @@ export interface LegendProps {
   id?: string;
   /** Render as a plain block (print) instead of a popover. */
   inline?: boolean;
+  /** The person's Colour by mode; the colour rows follow it. */
+  mode?: ColourMode;
+  /** The board's level-1 groups, for Group mode's rows. */
+  groups?: readonly LegendGroup[];
+  /** Draw the Gantt shape rows (false in the Table layout: no bars there). */
+  shapes?: boolean;
 }
 
 /** Legend.tsx draws legend.ts's 'link' row as these two. */
@@ -106,19 +120,52 @@ function Swatch({ kind }: { kind: Swatch2 }) {
   }
 }
 
-export function Legend({ id = 'tl-legend', inline = false }: LegendProps) {
+const NO_GROUPS: readonly LegendGroup[] = [];
+
+export function Legend({
+  id = 'tl-legend',
+  inline = false,
+  mode = 'status',
+  groups = NO_GROUPS,
+  shapes = true,
+}: LegendProps) {
   const titleId = `${id}-title`;
+  const rows = shapes ? ROWS : ROWS.filter((r) => r.key === 'late');
+  const colours = colourItems(mode, groups);
+  // useId, not `${id}-…`: the print legend and the popover are both mounted and share `id`'s default.
+  const subId = useId();
   const list = (
-    <ul className="tl-legend__list">
-      {ROWS.map((item) => (
-        <li key={item.key} className="tl-legend__row">
-          <span className={`tl-legend__sw tl-legend__sw--${item.swatch}`} aria-hidden="true">
-            <Swatch kind={item.swatch} />
-          </span>
-          <span className="tl-legend__label">{item.label}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="tl-legend__list">
+        {rows.map((item) => (
+          <li key={item.key} className="tl-legend__row">
+            <span className={`tl-legend__sw tl-legend__sw--${item.swatch}`} aria-hidden="true">
+              <Swatch kind={item.swatch} />
+            </span>
+            <span className="tl-legend__label">{item.label}</span>
+          </li>
+        ))}
+      </ul>
+      <p id={subId} className="tl-legend__sub">
+        {COLOUR_HEADING[mode]}
+      </p>
+      {colours.length > 0 ? (
+        <ul className="tl-legend__list tl-legend__list--colours" aria-labelledby={subId}>
+          {colours.map((c) => (
+            <li key={c.key} className="tl-legend__row" data-hue={c.hue}>
+              <span className="tl-legend__sw tl-legend__sw--hue" aria-hidden="true">
+                <span className={c.classes.join(' ')} />
+              </span>
+              <span className="tl-legend__label">{c.label}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="tl-legend__note">
+          {mode === 'group' ? 'This board has no groups yet.' : 'Every item uses one colour.'}
+        </p>
+      )}
+    </>
   );
   if (inline) {
     return (

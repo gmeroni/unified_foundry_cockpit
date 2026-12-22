@@ -3,7 +3,15 @@
  * its swatch is drawn with. Kept as data apart from ui/Legend.tsx so a node
  * test can walk it against gantt.css (DESIGN rule 10: a swatch wearing a class
  * nothing defines is an invisible bug).
+ *
+ * THE COLOURS SECTION (RQ-0006) is `colourItems(mode, groups)`: one solid bar
+ * per entry of engine `legendFor`, wearing `tl-hue--{key}` so it takes the
+ * exact hue a row in that mode wears. `ALL_HUE_KEYS` lists every key any mode
+ * can produce, so the test checks each one is styled, not only today's.
  */
+
+import { legendFor } from '@/engine/timelines';
+import type { ColourMode, HueKey, LegendGroup } from '@/engine/timelines';
 
 export type LegendSwatch =
   | 'todo'
@@ -54,3 +62,47 @@ export const LEGEND_ITEMS: readonly LegendItem[] = [
   },
   { swatch: 'today', label: 'Today', classes: ['tl-gantt__today'] },
 ];
+
+export interface ColourItem {
+  key: string;
+  hue: HueKey;
+  label: string;
+  classes: readonly string[];
+}
+
+const hueClasses = (hue: HueKey): readonly string[] => ['tl-bar', 'tl-bar--done', `tl-hue--${hue}`];
+
+/** The legend's colour rows for a mode, in legendFor's order. */
+export function colourItems(mode: ColourMode, groups: readonly LegendGroup[]): ColourItem[] {
+  return legendFor(mode, groups).map((e, i) => ({
+    key: `${e.key}:${i}`,
+    hue: e.key,
+    label: e.label,
+    classes: hueClasses(e.key),
+  }));
+}
+
+/** Every hue key a mode can give, for the stylesheet check. */
+export const ALL_HUE_KEYS: readonly HueKey[] = [
+  'status-todo',
+  'status-prog',
+  'status-done',
+  'status-hold',
+  'group-1',
+  'group-2',
+  'group-3',
+  'group-4',
+  'group-5',
+  'group-6',
+  'group-7',
+  'group-8',
+];
+
+export const ALL_HUE_CLASSES: readonly (readonly string[])[] = ALL_HUE_KEYS.map(hueClasses);
+
+/** The heading over the colour rows. */
+export const COLOUR_HEADING: Readonly<Record<ColourMode, string>> = {
+  status: 'Colour: status',
+  group: 'Colour: group',
+  none: 'Colour: none',
+};

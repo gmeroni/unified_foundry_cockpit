@@ -3,7 +3,7 @@
  */
 
 import type { TlPerson, TlRowEditable } from '@/domain/timelines';
-import type { DateFormat } from '@/engine/timelines';
+import type { ColourMode, DateFormat } from '@/engine/timelines';
 import type { ColumnKey, CommandResult } from '@/state/timelines';
 import type { PredecessorItem } from './columns';
 
@@ -28,6 +28,8 @@ export interface GridCtx {
   tagSuggestions: readonly string[];
   /** Split layout: the Status cell is 144px, so Late and the Auto prefix drop to icon / hidden text. */
   compactStatus?: boolean;
+  /** The person's Colour by mode: 'status' tints the Status cell's icon (RQ-0006). */
+  colourBy?: ColourMode;
   /** Set one field; a refusal is announced and shown on the cell by the pane. */
   commit<K extends keyof TlRowEditable>(
     rowId: string,
