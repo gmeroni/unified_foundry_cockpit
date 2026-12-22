@@ -35,6 +35,7 @@
 //     because the headline is now a computed claim about the roster.
 
 import { render, within } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AREAS } from '@/domain/period';
 import { SelectedQuarterProvider } from '@/state/quarter';
@@ -281,9 +282,22 @@ describe('the rebuilt page says what the model computed', () => {
     // instrument — the name column from ~183px to 270". A px `<col>` on a
     // `table-layout: fixed` grid cannot grow, which is why 3440 still rendered
     // "Bruno Castell…". The 15% is where DESIGN.md's two figures came from.
-    const { container } = renderCapacity();
-    const first = container.querySelector('.capacity-grid colgroup col') as HTMLElement;
-    expect(first.style.width).toBe('clamp(150px, 15%, 280px)');
+    //
+    // READ FROM THE SERVER RENDER'S MARKUP, not `col.style.width` after a client
+    // render. jsdom 29's CSSOM (cssstyle) rejects `clamp()` and `min()` as
+    // property values -- both Baseline in every browser -- so React's client
+    // path, which assigns `style.width`, leaves it empty there. The server
+    // renderer writes the style attribute as text, and the attribute keeps the
+    // text even where the CSSOM refuses it. Same tree, same column definition.
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <SelectedQuarterProvider>
+        <Team />
+      </SelectedQuarterProvider>,
+    );
+    const first = host.querySelector('.capacity-grid colgroup col');
+    expect(first, 'no <col> in the capacity grid').toBeTruthy();
+    expect(first!.getAttribute('style')).toBe('width:clamp(150px, 15%, 280px)');
   });
 
   it('says the orphan check ran and passed, because the seed is clean', () => {
