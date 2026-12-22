@@ -15,6 +15,7 @@ import { TimeMachinePage } from './TimeMachinePage';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 
 const READ: TlAccess = { ...WRITE, level: 'read' };
@@ -155,6 +156,15 @@ describe('TimeMachinePage', () => {
         '/api/timelines/boards/b1/versions/version-0001/restore',
         '/api/timelines/boards/b1/versions/version-undo/restore',
       ]),
+    );
+  });
+
+  it('keeps the Portfolio origin on its links back to the board', async () => {
+    window.history.replaceState(null, '', '/timelines/b1/time-machine?from=portfolio');
+    await mount();
+    expect(await screen.findByRole('link', { name: /←/ })).toHaveAttribute(
+      'href',
+      '/timelines/b1?from=portfolio',
     );
   });
 

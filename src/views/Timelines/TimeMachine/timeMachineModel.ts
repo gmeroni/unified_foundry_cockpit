@@ -19,6 +19,7 @@ import type {
 import { formatDate } from '@/engine/timelines';
 import type { DateFormat } from '@/engine/timelines';
 import { dayHeading, dayOf, timeOf } from '../Activity/activityModel';
+import type { HomeOrigin } from '../Home/homeModel';
 
 export interface VersionDay {
   day: string;
@@ -156,6 +157,12 @@ export function confirmMessage(when: string): string {
 
 /** One refusal as a sentence: "Row #12 "Design", owner: That person is no longer...". */
 export const refusalText = (r: TlRestoreRefusal): string => `${r.what}: ${r.reason}`;
+
+/** The page itself; `?from=portfolio` rides along as it does to Activity (RQ-0001). */
+export function timeMachineHref(boardId: string, origin: HomeOrigin): string {
+  const base = `/timelines/${encodeURIComponent(boardId)}/time-machine`;
+  return origin === 'portfolio' ? `${base}?from=portfolio` : base;
+}
 
 export const versionsUrl = (boardId: string): string =>
   `/api/timelines/boards/${encodeURIComponent(boardId)}/versions`;

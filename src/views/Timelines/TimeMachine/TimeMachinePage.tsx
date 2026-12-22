@@ -31,6 +31,8 @@ import { useUserPrefs, useWorkspace } from '@/state/timelines';
 import { useTimelinesAccess } from '../hooks/accessContext';
 import { useJsonResource } from '../Activity/useJsonResource';
 import { useTlToasts } from '../ui/toastContext';
+import { boardHref as boardLink, parseHomeOrigin } from '../Home/homeModel';
+import type { HomeOrigin } from '../Home/homeModel';
 import {
   confirmMessage,
   groupVersions,
@@ -74,6 +76,12 @@ export function TimeMachinePage({ boardId }: { boardId: string }) {
   const timeZone = useWorkspace((s) => s.settings.timezone);
   const { prefs } = useUserPrefs(access.sub);
   const toasts = useTlToasts();
+  // The Home tab the plan was opened from, kept on the way back (RQ-0001).
+  const [origin] = useState<HomeOrigin>(() =>
+    typeof window === 'undefined'
+      ? 'list'
+      : parseHomeOrigin(new URLSearchParams(window.location.search)),
+  );
 
   const board = useJsonResource<TlBoardPayload>(
     `/api/timelines/boards/${encodeURIComponent(boardId)}`,
@@ -94,7 +102,7 @@ export function TimeMachinePage({ boardId }: { boardId: string }) {
   const live = board.data;
   const boardName = live?.board.name ?? 'Board';
   const archived = live?.board.archivedAt != null;
-  const boardHref = `/timelines/${encodeURIComponent(boardId)}`;
+  const boardHref = boardLink(boardId, origin);
   const whenOf = (v: Pick<TlBoardVersionMeta, 'takenAt'>) =>
     versionWhen(v, timeZone, prefs.dateFormat);
 

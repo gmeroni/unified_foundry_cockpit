@@ -29,6 +29,7 @@ import { useBoard, useBoardApi } from '@/state/timelines';
 import { activityHref, boardHref, homeBackLabel, homeHref } from '../Home/homeModel';
 import type { HomeOrigin } from '../Home/homeModel';
 import { useJsonGet } from '../hooks/useJsonGet';
+import { timeMachineHref } from '../TimeMachine/timeMachineModel';
 import { SavePill } from '../ui/SavePill';
 import { useTlToasts } from '../ui/toastContext';
 import { LinkIcon } from './boardIcons';
@@ -160,7 +161,7 @@ export function BoardHeader(p: BoardHeaderProps) {
   menu.push({
     id: 'time-machine',
     label: 'Time machine',
-    onSelect: () => router.push(`/timelines/${encodeURIComponent(p.boardId)}/time-machine`),
+    onSelect: () => router.push(timeMachineHref(p.boardId, p.origin)),
   });
   menu.push(
     { id: 'csv', label: 'Export CSV', onSelect: exportTo('csv') },

@@ -10,6 +10,7 @@ import {
   refusalText,
   restoreUrl,
   summaryParts,
+  timeMachineHref,
   versionDetail,
   versionTitle,
   versionWhen,
@@ -114,5 +115,12 @@ describe('confirm and refusals', () => {
 
   it('builds the restore URL with encoded ids', () => {
     expect(restoreUrl('b 1', 'v/1')).toBe('/api/timelines/boards/b%201/versions/v%2F1/restore');
+  });
+
+  it('keeps the Portfolio origin on the page link, and only that one', () => {
+    expect(timeMachineHref('b 1', 'list')).toBe('/timelines/b%201/time-machine');
+    expect(timeMachineHref('b 1', 'portfolio')).toBe(
+      '/timelines/b%201/time-machine?from=portfolio',
+    );
   });
 });
