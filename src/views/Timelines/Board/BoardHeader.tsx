@@ -136,6 +136,11 @@ export function BoardHeader(p: BoardHeaderProps) {
     label: 'Activity',
     onSelect: () => router.push(`/timelines/${encodeURIComponent(p.boardId)}/activity`),
   });
+  menu.push({
+    id: 'time-machine',
+    label: 'Time machine',
+    onSelect: () => router.push(`/timelines/${encodeURIComponent(p.boardId)}/time-machine`),
+  });
   menu.push(
     { id: 'csv', label: 'Export CSV', onSelect: exportTo('csv') },
     { id: 'json', label: 'Export JSON', onSelect: exportTo('json') },

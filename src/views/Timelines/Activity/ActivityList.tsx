@@ -85,6 +85,12 @@ function Sentence({ line, href }: { line: ActivityLine; href: string | null }): 
           {actor} changed {line.count} rows
         </>
       );
+    case 'restoredBoard':
+      return (
+        <>
+          {actor} restored the board to {line.text || 'an earlier version'}
+        </>
+      );
     case 'other':
       return (
         <>

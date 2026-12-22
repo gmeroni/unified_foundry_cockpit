@@ -185,3 +185,34 @@ describe('days and ranges', () => {
     ]);
   });
 });
+
+describe('a time machine restore (RQ-0004)', () => {
+  it('collapses every change of one restore into one line naming the version time', () => {
+    const restore = {
+      opId: 'restore-v1.op-abcdefgh',
+      restoredTo: '2026-03-04T08:30:00Z',
+      actorName: 'Person B',
+    };
+    const lines = buildLines(
+      [
+        entry({ at: '2026-03-05T10:00:00Z', ...restore, fields: { pct: { from: 10, to: 50 } } }),
+        entry({ at: '2026-03-05T10:00:00Z', ...restore, entity: 'dependency', op: 'create' }),
+        entry({ at: '2026-03-05T10:00:00Z', ...restore, op: 'delete', entityId: 'g' }),
+        entry({ at: '2026-03-05T09:00:00Z', fields: { pct: { from: 0, to: 10 } } }),
+      ],
+      { ...ctx, timeZone: 'Europe/Rome' },
+    );
+    expect(lines.map(lineText)).toEqual([
+      'Person B restored the board to 04/03/26 09:30',
+      'Person A changed % done on #12 Quay wall from 0% to 10%',
+    ]);
+  });
+
+  it('still reads when the restore time is missing', () => {
+    const [l] = buildLines(
+      [entry({ at: '2026-03-05T10:00:00Z', opId: 'restore-v1.op-abcdefgh', op: 'delete' })],
+      ctx,
+    );
+    expect(lineText(l!)).toBe('Person A restored the board to an earlier version');
+  });
+});

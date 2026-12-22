@@ -87,8 +87,9 @@ function ItemActivity({ rowId }: { rowId: string }) {
       },
       person: (id) => people.get(id) ?? null,
       dateFormat: prefs.dateFormat,
+      timeZone,
     }),
-    [rows, people, prefs.dateFormat],
+    [rows, people, prefs.dateFormat, timeZone],
   );
   const lines = useMemo(() => buildLines(feed.entries, ctx), [feed.entries, ctx]);
 

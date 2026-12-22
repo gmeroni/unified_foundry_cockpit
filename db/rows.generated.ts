@@ -244,6 +244,17 @@ export interface DbTlBoardQuotation {
   linked_by: string | null;
 }
 
+export interface DbTlBoardVersion {
+  id: string;
+  board_id: string;
+  rev: number;
+  taken_at: string;
+  actor: string | null;
+  reason: string;
+  row_count: number;
+  payload: unknown;
+}
+
 export interface DbTlBudgetGroup {
   id: string;
   name: string;
@@ -391,6 +402,7 @@ export interface TableRows {
   tl_baseline_row: DbTlBaselineRow;
   tl_board: DbTlBoard;
   tl_board_quotation: DbTlBoardQuotation;
+  tl_board_version: DbTlBoardVersion;
   tl_budget_group: DbTlBudgetGroup;
   tl_change: DbTlChange;
   tl_dependency: DbTlDependency;

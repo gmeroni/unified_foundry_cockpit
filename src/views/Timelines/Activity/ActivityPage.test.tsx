@@ -103,6 +103,33 @@ describe('ActivityPage', () => {
     expect(await screen.findByText('No changes in this range')).toBeInTheDocument();
   });
 
+  it('shows a time machine restore as one line (RQ-0004)', async () => {
+    const at = iso(new Date(now.getTime() - 60_000));
+    const restoreEntry = (seq: number, entityId: string) => ({
+      ...entry(1, 0, 0, seq),
+      at,
+      opId: 'restore-v1.op-abcdefgh',
+      restoredTo: '2026-03-04T08:30:00.000Z',
+      entityId,
+      op: 'delete',
+      fields: {},
+    });
+    await mount(
+      () =>
+        new Response(
+          JSON.stringify({
+            entries: [restoreEntry(2, 'a'), restoreEntry(1, 'g')],
+            nextCursor: null,
+          }),
+          { status: 200 },
+        ),
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '1 change in the last 7 days' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/restored the board to \S+ 09:30/)).toBeInTheDocument();
+  });
+
   it('shows Show older changes when a next page exists', async () => {
     await mount(
       () =>

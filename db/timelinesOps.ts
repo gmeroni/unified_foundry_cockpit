@@ -45,6 +45,18 @@
 // own ancestors' starts, which is stricter than a plain edge cycle: a link that
 // would make a group wait for its own child is a loop too.
 //
+// A VERSION OPENS EACH EDITING SESSION (RQ-0004, db/timelinesVersions.ts). Under
+// the lock, a batch whose board's latest change is missing, by someone else or
+// older than 30 minutes serialises the board as it stood before the batch, and
+// stores it in tl_board_version only if the batch bumps rev. A time machine
+// restore (db/timelinesRestore.ts) is an ordinary batch of diff ops run through
+// runBoardBatch with BatchExtras: it always takes a version first, so it can be
+// undone, and stamps its changes with the time it restored to.
+//
+// RETENTION: feed entries 90 days, batch answers 7, soft-deleted rows and
+// boards 30, versions 30 (purgeExpired, run from the write path by
+// server/timelines/retention.ts).
+//
 // PORTABLE UNDER BARE NODE: relative `.ts` imports, no enums, no parameter
 // properties, no `@/` aliases.
 
@@ -63,6 +75,7 @@ import type {
   DbTlWorkspace,
 } from './rows.generated.ts';
 import { canonicalJson } from './sources.ts';
+import { capturePayload, insertVersion, isNewSession } from './timelinesVersions.ts';
 import {
   areaFromDb,
   baselineFromDb,
@@ -289,7 +302,13 @@ async function insertChanges(
   );
 }
 
-function toChangeRows(changes: readonly Change[], rev: number, opId: string): ChangeRow[] {
+function toChangeRows(
+  changes: readonly Change[],
+  rev: number,
+  opId: string,
+  restoredTo?: string,
+): ChangeRow[] {
+  const extra = restoredTo === undefined ? {} : { restoredTo };
   return changes.map((c, seq) => ({
     scope: c.scope,
     scopeId: c.scopeId,
@@ -298,7 +317,7 @@ function toChangeRows(changes: readonly Change[], rev: number, opId: string): Ch
     entity: c.entity,
     entityId: c.entityId,
     op: c.op,
-    diff: JSON.stringify({ opId, fields: c.fields, after: c.after ?? null }),
+    diff: JSON.stringify({ opId, fields: c.fields, after: c.after ?? null, ...extra }),
   }));
 }
 
@@ -1251,26 +1270,85 @@ export type ApplyOutcome =
   /** The opId was used before for a different board or the workspace. */
   | { status: 'op-id-reused' };
 
-async function runBoardBatch(
+/** What only a time machine restore (db/timelinesRestore.ts) asks of a batch. */
+export interface BatchExtras {
+  /** Take a version with this reason before applying, whatever the session rule says. */
+  forceVersion?: 'restore';
+  /** Stamped on every tl_change the batch writes, so Activity can say "restored to". */
+  restoredTo?: string;
+  /** The caller writes the tl_op answer itself (the restore stores a TlRestoreResult). */
+  recordsOwnAnswer?: boolean;
+}
+
+/**
+ * One board batch inside the caller's transaction. Exported for the restore,
+ * which runs it under its own lock; everything else goes through applyBoardOps.
+ * `versionId` is the version this batch took, or null.
+ */
+export async function runBoardBatch(
   tx: PgConnection,
   input: ApplyBoardInput,
   careful: boolean,
-): Promise<ApplyOutcome> {
+  extras: BatchExtras = {},
+): Promise<{ outcome: ApplyOutcome; versionId: string | null }> {
   const { batch } = input;
   const locked = await tx.query<DbTlBoard>('SELECT * FROM tl_board WHERE id = $1 FOR UPDATE', [
     input.boardId,
   ]);
   const boardRow = locked[0];
-  if (boardRow === undefined) return { status: 'not-found' };
+  if (boardRow === undefined) return { outcome: { status: 'not-found' }, versionId: null };
   const prior = await tx.query<DbTlOp>('SELECT * FROM tl_op WHERE op_id = $1', [batch.opId]);
   if (prior[0] !== undefined) {
-    return prior[0].scope === 'board' && prior[0].scope_id === input.boardId
-      ? { status: 'ok', result: storedResult(prior[0]) }
-      : { status: 'op-id-reused' };
+    const outcome: ApplyOutcome =
+      prior[0].scope === 'board' && prior[0].scope_id === input.boardId
+        ? { status: 'ok', result: storedResult(prior[0]) }
+        : { status: 'op-id-reused' };
+    return { outcome, versionId: null };
   }
+  const state = await loadBoardState(tx, boardRow, batch.ops);
+  // The version is serialised BEFORE any op mutates the in-memory state, and
+  // kept only if the batch bumps rev (below): a batch that changed nothing
+  // leaves no version. A CAREFUL rerun starts from a rolled-back transaction,
+  // so it decides and captures afresh, exactly once.
+  const reason: 'session' | 'restore' | null =
+    extras.forceVersion ??
+    ((await isNewSession(tx, input.boardId, input.actor, input.now)) ? 'session' : null);
+  const pre =
+    reason === null
+      ? null
+      : capturePayload({
+          board: state.board,
+          rows: state.rows.values(),
+          deps: state.deps.values(),
+          links: state.links.values(),
+        });
+  const run = await applyBatch(tx, input, careful, boardRow, state, extras);
+  let versionId: string | null = null;
+  if (pre !== null && reason !== null && run.bumped) {
+    versionId = await insertVersion(tx, {
+      boardId: input.boardId,
+      rev: boardRow.rev,
+      takenAt: input.now,
+      actor: input.actor,
+      reason,
+      payload: pre,
+    });
+  }
+  return { outcome: { status: 'ok', result: run.result }, versionId };
+}
+
+async function applyBatch(
+  tx: PgConnection,
+  input: ApplyBoardInput,
+  careful: boolean,
+  boardRow: DbTlBoard,
+  state: BoardState,
+  extras: BatchExtras,
+): Promise<{ result: TlOpResult; bumped: boolean }> {
+  const { batch } = input;
   const ctx: BoardCtx = {
     tx,
-    state: await loadBoardState(tx, boardRow, batch.ops),
+    state,
     baseRev: batch.baseRev,
     newRev: boardRow.rev + 1,
     now: input.now,
@@ -1302,11 +1380,18 @@ async function runBoardBatch(
         c.after = { ...(c.after as TlBoard), rev: ctx.newRev };
       }
     }
-    await insertChanges(tx, toChangeRows(changes, ctx.newRev, batch.opId), input.now, input.actor);
+    await insertChanges(
+      tx,
+      toChangeRows(changes, ctx.newRev, batch.opId, extras.restoredTo),
+      input.now,
+      input.actor,
+    );
     result.rev = ctx.newRev;
   }
-  await insertOp(tx, batch.opId, 'board', input.boardId, input.now, result);
-  return { status: 'ok', result };
+  if (extras.recordsOwnAnswer !== true) {
+    await insertOp(tx, batch.opId, 'board', input.boardId, input.now, result);
+  }
+  return { result, bumped: changes.length > 0 };
 }
 
 /**
@@ -1315,10 +1400,10 @@ async function runBoardBatch(
  */
 export async function applyBoardOps(db: PgDatabase, input: ApplyBoardInput): Promise<ApplyOutcome> {
   try {
-    return await db.transact((tx) => runBoardBatch(tx, input, false));
+    return (await db.transact((tx) => runBoardBatch(tx, input, false))).outcome;
   } catch (e) {
     if (!isSqlClientError(e)) throw e;
-    return db.transact((tx) => runBoardBatch(tx, input, true));
+    return (await db.transact((tx) => runBoardBatch(tx, input, true))).outcome;
   }
 }
 
@@ -2053,6 +2138,10 @@ export interface PurgeCounts {
   ops: number;
   rows: number;
   boards: number;
+  /** Time machine versions older than 30 days, removed. */
+  versions: number;
+  /** Stored size of the versions that remain, in bytes: the number to watch before any cap. */
+  versionBytes: number;
 }
 
 const daysBefore = (now: Date, days: number): string =>
@@ -2060,8 +2149,9 @@ const daysBefore = (now: Date, days: number): string =>
 
 /**
  * Hard-delete what has outlived its retention: feed entries after 90 days,
- * batch answers after 7, and rows and boards that have sat soft-deleted for
- * 30. A row is only purged when no live row still hangs under it (the parent
+ * batch answers after 7, time machine versions after 30, and rows and boards
+ * that have sat soft-deleted for 30 (a purged board takes its versions with it
+ * through the foreign key). A row is only purged when no live row still hangs under it (the parent
  * key cascades, and a live child must never go with it).
  */
 export async function purgeExpired(db: PgDatabase, now: Date = new Date()): Promise<PurgeCounts> {
@@ -2095,11 +2185,20 @@ export async function purgeExpired(db: PgDatabase, now: Date = new Date()): Prom
       'WITH d AS (DELETE FROM tl_op WHERE applied_at < $1 RETURNING 1) SELECT count(*)::int AS n FROM d',
       [daysBefore(now, OP_RETENTION_DAYS)],
     );
+    const versions = await tx.query<{ n: number }>(
+      'WITH d AS (DELETE FROM tl_board_version WHERE taken_at < $1 RETURNING 1) SELECT count(*)::int AS n FROM d',
+      [trash],
+    );
+    const size = await tx.query<{ n: number }>(
+      'SELECT coalesce(sum(pg_column_size(payload)), 0)::int AS n FROM tl_board_version',
+    );
     return {
       changes: changes[0]?.n ?? 0,
       ops: ops[0]?.n ?? 0,
       rows: rows.length,
       boards: boardIds.length,
+      versions: versions[0]?.n ?? 0,
+      versionBytes: size[0]?.n ?? 0,
     };
   });
 }

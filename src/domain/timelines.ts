@@ -380,6 +380,8 @@ export interface TlChange {
   fields: Record<string, { from: unknown; to: unknown }>;
   /** The entity as it now stands (null after a delete). Clients replace with it. */
   after: unknown;
+  /** Set only on changes made by a time machine restore: when the version restored was taken. */
+  restoredTo?: IsoInstant;
 }
 
 export interface TlChangesResponse {
@@ -387,6 +389,75 @@ export interface TlChangesResponse {
   changes: TlChange[];
   /** True when `since` is older than the retained feed: refetch the whole board. */
   reset: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Time machine: board versions (db/timelinesVersions.ts)
+// ---------------------------------------------------------------------------
+
+/** 'session': taken as an editing session began. 'restore': taken just before a restore. */
+export type TlVersionReason = 'session' | 'restore';
+
+/** The board fields a version keeps and a restore puts back (not the list position). */
+export type TlVersionBoard = Omit<TlBoardEditable, 'position'>;
+
+/** What a version holds: the board's editable state, live rows only. */
+export interface TlVersionPayload {
+  board: TlVersionBoard;
+  rows: TlRow[];
+  deps: TlDependency[];
+  links: TlQuotationLink[];
+}
+
+/** One line of the time machine's list. No payload: that stays on the server. */
+export interface TlBoardVersionMeta {
+  id: string;
+  boardId: string;
+  /** The board rev the version holds. */
+  rev: number;
+  takenAt: IsoInstant;
+  /** Who started the editing session (or the restore) that followed; app_user sub. */
+  actor: string | null;
+  actorName: string | null;
+  reason: TlVersionReason;
+  rowCount: number;
+}
+
+/** A row as the summary names it. */
+export interface TlVersionRowRef {
+  id: string;
+  num: number;
+  name: string;
+}
+
+/**
+ * What restoring a version would do to the live board, read as "restoring
+ * brings back `added`, removes `removed`, changes `changed`".
+ */
+export interface TlVersionSummary {
+  version: TlBoardVersionMeta;
+  rows: { added: TlVersionRowRef[]; removed: TlVersionRowRef[]; changed: TlVersionRowRef[] };
+  deps: { added: number; removed: number; changed: number };
+  links: { added: string[]; removed: string[] };
+  /** Names of the board fields that differ (keys of TlVersionBoard). */
+  boardFields: string[];
+}
+
+/** One part of a restore the applier refused, with its sentence. */
+export interface TlRestoreRefusal {
+  /** What it was about, e.g. 'Row #12 "Design"' or 'Board lead'. */
+  what: string;
+  reason: string;
+}
+
+export interface TlRestoreResult {
+  rev: number;
+  /** How many of the restore's ops applied. */
+  applied: number;
+  refused: TlRestoreRefusal[];
+  /** The version taken just before this restore: restoring it undoes the restore. Null when nothing changed. */
+  undoVersionId: string | null;
+  replayed: boolean;
 }
 
 export interface TlActivityEntry extends TlChange {

@@ -120,6 +120,10 @@ import {
   setAppUserRole,
 } from './roles.ts';
 import { isEmptyStoreError, StaleRevisionError, StateStore } from './store.ts';
+import { applyBoardOps, createBoard } from './timelinesOps.ts';
+import { readBoardPayload, readChanges } from './timelines.ts';
+import { listVersions, readVersion } from './timelinesVersions.ts';
+import { restoreBoardVersion } from './timelinesRestore.ts';
 import { seedState } from '../src/state/seed';
 import type { AppState } from '../src/domain/types.ts';
 
@@ -211,6 +215,14 @@ let lastAdminRacesProven = 0;
  * override reached only the first statement of a batch.
  */
 let driverDatesProven = 0;
+
+/**
+ * Seventh: a time machine restore racing an ordinary ops batch on the same
+ * board (RQ-0004). Both take the board row FOR UPDATE, so they must commit one
+ * after the other with consecutive revs, the feed must hold both, and when the
+ * restore commits last the board must equal the version exactly.
+ */
+let restoreRacesRun = 0;
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -1186,6 +1198,123 @@ describe.skipIf(!DATABASE_URL)(DRIVER_DATES_SUITE, () => {
   });
 });
 
+const RESTORE_RACE_SUITE = 'a time machine restore and an ops batch on one board serialise';
+
+describe.skipIf(!DATABASE_URL)(RESTORE_RACE_SUITE, () => {
+  // A DATABASE OF ITS OWN, as the driver-dates suite does: the board tables
+  // are rewritten here and the shared throwaway is raced on above.
+  let admin: StateStore;
+  let db: PgDatabase | undefined;
+  let dbName = '';
+
+  beforeAll(async () => {
+    admin = await openSeedable(DATABASE_URL);
+    await assertThrowawayTarget(admin);
+    dbName = `ufrm_restore_race_${Date.now().toString(36)}_${Math.floor(
+      Math.random() * 1e9,
+    ).toString(36)}`;
+    expect(dbName).toMatch(/^[a-z0-9_]{1,63}$/);
+    const url = new URL(DATABASE_URL);
+    url.pathname = `/${dbName}`;
+    await admin.db.script(`CREATE DATABASE ${dbName}`);
+    db = await openDb({ databaseUrl: url.href });
+  }, 60_000);
+
+  afterAll(async () => {
+    await db?.close();
+    if (dbName) await admin?.db.script(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+    await admin?.close();
+  }, 60_000);
+
+  it(`commits both, one rev apart, ${ROUNDS} rounds running`, async () => {
+    const T0 = Date.parse('2026-12-18T09:00:00.000Z');
+    const iso = (min: number) => new Date(T0 + min * 60_000).toISOString();
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const created = await createBoard(db!, {
+        opId: `op-race-board-${round}`.padEnd(12, 'x'),
+        name: `Harbour Intake ${round}`,
+        from: null,
+        actor: 'auth0|person-a',
+        now: iso(0),
+      });
+      if (created.status !== 'ok') throw new Error('board not created');
+      const b = created.board.id;
+      const send = (
+        opId: string,
+        rev: number,
+        ops: Parameters<typeof applyBoardOps>[1]['batch']['ops'],
+        min: number,
+      ) =>
+        applyBoardOps(db!, {
+          boardId: b,
+          batch: { opId, baseRev: rev, ops },
+          actor: 'auth0|person-a',
+          canLinkQuotations: true,
+          now: iso(min),
+        });
+      await send(
+        `op-race-a-${round}`.padEnd(12, 'x'),
+        0,
+        [
+          {
+            kind: 'row.create',
+            row: { id: 'race-group-1', parentId: null, level: 1, position: 1000, name: 'A' },
+          },
+        ],
+        0,
+      );
+      // A second session: its version holds the one group above.
+      await send(
+        `op-race-b-${round}`.padEnd(12, 'x'),
+        1,
+        [{ kind: 'row.update', id: 'race-group-1', fields: { name: { from: 'A', to: 'B' } } }],
+        60,
+      );
+      const version = (await listVersions(db!, b, iso(61))).find((v) => v.rev === 1)!;
+      const target = (await readVersion(db!, b, version.id, iso(61)))!.payload;
+
+      const [restore, ops] = await Promise.all([
+        restoreBoardVersion(db!, {
+          boardId: b,
+          versionId: version.id,
+          opId: `op-race-r-${round}`.padEnd(12, 'x'),
+          actor: 'auth0|person-b',
+          canLinkQuotations: true,
+          now: iso(62),
+        }),
+        send(
+          `op-race-c-${round}`.padEnd(12, 'x'),
+          2,
+          [
+            {
+              kind: 'row.create',
+              row: { id: 'race-group-2', parentId: null, level: 1, position: 2000, name: 'C' },
+            },
+          ],
+          62,
+        ),
+      ]);
+      if (restore.status !== 'ok' || ops.status !== 'ok') throw new Error('both must answer ok');
+      const revs = [restore.result.rev, ops.result.rev].sort();
+      expect(revs).toEqual([3, 4]);
+      const feed = (await readChanges(db!, 'board', b, 2))!;
+      expect(new Set(feed.changes.map((c) => c.rev))).toEqual(new Set([3, 4]));
+      const live = (await readBoardPayload(db!, b))!;
+      if (restore.result.rev === 4) {
+        // The restore saw the ops batch's group and took it away again.
+        expect(live.rows.map((r) => [r.id, r.name])).toEqual(
+          target.rows.map((r) => [r.id, r.name]),
+        );
+      } else {
+        // The ops batch landed on the restored board.
+        expect(live.rows.map((r) => r.id).sort()).toEqual(['race-group-1', 'race-group-2']);
+        expect(live.rows.find((r) => r.id === 'race-group-1')!.name).toBe('A');
+      }
+    }
+    restoreRacesRun++;
+  }, 120_000);
+});
+
 // THE TRIPWIRE, and it is declared last on purpose: Vitest runs top-level tests
 // in declaration order, so by the time this executes the suites above have
 // either run or been skipped. CI is the one environment where a skip is a
@@ -1216,4 +1345,8 @@ it.skipIf(!process.env.CI)('CI must actually run the locking proofs, not skip th
     driverDatesProven,
     'nothing proved the Neon driver reads every Work Order date as text',
   ).toBe(2);
+  expect(
+    restoreRacesRun,
+    'nothing proved a time machine restore and an ops batch serialise on one board',
+  ).toBeGreaterThan(0);
 });

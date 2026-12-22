@@ -37,7 +37,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.script(`
-    DELETE FROM tl_change; DELETE FROM tl_op; DELETE FROM tl_board;
+    DELETE FROM tl_change; DELETE FROM tl_op; DELETE FROM tl_board_version; DELETE FROM tl_board;
     DELETE FROM tl_person; DELETE FROM tl_area; DELETE FROM tl_budget_group;
     UPDATE tl_workspace SET rev = 0, timezone = 'Europe/Rome', ado_base_url = NULL;
   `);
@@ -1005,6 +1005,25 @@ describe('purgeExpired', () => {
     expect(await db.query('SELECT id FROM tl_board WHERE id = $1', [gone])).toEqual([]);
     expect(await db.query("SELECT op_id FROM tl_op WHERE op_id = 'op-old-00001'")).toEqual([]);
     expect(await db.query('SELECT 1 FROM tl_change WHERE scope_id = $1', [gone])).toEqual([]);
+  });
+
+  it('removes time machine versions past 30 days and keeps younger ones', async () => {
+    const b = await newBoard();
+    // Three sessions (each more than 30 minutes apart), each opening a version.
+    await apply(b, [group('group-g1')], { now: '2026-11-17T09:00:00.000Z' }); // 31 days before
+    await apply(b, [group('group-g2', 2000)], { now: '2026-11-19T12:00:00.000Z' }); // 29 days before
+    await apply(b, [group('group-g3', 3000)], { now: '2026-12-18T09:00:00.000Z' });
+    const counts = await purgeExpired(db, new Date('2026-12-18T12:00:00.000Z'));
+    expect(counts.versions).toBe(1);
+    expect(counts.versionBytes).toBeGreaterThan(0);
+    const left = await db.query<{ taken_at: string }>(
+      'SELECT taken_at FROM tl_board_version WHERE board_id = $1 ORDER BY taken_at',
+      [b],
+    );
+    expect(left.map((v) => v.taken_at)).toEqual([
+      '2026-11-19T12:00:00.000Z',
+      '2026-12-18T09:00:00.000Z',
+    ]);
   });
 
   it('removes feed entries past 90 days', async () => {

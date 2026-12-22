@@ -72,8 +72,9 @@ export function ActivityPage({ boardId }: { boardId: string }) {
       },
       person: (id) => people.get(id) ?? null,
       dateFormat: prefs.dateFormat,
+      timeZone,
     }),
-    [rowMap, people, prefs.dateFormat],
+    [rowMap, people, prefs.dateFormat, timeZone],
   );
   const lines = useMemo(
     () =>

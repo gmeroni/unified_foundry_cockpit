@@ -544,3 +544,55 @@ test.describe('an admin granting Project Planning', () => {
     }
   });
 });
+
+// ===========================================================================
+// Time machine (RQ-0004): View browses, only Edit restores
+// ===========================================================================
+
+test.describe('the time machine for a Project Planning reader', () => {
+  test.use({ storageState: PERSONA_STORAGE_STATE.tlReaderPending });
+
+  test('lists versions and summaries but offers no Restore, and the API refuses it', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { admin, board } = await seeded(playwright, baseURL as string);
+    const before = await readTlBoard(admin, board.id);
+    const list = await admin.get(TIMELINES_API.versions(board.id));
+    expect(list.status()).toBe(200);
+    const { versions } = (await list.json()) as { versions: { id: string }[] };
+    expect(versions.length).toBeGreaterThan(0);
+
+    await page.goto(`${TIMELINES_URL}/${board.id}/time-machine`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Time machine' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Versions' }).getByRole('button').first().click();
+    await expect(page.getByText(/Restoring needs edit access/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Restore this version' })).toHaveCount(0);
+
+    const reader = await apiFor(playwright, baseURL as string, 'tlReaderPending');
+    expect((await reader.get(TIMELINES_API.versions(board.id))).status()).toBe(200);
+    const res = await reader.post(TIMELINES_API.restore(board.id, versions[0]!.id), {
+      headers: JSON_HEADERS,
+      data: JSON.stringify({ opId: tlId('rs') }),
+    });
+    await expectStatus(res, 403, 'a reader restoring a version');
+    await reader.dispose();
+    const after = await readTlBoard(admin, board.id);
+    expect(after.rev).toBe(before.rev);
+  });
+
+  test('is refused, page and API, to an editor with no Project Planning grant', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seeded(playwright, baseURL as string);
+    const editor = await apiFor(playwright, baseURL as string, 'editor');
+    await expectStatus(
+      await editor.get(TIMELINES_API.versions(board.id)),
+      403,
+      'versions, no grant',
+    );
+    await editor.dispose();
+  });
+});
