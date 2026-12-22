@@ -769,7 +769,8 @@ move focus out of the grid on commit.
 
 1. **Text (name)**: input in place, value selected; empty refused; max 255.
 2. **Date**: text input in the user's format with a 24×24 calendar button at the cell's
-   right. Accepts the six formats of plan §4.6. Calendar popover: §6.3.
+   right. Accepts the six formats of plan §4.6. Calendar popover: §6.3. A single click
+   opens the editor with the calendar open; Enter/F2/typing open the text field.
 3. **Status**: menu button showing the StatusBadge. Popover menu of `menuitemradio`
    rows, 36px: a 24×10 bar swatch drawn with the real `.tl-bar--*` classes, the status
    icon, the word. Containers get "Auto · {status}" first, a separator, then the four.

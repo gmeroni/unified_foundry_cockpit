@@ -22,7 +22,7 @@ import type { AddEntry, AddGroupEntry, FooterEntry, RowEntry } from '../Board/ro
 import { CellView } from './cells';
 import { formatEffort, formatPct, formatSpan } from './columns';
 import { CellEditor } from './editors';
-import { CLICK_TO_EDIT, isEditable } from './editable';
+import { CLICK_TO_EDIT, CLICK_TO_PICK, isEditable } from './editable';
 import type { EditOutcome, GridCtx, NavCol } from './gridTypes';
 
 export interface RowShared {
@@ -32,7 +32,7 @@ export interface RowShared {
   sortActive: boolean;
   registerCell(key: string, el: HTMLElement | null): void;
   onEditDone(outcome: EditOutcome): void;
-  onStartEdit(rowId: string, col: ColumnKey, initial: string | null): void;
+  onStartEdit(rowId: string, col: ColumnKey, initial: string | null, pointer?: boolean): void;
   onGripDown(e: ReactPointerEvent<HTMLElement>, rowId: string): void;
   onCheck(rowId: string, e: ReactMouseEvent): void;
   onCellSelect(rowId: string, e: ReactMouseEvent): boolean;
@@ -45,7 +45,7 @@ export interface RowViewProps extends RowShared {
   entry: RowEntry;
   selected: boolean;
   activeCol: NavCol | null;
-  editing: { col: ColumnKey; initial: string | null } | null;
+  editing: { col: ColumnKey; initial: string | null; pointer: boolean } | null;
   error: { col: ColumnKey; reason: string } | null;
   dragging: boolean;
 }
@@ -98,9 +98,12 @@ function RowViewImpl(p: RowViewProps) {
           if (col === 'num') ctx.openItem(row.id);
           else if (editable && CLICK_TO_EDIT.has(col) && !isEditing)
             p.onStartEdit(row.id, col, null);
+          else if (editable && CLICK_TO_PICK.has(col) && !isEditing)
+            p.onStartEdit(row.id, col, null, true);
         }}
         onDoubleClick={() => {
-          if (editable && !CLICK_TO_EDIT.has(col) && !isEditing) p.onStartEdit(row.id, col, null);
+          if (editable && !CLICK_TO_EDIT.has(col) && !CLICK_TO_PICK.has(col) && !isEditing)
+            p.onStartEdit(row.id, col, null);
         }}
       >
         {isEditing ? (
@@ -110,6 +113,7 @@ function RowViewImpl(p: RowViewProps) {
               entry={entry}
               ctx={ctx}
               initial={editing.initial}
+              pointer={editing.pointer}
               onDone={p.onEditDone}
               describedBy={hasError ? msgId : undefined}
               error={hasError ? error.reason : null}
