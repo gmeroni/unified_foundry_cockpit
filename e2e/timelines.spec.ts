@@ -222,6 +222,39 @@ test.describe('the board list', () => {
     );
   });
 
+  // RQ-0009. The unit tests pin the level semantics; only a browser proves the
+  // shared buttons reach Portfolio's windowed rows.
+  test('Portfolio Levels 1 and 3 close and reopen every board to its groups and items', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Levels');
+    await page.goto(`${TIMELINES_URL}?view=portfolio`);
+    // Narrow first, for the same windowing reason as the Portfolio origin test above.
+    await page.getByRole('button', { name: 'Boards' }).click();
+    await page.getByRole('checkbox', { name: board.name, exact: true }).check();
+    await page.keyboard.press('Escape');
+    const portfolio = page.getByRole('table', { name: 'Portfolio timeline' });
+    // By row, not exact text: the label reads "#1Discovery" (number and name in one span).
+    const group = portfolio.getByRole('row').filter({ hasText: SEEDED_ROW_NAMES.gDisc });
+    const item = portfolio.getByRole('row').filter({ hasText: SEEDED_ROW_NAMES.kickoff });
+    await expect(item).toBeVisible();
+
+    await page.getByRole('button', { name: 'Show level 1' }).click();
+    await expect(page.getByRole('button', { name: 'Show level 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(portfolio.getByRole('link', { name: board.name, exact: true })).toBeVisible();
+    await expect(group).toHaveCount(0);
+    await expect(item).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Show level 3' }).click();
+    await expect(group).toBeVisible();
+    await expect(item).toBeVisible();
+  });
+
   test('a board opened from List returns to the List', async ({ page, playwright, baseURL }) => {
     const { board } = await seed(playwright, baseURL as string, 'Harbour Origin');
     await page.goto(TIMELINES_URL);

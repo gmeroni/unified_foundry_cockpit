@@ -273,7 +273,7 @@ It carries navigation only. No save state, no board controls.
 **Portfolio** replaces the table with a read-only Gantt (§4) of every board:
 
 ```
-│ List │ Portfolio │  Boards ⌄  Owner ⌄  Co-owner ⌄  Status ⌄   ☑ Dependencies   − Month ⌄ +  Today  Fit
+│ List │ Portfolio │  Boards ⌄  Owner ⌄  Co-owner ⌄  Status ⌄   ☑ Dependencies  [1][2][3]   − Month ⌄ +  Today  Fit
 ┌ gutter 280 ──────────────┬┬ timeline ───────────────────────────────────────────────┐
 │ Name                     ││ 2027                                                    │ 56
 │ ▸ Harbour Intake  42     ││   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   (ink bracket)        │ 36
@@ -283,7 +283,15 @@ It carries navigation only. No save state, no board controls.
 ```
 
 - Gutter: name only, chevrons, leaf count after board names. No checkboxes, no grips,
-  no handles, no row menu beyond "Open board".
+  no handles, no row menu beyond "Open board". Board rows and group rows with items
+  carry a chevron ("{name}, expand/collapse board|group", `aria-expanded`); a group
+  with no items keeps the chevron's space so labels line up.
+- Levels 1 2 3: the board's own "Show levels" group (§3.3, `ui/LevelButtons.tsx`),
+  for readers and writers. 1 = boards only, 2 = + groups, 3 = + items (sub-items are
+  never listed). A press applies to every live board whatever the filters, and
+  rewrites the per-user `portfolioCollapsed` pref (board and group ids, localStorage,
+  no server call). A chevron afterwards toggles its own row and the pressed button
+  clears, as on the board (RQ-0009).
 - Board rows use the group-row geometry (36px) with an ink bracket; groups and items
   keep their colours. Boards start collapsed per user (seeded from UF `planClosed`).
 - Windowing without scroll listeners: each board block is one element with

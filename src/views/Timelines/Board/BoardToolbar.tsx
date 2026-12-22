@@ -3,7 +3,8 @@
 // The board toolbar (design.md §3.3, §11.3): one 40 px row of 32 px controls.
 //
 // LEFT GROUP, ALWAYS: Undo, Redo, the view switch, search, Filters, Clear filters,
-// the sort chip, Levels 1 2 3 and New item (writers).
+// the sort chip, Levels 1 2 3 (ui/LevelButtons.tsx, shared with Portfolio) and
+// New item (writers).
 //
 // THE SORT CHIP IS THE SORT'S HOME. A column sort lives in a header button, and a
 // layout can hide that header (Gantt-only) or scroll it away (split), so the state
@@ -46,6 +47,7 @@ import { useBoard, useBoardApi } from '@/state/timelines';
 import type { TimeScale, ViewMode, ViewPrefs } from '@/state/timelines';
 import { useElementWidth } from '../hooks/useElementWidth';
 import { Legend } from '../ui/Legend';
+import { LevelButtons } from '../ui/LevelButtons';
 import { DateInput } from '../ui/DateInput';
 import { PeopleFilter } from '../ui/PersonPicker';
 import type { GanttApi } from '../Gantt/ganttApi';
@@ -449,22 +451,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
           </>
         ) : null}
 
-        <div className="tl-toolbar__levels" role="group" aria-label="Show levels">
-          {([1, 2, 3] as const).map((n) => (
-            <button
-              key={n}
-              type="button"
-              className="ui-btn ui-btn--ghost ui-btn--sm tl-levelbtn"
-              aria-pressed={level === n}
-              aria-label={`Show level ${n}`}
-              title={`Show level ${n}`}
-              disabled={disabled}
-              onClick={() => setLevel(n)}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
+        <LevelButtons level={level} onLevel={setLevel} disabled={disabled} />
 
         {canEdit ? (
           <Button

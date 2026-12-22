@@ -41,3 +41,24 @@ describe('toggleAllGroups', () => {
     expect(toggleAllGroups(tree, ['g1', 'a'])).toEqual(['a']);
   });
 });
+
+describe('LevelTree', () => {
+  it('works over a plain {order, isLeaf} object, not only a TlTree', () => {
+    // p > g > i ; q (a leaf at depth 1)
+    const leaves = new Set(['i', 'q']);
+    const plain = {
+      order: [
+        { id: 'p', level: 1 },
+        { id: 'g', level: 2 },
+        { id: 'i', level: 3 },
+        { id: 'q', level: 1 },
+      ],
+      isLeaf: (id: string) => leaves.has(id),
+    };
+    expect(collapsedForLevel(plain, 1)).toEqual(['p', 'g']);
+    expect(collapsedForLevel(plain, 2)).toEqual(['g']);
+    expect(shownLevel(plain, ['g'])).toBe(2);
+    expect(shownLevel(plain, ['p'])).toBeNull();
+    expect(toggleAllGroups(plain, [])).toEqual(['p']);
+  });
+});

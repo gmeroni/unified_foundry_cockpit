@@ -1,5 +1,5 @@
 // Portfolio model: board bars from leaves, groups and items beneath, filters,
-// collapse, axis, links. Invented data.
+// collapse (boards and groups), the Levels tree, axis, links. Invented data.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,8 +8,10 @@ import {
   buildPortfolioLines,
   chunkRanges,
   emptyFilter,
+  portfolioLevelTree,
 } from './portfolioModel';
 import type { PBoard, PRow, PortfolioData } from './portfolioModel';
+import { collapsedForLevel, shownLevel } from '../Board/levels';
 
 const board = (id: string, name: string, position: number, over: Partial<PBoard> = {}): PBoard => ({
   id,
@@ -143,6 +145,91 @@ describe('buildPortfolioLines', () => {
         '2026-03-04',
       ).map((x) => x.name),
     ).toEqual(['Harbour Intake', 'g1', 'i1']);
+  });
+});
+
+describe('group collapse', () => {
+  it('hides the items of a collapsed group and keeps the group line', () => {
+    const l = buildPortfolioLines(data, emptyFilter(), new Set(['g1']), '2026-03-04');
+    expect(l.map((x) => [x.kind, x.name])).toEqual([
+      ['board', 'Harbour Intake'],
+      ['group', 'g1'],
+      ['board', 'Pier Works'],
+      ['group', 'g2'],
+      ['item', 'j1'],
+    ]);
+    const g1 = l[1];
+    expect(g1.collapsed).toBe(true);
+    expect(g1.childCount).toBe(2);
+    expect(l[3].collapsed).toBe(false);
+  });
+
+  it('counts only the items a filter keeps', () => {
+    const l = buildPortfolioLines(
+      data,
+      { ...emptyFilter(), owners: ['p2'] },
+      new Set(),
+      '2026-03-04',
+    );
+    expect(l.find((x) => x.name === 'g1')?.childCount).toBe(1);
+  });
+});
+
+describe('portfolioLevelTree', () => {
+  // data, plus: an empty group on b2, a sub-item under i1, and a row on the archived board.
+  const wider: PortfolioData = {
+    ...data,
+    rows: [
+      ...data.rows,
+      row({ id: 'g3', boardId: 'b2' }),
+      row({ id: 's1', boardId: 'b1', parentId: 'i1', level: 3 }),
+      row({ id: 'gx', boardId: 'b9' }),
+    ],
+  };
+  const tree = portfolioLevelTree(wider);
+
+  it('puts boards at depth 1, groups at 2 and items at 3, in display order', () => {
+    expect(tree.order).toEqual([
+      { id: 'b1', level: 1 },
+      { id: 'g1', level: 2 },
+      { id: 'i1', level: 3 },
+      { id: 'i2', level: 3 },
+      { id: 'b2', level: 1 },
+      { id: 'g2', level: 2 },
+      { id: 'j1', level: 3 },
+      { id: 'g3', level: 2 },
+    ]);
+  });
+
+  it('treats items as leaves (sub-items are not listed), and an empty group as a leaf', () => {
+    expect(tree.isLeaf('b1')).toBe(false);
+    expect(tree.isLeaf('g1')).toBe(false);
+    expect(tree.isLeaf('i1')).toBe(true);
+    expect(tree.isLeaf('g3')).toBe(true);
+    expect(tree.order.some((r) => r.id === 's1')).toBe(false);
+  });
+
+  it('leaves out archived boards and their rows', () => {
+    expect(tree.order.some((r) => r.id === 'b9' || r.id === 'gx')).toBe(false);
+  });
+
+  it('gives level 1 = boards only, 2 = + groups, 3 = + items', () => {
+    expect(collapsedForLevel(tree, 1)).toEqual(['b1', 'g1', 'b2', 'g2']);
+    expect(collapsedForLevel(tree, 2)).toEqual(['g1', 'g2']);
+    expect(collapsedForLevel(tree, 3)).toEqual([]);
+    const at = (lv: 1 | 2 | 3) =>
+      buildPortfolioLines(wider, emptyFilter(), new Set(collapsedForLevel(tree, lv)), '2026-03-04')
+        .map((x) => x.kind)
+        .join(',');
+    expect(at(1)).toBe('board,board');
+    expect(at(2)).toBe('board,group,board,group,group');
+    expect(at(3)).toBe('board,group,item,item,board,group,item,group');
+  });
+
+  it('names the uniform level, and none once one row is toggled by hand', () => {
+    expect(shownLevel(tree, [])).toBe(3);
+    expect(shownLevel(tree, ['g1', 'g2'])).toBe(2);
+    expect(shownLevel(tree, ['g2'])).toBeNull();
   });
 });
 
