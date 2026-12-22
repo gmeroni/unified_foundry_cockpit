@@ -97,9 +97,17 @@ describe('collapsible panels', () => {
     expect(toggle('Dataset').getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('opens a panel when its rail link is followed, even with the hash unchanged', () => {
-    renderData();
-    const link = screen.getByRole('link', { name: /Dataset/ });
+  // The page has no table of contents any more; the links that open a panel come
+  // from the hero, the Contracting Gantt and the address bar. One on the page
+  // stands in for them: the listener is on the document, not on a component.
+  it('opens a panel when a same-page link to it is followed, even with the hash unchanged', () => {
+    render(
+      <ToastProvider>
+        <a href="#dataset">Go to the dataset</a>
+        <Data />
+      </ToastProvider>,
+    );
+    const link = screen.getByRole('link', { name: 'Go to the dataset' });
     fireEvent.click(link);
     expect(toggle('Dataset').getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(toggle('Dataset'));

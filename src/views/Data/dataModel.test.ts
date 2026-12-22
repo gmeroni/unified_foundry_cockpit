@@ -428,7 +428,7 @@ describe('the prose', () => {
   // eyebrow counts the same array. A seventh panel cannot arrive half-registered.
   it('counts the panels from the array that renders them', () => {
     expect(build().eyebrow).toBe('Financials settings · 6 panels · shared, not per-user');
-    expect(build().railNote).toMatch(/^These six panels are shared state\./);
+    expect(build().costNote).toMatch(/^These six panels are shared state\./);
   });
 
   // The DevOps conversion is Delivery Monitor's setting now (/plans/settings).

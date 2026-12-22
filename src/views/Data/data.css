@@ -1,6 +1,6 @@
 /*
- * data.css — Data & Settings: the five numbered panels, the two registers, the
- * business-day quarters, and the rail.
+ * data.css — Financials settings: the six numbered panels, the registers, the
+ * business-day strip, and the save-cost strip above them.
  *
  * WHAT IS NOT HERE, BECAUSE IT ALREADY EXISTS: the hero, the figures strip,
  * the soft band and the section head (components/ui/page.css, behind
@@ -12,105 +12,78 @@
  * sheets into one cascade this week and a second `.panel` or `.toc` would win
  * or lose on import order with no error anywhere.
  *
- * THE MEASURE IS THE WHOLE LAYOUT ARGUMENT. DESIGN.md makes this screen the
- * one deliberate exception to "reclaimed width becomes a second region": a
- * label, its control and its help line are one object about forty characters
- * wide, and a form stretched to a 2552px container puts the help line two feet
- * from the field. So the form column is `.meas` (1240) at every width, and the
- * width a wide screen reclaims goes to the rail, which is the only thing on
- * this page that benefits from being beside the form rather than under it.
+ * THE WIDTH GOES TO THE PANELS, AS TWO REGIONS, NOT AS LONGER FIELDS. This
+ * page used to be DESIGN.md's one exception to "reclaimed width becomes a
+ * second region": a 1240 form measure and a rail. The rail was a table of
+ * contents and the save-cost card, and once the panels folded to one line each
+ * the table of contents was the panels' own headers printed again beside them.
+ * So the rail is gone, the card is a strip above the panels, and from 1400 the
+ * second region is INSIDE each open panel: its description and footnote on the
+ * left, its controls on the right. A label, its control and its help line are
+ * still one object about forty characters wide; what changed is that the
+ * paragraph explaining the panel no longer sits on top of it.
  *
- * MEASURED IN THE MOCKUP AND NOT RE-LITIGATED HERE: this screen earns no
- * ultrawide dividend of either kind — 5321 / 4734 / 4725px of page at 1280 /
- * 1920 / 3440, with the whole saving spent by 1920, because the two fieldsets
- * and the business-day quarters go side by side at 900 and there is nothing
- * left to unstack. What 3440 buys is a rail that stays with you down 4700px.
- * A settings page is the one screen in the product that should not have to
- * justify an ultrawide, and this one does not try.
+ * ONE VERTICAL LINE THROUGH THE PAGE. The band above is `.band__cols`: a 400px
+ * copy column, then its figures. The strip and every open panel split on the
+ * same line — their left column is 400px less the card's own padding, and
+ * their gap is the band's gap — so the band's rate table, the strip's figures
+ * and each panel's controls start at one x. Measured at 1536 before the change:
+ * the band's table at 517, and the panel column ending at 1017 with the rail
+ * at 1050.
+ *
+ * WHAT IT COSTS, MEASURED: nothing below 1400, where a panel stacks and its
+ * controls take the full width (1125px at 1280, against 1122 with two panels
+ * open before and 632 with one). From 1400 the controls get ~840–910px to 2559
+ * (906 at 1536, 888 at 1920) — the width they were tuned at in the rail
+ * layout, so no table re-wraps — and 1292 at 3440. The page is ~200px shorter
+ * at 1536 with two panels open.
  */
 
 /* ---------------------------------------------------------------------- */
-/* The two-region grid                                                     */
+/* The column                                                              */
 /* ---------------------------------------------------------------------- */
 
-/* NOT `.layout`, AND THE REASON IS THE GRID RATHER THAN THE CONTAINER.
-   The container and the nav are --page-wide at 2560+ on every route, this one
-   included. `.layout` would spend that on a content column and a wide rail;
-   this screen's form column is a pinned 1240 measure, so it declares its own
-   grid. At 2560+ AppShell.css caps this grid, like the hero above it, at
-   --page-col and aligns it left (`.shell__content > :not(.layout):not(.meas)`),
-   so hero, band and grid share ONE left edge, the wordmark's, and 1240 + gap +
-   rail fills the cap. The breakpoints are the same two literals app.css uses,
-   for the same reason: a custom property cannot appear in a media query's
-   condition. */
-.data-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-6);
-  align-items: start;
+/* THE SPLIT, AS NUMBERS EVERY TWO-REGION BOX ON THIS PAGE READS. `--dsplit-side`
+   is the band's 400px copy column less a card's padding (app.css `.card`,
+   --sp-5), because the strip and the panels are cards and the band is not;
+   `--dsplit-gap` is `.band__cols`' own gap, copied rather than shared because
+   page.css declares it as a value and not a property. If either of those
+   moves, this one line moves with it or the three x's stop agreeing — and
+   nothing fails, they just stop lining up. */
+.data-main {
+  --dsplit-side: calc(400px - var(--sp-5));
+  --dsplit-gap: clamp(var(--sp-6), 3vw, var(--sp-7));
+}
+
+/* A panel is a `.card` with a keyline and the strip is not, so a panel's column
+   is one pixel narrower or its controls land 1px right of the band's table
+   (measured: 518 against 517 at 1536). */
+.data-main .dpanel {
+  --dsplit-side: calc(400px - var(--sp-5) - 1px);
 }
 
 /* `.band + .layout` is in page.css's rhythm rule and this is not a `.layout`,
-   so the one gap between the band and the grid is declared here. ONE
+   so the one gap between the band and the column is declared here. ONE
    DIRECTION ONLY, same as the shared rule: a trailing margin on the band and a
    leading one here is two gaps where the page asks for one. */
-.band + .data-layout {
+.band + .data-main {
   margin-top: clamp(var(--sp-5), 2.2vw, var(--sp-7));
 }
 
-@media (min-width: 1400px) {
-  .data-layout {
-    grid-template-columns: minmax(0, 1240px) var(--rail-w);
-  }
-}
-
-/* At the ultrawide step the form column is PINNED rather than capped — the
-   container is wide enough that `minmax(0, 1240px)` and `1240px` are the same
-   track, and writing the fixed value says the thing this screen is about. */
-@media (min-width: 2560px) {
-  .data-layout {
-    grid-template-columns: 1240px minmax(var(--rail-w), 1fr);
-    gap: var(--sp-8);
-  }
-}
-
-/* A STICKY BOX CANNOT TRAVEL INSIDE A BOX ITS OWN HEIGHT. `align-items: start`
-   above collapses the aside to its content, which makes `position: sticky` on
-   the rail completely inert — and a full-page screenshot paints a sticky
-   element once, at its start position, so an inert rail and a working one are
-   the same picture. This is the same pair of rules `.layout` carries in
-   app.css, and it is copied rather than borrowed because borrowing would mean
-   taking `.layout` and its container behaviour with it. */
-.data-layout > aside {
-  align-self: stretch;
-}
-
-/* BELOW 1400 THE RAIL GOES ABOVE THE FORM, NOT UNDER IT, AND THAT IS A
-   MEASUREMENT. One column is the layout at this product's primary viewport,
-   and the page is 4709px tall at 1280 — so a table of contents in source
-   order lands at about 4100px, under every one of the five panels it indexes.
-   A jump list you reach by scrolling past everything in it is not a jump
-   list. Above the form it is the first thing on the page after the argument
-   band, which is where somebody who opened this screen to change one rate
-   wants it.
-   `order` AND NOT A SECOND DOM POSITION: the reading order for a screen
-   reader and for a keyboard stays source order, which is the order the
-   headings are in, and only the visual order moves. */
-@media (max-width: 1399px) {
-  .data-layout > aside {
-    order: -1;
-  }
-}
-
+/* A PLAIN BLOCK, NOT A GRID ITEM AND NOT `.meas`. The column used to be
+   `.meas` inside a grid track, and `.meas` is `margin-inline: 0 auto`: an auto
+   margin on a grid item switches off `justify-self: stretch`, so the column
+   shrink-wrapped to its widest open panel — 680px of a 946px track with only
+   the Work Order registry open, 1172 of 1240 at 3440 with two open — and
+   changed width as panels opened and closed. Here it is a direct child of
+   `.shell__content` and fills it; at 2560+ AppShell.css caps it at
+   --page-col and aligns it left, like the hero and the band.
+   /plans/settings still takes `.meas data-col` for its one panel, and this
+   rule is the stack only. */
 .data-col {
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
-  /* `.meas` is `margin-inline: auto`, which is right for a measure that is the
-     whole page and wrong for one that is a grid track: the track is already
-     1240 at the width where the cap binds, so the auto margins resolve to
-     zero and the column keeps the page's left edge. Stated because it looks
-     like a rule that should be here and is not. */
 }
 
 /* ---------------------------------------------------------------------- */
@@ -119,7 +92,7 @@
 
 /* `scroll-margin-top` IS THE FLOATING NAV'S, not a round number. The bar is
    `--topbar-h` tall and parks `--sp-3` from the top, which is exactly
-   `--nav-dock`; without this, following a table-of-contents link lands the
+   `--nav-dock`; without this, following a link to a panel (`#wo`) lands the
    panel's number under the bar. */
 .dpanel {
   scroll-margin-top: calc(var(--nav-dock) + var(--sp-4));
@@ -230,6 +203,60 @@
   .dpanel__s,
   .dpanel__c {
     transition: none;
+  }
+}
+
+/* The number and the title, one object: the left cell of the header once the
+   panel splits, and the first flex item before it does. */
+.dpanel__id {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+/* TWO REGIONS FROM 1400, THE BAND'S SHAPE. The header lays its title over the
+   left column and its summary over the right, so six closed panels read as a
+   two-column list of name and state; open, the description and the footnote
+   take the left column and the controls the right (`--dsplit-*`, top of this
+   file, put the right column on the band's figures edge).
+   1400 AND NOT THE BAND'S 1100: at 1280 the right column would be ~710px and
+   the Work Order term (Owner, Start, End) wraps again, which is the bug this
+   layout was built to fix. Stacked, the controls get the full 1125. The
+   description and the controls start on one line, so both take --sp-5 above
+   them; the footnote keeps its keyline and sits under the description, which
+   is where its sentence about consequences is read with the reason for them. */
+@media (min-width: 1400px) {
+  .dpanel--collapsible .dpanel__h {
+    display: grid;
+    grid-template-columns: var(--dsplit-side, 376px) minmax(0, 1fr) auto;
+    column-gap: var(--dsplit-gap, var(--sp-6));
+  }
+
+  .dpanel__in {
+    display: grid;
+    grid-template-columns: var(--dsplit-side, 376px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'd b'
+      'f b';
+    column-gap: var(--dsplit-gap, var(--sp-6));
+    align-items: start;
+  }
+
+  .dpanel__in > .dpanel__d {
+    grid-area: d;
+    margin-top: var(--sp-5);
+  }
+
+  .dpanel__in > .dpanel__b {
+    grid-area: b;
+    min-width: 0;
+  }
+
+  .dpanel__in > .dpanel__f {
+    grid-area: f;
   }
 }
 
@@ -1013,80 +1040,8 @@
 }
 
 /* ---------------------------------------------------------------------- */
-/* The rail                                                                */
+/* What a save here costs: the strip above the panels                      */
 /* ---------------------------------------------------------------------- */
-
-/* A MEASURE, BECAUSE BELOW 1400 THIS IS NOT A RAIL. The grid is one column
-   until 1400, so the aside stacks under a 1240 form column at full width, and
-   a two-column property list 1240px wide puts a key a foot from its value —
-   the exact failure the measure exists to prevent, reproduced in the component
-   that argues for it. */
-.drail {
-  position: sticky;
-  top: calc(var(--nav-dock) + var(--sp-4));
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-  max-width: 460px;
-}
-
-.dtoc {
-  padding: var(--sp-4) var(--sp-5);
-  border: var(--keyline);
-  border-radius: var(--r-card);
-  background: var(--c-surface);
-}
-
-.dtoc__t {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--c-text-faint);
-}
-
-.dtoc__a {
-  display: flex;
-  gap: var(--sp-3);
-  padding: var(--sp-2) 0;
-  font-size: var(--fs-md);
-  color: var(--c-text-muted);
-  text-decoration: none;
-  border-bottom: var(--keyline);
-}
-
-.dtoc__a:first-of-type {
-  margin-top: var(--sp-2);
-  border-top: var(--keyline);
-}
-
-.dtoc__a:last-of-type {
-  border-bottom: 0;
-}
-
-.dtoc__a b {
-  font-weight: 400;
-  font-size: var(--fs-sm);
-  color: var(--c-text-faint);
-}
-
-.dtoc__a:hover {
-  color: var(--c-text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* WHERE YOU ARE IS INK AND WEIGHT, NOT A FILL — the same decision the top nav
-   makes for its own active link, and for the same reason: a tinted pill here
-   is the same object as the one filled pill the direction allows one of. The
-   ordinal goes with it, so the marker is two channels wide. */
-.dtoc__a[aria-current] {
-  color: var(--c-accent);
-  font-weight: 500;
-}
-.dtoc__a[aria-current] b {
-  color: var(--c-accent);
-}
 
 /* THE INVERSE SURFACE, AND ITS INK IS A TOKEN AND NOT --c-text. DESIGN.md
    rule 8: `background: var(--c-text)` is the quietest mark on a white page and
@@ -1096,12 +1051,25 @@
    It is a copy of the Cockpit's `.rail`, which is deliberate and is in the
    report: page.css records that a rail is CONTENT and not furniture, so the
    navy card is not shared — and this is the second screen to want one, which
-   is the condition that file sets for extracting it. */
+   is the condition that file sets for extracting it.
+   A STRIP, NOT A RAIL, since the table of contents beside it went (SaveCost.tsx
+   says why). From 1400 it splits on the same line as the band and the panels:
+   the claim in the left column, the property list from the band's figures
+   edge. Stacked, the list runs under the sentence. */
 .dcost {
+  display: grid;
+  gap: var(--sp-5) var(--dsplit-gap, var(--sp-6));
   padding: var(--sp-5);
   border-radius: var(--r-card);
   background: var(--c-brand-dark);
   color: var(--c-on-brand);
+}
+
+@media (min-width: 1400px) {
+  .dcost {
+    grid-template-columns: var(--dsplit-side, 376px) minmax(0, 1fr);
+    align-items: start;
+  }
 }
 
 .dcost__h {
@@ -1113,13 +1081,23 @@
 }
 
 .dcost__p {
+  max-width: 60ch;
   margin-top: var(--sp-3);
   font-size: var(--fs-md);
   color: var(--c-on-brand-quiet);
 }
 
+/* KEY AND VALUE STAY ONE ROW, AND THE ROWS FLOW INTO COLUMNS. A key a foot from
+   its value is the failure the old rail's 460px cap existed to prevent, so a
+   row never grows past ~1.5 of its minimum: three columns from 1280 to 2559,
+   four at 3440. The rule is ABOVE each row, so the first line of every column starts
+   the list at one height and a short last line needs no rule under it. */
 .dpl {
-  margin-top: var(--sp-5);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  column-gap: var(--sp-6);
+  align-content: start;
+  margin: 0;
 }
 
 .dpl__r {
@@ -1129,11 +1107,7 @@
   gap: var(--sp-4);
   padding: var(--sp-2) 0;
   font-size: var(--fs-md);
-  border-bottom: 1px solid color-mix(in srgb, var(--c-on-brand) 14%, transparent);
-}
-
-.dpl__r:last-child {
-  border-bottom: 0;
+  border-top: 1px solid color-mix(in srgb, var(--c-on-brand) 14%, transparent);
 }
 
 .dpl__k {
@@ -1147,7 +1121,7 @@
 
 /* NOT --c-deficit. An ink tuned to read on white measures 1.96:1 on this
    ground; --c-deficit-on-brand is the token that exists for exactly this and
-   clears 6.25 light / 4.57 dark on the rail. */
+   clears 6.25 light / 4.57 dark on the navy card. */
 .dpl__v--neg {
   color: var(--c-deficit-on-brand);
 }
@@ -1156,12 +1130,10 @@
 /* Reduced motion                                                          */
 /* ---------------------------------------------------------------------- */
 
-/* The only motion on this screen is the browser's own smooth scroll to a
-   table-of-contents anchor, and styles/app.css already turns that off under
-   `prefers-reduced-motion`. The table-of-contents marker changes colour with
-   no transition on purpose: a 150ms fade on a marker that moves while you
-   scroll reads as lag, and a reduced-motion reader would need a second design
-   for it rather than a disabled one. */
+/* The motion on this screen is a panel opening (Collapse, which honours
+   `prefers-reduced-motion` itself), the chevron and summary transitions above
+   (switched off under it), and the scroll to a linked panel, which
+   panelState.tsx makes instant under it. */
 
 /* ---------------------------------------------------------------------- */
 /* 05 · Project names                                                      */

@@ -13,7 +13,7 @@
 // JSON, not an array, or unreadable is "nothing open" — never a throw during
 // render, which would take the whole page down for a stale preference.
 //
-// A LINK TO A PANEL OPENS IT. `#days` from the rail, from the hero's "Fix the rate
+// A LINK TO A PANEL OPENS IT. `#wo` from Contracting's Gantt, the hero's "Fix the rate
 // card", from an address bar or the back button must land on content, not on a
 // closed header. The native anchor jump fires `hashchange` only when the hash
 // CHANGES, so clicking `#rates` a second time (after closing it, hash unchanged)

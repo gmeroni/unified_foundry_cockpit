@@ -16,9 +16,9 @@
 // would switch it back on — because a control whose only state is "grey" has
 // told the reader nothing, and the grey is the one pixel nothing measures.
 //
-// THE PANEL IS NUMBERED AND THE NUMBER IS AN ANCHOR. The rail's table of
-// contents and these heads read the same `PANELS` array in dataModel.ts, so a
-// panel cannot be on the page and missing from the list.
+// THE PANEL IS NUMBERED AND THE NUMBER IS AN ANCHOR. Its id is the `#id` a link
+// opens it by (panelState.tsx), and the number and title come from the `PANELS`
+// array in dataModel.ts, so the order cannot drift from the list.
 //
 // EVERY PANEL ON THIS PAGE COLLAPSES, and the header is the disclosure: a <button
 // aria-expanded aria-controls> inside the <h3> (the accessible accordion
@@ -27,6 +27,14 @@
 // open a panel live in panelState.tsx; the summaries are computed in
 // dataModel.ts. The description, the body and the footnote all sit inside the
 // Collapse, so a closed panel is one row.
+//
+// OPEN, A WIDE PANEL IS TWO REGIONS. `.dpanel__in` puts the description and the
+// footnote in a left column and the controls in a right one from 1400 (data.css),
+// and the header's number-and-title sits over the left column and its summary
+// over the right, so six closed panels read as a two-column list. The DOM order
+// stays description, controls, footnote — the order a screen reader and the
+// stacked layout read them in; only the grid places the footnote under the
+// description.
 //
 // ONE PANEL IS HOSTED ELSEWHERE, and the type says so. The DevOps conversion is
 // built from this furniture but renders on Delivery Monitor's settings page
@@ -97,26 +105,28 @@ export function Panel({ id, title, description, footnote, children }: PanelProps
       aria-labelledby={headingId}
     >
       <div className="dpanel__h">
-        <span className="dpanel__n num" aria-hidden="true">
-          {meta.n}
-        </span>
-        {/* THE HEADING CONTAINS THE BUTTON, and the button holds only the title:
-            the heading's name stays exactly "Work Order registry" open or
-            closed (the e2e landmark), and the summary is read as the button's
-            description rather than glued into its name. The button's ::after
-            stretches over the whole header, so the row is the target. */}
-        <Heading className="dpanel__t" id={headingId}>
-          <button
-            type="button"
-            className="dpanel__tg"
-            aria-expanded={open}
-            aria-controls={bodyId}
-            aria-describedby={summaryId}
-            onClick={() => panels.toggle(id as PanelId)}
-          >
-            {name}
-          </button>
-        </Heading>
+        <div className="dpanel__id">
+          <span className="dpanel__n num" aria-hidden="true">
+            {meta.n}
+          </span>
+          {/* THE HEADING CONTAINS THE BUTTON, and the button holds only the title:
+              the heading's name stays exactly "Work Order registry" open or
+              closed (the e2e landmark), and the summary is read as the button's
+              description rather than glued into its name. The button's ::after
+              stretches over the whole header, so the row is the target. */}
+          <Heading className="dpanel__t" id={headingId}>
+            <button
+              type="button"
+              className="dpanel__tg"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              aria-describedby={summaryId}
+              onClick={() => panels.toggle(id as PanelId)}
+            >
+              {name}
+            </button>
+          </Heading>
+        </div>
         <span className="dpanel__s" id={summaryId}>
           {panels.summaries[id as PanelId]}
         </span>
@@ -125,7 +135,7 @@ export function Panel({ id, title, description, footnote, children }: PanelProps
         </span>
       </div>
       <Collapse open={open} id={bodyId} className="dpanel__wrap">
-        {body}
+        <div className="dpanel__in">{body}</div>
       </Collapse>
     </section>
   );

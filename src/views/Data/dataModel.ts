@@ -7,8 +7,8 @@
 // projects" is a claim about the store, and the mockup it comes from carried
 // four claims that are FALSE of this app's real data — the whole list is at the
 // bottom of this comment. So nothing in views/Data/*.tsx derives anything: the
-// hero's headline, the band's claim, every panel footnote, the rail's property
-// list and each control's disabled reason come out of `buildDataModel` in one
+// hero's headline, the band's claim, every panel footnote, the save-cost strip's
+// figures and each control's disabled reason come out of `buildDataModel` in one
 // pass over one snapshot, and they cannot disagree with each other.
 //
 // WHAT THE MOCKUP ASSERTS THAT THE DATA REFUSES (06-data-stripi.html):
@@ -286,8 +286,8 @@ export interface DataModel {
   /** The heading sentence over the "Off the list" block. */
   offListLead: string;
   projectNamesFootnote: string;
-  /** The rail's opening sentence, which names how many panels are shared state. */
-  railNote: string;
+  /** The save-cost strip's opening sentence, which names how many panels are shared state. */
+  costNote: string;
   /**
    * One line per panel, shown in its header (Panel.tsx) so a CLOSED panel still
    * states the one fact you would have opened it to read. A claim, not a label:
@@ -811,7 +811,7 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
     nameConformance: conformance,
     offListLead,
     projectNamesFootnote,
-    railNote: `These ${countWord(PANELS.length)} panels are shared state. There is no per-user copy, no draft, and no undo beyond an export you took yourself.`,
+    costNote: `These ${countWord(PANELS.length)} panels are shared state. There is no per-user copy, no draft, and no undo beyond an export you took yourself.`,
   };
 }
 
