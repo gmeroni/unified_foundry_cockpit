@@ -320,7 +320,7 @@ export function BoardTable(p: BoardTableProps) {
           <EmptyState
             title="No boards yet"
             hint="A board is one plan: groups of items on a timeline. Create one, or ask an admin to import the UF projects."
-            action={<Button onClick={p.onNew}>New board</Button>}
+            action={<Button onClick={p.onNew}>New project plan</Button>}
           />
         ) : (
           <EmptyState title="No boards yet" hint="Boards appear here when a writer creates them." />
