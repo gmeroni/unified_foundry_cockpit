@@ -17,7 +17,14 @@ beforeEach(() => resetRetentionClock());
 describe('maybePurge', () => {
   it('purges on the first call, skips within the hour, purges again after it', async () => {
     const t0 = new Date('2026-12-18T10:00:00.000Z');
-    expect(await maybePurge(db, t0)).toEqual({ changes: 0, ops: 0, rows: 0, boards: 0 });
+    expect(await maybePurge(db, t0)).toEqual({
+      changes: 0,
+      ops: 0,
+      rows: 0,
+      boards: 0,
+      versions: 0,
+      versionBytes: 0,
+    });
     expect(await maybePurge(db, new Date('2026-12-18T10:59:59.000Z'))).toBeNull();
     expect(await maybePurge(db, new Date('2026-12-18T11:00:00.000Z'))).not.toBeNull();
   });

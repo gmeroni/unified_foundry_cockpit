@@ -22,13 +22,14 @@ The product argument, including the privacy exception for person names, is in
 
 ## Routes
 
-| Path                            | What it is                                          |
-| ------------------------------- | --------------------------------------------------- |
-| `/timelines`                    | Home: the boards, as a list or as a portfolio Gantt |
-| `/timelines/[boardId]`          | A board: split, table or Gantt (`?view=`)           |
-| `/timelines/[boardId]/activity` | The board's change history                          |
-| `/timelines/settings`           | People, areas and budget groups (writers)           |
-| `/timelines/people`             | Redirects (307) to `/timelines/settings`            |
+| Path                                | What it is                                          |
+| ----------------------------------- | --------------------------------------------------- |
+| `/timelines`                        | Home: the boards, as a list or as a portfolio Gantt |
+| `/timelines/[boardId]`              | A board: split, table or Gantt (`?view=`)           |
+| `/timelines/[boardId]/activity`     | The board's change history                          |
+| `/timelines/[boardId]/time-machine` | The board's versions, last 30 days, and restore     |
+| `/timelines/settings`               | People, areas and budget groups (writers)           |
+| `/timelines/people`                 | Redirects (307) to `/timelines/settings`            |
 
 They live in the route group `app/(timelines)/`, with their own layout and shell.
 That layout never reads the cockpit snapshot and never runs the boot sequence.
@@ -63,6 +64,7 @@ Row-level tables, none of them in the AppState snapshot or in `CLEAR_ORDER`.
 | `tl_baseline`, `tl_baseline_row`          | Saved snapshots of the dates, for variance                                                         |
 | `tl_board_quotation`                      | The link from a board to a quotation, a soft reference                                             |
 | `tl_change`, `tl_op`                      | The change feed (90 days) and the retry ledger (7 days)                                            |
+| `tl_board_version`                        | The board's state before each editing session, kept 30 days (migration `0015`)                     |
 
 ## Dependency modes
 
@@ -92,25 +94,28 @@ A board is **Automatic** or **Record only** (`tl_board.dependency_mode`: `flexib
 
 All under `/api/timelines/`, all Node runtime, all guarded before any work.
 
-| Method and path                          | Needs                               | Does                                                |
-| ---------------------------------------- | ----------------------------------- | --------------------------------------------------- |
-| `GET access`                             | a session                           | The caller's level, for the shell                   |
-| `GET boards`                             | read                                | Board summaries                                     |
-| `POST boards`                            | write                               | Create a board, optionally copied from another      |
-| `GET boards/:id`                         | read                                | The board, its rows, dependencies and revision      |
-| `POST boards/:id/ops`                    | write (links: and cockpit `viewer`) | Apply a batch of field-level operations             |
-| `GET boards/:id/changes?since=`          | read                                | Changes after a revision, or `{reset: true}`        |
-| `GET boards/:id/activity`                | read                                | Paged history, actors resolved at read time         |
-| `GET boards/:id/baselines/:baselineId`   | read                                | A baseline's rows                                   |
-| `GET boards/:id/export?format=csv\|json` | read                                | A file download                                     |
-| `GET boards/:id/commercial`              | read and cockpit `viewer`           | Quoted, planned, earned and burned effort, forecast |
-| `GET quotations`                         | write and cockpit `viewer`          | Quotations that can be linked                       |
-| `GET portfolio`                          | read                                | Light rows for every board                          |
-| `GET workspace`                          | read                                | People, areas, budget groups, settings              |
-| `POST workspace/ops`                     | write (settings: admin)             | The same envelope, scoped to the workspace          |
-| `GET workspace/changes?since=`           | read                                | The workspace's change feed                         |
-| `GET people/emails`                      | Planning settings Edit              | Work emails by person id; never in the feed         |
-| `PUT people/emails`                      | Planning settings Edit              | Set or clear one person's work email; not logged    |
+| Method and path                               | Needs                               | Does                                                |
+| --------------------------------------------- | ----------------------------------- | --------------------------------------------------- |
+| `GET access`                                  | a session                           | The caller's level, for the shell                   |
+| `GET boards`                                  | read                                | Board summaries                                     |
+| `POST boards`                                 | write                               | Create a board, optionally copied from another      |
+| `GET boards/:id`                              | read                                | The board, its rows, dependencies and revision      |
+| `POST boards/:id/ops`                         | write (links: and cockpit `viewer`) | Apply a batch of field-level operations             |
+| `GET boards/:id/changes?since=`               | read                                | Changes after a revision, or `{reset: true}`        |
+| `GET boards/:id/activity`                     | read                                | Paged history, actors resolved at read time         |
+| `GET boards/:id/versions`                     | read                                | The board's versions from the last 30 days          |
+| `GET boards/:id/versions/:versionId`          | read                                | What restoring that version would change            |
+| `POST boards/:id/versions/:versionId/restore` | write (links need cockpit `viewer`) | Put the board back as it was; one revision          |
+| `GET boards/:id/baselines/:baselineId`        | read                                | A baseline's rows                                   |
+| `GET boards/:id/export?format=csv\|json`      | read                                | A file download                                     |
+| `GET boards/:id/commercial`                   | read and cockpit `viewer`           | Quoted, planned, earned and burned effort, forecast |
+| `GET quotations`                              | write and cockpit `viewer`          | Quotations that can be linked                       |
+| `GET portfolio`                               | read                                | Light rows for every board                          |
+| `GET workspace`                               | read                                | People, areas, budget groups, settings              |
+| `POST workspace/ops`                          | write (settings: admin)             | The same envelope, scoped to the workspace          |
+| `GET workspace/changes?since=`                | read                                | The workspace's change feed                         |
+| `GET people/emails`                           | Planning settings Edit              | Work emails by person id; never in the feed         |
+| `PUT people/emails`                           | Planning settings Edit              | Set or clear one person's work email; not logged    |
 
 The admin API gains a third body shape, `{sub, timelines}`, on `PATCH /api/admin/users`.
 
@@ -119,6 +124,31 @@ from. The server locks the board, applies the batch, and bumps the board's revis
 a field conflicts only if the server's value differs from both the starting value and
 the new one. A batch resent under the same `opId` returns its stored result. Clients
 poll `changes` every 15 seconds while the tab is visible.
+
+## Versions (the time machine)
+
+`db/timelinesVersions.ts` and `db/timelinesRestore.ts`; the header of `db/timelinesOps.ts`
+has the full argument.
+
+- **A version is the board before an editing session.** `runBoardBatch` takes one, inside the
+  batch's transaction, when the board's latest change is missing, is by another person, or is
+  more than 30 minutes old. It is kept only if the batch bumps the revision, so a refused or
+  no-op batch leaves nothing. A version holds the board's fields, its live rows, dependencies and
+  quotation links (`TlVersionPayload`), not baselines.
+- **Restore is ordinary ops.** The server diffs the version against the board now, turns the
+  difference into ops and runs them through the same applier: one transaction, one revision, one
+  set of `tl_change` rows, each stamped `restoredTo`. Every open tab catches up through the
+  usual feed, and Activity shows one line, "X restored the board to …". The batch's opId is
+  `restore-<versionId>.<clientOpId>`, so a resent request replays and a later restore of the
+  same version runs again.
+- **A restore can be undone.** It first takes a version with reason `restore`, which the toast's
+  Undo restore button restores in turn.
+- **What a restore cannot do.** Ops the applier refuses (a person or area since deleted, a
+  quotation link without the cockpit `viewer` role) are reported back and skipped; the rest
+  applies. A live row's number never changes, so a row that history renumbered keeps its new
+  number. An archived board cannot be restored.
+- **Retention.** `purgeExpired` deletes versions older than 30 days with the change feed and logs
+  the count and the bytes freed. There is no per-board cap.
 
 ## How burn is reached
 

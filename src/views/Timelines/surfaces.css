@@ -1379,3 +1379,132 @@
   stroke: var(--tl-link-violated);
   stroke-width: 1.5;
 }
+
+/* ---- Time machine (RQ-0004) ---------------------------------------------- */
+
+.tl-root .tl-tm__intro {
+  max-inline-size: 64ch;
+  margin: 0 0 var(--sp-4);
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+}
+
+/* List and detail side by side; the detail drops below on a narrow screen. */
+.tl-root .tl-tm__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .tl-root .tl-tm__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tl-root .tl-tm__now {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-block-end: var(--keyline);
+  font-size: var(--fs-md);
+}
+
+.tl-root .tl-tm__versions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tl-root .tl-tm__version {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-block-end: var(--keyline);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-align: start;
+  cursor: pointer;
+}
+
+.tl-root .tl-tm__version:hover {
+  background: var(--c-surface-2);
+}
+
+.tl-root .tl-tm__version[aria-pressed='true'] {
+  box-shadow: inset 3px 0 0 var(--c-text);
+  background: var(--c-surface-2);
+  font-weight: 600;
+}
+
+.tl-root .tl-tm__version:focus-visible {
+  outline: 2px solid var(--c-focus-ring);
+  outline-offset: -2px;
+}
+
+.tl-root .tl-tm__detail {
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-root .tl-tm__pane {
+  display: grid;
+  gap: var(--sp-3);
+  justify-items: start;
+  padding-block-start: var(--sp-2);
+}
+
+.tl-root .tl-tm__pane-h {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.tl-root .tl-tm__parts,
+.tl-root .tl-tm__refused {
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+  font-size: var(--fs-md);
+}
+
+.tl-root .tl-tm__parts li + li,
+.tl-root .tl-tm__refused li + li {
+  margin-block-start: var(--sp-1);
+}
+
+.tl-root .tl-tm__rows {
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-tm__hint {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+}
+
+.tl-root .tl-tm__outcome {
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  font-size: var(--fs-md);
+}
+
+.tl-root .tl-tm__outcome p {
+  margin: 0 0 var(--sp-2);
+}
+
+.tl-root .tl-tm__outcome-title {
+  font-weight: 600;
+}

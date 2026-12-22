@@ -699,3 +699,104 @@ test.describe('sync between two people', () => {
     await twoPeopleEdit(browser, api, board, 'audit', 'audit');
   });
 });
+
+// ===========================================================================
+// Time machine (RQ-0004)
+// ===========================================================================
+
+test.describe('the time machine', () => {
+  // A second person's edit opens a new editing session, so the server saves the
+  // board as it stood before it: that version is what this test restores. The
+  // second person also has the board open, to prove a restore reaches an open
+  // tab through the ordinary change feed, with no reload.
+  test('restores a version, offers Undo restore, and the board and Activity show it', async ({
+    page,
+    browser,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Time');
+    const writer = await timelinesApi(playwright, baseURL as string, 'tlWriterViewer');
+    const kickoff = board.rows.kickoff;
+    const ctxB = await browser.newContext({ storageState: PERSONA_STORAGE_STATE.tlWriterViewer });
+    try {
+      const rev = (await readTlBoard(api, board.id)).rev;
+      await applyTlOps(
+        writer,
+        board.id,
+        [
+          {
+            kind: 'row.update',
+            id: kickoff,
+            fields: { name: { from: SEEDED_ROW_NAMES.kickoff, to: 'Renamed by B' } },
+          },
+        ],
+        rev,
+      );
+      const b = await ctxB.newPage();
+      await openBoard(b, board, '?view=table');
+      await expect(tableCell(b, kickoff, 'name')).toHaveText('Renamed by B');
+
+      await openBoard(page, board);
+      await page.getByRole('button', { name: 'Board menu' }).click();
+      await page.getByRole('menuitem', { name: 'Time machine' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Time machine' })).toBeVisible();
+
+      // Newest first: the version taken just before B's rename.
+      const versions = page.getByRole('navigation', { name: 'Versions' }).getByRole('button');
+      await versions.first().click();
+      await expect(page.getByText('Changes 1 row')).toBeVisible();
+      await expect(page.getByText(new RegExp(SEEDED_ROW_NAMES.kickoff))).toBeVisible();
+
+      await page.getByRole('button', { name: 'Restore this version' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toContainText('including other people');
+      await dialog.getByRole('button', { name: 'Restore' }).click();
+      await expect
+        .poll(async () => (await serverRow(api, board, 'kickoff')).name)
+        .toBe(SEEDED_ROW_NAMES.kickoff);
+
+      // B's open board follows through the feed, without a reload.
+      await expect(async () => {
+        await b.evaluate("window.dispatchEvent(new Event('focus'))");
+        await expect(tableCell(b, kickoff, 'name')).toHaveText(SEEDED_ROW_NAMES.kickoff, {
+          timeout: 2_000,
+        });
+      }).toPass({ timeout: 30_000 });
+
+      // Undo restore puts B's rename back. The outcome panel's button, not the
+      // toast's: the toast lasts 8 seconds and B's catch-up above can take longer.
+      await page
+        .getByRole('status', { name: 'Restore result' })
+        .getByRole('button', { name: 'Undo restore' })
+        .click();
+      await expect
+        .poll(async () => (await serverRow(api, board, 'kickoff')).name)
+        .toBe('Renamed by B');
+
+      // Restore again from the list, then look at the board and at Activity.
+      await page.reload();
+      await page
+        .getByRole('navigation', { name: 'Versions' })
+        .getByRole('button', { name: /edits/ })
+        .first()
+        .click();
+      await page.getByRole('button', { name: 'Restore this version' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
+      await expect
+        .poll(async () => (await serverRow(api, board, 'kickoff')).name)
+        .toBe(SEEDED_ROW_NAMES.kickoff);
+
+      await page.getByRole('link', { name: 'Back to the board' }).click();
+      await expect(page.getByRole('treegrid', { name: `${board.name} rows` })).toBeVisible();
+      await expect(tableCell(page, kickoff, 'name')).toHaveText(SEEDED_ROW_NAMES.kickoff);
+      await expect(barOf(page, kickoff)).toBeVisible();
+
+      await page.goto(`${TIMELINES_URL}/${board.id}/activity`);
+      await expect(page.getByText(/restored the board to/).first()).toBeVisible();
+    } finally {
+      await writer.dispose();
+      await ctxB.close();
+    }
+  });
+});

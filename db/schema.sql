@@ -685,6 +685,25 @@ CREATE TABLE tl_op (
 
 CREATE INDEX tl_op_applied_at_idx ON tl_op (applied_at);
 
+-- Board versions for the time machine (migration 0015): the board's editable
+-- state just before each editing session, kept 30 days.
+CREATE TABLE tl_board_version (
+  id         text    PRIMARY KEY,
+  board_id   text    NOT NULL REFERENCES tl_board (id) ON DELETE CASCADE,
+  rev        integer NOT NULL,
+  taken_at   text    NOT NULL,
+  actor      text,
+  reason     text    NOT NULL,
+  row_count  integer NOT NULL,
+  payload    jsonb   NOT NULL,
+  CONSTRAINT tl_board_version_reason_known CHECK (reason IN ('session', 'restore')),
+  CONSTRAINT tl_board_version_rev_non_negative CHECK (rev >= 0),
+  CONSTRAINT tl_board_version_row_count_non_negative CHECK (row_count >= 0)
+);
+
+CREATE INDEX tl_board_version_board_taken_idx ON tl_board_version (board_id, taken_at DESC);
+CREATE INDEX tl_board_version_taken_idx ON tl_board_version (taken_at);
+
 -- ---------------------------------------------------------------------------
 -- Migration bookkeeping. Created by the runner before the first migration, so
 -- it is declared IF NOT EXISTS here too -- this file documents the whole store.

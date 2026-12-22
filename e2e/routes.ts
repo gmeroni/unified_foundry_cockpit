@@ -112,6 +112,9 @@ export const TIMELINES_API = {
   portfolio: '/api/timelines/portfolio',
   workspace: '/api/timelines/workspace',
   workspaceOps: '/api/timelines/workspace/ops',
+  versions: (id: string) => `/api/timelines/boards/${encodeURIComponent(id)}/versions`,
+  restore: (id: string, versionId: string) =>
+    `/api/timelines/boards/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/restore`,
 } as const;
 
 /**

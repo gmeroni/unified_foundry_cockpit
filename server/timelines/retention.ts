@@ -30,6 +30,13 @@ export async function maybePurge(
   try {
     const counts = await purgeExpired(db, now);
     clock.lastRunAt = t;
+    // RQ-0004: versions have no per-board cap, so their size is logged instead
+    // -- the number to watch if a board ever makes them heavy.
+    if (counts.versions > 0) {
+      console.info(
+        `[timelines] retention purged ${counts.versions} board versions (${counts.versionBytes} bytes)`,
+      );
+    }
     return counts;
   } catch (error) {
     console.error('[timelines] retention purge failed:', error);

@@ -14,6 +14,10 @@
 // The key for a group is row + field + actor, and an unrelated line in between
 // does not break it: a person editing two cells alternately still produced two
 // field histories, not four edits.
+//   * A TIME MACHINE RESTORE IS ONE LINE (RQ-0004): every entry whose opId
+//     starts with `restore-` (db/timelinesRestore.ts) collapses to "<actor>
+//     restored the board to <date time>", the time coming from the entries'
+//     `restoredTo`.
 
 import type { TlActivityEntry, TlPerson } from '@/domain/timelines';
 import { TL_STATUS_LABEL } from '@/domain/timelines';
@@ -21,6 +25,8 @@ import { formatDate, toDay, workdays } from '@/engine/timelines';
 import type { DateFormat } from '@/engine/timelines';
 
 export const COALESCE_MS = 10 * 60 * 1000;
+/** Every change a time machine restore writes has an opId with this prefix (db/timelinesRestore.ts). */
+export const RESTORE_OP_PREFIX = 'restore-';
 export const BULK_ROWS = 5;
 
 export type ActivityRange = 'today' | '7' | '30' | '90';
@@ -43,6 +49,8 @@ export interface ActivityContext {
   row(id: string): RowRef | null;
   person(id: string): TlPerson | null;
   dateFormat: DateFormat;
+  /** The workspace zone, for the time in a restore line. Defaults to UTC. */
+  timeZone?: string;
 }
 
 export type ActivityKind =
@@ -53,6 +61,7 @@ export type ActivityKind =
   | 'moved'
   | 'shifted'
   | 'bulk'
+  | 'restoredBoard'
   | 'other';
 
 export interface ActivityLine {
@@ -70,7 +79,7 @@ export interface ActivityLine {
   to: string | null;
   count: number;
   days: number;
-  /** For 'other': the finished sentence tail. */
+  /** For 'other': the finished sentence tail. For 'restoredBoard': the date and time restored to. */
   text: string;
   /** For 'moved': the new parent's name. */
   parentName: string | null;
@@ -235,9 +244,27 @@ export function buildLines(
   const out: ActivityLine[] = [];
   const open = new Map<string, { line: ActivityLine; oldest: number }>();
   const emittedBulk = new Set<string>();
+  const emittedRestore = new Set<string>();
 
   for (const e of entries) {
     const actor = actorOf(e);
+    if (e.opId.startsWith(RESTORE_OP_PREFIX)) {
+      if (emittedRestore.has(e.opId)) continue;
+      emittedRestore.add(e.opId);
+      const tz = ctx.timeZone ?? 'UTC';
+      out.push(
+        blank({
+          key: `restore:${e.opId}`,
+          at: e.at,
+          actor,
+          kind: 'restoredBoard',
+          text: e.restoredTo
+            ? `${formatDate(dayOf(e.restoredTo, tz), ctx.dateFormat)} ${timeOf(e.restoredTo, tz)}`
+            : '',
+        }),
+      );
+      continue;
+    }
     if (e.entity === 'row' && bulk.has(e.opId)) {
       if (emittedBulk.has(e.opId)) continue;
       emittedBulk.add(e.opId);
@@ -371,6 +398,10 @@ export function lineText(l: ActivityLine): string {
       return `${l.actor} shifted ${l.count} rows by ${l.days} working ${Math.abs(l.days) === 1 ? 'day' : 'days'}`;
     case 'bulk':
       return `${l.actor} changed ${l.count} rows`;
+    case 'restoredBoard':
+      return l.text
+        ? `${l.actor} restored the board to ${l.text}`
+        : `${l.actor} restored the board to an earlier version`;
     case 'other':
       return `${l.actor} ${l.text}`;
   }

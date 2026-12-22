@@ -578,3 +578,20 @@ describe('BoardFrame, states', () => {
     expect(screen.getByText('View only')).toBeInTheDocument();
   });
 });
+
+describe('BoardFrame, time machine (RQ-0004)', () => {
+  for (const [who, access] of [
+    ['a writer', WRITE],
+    ['a reader', READ],
+  ] as const) {
+    it(`the board menu offers ${who} Time machine, next to Activity`, async () => {
+      const h = await loadedStore(rows(), [], {}, { access });
+      await mount(h, access);
+      await userEvent.click(screen.getByRole('button', { name: 'Board menu' }));
+      const items = screen.getAllByRole('menuitem').map((i) => i.textContent);
+      expect(items.indexOf('Time machine')).toBe(items.indexOf('Activity') + 1);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Time machine' }));
+      expect(push).toHaveBeenCalledWith('/timelines/b1/time-machine');
+    });
+  }
+});

@@ -32,7 +32,7 @@
 // not even ask.
 
 import { PERSONA_STORAGE_STATE, STORAGE_STATE } from './auth';
-import { applyTlOps, expect, readTlBoard, seedTlBoard, test, timelinesApi } from './fixtures';
+import { applyTlOps, expect, readTlBoard, seedTlBoard, test, timelinesApi, tlId } from './fixtures';
 import { TIMELINES_API, TIMELINES_URL } from './routes';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' } as const;
@@ -199,5 +199,45 @@ test.describe('as a Timelines reader with no cockpit role', () => {
     await expect(page.getByRole('columnheader', { name: 'Quotations' })).toHaveCount(0);
     await expect(page.getByText('Atlas Consolidation')).toHaveCount(0);
     expect(asked, 'a reader without the cockpit must not request commercial data').toEqual([]);
+  });
+});
+
+test.describe('the time machine and quotation links (RQ-0004)', () => {
+  test.use({ storageState: STORAGE_STATE.admin });
+
+  test('restoring a version from before a link was removed brings the strip back', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const board = await linkedBoard(playwright, baseURL as string);
+    const admin = await timelinesApi(playwright, baseURL as string, 'admin');
+    // Another person unlinks it: a new editing session, so the linked board is saved first.
+    const writer = await timelinesApi(playwright, baseURL as string, 'tlWriterViewer');
+    try {
+      const rev = (await readTlBoard(admin, board.id)).rev;
+      await applyTlOps(writer, board.id, [{ kind: 'link.remove', projectId: 'prj-01' }], rev);
+    } finally {
+      await writer.dispose();
+    }
+    await page.goto(`${TIMELINES_URL}/${board.id}`);
+    await expect(page.getByRole('treegrid', { name: `${board.name} rows` })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Commercial' })).toHaveCount(0);
+
+    const list = await admin.get(TIMELINES_API.versions(board.id));
+    const { versions } = (await list.json()) as { versions: { id: string }[] };
+    const res = await admin.post(TIMELINES_API.restore(board.id, versions[0]!.id), {
+      headers: JSON_HEADERS,
+      data: JSON.stringify({ opId: tlId('rs') }),
+    });
+    expect(res.status()).toBe(200);
+    expect(((await res.json()) as { refused: unknown[] }).refused).toEqual([]);
+
+    await page.reload();
+    const strip = page.getByRole('region', { name: 'Commercial' });
+    await expect(strip).toBeVisible();
+    await expect(
+      strip.getByRole('list', { name: 'Linked quotations' }).getByRole('listitem'),
+    ).toHaveText([CHIP]);
   });
 });

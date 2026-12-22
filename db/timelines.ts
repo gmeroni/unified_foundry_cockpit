@@ -212,12 +212,17 @@ export function changeFromDb(r: DbTlChange): TlChange {
     opId?: unknown;
     fields?: unknown;
     after?: unknown;
+    restoredTo?: unknown;
   } | null;
   const fields =
     diff !== null && typeof diff.fields === 'object' && diff.fields !== null
       ? (diff.fields as TlChange['fields'])
       : {};
+  // A time machine restore stamps every change it wrote with the version's
+  // time (db/timelinesRestore.ts); the key is absent everywhere else.
+  const restoredTo = typeof diff?.restoredTo === 'string' ? { restoredTo: diff.restoredTo } : {};
   return {
+    ...restoredTo,
     rev: r.rev,
     seq: r.seq,
     at: r.at,
