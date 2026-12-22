@@ -156,10 +156,10 @@ test.describe('the board list', () => {
     const renamed = `${name} renamed`;
     await page.goto(TIMELINES_URL);
 
-    await page.getByRole('button', { name: 'New board' }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'New board' });
+    await page.getByRole('button', { name: 'New project plan' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'New project plan' });
     await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
-    await dialog.getByRole('button', { name: 'Create board' }).click();
+    await dialog.getByRole('button', { name: 'Create project plan' }).click();
     // Creating opens the new, empty board.
     await expect(page).toHaveURL(/\/timelines\/[A-Za-z0-9_-]{8,}$/);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();

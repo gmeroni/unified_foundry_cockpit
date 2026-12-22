@@ -241,7 +241,7 @@ It carries navigation only. No save state, no board controls.
 54 items are overdue across 9 boards                                   h1 28/300, 40
 16 boards · 467 items · 31 due in the next 14 days                     14 muted, 20
                                                                           16
-│ List │ Portfolio │  ⌕ Find a board            ☐ Show archived (2)   [+ New board]  ⋯   40
+│ List │ Portfolio │  ⌕ Find a board     ☐ Show archived (2)   [+ New project plan]  ⋯   40
                                                                           12
 ┌───────────────────────────────────────────────────────────────────────────────┐ r12 keyline
 │ ⠿  Board ↓           Lead          Dates                  % done        Overdue  Due in 14 d  Items  Quotations          ⋯ │ 40
@@ -268,7 +268,7 @@ It carries navigation only. No save state, no board controls.
   menu offers "Restore board".
 - Row menu (writers): Open, Rename, Duplicate…, Move up, Move down, Archive board,
   Delete board…. Readers: Open, Export CSV.
-- Home "⋯" (right of New board): Deleted boards (writers), Workspace settings (admin).
+- Home "⋯" (right of New project plan): Deleted boards (writers), Workspace settings (admin).
 
 **Portfolio** replaces the table with a read-only Gantt (§4) of every board:
 
@@ -1205,7 +1205,7 @@ listed as `item|items`); never concatenate fragments across these strings.
 | Home h1, no boards     | No boards yet                                                                                                                                                                                                                                                                              |
 | Home note              | {B} boards · {L} items · {D} due in the next 14 days                                                                                                                                                                                                                                       |
 | Home tabs              | List · Portfolio                                                                                                                                                                                                                                                                           |
-| Home toolbar           | Find a board (placeholder) · Show archived ({N}) · New board                                                                                                                                                                                                                               |
+| Home toolbar           | Find a board (placeholder) · Show archived ({N}) · New project plan                                                                                                                                                                                                                        |
 | Home columns           | Board · Lead · Dates · % done · Overdue · Due in 14 d · Items · Effort MD · Quotations                                                                                                                                                                                                     |
 | Home row menu          | Open · Rename · Duplicate… · Move up · Move down · Archive board · Restore board · Delete board… · Export CSV                                                                                                                                                                              |
 | Home "⋯" menu          | Deleted boards · Workspace settings                                                                                                                                                                                                                                                        |
@@ -1306,7 +1306,7 @@ Drawer status line uses the same strings.
 
 | State                | Title                                   | Hint                                                                                                       | Action                    |
 | -------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Home, writer         | No boards yet                           | A board is one plan: groups of items on a timeline. Create one, or ask an admin to import the UF projects. | New board                 |
+| Home, writer         | No boards yet                           | A board is one plan: groups of items on a timeline. Create one, or ask an admin to import the UF projects. | New project plan          |
 | Home, reader         | No boards yet                           | Boards appear here when a writer creates them.                                                             | —                         |
 | Home search          | No board matches “{q}”                  | Check the spelling, or show archived boards.                                                               | Clear search              |
 | Board, writer        | This board has no groups yet            | Groups hold items. Start with one, such as a phase or a workstream.                                        | Add the first group       |
@@ -1329,6 +1329,7 @@ Drawer status line uses the same strings.
 | Delete person              | Title: Delete {name}? · Body: {name} is owner on {a} rows, co-owner on {b} rows and lead of {c} boards. · Reassign to (label) · Nobody: leave those fields empty · Where {new} is already the owner, the co-owner field is cleared. · Reassign and delete · Keep {name} |
 | Delete area                | Title: Delete the area “{name}”? · Body: Its {N} people stay, with no area. · Delete area · Keep area                                                                                                                                                                   |
 | Delete baseline            | Title: Delete the baseline “{name}”? · Body: The plan itself does not change. · Delete baseline · Keep baseline                                                                                                                                                         |
+| Create dialog              | Title: New project plan · Name (label) · Create project plan · Cancel                                                                                                                                                                                                   |
 | Duplicate board            | Title: Duplicate “{name}” · Name (label) · {name} (copy) · Groups only · Groups and items · New ids, internal dependencies remapped, no baselines or ADO ids. · Duplicate board · Cancel                                                                                |
 | Unlink quotation           | applies at once with Undo: "Unlinked {quotation}."                                                                                                                                                                                                                      |
 | Refusal, self link         | An item cannot depend on itself.                                                                                                                                                                                                                                        |

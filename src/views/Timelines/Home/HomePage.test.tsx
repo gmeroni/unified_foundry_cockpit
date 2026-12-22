@@ -173,7 +173,7 @@ describe('HomePage', () => {
       'Items',
     ]);
     expect(headers).not.toContain('Quotations');
-    expect(screen.queryByRole('button', { name: 'New board' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New project plan' })).not.toBeInTheDocument();
   });
 
   it('shows each board\u2019s total effort in MD after Items, "\u2014" when nothing is estimated', async () => {
@@ -200,18 +200,18 @@ describe('HomePage', () => {
     expect(effortCell('Quay Wall')).toHaveTextContent('\u2014');
   });
 
-  it('the writer\u2019s empty state offers New board; the reader\u2019s does not', async () => {
+  it('the writer\u2019s empty state offers New project plan; the reader\u2019s does not', async () => {
     stubServer([]);
     mount();
     expect(await screen.findAllByText('No boards yet')).not.toHaveLength(0);
-    expect(screen.getAllByRole('button', { name: 'New board' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'New project plan' }).length).toBeGreaterThan(0);
     cleanup();
     stubServer([]);
     mount(READ);
     expect(
       await screen.findByText('Boards appear here when a writer creates them.'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'New board' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New project plan' })).not.toBeInTheDocument();
   });
 
   it('a failed load says the list did not load and Retry asks again', async () => {
@@ -289,13 +289,13 @@ describe('HomePage', () => {
     expect(names()).toEqual(['Claims Portal', 'Harbour Intake']);
   });
 
-  it('New board creates through POST and opens the board', async () => {
+  it('New project plan creates through POST and opens the board', async () => {
     const calls: Calls[] = [];
     stubServer([], calls);
     mount();
-    await userEvent.click((await screen.findAllByRole('button', { name: 'New board' }))[0]);
+    await userEvent.click((await screen.findAllByRole('button', { name: 'New project plan' }))[0]);
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Quay Wall');
-    await userEvent.click(screen.getByRole('button', { name: 'Create board' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create project plan' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/timelines/new1'));
     const post = calls.find((c) => c.method === 'POST');
     expect(post?.body).toMatchObject({ name: 'Quay Wall' });
@@ -305,8 +305,8 @@ describe('HomePage', () => {
   it('an empty name is refused in place', async () => {
     stubServer([]);
     mount();
-    await userEvent.click((await screen.findAllByRole('button', { name: 'New board' }))[0]);
-    await userEvent.click(screen.getByRole('button', { name: 'Create board' }));
+    await userEvent.click((await screen.findAllByRole('button', { name: 'New project plan' }))[0]);
+    await userEvent.click(screen.getByRole('button', { name: 'Create project plan' }));
     expect(screen.getByText('Every board needs a name.')).toBeInTheDocument();
   });
 
