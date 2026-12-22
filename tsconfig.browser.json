@@ -29,7 +29,12 @@
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "types": ["vitest/globals", "@testing-library/jest-dom/vitest"]
+    "types": ["vitest/globals", "@testing-library/jest-dom/vitest"],
+    // Like the root project. CI caches the three *.tsbuildinfo files between
+    // runs (.github/workflows/ci.yml, `static`), so a PR re-checks what changed
+    // and not the whole program. tsc compares file CONTENT hashes, not mtimes,
+    // so a fresh checkout does not invalidate it.
+    "incremental": true
   },
   "include": ["src"],
   "exclude": [

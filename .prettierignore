@@ -38,3 +38,5 @@ db/seed.sql
 # Next generates this on every dev/build and owns its formatting.
 next-env.d.ts
 .next
+# A sharded e2e run's per-shard counts (e2e/coverage-floor.ts). Run output.
+e2e-floor-shards
