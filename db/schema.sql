@@ -469,8 +469,11 @@ CREATE TABLE tl_workspace (
   timezone     text    NOT NULL DEFAULT 'Europe/Rome',
   ado_base_url text,
   updated_at   text    NOT NULL,
+  -- migration 0016: the Azure DevOps iteration path pattern (RQ-0005)
+  ado_iteration_pattern text,
   CONSTRAINT tl_workspace_singleton CHECK (id = 'default'),
-  CONSTRAINT tl_workspace_rev_non_negative CHECK (rev >= 0)
+  CONSTRAINT tl_workspace_rev_non_negative CHECK (rev >= 0),
+  CONSTRAINT tl_workspace_ado_iteration_pattern_length CHECK (char_length(ado_iteration_pattern) <= 255)
 );
 
 INSERT INTO tl_workspace (id, rev, timezone, ado_base_url, updated_at)

@@ -60,6 +60,7 @@ import {
   Select,
   Toggle,
 } from '@/components/ui';
+import { ITERATION_PATTERN_TOKENS } from '@/engine/timelines';
 import { useWorkspace, useWorkspaceApi } from '@/state/timelines';
 import { useJsonResource } from '../Activity/useJsonResource';
 import { usePersonEmails } from './usePersonEmails';
@@ -561,6 +562,20 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
                 run(api.getState().updateSettings({ adoBaseUrl: v === '' ? null : v }))
               }
             />
+            <TextSetting
+              label="Azure DevOps iteration path pattern"
+              value={settings.adoIterationPattern ?? ''}
+              help={ITERATION_PATTERN_HELP}
+              onCommit={(v) => {
+                if (v !== '' && !ITERATION_PATTERN_TOKENS.every((t) => v.includes(t))) {
+                  setMessage(ITERATION_PATTERN_REFUSAL);
+                  return false;
+                }
+                return run(
+                  api.getState().updateSettings({ adoIterationPattern: v === '' ? null : v }),
+                );
+              }}
+            />
           </div>
 
           <h3 className="tl-people__h3">Budget groups</h3>
@@ -715,6 +730,13 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
   );
 }
 
+/** Where the Sprint column's Iteration Path comes from (src/engine/timelines/sprint.ts). */
+const ITERATION_PATTERN_HELP =
+  "Fills the Iteration Path from each row's start date. Use {yyyy} for the fiscal year, {pp} for the period (P05) and {sprint} for the sprint (P05.W1W2), for example Programme\\{yyyy}\\{pp}\\{sprint}. Leave it empty to show sprints without a path.";
+
+const ITERATION_PATTERN_REFUSAL =
+  'The iteration path pattern needs {pp} and {sprint}, or every row would get the same path.';
+
 function TextSetting({
   label,
   value,
@@ -723,6 +745,7 @@ function TextSetting({
   hideLabel = false,
   ariaLabel,
   inputMode,
+  help,
 }: {
   label: string;
   value: string;
@@ -731,6 +754,7 @@ function TextSetting({
   hideLabel?: boolean;
   ariaLabel?: string;
   inputMode?: 'decimal' | 'text';
+  help?: string;
 }) {
   return (
     <div className="tl-people__setting">
@@ -742,6 +766,7 @@ function TextSetting({
         defaultValue={value}
         required={required}
         inputMode={inputMode}
+        help={help}
         size="sm"
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur();

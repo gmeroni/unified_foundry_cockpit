@@ -59,7 +59,7 @@ async function mount(
     people: [person('p1', 'Person A', 'a1'), person('p2', 'Person B', null)],
     areas: [{ id: 'a1', name: 'Delivery', position: 1000 }],
     budgetGroups: [{ id: 'g1', name: 'Core', plannedMdTenths: 100 }],
-    settings: { timezone: 'Europe/Rome', adoBaseUrl: null },
+    settings: { timezone: 'Europe/Rome', adoBaseUrl: null, adoIterationPattern: null },
     wrev: 1,
   };
   const store = createWorkspaceStore({ api: server.api });
@@ -135,6 +135,37 @@ describe('PeoplePage', () => {
       within(screen.getByRole('region', { name: 'Workspace settings' })).getByText('Budget groups'),
     ).toBeInTheDocument();
     await waitFor(() => expect(store.getState().settings.timezone).toBe('Europe/London'));
+  });
+
+  it('lets an admin set the iteration path pattern, with its tokens explained', async () => {
+    const { store } = await mount({ level: 'write', admin: true });
+    const field = await screen.findByLabelText('Azure DevOps iteration path pattern');
+    expect(field).toHaveAccessibleDescription(/\{yyyy\}.*\{pp\}.*\{sprint\}/);
+    fireEvent.change(field, { target: { value: ' Programme\\{yyyy}\\{pp}\\{sprint} ' } });
+    fireEvent.blur(field);
+    expect(store.getState().settings.adoIterationPattern).toBe('Programme\\{yyyy}\\{pp}\\{sprint}');
+    // The field re-keys on its stored value, so the committed one is a new element.
+    const saved = screen.getByLabelText('Azure DevOps iteration path pattern');
+    expect(saved).toHaveValue('Programme\\{yyyy}\\{pp}\\{sprint}');
+    fireEvent.change(saved, { target: { value: '' } });
+    fireEvent.blur(saved);
+    expect(store.getState().settings.adoIterationPattern).toBeNull();
+  });
+
+  it('refuses a pattern without {sprint} before it is sent, and says why', async () => {
+    const { store } = await mount({ level: 'write', admin: true });
+    const field = await screen.findByLabelText('Azure DevOps iteration path pattern');
+    fireEvent.change(field, { target: { value: 'Programme\\{yyyy}\\{pp}' } });
+    fireEvent.blur(field);
+    expect(await screen.findByText(/needs \{pp\} and \{sprint\}/)).toBeInTheDocument();
+    expect(store.getState().settings.adoIterationPattern).toBeNull();
+    expect(field).toHaveValue('');
+  });
+
+  it('shows the iteration path pattern to no one but an admin', async () => {
+    await mount({ level: 'write', admin: false });
+    await screen.findByText('2 rows · 1 board');
+    expect(screen.queryByLabelText('Azure DevOps iteration path pattern')).toBeNull();
   });
 
   it('deletes through the reassign dialog, naming where the person is used', async () => {

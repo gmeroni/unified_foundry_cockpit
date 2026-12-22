@@ -27,14 +27,26 @@ const rows = () => [
 
 async function mount(
   ui: (store: Awaited<ReturnType<typeof loadedStore>>) => ReactNode,
-  opts: { read?: boolean; deps?: ReturnType<typeof dep>[]; rows?: ReturnType<typeof rows> } = {},
+  opts: {
+    read?: boolean;
+    deps?: ReturnType<typeof dep>[];
+    rows?: ReturnType<typeof rows>;
+    extra?: ReturnType<typeof leaf>[];
+    pattern?: string;
+  } = {},
 ) {
   const h = await loadedStore(
-    opts.rows ?? rows(),
+    [...(opts.rows ?? rows()), ...(opts.extra ?? [])],
     opts.deps ?? [],
     {},
     opts.read ? { access: READ } : {},
   );
+  if (opts.pattern !== undefined) {
+    h.server.workspace.settings = {
+      ...h.server.workspace.settings,
+      adoIterationPattern: opts.pattern,
+    };
+  }
   const ws = createWorkspaceStore({ api: h.server.api });
   await ws.getState().load();
   const view = render(
@@ -113,6 +125,38 @@ describe('ItemDrawer', () => {
     // DateInput renders a disabled date as text, not an input.
     expect(screen.queryByLabelText('Start')).toBeNull();
     expect(screen.getByText('02/03/26')).toBeInTheDocument();
+  });
+
+  // The testkit's working day 0 is Monday 2026-03-02, ISO week 10: P03.W1W2.
+  const prop = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling;
+
+  it('shows the sprint of a row with a start date and no end date', async () => {
+    await mount(() => <ItemDrawer rowId="s" onClose={() => undefined} canEdit />, {
+      extra: [leaf('s', 'g', 0, null, { num: 4, name: 'Open-ended survey' })],
+    });
+    expect(prop('Sprint')).toHaveTextContent('P03.W1W2');
+  });
+
+  it('shows the sprint the row starts in when it spans into the next period', async () => {
+    // wd(20) is 2026-03-30, ISO week 14: P04.W1W2. The row starts in P03.
+    await mount(() => <ItemDrawer rowId="x" onClose={() => undefined} canEdit />, {
+      extra: [leaf('x', 'g', 0, 20, { num: 4, name: 'Long haul' })],
+    });
+    expect(prop('Sprint')).toHaveTextContent('P03.W1W2');
+  });
+
+  it('shows no Iteration path until a pattern is set', async () => {
+    await mount(() => <ItemDrawer rowId="a" onClose={() => undefined} canEdit />);
+    expect(screen.queryByText('Iteration path', { selector: 'dt' })).toBeNull();
+  });
+
+  it('shows the Iteration path once a pattern is set', async () => {
+    await mount(() => <ItemDrawer rowId="x" onClose={() => undefined} canEdit={false} />, {
+      read: true,
+      extra: [leaf('x', 'g', 0, 20, { num: 4, name: 'Long haul' })],
+      pattern: 'Programme\\{yyyy}\\{pp}\\{sprint}',
+    });
+    expect(prop('Iteration path')).toHaveTextContent('Programme\\2026\\P03\\P03.W1W2');
   });
 
   it('adds a dependency through the store, with the board default strictness', async () => {

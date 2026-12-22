@@ -52,19 +52,19 @@ only Timelines never sees money. The full matrix is in the README.
 
 Row-level tables, none of them in the AppState snapshot or in `CLEAR_ORDER`.
 
-| Table                                     | Holds                                                                                              |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `user_module_permission`                  | The level per user and module (migration `0010`)                                                   |
-| `tl_workspace`                            | One row: the workspace revision, time zone, Azure DevOps base URL                                  |
-| `tl_area`, `tl_person`, `tl_budget_group` | Areas, people (names, no emails), budget groups                                                    |
-| `tl_person_email`                         | A person's work email, for the DevOps export (migration `0013`)                                    |
-| `tl_board`                                | A board, with its revision counter, dependency mode and working days                               |
-| `tl_row`                                  | Groups (level 1), items (2) and sub-items (3)                                                      |
-| `tl_dependency`                           | Links between rows: FS, SS, FF or SF, a lag in days, and an optional strictness (migration `0014`) |
-| `tl_baseline`, `tl_baseline_row`          | Saved snapshots of the dates, for variance                                                         |
-| `tl_board_quotation`                      | The link from a board to a quotation, a soft reference                                             |
-| `tl_change`, `tl_op`                      | The change feed (90 days) and the retry ledger (7 days)                                            |
-| `tl_board_version`                        | The board's state before each editing session, kept 30 days (migration `0015`)                     |
+| Table                                     | Holds                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `user_module_permission`                  | The level per user and module (migration `0010`)                                                    |
+| `tl_workspace`                            | One row: the workspace revision, time zone, Azure DevOps base URL and iteration path pattern (0016) |
+| `tl_area`, `tl_person`, `tl_budget_group` | Areas, people (names, no emails), budget groups                                                     |
+| `tl_person_email`                         | A person's work email, for the DevOps export (migration `0013`)                                     |
+| `tl_board`                                | A board, with its revision counter, dependency mode and working days                                |
+| `tl_row`                                  | Groups (level 1), items (2) and sub-items (3)                                                       |
+| `tl_dependency`                           | Links between rows: FS, SS, FF or SF, a lag in days, and an optional strictness (migration `0014`)  |
+| `tl_baseline`, `tl_baseline_row`          | Saved snapshots of the dates, for variance                                                          |
+| `tl_board_quotation`                      | The link from a board to a quotation, a soft reference                                              |
+| `tl_change`, `tl_op`                      | The change feed (90 days) and the retry ledger (7 days)                                             |
+| `tl_board_version`                        | The board's state before each editing session, kept 30 days (migration `0015`)                      |
 
 ## Dependency modes
 

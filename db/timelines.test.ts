@@ -39,7 +39,7 @@ beforeEach(async () => {
     DELETE FROM tl_change; DELETE FROM tl_op; DELETE FROM tl_board;
     DELETE FROM tl_person; DELETE FROM tl_area; DELETE FROM tl_budget_group;
     DELETE FROM app_user WHERE sub LIKE 'auth0|tl-%';
-    UPDATE tl_workspace SET rev = 0;
+    UPDATE tl_workspace SET rev = 0, ado_iteration_pattern = NULL;
   `);
 });
 
@@ -344,5 +344,23 @@ describe('portfolio and export', () => {
     expect(out!.payload.rows).toHaveLength(1);
     const ws = await readWorkspace(db);
     expect(ws.people).toHaveLength(2);
+  });
+});
+
+describe('readWorkspace settings', () => {
+  it('carries the iteration path pattern, null until an admin sets one', async () => {
+    expect((await readWorkspace(db)).settings).toEqual({
+      timezone: 'Europe/Rome',
+      adoBaseUrl: null,
+      adoIterationPattern: null,
+    });
+    await db.query(
+      `UPDATE tl_workspace SET ado_iteration_pattern = 'Root\\{yyyy}\\{pp}\\{sprint}' WHERE id = 'default'`,
+    );
+    expect((await readWorkspace(db)).settings.adoIterationPattern).toBe(
+      'Root\\{yyyy}\\{pp}\\{sprint}',
+    );
+    const out = await readBoardForExport(db, await board());
+    expect(out!.settings.adoIterationPattern).toBe('Root\\{yyyy}\\{pp}\\{sprint}');
   });
 });

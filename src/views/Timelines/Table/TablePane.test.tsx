@@ -693,7 +693,7 @@ describe('selection, collapse, sort, add', () => {
     expect(prefs().hiddenColumns).not.toContain('ado');
     expect(restore).not.toHaveAttribute('aria-disabled');
     await user.click(restore);
-    expect([...prefs().hiddenColumns].sort()).toEqual(['ado', 'devops', 'sprint', 'successors']);
+    expect([...prefs().hiddenColumns].sort()).toEqual(['ado', 'devops', 'successors']);
     expect(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' })).toHaveAttribute(
       'aria-checked',
       'true',

@@ -157,6 +157,7 @@ export function TablePane({
   const sub = useBoard((s) => s.access.sub);
   const people = useWorkspace((s) => s.people);
   const adoBaseUrl = useWorkspace((s) => s.settings.adoBaseUrl);
+  const iterationPattern = useWorkspace((s) => s.settings.adoIterationPattern);
   const dateFormat = useUserPrefs(sub).prefs.dateFormat;
 
   const [active, setActive] = useState<{ key: string; col: NavCol } | null>(null);
@@ -848,6 +849,7 @@ export function TablePane({
       mask,
       people,
       adoBaseUrl,
+      iterationPattern,
       filterText: prefs.filter.text ?? '',
       predsOf,
       succsOf,
@@ -868,6 +870,7 @@ export function TablePane({
       mask,
       people,
       adoBaseUrl,
+      iterationPattern,
       prefs.filter.text,
       predsOf,
       succsOf,

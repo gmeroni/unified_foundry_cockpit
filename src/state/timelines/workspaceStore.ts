@@ -67,7 +67,11 @@ interface WsBatch extends QueueItem {
 
 type Loose = Record<string, unknown>;
 
-const DEFAULT_SETTINGS: TlWorkspaceSettings = { timezone: 'Europe/Rome', adoBaseUrl: null };
+const DEFAULT_SETTINGS: TlWorkspaceSettings = {
+  timezone: 'Europe/Rome',
+  adoBaseUrl: null,
+  adoIterationPattern: null,
+};
 
 function patched<T extends object>(obj: T, fields: object): T {
   const out = { ...obj } as unknown as Loose;

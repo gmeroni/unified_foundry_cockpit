@@ -194,6 +194,11 @@ export interface TlQuotationLink {
 export interface TlWorkspaceSettings {
   timezone: string;
   adoBaseUrl: string | null;
+  /**
+   * The Azure DevOps Iteration Path with tokens {yyyy}, {pp} and {sprint}
+   * (src/engine/timelines/sprint.ts iterationPath). Null: no path is shown.
+   */
+  adoIterationPattern: string | null;
 }
 
 // ---------------------------------------------------------------------------

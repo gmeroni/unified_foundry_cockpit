@@ -82,6 +82,22 @@ const tableCell = (page: Page, id: string, col: string): Locator =>
   tableRow(page, id).locator(`[data-col="${col}"]`);
 const barOf = (page: Page, id: string): Locator => page.locator(`[data-bar-id="${id}"]`);
 
+/**
+ * The Mars sprint label of a date, worked out here from the ISO week on its own
+ * rather than imported from the engine, so the e2e is a second opinion on
+ * src/engine/timelines/sprint.ts: 13 periods of 4 ISO weeks, P13 takes week 53.
+ */
+function expectedSprint(iso: string): string {
+  const day = new Date(`${iso}T00:00:00Z`);
+  const thursday = new Date(day);
+  thursday.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7) + 3);
+  const jan1 = Date.UTC(thursday.getUTCFullYear(), 0, 1);
+  const week = Math.floor((thursday.getTime() - jan1) / 86_400_000 / 7) + 1;
+  const period = Math.min(13, Math.floor((week - 1) / 4) + 1);
+  const k = week - (period - 1) * 4;
+  return `P${String(period).padStart(2, '0')}.${k <= 2 ? 'W1W2' : k <= 4 ? 'W3W4' : 'W5'}`;
+}
+
 async function serverRow(
   api: Awaited<ReturnType<typeof timelinesApi>>,
   board: SeededBoard,
@@ -309,6 +325,19 @@ test.describe('the board page', () => {
     await expect(page).toHaveURL(/view=table/);
     await expect(statusCells.first()).toBeVisible();
     await expect(page.locator('[data-bar-id]')).toHaveCount(0);
+
+    // RQ-0005: the Sprint column shows on a fresh profile (split view windows its
+    // far-right columns, so it is checked here), read-only, and a row's sprint is
+    // the one it STARTS in (Requirements runs from workday -9 to +3).
+    // The header's accessible name also carries its resize handle ("Sprint Resize Sprint").
+    const sprintHeader = grid
+      .getByRole('columnheader', { name: /^Sprint\b/ })
+      .getByRole('button', { name: 'Sprint', exact: true });
+    await expect(sprintHeader).toBeVisible();
+    const reqsSprint = tableCell(page, board.rows.reqs, 'sprint');
+    await expect(reqsSprint).toHaveText(expectedSprint(workday(-9)));
+    await reqsSprint.dblclick();
+    await expect(reqsSprint.locator('input')).toHaveCount(0);
   });
 
   // RQ-0011. The board scroller's own native horizontal bar used to slide the whole
@@ -905,6 +934,11 @@ test.describe('export', () => {
     const text = readFileSync(path, 'utf8');
     expect(text).toContain(SEEDED_ROW_NAMES.kickoff);
     expect(text).toContain(SEEDED_ROW_NAMES.handover);
+    // RQ-0005: the sprint columns close the header; the path is blank with no pattern set.
+    const lines = text.replace(/^\uFEFF/, '').split('\r\n');
+    expect(lines[0]).toMatch(/;ADO;Sprint;Iteration Path$/);
+    const kickoff = lines.find((l) => l.includes(SEEDED_ROW_NAMES.kickoff))!;
+    expect(kickoff.split(';').slice(-2)).toEqual([expectedSprint(workday(-12)), '']);
 
     // The wire contract behind the menu item: a CSV attachment, never rendered inline.
     const res = await api.get(`${TIMELINES_API.board(board.id)}/export?format=csv`);

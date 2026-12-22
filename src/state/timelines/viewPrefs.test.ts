@@ -44,7 +44,7 @@ describe('defaults', () => {
       scale: 'week',
       zoom: 1,
       splitWidth: null,
-      hiddenColumns: ['ado', 'sprint', 'devops', 'successors'],
+      hiddenColumns: ['ado', 'devops', 'successors'],
       columnsVersion: 2,
       columnWidths: {},
       collapsed: [],

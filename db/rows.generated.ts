@@ -353,6 +353,7 @@ export interface DbTlWorkspace {
   timezone: string;
   ado_base_url: string | null;
   updated_at: string;
+  ado_iteration_pattern: string | null;
 }
 
 export interface DbUserModulePermission {

@@ -19,6 +19,8 @@ export interface GridCtx {
   mask: number;
   people: ReadonlyMap<string, TlPerson>;
   adoBaseUrl: string | null;
+  /** The workspace's ADO iteration path pattern; the Sprint cell's title is the filled path. */
+  iterationPattern: string | null;
   filterText: string;
   predsOf: ReadonlyMap<string, PredecessorItem[]>;
   /** Outgoing links per row: the rows that depend on it, by their num (the Successors column). */
