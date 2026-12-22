@@ -496,6 +496,27 @@ band below it.
 Two rosters side by side at 3440 is not available: 1800 ÷ 2 puts a week column
 under the minimum cell box. They stay stacked.
 
+### A folded list is its own table of contents
+
+Financials Settings used to be the one exception to the region rule: a 1240
+form measure and a rail holding a table of contents and the save-cost card.
+When its six panels became one-line disclosures, the closed panels _were_ the
+table of contents, so the rail printed the same six names beside themselves.
+And the measure never held: `.meas` is `margin-inline: 0 auto`, an auto margin
+on a grid item turns off stretch, and the column shrink-wrapped to its widest
+open panel — 680px of a 946px track at 1536 with only the Work Order registry
+open, its Owner, Start and End on three lines.
+
+The rail is gone (2026-12-22). The save-cost card is a strip above the panels,
+and from 1400 the second region is **inside each open panel**: description and
+footnote in a left column, controls on the right. The strip and the panels
+split on the band's line (`.band__cols`' 400px copy column, less a card's
+padding and keyline), so the band's table, the strip's figures and every
+panel's controls start at one x. The controls keep the ~900px they were tuned
+at; the page gets shorter rather than the fields getting longer. Below 1400
+a panel stacks and its controls take the full width. **`.meas` is not a grid
+item's width**: put it on a block, or set the track.
+
 ### A computed headline breaks every test that pinned the page title
 
 Four views have now had to move their e2e landmark for the same reason: their
@@ -519,8 +540,9 @@ finishes_. One such landmark hid 378 pairs per theme for a day.
 
 The nav box is identical on every screen at every width — chrome that changes
 between screens reads as a different site, which is a worse failure than an
-imperfect seam on one page. Financials Settings keeps a narrow body measure _and_ a
-full-width nav, and its body starts at the same left edge as every other page.
+imperfect seam on one page. A page whose body is narrower than the frame (the
+plans settings measure, any page at 2560+) keeps a full-width nav, and its body
+starts at the same left edge as every other page.
 Nothing in the nav may depend on the route _within a workspace_. The bar shows
 one workspace's links at a time — Financials (Team, Quotations, Roadmap,
 Contracting, Settings) or Planning (Delivery Monitor, Project Planning,

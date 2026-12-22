@@ -1,7 +1,7 @@
 'use client';
 
-// Financials settings (/data, once Data & Settings) — six panels, one measure,
-// and a rail.
+// Financials settings (/data, once Data & Settings) — six panels, full width,
+// under one strip that says what a save here costs.
 //
 // EVERY PANEL COLLAPSES, all closed on a first visit (panelState.tsx remembers what you
 // open; Panel.tsx draws the header as the disclosure). The six summaries come
@@ -13,34 +13,39 @@
 // thing `canEdit` was for, so this view takes no props. No other panel ever read
 // it; PUT /api/state is the authority for all of them.
 //
-// THIS IS THE ONE VIEW THAT KEEPS A FIXED MEASURE AT EVERY WIDTH, and
-// DESIGN.md carves it out by name: everywhere else reclaimed width becomes a
-// second region, here the form column is capped at `.meas` (1240) and stays
-// there from 1280 to 3440. A label, its control and its help line are one
-// object about forty characters wide; stretching that object across a 2552px
-// container puts "Billing 21 days, 2 under the calendar" two feet from the
-// field it describes.
+// NO RAIL, AND THE WIDTH IT HELD GOES TO THE PANELS (2026-12-22). The rail was a
+// table of contents and the save-cost card. Once every panel folded to one line,
+// the closed panels ARE the table of contents — six names, each beside the fact
+// you would open it for — so the rail listed the same six names twice, side by
+// side, and cost the form column 424px it then could not even fill (`.meas` is
+// `margin-inline: 0 auto`, and an auto margin on a grid item turns off stretch,
+// so the column shrink-wrapped to whichever panels were open: 680px with only
+// the Work Order registry open at 1536, its Owner, Start and End wrapping onto
+// three lines). The save-cost card is now a strip above the panels.
+//
+// WIDER IS NOT A STRETCHED FORM. From 1400 each open panel is two regions, the
+// band's shape again: its description and footnote in a left column as wide as
+// the band's copy, and its controls on the right, starting on the band's
+// figures edge. The controls keep the width they were tuned at (~900px); the
+// page gets shorter rather than the fields getting longer. Below 1400 the panel
+// stacks, and its controls take the whole width. data.css has the numbers.
 //
 // NOTHING IS DERIVED IN THIS FILE OR IN ANY PANEL. Every figure, every
 // footnote and every disabled reason comes out of `buildDataModel` in one pass
 // over one snapshot, so the hero's "nine skills and five day rates", the
-// band's claim, the rail's property list and the eight blocked Remove buttons
+// band's claim, the save-cost strip and the eight blocked Remove buttons
 // cannot disagree with each other. The panels take the model and the store;
 // they count nothing themselves.
 //
-// `.data-layout` AND NOT `.layout`, AND THAT IS A WIDTH DECISION RATHER THAN
-// A STYLE ONE. The container and the nav are the same --page-wide frame on every
-// route, this one included (AppShell.css). This screen has a rail and still must
-// not spend that width: its own measurement is that it earns no ultrawide
-// dividend of either kind. So the grid is capped at --page-col and aligned left
-// by `.shell__content > :not(.layout):not(.meas)`, like the hero above it:
-// one left edge for hero, band and grid, the wordmark's, and 1240 + 64 + rail
-// fills the cap exactly. The space on the right is empty, which is accepted.
+// NOT `.meas` AND NOT `.layout`: a plain column, so at 2560+ it caps at
+// --page-col and aligns left by `.shell__content > :not(.layout):not(.meas)`,
+// exactly like the hero and the band above it — one left edge and one right
+// edge for all three.
 //
 // `.page-inset` ON EVERY DIRECT CHILD BELOW THE HERO, which is what holds
 // `wordmark.left === h1.left`: the hero is a card with a keyline and sp-4 of
 // padding, so its copy starts 17px inside the container, and the inset puts
-// the band and the grid on the same line.
+// the band and the panels on the same line.
 
 import { useMemo } from 'react';
 import { Band, PageHero } from '@/components/ui';
@@ -52,7 +57,7 @@ import { BusinessDaysPanel } from './BusinessDaysPanel';
 import { SowRegistryPanel } from './SowRegistryPanel';
 import { ProjectNamesPanel } from './ProjectNamesPanel';
 import { DatasetPanel } from './DatasetPanel';
-import { DataRail } from './DataRail';
+import { SaveCost } from './SaveCost';
 import { PanelsProvider, PanelsToolbar } from './panelState';
 import { RateIssueBanner } from './RateIssueBanner';
 import { RateLadder } from './RateLadder';
@@ -155,21 +160,17 @@ export function Data() {
         figures={<RateLadder model={model} />}
       />
 
-      <div className="data-layout page-inset">
+      <div className="data-col data-main page-inset">
+        <SaveCost model={model} />
         <PanelsProvider summaries={model.summaries}>
-          <div className="meas data-col">
-            <PanelsToolbar />
-            <SkillProfilesPanel model={model} />
-            <RateConfigPanel model={model} />
-            <BusinessDaysPanel model={model} />
-            <SowRegistryPanel model={model} />
-            <ProjectNamesPanel model={model} />
-            <DatasetPanel model={model} />
-          </div>
+          <PanelsToolbar />
+          <SkillProfilesPanel model={model} />
+          <RateConfigPanel model={model} />
+          <BusinessDaysPanel model={model} />
+          <SowRegistryPanel model={model} />
+          <ProjectNamesPanel model={model} />
+          <DatasetPanel model={model} />
         </PanelsProvider>
-        <aside>
-          <DataRail model={model} />
-        </aside>
       </div>
     </>
   );
