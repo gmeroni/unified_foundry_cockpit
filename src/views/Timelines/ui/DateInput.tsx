@@ -34,6 +34,12 @@ export interface DateInputProps {
   autoFocus?: boolean;
   /** Message to show under the field from the caller (a store refusal). */
   error?: string | null;
+  /**
+   * Text to open with instead of the stored date: the key typed on a table cell
+   * (type-to-replace, design.md section 5.5). The caret goes after it, nothing
+   * is selected, and the calendar stays closed. Null opens on the stored date.
+   */
+  initialText?: string | null;
 }
 
 const EXAMPLE: IsoDate = '2026-05-12';
@@ -49,9 +55,10 @@ export function DateInput({
   id,
   autoFocus = false,
   error = null,
+  initialText = null,
 }: DateInputProps) {
   const shown = formatDate(value, format);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(initialText);
   const [message, setMessage] = useState<string | null>(null);
   const [calOpen, setCalOpen] = useState(false);
   const [calAnchor, setCalAnchor] = useState<HTMLButtonElement | null>(null);
@@ -117,7 +124,10 @@ export function DateInput({
         placeholder={formatDate(EXAMPLE, format)}
         value={text}
         onFocus={(e) => {
-          if (autoFocus) e.currentTarget.select();
+          if (!autoFocus) return;
+          const el = e.currentTarget;
+          if (initialText === null) el.select();
+          else el.setSelectionRange(el.value.length, el.value.length);
         }}
         onChange={(e) => {
           setDraft(e.target.value);

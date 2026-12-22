@@ -471,6 +471,7 @@ export function CellEditor(props: EditorProps) {
           label={f === 'start' ? 'Start' : 'End'}
           // eslint-disable-next-line jsx-a11y/no-autofocus
           autoFocus
+          initialText={initial}
           error={error}
           onCommit={(v) => {
             if (v === row[f]) {
