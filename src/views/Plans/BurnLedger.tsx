@@ -28,18 +28,34 @@
 // carries the words "In chart" and a heavier keyline, not a tint alone.
 //
 // NO EXTRACT: every effort column reads "—" and one note says what fills them.
+//
+// ESTIMATES (n). A row with two or more quotations (and an extract) carries a
+// disclosure button in place of the quotation count: aria-expanded, and
+// aria-controls naming the sub-rows it reveals. Expanded, one `pb-est` sub-row
+// per quotation in estimate date order: its period (months and quarters), its
+// size in MD in the Quoted column (or "no Estimate" / "descoped"), and across
+// the effort columns the MD used of it, what remains or how far it is over, and
+// a status chip. The row's Burned fills the earliest estimate first (burn.ts
+// `burnByEstimate`; burnModel.ts `estimateLines` words it), so the used MD
+// adds up to Burned; a row with no quoted estimate gets one "unallocated" line
+// carrying it instead. Local state: the disclosure is a reading aid, never in
+// the URL or the store. One quotation gets none (it would repeat the row).
+// Viewers see it too: it edits nothing.
 
-import { Fragment } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { formatDate, formatMD, formatSignedMD } from '@/lib/format';
 import {
   coverageLabel,
+  estimateLines,
   hasEffort,
+  hasEstimates,
   isProvisional,
   leafProgress,
   ledgerSections,
   planEndOf,
   portfolioFigures,
   quietLine,
+  type EstimateStatus,
 } from './burnModel';
 import type { PlanGroupRow, PlansModel } from './plansModel';
 
@@ -92,6 +108,62 @@ function PlanRows({ plans, actionCols }: { plans: PlanGroupRow['plans']; actionC
   );
 }
 
+const STATUS_CHIP: Record<EstimateStatus, string> = {
+  over: 'chip chip--negative',
+  'used up': 'chip',
+  'in use': 'chip chip--quiet',
+  'not started': 'chip chip--quiet',
+  'no Estimate': 'chip chip--quiet',
+  descoped: 'chip chip--descoped',
+};
+
+function EstimateRows({
+  row,
+  idOf,
+  actionCols,
+}: {
+  row: PlanGroupRow;
+  idOf: (i: number) => string;
+  actionCols: number;
+}) {
+  const { lines, unallocatedMD } = estimateLines(row);
+  return (
+    <>
+      {lines.map((l, i) => (
+        <tr key={l.projectId} id={idOf(i)} className="pb-est">
+          <th scope="row" className="pb-est__name">
+            {l.period}
+          </th>
+          <td>{l.size}</td>
+          <td colSpan={5} className="pb-est__burn">
+            <span>{l.used}</span>
+            {l.left !== null && <span className="pb-faint"> · {l.left}</span>}
+            <span className={`${STATUS_CHIP[l.status]} pb-tag`}>{l.status}</span>
+          </td>
+          {actionCols > 0 && <td />}
+        </tr>
+      ))}
+      {unallocatedMD > 0 && (
+        <tr id={idOf(lines.length)} className="pb-est pb-est--rest">
+          <th scope="row" className="pb-est__name">
+            Unallocated: no Estimate to draw from
+          </th>
+          <td>{DASH}</td>
+          <td colSpan={5} className="pb-est__burn">
+            burned {formatMD(unallocatedMD)}
+          </td>
+          {actionCols > 0 && <td />}
+        </tr>
+      )}
+    </>
+  );
+}
+
+/** How many sub-rows EstimateRows draws, for aria-controls. */
+function estimateRowCount(row: PlanGroupRow): number {
+  return row.estimates.estimates.length + (row.estimates.unallocatedMD > 0 ? 1 : 0);
+}
+
 function GroupBody({
   model,
   row,
@@ -111,6 +183,11 @@ function GroupBody({
   const effort = hasEffort(model, row);
   const headroom = row.totals.headroomMD;
   const prov = effort && isProvisional(e.stories, e.sized);
+  const expandable = hasEstimates(model, row);
+  const [open, setOpen] = useState(false);
+  const baseId = useId();
+  const idOf = (i: number) => `${baseId}-est-${i}`;
+  const controls = Array.from({ length: estimateRowCount(row) }, (_, i) => idOf(i)).join(' ');
   return (
     <tbody className={`pb-group${selected ? ' is-selected' : ''}`} data-group={row.group.id}>
       <tr className="pb-group__row">
@@ -120,9 +197,26 @@ function GroupBody({
             {row.overQuote && <span className="chip chip--negative pb-tag">Over quote</span>}
             {selected && <span className="chip chip--quiet pb-tag">In chart</span>}
           </button>
-          <span className="pb-sub pb-sub--left">
-            {row.projects.length} {row.projects.length === 1 ? 'quotation' : 'quotations'}
-          </span>
+          {expandable ? (
+            <span className="pb-sub pb-sub--left">
+              <button
+                type="button"
+                className="pb-link pb-est-toggle"
+                aria-expanded={open}
+                aria-controls={controls}
+                onClick={() => setOpen((o) => !o)}
+              >
+                Estimates ({row.projects.length})
+                <span className="pb-est-toggle__mark" aria-hidden="true">
+                  {open ? '▾' : '▸'}
+                </span>
+              </button>
+            </span>
+          ) : (
+            <span className="pb-sub pb-sub--left">
+              {row.projects.length} {row.projects.length === 1 ? 'quotation' : 'quotations'}
+            </span>
+          )}
         </th>
         <td>{row.totals.quotedMD === null ? DASH : formatMD(row.totals.quotedMD)}</td>
         <td>{effort ? formatMD(e.backlogMD) : DASH}</td>
@@ -162,6 +256,7 @@ function GroupBody({
           </td>
         )}
       </tr>
+      {expandable && open && <EstimateRows row={row} idOf={idOf} actionCols={canEdit ? 1 : 0} />}
       <PlanRows plans={row.plans} actionCols={canEdit ? 1 : 0} />
     </tbody>
   );

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { BurnRate, DevopsItem, PlanProject, PlanTask, WeekPoint } from '@/domain/plan';
 import { parseDevopsCsv } from '@/plans/parseDevopsCsv';
 import {
+  burnByEstimate,
   burnRate,
   deliveryGroups,
   effortByName,
@@ -608,5 +609,144 @@ describe('plannedTo', () => {
   });
   it('is null with no dated leaf', () => {
     expect(plannedTo(8, [leaf('a', null, null)], '2026-12-11')).toBeNull();
+  });
+});
+
+describe('burnByEstimate', () => {
+  // Two tranches of one name: Q4.26 at 100 MD and Q1-Q2.27 at 200 MD.
+  const q4 = {
+    id: 'q4',
+    estimateMonths: ['2026-10', '2026-11', '2026-12'],
+    descoped: false,
+    quotedMD: 100,
+  };
+  const h1 = {
+    id: 'h1',
+    estimateMonths: ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'],
+    descoped: false,
+    quotedMD: 200,
+  };
+  const used = (burned: number, qs = [q4, h1]) =>
+    burnByEstimate(qs, burned).estimates.map((e) => [e.projectId, e.usedMD, e.status]);
+
+  it('fills the earliest estimate up to its quote, then the next', () => {
+    expect(used(60)).toEqual([
+      ['q4', 60, 'in use'],
+      ['h1', 0, 'not started'],
+    ]);
+    expect(used(100)).toEqual([
+      ['q4', 100, 'used up'],
+      ['h1', 0, 'not started'],
+    ]);
+    expect(used(160)).toEqual([
+      ['q4', 100, 'used up'],
+      ['h1', 60, 'in use'],
+    ]);
+    expect(burnByEstimate([q4, h1], 160).estimates[1]).toEqual({
+      projectId: 'h1',
+      months: h1.estimateMonths,
+      descoped: false,
+      quotedMD: 200,
+      usedMD: 60,
+      remainingMD: 140,
+      overMD: 0,
+      pct: 30,
+      status: 'in use',
+    });
+  });
+
+  it('keeps burn past every quote on the last estimate, as over with nothing remaining', () => {
+    const [first, last] = burnByEstimate([q4, h1], 350).estimates;
+    expect(first).toMatchObject({ usedMD: 100, overMD: 0, remainingMD: 0, status: 'used up' });
+    expect(last).toMatchObject({
+      usedMD: 250,
+      overMD: 50,
+      remainingMD: 0,
+      pct: 125,
+      status: 'over',
+    });
+  });
+
+  it('orders by first month, then last month, then input order; no months last', () => {
+    expect(used(60, [h1, q4]).map(([id]) => id)).toEqual(['q4', 'h1']);
+    const short = { ...h1, id: 'short', estimateMonths: ['2026-10'], quotedMD: 10 };
+    const twin = { ...short, id: 'twin' };
+    const undated = { ...h1, id: 'undated', estimateMonths: [] };
+    expect(used(15, [undated, q4, twin, short])).toEqual([
+      ['twin', 10, 'used up'],
+      ['short', 5, 'in use'],
+      ['q4', 0, 'not started'],
+      ['undated', 0, 'not started'],
+    ]);
+  });
+
+  it('skips descoped and no-Estimate tranches; the overrun goes to the last that takes burn', () => {
+    const descoped = { ...h1, id: 'd', descoped: true };
+    const none = { ...h1, id: 'n', estimateMonths: ['2027-07'], quotedMD: null };
+    const split = burnByEstimate([q4, descoped, none], 130);
+    expect(split.estimates.map((e) => [e.projectId, e.usedMD, e.quotedMD, e.status])).toEqual([
+      ['q4', 130, 100, 'over'],
+      ['d', 0, null, 'descoped'],
+      ['n', 0, null, 'no Estimate'],
+    ]);
+    expect(split.estimates[0].overMD).toBe(30);
+    expect(split.estimates[2]).toMatchObject({ remainingMD: null, pct: null, overMD: 0 });
+    expect(split.unallocatedMD).toBe(0);
+  });
+
+  it('leaves the whole burn unallocated when no quotation has quoted MD', () => {
+    const split = burnByEstimate(
+      [
+        { ...q4, quotedMD: null },
+        { ...h1, descoped: true },
+      ],
+      42.5,
+    );
+    expect(split.unallocatedMD).toBe(42.5);
+    expect(split.estimates.every((e) => e.usedMD === 0)).toBe(true);
+    expect(burnByEstimate([q4], 0).estimates[0].status).toBe('not started');
+  });
+
+  it("adds up to the burn, and its quotes to groupTotals' quote", () => {
+    const projects = [
+      { id: 'q4', name: 'Harbour', archived: false, descoped: false },
+      { id: 'h1', name: 'Harbour', archived: false, descoped: false },
+      { id: 'dx', name: 'Harbour', archived: false, descoped: true },
+    ];
+    const items = [
+      story('a', { tags: ['Harbour'], effort: 70.1 }),
+      story('b', { tags: ['Harbour'], effort: 80.2 }),
+      story('c', { tags: ['Harbour'], effort: 9, state: 'Active' }),
+    ];
+    const report = matchStories(items, matchNames([], projects));
+    const efforts = effortByName(items, report);
+    const [group] = deliveryGroups([], [], projects);
+    const projectMD = new Map([
+      ['q4', 100],
+      ['h1', 200],
+      ['dx', 50],
+    ]);
+    const totals = groupTotals({
+      group,
+      efforts,
+      projectMD,
+      projects,
+      plans: [],
+      stories: items,
+      asOf: '2026-12-17',
+    });
+    const split = burnByEstimate(
+      [
+        { ...q4, quotedMD: 100 },
+        { ...h1, quotedMD: 200 },
+        { id: 'dx', estimateMonths: ['2026-10'], descoped: true, quotedMD: 50 },
+      ],
+      totals.effort.burnedMD,
+    );
+    const usedSum = split.estimates.reduce((n, e) => n + e.usedMD, 0) + split.unallocatedMD;
+    const quotedSum = split.estimates.reduce((n, e) => n + (e.quotedMD ?? 0), 0);
+    expect(totals.effort.burnedMD).toBe(150.3);
+    expect(usedSum).toBeCloseTo(totals.effort.burnedMD, 4);
+    expect(quotedSum).toBe(totals.quotedMD);
   });
 });

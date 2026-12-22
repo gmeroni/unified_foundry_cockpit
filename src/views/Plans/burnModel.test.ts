@@ -17,7 +17,9 @@ import {
   burnSeries,
   chartSummary,
   coverageLabel,
+  estimateLines,
   formatNum,
+  hasEstimates,
   formatSP,
   isProvisional,
   ledgerSections,
@@ -25,6 +27,7 @@ import {
   matchedByText,
   monthTicks,
   niceTicks,
+  periodText,
   portfolioFigures,
   quietLine,
   rateBasisText,
@@ -33,6 +36,7 @@ import {
   storyTotals,
 } from './burnModel';
 import { buildPlansModel, type PlansModel } from './plansModel';
+import { TRANCHES, trancheModel } from './plansFixtures';
 
 // Invented names only (check:seed): Harbour, Lumen, Quarry, Northwind.
 
@@ -463,5 +467,83 @@ describe('axes', () => {
   it('thins the labels on a long horizon', () => {
     const d = (iso: string) => Date.parse(iso) / 86_400_000;
     expect(monthTicks(d('2026-01-01'), d('2027-12-31')).length).toBeLessThanOrEqual(12);
+  });
+});
+
+describe('estimate lines', () => {
+  const harbour = (m: PlansModel) => m.groups.find((g) => g.label === 'Harbour')!;
+
+  it('writes a period as months and quarters: one quarter, two quarters, two years', () => {
+    expect(periodText(['2026-12', '2026-10', '2026-11'])).toBe('Oct–Dec 2026 · Q4.26');
+    expect(periodText(['2027-01', '2027-06'])).toBe('Jan–Jun 2027 · Q1.27–Q2.27');
+    expect(periodText(['2026-11', '2027-02'])).toBe('Nov 2026–Feb 2027 · Q4.26–Q1.27');
+    expect(periodText([])).toBe('no months');
+  });
+
+  it('says used, remaining and the status: used up, then in use', () => {
+    const m = trancheModel();
+    expect(hasEstimates(m, harbour(m))).toBe(true);
+    expect(hasEstimates(m, m.groups.find((g) => g.label === 'Lumen')!)).toBe(false);
+    expect(estimateLines(harbour(m))).toEqual({
+      lines: [
+        {
+          projectId: 't4',
+          period: 'Oct–Dec 2026 · Q4.26',
+          size: '30 MD',
+          used: 'used 30 of 30 MD · 100%',
+          left: '0 MD remaining',
+          status: 'used up',
+        },
+        {
+          projectId: 't1',
+          period: 'Jan–Jun 2027 · Q1.27–Q2.27',
+          size: '60 MD',
+          used: 'used 10 of 60 MD · 17%',
+          left: '50 MD remaining',
+          status: 'in use',
+        },
+      ],
+      unallocatedMD: 0,
+    });
+  });
+
+  it('says not started, and over by X on the last estimate past every quote', () => {
+    const fresh = estimateLines(harbour(trancheModel({ md: { t4: 50, t1: 60 } }))).lines;
+    expect(fresh.map((l) => l.status)).toEqual(['in use', 'not started']);
+    expect(fresh[1]).toMatchObject({ used: 'used 0 of 60 MD · 0%', left: '60 MD remaining' });
+
+    const over = estimateLines(harbour(trancheModel({ md: { t4: 30, t1: 4 } }))).lines;
+    expect(over[1]).toMatchObject({
+      status: 'over',
+      used: 'used 10 of 4 MD · 250%',
+      left: 'over by 6 MD',
+    });
+  });
+
+  it('lists descoped and no-Estimate tranches as taking no burn', () => {
+    const [t4, t1] = TRANCHES;
+    const m = trancheModel({ projects: [{ ...t4, descoped: true }, t1], md: { t4: 30 } });
+    expect(estimateLines(harbour(m))).toEqual({
+      lines: [
+        expect.objectContaining({
+          size: 'descoped',
+          used: 'takes no burn',
+          left: null,
+          status: 'descoped',
+        }),
+        expect.objectContaining({
+          size: 'no Estimate',
+          used: 'takes no burn',
+          left: null,
+          status: 'no Estimate',
+        }),
+      ],
+      unallocatedMD: 40,
+    });
+  });
+
+  it('gives no disclosure without an extract', () => {
+    const m = trancheModel({ withExtract: false });
+    expect(m.groups.some((g) => hasEstimates(m, g))).toBe(false);
   });
 });

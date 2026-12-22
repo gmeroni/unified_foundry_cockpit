@@ -11,6 +11,7 @@ import type {
 } from '@/domain/plan';
 import { fxProject } from '@/test/fixtures';
 import { buildPlansModel } from './plansModel';
+import { TRANCHES, trancheModel } from './plansFixtures';
 
 // Invented names only (check:seed): Harbour, Lumen, Quarry, Tidewater.
 
@@ -373,5 +374,39 @@ describe('buildPlansModel', () => {
     // No Closed Date anywhere: the rate comes from the two imports, 10 MD in 2 weeks.
     expect(harbour?.totals.rate.basis).toBe('import-history');
     expect(harbour?.totals.rate.mdPerWeek).toBe(5);
+  });
+});
+
+describe('buildPlansModel burn per estimate', () => {
+  it("draws a name's Burned down its tranches first estimate first, adding up to Burned", () => {
+    const row = trancheModel().groups.find((g) => g.label === 'Harbour')!;
+    expect(row.totals.effort.burnedMD).toBe(40);
+    expect(
+      row.estimates.estimates.map((e) => [e.projectId, e.usedMD, e.quotedMD, e.status]),
+    ).toEqual([
+      ['t4', 30, 30, 'used up'],
+      ['t1', 10, 60, 'in use'],
+    ]);
+    const used = row.estimates.estimates.reduce((n, e) => n + e.usedMD, 0);
+    expect(used + row.estimates.unallocatedMD).toBe(row.totals.effort.burnedMD);
+    expect(row.estimates.estimates.reduce((n, e) => n + (e.quotedMD ?? 0), 0)).toBe(
+      row.totals.quotedMD,
+    );
+  });
+
+  it('leaves an archived tranche out and lists a descoped one with no burn', () => {
+    const [t4, t1] = TRANCHES;
+    const m = trancheModel({
+      projects: [
+        { ...t4, descoped: true },
+        t1,
+        fxProject('tx', { name: 'Harbour', estimateMonths: ['2026-09'], archived: true }),
+      ],
+    });
+    const row = m.groups.find((g) => g.label === 'Harbour')!;
+    expect(row.estimates.estimates.map((e) => [e.projectId, e.status, e.usedMD])).toEqual([
+      ['t4', 'descoped', 0],
+      ['t1', 'in use', 40],
+    ]);
   });
 });
