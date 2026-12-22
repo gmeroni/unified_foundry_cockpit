@@ -92,13 +92,18 @@ if (htmlElementCtor && typeof htmlElementCtor.prototype.showPopover !== 'functio
   const OPEN_ATTR = 'data-vitest-popover-open';
   const open = new WeakSet<object>();
   const rewrite = (selector: unknown) =>
-    typeof selector === 'string' ? selector.replaceAll(':popover-open', `[${OPEN_ATTR}]`) : selector;
+    typeof selector === 'string'
+      ? selector.replaceAll(':popover-open', `[${OPEN_ATTR}]`)
+      : selector;
 
   const assertPopover = (el: PopoverHost) => {
     const state = el.getAttribute('popover');
     if (state === null || !['', 'auto', 'manual', 'hint'].includes(state.toLowerCase())) {
       const Exc = popoverGlobals.DOMException ?? Error;
-      throw new Exc('Not supported on element that does not have valid popover attribute', 'NotSupportedError');
+      throw new Exc(
+        'Not supported on element that does not have valid popover attribute',
+        'NotSupportedError',
+      );
     }
   };
   const show = (el: PopoverHost) => {
