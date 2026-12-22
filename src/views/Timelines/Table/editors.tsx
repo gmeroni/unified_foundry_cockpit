@@ -30,6 +30,7 @@ import {
   stepPct,
 } from './columns';
 import type { ColumnKey } from '@/state/timelines';
+import { REFUSAL } from '@/state/timelines/ops';
 import type { EditOutcome, GridCtx } from './gridTypes';
 
 export interface EditorProps {
@@ -463,9 +464,15 @@ export function CellEditor(props: EditorProps) {
     case 'start':
     case 'end': {
       const f: 'start' | 'end' = col;
+      // End never before Start (RQ-0014): the calendar opens on Start and greys
+      // the days before it. A milestone collapses both dates, so no minimum.
+      const min = f === 'end' && !row.milestone ? row.start : null;
       return (
         <DateInput
           value={row[f]}
+          min={min}
+          openAt={min}
+          minMessage={REFUSAL.endBeforeStart}
           format={ctx.dateFormat}
           mask={ctx.mask}
           label={f === 'start' ? 'Start' : 'End'}

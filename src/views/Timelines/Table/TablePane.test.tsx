@@ -54,6 +54,7 @@ interface MountOpts {
   width?: number;
   deps?: TlDependency[];
   dependencyMode?: 'none' | 'flexible' | 'strict';
+  rows?: TlRow[];
 }
 
 function Host({
@@ -93,7 +94,7 @@ function Host({
 async function mount(opts: MountOpts = {}) {
   const level = opts.level ?? 'write';
   const h = await loadedStore(
-    fixture(),
+    opts.rows ?? fixture(),
     opts.deps ?? [],
     { dependencyMode: opts.dependencyMode ?? 'flexible' },
     { access: { ...WRITE, level } },
@@ -402,6 +403,57 @@ describe('editing', () => {
       'The end date cannot be before the start date.',
     );
     expect(h.store.getState().rows.get('a')?.end).toBe(wd(2));
+  });
+
+  it('End calendar opens on the start month and disables earlier days', async () => {
+    const { user, h } = await mount({
+      rows: [
+        ...fixture(),
+        leaf('c', 'g', null, null, { num: 5, position: 3000, start: '2027-02-26' }),
+      ],
+    });
+    cell('c', 'end').focus();
+    await user.keyboard('{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Choose end' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+    expect(within(dialog).getByText('February 2027')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '26 February 2027' })).toHaveFocus();
+    const early = within(dialog).getByRole('button', {
+      name: '25 February 2027, before the start date',
+    });
+    expect(early).toHaveAttribute('aria-disabled', 'true');
+    await user.click(early);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The end date cannot be before the start date.',
+    );
+    expect(h.store.getState().rows.get('c')?.end).toBeNull();
+    expect(h.store.getState().save.pending).toBe(0);
+  });
+
+  it('gives a milestone End no minimum', async () => {
+    const { user, h } = await mount({
+      rows: [
+        ...fixture(),
+        leaf('m', 'g', null, null, {
+          num: 5,
+          position: 3000,
+          milestone: true,
+          start: '2027-02-26',
+          end: '2027-02-26',
+        }),
+      ],
+    });
+    cell('m', 'end').focus();
+    await user.keyboard('{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Choose end' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+    const earlier = within(dialog).getByRole('button', { name: '25 February 2027' });
+    expect(earlier).not.toHaveAttribute('aria-disabled');
+    await user.click(earlier);
+    expect(h.store.getState().rows.get('m')).toMatchObject({
+      start: '2027-02-25',
+      end: '2027-02-25',
+    });
   });
 
   it('refuses a weekend date with the section 11.7 sentence', async () => {

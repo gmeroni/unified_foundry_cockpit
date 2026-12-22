@@ -11,16 +11,32 @@
  * empty = no date) reaches `onCommit`, so the store never sees a text it must
  * argue with. Other refusals (end before start, a container) come from the
  * store's own reply to `onCommit`'s caller.
+ *
+ * A MINIMUM GUIDES THE CALENDAR, NOT THE TEXT (RQ-0014). An End field passes
+ * `min` = its row's Start: the calendar greys every day before it like a weekend
+ * (aria-disabled, `is-off`) and refuses a click, Enter, Space or "Today" on one
+ * with `minMessage`. Typed text is NOT checked against `min` here: it still goes
+ * to the store, whose end-before-start rule stays the single source. Where the
+ * calendar opens is `initialFocus` (calendarMath.ts): the value when it is not
+ * below `min`, else `openAt`, else `min`, else today.
  */
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { IsoDate } from '@/domain/timelines';
 import { announce } from '@/components/announce';
 import { CalendarIcon } from '@/components/ui';
 import { formatDate, isWorkingDay, parseDateInput, toDay } from '@/engine/timelines';
 import type { DateFormat } from '@/engine/timelines';
-import { addDays, addMonths, isoOf, monthCells, monthTitle, partsOf } from './calendarMath';
+import {
+  addDays,
+  addMonths,
+  initialFocus,
+  isoOf,
+  monthCells,
+  monthTitle,
+  partsOf,
+} from './calendarMath';
 import { Popup } from './Popup';
 
 export interface DateInputProps {
@@ -34,6 +50,12 @@ export interface DateInputProps {
   autoFocus?: boolean;
   /** Message to show under the field from the caller (a store refusal). */
   error?: string | null;
+  /** Earliest day the calendar lets the person choose (inclusive). Typed text is not checked. */
+  min?: IsoDate | null;
+  /** The sentence for a calendar pick before `min`. */
+  minMessage?: string;
+  /** Where the calendar opens when `value` is empty or below `min`. */
+  openAt?: IsoDate | null;
 }
 
 const EXAMPLE: IsoDate = '2026-05-12';
@@ -49,6 +71,9 @@ export function DateInput({
   id,
   autoFocus = false,
   error = null,
+  min = null,
+  minMessage,
+  openAt = null,
 }: DateInputProps) {
   const shown = formatDate(value, format);
   const [draft, setDraft] = useState<string | null>(null);
@@ -153,6 +178,9 @@ export function DateInput({
           label={label}
           value={value}
           mask={mask}
+          min={min}
+          minMessage={minMessage ?? `Choose ${formatDate(min, format)} or later.`}
+          openAt={openAt}
           onPick={(iso) => {
             setCalOpen(false);
             setDraft(null);
@@ -172,6 +200,9 @@ interface CalendarProps {
   label: string;
   value: IsoDate | null;
   mask: number;
+  min: IsoDate | null;
+  minMessage: string;
+  openAt: IsoDate | null;
   onPick(iso: IsoDate | null): void;
   onRefuse(message: string): void;
   onClose(): void;
@@ -182,12 +213,35 @@ function todayLocal(): IsoDate {
   return isoOf(n.getFullYear(), n.getMonth(), n.getDate());
 }
 
-function Calendar({ anchor, label, value, mask, onPick, onRefuse, onClose }: CalendarProps) {
+function Calendar({
+  anchor,
+  label,
+  value,
+  mask,
+  min,
+  minMessage,
+  openAt,
+  onPick,
+  onRefuse,
+  onClose,
+}: CalendarProps) {
   const today = todayLocal();
-  const [focus, setFocus] = useState<IsoDate>(value ?? today);
+  const [focus, setFocus] = useState<IsoDate>(() => initialFocus(value, min, openAt, today));
+  const beforeMin = (iso: IsoDate): boolean => min !== null && iso < min;
   const gridRef = useRef<HTMLDivElement>(null);
   const { y, m0 } = partsOf(focus);
   const cells = monthCells(y, m0);
+
+  // FOCUS ENTERS THE GRID AFTER THE POPUP IS SHOWN. The day button's autoFocus
+  // fires at commit, before Popup's layout effect calls showPopover(), so in a
+  // real browser it lands on a hidden element and is lost (jsdom has no popover
+  // and never showed this). One frame later the roving day is visible.
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      gridRef.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   const moveTo = (iso: IsoDate): void => {
     setFocus(iso);
@@ -198,6 +252,11 @@ function Calendar({ anchor, label, value, mask, onPick, onRefuse, onClose }: Cal
   };
 
   const choose = (iso: IsoDate): void => {
+    // The minimum first: every greyed day before it gives the same sentence.
+    if (beforeMin(iso)) {
+      onRefuse(minMessage);
+      return;
+    }
     if (!isWorkingDay(toDay(iso), mask)) {
       onRefuse('Saturdays and Sundays cannot be selected.');
       return;
@@ -312,7 +371,9 @@ function Calendar({ anchor, label, value, mask, onPick, onRefuse, onClose }: Cal
           <div key={r} role="row" className="tl-cal__row">
             {cells.slice(r * 7, r * 7 + 7).map((iso) => {
               const p = partsOf(iso);
-              const off = !isWorkingDay(toDay(iso), mask);
+              const weekend = !isWorkingDay(toDay(iso), mask);
+              const early = beforeMin(iso);
+              const off = weekend || early;
               const outside = p.m0 !== m0;
               return (
                 <span key={iso} role="gridcell" aria-selected={iso === value}>
@@ -322,7 +383,7 @@ function Calendar({ anchor, label, value, mask, onPick, onRefuse, onClose }: Cal
                     // eslint-disable-next-line jsx-a11y/no-autofocus
                     autoFocus={iso === focus}
                     aria-disabled={off ? true : undefined}
-                    aria-label={`${p.d} ${monthTitle(p.y, p.m0)}${off ? ', not a working day' : ''}`}
+                    aria-label={`${p.d} ${monthTitle(p.y, p.m0)}${weekend ? ', not a working day' : ''}${early ? ', before the start date' : ''}`}
                     className={
                       'tl-cal__day focus-ring-inset' +
                       (iso === value ? ' is-chosen' : '') +

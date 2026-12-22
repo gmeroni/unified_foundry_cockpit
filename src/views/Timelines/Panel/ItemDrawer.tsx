@@ -7,6 +7,8 @@
 // `updateField`; its refusals ("Enter a date like ...", "Dates on a group come
 // from its items. Change an item instead.") appear on the drawer's status line.
 // The drawer never validates twice.
+// The End calendar greys the days before Start (RQ-0014), but that is a guide
+// for the calendar only: typed text and the rule itself stay with the store.
 //
 // CONTAINERS (a group, or an item with sub-items) show their derived fields
 // (dates, % done, effort, auto status) disabled with one note, "Calculated from
@@ -27,6 +29,7 @@ import { formatDate, sprintLabel } from '@/engine/timelines';
 import { Select, SegSwitch, Toggle } from '@/components/ui';
 import { useBoard, useBoardApi, useUserPrefs, useWorkspace } from '@/state/timelines';
 import type { CommandResult } from '@/state/timelines';
+import { REFUSAL } from '@/state/timelines/ops';
 import { ActivityList } from '../Activity/ActivityList';
 import { buildLines } from '../Activity/activityModel';
 import type { ActivityContext } from '../Activity/activityModel';
@@ -172,6 +175,9 @@ export function ItemDrawer({ rowId, onClose, canEdit }: ItemDrawerProps) {
   }
 
   const container = !d.leaf;
+  // End never before Start (RQ-0014), on a leaf that is not a milestone. The
+  // calendar only guides; the store's updateField still decides.
+  const endMin = container || row.milestone ? null : row.start;
   const isGroup = row.level === 1;
   const owner = row.ownerId === null ? null : (people.get(row.ownerId) ?? null);
   const coOwner = row.coOwnerId === null ? null : (people.get(row.coOwnerId) ?? null);
@@ -311,6 +317,9 @@ export function ItemDrawer({ rowId, onClose, canEdit }: ItemDrawerProps) {
                 {canEdit ? (
                   <DateInput
                     value={container ? d.end : row.end}
+                    min={endMin}
+                    openAt={endMin}
+                    minMessage={REFUSAL.endBeforeStart}
                     onCommit={(v) => {
                       set('end', v);
                     }}

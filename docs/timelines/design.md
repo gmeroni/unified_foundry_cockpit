@@ -919,6 +919,17 @@ week start/end, Enter chooses, Esc closes and returns focus to the field. Footer
 and "Clear" ghost buttons. States: disabled (reader: renders text), error (deficit
 border plus message), loading (n/a).
 
+End minimum (RQ-0014): an End field on a leaf that is not a milestone passes its row's
+Start as `min` and `openAt`. The calendar opens on End when End is set and on or after
+Start, otherwise on Start's month with focus on the Start day (today only when neither
+exists). Every day before Start is styled and announced like a non-working day
+(`aria-disabled`, struck through, ", before the start date"); choosing one, or "Today"
+when today is before Start, is refused with "The end date cannot be before the start
+date." The Start day itself can be chosen. Typed text is not checked against `min`: the
+store refuses it with the same sentence, and the server and database reject a reversed
+range regardless. Start has no maximum, because moving Start past End shifts End to keep
+the working-day duration. Milestones and containers are unchanged.
+
 ### 6.4 Avatar (`ui/Avatar`)
 
 24px circle (20px inside 32px table rows), initials 11/600 `--c-text` on
