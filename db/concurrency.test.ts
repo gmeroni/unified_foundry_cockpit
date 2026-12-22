@@ -1239,6 +1239,9 @@ describe.skipIf(!DATABASE_URL)(RESTORE_RACE_SUITE, () => {
       });
       if (created.status !== 'ok') throw new Error('board not created');
       const b = created.board.id;
+      // Row ids are global, not per board: each round needs its own.
+      const g1 = `race-${round}-g1`;
+      const g2 = `race-${round}-g2`;
       const send = (
         opId: string,
         rev: number,
@@ -1258,7 +1261,7 @@ describe.skipIf(!DATABASE_URL)(RESTORE_RACE_SUITE, () => {
         [
           {
             kind: 'row.create',
-            row: { id: 'race-group-1', parentId: null, level: 1, position: 1000, name: 'A' },
+            row: { id: g1, parentId: null, level: 1, position: 1000, name: 'A' },
           },
         ],
         0,
@@ -1267,7 +1270,7 @@ describe.skipIf(!DATABASE_URL)(RESTORE_RACE_SUITE, () => {
       await send(
         `op-race-b-${round}`.padEnd(12, 'x'),
         1,
-        [{ kind: 'row.update', id: 'race-group-1', fields: { name: { from: 'A', to: 'B' } } }],
+        [{ kind: 'row.update', id: g1, fields: { name: { from: 'A', to: 'B' } } }],
         60,
       );
       const version = (await listVersions(db!, b, iso(61))).find((v) => v.rev === 1)!;
@@ -1288,7 +1291,7 @@ describe.skipIf(!DATABASE_URL)(RESTORE_RACE_SUITE, () => {
           [
             {
               kind: 'row.create',
-              row: { id: 'race-group-2', parentId: null, level: 1, position: 2000, name: 'C' },
+              row: { id: g2, parentId: null, level: 1, position: 2000, name: 'C' },
             },
           ],
           62,
@@ -1307,8 +1310,8 @@ describe.skipIf(!DATABASE_URL)(RESTORE_RACE_SUITE, () => {
         );
       } else {
         // The ops batch landed on the restored board.
-        expect(live.rows.map((r) => r.id).sort()).toEqual(['race-group-1', 'race-group-2']);
-        expect(live.rows.find((r) => r.id === 'race-group-1')!.name).toBe('A');
+        expect(live.rows.map((r) => r.id).sort()).toEqual([g1, g2]);
+        expect(live.rows.find((r) => r.id === g1)!.name).toBe('A');
       }
     }
     restoreRacesRun++;
