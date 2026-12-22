@@ -1584,3 +1584,184 @@
 .tl-root .tl-date__btn:hover {
   color: var(--c-text);
 }
+
+/* ---- Print (RQ-0013, design.md §4.9) ------------------------------------------------
+   The table prints the rows the screen shows (the same row model) with no editing
+   chrome: no gutter (grip, checkbox), no row menu column, no resize handles, no
+   filter buttons (the print header lists the filters), no proxy scrollbar.
+   Nothing is sticky and nothing slides: the cells that travel under --tl-tx are
+   not printed in Split, so a Split print is never cut at the scroll position it
+   happened to have. The header row repeats on every
+   page (table-header-group, as the Gantt does) and a row never splits.
+
+   SPLIT keeps its row heights, because the Gantt beside it aligns by them, and
+   prints ID and Name only (the print header says so). TABLE prints every visible
+   column at the page width, each column a fixed share of it (--tl-print-w), text
+   wrapping inside; a row may then grow, which is safe because no pane aligns with
+   it. Many columns make narrow ones: hide columns (no scale-to-fit, AGENTS.md floor).
+
+   !important ONLY WHERE AN INLINE STYLE MUST LOSE: the pane's width, the body's and
+   the rows' heights are inline (the row model's geometry for the screen). */
+
+@media print {
+  .tl-root .tl-table {
+    overflow: visible;
+    print-color-adjust: exact;
+  }
+
+  .tl-root .tl-table--split,
+  .tl-root .tl-table--gantt {
+    position: static;
+  }
+
+  .tl-root .tl-grid {
+    display: table;
+    inline-size: 100%;
+  }
+
+  .tl-root .tl-headwrap {
+    position: static;
+    display: table-header-group;
+  }
+
+  .tl-root :is(.tl-th, .tl-tcell) {
+    position: relative;
+    left: auto;
+  }
+
+  .tl-root .tl-trow {
+    break-inside: avoid;
+    transition: none;
+  }
+
+  .tl-root .tl-trow:hover:not(.tl-trow--footer, .tl-trow--add, .tl-trow--addgroup) {
+    background: var(--c-surface);
+  }
+
+  .tl-root :is(.tl-th--gutter, .tl-tcell--gutter, .tl-th--menu, .tl-tcell--menu),
+  .tl-root .tl-hscroll,
+  .tl-root .tl-resizer,
+  .tl-root .tl-th__filter {
+    display: none;
+  }
+
+  /* Add rows are editing chrome; in Split and Gantt they keep their box so the
+     Gantt's blank row for them still lines up. */
+  .tl-root :is(.tl-trow--add, .tl-trow--addgroup) {
+    visibility: hidden;
+  }
+
+  .tl-root .tl-table--table :is(.tl-trow--add, .tl-trow--addgroup) {
+    display: none;
+  }
+
+  /* Split: ID and Name beside the Gantt, Name taking the pane. */
+  .tl-root
+    .tl-table--split
+    :is(.tl-th, .tl-tcell):not(.tl-th--num, .tl-th--name, .tl-tcell--num, .tl-tcell--name) {
+    display: none;
+  }
+
+  .tl-root .tl-table--split :is(.tl-th--name, .tl-tcell--name) {
+    flex-grow: 1;
+  }
+
+  /* Table: the page's width, every visible column. EVERY ROW IS ITS OWN FLEX
+     LINE, so a column's width must not depend on its content or the header and the
+     rows drift apart: each column takes a fixed share (--tl-print-w) of the page,
+     the same in every row, and its text wraps inside it. */
+  .tl-root .tl-table--table {
+    inline-size: 100% !important;
+  }
+
+  .tl-root .tl-table--table .tl-tbody,
+  .tl-root .tl-table--table .tl-trow {
+    block-size: auto !important;
+  }
+
+  .tl-root .tl-table--table .tl-trow {
+    min-block-size: 32px;
+  }
+
+  .tl-root .tl-table--table .tl-trow--group {
+    min-block-size: 36px;
+  }
+
+  .tl-root .tl-table--table :is(.tl-th, .tl-tcell) {
+    flex: var(--tl-print-w, 6) 1 0;
+    min-inline-size: 0;
+    padding-inline: var(--sp-1);
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .tl-root .tl-table--table .tl-tcell *,
+  .tl-root .tl-table--table .tl-th__label {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .tl-root .tl-table--table .tl-tcell {
+    padding-block: var(--sp-1);
+  }
+
+  /* A header word never splits; it may run into its own padding. */
+  .tl-root .tl-table--table .tl-th {
+    overflow: visible;
+    overflow-wrap: normal;
+  }
+
+  .tl-root .tl-table--table .tl-th__label {
+    padding-inline: 0;
+  }
+
+  .tl-root .tl-table--table :is(.tl-th--num, .tl-tcell--num) {
+    --tl-print-w: 4;
+  }
+  .tl-root .tl-table--table :is(.tl-th--name, .tl-tcell--name) {
+    --tl-print-w: 18;
+  }
+  .tl-root .tl-table--table :is(.tl-th--owner, .tl-tcell--owner) {
+    --tl-print-w: 10;
+  }
+  .tl-root .tl-table--table :is(.tl-th--status, .tl-tcell--status) {
+    --tl-print-w: 15;
+  }
+  .tl-root .tl-table--table :is(.tl-th--start, .tl-tcell--start) {
+    --tl-print-w: 7;
+  }
+  .tl-root .tl-table--table :is(.tl-th--end, .tl-tcell--end) {
+    --tl-print-w: 7;
+  }
+  .tl-root .tl-table--table :is(.tl-th--pct, .tl-tcell--pct) {
+    --tl-print-w: 5;
+  }
+  .tl-root .tl-table--table :is(.tl-th--effort, .tl-tcell--effort) {
+    --tl-print-w: 5;
+  }
+  .tl-root .tl-table--table :is(.tl-th--duration, .tl-tcell--duration) {
+    --tl-print-w: 7;
+  }
+  .tl-root .tl-table--table :is(.tl-th--daysLeft, .tl-tcell--daysLeft) {
+    --tl-print-w: 6;
+  }
+  .tl-root .tl-table--table :is(.tl-th--coOwner, .tl-tcell--coOwner) {
+    --tl-print-w: 9;
+  }
+  .tl-root .tl-table--table :is(.tl-th--predecessors, .tl-tcell--predecessors) {
+    --tl-print-w: 10;
+  }
+  .tl-root .tl-table--table :is(.tl-th--tags, .tl-tcell--tags) {
+    --tl-print-w: 7;
+  }
+  .tl-root .tl-table--table :is(.tl-th--ado, .tl-tcell--ado) {
+    --tl-print-w: 5;
+  }
+  .tl-root .tl-table--table :is(.tl-th--sprint, .tl-tcell--sprint) {
+    --tl-print-w: 6;
+  }
+  .tl-root .tl-table--table :is(.tl-th--devops, .tl-tcell--devops) {
+    --tl-print-w: 9;
+  }
+}

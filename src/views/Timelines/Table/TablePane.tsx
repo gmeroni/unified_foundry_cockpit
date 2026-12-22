@@ -972,7 +972,7 @@ export function TablePane({
             {model.filterActive || isFilterActive(prefs.filter) ? (
               <EmptyState
                 title="No rows match these filters"
-                hint={filterSummary(prefs.filter, people)}
+                hint={filterSummary(prefs.filter, people, { dateFormat })}
                 action={
                   <Button variant="secondary" onClick={() => setPrefs({ filter: {} })}>
                     Show all rows

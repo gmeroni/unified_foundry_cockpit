@@ -4,7 +4,8 @@
 // panes share and nothing they own: the board store (via BoardProvider), the view
 // preferences, the row model (built ONCE and passed to both panes so their rows
 // align by construction), the one 2D scroller, the splitter, the header, toolbar,
-// selection bar, item drawer, shortcuts and the board-level banners.
+// selection bar, item drawer, shortcuts, the board-level banners and the print
+// header (BoardPrintHeader, RQ-0013: shown only on paper, describing these prefs).
 //
 // THE PANES ARE A FLEX ROW, NOT A GRID (RQ-0011). A sticky grid item is held inside
 // its own grid area, and the table's column was exactly the table's width, so the
@@ -71,6 +72,7 @@ import { useTlToasts } from '../ui/toastContext';
 import { homeBackLabel, homeHref, parseHomeOrigin } from '../Home/homeModel';
 import { BoardDuplicateDialog } from './BoardDuplicateDialog';
 import { BoardHeader } from './BoardHeader';
+import { BoardPrintHeader } from './BoardPrintHeader';
 import { BoardLoadError, BoardMissing, BoardSkeleton } from './BoardStates';
 import { BoardSettingsDialog } from './BoardSettingsDialog';
 import { BoardToolbar } from './BoardToolbar';
@@ -108,6 +110,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
   const baselines = useBoard((s) => s.baselines);
   const selection = useBoard((s) => s.selection);
   const people = useWorkspace((s) => s.people);
+  const timeZone = useWorkspace((s) => s.settings.timezone);
 
   const access = status === 'ready' ? storeAccess : ctxAccess;
   const isWriter = access.level === 'write';
@@ -327,6 +330,16 @@ export function BoardFrame({ boardId }: { boardId: string }) {
 
   return (
     <div className="tl-board">
+      <BoardPrintHeader
+        boardName={board.name}
+        prefs={prefs}
+        view={view}
+        tree={tree}
+        people={people}
+        cockpit={access.cockpit}
+        dateFormat={dateFormat}
+        timeZone={timeZone}
+      />
       <BoardHeader
         boardId={boardId}
         origin={origin}

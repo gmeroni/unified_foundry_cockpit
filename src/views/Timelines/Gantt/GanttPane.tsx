@@ -42,6 +42,8 @@
  * the DOM is re-laid before the browser snapshots it) and puts prefs back on
  * `afterprint`, restoring the exact scrollLeft it had: the screen axis is
  * identical again, so the same pixel is the same date. Prefs are never written.
+ * The legend prints in the board's print header (BoardPrintHeader), not here: a
+ * caption above this pane only pushed its rows below the table's (RQ-0013).
  */
 
 import {
@@ -61,7 +63,6 @@ import { effectiveStrictness, fromDay } from '@/engine/timelines';
 import { useBoard, useBoardApi, useWorkspace } from '@/state/timelines';
 import type { TimeScale, ViewPrefs } from '@/state/timelines';
 import type { RowModel } from '../Board/rowModel';
-import { Legend } from '../ui/Legend';
 import { layoutArrows } from './arrows';
 import type { ArrowGeom } from './arrows';
 import {
@@ -385,9 +386,6 @@ export function GanttPane({
       data-editable={canEdit ? '' : undefined}
       style={style}
     >
-      <div className="tl-gantt__print-legend">
-        <Legend inline />
-      </div>
       <GanttHeader
         upper={rows.upper}
         lower={rows.lower}

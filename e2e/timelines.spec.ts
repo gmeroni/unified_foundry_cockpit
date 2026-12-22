@@ -796,6 +796,83 @@ test.describe('export', () => {
     expect(res.headers()['content-type']).toContain('text/csv');
     expect(res.headers()['content-disposition']).toMatch(/^attachment; filename=".*\.csv"$/);
   });
+
+  // RQ-0013. Print media is emulated rather than a print dialog opened: the dialog
+  // is the browser's, and what the PDF holds is what the page lays out for print.
+  test('Print / Export PDF lays out the selection under a header that names it', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Print');
+    await openBoard(page, board, '?view=table');
+    const head = page.getByTestId('print-header');
+    const toolbar = page.getByRole('toolbar', { name: 'Board tools' });
+    // By column class: a header cell's accessible name includes its filter button's on screen.
+    const header = (col: string): Locator => page.getByRole('treegrid').locator(`.tl-th--${col}`);
+
+    // On screen the header is not there at all.
+    await expect(head).toBeHidden();
+
+    // Hide Owner, collapse to level 1.
+    await page.getByRole('button', { name: 'Columns', exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Owner', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(header('owner')).toHaveCount(0);
+    await page
+      .getByRole('group', { name: 'Show levels' })
+      .getByRole('button', { name: 'Show level 1' })
+      .click();
+    await expect(tableRow(page, board.rows.kickoff)).toHaveCount(0);
+
+    await page.emulateMedia({ media: 'print' });
+    await expect(head).toBeVisible();
+    await expect(head).toContainText(board.name);
+    await expect(head).toContainText(/Exported \d\d\/\d\d\/\d\d \d\d:\d\d/);
+    await expect(head).toContainText('Table');
+    await expect(head).toContainText('No filters');
+    await expect(head).toContainText('ID, Name, Status, Start, End');
+    await expect(head).not.toContainText('Owner,');
+    await expect(head).toContainText('Level 1 shown');
+    await expect(toolbar).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Board menu' })).toBeHidden();
+    await expect(header('status')).toBeVisible();
+    await expect(header('owner')).toHaveCount(0);
+    await expect(tableRow(page, board.rows.gDisc)).toBeVisible();
+
+    // A status filter: the header lists it, and the rows are the filtered ones.
+    await page.emulateMedia({ media: 'screen' });
+    await page.getByRole('button', { name: 'Filters' }).click();
+    await page.getByRole('checkbox', { name: 'Completed' }).check();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('checkbox', { name: 'Completed' })).toBeHidden();
+    await page.emulateMedia({ media: 'print' });
+    await expect(head).toContainText('Status: Completed');
+    // Under a filter the row model ignores collapse; the header says so rather than "Level 1".
+    await expect(head).toContainText('collapse is off while a filter is on');
+    await expect(tableRow(page, board.rows.kickoff)).toBeVisible();
+    await expect(tableRow(page, board.rows.audit)).toHaveCount(0);
+
+    // Split prints ID and Name beside the Gantt, and says so.
+    await page.emulateMedia({ media: 'screen' });
+    // Leaving emulated print re-measures the toolbar (display: none had made it 0 px
+    // wide, and it picks its variant by width in code), so a click can land on the
+    // variant being replaced. Retry until the URL follows.
+    await expect(async () => {
+      await page.getByRole('tab', { name: 'Split' }).click();
+      await expect(page).toHaveURL(/view=split/, { timeout: 2_000 });
+    }).toPass();
+    await expect(page.getByRole('group', { name: /timeline$/ })).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(head).toContainText('ID, Name (beside the Gantt');
+    await expect(header('name')).toBeVisible();
+    await expect(header('status')).toBeHidden();
+
+    // Back on screen, nothing of it shows.
+    await page.emulateMedia({ media: 'screen' });
+    await expect(head).toBeHidden();
+    await expect(toolbar).toBeVisible();
+  });
 });
 
 // ===========================================================================

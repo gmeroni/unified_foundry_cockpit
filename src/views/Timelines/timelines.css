@@ -1084,6 +1084,87 @@
     overflow: visible;
     border: 0;
   }
+
+  /* RQ-0013: the panes row is max-content on screen (RQ-0011, so the sticky table
+     pane pins); on paper it is the page width, so Table view's 100% pane fits it. */
+  .tl-root .tl-board__panes {
+    inline-size: auto;
+  }
+
+  /* RQ-0013: the print header (BoardPrintHeader) replaces the board header, whose
+     back link, rename button, save pill and menus are screen chrome; the claim
+     sentence is a screen summary. The commercial strip stays off paper (the PDF
+     travels further than the cockpit audience), and so does an open drawer. */
+  .tl-root .tl-boardhead,
+  .tl-root .tl-strip,
+  .tl-root .tl-drawer {
+    display: none;
+  }
+}
+
+/* ---- Print header (RQ-0013, design.md §4.9) -------------------------------------------
+   What selection produced the page: board, export time, view, filters, columns,
+   levels, sort. Not on screen at all (display: none keeps it out of the layout and
+   the accessibility tree); a compact two-column list on paper. */
+
+.tl-root .tl-printhead {
+  display: none;
+}
+
+@media print {
+  .tl-root .tl-printhead {
+    display: block;
+    padding-block-end: var(--sp-2);
+    border-block-end: 1px solid var(--c-border-strong);
+    color: var(--c-text);
+    font-size: var(--fs-sm);
+    break-inside: avoid;
+  }
+
+  .tl-root .tl-printhead__title {
+    margin: 0;
+    font-size: var(--fs-lg);
+    font-weight: 600;
+  }
+
+  .tl-root .tl-printhead__when {
+    margin: 0 0 var(--sp-2);
+    color: var(--c-text-muted);
+  }
+
+  .tl-root .tl-printhead__list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--sp-0) var(--sp-3);
+    margin: 0;
+  }
+
+  .tl-root .tl-printhead__list > div {
+    display: contents;
+  }
+
+  .tl-root .tl-printhead__list dt {
+    color: var(--c-text-muted);
+    font-weight: 600;
+  }
+
+  .tl-root .tl-printhead__list dd {
+    margin: 0;
+  }
+
+  .tl-root .tl-printhead__line {
+    display: block;
+  }
+
+  .tl-root .tl-printhead__note {
+    color: var(--c-text-muted);
+  }
+
+  /* The Gantt legend (Split and Gantt views): swatches are backgrounds. */
+  .tl-root .tl-printhead__legend {
+    margin-block-start: var(--sp-2);
+    print-color-adjust: exact;
+  }
 }
 
 /* Tap targets answer at once (no double-tap-zoom delay). The drag surfaces keep their
