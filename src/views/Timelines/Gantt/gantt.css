@@ -219,6 +219,42 @@
 
 /* ---- body layers ------------------------------------------------------------ */
 
+/* The Gantt's own horizontal bar (RQ-0011, GanttHScroll.tsx): the last child of the
+   pane, pinned to the scroller's foot and to its left edge just past the splitter,
+   so it runs from the splitter to the board's right edge and never under the table.
+   Its spacer is the pane's width, so it scrolls exactly as far as the scroller. The
+   house scrollbar colours apply; never `scrollbar-width: thin` (design.md §2.4). */
+.tl-root .tl-gantt__hscroll {
+  position: sticky;
+  bottom: 0;
+  left: calc(var(--tl-split, 0px) + 1px);
+  z-index: 5;
+  box-sizing: border-box;
+  height: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  background: var(--c-surface);
+  border-top: 1px solid var(--c-border);
+}
+
+.tl-root .tl-gantt__hscroll-spacer {
+  height: 1px;
+}
+
+/* Touch pans the board natively and keeps the scroller's own bar; paper has no bar. */
+@media (hover: none) and (pointer: coarse) {
+  .tl-root .tl-gantt__hscroll {
+    display: none;
+  }
+}
+
+@media print {
+  .tl-root .tl-gantt__hscroll {
+    display: none;
+  }
+}
+
 .tl-root .tl-gantt__body {
   position: relative;
   /* Empty body is a handle: grab it and the board moves (useGanttInteractions,
