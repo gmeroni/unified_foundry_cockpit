@@ -45,6 +45,18 @@
 //     group nobody quoted has no headroom rather than minus its backlog. The
 //     plan end is the latest `end` among LEAF tasks (a phase's end is a
 //     roll-up, not a deliverable).
+//   * ESTIMATE BURN (`burnByEstimate`) draws a group's Burned down its
+//     quotations FIRST ESTIMATE FIRST, never by Closed Date.
+//       order       earliest first month, then earliest last month, then input
+//                   (cockpit) order; a quotation with no months goes last.
+//       fill        only non-descoped quotations with quoted MD take burn, each
+//                   up to its quote, in that order. What is left after the last
+//                   one stays on it: `overMD`, status "over", remaining 0.
+//       none        descoped and no-Estimate quotations are listed with 0 used.
+//       unallocated the whole burn, when no quotation can take any.
+//     used + unallocated is the burn, and the lines' quotes sum to QUOTE above,
+//     to r4 rounding. With planning on a group may join several names; the
+//     fill still runs across all its quotations.
 //
 // Numbers are rounded to 4 decimals at the edge so float noise never reaches a
 // display or an equality. Pure: the clock is always the `asOf` argument.
@@ -54,6 +66,10 @@ import type {
   BurnSample,
   DeliveryGroup,
   DevopsItem,
+  EstimateBurn,
+  EstimateBurnSplit,
+  EstimateQuotation,
+  EstimateStatus,
   Forecast,
   GroupTotals,
   GroupTotalsInput,
@@ -395,4 +411,65 @@ export function groupTotals(input: GroupTotalsInput): GroupTotals {
     planned: plannedCurve(effort.backlogMD, leaves),
     plannedToDateMD: plannedTo(effort.backlogMD, leaves, asOf),
   };
+}
+
+const MONTH_RE = /^\d{4}-\d{2}$/;
+
+export function burnByEstimate(
+  quotations: EstimateQuotation[],
+  burnedMD: number,
+): EstimateBurnSplit {
+  const rows = quotations.map((q, index) => ({
+    q,
+    index,
+    months: [...new Set(q.estimateMonths.filter((m) => MONTH_RE.test(m)))].sort(),
+  }));
+  rows.sort((a, b) => {
+    const [fa, fb] = [a.months[0], b.months[0]];
+    if (fa === undefined || fb === undefined) {
+      if (fa !== fb) return fa === undefined ? 1 : -1;
+      return a.index - b.index;
+    }
+    if (fa !== fb) return fa < fb ? -1 : 1;
+    const [la, lb] = [a.months[a.months.length - 1], b.months[b.months.length - 1]];
+    if (la !== lb) return la < lb ? -1 : 1;
+    return a.index - b.index;
+  });
+  const takes = (q: EstimateQuotation) => !q.descoped && q.quotedMD !== null;
+  const lastFill = rows.map((r) => takes(r.q)).lastIndexOf(true);
+
+  let left = Math.max(0, burnedMD);
+  const estimates: EstimateBurn[] = rows.map(({ q, months }, i) => {
+    const quotedMD = takes(q) ? r4(q.quotedMD as number) : null;
+    let used = 0;
+    if (quotedMD !== null) {
+      used = i === lastFill ? left : Math.min(left, quotedMD);
+      left -= used;
+    }
+    const usedMD = r4(used);
+    const overMD = quotedMD === null ? 0 : r4(Math.max(0, usedMD - quotedMD));
+    const status: EstimateStatus = q.descoped
+      ? 'descoped'
+      : quotedMD === null
+        ? 'no Estimate'
+        : overMD > 0
+          ? 'over'
+          : usedMD === 0
+            ? 'not started'
+            : usedMD >= quotedMD
+              ? 'used up'
+              : 'in use';
+    return {
+      projectId: q.id,
+      months,
+      descoped: q.descoped,
+      quotedMD,
+      usedMD,
+      remainingMD: quotedMD === null ? null : r4(Math.max(0, quotedMD - usedMD)),
+      overMD,
+      pct: quotedMD === null || quotedMD === 0 ? null : r4((usedMD / quotedMD) * 100),
+      status,
+    };
+  });
+  return { estimates, unallocatedMD: lastFill < 0 ? r4(Math.max(0, burnedMD)) : 0 };
 }

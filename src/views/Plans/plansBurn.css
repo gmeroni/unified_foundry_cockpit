@@ -601,3 +601,42 @@
   font-weight: 600;
   color: var(--c-text);
 }
+
+/* ---- burn per estimate ------------------------------------------------------
+   The "Estimates (n)" disclosure (BurnLedger.tsx): sub-rows under a row with two
+   or more quotations, indented and in the small size like the plan rows, so
+   they read as parts of the row above and never as rows of their own. */
+.pb-est-toggle {
+  padding-inline: 0;
+}
+
+.pb-est-toggle__mark {
+  display: inline-block;
+  margin-inline-start: var(--sp-1);
+  text-decoration: none;
+}
+
+.pb-ledger .pb-est > * {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  padding-block: var(--sp-1);
+}
+
+.pb-ledger .pb-est > .pb-est__name {
+  padding-inline-start: var(--sp-5);
+  font-weight: 400;
+  color: var(--c-text);
+}
+
+.pb-ledger .pb-est > .pb-est__burn {
+  text-align: left;
+  font-family: var(--font-sans);
+}
+
+.pb-est__burn .pb-tag {
+  margin-inline-start: var(--sp-2);
+}
+
+.pb-ledger .pb-est--rest > .pb-est__name {
+  color: var(--c-text-muted);
+}

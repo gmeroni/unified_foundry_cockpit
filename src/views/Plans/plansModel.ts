@@ -43,11 +43,17 @@
 // linked.
 //
 // THE PORTFOLIO counts live quoted groups that are not quiet.
+//
+// BURN PER ESTIMATE (`PlanGroupRow.estimates`) is the engine's `burnByEstimate`:
+// the row's Burned (`totals.effort.burnedMD`) drawn down its quotations first
+// estimate first, each quotation's size from `projectMD`. Computed for every
+// row; whether it is shown is the view's call.
 
 import type {
   DeliveryGroup,
   DevopsExport,
   DevopsItem,
+  EstimateBurnSplit,
   GroupTotals,
   IsoDate,
   MatchReport,
@@ -63,7 +69,7 @@ import type {
 import type { AppState, ID } from '@/domain/types';
 import type { QuotedProject } from '@/domain/monitor';
 import { projectNameKey } from '@/derive/projectNames';
-import { deliveryGroups, effortByName, groupTotals } from '@/engine/burn';
+import { burnByEstimate, deliveryGroups, effortByName, groupTotals } from '@/engine/burn';
 import { matchNames, matchStories } from '@/engine/devopsMatch';
 import { PLANNING_ENABLED } from './plansFeatures';
 
@@ -107,6 +113,11 @@ export interface PlanGroupRow {
   sp: { backlog: number; burned: number };
   /** Every live story counted in the group, in the extract's order. */
   stories: StoryLine[];
+  /**
+   * Its Burned drawn down its quotations first estimate first (burn.ts
+   * `burnByEstimate`): one entry per quotation, in estimate date order.
+   */
+  estimates: EstimateBurnSplit;
 }
 
 export interface PlansPortfolio {
@@ -329,6 +340,15 @@ export function buildPlansModel({
       archived,
       sp,
       stories: storyLines,
+      estimates: burnByEstimate(
+        groupProjects.map((p) => ({
+          id: p.id,
+          estimateMonths: p.estimateMonths,
+          descoped: p.descoped,
+          quotedMD: projectMD.get(p.id) ?? null,
+        })),
+        totals.effort.burnedMD,
+      ),
     };
   });
 

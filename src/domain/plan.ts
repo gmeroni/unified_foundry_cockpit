@@ -28,6 +28,13 @@
 // already in the group. Burn and forecast are per group. No per-plan split of a
 // quote is ever entered -- that would be a number nobody can defend.
 //
+// BURN PER ESTIMATE IS DERIVED, NEVER ENTERED (src/engine/burn.ts
+// `burnByEstimate`). A name's Burned fills its quotations in ESTIMATE DATE
+// ORDER: the earliest estimate takes burn up to its quoted MD, the rest flows to
+// the next, and burn past the last one stays on it as over. It shows the order a
+// quote is drawn down, not when the work was done: Closed Date is not used. Only
+// BURN is split: backlog, in flight, sized and headroom stay per name.
+//
 // THE MATCH RULES (src/engine/devopsMatch.ts `matchStories`), in order, over
 // names compared by `projectNameKey` (src/derive/projectNames.ts: trimmed,
 // whitespace collapsed, case folded -- DevOps writes "UPLOAD HUB"):
@@ -98,6 +105,7 @@
 //     forecast(remainingMD: number, rate: BurnRate, asOf: IsoDate, planEnd: IsoDate | null): Forecast
 //     deliveryGroups(links: PlanLink[], plans: PlanProject[], projects: NamedProject[]): DeliveryGroup[]
 //     groupTotals(input: GroupTotalsInput): GroupTotals
+//     burnByEstimate(quotations: EstimateQuotation[], burnedMD: number): EstimateBurnSplit
 
 import type { ID, Project, ProjectName } from './types';
 
@@ -484,4 +492,57 @@ export interface GroupTotals {
   planned: WeekPoint[];
   /** Planned cumulative MD on asOf, to the day (burn.ts plannedTo); null with no dated leaf. */
   plannedToDateMD: number | null;
+}
+
+/** One quotation of a name, as `burnByEstimate` reads it. */
+export interface EstimateQuotation {
+  id: ID;
+  /** 'YYYY-MM' months the estimate covers: its period, and its place in the order. */
+  estimateMonths: string[];
+  descoped: boolean;
+  /** Quoted man-days (`quotedMDByProject`). Null with no quote. */
+  quotedMD: number | null;
+}
+
+/**
+ * used up     the quote is drawn down exactly, nothing past it
+ * in use      some burn, less than the quote
+ * not started no burn reached it yet
+ * over        the last estimate that takes burn, with burn past every quote
+ * no Estimate no quoted MD: takes no burn
+ * descoped    out of the quote: takes no burn
+ */
+export type EstimateStatus =
+  | 'used up'
+  | 'in use'
+  | 'not started'
+  | 'over'
+  | 'no Estimate'
+  | 'descoped';
+
+/** The burn drawn from one quotation. */
+export interface EstimateBurn {
+  projectId: ID;
+  /** Its period: the valid 'YYYY-MM' keys of `estimateMonths`, sorted. */
+  months: string[];
+  descoped: boolean;
+  /** Null with no quote, and always null when descoped (out of the quote, as in groupTotals). */
+  quotedMD: number | null;
+  /** Burn drawn from it, overrun included on the last one. 0 when it takes no burn. */
+  usedMD: number;
+  /** max(0, quoted - used). Null with no quote. */
+  remainingMD: number | null;
+  /** used - quoted when burn ran past every estimate; only ever on the last that takes burn. */
+  overMD: number;
+  /** used / quoted x 100. Null with no quote or a quote of 0. */
+  pct: number | null;
+  status: EstimateStatus;
+}
+
+/** A name's Burned drawn across its quotations: used + unallocated = burned. */
+export interface EstimateBurnSplit {
+  /** One per quotation passed, in estimate date order. */
+  estimates: EstimateBurn[];
+  /** The whole burn when no quotation can take any (none has quoted MD), else 0. */
+  unallocatedMD: number;
 }

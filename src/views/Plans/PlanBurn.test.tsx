@@ -17,6 +17,7 @@ import type {
 import { fxProject } from '@/test/fixtures';
 import { PlanBurn } from './PlanBurn';
 import { buildPlansModel, type PlansModel } from './plansModel';
+import { TRANCHES, trancheModel } from './plansFixtures';
 
 // Invented names only (check:seed): Harbour, Lumen, Quarry, Northwind.
 
@@ -193,7 +194,8 @@ describe('PlanBurn ledger', () => {
     const cells = [...row.querySelector('tr')!.querySelectorAll('td')].map((c) => c.textContent);
     expect(cells.slice(0, 6)).toEqual(['60 MD', '70 MD', '10 MD', '0 MD', '7 of 7', '-10 MD']);
     expect(within(row).getByText('Over quote')).toBeInTheDocument();
-    expect(within(row).getByText('2 quotations')).toBeInTheDocument();
+    // Two quotations: the count is the disclosure's label (see 'PlanBurn estimates').
+    expect(within(row).getByRole('button', { name: 'Estimates (2)' })).toBeInTheDocument();
     // The count only: the same name is not repeated.
     expect(row.textContent).not.toContain('Harbour, Harbour');
     expect(within(body(m, 'Lumen')).queryByText('Over quote')).toBeNull();
@@ -456,5 +458,83 @@ describe('PlanBurn with no DevOps extract', () => {
     expect(document.querySelector('.pb-ledger tfoot')).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.getByText(/needs a DevOps extract/)).toBeInTheDocument();
+  });
+});
+
+describe('PlanBurn estimates', () => {
+  const harbour = (m: PlansModel) => body(m, 'Harbour');
+  const toggle = (m: PlansModel) =>
+    within(harbour(m)).getByRole('button', { name: 'Estimates (2)' });
+  const lines = (m: PlansModel) =>
+    [...harbour(m).querySelectorAll('tr.pb-est')].map((r) => r.textContent ?? '');
+
+  it('gives a one-quotation row no disclosure, only its count', () => {
+    const m = trancheModel();
+    renderBurn(m, null);
+    const lumen = body(m, 'Lumen');
+    expect(within(lumen).queryByRole('button', { name: /Estimates/ })).toBeNull();
+    expect(within(lumen).getByText('1 quotation')).toBeInTheDocument();
+  });
+
+  it('toggles aria-expanded and lists both periods with used and remaining', async () => {
+    const m = trancheModel();
+    renderBurn(m, null);
+    const btn = toggle(m);
+    expect(btn).toHaveAttribute('aria-expanded', 'false');
+    expect(lines(m)).toEqual([]);
+
+    await userEvent.click(btn);
+    expect(btn).toHaveAttribute('aria-expanded', 'true');
+    for (const id of btn.getAttribute('aria-controls')!.split(' ')) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+    const [first, second] = lines(m);
+    expect(first).toContain('Oct–Dec 2026 · Q4.26');
+    expect(first).toContain('used 30 of 30 MD · 100%');
+    expect(first).toContain('used up');
+    expect(second).toContain('Jan–Jun 2027 · Q1.27–Q2.27');
+    expect(second).toContain('used 10 of 60 MD · 17%');
+    expect(second).toContain('50 MD remaining');
+    expect(second).toContain('in use');
+
+    await userEvent.click(btn);
+    expect(btn).toHaveAttribute('aria-expanded', 'false');
+    expect(lines(m)).toEqual([]);
+  });
+
+  it('shows over on the last estimate when burn runs past every quote', async () => {
+    const m = trancheModel({ md: { t4: 30, t1: 4, l1: 20 } });
+    renderBurn(m, null);
+    await userEvent.click(toggle(m));
+    expect(lines(m)[1]).toContain('over by 6 MD');
+    expect(within(harbour(m)).getByText('over')).toHaveClass('chip--negative');
+  });
+
+  it('lists descoped and no-Estimate tranches, and the burn as unallocated', async () => {
+    const [t4, t1] = TRANCHES;
+    const m = trancheModel({ projects: [{ ...t4, descoped: true }, t1], md: { t4: 30 } });
+    renderBurn(m, null);
+    await userEvent.click(toggle(m));
+    const [d, n, u] = lines(m);
+    expect(d).toContain('descoped');
+    expect(d).toContain('takes no burn');
+    expect(n).toContain('no Estimate');
+    expect(u).toContain('Unallocated: no Estimate to draw from');
+    expect(u).toContain('burned 40 MD');
+  });
+
+  it('gives no disclosure with no extract', () => {
+    const m = trancheModel({ withExtract: false });
+    renderBurn(m, null);
+    expect(screen.queryByRole('button', { name: /Estimates/ })).toBeNull();
+  });
+
+  it('shows it to a viewer too', async () => {
+    const m = trancheModel();
+    renderBurn(m, null, { canEdit: false });
+    await userEvent.click(toggle(m));
+    expect(lines(m)).toHaveLength(2);
+    // No action column for a viewer: the wide cell ends the row.
+    expect(harbour(m).querySelector('tr.pb-est')!.children).toHaveLength(3);
   });
 });

@@ -20,14 +20,25 @@
 // the row's backlog in SP and in MD. A story with no Effort is listed and counted
 // in the header but is in neither sum.
 //
+// BURN PER ESTIMATE. `estimateLines` words the engine's fill-first split
+// (`row.estimates`, src/engine/burn.ts `burnByEstimate`) as the sub-rows of
+// the ledger's "Estimates (n)" disclosure: period (months and quarters), size
+// in MD or "no Estimate" / "descoped", MD used of it, remaining or "over by X",
+// and the engine's status. "Remaining" is quote minus burn, not the row's
+// Headroom (quote minus backlog): the words differ on purpose. It computes no
+// figure of its own. `hasEstimates` says which rows get the disclosure: two or
+// more quotations and an extract (one quotation would only repeat the row).
+//
 // THE CONVERSION NOTE is built here with createElement because the head's `note`
 // is a ReactNode and the link to the setting belongs next to the sentence.
 
 import { createElement, Fragment } from 'react';
 import Link from 'next/link';
-import type { BurnRate, IsoDate, MatchRule } from '@/domain/plan';
+import type { BurnRate, EstimateStatus, IsoDate, MatchRule } from '@/domain/plan';
 import { storyProgress } from '@/engine/burn';
+import { quarterKeyOf } from '@/engine/time';
 import { formatDate, formatMD } from '@/lib/format';
+import { monthsSpan } from './mappingModel';
 import type { PlanGroupRow, PlansModel, StoryLine } from './plansModel';
 import type { ViewHead } from './plansView';
 
@@ -220,6 +231,78 @@ export function portfolioFigures(model: PlansModel) {
 /** Whether a row's effort columns have anything to say: an extract, and a sized story. */
 export function hasEffort(model: PlansModel, row: PlanGroupRow): boolean {
   return model.devopsImport !== null && row.totals.effort.sized > 0;
+}
+
+// ---------------------------------------------------------------------------
+// Burn per estimate (the ledger's "Estimates (n)" disclosure)
+// ---------------------------------------------------------------------------
+
+export type { EstimateStatus };
+
+/** One quotation of a row, as its sub-row reads. */
+export interface EstimateLine {
+  projectId: string;
+  /** "Oct–Dec 2026 · Q4.26", "Nov 2026–Feb 2027 · Q4.26–Q1.27", "no months". */
+  period: string;
+  /** The Quoted cell: its size in MD, "no Estimate" or "descoped". */
+  size: string;
+  /** "used 60 of 100 MD · 60%"; "takes no burn" when it takes none. */
+  used: string;
+  /** "40 MD remaining" or "over by 50 MD"; null when it takes no burn. */
+  left: string | null;
+  status: EstimateStatus;
+}
+
+export interface EstimateLines {
+  lines: EstimateLine[];
+  /** The row's whole Burned when no quotation can take it; else 0 (no line). */
+  unallocatedMD: number;
+}
+
+/** Whether a row gets the disclosure: an extract, and two or more quotations. */
+export function hasEstimates(model: PlansModel, row: PlanGroupRow): boolean {
+  return model.devopsImport !== null && row.projects.length >= 2;
+}
+
+/** The months and quarters a period covers: "Jan–Jun 2027 · Q1.27–Q2.27". */
+export function periodText(months: readonly string[]): string {
+  const span = monthsSpan(months);
+  const quarters = [
+    ...new Set(
+      months
+        .filter((m) => /^\d{4}-\d{2}$/.test(m))
+        .sort()
+        .map(quarterKeyOf),
+    ),
+  ];
+  if (quarters.length === 0) return span;
+  const q = quarters.length === 1 ? quarters[0] : `${quarters[0]}–${quarters[quarters.length - 1]}`;
+  return `${span} · ${q}`;
+}
+
+/** The row's estimates as display lines, in the engine's estimate date order. */
+export function estimateLines(row: PlanGroupRow): EstimateLines {
+  const { estimates, unallocatedMD } = row.estimates;
+  const lines = estimates.map((e): EstimateLine => {
+    const quoted = e.quotedMD;
+    const base = { projectId: e.projectId, period: periodText(e.months), status: e.status };
+    if (quoted === null || e.remainingMD === null) {
+      return {
+        ...base,
+        size: e.descoped ? 'descoped' : 'no Estimate',
+        used: 'takes no burn',
+        left: null,
+      };
+    }
+    const pct = e.pct === null ? '' : ` · ${Math.round(e.pct)}%`;
+    return {
+      ...base,
+      size: formatMD(quoted),
+      used: `used ${formatNum(e.usedMD)} of ${formatMD(quoted)}${pct}`,
+      left: e.overMD > 0 ? `over by ${formatMD(e.overMD)}` : `${formatMD(e.remainingMD)} remaining`,
+    };
+  });
+  return { lines, unallocatedMD };
 }
 
 // ---------------------------------------------------------------------------
