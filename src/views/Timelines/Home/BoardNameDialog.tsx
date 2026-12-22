@@ -1,6 +1,6 @@
 'use client';
 
-// One name dialog for New board, Rename and Duplicate (design.md §11.7): a name
+// One name dialog for New project plan, Rename and Duplicate (design.md §11.7): a name
 // field, optional extra controls, the primary action and Cancel.
 //
 // A FORM, so Enter submits and an IME's composing Enter does not (the browser's

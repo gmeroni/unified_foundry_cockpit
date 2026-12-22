@@ -14,6 +14,15 @@
 // here); a group or board shows when any leaf under it passes. A board filter
 // is plain inclusion. ARCHIVED BOARDS ARE LEFT OUT: the home list owns archive.
 //
+// COLLAPSE IS BY ID, BOARDS AND GROUPS ALIKE: `collapsed` holds board ids and
+// group row ids (both uuids, never colliding). A collapsed board hides its groups
+// and items; a collapsed group hides its items and keeps its own line. The Levels
+// buttons write the set from `portfolioLevelTree`, a virtual tree over EVERY live
+// board (filters ignored) with boards at depth 1, groups at 2 and items at 3, which
+// the board's own helpers (Board/levels.ts) read unchanged: level 1 = boards only,
+// 2 = + groups, 3 = + items. Items are always leaves there, because sub-items are
+// not listed.
+//
 // THE AXIS IS CALENDAR DAYS at a fixed pixel scale, padded to whole weeks, so
 // every line shares one x scale and the sticky header never moves a bar.
 
@@ -21,6 +30,7 @@ import type { IsoDate, TlRow, TlStatus } from '@/domain/timelines';
 import { buildTree, deriveAll, fromDay, isViolated, toDay } from '@/engine/timelines';
 import type { TlDerived } from '@/engine/timelines';
 import { colorIndex } from '../Gantt/paneModel';
+import type { LevelTree } from '../Board/levels';
 
 export interface PBoard {
   id: string;
@@ -100,8 +110,9 @@ export interface PLine {
   ownerId: string | null;
   /** 1..8: the group hue this line's bar takes. */
   hue: number;
-  /** Board lines only. */
+  /** Board and group lines: whether the rows beneath are hidden. Always false on items. */
   collapsed: boolean;
+  /** Board lines: groups shown beneath; group lines: items shown beneath; items: 0. */
   childCount: number;
 }
 
@@ -220,6 +231,7 @@ export function buildPortfolioLines(
 
     groups.forEach((g, gi) => {
       const groupColor = (byId.get(g.id) as PRow).color;
+      const items = (tree.children.get(g.id) ?? []).filter((item) => passes(item.id));
       const pushRow = (r: TlRow, kind: 'group' | 'item'): void => {
         const d = derived.get(r.id) as TlDerived;
         const src = byId.get(r.id) as PRow;
@@ -240,17 +252,50 @@ export function buildPortfolioLines(
           // THE GROUP'S OWN TOKEN, as the board's Gantt reads it (colorIndex: slate when unset),
           // so a group keeps its hue across the board and the portfolio.
           hue: groupColor === undefined ? hueOf(gi) : colorIndex(groupColor),
-          collapsed: false,
-          childCount: 0,
+          collapsed: kind === 'group' && collapsed.has(r.id),
+          childCount: kind === 'group' ? items.length : 0,
         });
       };
       pushRow(g, 'group');
-      for (const item of tree.children.get(g.id) ?? []) {
-        if (passes(item.id)) pushRow(item, 'item');
-      }
+      if (collapsed.has(g.id)) return;
+      for (const item of items) pushRow(item, 'item');
     });
   }
   return out;
+}
+
+/**
+ * The portfolio as a tree for the Levels buttons (Board/levels.ts): every live
+ * board at depth 1, its groups at 2, their items at 3, in display order. Filters
+ * are ignored, so a level press applies to every board. Archived boards and their
+ * rows are left out. Items are always leaves (sub-items are not listed); a board
+ * with no groups and a group with no items are leaves too.
+ */
+export function portfolioLevelTree(data: PortfolioData): LevelTree {
+  const order: { id: string; level: number }[] = [];
+  const containers = new Set<string>();
+  const boards = data.boards
+    .filter((b) => !b.archived)
+    .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
+  const rowsByBoard = new Map<string, PRow[]>();
+  for (const r of data.rows) {
+    const list = rowsByBoard.get(r.boardId);
+    if (list) list.push(r);
+    else rowsByBoard.set(r.boardId, [r]);
+  }
+  for (const board of boards) {
+    const tree = buildTree((rowsByBoard.get(board.id) ?? []).map(asRow));
+    const groups = tree.children.get(null) ?? [];
+    order.push({ id: board.id, level: 1 });
+    if (groups.length > 0) containers.add(board.id);
+    for (const g of groups) {
+      const items = tree.children.get(g.id) ?? [];
+      order.push({ id: g.id, level: 2 });
+      if (items.length > 0) containers.add(g.id);
+      for (const item of items) order.push({ id: item.id, level: 3 });
+    }
+  }
+  return { order, isLeaf: (id) => !containers.has(id) };
 }
 
 // ---------------------------------------------------------------------------

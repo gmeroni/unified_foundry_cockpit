@@ -34,3 +34,10 @@ export const CLICK_TO_EDIT: ReadonlySet<ColumnKey> = new Set<ColumnKey>([
   'coOwner',
   'effort',
 ]);
+
+/**
+ * Date columns: a single click opens the editor with its calendar open; keys
+ * (Enter, F2, typing) still open the plain text editor. Kept apart from
+ * CLICK_TO_EDIT so typing on the cell still replaces the value.
+ */
+export const CLICK_TO_PICK: ReadonlySet<ColumnKey> = new Set<ColumnKey>(['start', 'end']);

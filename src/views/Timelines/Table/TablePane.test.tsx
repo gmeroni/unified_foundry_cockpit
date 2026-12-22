@@ -468,6 +468,67 @@ describe('editing', () => {
     );
   });
 
+  it('a single click on a Start cell opens the editor with the calendar open', async () => {
+    const { user, h } = await mount();
+    await user.click(cell('a', 'start'));
+    expect(screen.getByRole('textbox', { name: 'Start' })).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Choose start' });
+    await user.click(within(dialog).getByRole('button', { name: '3 March 2026' }));
+    expect(h.store.getState().rows.get('a')?.start).toBe(wd(1));
+  });
+
+  it('a single click on an End cell opens the editor with the calendar open', async () => {
+    const { user, h } = await mount();
+    await user.click(cell('a', 'end'));
+    expect(screen.getByRole('textbox', { name: 'End' })).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+    await user.click(within(dialog).getByRole('button', { name: '5 March 2026' }));
+    expect(h.store.getState().rows.get('a')?.end).toBe(wd(3));
+  });
+
+  it('Esc on the clicked-open calendar returns to the field; a second Esc reverts the text', async () => {
+    const { user, h } = await mount();
+    await user.click(cell('a', 'start'));
+    await screen.findByRole('dialog', { name: 'Choose start' });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Choose start' })).toBeNull();
+    const input = screen.getByRole('textbox', { name: 'Start' });
+    expect(input).toHaveFocus();
+    const stored = (input as HTMLInputElement).value;
+    await user.type(input, 'x');
+    await user.keyboard('{Escape}');
+    expect(input).toHaveValue(stored);
+    expect(h.store.getState().rows.get('a')?.start).toBe(wd(0));
+  });
+
+  it('Enter on a date cell opens the text field with the calendar closed', async () => {
+    const { user } = await mount();
+    cell('a', 'start').focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('textbox', { name: 'Start' })).toHaveFocus();
+    expect(screen.queryByRole('dialog', { name: 'Choose start' })).toBeNull();
+  });
+
+  it('typing on a date cell opens the text field with the calendar closed', async () => {
+    const { user } = await mount();
+    cell('a', 'start').focus();
+    await user.keyboard('1');
+    // The date editor does not take the typed key as its text yet (pre-existing,
+    // outside RQ-0010); this pins only that typing never opens the calendar.
+    expect(screen.getByRole('textbox', { name: 'Start' })).toHaveFocus();
+    expect(screen.queryByRole('dialog', { name: 'Choose start' })).toBeNull();
+  });
+
+  it('Shift+click on a date cell extends the selection and opens no editor', async () => {
+    const { user, h } = await mount();
+    await user.keyboard('{Shift>}');
+    await user.click(cell('a', 'start'));
+    await user.keyboard('{/Shift}');
+    expect(h.store.getState().selection.has('a')).toBe(true);
+    expect(screen.queryByRole('textbox', { name: 'Start' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Choose start' })).toBeNull();
+  });
+
   it('sets the percent in steps of five', async () => {
     const { user, h } = await mount();
     cell('b', 'pct').focus();
@@ -501,6 +562,9 @@ describe('editing', () => {
     start.focus();
     await user.keyboard('{Enter}');
     expect(screen.queryByRole('textbox', { name: 'Start' })).toBeNull();
+    await user.click(start);
+    expect(screen.queryByRole('textbox', { name: 'Start' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Choose start' })).toBeNull();
   });
 });
 
@@ -636,6 +700,10 @@ describe('read-only access', () => {
     cell('a', 'name').focus();
     await user.keyboard('{Enter}');
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    await user.click(cell('a', 'start'));
+    expect(screen.queryByRole('textbox', { name: 'Start' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Choose start' })).toBeNull();
+    cell('a', 'name').focus();
     await user.keyboard(' ');
     expect(h.store.getState().selection.has('a')).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Row menu for Quay wall' }));

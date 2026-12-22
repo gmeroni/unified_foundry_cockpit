@@ -157,6 +157,11 @@ is using; this is a settled rule with a recorded bug behind it.
     activity view, so a Project Planning viewer cannot find one even in developer
     tools. The importer fills it from the planning tool's owner records, never
     overwrites one someone corrected, and never prints an address.
+    The Weekly roster's CSV export (`/api/team/roster/export`) is its one other
+    reader, under the same grant: it matches a Team member to a Project Planning
+    person by name and fills the Email column only for a caller who holds
+    Planning settings Edit. Everyone else gets the column blank, and the query
+    that reads addresses is not run for them.
   - **Actors are not names.** The author of a change is stored as the Auth0 `sub`
     and resolved to a display name at read time. Delete the `app_user` and the
     history reads "Former user"; nothing was copied.

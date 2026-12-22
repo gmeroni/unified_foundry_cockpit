@@ -19,6 +19,10 @@
  * to the store, whose end-before-start rule stays the single source. Where the
  * calendar opens is `initialFocus` (calendarMath.ts): the value when it is not
  * below `min`, else `openAt`, else `min`, else today.
+ *
+ * `defaultOpen` mounts the field with the calendar already open: a pointer start
+ * from a grid cell (RQ-0010). The field still takes focus first, so it is the
+ * calendar's opener and Esc hands focus back to it.
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -48,6 +52,8 @@ export interface DateInputProps {
   disabled?: boolean;
   id?: string;
   autoFocus?: boolean;
+  /** Mount with the calendar open (only seeds the initial state). */
+  defaultOpen?: boolean;
   /** Message to show under the field from the caller (a store refusal). */
   error?: string | null;
   /** Earliest day the calendar lets the person choose (inclusive). Typed text is not checked. */
@@ -70,6 +76,7 @@ export function DateInput({
   disabled = false,
   id,
   autoFocus = false,
+  defaultOpen = false,
   error = null,
   min = null,
   minMessage,
@@ -78,7 +85,7 @@ export function DateInput({
   const shown = formatDate(value, format);
   const [draft, setDraft] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [calOpen, setCalOpen] = useState(false);
+  const [calOpen, setCalOpen] = useState(defaultOpen);
   const [calAnchor, setCalAnchor] = useState<HTMLButtonElement | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const autoId = useId();

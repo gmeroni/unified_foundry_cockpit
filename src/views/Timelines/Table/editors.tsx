@@ -43,6 +43,8 @@ export interface EditorProps {
   /** Id of the element carrying the refusal sentence, when there is one. */
   describedBy: string | undefined;
   error: string | null;
+  /** The editor was opened by a pointer click: a picker opens at once. */
+  pointer?: boolean;
 }
 
 function useSettle(): (run: () => boolean) => void {
@@ -436,7 +438,7 @@ function TagsEditor({ entry, ctx, onDone, col, describedBy, error }: EditorProps
 }
 
 export function CellEditor(props: EditorProps) {
-  const { col, entry, ctx, initial, onDone, describedBy, error } = props;
+  const { col, entry, ctx, initial, onDone, describedBy, error, pointer = false } = props;
   const row = entry.row;
   switch (col) {
     case 'name':
@@ -478,6 +480,7 @@ export function CellEditor(props: EditorProps) {
           label={f === 'start' ? 'Start' : 'End'}
           // eslint-disable-next-line jsx-a11y/no-autofocus
           autoFocus
+          defaultOpen={pointer}
           error={error}
           onCommit={(v) => {
             if (v === row[f]) {

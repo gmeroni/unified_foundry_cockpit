@@ -154,6 +154,8 @@ export function TablePane({
     rowId: string;
     col: ColumnKey;
     initial: string | null;
+    /** Opened by a pointer click: the date editor opens with its calendar. */
+    pointer: boolean;
   } | null>(null);
   const [errorCell, setErrorCell] = useState<{
     rowId: string;
@@ -408,12 +410,17 @@ export function TablePane({
     return e && e.kind === 'row' ? e : null;
   };
 
-  const startEdit = (rowId: string, col: ColumnKey, initial: string | null): void => {
+  const startEdit = (
+    rowId: string,
+    col: ColumnKey,
+    initial: string | null,
+    pointer = false,
+  ): void => {
     const e = rowEntry(rowId);
     if (!e || !isEditable(col, e, canEdit)) return;
     setErrorCell(null);
     setActive({ key: e.key, col });
-    setEditing({ rowId, col, initial });
+    setEditing({ rowId, col, initial, pointer });
   };
 
   const neighbourCol = (dir: 1 | -1): void => {
@@ -464,7 +471,7 @@ export function TablePane({
     }
     api.getState().focus(id);
     setActive({ key: `r:${id}`, col: 'name' });
-    setEditing({ rowId: id, col: 'name', initial: null });
+    setEditing({ rowId: id, col: 'name', initial: null, pointer: false });
   };
 
   const deleteIds = (ids: string[]): void => {
@@ -923,7 +930,7 @@ export function TablePane({
                     activeCol={activeKey === entry.key ? activeEff.col : null}
                     editing={
                       editing?.rowId === entry.row.id
-                        ? { col: editing.col, initial: editing.initial }
+                        ? { col: editing.col, initial: editing.initial, pointer: editing.pointer }
                         : null
                     }
                     error={

@@ -107,7 +107,7 @@ export interface ViewPrefs {
 /** Per user, across boards. */
 export interface UserPrefs {
   dateFormat: DateFormat;
-  /** Board ids collapsed in the portfolio timeline. */
+  /** Board ids and group row ids collapsed in the portfolio timeline (the Levels buttons rewrite it whole). */
   portfolioCollapsed: string[];
 }
 

@@ -156,10 +156,10 @@ test.describe('the board list', () => {
     const renamed = `${name} renamed`;
     await page.goto(TIMELINES_URL);
 
-    await page.getByRole('button', { name: 'New board' }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'New board' });
+    await page.getByRole('button', { name: 'New project plan' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'New project plan' });
     await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
-    await dialog.getByRole('button', { name: 'Create board' }).click();
+    await dialog.getByRole('button', { name: 'Create project plan' }).click();
     // Creating opens the new, empty board.
     await expect(page).toHaveURL(/\/timelines\/[A-Za-z0-9_-]{8,}$/);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
@@ -220,6 +220,39 @@ test.describe('the board list', () => {
       'aria-selected',
       'true',
     );
+  });
+
+  // RQ-0009. The unit tests pin the level semantics; only a browser proves the
+  // shared buttons reach Portfolio's windowed rows.
+  test('Portfolio Levels 1 and 3 close and reopen every board to its groups and items', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Levels');
+    await page.goto(`${TIMELINES_URL}?view=portfolio`);
+    // Narrow first, for the same windowing reason as the Portfolio origin test above.
+    await page.getByRole('button', { name: 'Boards' }).click();
+    await page.getByRole('checkbox', { name: board.name, exact: true }).check();
+    await page.keyboard.press('Escape');
+    const portfolio = page.getByRole('table', { name: 'Portfolio timeline' });
+    // By row, not exact text: the label reads "#1Discovery" (number and name in one span).
+    const group = portfolio.getByRole('row').filter({ hasText: SEEDED_ROW_NAMES.gDisc });
+    const item = portfolio.getByRole('row').filter({ hasText: SEEDED_ROW_NAMES.kickoff });
+    await expect(item).toBeVisible();
+
+    await page.getByRole('button', { name: 'Show level 1' }).click();
+    await expect(page.getByRole('button', { name: 'Show level 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(portfolio.getByRole('link', { name: board.name, exact: true })).toBeVisible();
+    await expect(group).toHaveCount(0);
+    await expect(item).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Show level 3' }).click();
+    await expect(group).toBeVisible();
+    await expect(item).toBeVisible();
   });
 
   test('a board opened from List returns to the List', async ({ page, playwright, baseURL }) => {
@@ -308,10 +341,15 @@ test.describe('editing in the table', () => {
       .poll(async () => (await serverRow(api, board, 'pipeline')).status)
       .toBe('in-progress');
 
-    // DATE: a Saturday is refused with the reason, and nothing is written.
+    // DATE: one click opens the editor with the calendar open (RQ-0010); Esc closes the
+    // calendar and leaves the text field. A Saturday is refused, and nothing is written.
     const writes = countOpsWrites(page);
-    await tableCell(page, board.rows.audit, 'start').dblclick();
+    await tableCell(page, board.rows.audit, 'start').click();
+    await expect(page.getByRole('dialog', { name: 'Choose start' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Choose start' })).toBeHidden();
     const start = page.getByRole('textbox', { name: 'Start' });
+    await expect(start).toBeFocused();
     await start.fill(uiDate(nextSaturday()));
     await page.keyboard.press('Enter');
     await expect(page.getByRole('alert').filter({ hasText: /Saturdays and Sundays/ })).toHaveText(
@@ -360,8 +398,8 @@ test.describe('editing in the table', () => {
       before.rev,
     );
     await openBoard(page, board, '?view=table');
-    await tableCell(page, board.rows.audit, 'end').dblclick();
-    await page.getByRole('button', { name: 'Choose end' }).click();
+    // One click on the End cell opens the editor with the calendar open (RQ-0010).
+    await tableCell(page, board.rows.audit, 'end').click();
     const cal = page.getByRole('dialog', { name: 'Choose end' });
     await expect(cal.getByRole('grid', { name: 'February 2027' })).toBeVisible();
     await expect(cal.getByRole('button', { name: '26 February 2027', exact: true })).toBeFocused();
