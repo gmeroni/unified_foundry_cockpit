@@ -28,6 +28,7 @@
 
 import { headers } from 'next/headers';
 import type { Metadata, Viewport } from 'next';
+import { Analytics } from '@vercel/analytics/next';
 import { ThemeScript } from './theme-script';
 import { fontVariables } from './fonts';
 import './globals.css';
@@ -114,6 +115,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <ThemeScript nonce={nonce} />
         {children}
+        <Analytics />
       </body>
     </html>
   );
