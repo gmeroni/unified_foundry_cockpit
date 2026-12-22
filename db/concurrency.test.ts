@@ -500,6 +500,47 @@ async function race(
   return outcome;
 }
 
+/**
+ * Open `n` pooled connections at once and give them back, so the first `race`
+ * finds its four already open.
+ *
+ * WHY, MEASURED. `waitForBlockedBackends` has BLOCKED_TIMEOUT_MS (1.5s) for both
+ * writers to show up in `pg_locks`, and a writer shows up the instant it calls
+ * `pg_advisory_xact_lock`. Before that it needs a connection. `beforeAll` leaves
+ * the pool holding one, so round 1 used to open three more inside the budget:
+ * the barrier's, two writers' and the poll's. That cost nothing while this file
+ * ran late in one long CI job. In a job of its own, on a runner that booted a
+ * minute earlier, round 1 took about 1.45s (CI run 51080577559): attempt 1
+ * failed with "only 0 of 2 backends ever blocked", and attempt 2 passed in
+ * 2994ms against 1585ms for all 20 rounds in the old job.
+ *
+ * NOT A WARM-UP RACE. A discarded `race` would bump `racesRun`, and the tripwire
+ * at the bottom would then pass even if every real round were skipped. This
+ * opens connections and touches no lock and no counter.
+ *
+ * DISTINCT CONNECTIONS, NOT FOUR QUERIES IN A ROW. Each transaction holds its
+ * connection until all `n` have arrived. Sequential queries would reuse one
+ * connection and warm nothing. `n` stays below the pool's ten, or this waits
+ * forever.
+ */
+async function warmPool(db: PgDatabase, n: number): Promise<void> {
+  let arrived = 0;
+  let allArrived!: () => void;
+  const everyoneIn = new Promise<void>((resolve) => {
+    allArrived = resolve;
+  });
+  await Promise.all(
+    Array.from({ length: n }, () =>
+      db.transact(async (tx) => {
+        await tx.query('SELECT 1');
+        arrived += 1;
+        if (arrived === n) allArrived();
+        await everyoneIn;
+      }),
+    ),
+  );
+}
+
 const SUITE = DATABASE_URL
   ? 'two writers against a real Postgres'
   : `two writers against a real Postgres -- SKIPPED: ${SKIP_NOTE}`;
@@ -510,6 +551,8 @@ describe.skipIf(!DATABASE_URL)(SUITE, () => {
   beforeAll(async () => {
     store = await openSeedable(DATABASE_URL);
     await assertThrowawayTarget(store);
+    // `race`'s connection budget (four), opened before round 1 starts its clock.
+    await warmPool(store.db, 4);
   }, 60_000);
 
   afterAll(async () => {
