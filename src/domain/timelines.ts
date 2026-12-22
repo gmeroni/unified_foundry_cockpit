@@ -431,6 +431,10 @@ export interface TlBoardSummary {
   doneCount: number;
   overdueCount: number;
   dueIn14Count: number;
+  /** Sum of leaf effort in tenths (every status); null when no leaf has an estimate. */
+  effortTenths: number | null;
+  /** Leaves with no effort at all (a 0 is an estimate). */
+  missingEffortCount: number;
   archived: boolean;
   /** Ids only; names are served to cockpit readers by /quotations. */
   quotationIds: string[];

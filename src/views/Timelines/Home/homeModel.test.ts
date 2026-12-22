@@ -18,6 +18,8 @@ function board(over: Partial<TlBoardSummary> & { id: string }): TlBoardSummary {
     doneCount: 0,
     overdueCount: 0,
     dueIn14Count: 0,
+    effortTenths: null,
+    missingEffortCount: 0,
     archived: false,
     quotationIds: [],
     rev: 1,
@@ -99,6 +101,18 @@ describe('sortBoards', () => {
       'c',
       'b',
     ]);
+  });
+  it('sorts by total effort, a board with no estimate last both ways', () => {
+    const efforts = [
+      board({ id: 'x', position: 1000 }),
+      board({ id: 'y', position: 2000, effortTenths: 125 }),
+      board({ id: 'z', position: 3000, effortTenths: 5 }),
+      board({ id: 'w', position: 4000, effortTenths: 0 }),
+    ];
+    const ids = (direction: 'asc' | 'desc') =>
+      sortBoards(efforts, { key: 'effort', direction }, none).map((b) => b.id);
+    expect(ids('asc')).toEqual(['w', 'z', 'y', 'x']);
+    expect(ids('desc')).toEqual(['y', 'z', 'w', 'x']);
   });
 });
 

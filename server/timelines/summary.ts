@@ -46,6 +46,8 @@ export async function listBoardSummaries(
       doneCount: s.doneCount,
       overdueCount: s.overdueCount,
       dueIn14Count: s.dueIn14Count,
+      effortTenths: s.effortTenths,
+      missingEffortCount: s.missingEffortCount,
       archived: board.archivedAt !== null,
       quotationIds: linksByBoard.get(board.id) ?? [],
       rev: board.rev,

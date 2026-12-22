@@ -9,6 +9,11 @@
 //   * pct is the plain average of leaf pct (0 for an empty board).
 //   * dueIn14Count is leaves not done whose end falls in [today, today + 14]
 //     CALENDAR days, both ends included.
+//   * effortTenths is the sum of leaf effort in tenths of a man-day, the same
+//     rule as effortOf's plannedTenths (effort.ts): leaves only, EVERY status
+//     counted (done and on hold included), a container's stored effort never
+//     counted, and a 0 is an estimate. null when no leaf has an estimate.
+//     missingEffortCount is the leaves with no effort at all.
 
 import type { IsoDate, TlRow, TlStatus } from '@/domain/timelines';
 import { MON_TO_FRI } from '@/domain/timelines';
@@ -25,6 +30,8 @@ export interface BoardSummary {
   doneCount: number;
   overdueCount: number;
   dueIn14Count: number;
+  effortTenths: number | null;
+  missingEffortCount: number;
 }
 
 export function summarizeBoard(
@@ -45,6 +52,8 @@ export function summarizeBoard(
   let notStarted = 0;
   let heldOrDone = 0;
   let due = 0;
+  let effort = 0;
+  let estimated = 0;
   for (const d of leaves) {
     if (d.start !== null && (start === null || d.start < start)) start = d.start;
     if (d.end !== null && (end === null || d.end > end)) end = d.end;
@@ -54,6 +63,10 @@ export function summarizeBoard(
     if (d.status === 'not-started') notStarted += 1;
     if (d.status === 'on-hold' || d.status === 'done') heldOrDone += 1;
     if (d.status !== 'done' && d.end !== null && d.end >= today && d.end <= horizon) due += 1;
+    if (d.effortTenths !== null) {
+      effort += d.effortTenths;
+      estimated += 1;
+    }
   }
 
   const n = leaves.length;
@@ -79,5 +92,7 @@ export function summarizeBoard(
     doneCount: done,
     overdueCount: late,
     dueIn14Count: due,
+    effortTenths: estimated > 0 ? effort : null,
+    missingEffortCount: n - estimated,
   };
 }

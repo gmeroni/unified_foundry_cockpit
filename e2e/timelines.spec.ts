@@ -33,6 +33,7 @@ import { readFileSync } from 'node:fs';
 import type { Browser, Locator, Page } from '@playwright/test';
 import { PERSONA_STORAGE_STATE, STORAGE_STATE } from './auth';
 import {
+  applyTlOps,
   expect,
   nextSaturday,
   readTlBoard,
@@ -121,13 +122,32 @@ function countOpsWrites(page: Page): () => number {
 
 test.describe('the board list', () => {
   test('lists a seeded board with its figures', async ({ page, playwright, baseURL }) => {
-    const { board } = await seed(playwright, baseURL as string, 'Harbour Intake');
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Intake');
+    // Effort on four of the five items, a done one included; the handover has none.
+    const effort = (key: string, to: number) => ({
+      kind: 'row.update' as const,
+      id: board.rows[key],
+      fields: { effortTenths: { from: null, to } },
+    });
+    const { rev } = await readTlBoard(api, board.id);
+    await applyTlOps(
+      api,
+      board.id,
+      [effort('kickoff', 20), effort('notes', 5), effort('audit', 100), effort('pipeline', 0)],
+      rev,
+    );
     await page.goto(TIMELINES_URL);
 
     const row = page.getByRole('row', { name: new RegExp(board.name) });
     await expect(row.getByRole('link', { name: board.name })).toBeVisible();
     // Five items: the subitem rolls up into its parent, the groups are not items.
     await expect(row.getByRole('cell').nth(5)).toHaveText('5');
+    // Effort MD: 2 + 0.5 + 10 + 0 over every status; the unestimated item is counted apart.
+    await expect(row.getByRole('cell').nth(6)).toHaveText('12.5');
+    await expect(row.getByRole('cell').nth(6).locator('[title]')).toHaveAttribute(
+      'title',
+      '1 item has no estimate',
+    );
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/overdue|board/);
   });
 

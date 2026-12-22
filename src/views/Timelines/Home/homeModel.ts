@@ -35,7 +35,15 @@ export function homeHeadline(boards: readonly TlBoardSummary[]): HomeHeadline {
   };
 }
 
-export type HomeSortKey = 'name' | 'lead' | 'dates' | 'pct' | 'overdue' | 'due' | 'items';
+export type HomeSortKey =
+  | 'name'
+  | 'lead'
+  | 'dates'
+  | 'pct'
+  | 'overdue'
+  | 'due'
+  | 'items'
+  | 'effort';
 
 export interface HomeSort {
   key: HomeSortKey;
@@ -84,12 +92,14 @@ export function sortBoards(
         return b.dueIn14Count;
       case 'items':
         return b.leafCount;
+      case 'effort':
+        return b.effortTenths ?? '';
     }
   };
   return byPosition.sort((a, b) => {
     const x = value(a);
     const y = value(b);
-    // Blanks (no dates, no lead) go last in both directions, as in the table.
+    // Blanks (no dates, no lead, no estimate) go last in both directions, as in the table.
     if (x === '' && y !== '') return 1;
     if (y === '' && x !== '') return -1;
     return x < y ? -sign : x > y ? sign : 0;

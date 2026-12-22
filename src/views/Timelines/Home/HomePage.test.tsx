@@ -52,6 +52,8 @@ function summary(over: Partial<TlBoardSummary> & { id: string }): TlBoardSummary
     doneCount: 4,
     overdueCount: 0,
     dueIn14Count: 0,
+    effortTenths: null,
+    missingEffortCount: 0,
     archived: false,
     quotationIds: [],
     rev: 1,
@@ -172,6 +174,30 @@ describe('HomePage', () => {
     ]);
     expect(headers).not.toContain('Quotations');
     expect(screen.queryByRole('button', { name: 'New board' })).not.toBeInTheDocument();
+  });
+
+  it('shows each board\u2019s total effort in MD after Items, "\u2014" when nothing is estimated', async () => {
+    stubServer([
+      summary({ id: 'Harbour Intake', effortTenths: 125, missingEffortCount: 3, position: 1000 }),
+      summary({ id: 'Claims Portal', effortTenths: 40, position: 2000 }),
+      summary({ id: 'Quay Wall', effortTenths: null, missingEffortCount: 10, position: 3000 }),
+    ]);
+    mount(READ);
+    await screen.findByRole('link', { name: 'Harbour Intake' });
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
+    expect(headers[headers.indexOf('Items') + 1]).toBe('Effort MD');
+    const effortCell = (board: string) => {
+      const row = screen.getByRole('rowheader', { name: new RegExp(board) }).closest('tr')!;
+      return row.querySelectorAll('td')[6];
+    };
+    expect(effortCell('Harbour Intake')).toHaveTextContent('12.5');
+    expect(effortCell('Harbour Intake').querySelector('[title]')).toHaveAttribute(
+      'title',
+      '3 items have no estimate',
+    );
+    expect(effortCell('Claims Portal')).toHaveTextContent('4');
+    expect(effortCell('Claims Portal').querySelector('[title]')).toBeNull();
+    expect(effortCell('Quay Wall')).toHaveTextContent('\u2014');
   });
 
   it('the writer\u2019s empty state offers New board; the reader\u2019s does not', async () => {
