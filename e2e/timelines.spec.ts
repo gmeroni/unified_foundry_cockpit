@@ -195,6 +195,12 @@ test.describe('the board list', () => {
   }) => {
     const { board } = await seed(playwright, baseURL as string, 'Harbour Origin');
     await page.goto(`${TIMELINES_URL}?view=portfolio`);
+    // NARROW TO THIS BOARD FIRST. Portfolio renders only the rows near the
+    // viewport, and by this point in a full run every earlier test's board sits
+    // above this one, so its row is an empty placeholder until it is scrolled to.
+    await page.getByRole('button', { name: 'Boards' }).click();
+    await page.getByRole('checkbox', { name: board.name, exact: true }).check();
+    await page.keyboard.press('Escape');
     const portfolio = page.getByRole('table', { name: 'Portfolio timeline' });
     await portfolio.getByRole('link', { name: board.name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/timelines/${board.id}\\?from=portfolio$`));
