@@ -3,7 +3,8 @@
 /**
  * Every pointer, key, focus and wheel interaction on the Gantt pane: bar
  * move / resize / link drags, keyboard nudges, roving focus over bars, the
- * tooltip's hover and focus timing, Ctrl+wheel zoom (design.md §4.6–4.8, §9).
+ * tooltip's hover and focus timing, Ctrl+wheel zoom and the sideways wheel
+ * (design.md §3.3, §4.6–4.8, §9).
  *
  * ONE SET OF NATIVE LISTENERS ON THE PANE, DELEGATED. A 500-row board would
  * otherwise carry thousands of handler props, each a reason for a memoised row
@@ -49,6 +50,7 @@ import { DRAG_THRESHOLD, dayDelta, dragDates, edgeScroll, nudgeDates, sameDates 
 import type { Dates, DragMode } from './drag';
 import type { Cell, TipTarget } from './ganttApi';
 import { markGeometry } from './geometry';
+import { wheelDx } from './hscroll';
 import type { PaneCtx } from './paneModel';
 import { rowEntry } from './paneModel';
 import { DRAG_RETURN_MS } from './ripple';
@@ -749,7 +751,17 @@ export function useGanttInteractions(args: {
     const onWheel = (e: WheelEvent): void => {
       cancelGlide();
       if (cells.tip.get()) hideTip();
-      if (!(e.ctrlKey || e.metaKey)) return;
+      if (!(e.ctrlKey || e.metaKey)) {
+        // Sideways wheel and Shift+wheel move the scroller here: its overflow-x is
+        // hidden in Split and Gantt (RQ-0011), so the browser no longer does it.
+        const sc = scroller.current;
+        if (!sc) return;
+        const dx = wheelDx(e, Math.max(1, sc.clientWidth - (ctx.current?.tableWidth ?? 0)));
+        if (dx === 0) return;
+        e.preventDefault();
+        sc.scrollLeft += dx;
+        return;
+      }
       e.preventDefault();
       if (wheelLock || e.deltaY === 0) return;
       wheelLock = true;

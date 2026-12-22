@@ -379,14 +379,37 @@ Ends 30 Apr 2027 with 13 items late · Lead Person A · 46% done                
 
 **Body**: one 2D scroller (`overflow: auto; overscroll-behavior: contain;
 scroll-axis-lock: none`, 2d-panning.md), `--r-card`, `--keyline`, `--c-surface` ground.
-Inside it, two real blocks side by side (`display: grid; grid-template-columns:
-var(--tl-split) max-content`): the table pane (the treegrid) and the Gantt pane (the
-bar group). Both render the same row list in the same order at the same fixed heights
-(32/36), so rows align by construction, vertical scroll is shared because there is only
-one scroller, and no scroll listener exists anywhere (plan §7.5). The roles stay on real
-boxes: no `display: contents` on an element with a role, which some engines still drop
-from the accessibility tree. The table pane is the sticky opaque gutter
-(`position: sticky; left: 0`, house `.pt-g` rule, `z-index` above bars). Both
+Inside it, two real blocks side by side in a **flex row** (`display: flex;
+inline-size: max-content; min-inline-size: 100%`): the table pane (the treegrid), the
+1px splitter and the Gantt pane (the bar group). Not a grid: a sticky grid item is
+held inside its own grid area, so a grid column exactly the table's width left the
+pane no room to stick and the whole pane slid left under the board's sideways scroll
+while its sticky ID and Name cells stayed put (RQ-0011; the table rows are flex for
+the same reason, table.css). Both panes render the same row list in the same order at
+the same fixed heights (32/36), so rows align by construction and vertical scroll is
+shared because there is only one scroller. The roles stay on real boxes: no
+`display: contents` on an element with a role, which some engines still drop from the
+accessibility tree. The table pane is the sticky opaque gutter
+(`position: sticky; left: 0`, house `.pt-g` rule, `z-index` above bars), pinned at the
+scroller's left edge.
+
+**One horizontal bar per side** (RQ-0011). In Split and Gantt on a fine pointer
+(`(hover: hover), (pointer: fine)`) the scroller is `overflow-x: hidden`: still a
+scroll container, so `scrollLeft`, sticky and the native vertical bar all work, but
+its native horizontal bar, which ran under the table too, is gone. The table keeps its
+own proxy bar under its scrolling columns (`.tl-hscroll`, `--tl-tx`), and the Gantt
+gets one from the splitter to the board's right edge (`.tl-gantt__hscroll`,
+`GanttHScroll.tsx`), whose range equals the scroller's so it maps 1:1 to
+`scrollLeft`. Sideways wheels and Shift+wheel over the Gantt are moved by its wheel
+handler, because `overflow-x: hidden` blocks the browser's own. Coarse pointers keep
+`overflow-x: auto` and the native bar, and get no Gantt proxy: touch pans natively.
+Table view and print are unchanged.
+
+**One scroll listener, on purpose.** The board had none (plan §7.5). The Gantt proxy
+needs one on the scroller to follow every way the Gantt moves (pan and its glide,
+Today, Go to date, zoom, focus): passive, rAF-throttled, no React state, one
+`scrollLeft` write only when the two differ, and its own echoes dropped. Nothing else
+may listen to scroll; the view memory still reads `scrollLeft` on `scrollend`. Both
 headers are `position: sticky; top: 0` and resolve against the one scroller. Each Gantt
 row is one element spanning the time area with its bars absolutely positioned inside.
 Fixed row heights mean names do not wrap: a long name truncates with an ellipsis and
@@ -1466,7 +1489,7 @@ breaks · Not met: the successor starts too early · Today
     (DESIGN rule 12), and scroll the board in a real viewport (sticky parts).
 11. Write every reduced-motion variant next to its motion.
 12. Write header comments that argue the non-obvious (house style), e.g. why the Gantt
-    has no scroll listener.
+    has exactly one scroll listener (its proxy bar, §3.3).
 
 **Do not**
 
