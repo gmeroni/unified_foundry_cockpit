@@ -11,7 +11,7 @@
 // SELECTION is `aria-selected` and the value the parent gets, the HIGHLIGHT is
 // `aria-activedescendant`, and on a long list they are usually different rows.
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { QuarterPicker } from './QuarterPicker';
@@ -42,6 +42,17 @@ function highlighted(): string {
 async function open(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: /Quarter: / }));
   return listbox();
+}
+
+/**
+ * The popover is gone. Not on the same tick: where the top layer exists (and
+ * vitest.setup.ts gives jsdom one) closing first plays the exit, with the panel
+ * already `inert`, and unmounts on animationend or the EXIT_FALLBACK_MS
+ * backstop. jsdom runs no animations, so this waits out the backstop.
+ */
+async function expectClosed() {
+  expect(listbox()).toHaveAttribute('inert');
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
 }
 
 describe('QuarterPicker keyboard navigation', () => {
@@ -105,7 +116,7 @@ describe('QuarterPicker keyboard navigation', () => {
     await user.keyboard('{ArrowDown}{Enter}');
     expect(onChange).toHaveBeenCalledExactlyOnceWith('Q4.26');
     // And the popover closes, with focus back on the trigger.
-    expect(screen.queryByRole('listbox')).toBeNull();
+    await expectClosed();
     expect(screen.getByRole('button', { name: /Quarter: / })).toHaveFocus();
   });
 
@@ -115,7 +126,7 @@ describe('QuarterPicker keyboard navigation', () => {
 
     await user.keyboard('{ArrowUp}[Space]');
     expect(onChange).toHaveBeenCalledExactlyOnceWith('Q2.26');
-    expect(screen.queryByRole('listbox')).toBeNull();
+    await expectClosed();
   });
 
   it('Escape closes without choosing, and returns focus to the trigger', async () => {
@@ -124,7 +135,7 @@ describe('QuarterPicker keyboard navigation', () => {
 
     await user.keyboard('{ArrowDown}{Escape}');
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.queryByRole('listbox')).toBeNull();
+    await expectClosed();
     expect(screen.getByRole('button', { name: /Quarter: / })).toHaveFocus();
   });
 
