@@ -834,6 +834,44 @@
   min-block-size: 40px;
 }
 
+/* The way back (design.md §3.3): quiet ink so the h1 stays the one dominant
+   thing, a 32 px target inside the 40 px row, and it never shrinks: the h1
+   ellipsizes instead. Below 600 px the word goes and the arrow stays (the
+   accessible name is the link's aria-label), so a phone still shows the name. */
+.tl-root .tl-boardhead__back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  justify-content: center;
+  min-block-size: 32px;
+  min-inline-size: 32px;
+  padding-inline: var(--sp-1);
+  margin-inline-start: calc(-1 * var(--sp-1));
+  border-radius: var(--r-input);
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tl-root .tl-boardhead__back:hover {
+  color: var(--c-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tl-root .tl-boardhead__back:focus-visible {
+  outline: 2px solid var(--c-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 599px) {
+  .tl-root .tl-boardhead__backword {
+    display: none;
+  }
+}
+
 .tl-root .tl-boardhead__spacer {
   flex: 1;
 }

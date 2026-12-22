@@ -1,7 +1,8 @@
 'use client';
 
-// The board header (design.md §3.3): row 1 is the board name (inline rename for
-// writers), the "Switch board" menu, and on the right the SavePill (or "View only")
+// The board header (design.md §3.3): row 1 is the back link ("← Boards" or
+// "← Portfolio", whichever Home tab the plan was opened from), the board name
+// (inline rename for writers), the "Switch board" menu, and on the right the SavePill (or "View only")
 // and the "⋯" board menu; row 2 is the claim sentence and, for a writer with
 // cockpit access and no quotation links, the "Link a quotation" ghost button.
 //
@@ -12,14 +13,21 @@
 //
 // THE BOARD LIST FOR THE SWITCHER is one GET of the summaries; it also feeds the
 // duplicate-name rule. A failure to load it only empties the switcher.
+//
+// THE ORIGIN TRAVELS. The back link is a plain link, not a `<nav>` (design.md
+// §3.1 allows one landmark), and "Switch board" and Activity pass `?from=` on,
+// so the way back survives both (homeModel.ts, `boardHref`).
 
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, ChevronIcon, Menu, MoreIcon } from '@/components/ui';
 import type { MenuItem } from '@/components/ui';
 import type { TlBoardSummary } from '@/domain/timelines';
 import { useBoard, useBoardApi } from '@/state/timelines';
+import { activityHref, boardHref, homeBackLabel, homeHref } from '../Home/homeModel';
+import type { HomeOrigin } from '../Home/homeModel';
 import { useJsonGet } from '../hooks/useJsonGet';
 import { SavePill } from '../ui/SavePill';
 import { useTlToasts } from '../ui/toastContext';
@@ -28,6 +36,8 @@ import { uniqueBoardName } from './boardLogic';
 
 export interface BoardHeaderProps {
   boardId: string;
+  /** The Home tab the plan was opened from, for the back link. */
+  origin: HomeOrigin;
   claim: string;
   canEdit: boolean;
   /** Archived or gone: the board cannot be edited whoever the person is. */
@@ -45,6 +55,17 @@ export interface BoardHeaderProps {
   onDelete(): void;
   onShortcuts(): void;
   onLinkQuotation(): void;
+}
+
+/** "← Boards" or "← Portfolio": one click back to the Home tab the plan came from. */
+export function BoardBackLink({ origin }: { origin: HomeOrigin }) {
+  const label = homeBackLabel(origin);
+  return (
+    <Link className="tl-boardhead__back" href={homeHref(origin)} aria-label={label.long}>
+      <span aria-hidden="true">{'\u2190'}</span>{' '}
+      <span className="tl-boardhead__backword">{label.short}</span>
+    </Link>
+  );
 }
 
 export function BoardHeader(p: BoardHeaderProps) {
@@ -104,7 +125,7 @@ export function BoardHeader(p: BoardHeaderProps) {
       label: `${b.name} \u00b7 ${b.leafCount}`,
       checked: b.id === p.boardId,
       onSelect: () => {
-        if (b.id !== p.boardId) router.push(`/timelines/${encodeURIComponent(b.id)}`);
+        if (b.id !== p.boardId) router.push(boardHref(b.id, p.origin));
       },
     }));
 
@@ -134,7 +155,7 @@ export function BoardHeader(p: BoardHeaderProps) {
   menu.push({
     id: 'activity',
     label: 'Activity',
-    onSelect: () => router.push(`/timelines/${encodeURIComponent(p.boardId)}/activity`),
+    onSelect: () => router.push(activityHref(p.boardId, p.origin)),
   });
   menu.push(
     { id: 'csv', label: 'Export CSV', onSelect: exportTo('csv') },
@@ -161,6 +182,7 @@ export function BoardHeader(p: BoardHeaderProps) {
   return (
     <header className="tl-boardhead">
       <div className="tl-boardhead__row">
+        <BoardBackLink origin={p.origin} />
         {editing ? (
           <input
             className="tl-boardhead__rename"

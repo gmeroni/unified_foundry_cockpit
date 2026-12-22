@@ -26,6 +26,7 @@ import { BoardNameDialog } from './BoardNameDialog';
 import { BoardTable } from './BoardTable';
 import { archivedCount, filterBoards, homeHeadline, movePositions, sortBoards } from './homeModel';
 import type { HomeSort, HomeSortKey } from './homeModel';
+import { boardHref } from './homeModel';
 import { useBoardList } from './useBoardList';
 import type { MutationResult } from './useBoardList';
 
@@ -135,7 +136,7 @@ export function HomePage() {
         message: `Duplicated \u201c${dialog.board.name}\u201d.`,
       });
     } else {
-      router.push(`/timelines/${encodeURIComponent(r.value.id)}`);
+      router.push(boardHref(r.value.id, view));
     }
   };
 
@@ -261,7 +262,7 @@ export function HomePage() {
               onSort={onSort}
               onClearQuery={() => setQuery('')}
               onNew={() => setDialog({ kind: 'new' })}
-              onOpen={(b) => router.push(`/timelines/${encodeURIComponent(b.id)}`)}
+              onOpen={(b) => router.push(boardHref(b.id, view))}
               onExport={(b) => {
                 window.location.assign(
                   `/api/timelines/boards/${encodeURIComponent(b.id)}/export?format=csv`,

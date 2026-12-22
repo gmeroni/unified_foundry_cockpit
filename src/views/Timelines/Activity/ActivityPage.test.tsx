@@ -90,6 +90,38 @@ describe('ActivityPage', () => {
     expect(window.location.search).toContain('row=a');
   });
 
+  it('keeps ?from= on the way back to the plan, through a filter change', async () => {
+    window.history.replaceState(null, '', '/timelines/b1/activity?from=portfolio');
+    await mount(
+      () =>
+        new Response(JSON.stringify({ entries: [entry(1, 60, 20, 2)], nextCursor: null }), {
+          status: 200,
+        }),
+    );
+    expect(await screen.findByRole('link', { name: /\u2190/ })).toHaveAttribute(
+      'href',
+      '/timelines/b1?from=portfolio',
+    );
+    await screen.findByText(/changed % done on/);
+    expect(document.querySelector('a[href^="/timelines/b1?row="]')).toHaveAttribute(
+      'href',
+      '/timelines/b1?row=a&from=portfolio',
+    );
+    await screen.findByRole('option', { name: '#2 Quay wall' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Row' }), { target: { value: 'a' } });
+    expect(new URLSearchParams(window.location.search).get('from')).toBe('portfolio');
+  });
+
+  it('a plan reached without an origin goes back with none', async () => {
+    await mount(
+      () => new Response(JSON.stringify({ entries: [], nextCursor: null }), { status: 200 }),
+    );
+    expect(await screen.findByRole('link', { name: /\u2190/ })).toHaveAttribute(
+      'href',
+      '/timelines/b1',
+    );
+  });
+
   it('says what happened on a failure and offers Retry', async () => {
     let fail = true;
     await mount(() =>

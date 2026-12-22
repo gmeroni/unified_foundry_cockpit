@@ -30,6 +30,7 @@ import { Avatar } from '../ui/Avatar';
 import { plural } from '../ui/toastModel';
 import { formatEffort } from '../Table/columns';
 import type { HomeSort, HomeSortKey } from './homeModel';
+import { boardHref } from './homeModel';
 
 export interface BoardTableProps {
   state: 'loading' | 'error' | 'ready';
@@ -220,7 +221,7 @@ export function BoardTable(p: BoardTableProps) {
             return (
               <tr key={b.id} className={`tl-home__row${b.archived ? ' is-archived' : ''}`}>
                 <th scope="row" className="tl-home__board">
-                  <Link href={`/timelines/${encodeURIComponent(b.id)}`} className="tl-home__link">
+                  <Link href={boardHref(b.id)} className="tl-home__link">
                     {b.name}
                   </Link>
                   {b.archived ? <span className="tl-chip tl-chip--quiet">Archived</span> : null}

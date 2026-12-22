@@ -104,6 +104,19 @@ describe('PortfolioView', () => {
     expect(table).toHaveTextContent('Quay wall');
   });
 
+  it('opens a board with ?from=portfolio, so its back link returns here', async () => {
+    await mount();
+    await screen.findByRole('table', { name: 'Portfolio timeline' });
+    expect(screen.getByRole('link', { name: 'Harbour Intake' })).toHaveAttribute(
+      'href',
+      '/timelines/b1?from=portfolio',
+    );
+    expect(screen.getByRole('link', { name: 'Pier Works' })).toHaveAttribute(
+      'href',
+      '/timelines/b2?from=portfolio',
+    );
+  });
+
   it('is read-only: nothing draggable and no text inputs in the grid', async () => {
     const { container } = await mount();
     await screen.findByRole('table', { name: 'Portfolio timeline' });

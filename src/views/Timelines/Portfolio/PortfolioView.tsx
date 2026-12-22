@@ -38,6 +38,7 @@ import { todayIso } from '@/engine/timelines';
 import { Banner, Button, ChevronIcon, EmptyState, Toggle } from '@/components/ui';
 import { useUserPrefs, useWorkspace } from '@/state/timelines';
 import { useJsonResource } from '../Activity/useJsonResource';
+import { boardHref } from '../Home/homeModel';
 import { useElementWidth } from '../hooks/useElementWidth';
 import { Avatar } from '../ui/Avatar';
 import { PeopleFilter } from '../ui/PersonPicker';
@@ -186,7 +187,7 @@ function Line({
         <span className="tl-pf__label">
           {line.num !== null ? <span className="tl-pf__num">#{line.num}</span> : null}
           {line.kind === 'board' ? (
-            <a href={`/timelines/${encodeURIComponent(line.boardId)}`}>{line.name}</a>
+            <a href={boardHref(line.boardId, 'portfolio')}>{line.name}</a>
           ) : (
             line.name
           )}
