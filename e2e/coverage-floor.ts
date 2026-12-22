@@ -61,7 +61,32 @@
 // permanently red job teaches people to ignore it. What they do is make it
 // impossible to read the run's exit code as a claim about something it never
 // touched.
+//
+// ---------------------------------------------------------------------------
+// SHARDED RUNS: THE FLOOR MOVES TO THE MERGE, IT IS NOT SWITCHED OFF
+// ---------------------------------------------------------------------------
+//
+// CI splits the local suite across runners with `--shard=i/n`
+// (.github/workflows/ci.yml, `e2e`). A shard sees only its slice, and the
+// slices are cut by test count, not by project: `chromium-authz` is
+// e2e/authz.spec.ts plus e2e/timelines-authz.spec.ts, and in a four-way split
+// shard 1 selects none of it. Flooring each shard would fail every run, and the
+// usual "fix" for a permanently red check is to stop reading it.
+//
+// So under `--shard` this reporter checks what a shard CAN check, which is the
+// required reporters. It then writes its per-project selected and executed
+// counts, plus the floors it was given, to `shardDir`. scripts/check-e2e-floors.mjs
+// reads every shard's file and applies the same floors to the sums: selected
+// and ran, per project. It also refuses a set of files with a shard missing or
+// duplicated, so a lost shard cannot pass for a small one. Every shard says on
+// stderr that its floor was deferred. A sharded run that nobody merges has
+// verified only its own slice, and the log says so.
+//
+// The deployed-preview run cannot reach this branch: e2e/preview.ts refuses
+// `--shard` along with every other flag it has not vetted.
 
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import type {
   FullConfig,
   FullResult,
@@ -90,6 +115,28 @@ export interface CoverageFloorOptions {
   readonly unavailable?: readonly string[];
   /** Appended to a shortfall message: what to look at, in this config's terms. */
   readonly advice?: string;
+  /**
+   * Where a SHARDED run writes its counts, relative to the config file. Read
+   * only under `--shard`; see "SHARDED RUNS" above.
+   */
+  readonly shardDir?: string;
+}
+
+/** Where shards write when the config names no `shardDir`. Gitignored. */
+export const DEFAULT_SHARD_DIR = 'e2e-floor-shards';
+
+/**
+ * What one shard writes, and what scripts/check-e2e-floors.mjs reads. That
+ * script is plain JavaScript and cannot import this type, so it checks
+ * `format` instead. Bump `format` on BOTH sides for any change of shape.
+ */
+export interface ShardRecord {
+  readonly format: 1;
+  readonly label: string;
+  readonly shard: { readonly current: number; readonly total: number };
+  readonly floors: Readonly<Record<string, number>>;
+  readonly selected: Readonly<Record<string, number>>;
+  readonly executed: Readonly<Record<string, number>>;
 }
 
 const DEFAULT_ADVICE =
@@ -102,6 +149,12 @@ export default class CoverageFloor implements Reporter {
   private readonly shortfalls: string[] = [];
   /** Tests that actually produced a result, per project. Skipped ones are not in it. */
   private readonly executed = new Map<string, number>();
+  /** What the filter selected, per project. Kept because a shard writes it out at the end. */
+  private readonly selected = new Map<string, number>();
+  /** `--shard`, or null for a whole run. Set in `onBegin`, which runs first. */
+  private shard: FullConfig['shard'] = null;
+  /** Where `shardDir` is resolved from: the config file's directory. */
+  private configDir = process.cwd();
 
   /**
    * `Partial` AND MERGED, so a subclass can fix its floors while a config still
@@ -133,13 +186,33 @@ export default class CoverageFloor implements Reporter {
       }
     }
 
-    const selected = new Map<string, number>();
+    const selected = this.selected;
     for (const projectSuite of suite.suites) {
       const name = projectSuite.project()?.name ?? projectSuite.title;
       selected.set(name, (selected.get(name) ?? 0) + projectSuite.allTests().length);
     }
 
     const floors = this.options.floors;
+
+    // A SHARD STOPS HERE: its slice says nothing about a project's floor (see
+    // "SHARDED RUNS" above). The counts are printed without the `/floor`, so
+    // that nobody reads `chromium-authz=0/46` in a shard's log as a failure, or
+    // `chromium=57/50` as the floor being met.
+    this.shard = config.shard;
+    this.configDir = config.configFile ? path.dirname(config.configFile) : process.cwd();
+    if (this.shard) {
+      const counts = Object.keys(floors)
+        .map((project) => `${project}=${selected.get(project) ?? 0}`)
+        .join(' ');
+      console.log(
+        `${this.options.label} (shard ${this.shard.current}/${this.shard.total}): ${counts}` +
+          ` -- floors are applied to all ${this.shard.total} shards together by` +
+          ` scripts/check-e2e-floors.mjs`,
+      );
+      this.announceUnavailable();
+      return;
+    }
+
     const summary = Object.keys(floors)
       .map((project) => `${project}=${selected.get(project) ?? 0}/${floors[project]}`)
       .join(' ');
@@ -196,7 +269,9 @@ export default class CoverageFloor implements Reporter {
     // OWN reporters in list mode (`mode === "list" ? listModeReporter : ...`)
     // and passes a custom one no marker at all, so `FullConfig` cannot answer
     // this.
-    if (!process.argv.includes('--list')) {
+    if (this.shard && !process.argv.includes('--list')) {
+      this.writeShardRecord(this.shard);
+    } else if (!process.argv.includes('--list')) {
       for (const [project, floor] of Object.entries(this.options.floors)) {
         const count = this.executed.get(project) ?? 0;
         if (count < floor) {
@@ -219,6 +294,33 @@ export default class CoverageFloor implements Reporter {
     // no. The run's own status is deliberately ignored -- a shortfall is a
     // failure even when every selected test passed, which is the whole point.
     return { status: 'failed' };
+  }
+
+  /**
+   * Hand this shard's counts to the merge, and say on stderr that it was not floored.
+   *
+   * A write that fails THROWS. Playwright reports an error from a reporter hook
+   * and fails the run, and a red shard is the right answer when its evidence
+   * did not reach the merge.
+   */
+  private writeShardRecord(shard: NonNullable<FullConfig['shard']>): void {
+    const record: ShardRecord = {
+      format: 1,
+      label: this.options.label,
+      shard: { current: shard.current, total: shard.total },
+      floors: this.options.floors,
+      selected: Object.fromEntries(this.selected),
+      executed: Object.fromEntries(this.executed),
+    };
+    const dir = path.resolve(this.configDir, this.options.shardDir ?? DEFAULT_SHARD_DIR);
+    mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `shard-${shard.current}-of-${shard.total}.json`);
+    writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+    console.error(
+      `FLOOR DEFERRED: this is shard ${shard.current}/${shard.total} and it verified only its ` +
+        `own slice. Its counts are in ${path.relative(process.cwd(), file)}; ` +
+        `scripts/check-e2e-floors.mjs applies the floors once every shard has reported.`,
+    );
   }
 
   /** The declared blind spots, verbatim, on stderr so they survive a piped stdout. */

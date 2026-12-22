@@ -1,0 +1,35 @@
+# Node and dependencies, set up the same way in every job of ci.yml.
+#
+# ONE COPY, BECAUSE THE VERSION BELOW CARRIES AN ARGUMENT, and ci.yml now has
+# more than one job that needs it. This file's history already shows how copies
+# drift: the preview job said Node 22 while `test` said 24, in the same file,
+# until someone happened to notice.
+#
+# Needs actions/checkout first: a local action is a file in the checkout.
+#
+# NODE 24, NOT THE 22 FLOOR. 22 is the floor and it is load-bearing:
+# db/sqliteSource.ts reads the pre-Postgres store through node:sqlite, which
+# does not exist on Node 20 (and needs >= 22.5). It also supplies the global
+# WebSocket the Neon driver reaches for when nothing configures one. But CI's
+# job is to test what ships, and Vercel builds and runs this project on 24.x.
+# The two majors differ in exactly the places this repo leans on: node:sqlite's
+# stability, and the type stripping every db/*.ts depends on
+# (db/portability.test.ts spawns a real `node file.ts` per module to prove it).
+# Keep this in step with package.json `engines` and .nvmrc.
+#
+# NODE_MODULES IS NOT CACHED, ON PURPOSE. `npm ci` takes ~34s against the warm
+# ~/.npm cache that setup-node keeps. Restoring a node_modules tarball would
+# take most of that time again, and skipping `npm ci` would also skip
+# `postinstall`. Nothing in CI reads what postinstall writes today, and nobody
+# would notice the day something started to.
+name: Set up Node and install dependencies
+description: Node 24 with the npm download cache, then npm ci.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+    - run: npm ci
+      shell: bash

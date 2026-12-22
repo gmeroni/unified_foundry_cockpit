@@ -29,6 +29,9 @@ coverage
 # screenshots, so these only appear when a run fails; neither belongs in git.
 test-results
 playwright-report
+# A sharded e2e run's per-shard counts, for scripts/check-e2e-floors.mjs. Run
+# output, like the two above. e2e/coverage-floor.ts says why they exist.
+e2e-floor-shards
 # The e2e session jars. NOT under test-results/, deliberately: they are test
 # INPUT, written once by the setup project and read by every project after it,
 # and test-results/ is the runner's own scratch directory. e2e/auth.ts's

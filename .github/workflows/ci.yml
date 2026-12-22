@@ -1,7 +1,32 @@
 name: CI
 
+# WHY THIS IS SEVERAL PARALLEL JOBS AND NOT ONE (2026-12-22). Until then this
+# workflow was a single `test` job that ran every check in series, about 17
+# minutes, of which the unit suite took 7.5 and the browser suite 6. Two facts
+# made it slower than the work required:
+#
+#   * The runner has 2 vCPUs (the standard runner for a private repository), so
+#     Vitest ran on what was effectively ONE worker: the per-file times summed
+#     to 349s and the step took 446s. The browser suite is one worker by design
+#     (playwright.config.ts: every spec shares one store).
+#   * Every PR commit ran the whole thing TWICE, once for `push` and once for
+#     `pull_request`.
+#
+# So the suites are now spread across machines. Each shard is its own runner,
+# with its own 2 vCPUs and, for e2e, its own dev server and its own in-memory
+# store, so the isolation each suite relies on is unchanged. The commands and
+# the files are the same; only the number of machines running them changed.
+# Each job's comment records the measurement behind its shard count.
+
 on:
+  # `push` ONLY FOR MAIN. A branch push used to repeat the whole suite next to
+  # its PR's `pull_request` run: the same code, the same result, twice the
+  # minutes. A branch with no PR now gets no CI, so open a (draft) PR to get it.
+  # main keeps its own run: when main moved under a PR, the merge commit is a
+  # tree no PR run tested, and this run is the signal to check before
+  # `vercel promote`.
   push:
+    branches: [main]
   pull_request:
   # For the e2e-preview job below: a human who has just deployed a preview can
   # run this against THAT deployment's URL instead of whatever `vars.COCKPIT_PREVIEW_URL`
@@ -13,8 +38,97 @@ on:
         required: false
         type: string
 
+# A new push to a PR makes the PR's older run worthless, so cancel it. Anything
+# that is not a PR gets a group of its own (its run id), so it cancels nothing
+# and is cancelled by nothing. A shared group on main would cancel a PENDING run
+# whenever a newer one queued, and every merge's run is the record of that merge.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  # ===========================================================================
+  # Types, lint, format, generated files: the checks that read code without
+  # running it. About 2.5 minutes, the fastest red a PR can get.
+  # ===========================================================================
+  static:
+    name: static (types, lint, format, generated)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # tsc's incremental state from the last run on this branch or on main.
+      # All three projects set `incremental`, and tsc compares file CONTENT
+      # hashes, not mtimes, so a fresh checkout does not invalidate the state. A
+      # TypeScript upgrade does (tsc records its version in the file), and so
+      # does any change to the lockfile or a tsconfig, through the key. A new
+      # entry is saved per commit and the newest matching prefix is restored.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            tsconfig.tsbuildinfo
+            tsconfig.browser.tsbuildinfo
+            tsconfig.node.tsbuildinfo
+          key: tsc-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: tsc-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig*.json') }}-
+      - run: npm run typecheck
+      # NOT CACHED, ON PURPOSE. ESLint's cache is per file, and
+      # `import/no-cycle` is not: a change to one file can close a cycle that is
+      # reported in ANOTHER, unchanged file, and the cache would replay that
+      # file's old clean result. A lint that cannot see a new cycle is worse
+      # than a lint that takes 40 seconds.
+      - run: npm run lint
+      # Prettier's cache is per file and SAFE to keep: a file's formatting
+      # depends only on its own content, the options and the Prettier version,
+      # and the cache keys on all three. `content` because a checkout's mtimes
+      # are all "now". After `npm ci`, which empties node_modules/.
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/prettier
+          key: prettier-${{ runner.os }}-${{ hashFiles('package-lock.json', '.prettierrc', '.prettierignore') }}-${{ github.sha }}
+          restore-keys: prettier-${{ runner.os }}-${{ hashFiles('package-lock.json', '.prettierrc', '.prettierignore') }}-
+      - run: npm run format:check -- --cache --cache-strategy content
+      # db/rows.generated.ts, src/domain/generated.ts and src/state/seed.generated.json
+      # are committed artefacts of db/schema.sql and db/seed.sql. Fail if someone
+      # changed the SQL without regenerating them.
+      - run: npm run gen:check
+
+  # ===========================================================================
+  # The unit suite, in four slices on four runners.
+  # ===========================================================================
+  #
+  # FOUR, MEASURED. Vitest's `--shard` splits by a hash of the file path, so
+  # slices are even in file count, not in time. Against the per-file durations of
+  # a real run, four shards came to 96/87/48/82 seconds of test time, while
+  # three came to 161/53/99: the database files cluster. Re-measure before
+  # changing the number. The whole suite on one runner was 446s.
+  #
+  # db/concurrency.test.ts IS EXCLUDED HERE AND RUN BELOW, in `pg-race`, the only
+  # job with a real Postgres. It FAILS, not skips, under CI without one (its
+  # tripwire), so a shard that drew it would go red for the wrong reason. The
+  # exclusion and the `pg-race` path name the same file. If that file is
+  # renamed, `pg-race` finds no test file and fails, which is the loud outcome
+  # wanted here.
+  #
+  # `fail-fast: false`, so one red shard does not cancel the other three and
+  # hide their failures.
+  unit:
+    name: unit ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: npm test -- --shard=${{ matrix.shard }}/4 --exclude db/concurrency.test.ts
+
+  # ===========================================================================
+  # The one unit file that needs a real Postgres.
+  # ===========================================================================
+  pg-race:
+    name: unit (real Postgres race proofs)
     runs-on: ubuntu-latest
     services:
       # A REAL Postgres, for one file: db/concurrency.test.ts. The rest of the
@@ -69,34 +183,11 @@ jobs:
           - 5433:80
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          # Node 22 is the floor and it is load-bearing: db/sqliteSource.ts reads the
-          # pre-Postgres store through node:sqlite, which does not exist on Node 20 (and
-          # needs >= 22.5). Keep it when upgrading. It is also what supplies the global
-          # WebSocket the Neon driver reaches for when nothing configures one.
-          #
-          # 24, NOT THE 22 FLOOR, because CI's job is to test what ships. Vercel builds
-          # and runs this project on 24.x, so a suite pinned to 22 was proving something
-          # about a runtime nobody deploys -- and the two majors differ in exactly the
-          # places this repo leans on: node:sqlite's stability, and the type stripping
-          # every db/*.ts depends on (db/portability.test.ts spawns a real `node file.ts`
-          # per module to prove it). Keep this in step with package.json `engines` and
-          # .nvmrc; three declarations that can disagree is how the drift started.
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run format:check
-      # db/rows.generated.ts, src/domain/generated.ts and src/state/seed.generated.json
-      # are committed artefacts of db/schema.sql and db/seed.sql. Fail if someone
-      # changed the SQL without regenerating them.
-      - run: npm run gen:check
-      - run: npm test
+      - uses: ./.github/actions/setup
+      - run: npm test -- db/concurrency.test.ts
         env:
           # Deliberately NOT `DATABASE_URL`: that name would also repoint the dev
-          # server the e2e suite starts below, AND — since the integration branch —
+          # server the e2e suite starts, AND — since the integration branch —
           # it is the flag that tells StateStore.bootstrap it is looking at a real
           # database and must refuse to seed it. Only db/concurrency.test.ts reads
           # this one, and it FAILS rather than skips when CI does not set it.
@@ -106,11 +197,40 @@ jobs:
           # port. The password is the container's own throwaway, not a secret.
           TEST_DATABASE_URL: postgres://cockpit:cockpit@postgres:5432/cockpit_test
           TEST_DATABASE_WS_PROXY: localhost:5433/v1
+
+  # ===========================================================================
+  # The production build, and the gate run against it.
+  # ===========================================================================
+  build:
+    name: build + production gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # Turbopack's build cache (on by default since Next 16.3) lives in
+      # .next/cache and only helps when that directory is restored, which is
+      # what this step does. Keyed per commit, newest matching prefix restored:
+      # the pattern Next's ci-build-caching guide gives, with the commit sha in
+      # place of a hash over every source file, which on a runner would also
+      # walk node_modules.
+      #
+      # ONLY THE BUILD CACHE. The e2e jobs below do not restore `.next/dev`: a
+      # stale dev cache is what produces the "HMR hash mismatch" reload loop.
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       # The production build, and not only because a broken build should be red.
       # Next compiles the app twice by two different paths -- the dev server and
       # the build -- and its own documentation warns that CSS import order can
-      # differ between them. The e2e suite below runs against the dev server, so
-      # this is the only step that would notice the build diverging.
+      # differ between them. The e2e suite runs against the dev server, so this
+      # is the only job that would notice the build diverging.
+      #
+      # `npm run build` and not a bare `next build`, although it repeats the
+      # typecheck `static` already ran. That costs about 17 seconds in a job
+      # that is not on the critical path, and it keeps this the same command
+      # Vercel runs.
       - run: npm run build
       # IS THE PRODUCTION BUILD ACTUALLY GATED? Nothing else here can answer
       # that. `proxy.ts` is a file CONVENTION -- Next finds it by name, nothing
@@ -122,26 +242,95 @@ jobs:
       # six checks exist nowhere else, a passkey session ACCEPTED by the
       # production build (a JWE decrypt, an `amr` read, an `app_user` upsert and
       # the bootstrap promotion, in one request) and the same session with
-      # `amr: ['pwd']` REFUSED. It was missing from this job until a code review
+      # `amr: ['pwd']` REFUSED. It was missing from CI until a code review
       # noticed, which meant the phase's central claim was verified only on a
       # developer's laptop.
       #
-      # After `npm run build` because it serves `.next`, and before the e2e
-      # suite because that one starts its own dev server on another port.
+      # After `npm run build` because it serves `.next`.
       - run: npm run check:gate
-      # The browser net. Only Chromium is downloaded — playwright.config.ts
-      # declares one project — and `--with-deps` adds the shared libraries the
-      # runner image does not ship. The suite brings up its own dev server against
-      # a throwaway database seeded from db/seed.sql, so it needs no data/ here.
+
+  # ===========================================================================
+  # The browser net, in four slices on four runners.
+  # ===========================================================================
+  #
+  # SAFE TO SHARD, AND WHY. The suite is one worker because its specs share one
+  # store (playwright.config.ts). A shard is a separate runner, so it gets a
+  # separate dev server and a separate in-memory store; inside a shard it is
+  # still one worker. And no spec depends on another having run first:
+  # e2e/fixtures.ts resets the store before every test. The `setup` project is
+  # a dependency, so Playwright runs it in every shard that needs it.
+  #
+  # FOUR, MEASURED. `--shard` cuts by test count, not by time. Against a real
+  # run's per-test durations, four shards came to about 144/157/60/5 seconds of
+  # tests, while three came to 183/140/43. The last of four is nearly empty (the
+  # unauthenticated specs), but it saves 26 seconds on the slowest shard. A
+  # hand-picked split was measured too: about 149s at best, and a file list to
+  # maintain, where a spec forgotten from the list would never run.
+  #
+  # THE COVERAGE FLOOR moves to `e2e-floor`, below. A shard sees only its slice
+  # (shard 1 selects none of `chromium-authz`), so e2e/coverage-floor.ts writes
+  # each shard's counts instead of flooring them; see "SHARDED RUNS" there.
+  e2e:
+    name: e2e ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # Only Chromium is downloaded — playwright.config.ts declares one browser —
+      # and `--with-deps` adds the shared libraries the runner image does not
+      # ship. NOT CACHED: of this step's ~24s, the browser download is ~8s and
+      # apt is the rest, and restoring the browsers from a cache costs about as
+      # much as downloading them.
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      # The suite brings up its own dev server against a throwaway database
+      # seeded from db/seed.sql, so it needs no data/ here.
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      # COUNTS ONLY: per-project numbers of tests selected and run, and the
+      # floors. No page content and no screenshots; `test-results/` is not
+      # uploaded.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-floor-${{ matrix.shard }}
+          path: e2e-floor-shards/
+          if-no-files-found: error
+          retention-days: 1
+
+  # ===========================================================================
+  # The e2e coverage floor, over all four shards together.
+  # ===========================================================================
+  #
+  # The same floors as an unsharded run (playwright.config.ts `FLOORS`, carried
+  # in every shard's file), applied to the sums: per project, for what was
+  # selected and for what actually ran. It also fails when a shard is missing or
+  # reported twice. Runs only when every shard passed, because a red shard is
+  # already the answer.
+  e2e-floor:
+    name: e2e coverage floor (all shards)
+    needs: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # No `npm ci`: the script imports nothing outside Node itself.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e2e-floor-*
+          path: e2e-floor-shards
+          merge-multiple: true
+      - run: node scripts/check-e2e-floors.mjs e2e-floor-shards
 
   # ===========================================================================
   # The same browser net, against the DEPLOYED PREVIEW.
   # ===========================================================================
   #
-  # Everything in `test` above runs against `next dev` and an in-memory PGlite
-  # database. This job runs a read-only subset against the real artefact: a Next
+  # Every job above runs against `next dev` and an in-memory PGlite database.
+  # This job runs a read-only subset against the real artefact: a Next
   # production build, on Vercel's runtime, talking to Neon, behind the production
   # Content-Security-Policy. Four different things, none of which had ever been
   # opened by a test. `playwright.preview.config.ts` is the whole design; the
@@ -211,7 +400,9 @@ jobs:
   # and a list of failed test IDs, 96 bytes, no page content -- because Playwright
   # writes it after the last reporter hook. Measured, not assumed. That is the
   # mechanism; this comment is not. If someone adds an upload step here, it is
-  # that file they have to read first, and the answer is still no.
+  # that file they have to read first, and the answer is still no. (The local
+  # e2e shards above DO upload, and only their per-project counts: that suite
+  # runs on the committed seed, not on this store.)
   #
   # If this repository ever accepts pull requests from FORKS, the guard below
   # needs a third branch: a fork PR gets no secrets, so it would take the "url is
@@ -220,15 +411,17 @@ jobs:
     name: e2e (deployed preview)
     runs-on: ubuntu-latest
     # Nothing is learned from pointing a browser at a deployment when the code in
-    # this commit does not typecheck, lint or pass its own tests.
+    # this commit does not typecheck, lint or pass its own tests, so this job
+    # waits for every other one. `e2e-floor` stands in for the e2e shards
+    # because it needs all of them.
     #
-    # THE COST OF `needs`, so it is not discovered later: when `test` fails this
-    # job is SKIPPED, so the "NOT VERIFIED" summary below is not written either.
-    # The step-level gating further down exists precisely so that not-running
-    # still says something, and `needs` is the one path where it cannot. Accepted:
-    # a red `test` job is already the loudest thing on the page, and the summary
-    # is there for the case where everything else is green.
-    needs: test
+    # THE COST OF `needs`, so it is not discovered later: when any of those fails
+    # this job is SKIPPED, so the "NOT VERIFIED" summary below is not written
+    # either. The step-level gating further down exists precisely so that
+    # not-running still says something, and `needs` is the one path where it
+    # cannot. Accepted: a red job is already the loudest thing on the page, and
+    # the summary is there for the case where everything else is green.
+    needs: [static, unit, pg-race, build, e2e-floor]
     # A wedged deployment would otherwise cost 14 tests x 3 attempts x 120s of
     # timeout before anyone hears about it.
     timeout-minutes: 20
@@ -243,8 +436,8 @@ jobs:
       #     is genuinely nothing to test and a permanently red repository trains
       #     people to ignore red; but green with a sentence attached, on the
       #     summary page, every run that reaches this job. (Not literally every
-      #     run: `needs: test` skips the whole job when the other one fails, and
-      #     that job's header says so.)
+      #     run: `needs` skips the whole job when any other one fails, and
+      #     the comment on `needs` above says so.)
       #   * CONFIGURED BUT UNUSABLE (a URL and no secrets) — a `::error::` and a
       #     failed job. Here the repository has SAID it has a preview, so a
       #     missing credential is a broken promise rather than an absent feature,
@@ -262,13 +455,13 @@ jobs:
           set -euo pipefail
           if [ -z "${PREVIEW_URL}" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning title=The deployed preview was NOT tested::No COCKPIT_PREVIEW_URL repository variable is set, so nothing in this run has touched the deployment. The other job's green tick covers next dev and PGlite only."
+            echo "::warning title=The deployed preview was NOT tested::No COCKPIT_PREVIEW_URL repository variable is set, so nothing in this run has touched the deployment. The other jobs' green ticks cover next dev and PGlite only."
             {
               echo "### Deployed preview: **NOT VERIFIED**"
               echo
               echo 'No `COCKPIT_PREVIEW_URL` repository variable is set, so the deployed'
-              echo 'artefact was not opened by anything in this run. The `test` job'
-              echo 'covers `next dev` against an in-memory PGlite database only.'
+              echo 'artefact was not opened by anything in this run. The other jobs'
+              echo 'cover `next dev` against an in-memory PGlite database only.'
               echo
               echo 'To turn this on: set the `COCKPIT_PREVIEW_URL` variable and the'
               echo '`VERCEL_AUTOMATION_BYPASS_SECRET` secret. Note that the subset is'
@@ -292,17 +485,9 @@ jobs:
       # have written the summary above — and the summary is the point.
       - if: steps.target.outputs.configured == 'true'
         uses: actions/checkout@v4
+      # The same Node as every other job, from the one place it is declared.
       - if: steps.target.outputs.configured == 'true'
-        uses: actions/setup-node@v4
-        with:
-          # 24, LIKE THE OTHER JOB. This said 22 while `test` above said 24 and
-          # package.json `engines` and .nvmrc both said 24 — which is precisely
-          # the drift the comment on that job warns about, in the same file.
-          # Noticed while removing the password secret from this job.
-          node-version: 24
-          cache: npm
-      - if: steps.target.outputs.configured == 'true'
-        run: npm ci
+        uses: ./.github/actions/setup
       - if: steps.target.outputs.configured == 'true'
         run: npx playwright install --with-deps chromium
       - if: steps.target.outputs.configured == 'true'

@@ -25,7 +25,9 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023"],
-    "types": ["node", "vitest/globals"]
+    "types": ["node", "vitest/globals"],
+    // See tsconfig.browser.json: CI caches the build info between runs.
+    "incremental": true
   },
   "include": [
     "db",
