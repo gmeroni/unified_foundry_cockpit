@@ -257,6 +257,34 @@ describe('summarizeBoard', () => {
     const rows = [...one({}), leaf('z', 'G', 0, 0, { deletedAt: '2026-01-01T00:00:00Z' })];
     expect(summarizeBoard(rows, TODAY).leafCount).toBe(1);
   });
+  it('sums leaf effort over every status, the same figure as effortOf', () => {
+    const rows = [
+      row({ id: 'G' }),
+      leaf('a', 'G', 0, 2, { status: 'done', pct: 100, effortTenths: 20 }),
+      leaf('b', 'G', 6, 8, { status: 'on-hold', effortTenths: 30 }),
+      leaf('c', 'G', 6, 8, { status: 'in-progress', pct: 50, effortTenths: 70 }),
+      leaf('d', 'G', 6, 8, { effortTenths: 5 }), // 0.5 MD
+      leaf('e', 'G', 6, 8), // no estimate
+      // A container with a stale stored effort: never counted.
+      row({ id: 'C', parentId: 'G', level: 2, effortTenths: 999 }),
+      leaf('f', 'C', 6, 8, { level: 3, effortTenths: 0 }), // a 0 is an estimate
+      leaf('z', 'G', 6, 8, { effortTenths: 300, deletedAt: '2026-01-01T00:00:00Z' }),
+    ];
+    const s = summarizeBoard(rows, TODAY);
+    expect(s.effortTenths).toBe(125);
+    expect(s.missingEffortCount).toBe(1);
+    const t = buildTree(rows);
+    const e = effortOf(t, deriveAll(t, TODAY), TODAY);
+    expect(s.effortTenths).toBe(e.plannedTenths);
+    expect(s.missingEffortCount).toBe(e.missing);
+    expect(s.leafCount).toBe(e.leafCount);
+  });
+  it('effort is null when no leaf has an estimate', () => {
+    const s = summarizeBoard([row({ id: 'G' }), leaf('a', 'G', 6, 8), leaf('b', 'G', 6, 8)], TODAY);
+    expect(s.effortTenths).toBeNull();
+    expect(s.missingEffortCount).toBe(2);
+    expect(summarizeBoard([], TODAY)).toMatchObject({ effortTenths: null, missingEffortCount: 0 });
+  });
 });
 
 describe('effPct', () => {

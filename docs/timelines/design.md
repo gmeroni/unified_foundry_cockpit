@@ -254,7 +254,9 @@ It carries navigation only. No save state, no board controls.
 - Columns (min width, align): grip 32 (writers only) · Board 240+, left, link, 14/500 ·
   Lead 160, avatar + name · Dates 184 · % done 136: house `.meter` 64×6 + figure ·
   Overdue 96 right: flag icon + count in `--tl-late` when > 0, "0" in muted ·
-  Due in 14 d 104 right · Items 72 right (leaf count) · Quotations 240 (cockpit readers
+  Due in 14 d 104 right · Items 72 right (leaf count) · Effort MD 88 right (sum of
+  leaf effort over every status, the commercial strip's Planned MD rule; "—" when no
+  leaf is estimated; tooltip "{N} items have no estimate") · Quotations 240 (cockpit readers
   only; the column is absent from the DOM otherwise): outline chips "{name} · {WO}",
   two visible then "+N" · row menu 40.
 - Default order is the shared board order. Header sort buttons override it for the
@@ -1195,7 +1197,7 @@ listed as `item|items`); never concatenate fragments across these strings.
 | Home note              | {B} boards · {L} items · {D} due in the next 14 days                                                                                                                                                                                                                                       |
 | Home tabs              | List · Portfolio                                                                                                                                                                                                                                                                           |
 | Home toolbar           | Find a board (placeholder) · Show archived ({N}) · New board                                                                                                                                                                                                                               |
-| Home columns           | Board · Lead · Dates · % done · Overdue · Due in 14 d · Items · Quotations                                                                                                                                                                                                                 |
+| Home columns           | Board · Lead · Dates · % done · Overdue · Due in 14 d · Items · Effort MD · Quotations                                                                                                                                                                                                     |
 | Home row menu          | Open · Rename · Duplicate… · Move up · Move down · Archive board · Restore board · Delete board… · Export CSV                                                                                                                                                                              |
 | Home "⋯" menu          | Deleted boards · Workspace settings                                                                                                                                                                                                                                                        |
 | Portfolio filters      | Boards · Owner · Co-owner · Status · Dependencies                                                                                                                                                                                                                                          |

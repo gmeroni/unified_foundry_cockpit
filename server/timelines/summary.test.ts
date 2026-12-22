@@ -84,8 +84,35 @@ describe('listBoardSummaries', () => {
         pct: 0,
         start: null,
         end: null,
+        effortTenths: null,
+        missingEffortCount: 0,
         quotationIds: [],
       }),
     ]);
+  });
+
+  it('totals leaf effort, without deleted rows, on archived boards too', async () => {
+    const live = await board('Delta Intake', [
+      leaf('row-00001', '2026-12-31', { effortTenths: 120, status: 'done', pct: 100 }),
+      leaf('row-00002', '2026-12-31', { effortTenths: 5, status: 'on-hold' }),
+      leaf('row-00003', '2026-12-31'),
+      leaf('row-00004', '2026-12-31', { effortTenths: 300 }),
+      { kind: 'row.delete', id: 'row-00004' },
+    ]);
+    const archived = await board('Ember Archive', [
+      leaf('row-00005', '2026-12-31', { effortTenths: 40 }),
+      { kind: 'board.archive' },
+    ]);
+    const list = await listBoardSummaries(db, new Date(NOW));
+    expect(list.find((b) => b.id === live)).toMatchObject({
+      leafCount: 3,
+      effortTenths: 125,
+      missingEffortCount: 1,
+    });
+    expect(list.find((b) => b.id === archived)).toMatchObject({
+      archived: true,
+      effortTenths: 40,
+      missingEffortCount: 0,
+    });
   });
 });

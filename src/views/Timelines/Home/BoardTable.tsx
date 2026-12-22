@@ -15,6 +15,10 @@
 // QUOTATION CHIPS NEED NAMES. The summary carries ids; names come only from the
 // quotation picker's endpoint, which cockpit writers can read. With names the
 // cell shows up to two outline chips then "+N"; without, the quiet count.
+//
+// EFFORT MD IS PLANNED WORK, NOT MONEY. The sum of leaf effort over every status,
+// the commercial strip's "Planned MD" rule (engine summary.ts); "—" when no leaf
+// is estimated, and a tooltip counts the leaves with no estimate.
 
 import Link from 'next/link';
 import { Menu, Banner, Button, EmptyState } from '@/components/ui';
@@ -23,6 +27,8 @@ import type { TlBoardSummary, TlPerson } from '@/domain/timelines';
 import { formatDate } from '@/engine/timelines';
 import type { DateFormat } from '@/engine/timelines';
 import { Avatar } from '../ui/Avatar';
+import { plural } from '../ui/toastModel';
+import { formatEffort } from '../Table/columns';
 import type { HomeSort, HomeSortKey } from './homeModel';
 
 export interface BoardTableProps {
@@ -61,6 +67,7 @@ const COLUMNS: { key: HomeSortKey; label: string; align?: 'right' }[] = [
   { key: 'overdue', label: 'Overdue', align: 'right' },
   { key: 'due', label: 'Due in 14 d', align: 'right' },
   { key: 'items', label: 'Items', align: 'right' },
+  { key: 'effort', label: 'Effort MD', align: 'right' },
 ];
 
 function FlagIcon() {
@@ -75,6 +82,17 @@ function FlagIcon() {
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+/** Total leaf effort in MD (the board table's format), "—" when nothing is estimated. */
+function EffortCell({ b }: { b: TlBoardSummary }) {
+  const n = b.missingEffortCount;
+  const title = n > 0 ? `${plural(n, 'item')} ${n === 1 ? 'has' : 'have'} no estimate` : undefined;
+  return (
+    <td className={`tl-home__num is-right${b.effortTenths === null ? ' tl-muted' : ''}`}>
+      <span title={title}>{b.effortTenths === null ? '\u2014' : formatEffort(b.effortTenths)}</span>
+    </td>
   );
 }
 
@@ -246,6 +264,7 @@ export function BoardTable(p: BoardTableProps) {
                 </td>
                 <td className="tl-home__num is-right">{b.dueIn14Count}</td>
                 <td className="tl-home__num is-right">{b.leafCount}</td>
+                <EffortCell b={b} />
                 {p.showQuotations ? (
                   <td>
                     {names.length > 0 ? (
