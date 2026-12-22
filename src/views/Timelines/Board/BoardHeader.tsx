@@ -14,6 +14,10 @@
 // THE BOARD LIST FOR THE SWITCHER is one GET of the summaries; it also feeds the
 // duplicate-name rule. A failure to load it only empties the switcher.
 //
+// "COLUMNS…" in the board menu opens the board's one Columns menu (BoardPage),
+// anchored to the "⋯" trigger, which the Menu has focused again by the time the
+// item's onSelect runs, so focus returns there on close. Absent in Gantt-only.
+//
 // THE ORIGIN TRAVELS. The back link is a plain link, not a `<nav>` (design.md
 // §3.1 allows one landmark), and "Switch board" and Activity pass `?from=` on,
 // so the way back survives both (homeModel.ts, `boardHref`).
@@ -55,6 +59,8 @@ export interface BoardHeaderProps {
   onDelete(): void;
   onShortcuts(): void;
   onLinkQuotation(): void;
+  /** Open the Columns menu at this anchor; omitted where the view has no columns (Gantt-only). */
+  onColumns?(anchor: HTMLElement | { x: number; y: number }): void;
 }
 
 /** "← Boards" or "← Portfolio": one click back to the Home tab the plan came from. */
@@ -162,6 +168,18 @@ export function BoardHeader(p: BoardHeaderProps) {
     label: 'Time machine',
     onSelect: () => router.push(`/timelines/${encodeURIComponent(p.boardId)}/time-machine`),
   });
+  const onColumns = p.onColumns;
+  if (onColumns) {
+    menu.push({
+      id: 'columns',
+      label: 'Columns\u2026',
+      onSelect: () => {
+        // The Menu refocuses its trigger before onSelect: anchor to it.
+        const el = document.activeElement;
+        onColumns(el instanceof HTMLElement && el !== document.body ? el : { x: 24, y: 96 });
+      },
+    });
+  }
   menu.push(
     { id: 'csv', label: 'Export CSV', onSelect: exportTo('csv') },
     { id: 'json', label: 'Export JSON', onSelect: exportTo('json') },

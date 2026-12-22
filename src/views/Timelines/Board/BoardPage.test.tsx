@@ -612,3 +612,105 @@ describe('BoardFrame, time machine (RQ-0004)', () => {
     });
   }
 });
+
+describe('BoardFrame, columns (RQ-0007)', () => {
+  const toolbar = () => screen.getByRole('toolbar', { name: 'Board tools' });
+  const stored = (key: string) => JSON.parse(localStorage.getItem(key) ?? 'null');
+
+  for (const layout of ['split', 'table'] as const) {
+    it(`the toolbar Columns button opens the menu in the ${layout} view`, async () => {
+      searchString = `view=${layout}`;
+      const h = await loadedStore(rows());
+      await mount(h);
+      const button = within(toolbar()).getByRole('button', { name: 'Columns' });
+      expect(button).toHaveAttribute('aria-haspopup', 'menu');
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(button);
+      const menu = await screen.findByRole('menu', { name: 'Columns' });
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(within(menu).getByRole('menuitemcheckbox', { name: 'Successors' })).toHaveAttribute(
+        'aria-checked',
+        'false',
+      );
+      expect(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      // The same button closes it again.
+      await userEvent.click(button);
+      expect(screen.queryByRole('menu', { name: 'Columns' })).not.toBeInTheDocument();
+    });
+  }
+
+  it('Gantt-only has neither the toolbar button nor the board-menu item', async () => {
+    searchString = 'view=gantt';
+    const h = await loadedStore(rows());
+    await mount(h);
+    expect(within(toolbar()).queryByRole('button', { name: 'Columns' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Board menu' }));
+    expect(screen.queryByRole('menuitem', { name: 'Columns\u2026' })).not.toBeInTheDocument();
+  });
+
+  it('the board menu "Columns…" opens the same menu and hands focus back to "⋯" on Esc', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    const more = screen.getByRole('button', { name: 'Board menu' });
+    await userEvent.click(more);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Columns\u2026' }));
+    const menu = await screen.findByRole('menu', { name: 'Columns' });
+    await waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement));
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name: 'Columns' })).not.toBeInTheDocument();
+    expect(more).toHaveFocus();
+  });
+
+  it('focus returns to the toolbar button that opened the menu', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    const button = within(toolbar()).getByRole('button', { name: 'Columns' });
+    await userEvent.click(button);
+    await screen.findByRole('menu', { name: 'Columns' });
+    await userEvent.keyboard('{Escape}');
+    expect(button).toHaveFocus();
+  });
+
+  it('a reader can choose columns; the choice is stored for the board and as the last set', async () => {
+    const h = await loadedStore(rows(), [], {}, { access: READ });
+    await mount(h, READ);
+    await userEvent.click(within(toolbar()).getByRole('button', { name: 'Columns' }));
+    const menu = await screen.findByRole('menu', { name: 'Columns' });
+    await userEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Successors' }));
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Successors' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    // DevOps is never offered outside the cockpit.
+    expect(within(menu).queryByRole('menuitemcheckbox', { name: 'DevOps' })).toBeNull();
+    expect(stored('tl:u1:b1').hiddenColumns).not.toContain('successors');
+    expect(stored('tl:u1:b1').columnsVersion).toBe(2);
+    expect(stored('tl:u1:prefs').lastColumns.hidden).not.toContain('successors');
+    // Nothing went to the server: no op batch, no workspace batch, nothing queued.
+    expect(h.server.posted).toHaveLength(0);
+    expect(h.server.wsPosted).toHaveLength(0);
+    expect(h.store.getState().save.pending).toBe(0);
+  });
+
+  it('a board with nothing stored starts from the last set chosen on another board', async () => {
+    localStorage.setItem(
+      'tl:u1:prefs',
+      JSON.stringify({ dateFormat: 'dmy2', lastColumns: { hidden: ['owner'], version: 2 } }),
+    );
+    const h = await loadedStore(rows());
+    await mount(h);
+    await userEvent.click(within(toolbar()).getByRole('button', { name: 'Columns' }));
+    const menu = await screen.findByRole('menu', { name: 'Columns' });
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'ADO' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+});

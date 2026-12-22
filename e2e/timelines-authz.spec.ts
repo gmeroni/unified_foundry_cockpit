@@ -418,6 +418,34 @@ test.describe('what a reader is shown on a board', () => {
       });
     });
 
+    test('can still choose columns: a personal view that writes nothing (RQ-0007)', async ({
+      page,
+      playwright,
+      baseURL,
+    }) => {
+      const { board } = await seeded(playwright, baseURL as string);
+      let writes = 0;
+      page.on('request', (req) => {
+        if (req.method() !== 'GET' && req.url().includes('/api/timelines/')) writes += 1;
+      });
+      await page.goto(`${TIMELINES_URL}/${board.id}?view=table`);
+      const grid = page.getByRole('treegrid', { name: `${board.name} rows` });
+      await expect(grid).toBeVisible();
+      await expect(grid.getByRole('columnheader', { name: /^Owner/ })).toBeAttached();
+
+      await page
+        .getByRole('toolbar', { name: 'Board tools' })
+        .getByRole('button', { name: 'Columns' })
+        .click();
+      const menu = page.getByRole('menu', { name: 'Columns' });
+      await menu.getByRole('menuitemcheckbox', { name: 'Owner', exact: true }).click();
+      await expect(
+        menu.getByRole('menuitemcheckbox', { name: 'Owner', exact: true }),
+      ).toHaveAttribute('aria-checked', 'false');
+      await expect(grid.getByRole('columnheader', { name: /^Owner/ })).toHaveCount(0);
+      expect(writes).toBe(0);
+    });
+
     test('has no New project plan button on the list', async ({ page }) => {
       await page.goto(TIMELINES_URL);
       await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();

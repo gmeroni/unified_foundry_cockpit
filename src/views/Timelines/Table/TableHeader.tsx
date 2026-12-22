@@ -226,7 +226,7 @@ export function TableHeader(p: TableHeaderProps) {
           tabIndex={-1}
           className="tl-rowmenu focus-ring-inset"
           aria-label="Columns"
-          aria-haspopup="dialog"
+          aria-haspopup="menu"
           aria-expanded={p.columnsMenuOpen}
           onClick={(e) => p.onColumnsMenu(e.currentTarget)}
         >

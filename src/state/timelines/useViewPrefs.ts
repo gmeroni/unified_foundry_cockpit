@@ -17,6 +17,9 @@
 // ONE USER-PREFS CELL PER (storage, sub), SHARED BY EVERY CALLER. The table, the
 // drawer and the header each call useUserPrefs; a cell per hook would leave the
 // table showing the old date format until a reload after the header changed it.
+//
+// A BOARD WITH NOTHING STORED STARTS FROM THE PERSON'S LAST COLUMN SET
+// (`UserPrefs.lastColumns`, viewPrefs.ts), read once when the board's cell is made.
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { TlFilter } from '@/engine/timelines';
@@ -110,7 +113,12 @@ export function useViewPrefs(
     () =>
       makeCell<ViewPrefs>(() => {
         if (sub === '') return defaultViewPrefs();
-        const stored = loadViewPrefs(storage, sub, boardId);
+        const stored = loadViewPrefs(
+          storage,
+          sub,
+          boardId,
+          loadUserPrefs(storage, sub).lastColumns?.hidden,
+        );
         let filter: TlFilter = resolveInitialFilter(
           urlKey === '' ? null : new URLSearchParams(urlKey),
           stored.filter,

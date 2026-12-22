@@ -1,9 +1,16 @@
-// Column visibility and fitting, value text, the effort scale, and the small
-// parsers the editors use.
+// Column visibility and fitting, value text (and columnText, the plain text of
+// any column), the effort scale, and the small parsers the editors use.
 
 import { describe, expect, it } from 'vitest';
+import type { TlDerived } from '@/engine/timelines';
+import { person, row } from '@/engine/timelines/testkit';
+import { COLUMN_KEYS, DEFAULT_HIDDEN_COLUMNS } from '@/state/timelines/viewPrefs';
+import type { ColumnKey } from '@/state/timelines';
 import {
   adoUrl,
+  COLUMN_BY_KEY,
+  COLUMNS,
+  columnText,
   columnWidth,
   dependencyText,
   effortOptions,
@@ -48,6 +55,38 @@ describe('visibleColumns', () => {
     expect(keys).not.toContain('name');
     expect(keys).not.toContain('devops');
     expect(toggleableColumns({ cockpit: true }).map((c) => c.key)).toContain('devops');
+  });
+
+  it('offers Successors, right after Dependencies, read-only and unsortable', () => {
+    const keys = toggleableColumns({ cockpit: false }).map((c) => c.key);
+    expect(keys).toEqual([
+      'owner',
+      'status',
+      'start',
+      'end',
+      'pct',
+      'effort',
+      'duration',
+      'daysLeft',
+      'coOwner',
+      'predecessors',
+      'successors',
+      'tags',
+      'ado',
+      'sprint',
+    ]);
+    expect(COLUMN_BY_KEY.get('successors')).toMatchObject({ label: 'Successors', sortable: false });
+  });
+
+  it('hides Successors with the default prefs', () => {
+    const cols = visibleColumns(DEFAULT_HIDDEN_COLUMNS, { cockpit: true });
+    expect(cols).not.toContain('successors');
+    expect(cols).toContain('predecessors');
+    expect(visibleColumns([], { cockpit: true })).toContain('successors');
+  });
+
+  it('catalogues every stored column key exactly once', () => {
+    expect(COLUMNS.map((c) => c.key).sort()).toEqual([...COLUMN_KEYS].sort());
   });
 });
 
@@ -237,5 +276,108 @@ describe('parsers', () => {
     ]);
     expect(highlightSegments('Quay wall', '')).toEqual([{ text: 'Quay wall', hit: false }]);
     expect(highlightSegments('aa', 'a')).toHaveLength(2);
+  });
+});
+
+describe('columnText', () => {
+  const people = new Map([['p1', person('p1', 'Person A')]]);
+  const preds = [
+    { num: 4, type: 'FS' as const, lagDays: 0, violated: false, strict: false },
+    { num: 7, type: 'SS' as const, lagDays: 2, violated: true, strict: true },
+    { num: 9, type: 'FF' as const, lagDays: -1, violated: false, strict: false },
+  ];
+  const succs = [{ num: 12, type: 'SS' as const, lagDays: 1, violated: false, strict: false }];
+  const ctx = {
+    people,
+    dateFormat: 'iso' as const,
+    predsOf: new Map([['a', preds]]),
+    succsOf: new Map([['a', succs]]),
+  };
+  const derived = (over: Partial<TlDerived> = {}): TlDerived => ({
+    id: 'a',
+    leaf: true,
+    start: '2026-03-02',
+    end: '2026-03-13',
+    pct: 40,
+    effortTenths: 25,
+    status: 'in-progress',
+    auto: null,
+    late: false,
+    daysLeft: 5,
+    durationDays: 10,
+    ...over,
+  });
+  const full = {
+    row: row({
+      id: 'a',
+      num: 3,
+      name: 'Quay wall',
+      ownerId: 'p1',
+      coOwnerId: 'gone',
+      tags: ['harbour', 'phase 2'],
+      adoId: 4521,
+    }),
+    d: derived(),
+  };
+  const empty = {
+    row: row({ id: 'z', num: 8, name: 'Blank' }),
+    d: derived({
+      start: null,
+      end: null,
+      pct: 0,
+      effortTenths: null,
+      status: 'not-started',
+      daysLeft: null,
+      durationDays: null,
+    }),
+  };
+
+  const expected: Record<ColumnKey, [string, string]> = {
+    num: ['#3', '#8'],
+    name: ['Quay wall', 'Blank'],
+    owner: ['Person A', ''],
+    coOwner: ['Former user', ''],
+    status: ['In progress', 'To start'],
+    start: ['2026-03-02', ''],
+    end: ['2026-03-13', ''],
+    duration: ['10 d', ''],
+    daysLeft: ['5 d', ''],
+    pct: ['40%', '0%'],
+    effort: ['2.5', ''],
+    predecessors: ['#4 FS, #7 SS +2, #9 FF \u22121', ''],
+    successors: ['#12 SS +1', ''],
+    tags: ['harbour; phase 2', ''],
+    ado: ['4521', ''],
+    sprint: ['P03.W3W4', ''],
+    devops: ['', ''],
+  };
+
+  it.each(COLUMN_KEYS.map((k) => [k]))('writes %s for a full row and an empty one', (key) => {
+    const [whenFull, whenEmpty] = expected[key];
+    expect(columnText(key, full, ctx)).toBe(whenFull);
+    expect(columnText(key, empty, ctx)).toBe(whenEmpty);
+  });
+
+  it('marks late status and late days left the way the cells do; done has no days left', () => {
+    const late = { ...full, d: derived({ late: true, daysLeft: -3 }) };
+    expect(columnText('status', late, ctx)).toBe('In progress \u00b7 Late');
+    expect(columnText('daysLeft', late, ctx)).toBe('\u22123 d late');
+    const done = { ...full, d: derived({ status: 'done', pct: 100, daysLeft: 2 }) };
+    expect(columnText('daysLeft', done, ctx)).toBe('');
+    expect(columnText('status', done, ctx)).toBe('Completed');
+  });
+
+  it("prints a container's derived values, not its own stored ones", () => {
+    const group = {
+      row: row({ id: 'g', level: 1, num: 1, name: 'Phase', pct: 0, effortTenths: null }),
+      d: derived({ id: 'g', leaf: false, pct: 55, effortTenths: 120, auto: 'in-progress' }),
+    };
+    expect(columnText('pct', group, ctx)).toBe('55%');
+    expect(columnText('effort', group, ctx)).toBe('12');
+    expect(columnText('start', group, ctx)).toBe('2026-03-02');
+  });
+
+  it("follows the person's date format", () => {
+    expect(columnText('end', full, { ...ctx, dateFormat: 'dmy' })).toBe('13/03/2026');
   });
 });

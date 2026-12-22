@@ -74,6 +74,7 @@ export type ColumnKey =
   | 'pct'
   | 'effort'
   | 'predecessors'
+  | 'successors'
   | 'tags'
   | 'ado'
   | 'sprint'
@@ -93,6 +94,12 @@ export interface ViewPrefs {
   /** Table pane width in px; null until the person moves the splitter (the view picks a default by viewport). */
   splitWidth: number | null;
   hiddenColumns: ColumnKey[];
+  /**
+   * The column catalogue version `hiddenColumns` was chosen against
+   * (viewPrefs.ts COLUMNS_VERSION). A stored value from an older version gets
+   * the columns added since then appended to `hiddenColumns` on read.
+   */
+  columnsVersion: number;
   columnWidths: Partial<Record<ColumnKey, number>>;
   collapsed: string[];
   filter: TlFilter;
@@ -109,6 +116,11 @@ export interface UserPrefs {
   dateFormat: DateFormat;
   /** Board ids and group row ids collapsed in the portfolio timeline (the Levels buttons rewrite it whole). */
   portfolioCollapsed: string[];
+  /**
+   * The column set the person last chose on any board: the starting set for a
+   * board where they have no stored prefs. Null until they first pick one.
+   */
+  lastColumns: { hidden: ColumnKey[]; version: number } | null;
 }
 
 export interface BoardState {
