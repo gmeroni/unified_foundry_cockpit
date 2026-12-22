@@ -513,6 +513,72 @@ test.describe('editing in the table', () => {
     await expect.poll(async () => (await serverRow(api, board, 'audit')).status).toBe('done');
   });
 
+  // END NEVER BEFORE START (RQ-0014). A row with Start on a fixed Friday and no
+  // End: the End calendar opens on the Start month, greys the days before it and
+  // writes nothing for one; the server still refuses a reversed range on its own.
+  test('the End calendar opens on the Start month and refuses an earlier day', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour End');
+    const before = await readTlBoard(api, board.id);
+    await applyTlOps(
+      api,
+      board.id,
+      [
+        {
+          kind: 'row.update',
+          id: board.rows.audit,
+          fields: {
+            start: { from: workday(1), to: '2027-02-26' },
+            end: { from: workday(6), to: null },
+          },
+        },
+      ],
+      before.rev,
+    );
+    await openBoard(page, board, '?view=table');
+    // One click on the End cell opens the editor with the calendar open (RQ-0010).
+    await tableCell(page, board.rows.audit, 'end').click();
+    const cal = page.getByRole('dialog', { name: 'Choose end' });
+    await expect(cal.getByRole('grid', { name: 'February 2027' })).toBeVisible();
+    await expect(cal.getByRole('button', { name: '26 February 2027', exact: true })).toBeFocused();
+    const early = cal.getByRole('button', { name: '25 February 2027, before the start date' });
+    await expect(early).toHaveAttribute('aria-disabled', 'true');
+    const endWrites = countOpsWrites(page);
+    // FORCE because Playwright treats aria-disabled as not enabled; a person's
+    // pointer still reaches the button, which is the press under test.
+    await early.click({ force: true });
+    await expect(
+      page.getByRole('alert').filter({ hasText: /cannot be before the start/ }),
+    ).toHaveText('The end date cannot be before the start date.');
+    expect(endWrites(), 'a day before Start must not reach the server').toBe(0);
+    await page.keyboard.press('Escape');
+
+    // The server still refuses a reversed range sent straight to the ops route.
+    const { rev } = await readTlBoard(api, board.id);
+    const res = await api.post(TIMELINES_API.ops(board.id), {
+      headers: { 'Content-Type': 'application/json' },
+      data: JSON.stringify({
+        opId: `ops-rq0014-${Date.now().toString(36)}`,
+        baseRev: rev,
+        ops: [
+          {
+            kind: 'row.update',
+            id: board.rows.audit,
+            fields: { end: { from: null, to: '2027-02-22' } },
+          },
+        ],
+      }),
+    });
+    expect(res.status()).toBe(200);
+    const result = (await res.json()) as { rejected: { reason: string }[] };
+    expect(result.rejected).toHaveLength(1);
+    expect(result.rejected[0].reason).toMatch(/end date is before the start date/);
+    expect((await serverRow(api, board, 'audit')).end).toBeNull();
+  });
+
   test('the group add row creates items and keeps focus in the row', async ({
     page,
     playwright,

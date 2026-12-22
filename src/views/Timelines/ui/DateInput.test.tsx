@@ -1,6 +1,6 @@
 // DateInput and StatusMenu: the refusals and the commit contract.
 
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { DateInput } from './DateInput';
@@ -67,6 +67,169 @@ describe('DateInput', () => {
     expect(onCommit).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: '9 March 2026' }));
     expect(onCommit).toHaveBeenCalledWith('2026-03-09');
+  });
+
+  describe('a minimum (RQ-0014: End never before Start)', () => {
+    const BEFORE = 'The end date cannot be before the start date.';
+
+    it('opens an empty End on the start month with focus on the start day', async () => {
+      const user = userEvent.setup();
+      render(
+        <DateInput
+          value={null}
+          min="2027-02-26"
+          openAt="2027-02-26"
+          minMessage={BEFORE}
+          onCommit={vi.fn()}
+          format="iso"
+          mask={31}
+          label="End"
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Choose end' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+      expect(within(dialog).getByText('February 2027')).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: '26 February 2027' })).toHaveFocus();
+    });
+
+    it('opens on the start month when the stored End is earlier than Start', async () => {
+      const user = userEvent.setup();
+      render(
+        <DateInput
+          value="2026-11-04"
+          min="2027-02-26"
+          openAt="2027-02-26"
+          minMessage={BEFORE}
+          onCommit={vi.fn()}
+          format="iso"
+          mask={31}
+          label="End"
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Choose end' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+      expect(within(dialog).getByText('February 2027')).toBeInTheDocument();
+    });
+
+    it('opens on a valid stored End, not on Start', async () => {
+      const user = userEvent.setup();
+      render(
+        <DateInput
+          value="2027-04-07"
+          min="2027-02-26"
+          openAt="2027-02-26"
+          onCommit={vi.fn()}
+          format="iso"
+          mask={31}
+          label="End"
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Choose end' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+      expect(within(dialog).getByText('April 2027')).toBeInTheDocument();
+    });
+
+    it('disables and refuses every day before the minimum, keeps the minimum itself', async () => {
+      const onCommit = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <DateInput
+          value={null}
+          min="2027-02-26"
+          openAt="2027-02-26"
+          minMessage={BEFORE}
+          onCommit={onCommit}
+          format="iso"
+          mask={31}
+          label="End"
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Choose end' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+      const early = within(dialog).getByRole('button', {
+        name: '25 February 2027, before the start date',
+      });
+      expect(early).toHaveAttribute('aria-disabled', 'true');
+      expect(early).toHaveClass('is-off');
+      await user.click(early);
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(BEFORE);
+      // A weekend before the minimum says the minimum, not the weekend rule.
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: '21 February 2027, not a working day, before the start date',
+        }),
+      );
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(BEFORE);
+      // Enter or Space on a disabled day is refused the same way.
+      const start = within(dialog).getByRole('button', { name: '26 February 2027' });
+      start.focus();
+      await user.keyboard('{ArrowLeft}');
+      await waitFor(() => expect(early).toHaveFocus());
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(BEFORE);
+      expect(start).not.toHaveAttribute('aria-disabled');
+      await user.click(start);
+      expect(onCommit).toHaveBeenCalledWith('2027-02-26');
+    });
+
+    it('refuses Today when today is before the minimum', async () => {
+      const onCommit = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <DateInput
+          value={null}
+          min="2999-01-07"
+          openAt="2999-01-07"
+          minMessage={BEFORE}
+          onCommit={onCommit}
+          format="iso"
+          mask={31}
+          label="End"
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Choose end' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+      await user.click(within(dialog).getByRole('button', { name: 'Today' }));
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(BEFORE);
+    });
+
+    it('leaves typed text to the store: a typed date below the minimum is committed', async () => {
+      const onCommit = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <DateInput
+          value={null}
+          min="2027-02-26"
+          minMessage={BEFORE}
+          onCommit={onCommit}
+          format="iso"
+          mask={31}
+          label="End"
+        />,
+      );
+      await user.type(screen.getByRole('textbox', { name: 'End' }), '2027-02-24{Enter}');
+      expect(onCommit).toHaveBeenCalledWith('2027-02-24');
+    });
+
+    it('without a minimum, disables only weekends', async () => {
+      const user = userEvent.setup();
+      render(
+        <DateInput value="2026-03-04" onCommit={vi.fn()} format="iso" mask={31} label="End" />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Choose end' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+      expect(within(dialog).getByRole('button', { name: '2 March 2026' })).not.toHaveAttribute(
+        'aria-disabled',
+      );
+      expect(within(dialog).queryAllByRole('button', { name: /before the start date/ })).toEqual(
+        [],
+      );
+    });
   });
 
   it('opens the calendar on mount with defaultOpen, and Esc hands focus back to the field', async () => {
