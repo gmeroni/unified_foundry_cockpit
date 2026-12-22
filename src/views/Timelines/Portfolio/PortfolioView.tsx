@@ -7,9 +7,16 @@
 // DATA is GET /api/timelines/portfolio ({boards, rows, deps}); the summary bars
 // are derived on the client with the engine (portfolioModel.ts). Filters (board,
 // owner, co-owner, status) and the Dependencies toggle live in component state;
-// WHICH BOARDS ARE COLLAPSED IS PER USER and persists through the store's user
-// prefs (`portfolioCollapsed`, in the same per-user localStorage record as the
+// WHICH BOARDS AND GROUPS ARE COLLAPSED IS PER USER and persists through the store's
+// user prefs (`portfolioCollapsed`, in the same per-user localStorage record as the
 // date format) rather than a second key. The user's `sub` comes from /access.
+//
+// LEVELS 1 2 3 are the board's own buttons (ui/LevelButtons.tsx) over the board's
+// own helpers (Board/levels.ts), fed `portfolioLevelTree`: 1 = boards only, 2 = +
+// groups, 3 = + items, across every live board whatever the filters. A press
+// REPLACES `portfolioCollapsed`; a board or group chevron then edits that list, so
+// the pressed button clears when the rows stop being uniform, exactly as on the
+// board. Readers get them too: nothing here writes to the server.
 //
 // SCALE AUTO-FITS: px/day = (scroller width - name gutter) / days on the axis, so the chart
 // fills the frame (below a floor it scrolls). LATE has no ring on the bar: the label's
@@ -40,7 +47,10 @@ import { useUserPrefs, useWorkspace } from '@/state/timelines';
 import { useJsonResource } from '../Activity/useJsonResource';
 import { boardHref } from '../Home/homeModel';
 import { useElementWidth } from '../hooks/useElementWidth';
+import { collapsedForLevel, shownLevel } from '../Board/levels';
+import type { ShownLevel } from '../Board/levels';
 import { Avatar } from '../ui/Avatar';
+import { LevelButtons } from '../ui/LevelButtons';
 import { PeopleFilter } from '../ui/PersonPicker';
 import { Popup } from '../ui/Popup';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -53,6 +63,7 @@ import {
   chunkRanges,
   emptyFilter,
   isFiltered,
+  portfolioLevelTree,
 } from './portfolioModel';
 import type {
   PAxis,
@@ -158,7 +169,7 @@ function Line({
   line: PLine;
   axis: PAxis | null;
   index: number;
-  onToggle(boardId: string): void;
+  onToggle(id: string): void;
 }) {
   const people = useWorkspace((s) => s.people);
   const person = line.ownerId === null ? null : (people.get(line.ownerId) ?? null);
@@ -183,6 +194,18 @@ function Line({
           >
             <ChevronIcon dir={line.collapsed ? 'right' : 'down'} />
           </button>
+        ) : line.kind === 'group' && line.rowId !== null && line.childCount > 0 ? (
+          <button
+            type="button"
+            className="tl-pf__toggle"
+            aria-expanded={!line.collapsed}
+            aria-label={`${line.name}, ${line.collapsed ? 'expand' : 'collapse'} group`}
+            onClick={() => onToggle(line.rowId as string)}
+          >
+            <ChevronIcon dir={line.collapsed ? 'right' : 'down'} />
+          </button>
+        ) : line.kind === 'group' ? (
+          <span className="tl-pf__togglegap" aria-hidden="true" />
         ) : null}
         <span className="tl-pf__label">
           {line.num !== null ? <span className="tl-pf__num">#{line.num}</span> : null}
@@ -244,12 +267,21 @@ export function PortfolioView() {
     [data, axis, showDeps, lines],
   );
 
-  const toggleBoard = (id: string) =>
+  // Board ids and group row ids share the one list; a level press rewrites it whole.
+  const toggleRow = (id: string) =>
     update({
       portfolioCollapsed: collapsed.has(id)
         ? prefs.portfolioCollapsed.filter((x) => x !== id)
         : [...prefs.portfolioCollapsed, id],
     });
+  const levelTree = useMemo(() => (data ? portfolioLevelTree(data) : null), [data]);
+  const level = useMemo(
+    () => (levelTree ? shownLevel(levelTree, prefs.portfolioCollapsed) : null),
+    [levelTree, prefs.portfolioCollapsed],
+  );
+  const setLevel = (n: ShownLevel) => {
+    if (levelTree) update({ portfolioCollapsed: collapsedForLevel(levelTree, n) });
+  };
 
   const boardOptions = useMemo(
     () =>
@@ -320,6 +352,7 @@ export function PortfolioView() {
           onChange={(statuses) => setFilter({ ...filter, statuses })}
         />
         <Toggle checked={showDeps} onChange={setShowDeps} label="Dependencies" />
+        <LevelButtons level={level} onLevel={setLevel} disabled={levelTree === null} />
       </div>
 
       <p className="tl-sr" role="status">
@@ -408,7 +441,7 @@ export function PortfolioView() {
                             line={l}
                             axis={axis}
                             index={c.from + i}
-                            onToggle={toggleBoard}
+                            onToggle={toggleRow}
                           />
                         ))}
                       </Chunk>

@@ -1268,8 +1268,19 @@
   font-weight: 600;
 }
 
+/* One chevron column per depth: a group's chevron (or its spacer, when it has no
+   items) sits one step in from the board's, and an item's label clears the group's. */
+.tl-root .tl-pf__row--group .tl-pf__name {
+  padding-inline-start: var(--sp-5);
+}
+
 .tl-root .tl-pf__row--item .tl-pf__name {
-  padding-inline-start: var(--sp-6);
+  padding-inline-start: calc(var(--sp-5) + 24px + var(--sp-2) + var(--sp-3));
+}
+
+.tl-root .tl-pf__togglegap {
+  flex: none;
+  inline-size: 24px;
 }
 
 .tl-root .tl-pf__label {

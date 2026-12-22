@@ -74,12 +74,12 @@ const portfolio = {
   deps: [],
 };
 
-async function mount() {
+async function mount(sub = 'u1') {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) =>
       url.endsWith('/access')
-        ? new Response(JSON.stringify({ level: 'read', cockpit: false, admin: false, sub: 'u1' }), {
+        ? new Response(JSON.stringify({ level: 'read', cockpit: false, admin: false, sub }), {
             status: 200,
           })
         : new Response(JSON.stringify(portfolio), { status: 200 }),
@@ -134,6 +134,85 @@ describe('PortfolioView', () => {
       'aria-expanded',
       'false',
     );
+  });
+
+  // Each test signs in as its own user: the prefs cell is cached per sub for the module's life.
+  describe('Show levels', () => {
+    const level = (n: number) => screen.getByRole('button', { name: `Show level ${n}` });
+    const kinds = (container: HTMLElement) =>
+      [...container.querySelectorAll('.tl-pf__row')].map((el) =>
+        el.classList.contains('tl-pf__row--board')
+          ? 'board'
+          : el.classList.contains('tl-pf__row--group')
+            ? 'group'
+            : 'item',
+      );
+
+    it('level 1 leaves only boards, level 2 adds groups, level 3 shows everything', async () => {
+      const { container } = await mount('lv-a');
+      await screen.findByText('Quay wall');
+      expect(level(3)).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(level(1));
+      await waitFor(() => expect(kinds(container)).toEqual(['board', 'board']));
+      expect(level(1)).toHaveAttribute('aria-pressed', 'true');
+      expect(level(3)).toHaveAttribute('aria-pressed', 'false');
+
+      fireEvent.click(level(2));
+      await waitFor(() => expect(kinds(container)).toEqual(['board', 'group', 'board', 'group']));
+      expect(screen.queryByText('Quay wall')).toBeNull();
+      expect(level(2)).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(level(3));
+      await waitFor(() =>
+        expect(kinds(container)).toEqual(['board', 'group', 'item', 'board', 'group', 'item']),
+      );
+    });
+
+    it('a group chevron after a level press opens that group and clears the pressed level', async () => {
+      await mount('lv-b');
+      await screen.findByText('Quay wall');
+      fireEvent.click(level(2));
+      await waitFor(() => expect(screen.queryByText('Quay wall')).toBeNull());
+      const chevron = screen.getByRole('button', { name: 'Foundations, expand group' });
+      expect(chevron).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.click(chevron);
+      await screen.findByText('Quay wall');
+      expect(screen.queryByText('Rail')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Foundations, collapse group' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      for (const n of [1, 2, 3]) expect(level(n)).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('keeps the chosen level across a remount, through portfolioCollapsed', async () => {
+      const first = await mount('lv-c');
+      await screen.findByText('Quay wall');
+      fireEvent.click(level(1));
+      await waitFor(() => expect(screen.queryByText('Foundations')).toBeNull());
+      const stored = window.localStorage.getItem('tl:lv-c:prefs') ?? '{}';
+      expect(JSON.parse(stored)).toMatchObject({
+        portfolioCollapsed: expect.arrayContaining(['b1', 'Foundations', 'b2', 'Decking']),
+      });
+      first.unmount();
+
+      const opensAtLevel1 = async () => {
+        await screen.findByRole('table', { name: 'Portfolio timeline' });
+        await waitFor(() => expect(level(1)).toHaveAttribute('aria-pressed', 'true'));
+        expect(screen.queryByText('Foundations')).toBeNull();
+        expect(screen.getByText('Harbour Intake')).toBeInTheDocument();
+      };
+      const second = await mount('lv-c');
+      await opensAtLevel1();
+      second.unmount();
+
+      // A reload: a user with no cached cell reads the stored record from localStorage.
+      window.localStorage.setItem('tl:lv-d:prefs', stored);
+      await mount('lv-d');
+      await opensAtLevel1();
+    });
   });
 
   it('filters by board through the Boards menu', async () => {
