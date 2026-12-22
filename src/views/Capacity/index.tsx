@@ -41,6 +41,7 @@ import { formatFte } from '@/lib/format';
 import { Button, EmptyState, SectionCaption, SectionHead, Select } from '@/components/ui';
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { CopyRosterControl } from './CopyRosterControl';
+import { RosterExportButton } from './RosterExportButton';
 import { OrphanBanner } from './OrphanBanner';
 import { SkillRail } from './SkillRail';
 import { areaOptions } from './areaSections';
@@ -235,6 +236,9 @@ export function CapacityRosterBody({ model }: CapacityRosterBodyProps) {
             </form>
 
             {!model.empty && copyControl}
+
+            {/* In both states: an empty quarter still exports, header only (RQ-0012). */}
+            <RosterExportButton quarter={selectedQuarter} />
 
             {!model.empty ? (
               <span className="capacity__count num">

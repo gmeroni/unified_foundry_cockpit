@@ -8,6 +8,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '@/components/ui';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { useStore } from '@/state/store';
 import { Team } from './index';
@@ -35,9 +36,11 @@ beforeEach(() => {
 
 function renderTeam() {
   return render(
-    <SelectedQuarterProvider>
-      <Team />
-    </SelectedQuarterProvider>,
+    <ToastProvider>
+      <SelectedQuarterProvider>
+        <Team />
+      </SelectedQuarterProvider>
+    </ToastProvider>,
   );
 }
 
@@ -140,9 +143,11 @@ describe('the Team page', () => {
     search = 'view=roster';
     act(() => {
       rerender(
-        <SelectedQuarterProvider>
-          <Team />
-        </SelectedQuarterProvider>,
+        <ToastProvider>
+          <SelectedQuarterProvider>
+            <Team />
+          </SelectedQuarterProvider>
+        </ToastProvider>,
       );
     });
     expect(screen.getByRole('form', { name: 'Add resource' })).toBeInTheDocument();

@@ -8,6 +8,7 @@
 
 import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '@/components/ui';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { useStore } from '@/state/store';
 import { Team } from '@/views/Team';
@@ -28,9 +29,11 @@ beforeEach(() => {
 
 function renderCapacity() {
   return render(
-    <SelectedQuarterProvider>
-      <Team />
-    </SelectedQuarterProvider>,
+    <ToastProvider>
+      <SelectedQuarterProvider>
+        <Team />
+      </SelectedQuarterProvider>
+    </ToastProvider>,
   );
 }
 

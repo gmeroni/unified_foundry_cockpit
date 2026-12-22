@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { AREAS } from '@/domain/period';
-import { areaOptions, areaSections } from './areaSections';
+import { areaOptions, areaSections, gridOrder, sectionPeople } from './areaSections';
 
 const people = (...areas: string[]) => areas.map((area) => ({ area }));
 
@@ -111,5 +111,35 @@ describe('areaOptions', () => {
     for (const section of sections) {
       expect(options, `${section} has a section but cannot be chosen`).toContain(section);
     }
+  });
+});
+
+describe('gridOrder (the roster export reads it, RQ-0012)', () => {
+  const roster = [
+    { name: 'D1', area: 'Delivery', skill: 2 },
+    { name: 'P1', area: 'Platform', skill: 1 },
+    { name: 'Z1', area: 'Zeta', skill: 0 },
+    { name: 'D2', area: 'Delivery', skill: 1 },
+    { name: 'P2', area: 'Platform', skill: 1 },
+    { name: 'D3', area: 'Delivery', skill: 2 },
+  ];
+  const skill = (r: { skill: number }) => r.skill;
+
+  it('lists section by section, each clustered by skill then roster order', () => {
+    expect(gridOrder(['Platform', 'Delivery'], roster, skill).map((r) => r.name)).toEqual([
+      'P1',
+      'P2',
+      'D2',
+      'D1',
+      'D3',
+      'Z1',
+    ]);
+  });
+
+  it('is sectionPeople over areaSections, so it agrees with the grids', () => {
+    const flat = areaSections(['Platform', 'Delivery'], roster).flatMap((a) =>
+      sectionPeople(a, roster, skill),
+    );
+    expect(gridOrder(['Platform', 'Delivery'], roster, skill)).toEqual(flat);
   });
 });
