@@ -341,10 +341,15 @@ test.describe('editing in the table', () => {
       .poll(async () => (await serverRow(api, board, 'pipeline')).status)
       .toBe('in-progress');
 
-    // DATE: a Saturday is refused with the reason, and nothing is written.
+    // DATE: one click opens the editor with the calendar open (RQ-0010); Esc closes the
+    // calendar and leaves the text field. A Saturday is refused, and nothing is written.
     const writes = countOpsWrites(page);
-    await tableCell(page, board.rows.audit, 'start').dblclick();
+    await tableCell(page, board.rows.audit, 'start').click();
+    await expect(page.getByRole('dialog', { name: 'Choose start' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Choose start' })).toBeHidden();
     const start = page.getByRole('textbox', { name: 'Start' });
+    await expect(start).toBeFocused();
     await start.fill(uiDate(nextSaturday()));
     await page.keyboard.press('Enter');
     await expect(page.getByRole('alert').filter({ hasText: /Saturdays and Sundays/ })).toHaveText(
