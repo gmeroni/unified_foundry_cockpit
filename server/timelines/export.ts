@@ -7,6 +7,12 @@
 // That is what a double-click opens correctly in the workspace's default
 // locale (Europe/Rome). Cells holding `;`, `"` or a line break are quoted.
 //
+// SPRINT AND ITERATION PATH ARE DERIVED, as on the board (RQ-0005): the sprint
+// the row starts in, else ends in (src/engine/timelines/sprint.ts), and the
+// path from the workspace pattern, blank while none is set. The JSON carries
+// neither, because a derived value is not part of what round-trips. This CSV
+// is not an Azure DevOps import file (no Work Item Type, no Title hierarchy).
+//
 // CONTAINERS SHOW WHAT THE BOARD SHOWS. A group's dates, %, effort and status
 // are derived from its leaves with the engine's rules (deriveAll), not the
 // stored values the board ignores; status is the label people see, never the
@@ -28,7 +34,13 @@ import {
   type IsoInstant,
   type TlDependency,
 } from '../../src/domain/timelines.ts';
-import { buildTree, deriveAll } from '../../src/engine/timelines/index.ts';
+import {
+  buildTree,
+  deriveAll,
+  iterationPath,
+  rowSprintDate,
+  sprintLabel,
+} from '../../src/engine/timelines/index.ts';
 
 export const CSV_HEADER = [
   'ID',
@@ -45,6 +57,8 @@ export const CSV_HEADER = [
   'Predecessors',
   'Tags',
   'ADO',
+  'Sprint',
+  'Iteration Path',
 ] as const;
 
 // Exported for the roster export (server/team/rosterCsv.ts), which shares this format.
@@ -89,7 +103,7 @@ function predecessorText(
 
 /** The whole CSV file, BOM included. `today` decides nothing visible but is the engine's input. */
 export function boardCsv(data: TlBoardExportData, today: IsoDate): string {
-  const { payload, people } = data;
+  const { payload, people, settings } = data;
   const tree = buildTree(payload.rows);
   const derived = deriveAll(tree, today, payload.board.workingDays);
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
@@ -104,6 +118,7 @@ export function boardCsv(data: TlBoardExportData, today: IsoDate): string {
   for (const row of tree.order) {
     const d = derived.get(row.id);
     const person = (id: string | null) => (id === null ? '' : (nameOf.get(id) ?? ''));
+    const sprintAt = rowSprintDate({ start: d?.start ?? row.start, end: d?.end ?? row.end });
     lines.push(
       [
         `#${row.num}`,
@@ -120,6 +135,8 @@ export function boardCsv(data: TlBoardExportData, today: IsoDate): string {
         predecessorText(predsOf.get(row.id) ?? [], numOf),
         row.tags.join('; '),
         row.adoId,
+        sprintLabel(sprintAt),
+        iterationPath(sprintAt, settings.adoIterationPattern),
       ]
         .map((v) => csvCell(v))
         .join(';'),

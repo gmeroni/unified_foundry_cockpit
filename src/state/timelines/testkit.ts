@@ -149,7 +149,7 @@ export function fakeServer(board: TlBoardPayload): FakeServer {
       people: [],
       areas: [],
       budgetGroups: [],
-      settings: { timezone: 'Europe/Rome', adoBaseUrl: null },
+      settings: { timezone: 'Europe/Rome', adoBaseUrl: null, adoIterationPattern: null },
       wrev: 1,
     },
     wsPosted: [],

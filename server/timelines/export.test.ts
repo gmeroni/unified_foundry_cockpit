@@ -136,7 +136,7 @@ const DATA: TlBoardExportData = {
     },
   ],
   areas: [{ id: 'area-0001', name: 'Data', position: 0 }],
-  settings: { timezone: 'Europe/Rome', adoBaseUrl: null },
+  settings: { timezone: 'Europe/Rome', adoBaseUrl: null, adoIterationPattern: null },
 };
 
 describe('cells', () => {
@@ -174,22 +174,47 @@ describe('boardCsv', () => {
 
   it('has the agreed header', () => {
     expect(lines[0]).toBe(
-      'ID;Level;Name;Owner;Co-owner;Status;Start;End;Duration;% done;Effort MD;Predecessors;Tags;ADO',
+      'ID;Level;Name;Owner;Co-owner;Status;Start;End;Duration;% done;Effort MD;Predecessors;Tags;ADO;Sprint;Iteration Path',
     );
   });
 
   it('derives a container from its leaves, not its stored values', () => {
     // Stored status 'done' is ignored: one leaf in progress, one done.
-    expect(lines[1]).toBe('#1;1;Build;;;In progress;02/03/2026;13/03/2026;10;70;2,5;;;');
+    expect(lines[1]).toBe('#1;1;Build;;;In progress;02/03/2026;13/03/2026;10;70;2,5;;;;P03.W1W2;');
   });
 
   it('defuses a formula name and a person name, and lists predecessors by number', () => {
     expect(lines[2]).toBe(
-      `#2;2;"'=HYPERLINK(""http://evil.test"")";Person A;'-Person B;In progress;02/03/2026;06/03/2026;5;40;0,5;;"infra; q3";4321`,
+      `#2;2;"'=HYPERLINK(""http://evil.test"")";Person A;'-Person B;In progress;02/03/2026;06/03/2026;5;40;0,5;;"infra; q3";4321;P03.W1W2;`,
     );
     expect(lines[3]).toBe(
-      '#3;2;"Test; then ""ship""";;;Completed;09/03/2026;13/03/2026;5;100;2;"#1 SS; #2 FS+2";;',
+      '#3;2;"Test; then ""ship""";;;Completed;09/03/2026;13/03/2026;5;100;2;"#1 SS; #2 FS+2";;;P03.W3W4;',
     );
+  });
+});
+
+describe('boardCsv sprint columns', () => {
+  const PATTERN = 'Programme\\{yyyy}\\{pp}\\{sprint}';
+  const withPattern = { ...DATA, settings: { ...DATA.settings, adoIterationPattern: PATTERN } };
+  const cells = (csv: string, i: number) => csv.slice(1).split('\r\n')[i]!.split(';').slice(-2);
+
+  it('fills the Iteration Path from the pattern, matching the Sprint column', () => {
+    const csv = boardCsv(withPattern, '2026-12-18');
+    expect(cells(csv, 1)).toEqual(['P03.W1W2', 'Programme\\2026\\P03\\P03.W1W2']);
+    expect(cells(csv, 3)).toEqual(['P03.W3W4', 'Programme\\2026\\P03\\P03.W3W4']);
+  });
+
+  it('leaves the Iteration Path blank without a pattern, and both blank on an undated row', () => {
+    expect(cells(boardCsv(DATA, '2026-12-18'), 1)).toEqual(['P03.W1W2', '']);
+    const undated = {
+      ...withPattern,
+      payload: {
+        ...DATA.payload,
+        rows: DATA.payload.rows.map((r) => ({ ...r, start: null, end: null })),
+        deps: [],
+      },
+    };
+    expect(cells(boardCsv(undated, '2026-12-18'), 2)).toEqual(['', '']);
   });
 });
 

@@ -228,6 +228,23 @@ const httpsUrl: Normaliser = (value) => {
   return ok(trimmed.replace(/\/+$/, ''));
 };
 
+/**
+ * The Azure DevOps iteration path pattern (RQ-0005): optional, and when set it
+ * must name a period and a sprint, or every row would get the same path.
+ */
+export const ITERATION_PATTERN_NEED = `must be null or text of at most ${NAME_MAX} characters containing {pp} and {sprint}`;
+
+const iterationPattern: Normaliser = (value) => {
+  if (value === null) return ok(null);
+  if (typeof value !== 'string') return fail(ITERATION_PATTERN_NEED);
+  const cleaned = cleanText(value);
+  if (cleaned === '') return ok(null);
+  if (cleaned.length > NAME_MAX || !cleaned.includes('{pp}') || !cleaned.includes('{sprint}')) {
+    return fail(ITERATION_PATTERN_NEED);
+  }
+  return ok(cleaned);
+};
+
 // ---------------------------------------------------------------------------
 // Field tables: one normaliser per editable field
 // ---------------------------------------------------------------------------
@@ -285,6 +302,7 @@ const BUDGET_GROUP_FIELDS: Spec<{ name: string; plannedMdTenths: number | null }
 const SETTINGS_FIELDS: Spec<TlWorkspaceSettings> = {
   timezone,
   adoBaseUrl: httpsUrl,
+  adoIterationPattern: iterationPattern,
 };
 
 const DEP_FIELDS: Spec<{ type: string; lagDays: number; strictness: string | null }> = {

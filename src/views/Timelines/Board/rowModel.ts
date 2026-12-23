@@ -22,7 +22,13 @@
  */
 
 import type { IsoDate, TlLevel, TlPerson, TlRow, TlStatus } from '@/domain/timelines';
-import { compareValues, deriveAll, isFilterActive, leafMatches } from '@/engine/timelines';
+import {
+  compareValues,
+  deriveAll,
+  isFilterActive,
+  leafMatches,
+  rowSprintDate,
+} from '@/engine/timelines';
 import type { TlDerived, TlFilter, TlTree } from '@/engine/timelines';
 import type { ColumnKey, SortState } from '@/state/timelines';
 
@@ -137,8 +143,9 @@ export function sortValue(
     case 'start':
       return d.start;
     case 'end':
-    case 'sprint':
       return d.end ?? d.start;
+    case 'sprint':
+      return rowSprintDate(d);
     case 'duration':
       return d.durationDays;
     case 'daysLeft':

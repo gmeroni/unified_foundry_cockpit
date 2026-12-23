@@ -25,7 +25,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { EFFORT_TENTHS_SCALE } from '@/domain/timelines';
 import type { TlRowEditable, TlStatus } from '@/domain/timelines';
-import { formatDate, sprintLabel } from '@/engine/timelines';
+import { formatDate, iterationPath, rowSprintDate, sprintLabel } from '@/engine/timelines';
 import { Select, SegSwitch, Toggle } from '@/components/ui';
 import { useBoard, useBoardApi, useUserPrefs, useWorkspace } from '@/state/timelines';
 import type { CommandResult } from '@/state/timelines';
@@ -139,6 +139,7 @@ export function ItemDrawer({ rowId, onClose, canEdit }: ItemDrawerProps) {
   const mask = useBoard((s) => s.board?.workingDays ?? 31);
   const sub = useBoard((s) => s.access.sub);
   const people = useWorkspace((s) => s.people);
+  const iterationPattern = useWorkspace((s) => s.settings.adoIterationPattern);
   const { prefs } = useUserPrefs(sub);
   const [tab, setTab] = useState<'details' | 'activity'>('details');
   const [message, setMessage] = useState<string | null>(null);
@@ -474,7 +475,12 @@ export function ItemDrawer({ rowId, onClose, canEdit }: ItemDrawerProps) {
                   <span>{row.adoId}</span>
                 )}
               </Prop>
-              <Prop label="Sprint">{text(sprintLabel(d.end))}</Prop>
+              <Prop label="Sprint">{text(sprintLabel(rowSprintDate(d)))}</Prop>
+              {iterationPattern !== null ? (
+                <Prop label="Iteration path">
+                  {text(iterationPath(rowSprintDate(d), iterationPattern))}
+                </Prop>
+              ) : null}
             </dl>
             {container ? <p className="tl-drawer__note">Calculated from sub-items</p> : null}
             {!isGroup ? <DependencyEditor rowId={rowId} canEdit={canEdit} report={report} /> : null}

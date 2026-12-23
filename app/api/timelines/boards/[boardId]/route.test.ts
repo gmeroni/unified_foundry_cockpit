@@ -128,7 +128,7 @@ beforeEach(async () => {
   await db.script(`
     DELETE FROM tl_change; DELETE FROM tl_op; DELETE FROM tl_board;
     DELETE FROM tl_person; DELETE FROM tl_area; DELETE FROM tl_budget_group;
-    UPDATE tl_workspace SET rev = 0, timezone = 'Europe/Rome', ado_base_url = NULL;
+    UPDATE tl_workspace SET rev = 0, timezone = 'Europe/Rome', ado_base_url = NULL, ado_iteration_pattern = NULL;
   `);
   access.mockReset();
   store.mockReset();

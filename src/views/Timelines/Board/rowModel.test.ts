@@ -142,6 +142,24 @@ describe('buildRowModel', () => {
     expect(kinds(byOwner).slice(0, 3)).toEqual(['g1', 'b', 'a']);
   });
 
+  it('sorts the Sprint column by the start date (the sprint anchor), not the end', () => {
+    // p starts first and ends last; q sits inside it. End order is q, p; sprint order is p, q.
+    const rows = [
+      row({ id: 'g1', level: 1, num: 1, position: 1000, name: 'Group' }),
+      leaf('q', 'g1', 5, 6, { num: 2, position: 1000, name: 'Inner' }),
+      leaf('p', 'g1', 0, 20, { num: 3, position: 2000, name: 'Outer' }),
+      leaf('e', 'g1', null, 2, { num: 4, position: 3000, name: 'End only' }),
+    ];
+    const tree = buildTree(rows);
+    const over = { tree, derived: deriveAll(tree, TODAY) };
+    const ids = (column: 'end' | 'sprint') =>
+      kinds(buildRowModel(input({ ...over, sort: { column, direction: 'asc' } }))).filter((k) =>
+        ['p', 'q', 'e'].includes(k),
+      );
+    expect(ids('end')).toEqual(['e', 'q', 'p']);
+    expect(ids('sprint')).toEqual(['p', 'e', 'q']);
+  });
+
   it('a footer rolls up span, average, effort and status counts', () => {
     const m = buildRowModel(input());
     const f = m.entries[4];

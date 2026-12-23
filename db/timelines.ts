@@ -194,7 +194,11 @@ export function linkFromDb(r: DbTlBoardQuotation): TlQuotationLink {
 }
 
 export function settingsFromDb(r: DbTlWorkspace): TlWorkspaceSettings {
-  return { timezone: r.timezone, adoBaseUrl: r.ado_base_url };
+  return {
+    timezone: r.timezone,
+    adoBaseUrl: r.ado_base_url,
+    adoIterationPattern: r.ado_iteration_pattern,
+  };
 }
 
 /** Both drivers parse jsonb; a string is tolerated in case one ever does not. */
@@ -493,6 +497,7 @@ export async function readWorkspaceRow(db: Queryable): Promise<DbTlWorkspace> {
     timezone: 'Europe/Rome',
     ado_base_url: null,
     updated_at: '1970-01-01T00:00:00.000Z',
+    ado_iteration_pattern: null,
   };
 }
 
