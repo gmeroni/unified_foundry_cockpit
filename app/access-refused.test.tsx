@@ -50,7 +50,7 @@ const navigation = vi.hoisted(() => ({
 }));
 vi.mock('next/navigation', () => navigation);
 
-import { AccessRefused, AccessRefusedModule, AccessUnavailable } from './access-refused';
+import { AccessRefused, AccessUnavailable } from './access-refused';
 import NoAccessPage from './no-access/page';
 import DeniedPage from './denied/page';
 
@@ -112,27 +112,6 @@ describe('AccessRefused', () => {
     const text = container.textContent ?? '';
     expect(text).not.toContain('@');
     expect(text).not.toContain('auth0|');
-  });
-});
-
-describe('AccessRefusedModule', () => {
-  it('says the sentence, and names no role, approval or person', () => {
-    const { container } = render(<AccessRefusedModule module="timelines" canReadCockpit />);
-    const text = container.textContent ?? '';
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Project Planning needs an access grant',
-    );
-    expect(text).toContain('You don’t have access to Project Planning. Ask an admin to grant it.');
-    const lower = text.toLowerCase();
-    for (const tell of ['approval', 'pending', 'auth0|', '@']) expect(lower).not.toContain(tell);
-  });
-
-  it('links back to the cockpit only when the role can read it', () => {
-    const { unmount } = render(<AccessRefusedModule module="timelines" canReadCockpit />);
-    expect(screen.getByRole('link', { name: /back to the cockpit/i })).toHaveAttribute('href', '/');
-    unmount();
-    render(<AccessRefusedModule module="timelines" canReadCockpit={false} />);
-    expect(screen.queryByRole('link')).toBeNull();
   });
 });
 

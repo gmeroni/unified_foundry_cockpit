@@ -87,7 +87,7 @@ export default async function CockpitLayout({ children }: { children: React.Reac
   // AND IT IS NOT THE LAST CHECK EITHER. Each page carries its own
   // `<GuardedPage>` for its own page (app/guarded-page.tsx), because whether
   // Next re-executes this layout on a client navigation is a framework
-  // scheduling detail; app/guarded.tsx has that argument in full.
+  // scheduling detail; app/guarded-page.tsx has that argument in full.
   //
   // OUTSIDE `<Suspense>` AND ABOVE `BootGate`, so a request that will be
   // refused does not cause a snapshot read on its way to being refused -- which

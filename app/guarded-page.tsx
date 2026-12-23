@@ -1,9 +1,40 @@
 // The page-grant check, as components, so a page can be one line and still check.
 //
-// THE SAME ARGUMENT AS app/guarded.tsx, ONE AXIS LATER. That file says why the
-// layout AND every page check (whether Next re-runs a shared layout on a client
-// navigation is a scheduling detail, and a boundary must not depend on one) and
-// why both read one request-scoped decision. These components keep that shape:
+// WHY THE PAGES CHECK AT ALL WHEN THE LAYOUT ALREADY DOES, and what is
+// actually known about that.
+//
+// The reason to suspect the layout is not enough is Next's segment-level
+// rendering: a client-side navigation between two siblings that share a layout
+// fetches the payload for the PAGE segment, and whether the shared layout above
+// it is re-executed is a framework scheduling detail. If it is not, then
+// `app/(cockpit)/layout.tsx`'s check runs on the first document and on a hard
+// reload, and four of every five navigations produce a payload -- rendered
+// inside a provider tree carrying ~124 KB of client data -- that the check
+// never saw.
+//
+// I COULD NOT CONFIRM THAT FROM THE DOCUMENTATION. Next 16's behaviour differs
+// from training data and AGENTS.md points at `node_modules/next/dist/docs/` as
+// the authority; that path was unreadable when this was written (a permission
+// deny rule on `node_modules`). So the claim is NOT asserted here. What is
+// asserted is the design response, which is correct either way:
+//
+//   * the layout checks, because it is what stops an unauthenticated document
+//     causing a database read;
+//   * every page checks, because a check that is only correct while a
+//     framework scheduling detail holds is not a boundary;
+//   * both read ONE request-scoped decision, so the pair costs one query per
+//     request, not six -- which is what makes "check everywhere" affordable
+//     rather than a slogan.
+//
+// e2e/authz.spec.ts revokes a session and then navigates CLIENT-SIDE, without a
+// reload, and asserts the cockpit becomes unreachable. That test passes
+// whichever way the framework behaves, and it fails if these components are
+// removed from the pages -- which is the property worth pinning.
+//
+// COMPONENTS RATHER THAN A `requirePageAccess()` CALL, because some outcomes
+// RENDER rather than redirect, and a function that throws cannot render.
+//
+// The layout and the pages keep one shape:
 // the layout asks whether the surface may render at all, each page asks about
 // its own page, and both read the same `cache()`d access and grants, so the pair
 // costs one grant query per request.

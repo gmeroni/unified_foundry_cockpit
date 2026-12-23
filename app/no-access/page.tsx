@@ -193,7 +193,7 @@ export default async function NoAccessPage() {
   redirect('/');
   // `redirect()` throws, which is how Next implements it, so nothing below runs
   // and this exists because TypeScript cannot see that through the declared
-  // return type -- the same line, for the same reason, as app/guarded.tsx. If a
+  // return type -- the same line, for the same reason, as app/guarded-page.tsx. If a
   // future SDK ever made it return, rendering nothing is the fail-closed
   // answer.
   return null;

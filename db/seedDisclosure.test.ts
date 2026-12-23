@@ -153,7 +153,7 @@ function overlapOf(seedValues: readonly unknown[], liveValues: readonly unknown[
  * Zero is the goal and `npm run check:seed` is where zero is enforced.
  */
 const BASELINE: Readonly<Record<string, number>> = {
-  // Scrubbed 2026-09-10 by `scripts/scrub-seed.mjs`: every identifier in the
+  // Scrubbed 2026-09-10 in commit `948b382`: every identifier in the
   // demo seed is now invented. Lowered from 12/7/9/2 the moment that landed --
   // a ratchet left at the old numbers is not a ratchet, it is permission to put
   // them back.

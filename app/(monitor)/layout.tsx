@@ -11,7 +11,7 @@
 // `force-dynamic` because the access decision is per request and per person.
 //
 // THE FIRST CHECK, and each page makes its own (`<GuardedPage>`) for the reason
-// app/guarded.tsx argues. The surface opens for Delivery Monitor view; a person
+// app/guarded-page.tsx argues. The surface opens for Delivery Monitor view; a person
 // who can open other pages is told, where they stand, that this one is not
 // granted (`refuseAs`), and one who can open nothing is sent to /no-access.
 //

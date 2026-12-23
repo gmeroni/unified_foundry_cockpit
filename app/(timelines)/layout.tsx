@@ -10,7 +10,7 @@
 // `force-dynamic` because the access decision is per request and per person.
 //
 // THE FIRST CHECK, and each page makes its own (guard-page.tsx) for the reason
-// app/guarded.tsx argues: whether Next re-runs a layout on a client-side
+// app/guarded-page.tsx argues: whether Next re-runs a layout on a client-side
 // navigation is a scheduling detail, so no page relies on this one alone. The
 // surface opens for either Planning page that lives here -- Project Planning
 // (view) or Planning settings (edit); a person who can open neither but can
