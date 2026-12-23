@@ -24,7 +24,7 @@
 import type { NextRequest } from 'next/server';
 import { readRosterEmails, readRosterForExport } from '../../../../../db/teamRoster.ts';
 import { AREAS } from '@/domain/period';
-import { todayIso } from '@/engine/timelines';
+import { todayIso } from '@/features/timelines/engine';
 import { gridOrder } from '@/derive/areaSections';
 import { apiAccess, openStore } from '../../../../../server/auth/guard.ts';
 import { pageAtLeast } from '../../../../../db/pageAccess.ts';

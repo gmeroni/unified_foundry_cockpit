@@ -1,0 +1,736 @@
+/*
+ * demand.css — Quotations, in the Stripi direction.
+ *
+ * THE PAGE IS A FRAGMENT, SO THERE IS NO `.demand` ANY MORE. AppShell.css
+ * caps every non-grid child at 1800 in a 2680 container, with `.shell__content > :not(.layout):not(.meas)`
+ * — a DIRECT-CHILD selector at (0,3,0) — so a page wrapper would absorb it and
+ * cancel the ultrawide behaviour. Everything that used to hang off `.demand`
+ * hangs off `.dm-main`, the content column of the region grid, or off the
+ * block it belongs to.
+ *
+ * EVERY CLASS HERE IS `dm-` PREFIXED AND VIEW-LOCAL. Two things on this page
+ * are deliberately NOT: `.rail` / `.rank*` (features/team/gap/cockpit.css) and
+ * `.meter` / `--c-hatch` (styles/recipes.css). The rail is the same object the
+ * Cockpit and Contract already draw — a ranked list on the inverse surface —
+ * and PROGRESS.md has it queued for extraction; a third hand-rolled copy would
+ * make the extraction harder rather than easier. The ledger recipe below IS a
+ * second copy of Contract's `.ct-led`, and that is the next extraction after
+ * the rail: see the note above it.
+ *
+ * WHAT WENT AWAY WITH THE REWRITE, each for a stated reason:
+ *   .demand__header*    a sticky bar carrying the <h1> and six controls. The
+ *                       title is the hero's job; the sticky layer is the rail.
+ *   .demand__hint       the lede and the section note say it, computed.
+ *   .demand__scope      the quarter is stated in the eyebrow, the ledger
+ *                       caption and the section note. Four times was three
+ *                       too many.
+ *   .quarter-estimate   became the band. It printed "Estimate / Actual /
+ *      .qe-fig*         Variance" over two different measurement bases and on
+ *                       the seed that reads as a €618,480 overrun. It is not
+ *                       one. See QuarterLedger.tsx.
+ *   backdrop-filter     on the merge bar. DESIGN.md rule 1 says no
+ *                       translucency anywhere and the frost removal missed
+ *                       this file, because an unmerged branch owned the
+ *                       directory at the time.
+ */
+
+/* ---------------------------------------------------------------------- */
+/* The content column of the region grid                                   */
+/* ---------------------------------------------------------------------- */
+
+/* `--pc-cols` LIVES HERE AND NOWHERE ELSE. projectSections.css carries the
+   argument in full: the collapsed card row is an `fr` grid, an `fr` resolves
+   against its own grid's content box, and cards therefore line up ACROSS
+   sections only while every list is a stretch item of one box of one width.
+   One declaration, on the box that owns all of them. */
+.dm-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+  /* chevron | name | work order | estimate | funding | quarters | (+) */
+  --pc-cols: auto minmax(0, 1.6fr) minmax(124px, 0.9fr) 116px minmax(100px, 0.7fr)
+    minmax(116px, 0.9fr) auto;
+}
+
+/* `.sect` CARRIES ITS OWN `margin-bottom: var(--sp-4)` (page.css) BECAUSE IT
+   IS NORMALLY A BLOCK IN FLOW. Here it is a flex item with a `gap` above it,
+   so the margin and the gap stack into one and a half gaps under the head —
+   visible as the toolbar sitting further from its own heading than from the
+   first card. Zeroed rather than subtracted: a negative margin cancelling a
+   positive one is two numbers that have to stay equal, which is one more than
+   this needs. */
+.dm-main > .sect {
+  margin-bottom: 0;
+}
+
+/* ---------------------------------------------------------------------- */
+/* The toolbar                                                             */
+/* ---------------------------------------------------------------------- */
+
+/* NOT STICKY, AND EstimatesToolbar.tsx HAS THE ARGUMENT: one sticky layer per
+   page, and on this page it is the rail, because the rail is the consequence
+   of the edit rather than the control that set it up. */
+.dm-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-4);
+  border-bottom: var(--keyline);
+}
+
+.dm-tools .ui-search {
+  flex: 0 1 240px;
+  min-width: 160px;
+}
+
+.dm-tools__count {
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+  white-space: nowrap;
+  padding-inline: var(--sp-1);
+}
+
+/* Pushes the four actions to the trailing edge from the width at which they
+   fit on the same line, and collapses to nothing when the row wraps — which
+   is what keeps a wrapped toolbar left-aligned instead of hanging a lone
+   button off the right. */
+.dm-tools__gap {
+  flex: 1 1 var(--sp-4);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The two-basis ledger in the band                                        */
+/* ---------------------------------------------------------------------- */
+
+/* A SECOND COPY OF features/contract/contract.css's `.ct-led` RECIPE, AND IT
+   SHOULD NOT STAY ONE. Contract draws four tables with it and this draws a
+   fifth, with identical padding, identical alignment, an identical
+   caption-is-not-display-flex fix and an identical "a footer is a rule, not a
+   fill" footer. It is `dm-` here rather than reused because `ct-` is
+   explicitly Contract's namespace and a Demand page wearing Contract classes
+   is worse to read than a duplicate is to carry — but the honest resolution is
+   a shared `.ledger`, and that is a shared-surface call rather than a view's.
+   It is in the hand-back. */
+.dm-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.dm-led {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/* `display` IS NOT TOUCHED ON THE <caption> ITSELF. `caption { display: flex }`
+   drops `table-caption`, so the box stops being the table's caption and lays
+   out as an ordinary flex container inside the table wrapper — below the
+   <thead>, with nothing erroring. The flex row goes on an inner element. */
+.dm-led__cap {
+  padding: var(--sp-4) var(--sp-5) var(--sp-2);
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--c-text-muted);
+}
+
+.dm-led__capin {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.dm-led__unit {
+  font-weight: 400;
+  color: var(--c-text-faint);
+}
+
+.dm-led th,
+.dm-led td {
+  padding: var(--sp-3) var(--sp-4);
+  text-align: right;
+  font-size: var(--fs-md);
+  vertical-align: baseline;
+}
+.dm-led th:first-child,
+.dm-led td:first-child {
+  text-align: left;
+}
+
+/* Labels in the sans, figures in the mono. `.num` is on the <table> so no
+   figure can be missed, and the labels have to come back. */
+.dm-led thead th,
+.dm-led tbody th,
+.dm-led tfoot th {
+  font-family: var(--font-sans);
+}
+
+.dm-led thead th {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--c-text-faint);
+  border-bottom: var(--keyline);
+  white-space: nowrap;
+}
+.dm-led tbody th {
+  font-weight: 500;
+}
+.dm-led tbody th,
+.dm-led tbody td {
+  border-bottom: var(--keyline);
+}
+
+/* THE TWO HALVES OF THE COST ARE INDENTED UNDER IT, which is the whole of how
+   the table says they are parts and not peers. A reader who can see that
+   "On a Work Order" and "On none" are subordinate does not have to be told
+   they sum — and the caption tells them anyway. */
+.dm-led__sub th:first-child {
+  padding-left: var(--sp-7);
+  font-weight: 400;
+  color: var(--c-text-muted);
+}
+
+/* A FOOTER IS A RULE, NOT A FILL. The accounting convention, and the only
+   treatment that survives both themes without a dark-only rule: --c-surface-2
+   and --c-bg are the same value in this palette, so a tinted footer band
+   would be a no-op in light. */
+.dm-led tfoot th,
+.dm-led tfoot td {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--c-text);
+  font-weight: 500;
+}
+
+.dm-led__sharecol {
+  width: 30%;
+  min-width: 190px;
+}
+
+.dm-led__share {
+  vertical-align: middle;
+  border-left: var(--keyline);
+}
+
+/* STACKED, NOT SPACE-BETWEEN, AND THAT IS A MEASUREMENT. Contract's twin sets
+   the two shares on one row because its ledger column is ~830px at 2200. This
+   band is half of `.band__cols` and the share column is ~190px at 1280 — the
+   product's primary width — where "85% on a Work Order" and "15% on none" each
+   wrapped to two lines and interleaved into four. A key reads down. */
+.dm-led__sharek {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0);
+  margin-top: var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+/* The two cells in the share column that are NOT a bar. Both say something
+   real — "this basis has no Work Order split" and "this row is the two above
+   subtracted" — so neither is an empty cell dressed up. */
+/* COUNTED: `.dm-led th, .dm-led td` above is (0,1,1) and sets `text-align:
+   right`, so a bare `.dm-led__nil` at (0,1,0) loses to it and this prose
+   renders flush right under a numeric column. (0,2,1), not `!important`. */
+.dm-led td.dm-led__nil {
+  border-left: var(--keyline);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+  text-align: left;
+}
+
+/* The identity, under the table it is about. 92ch because a sentence naming
+   four euro figures and two relations between them runs long. */
+.dm-cap {
+  max-width: 92ch;
+  padding: var(--sp-3) var(--sp-5) var(--sp-4);
+  border-top: var(--keyline);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+/* THE SIGN, WHICH IS A SEPARATE CHANNEL FROM THE CATEGORY. A figure that is
+   exposure takes the deficit ink; the bar beside it stays a hatch. */
+.dm-neg {
+  color: var(--c-deficit);
+}
+
+.dm-nil {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+/* ---- the split bar -----------------------------------------------------
+ *
+ * Not `.meter`, and the difference is load-bearing: `.meter` is a
+ * single-semantic track with ONE filled segment, which is right for the rail's
+ * ranking and wrong here. This is a SPLIT — two segments that together are the
+ * whole — so the track is never visible behind them and the second segment is
+ * a category rather than a severity.
+ */
+.dm-bar {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--c-text) 8%, transparent);
+}
+.dm-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--c-accent);
+}
+.dm-bar--lg {
+  height: 10px;
+}
+
+/* COUNTED, NOT GUESSED. `.dm-bar > i` above is (0,1,1) — one class and one
+   type — so a bare `.dm-bar__pipe` at (0,1,0) loses to it and the hatch
+   renders as the solid indigo fill, with nothing erroring anywhere. That is
+   the failure shape DESIGN.md records five times. */
+.dm-bar > i.dm-bar__pipe {
+  background: var(--c-hatch);
+}
+
+/* ---- the legend --------------------------------------------------------
+ *
+ * ONE RULE, TWO WEARERS, AND THEY ARE THE KEY AND THE KEY'D THING. The swatch
+ * the legend draws is the same object as the bar segment it explains, so the
+ * two cannot drift.
+ */
+.dm-leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+  margin-top: var(--sp-5);
+  padding: var(--sp-4);
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.dm-leg__i {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.dm-leg__b {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-accent);
+}
+
+.dm-leg__b--pipe {
+  background: var(--c-hatch);
+}
+
+/* The third entry is a sentence rather than a swatch, because the thing it
+   explains is the RULE and not a mark. */
+.dm-leg__note {
+  flex: 1 1 100%;
+  color: var(--c-text-faint);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The rail                                                                */
+/* ---------------------------------------------------------------------- */
+
+/* The nav-dock offset this screen needed is SHARED now: `.layout__rail` in
+   styles/app.css sticks at `calc(var(--nav-dock) + var(--sp-3))`, with the
+   measurement that found it. Cockpit's and Contract's rails had the same
+   defect and inherit the fix. The view-local modifier is gone. */
+
+/* THE RAIL STACKS UNDER THE LIST UNTIL 2560, the same trade capacity.css
+   makes and for the same reason: 1400 is not reclaimed width on a screen
+   whose first region wants all of it. An estimate grid is `DataGrid fit` —
+   fixed layout, no horizontal scroll — with Role 240 + Rate 96 + Avg 64
+   fixed, and a year-crossing horizon makes twelve months ordinary. Beside a
+   400px rail at 1460 that left ~46px a month and the FTE values clipped;
+   stacked, the same twelve get ~85px. From 2560 the shared rule holds the
+   content at --page-col and there is room for both.
+
+   COUNTED: app.css's `.layout` inside `@media (min-width: 1400px)` is
+   (0,1,0); this is (0,2,0), so it wins without leaning on source order. */
+@media (min-width: 1400px) and (max-width: 2559px) {
+  .layout.dm-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A TRACK AND A BAR ON THE INVERSE SURFACE, AND NEITHER MAY BE A SEMANTIC.
+   `.rail .meter` (cockpit.css) already fixes the TRACK — `--c-text 8%` on navy
+   is a wash of the body ink, near-white in dark and near-black in light. The
+   SEGMENT is this screen's problem: the Cockpit's bars are deficits and take
+   `--c-deficit-on-brand`, and demand is not a deficit. `--c-accent` is not
+   available either — cockpit.css measures indigo on navy at 2.49:1, under the
+   3:1 WCAG 1.4.11 asks of a non-text graphic — so the bar takes the inverse
+   surface's own ink, which is the one thing guaranteed to read on it.
+
+   COUNTED: `.meter__seg` is (0,1,0) and `.meter.meter--deficit > .meter__seg`
+   is (0,3,0). This is (0,3,0) too and lands later in the cascade, so it wins
+   over both — but it is written as a class deeper than the base ON PURPOSE,
+   because relying on source order across two files is what recipes.css's own
+   header says not to do. */
+.dm-rail .meter > .meter__seg {
+  background: var(--c-on-brand);
+}
+
+/* The month-by-month line under each ranked skill. `.rank__r` is
+   `24px 1fr 72px` and `.rank__m` already spans `2 / 4`; this only tightens the
+   gap to the bar above it, which the Cockpit's rail does not need because its
+   meta line is a sentence and this one is three figures. */
+.dm-rank__m {
+  margin-top: var(--sp-1);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The closing instrument                                                  */
+/* ---------------------------------------------------------------------- */
+
+/* THE RHYTHM IS A MARGIN AND IT HAS TO BE DECLARED HERE. page.css's
+   `:is(.hero, .band) + :is(.band, .layout, .card, .panel, .meas)` covers the
+   blocks that follow a hero or a band; this one follows the region grid, which
+   is not in that set and should not be — a view that puts a second grid under
+   its first wants to decide that gap itself. */
+.dm-heat {
+  margin-top: clamp(var(--sp-5), 2.2vw, var(--sp-7));
+}
+
+.dm-heat .demand-rollup {
+  margin-top: var(--sp-4);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The floating merge bar                                                  */
+/* ---------------------------------------------------------------------- */
+
+/* OPAQUE, AND THAT IS THE RULE RATHER THAN A PREFERENCE. DESIGN.md rule 1: no
+   translucency anywhere, which is what makes headless screenshots stop hanging
+   and gives this repo visual regression tests at all. This bar carried
+   `backdrop-filter: blur(8px)` and a `color-mix(… 14%, surface)` ground
+   straight through the frost removal, because the pass was told this directory
+   belonged to an unmerged branch.
+   The shadow stays: `--sh-1/2/3` survive for the three things that genuinely
+   float over content, and this is one of them. */
+.dm-merge {
+  position: fixed;
+  left: 50%;
+  bottom: var(--sp-5);
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  box-shadow: var(--sh-2);
+}
+
+.dm-merge__count {
+  font-weight: 700;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+
+.dm-merge__hint {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
+.dm-merge__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Dialog widths                                                           */
+/* ---------------------------------------------------------------------- */
+
+.ui-modal.projects-summary-modal {
+  max-width: 860px;
+}
+
+/* Wider than the default modal so the skill × month grid fits without
+   horizontal scroll. (The panel surface is handled globally by .panel.) */
+.ui-modal.combined-team-modal {
+  max-width: 960px;
+}
+
+/* ---------------------------------------------------------------------- */
+/* The card internals                                                      */
+/* ---------------------------------------------------------------------- */
+
+/* Fall back to a wrapping row on narrow viewports so nothing gets crushed. The
+   column dividers only make sense in the aligned grid layout, so drop them. */
+@media (max-width: 720px) {
+  .project-card--collapsed .project-card__header {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .pc-sum__name {
+    flex: 1 1 auto;
+  }
+  .pc-sum__value {
+    margin-left: auto;
+  }
+  .pc-sum__wo,
+  .pc-sum__value,
+  .pc-sum__funding,
+  .pc-sum__status {
+    border-left: none;
+    padding-left: 0;
+  }
+}
+
+/* ---- Stat strip: Estimate / Actual / Variance / ADR, each € with its (MD) ---- */
+
+.stat-strip {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+  padding: var(--sp-4) var(--sp-1);
+  border-top: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.stat-strip__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 96px;
+}
+
+/* Vertical dividers between stats read as a KPI band, not a def-list. */
+.stat-strip__item + .stat-strip__item {
+  border-left: 1px solid var(--c-border);
+  padding-left: var(--sp-4);
+}
+
+/* Widened when the Estimate figure carries a per-quarter breakdown line. */
+.stat-strip__item--wide {
+  min-width: 220px;
+}
+
+/* THIS LINE IS WHERE PER-QUARTER MONEY LIVES NOW. The collapsed card's quarter
+   chips used to carry it (and the WO code) and no longer do, so the one place
+   that still answers "what is each quarter worth, on which Work Order" is
+   12px in the muted ink rather than 11px in the faint one. */
+.stat-strip__breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--c-text-muted);
+}
+
+.stat-strip__breakdown-item {
+  white-space: nowrap;
+}
+
+.stat-strip__breakdown-quarter {
+  font-weight: 700;
+  color: var(--c-text-muted);
+}
+
+/* Contracted vs pipeline badge next to each quarter's Actual figure. Uses the
+   shared chip tones, tightened for inline use in the compact breakdown line. */
+.stat-strip__wo-chip {
+  padding: 0 var(--sp-2);
+  vertical-align: baseline;
+}
+
+.stat-strip__value {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  color: var(--c-text);
+  line-height: var(--lh-tight);
+}
+
+/* Estimate € is the project's hero number. */
+.stat-strip__item--wide .stat-strip__value {
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.01em;
+}
+
+/* THE (MD) BESIDE EVERY €. Same line, same baseline, one register quieter: the
+   strip reads money first and days second without a second row. --fs-sm, the
+   read-text floor, and not --fs-md: at 14px the wider tiles pushed a funding
+   split off the row at 1280. It inherits the
+   value's ink, so a Variance's days carry the same surplus/deficit colour as its
+   euros — the two always share a sign (projectEffortSplit). */
+.stat-strip__md {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* Outside a coloured Variance the brackets step back to the muted ink. */
+.stat-strip__value:not(.stat-strip__value--surplus, .stat-strip__value--deficit) .stat-strip__md {
+  color: var(--c-text-muted);
+}
+
+/* The quarter's man-days in the breakdown line: the line's own register, a
+   weight lighter than the € beside it. */
+.stat-strip__breakdown-md {
+  font-weight: 400;
+}
+
+/* "ADR" is an abbreviation with its expansion in the title; the eyebrow recipe
+   already sets it, so no dotted underline fights the uppercase. */
+.stat-strip__label abbr {
+  text-decoration: none;
+  cursor: help;
+}
+
+.stat-strip__value--surplus {
+  color: var(--c-surplus);
+}
+
+.stat-strip__value--deficit {
+  color: var(--c-deficit);
+}
+
+.stat-strip__value--muted {
+  color: var(--c-text-faint);
+  font-weight: 500;
+}
+
+.stat-strip__estimate-input {
+  width: 10ch;
+  border: 1px solid transparent;
+  border-radius: var(--r-input);
+  background: transparent;
+  padding: 2px var(--sp-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  color: var(--c-text);
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+/* Sized to its figure where the engine can, so the (MD) after it sits a space
+   away rather than after 10ch of empty field. Elsewhere the fixed 10ch stands. */
+@supports (field-sizing: content) {
+  .stat-strip__estimate-input {
+    field-sizing: content;
+    width: auto;
+    min-width: 4ch;
+  }
+}
+
+.stat-strip__estimate-input:hover {
+  border-color: var(--c-border);
+}
+
+/* Component-specific: the field is transparent until focused. The RING itself
+   comes from the shared rule in styles/recipes.css. */
+.stat-strip__estimate-input:focus-visible {
+  background: var(--c-surface);
+}
+
+/* ---- Funding split (only when a project has a dual-funding split) -----------
+ * Lives INSIDE the stat strip, beside ADR. Grows to take the remaining
+ * width so both source tags stay on one line. Its basis is its floor (300px):
+ * the line break is decided on the basis, and at 360 the (MD) brackets pushed it
+ * onto a row of its own at 1280 though 300 was always enough to draw it. */
+.stat-strip__item--split {
+  flex: 1 1 300px;
+  min-width: 300px;
+}
+
+.estimate-rate-cell .ui-select {
+  width: 100%;
+}
+
+.estimate-rate-cell--override .ui-select {
+  border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-border));
+  color: var(--c-accent);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-card,
+  .project-card__collapse,
+  .project-card__chevron,
+  .attr-bar__name,
+  .stat-strip__estimate-input,
+  .estimate-role__label,
+  .estimate-role__remove,
+  .estimate-grid__add-label,
+  .horizon__chip-remove {
+    transition: none;
+  }
+
+  /* The second design for everything this page moves (DESIGN.md, Motion): the
+     chevrons turn at once, the header variants fade (opacity only, shorter and
+     linear) instead of cutting, a new card's fade-in is ui.css's. The body and
+     the shelf are <Collapse>, whose own reduced rules (ui.css) are opacity-only. */
+  .project-card__chevron,
+  .dm-disclosure__chevron {
+    transition: none;
+  }
+  .pc-swap .project-card__header > :not(.project-card__lead) {
+    animation-duration: var(--dur-1);
+    animation-timing-function: linear;
+  }
+}
+
+/* The <search> wrapper adds a landmark, not a box. */
+.dm-tools__find {
+  display: contents;
+}
+
+/* Visually hidden, still read: hints that used to live only in `title`. */
+.dm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The fixed merge bar sits over the foot of the page; keep a focused control
+   scrolled clear of it while it is shown. */
+:root:has(.dm-merge) {
+  scroll-padding-bottom: calc(var(--sp-5) + 4.5rem);
+}
+
+/* Windows High Contrast: keep the pipeline hatch. recipes.css re-points the
+   hatch's two inks at Canvas / CanvasText in this mode; these marks only need
+   to opt out of colour forcing so the gradient is drawn, plus a dashed edge so
+   the category survives even where a background image is dropped. */
+@media (forced-colors: active) {
+  .dm-bar > i.dm-bar__pipe,
+  .dm-leg__b--pipe {
+    forced-color-adjust: none;
+    background: var(--c-hatch);
+    outline: 1px dashed CanvasText;
+    outline-offset: -1px;
+  }
+}

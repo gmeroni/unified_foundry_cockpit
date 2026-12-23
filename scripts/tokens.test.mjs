@@ -191,7 +191,7 @@ describe('tokens.css: the literals the canvas exporters hold', () => {
   });
 
   it('keeps the projects-summary export in step with the light tokens', () => {
-    const found = literals('src/views/Demand/projectsSummaryImage.ts');
+    const found = literals('src/features/demand/projectsSummaryImage.ts');
     const expected = {
       INK: '--c-text',
       MUTED: '--c-text-muted',
@@ -219,7 +219,7 @@ describe('tokens.css: the literals the canvas exporters hold', () => {
   });
 
   it('keeps the roadmap export in step with the light tokens', () => {
-    const found = literals('src/views/Roadmap/roadmapImage.ts');
+    const found = literals('src/features/roadmap/roadmapImage.ts');
     const expected = {
       INK: '--c-text',
       MUTED: '--c-text-muted',

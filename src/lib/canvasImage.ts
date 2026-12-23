@@ -1,7 +1,7 @@
 // The parts of a deck-ready PNG export that are not about what is being drawn.
 //
-// Lifted verbatim out of src/views/Demand/projectsSummaryImage.ts when
-// src/views/Roadmap/roadmapImage.ts became the second exporter. Copying
+// Lifted verbatim out of src/features/demand/projectsSummaryImage.ts when
+// src/features/roadmap/roadmapImage.ts became the second exporter. Copying
 // `roundRect` and an ellipsising `measureText` loop a second time is exactly the
 // drift src/derive/ and styles/recipes.css exist to prevent, and the second time
 // is when you extract rather than the third.
@@ -49,7 +49,7 @@ export function roundRect(
  * Ellipsise `text` to fit `maxWidth`. `ctx.font` must already be set.
  *
  * MEASURES PIXELS, and that is the whole difference between this and
- * `previewOf` in src/views/Demand/ProjectCard.tsx, which clamps CHARACTERS to
+ * `previewOf` in src/features/demand/ProjectCard.tsx, which clamps CHARACTERS to
  * 180 for a native tooltip. The two look like the same helper and are not
  * interchangeable: a character budget cannot be met by a function that needs a
  * canvas context and a font, and a pixel budget cannot be met by counting

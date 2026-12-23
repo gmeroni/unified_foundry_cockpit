@@ -1,6 +1,6 @@
 'use client';
 
-// Catches a throw from '@/views/Plans' (Delivery Monitor) only; /plans/settings
+// Catches a throw from '@/features/plans' (Delivery Monitor) only; /plans/settings
 // has its own boundary. The view writes two things: its settings (tag rulings,
 // the burn archive) through the feed's queue, and imports (POST /api/plans). The
 // queue lives in MonitorFeedProvider in app/(monitor)/monitor-root.tsx, ABOVE

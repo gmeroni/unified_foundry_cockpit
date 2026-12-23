@@ -278,7 +278,7 @@ function migrateV8toV9(s: RawState): RawState {
  * browser never migrates a snapshot read at boot — `adoptBootSnapshot` hands it
  * straight to `replaceAll` — so a Postgres store is backfilled by
  * db/migrations/0003_resource_quarter.sql and this step covers the import and
- * fetch paths only. db/migration0003.test.ts pins this against the SQL.
+ * fetch paths only. db/migrations/migration0003.test.ts pins this against the SQL.
  *
  * Idempotent: an existing `resourceQuarters` is left untouched.
  */
@@ -400,7 +400,7 @@ function migrateV12toV13(s: RawState): RawState {
  * Nothing is backfilled from the projects, deliberately: which names are
  * standard is a decision, and reading one off the current names would bless
  * every tranche suffix and near-duplicate the list exists to retire. An empty
- * list flags nothing (src/derive/projectNames.ts), so a pre-v14 file looks
+ * list flags nothing (src/domain/projectNames.ts), so a pre-v14 file looks
  * exactly as it did until somebody adds a name.
  *
  * The same empty list db/migrations/0007_project_name.sql creates. Unlike v13's optional Sow

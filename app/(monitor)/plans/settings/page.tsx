@@ -5,9 +5,9 @@ import type { Metadata } from 'next';
 import { GuardedPage } from '../../../guarded-page';
 import { pageAtLeast } from '../../../../db/pageAccess.ts';
 import { cockpitPageGrants } from '../../../../server/auth/page-guard.ts';
-import PlansSettings from '@/views/PlansSettings';
-import { DevopsConversionPanel } from '@/views/Data/DevopsConversionPanel';
-import { SettingsTabs } from '@/views/PlanningSettings/SettingsTabs';
+import PlansSettings from '@/features/plans/settings';
+import { DevopsConversionPanel } from '@/features/data/DevopsConversionPanel';
+import { SettingsTabs } from '@/components/topnav/SettingsTabs';
 
 export const metadata: Metadata = { title: 'Planning settings' };
 
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: 'Planning settings' };
 // app/(monitor)/plans/page.tsx computes it. The authority is POST /api/monitor.
 //
 // THE PAGE IS COMPOSED HERE, the tabs and the panel handed to the view as
-// children, because a view may not reach into another view (src/views/PlansSettings
+// children, because a view may not reach into another view (src/features/plans/settings
 // says why each piece lives where it does).
 export default async function Page(): Promise<React.ReactNode> {
   // A failed read is the guard's to answer; the hint must not throw first.

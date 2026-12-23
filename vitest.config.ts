@@ -48,7 +48,7 @@ export default defineConfig({
   esbuild: jsx,
   // Vitest 3 projects: default node environment for pure logic, jsdom only for
   // component tests. A parallel agent may add component tests under
-  // src/views/**/*.test.tsx; the jsdom project catches those. Node 24 is pinned.
+  // src/features/**/*.test.tsx; the jsdom project catches those. Node 24 is pinned.
   test: {
     // `coverage` is the ONLY option that belongs here: it is root-only and reads
     // the whole run.
@@ -76,7 +76,9 @@ export default defineConfig({
         'src/state/**',
         'src/lib/**',
         'src/domain/**',
-        'src/views/**/*.ts', // Client-facing money math logic
+        'src/features/*/engine/**',
+        'src/features/*/state/**',
+        'src/features/**/*.ts', // Client-facing money math logic
         'db/**/*.ts',
         'server/**/*.ts', // the store singleton and the boot snapshot read
       ],

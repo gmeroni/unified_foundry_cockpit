@@ -111,7 +111,7 @@ export async function setPageLevel(
  *
  * FOR THE GAP 0012 DESCRIBES: a role an admin changed on the old code after a
  * preview migrated production. Re-running it adds what is missing and never
- * overwrites a grant somebody made since. db/migration0012.test.ts asserts these
+ * overwrites a grant somebody made since. db/migrations/migration0012.test.ts asserts these
  * are the migration's own statements, so the two cannot drift.
  */
 export const BACKFILL_STATEMENTS: readonly string[] = [

@@ -2,7 +2,7 @@
 // description, or a Work Order code it is contracted to.
 //
 // SHARED BY TWO VIEWS, which is why it is here and not in either of them: the
-// Demand page's finder (src/views/Demand/projectFinder.ts re-exports these, and
+// Demand page's finder (src/features/demand/projectFinder.ts re-exports these, and
 // its header says why the search is not quarter-scoped) and the Delivery plans
 // page's quotation tray. ESLint forbids a view reaching into another view.
 //

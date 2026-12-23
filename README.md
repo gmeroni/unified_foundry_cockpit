@@ -803,27 +803,55 @@ under `data/`, which is gitignored — they are build output, not source.
   Node globals, so the contract does not depend on the framework in front of it,
   and it knows nothing about cookies). Node-only; every module runs under plain
   `node file.ts`, which `db/portability.test.ts` enforces.
-- **`src/domain/`** — types, period/role constants, and the enums generated from
-  the database schema. The floor of the dependency graph.
-- **`src/engine/`** — the pure calculation core: `time`, `capacity`, `demand`,
-  `gap`, `cost`, `rollup`. No React, raw floats, rounding is the view's problem.
-  `cost.ts`'s header is the money model's specification (AGENTS.md says so).
-- **`src/plans/`** — the DevOps CSV import parser:
-  file text in, a whitelisted payload out, typed refusals. The matching and
-  burn arithmetic over them is `src/engine/devopsMatch.ts` and `burn.ts`.
-- **`src/derive/`** — derivations shared by more than one view
-  (`contractOfficial`, `estimateSplit`, `project`). Display-only; never feeds the
-  engine.
-- **`src/state/`** — one Zustand store assembled from per-domain slices, plus
-  selector hooks, validation, the JSON import migration chain and persistence.
-- **`src/components/`** — the app shell, the keyboard-navigable `DataGrid`,
-  editable cells and UI primitives.
-- **`src/views/`** — the six surfaces, each a thin layer over the store and the
-  engine, with co-located per-component CSS. Each `index.tsx` carries
-  `'use client'`: that is the boundary, and everything below it follows.
+- **`src/`** — a kernel plus one folder per feature. The kernel layers, each
+  importing only the ones before it: `domain → lib → engine → importers →
+derive → state → components`.
+  - **`src/domain/`** — types, period/role constants, project names, and the
+    enums generated from the database schema. The floor of the dependency graph.
+  - **`src/lib/`** — small shared helpers (formatting, number parsing, ids,
+    a few hooks), plus the screen-reader `announce`.
+  - **`src/engine/`** — the pure calculation core: `time`, `capacity`, `demand`,
+    `gap`, `cost`, `rollup`, `burn`, `devopsMatch`. No React, raw floats,
+    rounding is the view's problem. `cost.ts`'s header is the money model's
+    specification (AGENTS.md says so).
+  - **`src/importers/`** — the DevOps CSV import parser: file text in, a
+    whitelisted payload out, typed refusals.
+  - **`src/derive/`** — pure derivations shared by more than one feature
+    (`contractOfficial`, `estimateSplit`, `project`, `areaSections`).
+    Display-only; never feeds the engine, never imports React.
+  - **`src/state/`** — one Zustand store assembled from per-domain slices, plus
+    selector hooks, validation, the JSON import migration chain and persistence.
+  - **`src/components/`** — the app shell, the top nav and its settings tabs,
+    the keyboard-navigable `DataGrid`, editable cells and UI primitives.
+  - **`src/features/<segment>/`** — one folder per surface, named after its URL
+    segment, not its on-screen label (labels drift; URLs and page ids are
+    contracts). Each is a thin layer over the store and the engine, with
+    co-located per-component CSS. Each `index.tsx` carries `'use client'`.
 
-ESLint enforces the layering: a view may not import from another view, and
-neither `engine/` nor `domain/` may depend upward.
+| Folder                                                              | Route                       | Page id             | On screen              |
+| ------------------------------------------------------------------- | --------------------------- | ------------------- | ---------------------- |
+| `features/team`                                                     | `/` (`/capacity` redirects) | team                | Team                   |
+| `features/team/gap`                                                 | `/?view=gap`                | –                   | Gap by skill           |
+| `features/team/roster`                                              | `/?view=roster`             | –                   | Weekly roster          |
+| `features/demand`                                                   | `/demand`                   | estimates           | Quotations             |
+| `features/roadmap`                                                  | `/roadmap`                  | roadmap             | Roadmap                |
+| `features/contract`                                                 | `/contract`                 | contracting         | Contracting            |
+| `features/data`                                                     | `/data`                     | financials_settings | Financials settings    |
+| `features/plans` (+ `settings/`, `state/`)                          | `/plans`, `/plans/settings` | delivery_monitor    | Delivery Monitor       |
+| `features/timelines` (+ `engine/`, `state/`, one folder per screen) | `/timelines/**`             | project_planning    | Project Planning       |
+| `components/topnav/SettingsTabs.tsx`                                | both settings pages         | planning_settings   | Planning settings tabs |
+
+The lookup is one step: `app/(group)/<segment>/` → `src/features/<segment>/`,
+next to `app/api/<segment>`, `server/<segment>` and `db/<segment>*`.
+
+ESLint enforces the layering, with zones generated from the folders on disk
+(`eslint.config.js`, `featureZones`): a feature imports only itself and the
+kernel; inside a feature, `engine ← state ← screens`; Gap and Weekly roster
+never import each other; the kernel never imports a feature, and keeps the
+order above; `src/` never imports `server/`, `db/` or `app/`; server and API
+code may import a feature's `engine/` only. A `src/` file that imports a Node
+built-in is named `*.node.ts` (or `*.node.test.ts`): `tsconfig.node.json`
+checks it and the browser project leaves it out.
 
 ### Timelines data lives outside the snapshot
 
@@ -856,7 +884,7 @@ cascade would erase the links. The commercial endpoint
 synthetic plan for every linked board, and runs the cockpit's own
 `deliveryGroups` and `groupTotals` unchanged, so Timelines burn and the Delivery
 page cannot disagree. All of that coupling sits in one adapter,
-`src/engine/timelines/commercial.ts`.
+`src/features/timelines/engine/commercial.ts`.
 
 See [`docs/timelines/`](docs/timelines/README.md) for the module's routes, API,
 design contract and production import.
@@ -868,7 +896,7 @@ person per quarter, so `data.resources` is everyone the engagement has ever had
 and the Capacity view is about who is on the team _this_ quarter. Reading the
 global list on that page is what once made Headcount identical in every quarter
 and made a person added while viewing Q4 appear in Q3 as well;
-`src/views/Capacity/index.tsx`'s header names the one deliberate exception.
+`src/features/team/roster/index.tsx`'s header names the one deliberate exception.
 `CopyRosterControl` carries a team forward rather than re-adding people, because
 `addResource` always mints a new id and would fork someone into two.
 

@@ -3,7 +3,7 @@
 // THE PAGE CHECKS FOR ITSELF (guard-page.tsx), above anything it renders.
 
 import type { Metadata } from 'next';
-import { HomePage } from '@/views/Timelines/Home/HomePage';
+import { HomePage } from '@/features/timelines/home/HomePage';
 import { refuseUnless } from '../guard-page';
 
 export const metadata: Metadata = { title: 'Project Planning' };

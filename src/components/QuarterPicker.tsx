@@ -15,7 +15,7 @@
 // used to be a SIBLING of the hero. Promoting the panel to the top layer lets the
 // control sit where it is read while the grid still rises above everything.
 // Where the Popover API is missing (jsdom, old engines) it is a fixed box.
-// Pattern and reasoning: views/Timelines/Board/ToolPopover.tsx. MANUAL, not
+// Pattern and reasoning: features/timelines/board/ToolPopover.tsx. MANUAL, not
 // auto: native light dismiss would close the grid on a focus move, and dismissal
 // is already explicit here (Esc, press outside, tab out, choosing).
 //

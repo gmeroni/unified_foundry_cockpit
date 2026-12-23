@@ -38,7 +38,7 @@ A board opened from Portfolio carries `?from=portfolio`, and so does its Activit
 page; the header's back link then says "← Portfolio" and returns to
 `/timelines?view=portfolio`. No `from` (or any other value) means "← Boards" and
 `/timelines`. Build these links with `boardHref` / `homeHref` in
-`src/views/Timelines/Home/homeModel.ts`.
+`src/features/timelines/home/homeModel.ts`.
 
 ## Permission
 
@@ -79,9 +79,9 @@ A board is **Automatic** or **Record only** (`tl_board.dependency_mode`: `flexib
   the same working days as its predecessor, earlier or later). `tl_dependency.strictness`
   holds the link's own choice; `NULL` follows the board. The board's value is the
   default stored on NEW links (the item drawer's switch changes one link later), and
-  `effectiveStrictness(dep, mode)` in `src/engine/timelines/deps.ts` is the one place that
+  `effectiveStrictness(dep, mode)` in `src/features/timelines/engine/deps.ts` is the one place that
   resolves it.
-- **Cascade per link** (`src/engine/timelines/schedule.ts`): successors are visited in
+- **Cascade per link** (`src/features/timelines/engine/schedule.ts`): successors are visited in
   topological order. A successor first shifts by the delta its moved strict predecessors
   impose, then, if any link (strict or flexible) is still violated, is pushed later by the
   minimum that satisfies them all. Its final shift feeds its own successors. A cascade is
@@ -170,7 +170,7 @@ engine, through the quotation link.
    the slip against plan. A group with no live quotation or no DevOps extract has
    burn `null`, and the interface shows a dash.
 
-All of this coupling is in one adapter, `src/engine/timelines/commercial.ts`. It is
+All of this coupling is in one adapter, `src/features/timelines/engine/commercial.ts`. It is
 the only Timelines file that imports the cockpit's burn and cost engines.
 
 ## Import

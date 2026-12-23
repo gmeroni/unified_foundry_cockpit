@@ -39,7 +39,7 @@
 // nothing for the safety net.
 //
 // NO ENGINE IMPORT. db/ runs under bare node (db/portability.test.ts) and
-// src/engine/timelines uses the `@/` alias, so the dependency rules this file
+// src/features/timelines/engine uses the `@/` alias, so the dependency rules this file
 // needs -- self link, ancestor link, cycle -- are a small graph walk below. The
 // walk treats a row as reachable from its ancestors' successors and from its
 // own ancestors' starts, which is stricter than a plain edge cycle: a link that

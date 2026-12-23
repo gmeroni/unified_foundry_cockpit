@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import { GuardedPage } from '../../guarded-page';
 import { pageAtLeast } from '../../../db/pageAccess.ts';
 import { cockpitPageGrants } from '../../../server/auth/page-guard.ts';
-import Plans from '@/views/Plans';
+import Plans from '@/features/plans';
 
 export const metadata: Metadata = { title: 'Delivery Monitor' };
 

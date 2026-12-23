@@ -9,7 +9,7 @@
 // per op with a sentence, because those depend on the board as it stands.
 //
 // NORMALISED ON THE WAY IN. Free text is trimmed and loses anything shaped like
-// an email address (src/plans/privacy.ts, the one definition both ends share),
+// an email address (src/importers/privacy.ts, the one definition both ends share),
 // tags lose their empty entries, and optional text that trims to nothing
 // becomes null. The SAME normalisation runs on a patch's `from` as on its `to`,
 // so a client that sent the raw text still compares equal to what was stored.
@@ -42,7 +42,7 @@ import {
   type TlWorkspaceOp,
   type TlWorkspaceSettings,
 } from '../src/domain/timelines.ts';
-import { stripEmails } from '../src/plans/privacy.ts';
+import { stripEmails } from '../src/importers/privacy.ts';
 
 /** How many messages a 400 carries; the same ceiling as db/wire.ts. */
 export const MAX_WIRE_ERRORS = 20;

@@ -51,7 +51,7 @@ import type {
   TagRuleUse,
   UnmatchedTagSet,
 } from '@/domain/plan';
-import { normaliseProjectName, projectNameKey } from '@/derive/projectNames';
+import { normaliseProjectName, projectNameKey } from '@/domain/projectNames';
 
 const MAX_DEPTH = 10;
 

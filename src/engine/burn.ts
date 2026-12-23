@@ -83,7 +83,7 @@ import type {
   StoryProgress,
   WeekPoint,
 } from '@/domain/plan';
-import { projectNameKey } from '@/derive/projectNames';
+import { projectNameKey } from '@/domain/projectNames';
 
 const DAY = 86_400_000;
 const r4 = (n: number): number => Math.round(n * 1e4) / 1e4;

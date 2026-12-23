@@ -16,7 +16,7 @@
  * THE OLD NAMES STILL WORK AND THE CSS DOES NOT KNOW ABOUT THEM. `subtle`,
  * `danger` and `danger-ghost` are mapped to `secondary`, `destructive` and
  * `destructive-ghost` in Button.tsx, in one object, because twenty of the
- * twenty-six call sites live under src/views/Demand/, which another unmerged
+ * twenty-six call sites live under src/features/demand/, which another unmerged
  * branch owns. Renaming them here would be a merge conflict in a file this
  * task was told not to touch. One alias table beats twenty edits and a
  * conflict; it is a staged rename with the reason written down, not a

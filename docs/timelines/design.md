@@ -544,7 +544,7 @@ Rendered only when `access.cockpit` is true; otherwise no element, no chip, no r
 └────────────────────────────────────────────────────┘
 ```
 
-- Burn-up: copied from `src/views/Plans/BurnUpChart.tsx` into
+- Burn-up: copied from `src/features/plans/BurnUpChart.tsx` into
   `Commercial/TlBurnUpChart.tsx` (D23), same encoding: actual solid heavy stepped with
   a filled end dot, planned muted dotted, Backlog and Quoted as labelled hairline rules,
   Today and Plan end as vertical rules labelled in the top margin. Added: a "Forecast
@@ -821,7 +821,7 @@ screen-only).
 **Sprint (RQ-0005).** Derived, never stored, so a date change by cell, drawer or Gantt
 drag moves it at once. A row's sprint is the one its START falls in (else its end), so a
 row that spans periods, quarters or the year end gets the first sprint it touches; a
-container reads its derived start. The fiscal calendar is `src/engine/timelines/sprint.ts`:
+container reads its derived start. The fiscal calendar is `src/features/timelines/engine/sprint.ts`:
 the ISO week-year, 13 periods of 4 ISO weeks (P13 takes week 53), sprints W1W2, W3W4, W5.
 When an admin sets the Azure DevOps iteration path pattern (Planning settings > Workspace
 settings; tokens `{yyyy}`, `{pp}`, `{sprint}`), the cell's title and the drawer's
@@ -1610,7 +1610,7 @@ breaks · Not met: the successor starts too early · Today · Colour: status | g
    shift dates, filters, colour pick are popovers).
 10. Do not show toasts while the drawer is open; use its status line.
 11. Do not write dark values in the dark blocks of `tokens.css`.
-12. Do not import from `src/views/Plans`; copy (D23).
+12. Do not import from `src/features/plans`; copy (D23).
 13. Do not pin a computed h1 in tests; pin the tablist, the toolbar's labelled group or
     the treegrid's label (DESIGN "A computed headline breaks every test").
 14. Do not show €0 for an unpriced figure; show "—".
@@ -1637,7 +1637,7 @@ breaks · Not met: the successor starts too early · Today · Colour: status | g
 | 13  | D5 labels vs cockpit `STATUS_LABEL` ("Not started", "Done")                          | D5: To start, In progress, Completed, On hold                                                                                              | One vocabulary with UF; the copied `describeTask` takes the module's labels                                                                                                                       |
 | 14  | §3.2: portfolio toolbar has − Month ⌄ + · Today · Fit                                | Portfolio fits the whole span to the width on load; no zoom, scale, Today or Fit controls in v1                                            | Cut for the overnight time box. The portfolio is a read-only overview of 16 boards, which fits at a readable scale; a multi-year portfolio would need the controls (backlog)                      |
 
-**Contract gaps for the state layer** (`src/state/timelines/types.ts`), each with the
+**Contract gaps for the state layer** (`src/features/timelines/state/types.ts`), each with the
 fallback the views use until it lands:
 
 1. `conflict` carries no retry. Add `retry?: () => void`; until then the toast has no

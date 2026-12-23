@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 
 /**
  * The "type freely, commit on blur, revert on Escape" input pattern, once.

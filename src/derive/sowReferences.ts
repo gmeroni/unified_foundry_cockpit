@@ -11,7 +11,7 @@
 // EVERY PROJECT AND EVERY KEY, not just the ones a screen shows. An archived
 // project is out of every figure, but its rows are still written. And
 // `woByQuarter` can hold a quarter the project no longer spans (see
-// derive/projectWo.ts). Both bind the foreign key exactly as a live contract
+// features/demand/projectWo.ts). Both bind the foreign key exactly as a live contract
 // does, so both count here, though the registry's Projects column leaves them
 // out.
 

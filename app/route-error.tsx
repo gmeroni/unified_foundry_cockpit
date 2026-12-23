@@ -29,7 +29,7 @@
 //   * A Client Component throw never reaches a server, so Next assigns no
 //     digest at all. For the six views that is not a guess about where React
 //     happened to render: app/providers.tsx loads the entire app tree with
-//     `dynamic(..., { ssr: false })`, so @/views/Capacity and its siblings are
+//     `dynamic(..., { ssr: false })`, so @/features/team/roster and its siblings are
 //     never rendered on a server under any circumstances -- which is why
 //     `error.digest` is ALWAYS undefined at the six per-route boundaries, and
 //     why the `digest` branch below is exercised only by app/error.tsx and
@@ -94,7 +94,7 @@ const DIGEST_SHAPE = /^[A-Za-z0-9_-]{1,40}$/;
 // THE PANEL IS NO LONGER CENTRED TEXT, and that is the visible change. See
 // app/states.css for the argument; the short version is that centred prose in
 // a 38rem card is a consumer idiom and
-// src/views/Cockpit/UnstaffedQuarter.tsx -- the one explanatory state already
+// src/features/team/gap/UnstaffedQuarter.tsx -- the one explanatory state already
 // shipping in this direction -- is left-aligned. The panel is still centred in
 // the viewport; only its text is not.
 //

@@ -1,6 +1,6 @@
 'use client';
 
-// Catches a throw from '@/views/Roadmap' only. The view is read-only — it holds
+// Catches a throw from '@/features/roadmap' only. The view is read-only — it holds
 // no mutator and writes nothing — so `assureDataIsSafe` is not merely true here,
 // it is true by construction.
 //

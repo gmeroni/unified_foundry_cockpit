@@ -60,7 +60,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScopeSwitch } from './ScopeSwitch';
 import { quarterLabel } from './quarterLabel';
-import { announce } from './announce';
+import { announce } from '../lib/announce';
 import { useSelectedQuarter } from '@/state/quarter';
 
 export interface QuarterScopeProps {

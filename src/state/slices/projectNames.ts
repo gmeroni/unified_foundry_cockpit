@@ -1,6 +1,6 @@
 // The project-name masterdata: the list of names a project is SUPPOSED to be
 // called by (schema v14). Managed on the Data page; read by the Demand page's
-// name suggestions and off-list marker (src/derive/projectNames.ts).
+// name suggestions and off-list marker (src/domain/projectNames.ts).
 //
 // EVERY NAME IS STORED NORMALISED -- trimmed, whitespace runs collapsed -- and
 // the list is unique IGNORING CASE. Both are refused here, with a reason the
@@ -15,7 +15,7 @@
 
 import type { ID, ProjectName } from '@/domain/types';
 import { newId } from '@/lib/ids';
-import { normaliseProjectName, projectNameKey } from '@/derive/projectNames';
+import { normaliseProjectName, projectNameKey } from '@/domain/projectNames';
 import type { Slice } from './types';
 import { touch, withProjects } from './shared';
 
@@ -55,7 +55,7 @@ export interface ProjectNamesSlice {
   /**
    * Rename a standard name, and rename every project that used the old one to
    * match. "Used" is the derive's match -- normalised, then exact and
-   * case-sensitive (src/derive/projectNames.ts) -- so the count returned is the
+   * case-sensitive (src/domain/projectNames.ts) -- so the count returned is the
    * usage count the register showed. Refused as `addProjectName` refuses, the
    * entry itself excepted, so a change of case alone is allowed.
    */

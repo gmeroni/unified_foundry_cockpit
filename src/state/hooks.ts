@@ -4,7 +4,7 @@
 
 import { useMemo } from 'react';
 import type { AppState, ID, MonthKey, Resource, SkillProfile } from '@/domain/types';
-import { projectNameReport, type ProjectNameReport } from '@/derive/projectNames';
+import { projectNameReport, type ProjectNameReport } from '@/domain/projectNames';
 import {
   computeCost,
   demandBySkillMonth,
@@ -54,7 +54,7 @@ export function useCost(): CostBreakdown {
 
 /**
  * The project-name report: which projects are off the standard list, and what
- * to suggest (src/derive/projectNames.ts).
+ * to suggest (src/domain/projectNames.ts).
  *
  * KEYED ON `projects` AND `projectNames`, not on `data`, so an unrelated edit
  * (an FTE cell, a rate) keeps both arrays and recomputes nothing. Each card

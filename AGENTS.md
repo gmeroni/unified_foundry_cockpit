@@ -28,3 +28,7 @@ Baseline Widely available is the floor. Newly available features ship only
 behind `@supports` or feature detection, with the fallback the Modern Web
 Guidance guide specifies. Limited-availability features are progressive
 enhancement only. See `docs/audits/2026-12-modern-web-guidance-audit.md`.
+
+## Where code goes
+
+`src/` is a kernel plus `src/features/<url-segment>/`, one folder per surface; README.md, "Architecture", has the map and the rules. ESLint enforces them, and `scripts/restructure-features.mjs fix-branch` replays the move on a branch cut before it.

@@ -117,7 +117,7 @@ const MONEY: Record<RouteName, string[]> = {
   // repeats of the four in the hero and in the footing caption; all four are
   // already pinned in src/engine/oracle.test.ts (contractedValue 523,480,
   // pipelineValue 95,000, and 523,480 + 95,000 = 618,480) and in
-  // src/views/Demand/demandModel.test.ts, which asserts this view's split
+  // src/features/demand/demandModel.test.ts, which asserts this view's split
   // reproduces the engine's rather than computing a second one.
   //
   // The count rises from 3 to 19 because the hero quotes the cost in its lede
@@ -266,7 +266,7 @@ const MONEY: Record<RouteName, string[]> = {
   // an ordered array of tokens cannot make on its own, and the reason every
   // line below names where its figure is computed and already pinned:
   //
-  //   * the five day rates, €380 to €1,100 -- src/views/Data/dataModel.test.ts
+  //   * the five day rates, €380 to €1,100 -- src/features/data/dataModel.test.ts
   //     ('counts five distinct day rates', rateSpan { min: 380, max: 1100 })
   //   * €300,080 = cost.baselineValue, 375.1 MD × €800 -- src/engine/oracle.test.ts
   //   * €318,400 = cost.flexValue,     636.8 MD × €500 -- src/engine/oracle.test.ts

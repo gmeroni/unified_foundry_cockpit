@@ -1,5 +1,5 @@
 // The home list's board summaries: one line per live board, derived on the
-// server with the engine's own rules (src/engine/timelines/summary.ts) so the
+// server with the engine's own rules (src/features/timelines/engine/summary.ts) so the
 // list and the board agree on what "overdue" and "% done" mean.
 //
 // TODAY IS THE WORKSPACE'S TODAY (plan D20). Overdue and due-in-14 counts are
@@ -18,7 +18,7 @@ import {
   readWorkspaceRow,
 } from '../../db/timelines.ts';
 import type { TlBoardSummary } from '../../src/domain/timelines.ts';
-import { summarizeBoard, todayIso } from '../../src/engine/timelines/index.ts';
+import { summarizeBoard, todayIso } from '../../src/features/timelines/engine/index.ts';
 
 export async function listBoardSummaries(
   db: Queryable,

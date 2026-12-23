@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 // its own `<GuardedPage>` as well as the one in the group layout: a check that is
 // only correct while a framework scheduling detail holds is not a boundary.
 import { GuardedPage } from '../../guarded-page';
-import Contract from '@/views/Contract';
+import Contract from '@/features/contract';
 
 export const metadata: Metadata = { title: 'Contracting' };
 

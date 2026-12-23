@@ -308,7 +308,7 @@ describe('oracle — proratedEstimateByQuarter for every seed project', () => {
     // Consequence worth stating: the seed never reaches EITHER weight branch of
     // proratedEstimateByQuarter (it returns early on a null estimate). Both
     // branches are covered by the synthetic fixtures in
-    // src/views/Demand/estimateSplitProrate.test.ts.
+    // src/features/demand/estimateSplitProrate.test.ts.
     expect(seed.projects.every((p) => p.clientEstimate === null)).toBe(true);
   });
 });

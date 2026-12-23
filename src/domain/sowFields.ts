@@ -1,7 +1,7 @@
 // The rules for a Work Order's owner and term, written ONCE.
 //
 // Four gates refuse the same things and must agree, or a value one accepts is a
-// 400 at the next: the registry input (src/views/Data/SowRegistryPanel.tsx), the
+// 400 at the next: the registry input (src/features/data/SowRegistryPanel.tsx), the
 // store's `updateSow`, the import gate (src/state/validation.ts) and the write
 // gate (db/wire.ts). The database's `date` type and `sow_term_runs_forward`
 // CHECK are the fifth, and the backstop.

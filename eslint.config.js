@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
@@ -6,6 +7,104 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import importPlugin from 'eslint-plugin-import';
 import prettier from 'eslint-config-prettier';
+
+// ---------------------------------------------------------------------------
+// Feature-folder zones (plan Appendix E, E-F.4). src/ is a kernel plus one
+// folder per feature under src/features/<url-segment>/. The zones below are
+// built from the folders on disk, not a hand-kept list:
+//   A. a feature imports only itself and the kernel;
+//   B. inside a feature, engine <- state <- screens;
+//   C. team/gap and team/roster never import each other;
+//   D. the kernel never imports a feature;
+//   E. the kernel layering: domain -> lib -> engine -> importers -> derive ->
+//      state -> components (engine and derive tests are exempt: the oracle is
+//      built on the seed);
+//   F. src never imports server, db or app; db imports the kernel only;
+//      non-test server and API code may import a feature's engine/ only.
+// `except` paths are relative to `from` and must be plain directories.
+const FEATURES = fs
+  .readdirSync('src/features', { withFileTypes: true })
+  .filter((d) => d.isDirectory())
+  .map((d) => d.name)
+  .sort();
+const has = (rel) => fs.existsSync(`src/features/${rel}`);
+const KERNEL = ['domain', 'lib', 'engine', 'importers', 'derive', 'state', 'components'];
+
+function featureZones() {
+  const zones = [];
+  for (const f of FEATURES) {
+    zones.push({
+      target: `./src/features/${f}`,
+      from: './src/features',
+      except: [`./${f}`],
+      message: `Cross-feature import. src/features/${f} may import only itself and the kernel (src/ outside features/).`,
+    });
+    if (has(`${f}/engine`))
+      zones.push({
+        target: `./src/features/${f}/engine`,
+        from: `./src/features/${f}`,
+        except: ['./engine'],
+        message: 'A feature engine is pure: it must not import the feature state or screens.',
+      });
+    if (has(`${f}/state`))
+      zones.push({
+        target: `./src/features/${f}/state`,
+        from: `./src/features/${f}`,
+        except: has(`${f}/engine`) ? ['./state', './engine'] : ['./state'],
+        message: 'Feature state may import the feature engine, never its screens.',
+      });
+  }
+  if (has('team/gap') && has('team/roster'))
+    zones.push(
+      {
+        target: './src/features/team/gap',
+        from: './src/features/team/roster',
+        message: 'Gap and roster are siblings: share through src/features/team/ or the kernel.',
+      },
+      {
+        target: './src/features/team/roster',
+        from: './src/features/team/gap',
+        message: 'Gap and roster are siblings: share through src/features/team/ or the kernel.',
+      },
+    );
+  for (const k of [...KERNEL, 'styles', 'test'])
+    zones.push({
+      target: `./src/${k}`,
+      from: './src/features',
+      message: 'The kernel never imports a feature.',
+    });
+  KERNEL.forEach((k, i) => {
+    const above = KERNEL.slice(i + 1).map((u) => `./src/${u}`);
+    if (!above.length) return;
+    const target = k === 'engine' || k === 'derive' ? `./src/${k}/**/!(*.test).ts` : `./src/${k}`;
+    zones.push({
+      target,
+      from: above,
+      message: `Kernel layering: src/${k} must not depend on ${KERNEL.slice(i + 1).join(', ')}.`,
+    });
+  });
+  zones.push(
+    {
+      target: './src',
+      from: ['./server', './db', './app'],
+      message: 'src/ is the client and shared code: it never imports server, db or app.',
+    },
+    {
+      target: './db',
+      from: ['./server', './app', './src/features'],
+      message: 'db/ imports the kernel only.',
+    },
+  );
+  const engines = FEATURES.filter((f) => has(`${f}/engine`)).map((f) => `./${f}/engine`);
+  for (const target of ['./server/**/!(*.test).ts', './app/api/**/!(*.test).ts'])
+    zones.push({
+      target,
+      from: './src/features',
+      except: engines,
+      message: "Server and API code may import a feature's engine/ only.",
+    });
+  return zones;
+}
 
 export default tseslint.config(
   {
@@ -76,127 +175,50 @@ export default tseslint.config(
       // Visible a11y effort across the views, previously unenforced.
       ...jsxA11y.flatConfigs.recommended.rules,
 
-      // Cycles, and the layering rule slice 3 established: a view may not reach
-      // into another view. Shared derivations live in src/derive/.
+      // Cycles, and the feature-folder layering (README, Architecture). The zones
+      // are generated from src/features/ by featureZones() above, so a new
+      // feature folder is sealed the day it appears.
       'import/no-cycle': ['error', { maxDepth: 6 }],
-      'import/no-restricted-paths': [
+      'import/no-restricted-paths': ['error', { zones: featureZones() }],
+    },
+  },
+  // R6: Node built-ins in src/ only in files named *.node.ts / *.node.test.ts,
+  // which tsconfig.node.json checks and tsconfig.browser.json leaves out.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.node.ts', 'src/**/*.node.test.ts'],
+    rules: {
+      'no-restricted-imports': [
         'error',
         {
-          zones: [
+          patterns: [
             {
-              target: './src/views/Cockpit',
-              from: [
-                './src/views/Capacity',
-                './src/views/Contract',
-                './src/views/Data',
-                './src/views/Demand',
-                './src/views/Roadmap',
-                './src/views/Plans',
-                './src/views/Timelines',
-              ],
-              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
+              regex: '^(node:.*|fs|fs/.*|path|path/.*|url|os|child_process|crypto)$',
+              message: 'Node built-in in src/: name the file *.node.ts (or *.node.test.ts).',
             },
+          ],
+        },
+      ],
+    },
+  },
+  // The modules plain `node` loads (db/ imports them with no bundler): no `@/`
+  // alias at runtime. Type-only imports are erased, so they may use it.
+  {
+    files: [
+      'src/domain/{generated,monitor,pages,personEmail,sowFields,timelines,projectNames}.ts',
+      'src/importers/privacy.ts',
+      'src/state/pageOwnership.ts',
+      'src/state/slices/shared.ts',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
             {
-              target: './src/views/Capacity',
-              from: [
-                './src/views/Cockpit',
-                './src/views/Contract',
-                './src/views/Data',
-                './src/views/Demand',
-                './src/views/Roadmap',
-                './src/views/Plans',
-                './src/views/Timelines',
-              ],
-              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
-            },
-            {
-              target: './src/views/Contract',
-              from: [
-                './src/views/Capacity',
-                './src/views/Cockpit',
-                './src/views/Data',
-                './src/views/Demand',
-                './src/views/Roadmap',
-                './src/views/Plans',
-                './src/views/Timelines',
-              ],
-              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
-            },
-            {
-              target: './src/views/Demand',
-              from: [
-                './src/views/Capacity',
-                './src/views/Cockpit',
-                './src/views/Contract',
-                './src/views/Data',
-                './src/views/Roadmap',
-                './src/views/Plans',
-                './src/views/Timelines',
-              ],
-              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
-            },
-            {
-              target: './src/views/Roadmap',
-              from: [
-                './src/views/Capacity',
-                './src/views/Cockpit',
-                './src/views/Contract',
-                './src/views/Data',
-                './src/views/Demand',
-                './src/views/Plans',
-                './src/views/Timelines',
-              ],
-              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
-            },
-            {
-              // Delivery plans shares its search with Demand through
-              // src/derive/projectSearch.ts, not by reaching into Demand.
-              target: './src/views/Plans',
-              from: [
-                './src/views/Capacity',
-                './src/views/Cockpit',
-                './src/views/Contract',
-                './src/views/Data',
-                './src/views/Demand',
-                './src/views/Roadmap',
-                './src/views/Team',
-                './src/views/Timelines',
-              ],
-              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
-            },
-            {
-              // Timelines copies what it needs from Plans (axis maths, status
-              // shapes, the burn-up encoding) rather than importing it.
-              target: './src/views/Timelines',
-              from: [
-                './src/views/Capacity',
-                './src/views/Cockpit',
-                './src/views/Contract',
-                './src/views/Data',
-                './src/views/Demand',
-                './src/views/Plans',
-                './src/views/Roadmap',
-                './src/views/Team',
-              ],
-              message: 'Cross-view import. Put the shared piece in src/derive/ or src/components/.',
-            },
-            {
-              // The Timelines engine is as pure as the rest of src/engine.
-              target: './src/engine/timelines',
-              from: ['./src/views', './src/components', './src/state'],
-              message: 'The engine is pure and must not depend on React or the views.',
-            },
-            {
-              // The engine and the domain are the floor: they must not depend up.
-              // Tests are exempt — the oracle is BUILT on the seed by design.
-              target: './src/engine/!(*.test).ts',
-              from: ['./src/views', './src/components', './src/state'],
-              message: 'The engine is pure and must not depend on React or the views.',
-            },
-            {
-              target: './src/domain',
-              from: ['./src/views', './src/components', './src/state', './src/engine'],
-              message: 'domain/ is the floor of the dependency graph.',
+              group: ['@/*'],
+              allowTypeImports: true,
+              message: 'Loaded by bare node: import relatively, with the .ts extension.',
             },
           ],
         },

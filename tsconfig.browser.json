@@ -38,14 +38,10 @@
   },
   "include": ["src"],
   "exclude": [
-    "src/test/cssColor.ts",
-    "src/components/saveStatusContrast.test.ts",
-    "src/components/ui/primitiveContrast.test.ts",
-    "src/views/Roadmap/roadmapLabelContrast.test.ts",
-    // The plan importers' tests, which read their fixtures off disk the same way.
-    "src/plans/parseDevopsCsv.test.ts",
-    "src/engine/devopsMatch.test.ts",
-    "src/engine/burn.test.ts",
-    "src/views/Timelines/Gantt/legend.test.ts"
+    // R6: every src/ file that imports a Node built-in is named *.node.ts or
+    // *.node.test.ts (eslint enforces the name), so one glob pair replaces the
+    // hand-kept list. tsconfig.node.json includes the same pair.
+    "src/**/*.node.ts",
+    "src/**/*.node.test.ts"
   ]
 }

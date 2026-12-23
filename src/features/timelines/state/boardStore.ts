@@ -1,0 +1,755 @@
+// One zustand store per open board: normalized rows and dependencies, the derived
+// tree, the op queue, undo history, selection and the sync cursor. It implements
+// BoardStore (types.ts) and is the only file that wires the others together:
+// ops.ts decides what an edit means, apply.ts folds ops and remote changes into
+// state, queue.ts sends, undo.ts remembers, clipboard.ts copies.
+//
+// OPTIMISTIC, THEN RECONCILED. A command builds its batch (ops.ts), adopts the
+// resulting state at once, records the undo step and queues the batch. The
+// server's answer is folded in later (apply.ts resolveBatch): a conflicted field
+// adopts the server's value, a rejected op rolls back with its own inverse.
+//
+// THE SYNC CURSOR (`rev`) ONLY MOVES FORWARD OVER WHAT THIS TAB HAS SEEN. Our own
+// batch lands at rev N+1 when nobody else wrote; then the cursor follows. If
+// someone else wrote in between, our result says N+2 and the cursor stays at N:
+// the next poll fetches the other writer's change (our own echo is skipped by
+// opId), and the next batch waits for that poll (`beforeSend`) so its `baseRev`
+// does not hide a row a colleague changed from the delete-conflict check.
+//
+// DERIVED STATE IS MEMOISED ON WHAT IT READS. The tree and derived map are
+// rebuilt only when the rows, dependencies, working week or today change, so a
+// selection change or a save-state tick costs nothing; a 500-row board rebuilds
+// in a few milliseconds. The critical path is computed only while its toggle is on.
+//
+// "TODAY" IS THE CLIENT'S LOCAL DATE (plan D20), read from the injected clock on
+// every publish, so an open board flips to the next day by itself.
+//
+// WHAT A VIEW SEES FROM A REFUSAL. Commands return CommandResult and never throw
+// and never toast; the view shows the sentence. addRow is the exception (it
+// returns an id): a refusal returns '' and emits `rejected` so the toast still
+// happens. Read-only access refuses every write with one sentence.
+
+import { createStore } from 'zustand/vanilla';
+import type { StoreApi } from 'zustand/vanilla';
+import { MON_TO_FRI } from '@/domain/timelines';
+import type {
+  TlAccess,
+  TlBoard,
+  TlBoardOp,
+  TlChange,
+  TlChangesResponse,
+  TlDepStrictness,
+  TlDepType,
+  TlRowEditable,
+} from '@/domain/timelines';
+import { buildTree, criticalPath, deriveAll, isViolated } from '@/features/timelines/engine';
+import type { TlDerived, TlTree } from '@/features/timelines/engine';
+import { newId as nanoId } from '@/lib/ids';
+import {
+  applyChanges,
+  applyOps,
+  emptyEntities,
+  entitiesFromPayload,
+  flattenInverses,
+  pendingKeys,
+  resolveBatch,
+} from './apply';
+import type { Entities } from './apply';
+import { createTimelinesApi, toFailure } from './api';
+import type { FetchFn, TimelinesApi } from './api';
+import { createClipboard } from './clipboard';
+import type { ClipboardLike } from './clipboard';
+import { timelinesEvents } from './events';
+import type { TimelinesEventBus } from './events';
+import {
+  buildAddDependency,
+  buildAddRow,
+  buildBulkSet,
+  buildDeleteRows,
+  buildDuplicateRows,
+  buildIndent,
+  buildMoveDown,
+  buildMoveRow,
+  buildMoveUp,
+  buildOutdent,
+  buildPaste,
+  buildPlain,
+  buildRaw,
+  buildRemoveDependency,
+  buildRestoreRows,
+  buildSetDates,
+  buildShiftDates,
+  buildUpdateDependency,
+  buildUpdateField,
+  collectClip,
+  REFUSAL,
+} from './ops';
+import type { BuildResult, Built, OpsContext } from './ops';
+import { createOpQueue } from './queue';
+import type { QueueItem } from './queue';
+import type { BoardCommands, BoardState, BoardStore, CommandResult } from './types';
+import { BATCH_LIMIT, chunk, createHistory, inverseOf } from './undo';
+import type { HistoryStep } from './undo';
+
+export interface BoardStoreDeps {
+  /** Replaces the whole API (tests). Wins over `fetch`. */
+  api?: TimelinesApi;
+  fetch?: FetchFn;
+  /** The clock; `now().toISOString()` stamps local deletes, its local date is "today". */
+  now?: () => Date;
+  newId?: () => string;
+  /** The system clipboard; null forces the in-memory fallback. */
+  clipboard?: ClipboardLike | null;
+  bus?: TimelinesEventBus;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
+}
+
+export type BoardStoreApi = StoreApi<BoardStore>;
+
+interface BoardBatch extends QueueItem {
+  opId: string;
+  ops: TlBoardOp[];
+  inverses: TlBoardOp[][];
+}
+
+const DEFAULT_ACCESS: TlAccess = {
+  level: 'read',
+  cockpit: false,
+  admin: false,
+  settings: false,
+  sub: '',
+};
+const OWN_OP_MEMORY = 500;
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+export function localIso(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const fail = (reason: string): CommandResult => ({ ok: false, reason });
+const OK: CommandResult = { ok: true };
+
+export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): BoardStoreApi {
+  const api = deps.api ?? createTimelinesApi(deps.fetch);
+  const now = deps.now ?? ((): Date => new Date());
+  const newId = deps.newId ?? nanoId;
+  const bus = deps.bus ?? timelinesEvents;
+  const clipboard = createClipboard(deps.clipboard);
+  const history = createHistory();
+
+  let entities: Entities = emptyEntities();
+  let held: TlChange[] = [];
+  const ownOpIds = new Set<string>();
+  let needsSync = false;
+  let syncing = false;
+  let signedOutAnnounced = false;
+  let cutIds: readonly string[] | null = null;
+  let shownBaseline: string | null = null;
+  let loadPromise: Promise<void> | null = null;
+  let reloadPromise: Promise<void> | null = null;
+
+  // ----- derived state, memoised on what it reads ---------------------------
+  let memo: {
+    rows: unknown;
+    deps: unknown;
+    mask: number;
+    today: string;
+    tree: TlTree;
+    derived: Map<string, TlDerived>;
+    violated: Set<string>;
+  } | null = null;
+  let critMemo: { tree: TlTree; deps: unknown; mask: number; value: Set<string> } | null = null;
+
+  const emptyTree = buildTree([]);
+
+  function derive(
+    showCritical: boolean,
+  ): Pick<BoardState, 'tree' | 'derived' | 'violated' | 'critical' | 'today'> {
+    const mask = entities.board?.workingDays ?? MON_TO_FRI;
+    const today = localIso(now());
+    if (
+      !memo ||
+      memo.rows !== entities.rows ||
+      memo.deps !== entities.deps ||
+      memo.mask !== mask ||
+      memo.today !== today
+    ) {
+      const tree = entities.rows.size === 0 ? emptyTree : buildTree([...entities.rows.values()]);
+      const derived = deriveAll(tree, today, mask);
+      const violated = new Set<string>();
+      for (const d of entities.deps.values()) {
+        const p = derived.get(d.predId);
+        const s = derived.get(d.succId);
+        if (p && s && isViolated(p, s, d, mask)) violated.add(d.id);
+      }
+      memo = { rows: entities.rows, deps: entities.deps, mask, today, tree, derived, violated };
+    }
+    let critical: Set<string> | null = null;
+    if (showCritical) {
+      if (
+        !critMemo ||
+        critMemo.tree !== memo.tree ||
+        critMemo.deps !== entities.deps ||
+        critMemo.mask !== mask
+      ) {
+        critMemo = {
+          tree: memo.tree,
+          deps: entities.deps,
+          mask,
+          value: criticalPath(memo.tree, [...entities.deps.values()], mask),
+        };
+      }
+      critical = critMemo.value;
+    }
+    return { tree: memo.tree, derived: memo.derived, violated: memo.violated, critical, today };
+  }
+
+  const store: BoardStoreApi = createStore<BoardStore>()((set, get) => {
+    const guard = (allowArchived = false): CommandResult | null => {
+      const s = get();
+      if (s.status !== 'ready') return fail('The board is not loaded.');
+      if (s.access.level !== 'write') return fail(REFUSAL.readOnly);
+      if (!allowArchived && (s.board?.archivedAt || s.board?.deletedAt)) {
+        return fail('This board is archived. Restore it to edit.');
+      }
+      return null;
+    };
+
+    /** Entities, memoised derivations and pruned selection, pushed into the store. */
+    function publish(extra: Partial<BoardState> = {}): void {
+      const s = get();
+      const showCritical =
+        extra.critical !== undefined ? extra.critical !== null : s.critical !== null;
+      const d = derive(showCritical);
+      const prune = (ids: ReadonlySet<string>): ReadonlySet<string> =>
+        [...ids].every((id) => d.tree.byId.has(id))
+          ? ids
+          : new Set([...ids].filter((id) => d.tree.byId.has(id)));
+      set({
+        board: entities.board,
+        rows: entities.rows,
+        deps: entities.deps,
+        baselines: entities.baselines,
+        links: entities.links,
+        ...d,
+        selection: prune(s.selection),
+        focusedId: s.focusedId !== null && !d.tree.byId.has(s.focusedId) ? null : s.focusedId,
+        anchorId: s.anchorId !== null && !d.tree.byId.has(s.anchorId) ? null : s.anchorId,
+        canUndo: history.canUndo(),
+        canRedo: history.canRedo(),
+        ...extra,
+        critical: d.critical,
+      });
+    }
+
+    const opsCtx = (): OpsContext => ({
+      state: entities,
+      tree: get().tree,
+      newId,
+      now: now().toISOString(),
+      rev: get().rev,
+    });
+
+    const applyCtx = (): { now: string; rev: number } => ({
+      now: now().toISOString(),
+      rev: get().rev,
+    });
+
+    const pendingOps = (): TlBoardOp[] => queue.snapshot().flatMap((b) => b.ops);
+
+    // ----- queue ------------------------------------------------------------
+    const queue = createOpQueue<BoardBatch>({
+      baseDelayMs: deps.baseDelayMs,
+      maxDelayMs: deps.maxDelayMs,
+      send: (b) => api.postBoardOps(boardId, { opId: b.opId, baseRev: get().rev, ops: b.ops }),
+      beforeSend: async () => {
+        if (needsSync) await get().sync();
+      },
+      onResult(batch, result) {
+        const r = resolveBatch(entities, batch, result, applyCtx());
+        entities = r.entities;
+        if (r.failed.size > 0) history.prune(batch.opId, r.failed);
+
+        const rev = get().rev;
+        let nextRev = rev;
+        if (result.rev === rev + 1) nextRev = result.rev;
+        else if (result.rev > rev + 1) needsSync = true;
+
+        // Held remote changes touching this batch's keys are settled by it: drop
+        // them; re-apply the rest against whatever is still pending.
+        const batchKeys = pendingKeys(batch.ops);
+        const pending = pendingKeys(pendingOps());
+        const settled = new Set([...pending, ...batchKeys]);
+        if (held.length > 0) {
+          const ctx = { ...applyCtx(), rev: nextRev };
+          const merged = applyChanges(entities, held, settled, ctx);
+          entities = merged.entities;
+          held = applyChanges(entities, held, pending, ctx).held;
+        }
+
+        publish({ rev: nextRev });
+        for (const n of r.notes) {
+          if (n.kind === 'conflict') {
+            const { rowId, field, mine } = n;
+            bus.emit({
+              kind: 'conflict',
+              field,
+              rowName: n.rowName,
+              retry:
+                rowId !== undefined && field !== null && mine !== undefined
+                  ? () => {
+                      get().updateField(rowId, field as keyof TlRowEditable, mine as never);
+                    }
+                  : undefined,
+            });
+          } else if (n.kind === 'rejected') bus.emit({ kind: 'rejected', reason: n.reason });
+          else {
+            bus.emit({
+              kind: 'deleted-elsewhere',
+              rowName: n.rowName,
+              restore: () => {
+                get().restoreRows([n.rowId]);
+              },
+            });
+          }
+        }
+      },
+      onDropped(batch, failure) {
+        entities = applyOps(entities, flattenInverses(batch.inverses), applyCtx()).entities;
+        history.prune(batch.opId, new Set(batch.ops.map((_, i) => i)));
+        publish();
+        if (failure.code === 'not-found') {
+          set({ status: 'missing', failure });
+          bus.emit({ kind: 'board-gone', archived: false });
+        } else {
+          bus.emit({ kind: 'error', message: failure.message });
+        }
+      },
+      onStatus(status) {
+        const prev = get().save;
+        set({
+          save: {
+            state: status.state,
+            pending: status.pending,
+            lastSavedAt: status.state === 'saved' ? now().toISOString() : prev.lastSavedAt,
+          },
+        });
+      },
+      onSignedOut() {
+        bus.emit({ kind: 'signed-out' });
+      },
+      onForbidden() {
+        void (async () => {
+          let level: 'none' | 'read' | 'write' = 'none';
+          try {
+            const access = await api.fetchAccess();
+            set({ access });
+            level = access.level;
+          } catch {
+            level = 'none';
+          }
+          queue.clear();
+          bus.emit({ kind: 'permission-changed', level });
+          if (level === 'write') {
+            bus.emit({ kind: 'rejected', reason: 'You do not have permission for that change.' });
+          }
+          if (level !== 'none') await get().reload();
+        })();
+      },
+      onOffline(pending) {
+        bus.emit({ kind: 'offline', pending });
+      },
+      onDrained() {
+        bus.emit({ kind: 'saved' });
+      },
+    });
+
+    // ----- committing a built batch ----------------------------------------
+    function commit(built: Built, mode: 'edit' | 'undo' | 'redo' | 'plain'): void {
+      if (built.ops.length === 0) return;
+      const chunks = chunk(built.ops);
+      const opIds = chunks.map(() => newId());
+      const step: HistoryStep = { opIds, ops: built.ops, inverses: built.inverses };
+      entities = built.state;
+      if (mode === 'edit') history.record(step);
+      else if (mode === 'undo') history.recordRedo(step);
+      else if (mode === 'redo') history.recordUndo(step);
+      publish();
+      chunks.forEach((ops, j) => {
+        ownOpIds.add(opIds[j]);
+        queue.enqueue({
+          opId: opIds[j],
+          ops,
+          inverses: built.inverses.slice(j * BATCH_LIMIT, j * BATCH_LIMIT + ops.length),
+        });
+      });
+      if (ownOpIds.size > OWN_OP_MEMORY) {
+        for (const id of ownOpIds) {
+          ownOpIds.delete(id);
+          if (ownOpIds.size <= OWN_OP_MEMORY / 2) break;
+        }
+      }
+      publish();
+      if (built.cascadeMoved > 0) {
+        bus.emit({
+          kind: 'cascade',
+          moved: built.cascadeMoved,
+          rows: built.cascaded,
+          undo: () => get().undo(),
+        });
+      }
+      if (built.endShifted) {
+        const shifted = built.endShifted;
+        bus.emit({
+          kind: 'end-shifted',
+          rowName: entities.rows.get(shifted.rowId)?.name ?? null,
+          end: shifted.end,
+          days: shifted.days,
+          undo: () => get().undo(),
+        });
+      }
+      if (built.depsRemoved > 0) bus.emit({ kind: 'deps-removed', count: built.depsRemoved });
+    }
+
+    /** guard + build + commit, as a CommandResult. */
+    function run(
+      build: (ctx: OpsContext) => BuildResult,
+      after?: (b: Built) => void,
+    ): CommandResult {
+      const g = guard();
+      if (g) return g;
+      const built = build(opsCtx());
+      if (!built.ok) return fail(built.reason);
+      commit(built, 'edit');
+      after?.(built);
+      return OK;
+    }
+
+    function plain(ops: TlBoardOp[], allowArchived = false): CommandResult {
+      const g = guard(allowArchived);
+      if (g) return g;
+      const built = buildPlain(opsCtx(), ops);
+      commit(built as Built, 'plain');
+      return OK;
+    }
+
+    // ----- loading and syncing ----------------------------------------------
+    async function fetchAll(): Promise<void> {
+      const [access, payload] = await Promise.all([api.fetchAccess(), api.fetchBoard(boardId)]);
+      let e = entitiesFromPayload(payload);
+      for (const b of queue.snapshot())
+        e = applyOps(e, b.ops, { now: now().toISOString(), rev: payload.rev }).entities;
+      entities = e;
+      held = [];
+      needsSync = false;
+      set({ access, rev: payload.rev, status: 'ready', failure: null });
+      publish();
+    }
+
+    function onLoadFailure(e: unknown, first: boolean): void {
+      const failure = toFailure(e);
+      if (failure.code === 'unauthenticated') {
+        if (!signedOutAnnounced) bus.emit({ kind: 'signed-out' });
+        signedOutAnnounced = true;
+      }
+      if (first) {
+        set({ status: failure.code === 'not-found' ? 'missing' : 'error', failure });
+      } else {
+        bus.emit({ kind: 'error', message: failure.message });
+      }
+    }
+
+    function applyRemote(res: TlChangesResponse): void {
+      const fresh = res.changes.filter((c) => !ownOpIds.has(c.opId));
+      const before = entities.board;
+      const out = applyChanges(entities, fresh, pendingKeys(pendingOps()), applyCtx());
+      entities = out.entities;
+      held.push(...out.held);
+      needsSync = false;
+      publish({ rev: Math.max(get().rev, res.rev) });
+      const after = entities.board;
+      if (
+        after &&
+        (after.deletedAt || after.archivedAt) &&
+        !(before?.deletedAt || before?.archivedAt)
+      ) {
+        bus.emit({ kind: 'board-gone', archived: after.deletedAt === null });
+      }
+    }
+
+    // ----- state and commands -----------------------------------------------
+    const initial: BoardState = {
+      status: 'loading',
+      failure: null,
+      access: DEFAULT_ACCESS,
+      boardId,
+      board: null,
+      rows: entities.rows,
+      deps: entities.deps,
+      baselines: [],
+      baselineRows: null,
+      links: [],
+      rev: 0,
+      tree: emptyTree,
+      derived: new Map(),
+      violated: new Set(),
+      critical: null,
+      today: localIso(now()),
+      save: { state: 'saved', pending: 0, lastSavedAt: null },
+      selection: new Set(),
+      anchorId: null,
+      focusedId: null,
+      dragging: false,
+      canUndo: false,
+      canRedo: false,
+    };
+
+    const commands: BoardCommands = {
+      load() {
+        if (loadPromise) return loadPromise;
+        if (get().status === 'ready') return Promise.resolve();
+        loadPromise = (async () => {
+          set({ status: 'loading', failure: null });
+          try {
+            await fetchAll();
+          } catch (e) {
+            onLoadFailure(e, true);
+          } finally {
+            loadPromise = null;
+          }
+        })();
+        return loadPromise;
+      },
+      reload() {
+        if (reloadPromise) return reloadPromise;
+        reloadPromise = (async () => {
+          try {
+            await fetchAll();
+            signedOutAnnounced = false;
+            queue.resume();
+          } catch (e) {
+            onLoadFailure(e, get().status !== 'ready');
+          } finally {
+            reloadPromise = null;
+          }
+        })();
+        return reloadPromise;
+      },
+      async sync() {
+        const s = get();
+        if (s.status !== 'ready' || s.dragging || syncing || reloadPromise) return;
+        syncing = true;
+        try {
+          const res = await api.fetchBoardChanges(boardId, s.rev);
+          if (res.reset === true) {
+            syncing = false;
+            await get().reload();
+            return;
+          }
+          applyRemote(res);
+          signedOutAnnounced = false;
+        } catch (e) {
+          const failure = toFailure(e);
+          if (failure.code === 'unauthenticated') {
+            if (!signedOutAnnounced) bus.emit({ kind: 'signed-out' });
+            signedOutAnnounced = true;
+          } else if (failure.code === 'not-found') {
+            set({ status: 'missing', failure });
+            bus.emit({ kind: 'board-gone', archived: false });
+          }
+          // Anything else is transient: the next poll tries again.
+        } finally {
+          syncing = false;
+        }
+      },
+      async refreshAccess() {
+        try {
+          set({ access: await api.fetchAccess() });
+        } catch (e) {
+          bus.emit({ kind: 'error', message: toFailure(e).message });
+        }
+      },
+
+      // -- rows --------------------------------------------------------------
+      updateField: (rowId, field, value) => run((c) => buildUpdateField(c, rowId, field, value)),
+      setDates: (rowId, start, end) => run((c) => buildSetDates(c, rowId, start, end)),
+      shiftDates: (ids, n) => run((c) => buildShiftDates(c, ids, n)),
+      bulkSet: (ids, fields: Partial<TlRowEditable>) => run((c) => buildBulkSet(c, ids, fields)),
+      addRow(input) {
+        const g = guard();
+        const built = g ? null : buildAddRow(opsCtx(), input);
+        if (built?.ok) {
+          commit(built, 'edit');
+          return built.createdIds[0];
+        }
+        const reason = g ? (g.ok ? '' : g.reason) : built && !built.ok ? built.reason : '';
+        bus.emit({ kind: 'rejected', reason });
+        return '';
+      },
+      moveRow: (rowId, target) => run((c) => buildMoveRow(c, rowId, target)),
+      moveUp: (rowId) => run((c) => buildMoveUp(c, rowId)),
+      moveDown: (rowId) => run((c) => buildMoveDown(c, rowId)),
+      indent: (rowId) => run((c) => buildIndent(c, rowId)),
+      outdent: (rowId) => run((c) => buildOutdent(c, rowId)),
+      deleteRows(ids) {
+        const before = entities.rows.size;
+        return run(
+          (c) => buildDeleteRows(c, ids),
+          () => {
+            bus.emit({
+              kind: 'deleted',
+              count: before - entities.rows.size,
+              undo: () => get().undo(),
+            });
+          },
+        );
+      },
+      restoreRows: (ids) => run((c) => buildRestoreRows(c, ids)),
+      duplicateRows: (ids) => run((c) => buildDuplicateRows(c, ids)),
+      async copy(ids) {
+        const clip = collectClip(opsCtx(), ids);
+        if (!clip) return fail('Select at least one row to copy.');
+        await clipboard.write(clip.rows, clip.deps);
+        cutIds = null;
+        return OK;
+      },
+      async cut(ids) {
+        const g = guard();
+        if (g) return g;
+        const clip = collectClip(opsCtx(), ids);
+        if (!clip) return fail('Select at least one row to cut.');
+        await clipboard.write(clip.rows, clip.deps);
+        cutIds = [...ids];
+        return OK;
+      },
+      async paste(targetId) {
+        const g = guard();
+        if (g) return g;
+        const payload = await clipboard.read();
+        if (!payload) return fail('The clipboard has no rows to paste.');
+        const cut = cutIds;
+        const result = run((c) =>
+          buildPaste(c, payload, targetId, { cutIds: cut ?? [], keepAdo: cut !== null }),
+        );
+        if (result.ok) cutIds = null;
+        return result;
+      },
+
+      // -- dependencies ------------------------------------------------------
+      addDependency: (p, s, type?: TlDepType, lag?: number, strictness?: TlDepStrictness) =>
+        run((c) => buildAddDependency(c, p, s, type, lag, strictness)),
+      updateDependency: (id, fields) => run((c) => buildUpdateDependency(c, id, fields)),
+      removeDependency: (id) => run((c) => buildRemoveDependency(c, id)),
+
+      // -- baselines ---------------------------------------------------------
+      saveBaseline(name) {
+        const n = name.trim();
+        if (n === '') return fail('A baseline needs a name.');
+        return plain([{ kind: 'baseline.create', id: newId(), name: n }]);
+      },
+      deleteBaseline(id) {
+        const r = plain([{ kind: 'baseline.delete', id }]);
+        if (r.ok && shownBaseline === id) void get().showBaseline(null);
+        return r;
+      },
+      async showBaseline(id) {
+        if (id === null) {
+          shownBaseline = null;
+          set({ baselineRows: null });
+          return;
+        }
+        try {
+          const rows = await api.fetchBaseline(boardId, id);
+          shownBaseline = id;
+          set({ baselineRows: new Map(rows.map((r) => [r.rowId, r])) });
+        } catch (e) {
+          bus.emit({ kind: 'error', message: toFailure(e).message });
+        }
+      },
+
+      // -- board -------------------------------------------------------------
+      updateBoard(fields) {
+        const board = entities.board;
+        if (!board) return fail('The board is not loaded.');
+        const patch: Record<string, { from: unknown; to: unknown }> = {};
+        for (const k of Object.keys(fields) as (keyof TlBoard)[]) {
+          const to = fields[k as keyof typeof fields];
+          if (to === board[k]) continue;
+          patch[k] = { from: board[k], to };
+        }
+        if ('name' in patch && String(patch.name.to).trim() === '')
+          return fail('A board needs a name.');
+        if ('workingDays' in patch) {
+          const w = patch.workingDays.to as number;
+          if (!Number.isInteger(w) || w < 1 || w > 127)
+            return fail('Choose at least one working day.');
+        }
+        if (Object.keys(patch).length === 0) return OK;
+        return plain([{ kind: 'board.update', fields: patch as never }]);
+      },
+      archiveBoard: () => plain([{ kind: 'board.archive' }]),
+      restoreBoard: () => plain([{ kind: 'board.restore' }], true),
+      deleteBoard: () => plain([{ kind: 'board.delete' }], true),
+      linkQuotation(projectId) {
+        if (entities.links.some((l) => l.projectId === projectId)) return fail('Already linked.');
+        return plain([{ kind: 'link.add', projectId }]);
+      },
+      unlinkQuotation: (projectId) => plain([{ kind: 'link.remove', projectId }]),
+
+      // -- history -----------------------------------------------------------
+      undo() {
+        if (guard()) return;
+        const step = history.takeUndo();
+        if (!step) return;
+        const built = buildRaw(opsCtx(), inverseOf(step));
+        commit(built, 'undo');
+        publish();
+      },
+      redo() {
+        if (guard()) return;
+        const step = history.takeRedo();
+        if (!step) return;
+        const built = buildRaw(opsCtx(), inverseOf(step));
+        commit(built, 'redo');
+        publish();
+      },
+
+      // -- selection and focus -----------------------------------------------
+      select(rowId, mode) {
+        const s = get();
+        if (!s.tree.byId.has(rowId)) return;
+        if (mode === 'replace') {
+          set({ selection: new Set([rowId]), anchorId: rowId, focusedId: rowId });
+        } else if (mode === 'toggle') {
+          const next = new Set(s.selection);
+          if (next.has(rowId)) next.delete(rowId);
+          else next.add(rowId);
+          set({ selection: next, anchorId: rowId, focusedId: rowId });
+        } else {
+          const order = s.tree.order;
+          const a = order.findIndex((r) => r.id === (s.anchorId ?? rowId));
+          const b = order.findIndex((r) => r.id === rowId);
+          const [lo, hi] = a <= b ? [a, b] : [b, a];
+          set({
+            selection: new Set(order.slice(Math.max(0, lo), hi + 1).map((r) => r.id)),
+            anchorId: s.anchorId ?? rowId,
+            focusedId: rowId,
+          });
+        }
+      },
+      selectAll: () => set((s) => ({ selection: new Set(s.tree.order.map((r) => r.id)) })),
+      clearSelection: () => set({ selection: new Set(), anchorId: null }),
+      focus: (rowId) => set({ focusedId: rowId }),
+      setDragging: (dragging) => set({ dragging }),
+      setShowCritical(on) {
+        publish({ critical: on ? new Set() : null });
+      },
+    };
+
+    return { ...initial, ...commands } as BoardStore;
+  });
+
+  return store;
+}

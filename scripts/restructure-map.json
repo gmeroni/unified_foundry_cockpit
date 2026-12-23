@@ -1,0 +1,2166 @@
+{
+  "base": "be7074ad9f44d28c3085287ab551bcfad0f83d21",
+  "sha": "cbe5b8d672c9c3b2b0a1d8b2f2d258157f7a5f9f74957f2843f4138f746ba615",
+  "rows": [
+    {
+      "from": "src/components/announce.ts",
+      "to": "src/lib/announce.ts",
+      "rule": "R1"
+    },
+    {
+      "from": "src/components/saveStatusContrast.test.ts",
+      "to": "src/components/saveStatusContrast.node.test.ts",
+      "rule": "R6"
+    },
+    {
+      "from": "src/components/TimelinesShell.test.tsx",
+      "to": "src/features/timelines/TimelinesShell.test.tsx",
+      "rule": "R5"
+    },
+    {
+      "from": "src/components/TimelinesShell.tsx",
+      "to": "src/features/timelines/TimelinesShell.tsx",
+      "rule": "R5"
+    },
+    {
+      "from": "src/components/ui/primitiveContrast.test.ts",
+      "to": "src/components/ui/primitiveContrast.node.test.ts",
+      "rule": "R6"
+    },
+    {
+      "from": "src/derive/projectNames.test.ts",
+      "to": "src/domain/projectNames.test.ts",
+      "rule": "R1"
+    },
+    {
+      "from": "src/derive/projectNames.ts",
+      "to": "src/domain/projectNames.ts",
+      "rule": "R1"
+    },
+    {
+      "from": "src/derive/projectWo.test.ts",
+      "to": "src/features/demand/projectWo.test.ts",
+      "rule": "R5"
+    },
+    {
+      "from": "src/derive/projectWo.ts",
+      "to": "src/features/demand/projectWo.ts",
+      "rule": "R5"
+    },
+    {
+      "from": "src/engine/burn.test.ts",
+      "to": "src/engine/burn.node.test.ts",
+      "rule": "R6"
+    },
+    {
+      "from": "src/engine/devopsMatch.test.ts",
+      "to": "src/engine/devopsMatch.node.test.ts",
+      "rule": "R6"
+    },
+    {
+      "from": "src/engine/timelines/baseline.ts",
+      "to": "src/features/timelines/engine/baseline.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/calendar.test.ts",
+      "to": "src/features/timelines/engine/calendar.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/calendar.ts",
+      "to": "src/features/timelines/engine/calendar.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/colourBy.test.ts",
+      "to": "src/features/timelines/engine/colourBy.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/colourBy.ts",
+      "to": "src/features/timelines/engine/colourBy.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/commercial.test.ts",
+      "to": "src/features/timelines/engine/commercial.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/commercial.ts",
+      "to": "src/features/timelines/engine/commercial.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/cpm.test.ts",
+      "to": "src/features/timelines/engine/cpm.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/cpm.ts",
+      "to": "src/features/timelines/engine/cpm.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/dates.test.ts",
+      "to": "src/features/timelines/engine/dates.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/dates.ts",
+      "to": "src/features/timelines/engine/dates.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/deps.test.ts",
+      "to": "src/features/timelines/engine/deps.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/deps.ts",
+      "to": "src/features/timelines/engine/deps.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/derive.test.ts",
+      "to": "src/features/timelines/engine/derive.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/derive.ts",
+      "to": "src/features/timelines/engine/derive.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/effort.ts",
+      "to": "src/features/timelines/engine/effort.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/filters.ts",
+      "to": "src/features/timelines/engine/filters.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/index.ts",
+      "to": "src/features/timelines/engine/index.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/misc.test.ts",
+      "to": "src/features/timelines/engine/misc.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/num.ts",
+      "to": "src/features/timelines/engine/num.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/order.ts",
+      "to": "src/features/timelines/engine/order.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/schedule.explicit.test.ts",
+      "to": "src/features/timelines/engine/schedule.explicit.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/schedule.mixed.test.ts",
+      "to": "src/features/timelines/engine/schedule.mixed.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/schedule.test.ts",
+      "to": "src/features/timelines/engine/schedule.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/schedule.ts",
+      "to": "src/features/timelines/engine/schedule.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/sprint.ts",
+      "to": "src/features/timelines/engine/sprint.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/summary.ts",
+      "to": "src/features/timelines/engine/summary.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/testkit.ts",
+      "to": "src/features/timelines/engine/testkit.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/engine/timelines/tree.ts",
+      "to": "src/features/timelines/engine/tree.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/lib/tint.ts",
+      "to": "src/features/demand/tint.ts",
+      "rule": "R5"
+    },
+    {
+      "from": "src/lib/useDebouncedValue.ts",
+      "to": "src/features/demand/useDebouncedValue.ts",
+      "rule": "R5"
+    },
+    {
+      "from": "src/plans/__fixtures__/devops-extract-closed.csv",
+      "to": "src/importers/__fixtures__/devops-extract-closed.csv",
+      "rule": "R1"
+    },
+    {
+      "from": "src/plans/__fixtures__/devops-extract-excel.csv",
+      "to": "src/importers/__fixtures__/devops-extract-excel.csv",
+      "rule": "R1"
+    },
+    {
+      "from": "src/plans/__fixtures__/devops-extract.csv",
+      "to": "src/importers/__fixtures__/devops-extract.csv",
+      "rule": "R1"
+    },
+    {
+      "from": "src/plans/errors.ts",
+      "to": "src/importers/errors.ts",
+      "rule": "R1"
+    },
+    {
+      "from": "src/plans/parseDevopsCsv.test.ts",
+      "to": "src/importers/parseDevopsCsv.node.test.ts",
+      "rule": "R1+R6"
+    },
+    {
+      "from": "src/plans/parseDevopsCsv.ts",
+      "to": "src/importers/parseDevopsCsv.ts",
+      "rule": "R1"
+    },
+    {
+      "from": "src/plans/privacy.ts",
+      "to": "src/importers/privacy.ts",
+      "rule": "R1"
+    },
+    {
+      "from": "src/state/planSources.ts",
+      "to": "src/features/plans/state/planSources.ts",
+      "rule": "R5"
+    },
+    {
+      "from": "src/state/timelines/api.ts",
+      "to": "src/features/timelines/state/api.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/apply.test.ts",
+      "to": "src/features/timelines/state/apply.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/apply.ts",
+      "to": "src/features/timelines/state/apply.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/BoardProvider.tsx",
+      "to": "src/features/timelines/state/BoardProvider.tsx",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/boardStore.test.ts",
+      "to": "src/features/timelines/state/boardStore.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/boardStore.ts",
+      "to": "src/features/timelines/state/boardStore.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/clipboard.test.ts",
+      "to": "src/features/timelines/state/clipboard.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/clipboard.ts",
+      "to": "src/features/timelines/state/clipboard.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/contexts.ts",
+      "to": "src/features/timelines/state/contexts.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/events.ts",
+      "to": "src/features/timelines/state/events.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/hooks.test.tsx",
+      "to": "src/features/timelines/state/hooks.test.tsx",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/index.ts",
+      "to": "src/features/timelines/state/index.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/ops.test.ts",
+      "to": "src/features/timelines/state/ops.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/ops.ts",
+      "to": "src/features/timelines/state/ops.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/queue.test.ts",
+      "to": "src/features/timelines/state/queue.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/queue.ts",
+      "to": "src/features/timelines/state/queue.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/syncController.test.ts",
+      "to": "src/features/timelines/state/syncController.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/syncController.ts",
+      "to": "src/features/timelines/state/syncController.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/testkit.ts",
+      "to": "src/features/timelines/state/testkit.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/types.ts",
+      "to": "src/features/timelines/state/types.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/undo.test.ts",
+      "to": "src/features/timelines/state/undo.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/undo.ts",
+      "to": "src/features/timelines/state/undo.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/useBoard.ts",
+      "to": "src/features/timelines/state/useBoard.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/useBoardSync.ts",
+      "to": "src/features/timelines/state/useBoardSync.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/useUserPrefs.test.tsx",
+      "to": "src/features/timelines/state/useUserPrefs.test.tsx",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/useViewPrefs.ts",
+      "to": "src/features/timelines/state/useViewPrefs.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/useWorkspace.ts",
+      "to": "src/features/timelines/state/useWorkspace.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/viewPrefs.test.ts",
+      "to": "src/features/timelines/state/viewPrefs.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/viewPrefs.ts",
+      "to": "src/features/timelines/state/viewPrefs.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/WorkspaceProvider.tsx",
+      "to": "src/features/timelines/state/WorkspaceProvider.tsx",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/workspaceStore.test.ts",
+      "to": "src/features/timelines/state/workspaceStore.test.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/state/timelines/workspaceStore.ts",
+      "to": "src/features/timelines/state/workspaceStore.ts",
+      "rule": "R3"
+    },
+    {
+      "from": "src/test/cssColor.ts",
+      "to": "src/test/cssColor.node.ts",
+      "rule": "R6"
+    },
+    {
+      "from": "src/views/Capacity/capacity.css",
+      "to": "src/features/team/roster/capacity.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/capacityAreas.test.tsx",
+      "to": "src/features/team/roster/capacityAreas.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/capacityModel.test.ts",
+      "to": "src/features/team/roster/capacityModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/capacityModel.ts",
+      "to": "src/features/team/roster/capacityModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/CopyRosterControl.tsx",
+      "to": "src/features/team/roster/CopyRosterControl.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/index.tsx",
+      "to": "src/features/team/roster/index.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/OrphanBanner.tsx",
+      "to": "src/features/team/roster/OrphanBanner.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/ResourceNameCell.tsx",
+      "to": "src/features/team/roster/ResourceNameCell.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/rosterExport.test.tsx",
+      "to": "src/features/team/roster/rosterExport.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/rosterExport.ts",
+      "to": "src/features/team/roster/rosterExport.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/RosterExportButton.tsx",
+      "to": "src/features/team/roster/RosterExportButton.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/skillRail.test.tsx",
+      "to": "src/features/team/roster/skillRail.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/SkillRail.tsx",
+      "to": "src/features/team/roster/SkillRail.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/useCapacityModel.ts",
+      "to": "src/features/team/roster/useCapacityModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Capacity/WeeklyCapacityGrid.tsx",
+      "to": "src/features/team/roster/WeeklyCapacityGrid.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Cockpit/cockpit.css",
+      "to": "src/features/team/gap/cockpit.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Cockpit/cockpitModel.test.ts",
+      "to": "src/features/team/gap/cockpitModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Cockpit/cockpitModel.ts",
+      "to": "src/features/team/gap/cockpitModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Cockpit/GapHeatmap.css",
+      "to": "src/features/team/gap/GapHeatmap.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Cockpit/GapHeatmap.tsx",
+      "to": "src/features/team/gap/GapHeatmap.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Cockpit/index.tsx",
+      "to": "src/features/team/gap/index.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Cockpit/QuarterRead.tsx",
+      "to": "src/features/team/gap/QuarterRead.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Cockpit/ShortfallRail.tsx",
+      "to": "src/features/team/gap/ShortfallRail.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Cockpit/UnstaffedQuarter.tsx",
+      "to": "src/features/team/gap/UnstaffedQuarter.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Cockpit/useCockpitModel.ts",
+      "to": "src/features/team/gap/useCockpitModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/band.css",
+      "to": "src/features/contract/band.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/contract.css",
+      "to": "src/features/contract/contract.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/contractHero.test.ts",
+      "to": "src/features/contract/contractHero.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/contractHero.ts",
+      "to": "src/features/contract/contractHero.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/contractModel.test.ts",
+      "to": "src/features/contract/contractModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/contractModel.ts",
+      "to": "src/features/contract/contractModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/exposureRail.css",
+      "to": "src/features/contract/exposureRail.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/ExposureRail.tsx",
+      "to": "src/features/contract/ExposureRail.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/fundingLedger.css",
+      "to": "src/features/contract/fundingLedger.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/FundingLedger.tsx",
+      "to": "src/features/contract/FundingLedger.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/HeroBars.tsx",
+      "to": "src/features/contract/HeroBars.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/index.tsx",
+      "to": "src/features/contract/index.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/portfolioLedger.css",
+      "to": "src/features/contract/portfolioLedger.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/PortfolioRead.tsx",
+      "to": "src/features/contract/PortfolioRead.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/useOfficialContract.ts",
+      "to": "src/features/contract/useOfficialContract.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/workOrderGantt.css",
+      "to": "src/features/contract/workOrderGantt.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/WorkOrderGantt.test.tsx",
+      "to": "src/features/contract/WorkOrderGantt.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/WorkOrderGantt.tsx",
+      "to": "src/features/contract/WorkOrderGantt.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/workOrderGanttModel.test.ts",
+      "to": "src/features/contract/workOrderGanttModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/workOrderGanttModel.ts",
+      "to": "src/features/contract/workOrderGanttModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/workOrderLedger.css",
+      "to": "src/features/contract/workOrderLedger.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/WorkOrderLedger.tsx",
+      "to": "src/features/contract/WorkOrderLedger.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Contract/YearRead.tsx",
+      "to": "src/features/contract/YearRead.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/BusinessDaysPanel.tsx",
+      "to": "src/features/data/BusinessDaysPanel.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/data.css",
+      "to": "src/features/data/data.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/dataModel.test.ts",
+      "to": "src/features/data/dataModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/dataModel.ts",
+      "to": "src/features/data/dataModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/DatasetPanel.tsx",
+      "to": "src/features/data/DatasetPanel.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/devopsConversionPanel.test.tsx",
+      "to": "src/features/data/devopsConversionPanel.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/DevopsConversionPanel.tsx",
+      "to": "src/features/data/DevopsConversionPanel.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/index.tsx",
+      "to": "src/features/data/index.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/Panel.tsx",
+      "to": "src/features/data/Panel.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/panelContext.ts",
+      "to": "src/features/data/panelContext.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/panels.test.tsx",
+      "to": "src/features/data/panels.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/panelState.tsx",
+      "to": "src/features/data/panelState.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/projectNamesPanel.test.tsx",
+      "to": "src/features/data/projectNamesPanel.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/ProjectNamesPanel.tsx",
+      "to": "src/features/data/ProjectNamesPanel.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/RateConfigPanel.tsx",
+      "to": "src/features/data/RateConfigPanel.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/RateIssueBanner.tsx",
+      "to": "src/features/data/RateIssueBanner.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/RateLadder.tsx",
+      "to": "src/features/data/RateLadder.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/SaveCost.tsx",
+      "to": "src/features/data/SaveCost.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/SkillProfilesPanel.tsx",
+      "to": "src/features/data/SkillProfilesPanel.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/SowRegistryPanel.tsx",
+      "to": "src/features/data/SowRegistryPanel.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/sowRegistryRemoval.test.tsx",
+      "to": "src/features/data/sowRegistryRemoval.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Data/sowRegistryTerm.test.tsx",
+      "to": "src/features/data/sowRegistryTerm.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/announcement.test.tsx",
+      "to": "src/features/demand/announcement.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/archiveAndShift.test.tsx",
+      "to": "src/features/demand/archiveAndShift.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/collapseMotion.test.tsx",
+      "to": "src/features/demand/collapseMotion.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/CombinedTeamModal.css",
+      "to": "src/features/demand/CombinedTeamModal.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/CombinedTeamModal.test.tsx",
+      "to": "src/features/demand/CombinedTeamModal.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/CombinedTeamModal.tsx",
+      "to": "src/features/demand/CombinedTeamModal.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/demand.css",
+      "to": "src/features/demand/demand.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/demandHero.ts",
+      "to": "src/features/demand/demandHero.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/demandModel.test.ts",
+      "to": "src/features/demand/demandModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/demandModel.ts",
+      "to": "src/features/demand/demandModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/DemandRail.tsx",
+      "to": "src/features/demand/DemandRail.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/DemandRollup.css",
+      "to": "src/features/demand/DemandRollup.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/DemandRollup.tsx",
+      "to": "src/features/demand/DemandRollup.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/DuplicateProjectDialog.css",
+      "to": "src/features/demand/DuplicateProjectDialog.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/DuplicateProjectDialog.tsx",
+      "to": "src/features/demand/DuplicateProjectDialog.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/estimateRate.test.tsx",
+      "to": "src/features/demand/estimateRate.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/estimateRowReorder.test.tsx",
+      "to": "src/features/demand/estimateRowReorder.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/EstimatesSections.tsx",
+      "to": "src/features/demand/EstimatesSections.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/EstimatesToolbar.tsx",
+      "to": "src/features/demand/EstimatesToolbar.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/FundingSplitBreakdown.css",
+      "to": "src/features/demand/FundingSplitBreakdown.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/FundingSplitBreakdown.tsx",
+      "to": "src/features/demand/FundingSplitBreakdown.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/index.tsx",
+      "to": "src/features/demand/index.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/manualOrder.test.ts",
+      "to": "src/features/demand/manualOrder.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/manualOrder.ts",
+      "to": "src/features/demand/manualOrder.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/manualReorder.test.tsx",
+      "to": "src/features/demand/manualReorder.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/MergeBar.tsx",
+      "to": "src/features/demand/MergeBar.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/offListMark.test.tsx",
+      "to": "src/features/demand/offListMark.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/OffListMark.tsx",
+      "to": "src/features/demand/OffListMark.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/offListNote.ts",
+      "to": "src/features/demand/offListNote.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectAttributeBar.css",
+      "to": "src/features/demand/ProjectAttributeBar.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectAttributeBar.tsx",
+      "to": "src/features/demand/ProjectAttributeBar.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectCard.css",
+      "to": "src/features/demand/ProjectCard.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectCard.tsx",
+      "to": "src/features/demand/ProjectCard.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/projectCardMenu.test.tsx",
+      "to": "src/features/demand/projectCardMenu.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/projectDescription.test.tsx",
+      "to": "src/features/demand/projectDescription.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectDescriptionDialog.css",
+      "to": "src/features/demand/ProjectDescriptionDialog.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectDescriptionDialog.tsx",
+      "to": "src/features/demand/ProjectDescriptionDialog.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectEstimateGrid.css",
+      "to": "src/features/demand/ProjectEstimateGrid.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectEstimateGrid.tsx",
+      "to": "src/features/demand/ProjectEstimateGrid.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/projectFinder.test.ts",
+      "to": "src/features/demand/projectFinder.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/projectFinder.ts",
+      "to": "src/features/demand/projectFinder.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectHorizonBar.css",
+      "to": "src/features/demand/ProjectHorizonBar.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectHorizonBar.tsx",
+      "to": "src/features/demand/ProjectHorizonBar.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectList.tsx",
+      "to": "src/features/demand/ProjectList.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/projectSections.css",
+      "to": "src/features/demand/projectSections.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/projectSections.test.ts",
+      "to": "src/features/demand/projectSections.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/projectSections.ts",
+      "to": "src/features/demand/projectSections.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectsSummaryDialog.css",
+      "to": "src/features/demand/ProjectsSummaryDialog.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ProjectsSummaryDialog.tsx",
+      "to": "src/features/demand/ProjectsSummaryDialog.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/projectsSummaryImage.ts",
+      "to": "src/features/demand/projectsSummaryImage.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/projectWoColumn.test.tsx",
+      "to": "src/features/demand/projectWoColumn.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/QuarterLedger.tsx",
+      "to": "src/features/demand/QuarterLedger.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/quarterScopeEscape.test.tsx",
+      "to": "src/features/demand/quarterScopeEscape.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ShiftProjectDialog.css",
+      "to": "src/features/demand/ShiftProjectDialog.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/ShiftProjectDialog.tsx",
+      "to": "src/features/demand/ShiftProjectDialog.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Demand/statStripMD.test.tsx",
+      "to": "src/features/demand/statStripMD.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/PlanningSettings/SettingsTabs.test.tsx",
+      "to": "src/components/topnav/SettingsTabs.test.tsx",
+      "rule": "R1"
+    },
+    {
+      "from": "src/views/PlanningSettings/SettingsTabs.tsx",
+      "to": "src/components/topnav/SettingsTabs.tsx",
+      "rule": "R1"
+    },
+    {
+      "from": "src/views/Plans/BurnLedger.tsx",
+      "to": "src/features/plans/BurnLedger.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/burnModel.test.ts",
+      "to": "src/features/plans/burnModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/burnModel.ts",
+      "to": "src/features/plans/burnModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/BurnStories.tsx",
+      "to": "src/features/plans/BurnStories.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/BurnStrip.tsx",
+      "to": "src/features/plans/BurnStrip.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/BurnUpChart.test.tsx",
+      "to": "src/features/plans/BurnUpChart.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/BurnUpChart.tsx",
+      "to": "src/features/plans/BurnUpChart.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/heroModel.ts",
+      "to": "src/features/plans/heroModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/ImportDrop.tsx",
+      "to": "src/features/plans/ImportDrop.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/ImportMenu.tsx",
+      "to": "src/features/plans/ImportMenu.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/importModel.test.ts",
+      "to": "src/features/plans/importModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/importModel.ts",
+      "to": "src/features/plans/importModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/index.tsx",
+      "to": "src/features/plans/index.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/MappingBar.tsx",
+      "to": "src/features/plans/MappingBar.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/mappingFixtures.ts",
+      "to": "src/features/plans/mappingFixtures.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/mappingGeometry.test.ts",
+      "to": "src/features/plans/mappingGeometry.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/mappingGeometry.ts",
+      "to": "src/features/plans/mappingGeometry.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/MappingLines.tsx",
+      "to": "src/features/plans/MappingLines.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/MappingMenu.tsx",
+      "to": "src/features/plans/MappingMenu.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/mappingModel.test.ts",
+      "to": "src/features/plans/mappingModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/mappingModel.ts",
+      "to": "src/features/plans/mappingModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/MappingParts.tsx",
+      "to": "src/features/plans/MappingParts.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/MappingRail.tsx",
+      "to": "src/features/plans/MappingRail.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/MappingView.test.tsx",
+      "to": "src/features/plans/MappingView.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/MappingView.tsx",
+      "to": "src/features/plans/MappingView.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/PlanBurn.test.tsx",
+      "to": "src/features/plans/PlanBurn.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/PlanBurn.tsx",
+      "to": "src/features/plans/PlanBurn.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/plans.css",
+      "to": "src/features/plans/plans.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/plansBurn.css",
+      "to": "src/features/plans/plansBurn.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/PlansEmpty.tsx",
+      "to": "src/features/plans/PlansEmpty.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/plansFixtures.ts",
+      "to": "src/features/plans/plansFixtures.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/PlansHero.tsx",
+      "to": "src/features/plans/PlansHero.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/plansImport.css",
+      "to": "src/features/plans/plansImport.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/plansImports.test.tsx",
+      "to": "src/features/plans/plansImports.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/plansMapping.css",
+      "to": "src/features/plans/plansMapping.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/plansModel.test.ts",
+      "to": "src/features/plans/plansModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/plansModel.ts",
+      "to": "src/features/plans/plansModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/plansView.test.ts",
+      "to": "src/features/plans/plansView.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Plans/plansView.ts",
+      "to": "src/features/plans/plansView.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/PlansSettings/index.tsx",
+      "to": "src/features/plans/settings/index.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/PlansSettings/plansSettings.test.tsx",
+      "to": "src/features/plans/settings/plansSettings.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/CoverRail.tsx",
+      "to": "src/features/roadmap/CoverRail.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/index.tsx",
+      "to": "src/features/roadmap/index.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/roadmap.css",
+      "to": "src/features/roadmap/roadmap.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/roadmap.test.tsx",
+      "to": "src/features/roadmap/roadmap.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/RoadmapField.tsx",
+      "to": "src/features/roadmap/RoadmapField.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/roadmapHero.ts",
+      "to": "src/features/roadmap/roadmapHero.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/roadmapImage.ts",
+      "to": "src/features/roadmap/roadmapImage.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/roadmapLabelContrast.test.ts",
+      "to": "src/features/roadmap/roadmapLabelContrast.node.test.ts",
+      "rule": "R2+R6"
+    },
+    {
+      "from": "src/views/Roadmap/roadmapModel.test.ts",
+      "to": "src/features/roadmap/roadmapModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/roadmapModel.ts",
+      "to": "src/features/roadmap/roadmapModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/roadmapRead.test.ts",
+      "to": "src/features/roadmap/roadmapRead.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/roadmapRead.ts",
+      "to": "src/features/roadmap/roadmapRead.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/RoadmapRow.tsx",
+      "to": "src/features/roadmap/RoadmapRow.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Roadmap/StatesBand.tsx",
+      "to": "src/features/roadmap/StatesBand.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Team/index.tsx",
+      "to": "src/features/team/index.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Team/team.test.tsx",
+      "to": "src/features/team/team.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Team/TeamHero.tsx",
+      "to": "src/features/team/TeamHero.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Team/teamView.ts",
+      "to": "src/features/team/teamView.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Activity/ActivityList.tsx",
+      "to": "src/features/timelines/activity/ActivityList.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Activity/activityModel.test.ts",
+      "to": "src/features/timelines/activity/activityModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Activity/activityModel.ts",
+      "to": "src/features/timelines/activity/activityModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Activity/ActivityPage.test.tsx",
+      "to": "src/features/timelines/activity/ActivityPage.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Activity/ActivityPage.tsx",
+      "to": "src/features/timelines/activity/ActivityPage.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Activity/useActivityFeed.ts",
+      "to": "src/features/timelines/activity/useActivityFeed.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Activity/useJsonResource.ts",
+      "to": "src/features/timelines/activity/useJsonResource.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/BaselineSaveDialog.tsx",
+      "to": "src/features/timelines/board/BaselineSaveDialog.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/BoardDuplicateDialog.tsx",
+      "to": "src/features/timelines/board/BoardDuplicateDialog.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/BoardHeader.tsx",
+      "to": "src/features/timelines/board/BoardHeader.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/boardIcons.tsx",
+      "to": "src/features/timelines/board/boardIcons.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/boardLogic.test.ts",
+      "to": "src/features/timelines/board/boardLogic.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/boardLogic.ts",
+      "to": "src/features/timelines/board/boardLogic.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/BoardPage.test.tsx",
+      "to": "src/features/timelines/board/BoardPage.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/BoardPage.tsx",
+      "to": "src/features/timelines/board/BoardPage.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/BoardPrintHeader.tsx",
+      "to": "src/features/timelines/board/BoardPrintHeader.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/BoardSettingsDialog.test.tsx",
+      "to": "src/features/timelines/board/BoardSettingsDialog.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/BoardSettingsDialog.tsx",
+      "to": "src/features/timelines/board/BoardSettingsDialog.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/BoardStates.tsx",
+      "to": "src/features/timelines/board/BoardStates.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/BoardToolbar.tsx",
+      "to": "src/features/timelines/board/BoardToolbar.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/claim.ts",
+      "to": "src/features/timelines/board/claim.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/levels.test.ts",
+      "to": "src/features/timelines/board/levels.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/levels.ts",
+      "to": "src/features/timelines/board/levels.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/printBoard.ts",
+      "to": "src/features/timelines/board/printBoard.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/printModel.test.ts",
+      "to": "src/features/timelines/board/printModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/printModel.ts",
+      "to": "src/features/timelines/board/printModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/QuotationDialog.tsx",
+      "to": "src/features/timelines/board/QuotationDialog.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/rowModel.test.ts",
+      "to": "src/features/timelines/board/rowModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/rowModel.ts",
+      "to": "src/features/timelines/board/rowModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/SelectionBar.tsx",
+      "to": "src/features/timelines/board/SelectionBar.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/ToolPopover.tsx",
+      "to": "src/features/timelines/board/ToolPopover.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Board/useRowModel.ts",
+      "to": "src/features/timelines/board/useRowModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Commercial/BurnUpChart.tsx",
+      "to": "src/features/timelines/commercial/BurnUpChart.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Commercial/commercialModel.test.ts",
+      "to": "src/features/timelines/commercial/commercialModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Commercial/commercialModel.ts",
+      "to": "src/features/timelines/commercial/commercialModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Commercial/CommercialPanel.tsx",
+      "to": "src/features/timelines/commercial/CommercialPanel.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Commercial/CommercialStrip.test.tsx",
+      "to": "src/features/timelines/commercial/CommercialStrip.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Commercial/CommercialStrip.tsx",
+      "to": "src/features/timelines/commercial/CommercialStrip.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Commercial/useCommercial.ts",
+      "to": "src/features/timelines/commercial/useCommercial.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/arrows.test.ts",
+      "to": "src/features/timelines/gantt/arrows.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/arrows.ts",
+      "to": "src/features/timelines/gantt/arrows.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/axis.test.ts",
+      "to": "src/features/timelines/gantt/axis.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/axis.ts",
+      "to": "src/features/timelines/gantt/axis.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/describe.test.ts",
+      "to": "src/features/timelines/gantt/describe.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/describe.ts",
+      "to": "src/features/timelines/gantt/describe.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/dom.ts",
+      "to": "src/features/timelines/gantt/dom.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/drag.test.ts",
+      "to": "src/features/timelines/gantt/drag.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/drag.ts",
+      "to": "src/features/timelines/gantt/drag.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/gantt.css",
+      "to": "src/features/timelines/gantt/gantt.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/ganttApi.ts",
+      "to": "src/features/timelines/gantt/ganttApi.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/GanttArrows.tsx",
+      "to": "src/features/timelines/gantt/GanttArrows.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/GanttHeader.tsx",
+      "to": "src/features/timelines/gantt/GanttHeader.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/GanttHScroll.tsx",
+      "to": "src/features/timelines/gantt/GanttHScroll.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/GanttPane.test.tsx",
+      "to": "src/features/timelines/gantt/GanttPane.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/GanttPane.tsx",
+      "to": "src/features/timelines/gantt/GanttPane.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/GanttRow.tsx",
+      "to": "src/features/timelines/gantt/GanttRow.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/GanttTip.tsx",
+      "to": "src/features/timelines/gantt/GanttTip.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/geometry.ts",
+      "to": "src/features/timelines/gantt/geometry.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/glyphs.tsx",
+      "to": "src/features/timelines/gantt/glyphs.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/hscroll.test.ts",
+      "to": "src/features/timelines/gantt/hscroll.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/hscroll.ts",
+      "to": "src/features/timelines/gantt/hscroll.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/legend.test.ts",
+      "to": "src/features/timelines/gantt/legend.node.test.ts",
+      "rule": "R2+R6"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/legend.ts",
+      "to": "src/features/timelines/gantt/legend.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/pan.test.ts",
+      "to": "src/features/timelines/gantt/pan.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/pan.ts",
+      "to": "src/features/timelines/gantt/pan.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/paneModel.ts",
+      "to": "src/features/timelines/gantt/paneModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/ripple.test.ts",
+      "to": "src/features/timelines/gantt/ripple.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/ripple.ts",
+      "to": "src/features/timelines/gantt/ripple.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/useGanttInteractions.ts",
+      "to": "src/features/timelines/gantt/useGanttInteractions.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/useGanttView.ts",
+      "to": "src/features/timelines/gantt/useGanttView.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Gantt/useRipple.ts",
+      "to": "src/features/timelines/gantt/useRipple.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Home/BoardNameDialog.tsx",
+      "to": "src/features/timelines/home/BoardNameDialog.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Home/BoardTable.tsx",
+      "to": "src/features/timelines/home/BoardTable.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Home/homeModel.test.ts",
+      "to": "src/features/timelines/home/homeModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Home/homeModel.ts",
+      "to": "src/features/timelines/home/homeModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Home/HomePage.test.tsx",
+      "to": "src/features/timelines/home/HomePage.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Home/HomePage.tsx",
+      "to": "src/features/timelines/home/HomePage.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Home/useBoardList.ts",
+      "to": "src/features/timelines/home/useBoardList.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/hooks/accessContext.ts",
+      "to": "src/features/timelines/hooks/accessContext.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/hooks/postJson.ts",
+      "to": "src/features/timelines/hooks/postJson.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/hooks/shortcuts.test.ts",
+      "to": "src/features/timelines/hooks/shortcuts.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/hooks/shortcuts.ts",
+      "to": "src/features/timelines/hooks/shortcuts.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/hooks/useBoardShortcuts.ts",
+      "to": "src/features/timelines/hooks/useBoardShortcuts.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/hooks/useElementWidth.ts",
+      "to": "src/features/timelines/hooks/useElementWidth.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/hooks/useFocusOnMount.ts",
+      "to": "src/features/timelines/hooks/useFocusOnMount.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/hooks/useJsonGet.ts",
+      "to": "src/features/timelines/hooks/useJsonGet.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/hooks/useViewportWidth.ts",
+      "to": "src/features/timelines/hooks/useViewportWidth.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Panel/CommitInput.tsx",
+      "to": "src/features/timelines/panel/CommitInput.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Panel/DependencyEditor.tsx",
+      "to": "src/features/timelines/panel/DependencyEditor.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Panel/dependencyModel.ts",
+      "to": "src/features/timelines/panel/dependencyModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Panel/ItemDrawer.test.tsx",
+      "to": "src/features/timelines/panel/ItemDrawer.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Panel/ItemDrawer.tsx",
+      "to": "src/features/timelines/panel/ItemDrawer.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/People/peopleModel.test.ts",
+      "to": "src/features/timelines/people/peopleModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/People/peopleModel.ts",
+      "to": "src/features/timelines/people/peopleModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/People/PeoplePage.test.tsx",
+      "to": "src/features/timelines/people/PeoplePage.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/People/PeoplePage.tsx",
+      "to": "src/features/timelines/people/PeoplePage.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/People/usePersonEmails.ts",
+      "to": "src/features/timelines/people/usePersonEmails.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Portfolio/portfolioModel.test.ts",
+      "to": "src/features/timelines/portfolio/portfolioModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Portfolio/portfolioModel.ts",
+      "to": "src/features/timelines/portfolio/portfolioModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Portfolio/PortfolioView.test.tsx",
+      "to": "src/features/timelines/portfolio/PortfolioView.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Portfolio/PortfolioView.tsx",
+      "to": "src/features/timelines/portfolio/PortfolioView.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/surfaces.css",
+      "to": "src/features/timelines/surfaces.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/cells.tsx",
+      "to": "src/features/timelines/table/cells.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/collapse.test.ts",
+      "to": "src/features/timelines/table/collapse.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/collapse.ts",
+      "to": "src/features/timelines/table/collapse.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/columns.test.ts",
+      "to": "src/features/timelines/table/columns.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/columns.ts",
+      "to": "src/features/timelines/table/columns.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/ColumnsMenu.tsx",
+      "to": "src/features/timelines/table/ColumnsMenu.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/dropZone.test.ts",
+      "to": "src/features/timelines/table/dropZone.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/dropZone.ts",
+      "to": "src/features/timelines/table/dropZone.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/editable.ts",
+      "to": "src/features/timelines/table/editable.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/editors.tsx",
+      "to": "src/features/timelines/table/editors.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/filterValues.test.ts",
+      "to": "src/features/timelines/table/filterValues.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/filterValues.ts",
+      "to": "src/features/timelines/table/filterValues.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/gridTypes.ts",
+      "to": "src/features/timelines/table/gridTypes.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/rowMenu.ts",
+      "to": "src/features/timelines/table/rowMenu.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/table.css",
+      "to": "src/features/timelines/table/table.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/TableHeader.tsx",
+      "to": "src/features/timelines/table/TableHeader.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/TablePane.test.tsx",
+      "to": "src/features/timelines/table/TablePane.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/TablePane.tsx",
+      "to": "src/features/timelines/table/TablePane.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/TableRow.tsx",
+      "to": "src/features/timelines/table/TableRow.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/useColumnsMenu.tsx",
+      "to": "src/features/timelines/table/useColumnsMenu.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/useEvent.ts",
+      "to": "src/features/timelines/table/useEvent.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/Table/useRowDrag.ts",
+      "to": "src/features/timelines/table/useRowDrag.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/timelines.css",
+      "to": "src/features/timelines/timelines.css",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/TimeMachine/timeMachineModel.test.ts",
+      "to": "src/features/timelines/time-machine/timeMachineModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/TimeMachine/timeMachineModel.ts",
+      "to": "src/features/timelines/time-machine/timeMachineModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/TimeMachine/TimeMachinePage.test.tsx",
+      "to": "src/features/timelines/time-machine/TimeMachinePage.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/TimeMachine/TimeMachinePage.tsx",
+      "to": "src/features/timelines/time-machine/TimeMachinePage.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/Avatar.tsx",
+      "to": "src/features/timelines/ui/Avatar.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/avatarUtil.ts",
+      "to": "src/features/timelines/ui/avatarUtil.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/calendarMath.test.ts",
+      "to": "src/features/timelines/ui/calendarMath.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/calendarMath.ts",
+      "to": "src/features/timelines/ui/calendarMath.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/ColumnFilterMenu.tsx",
+      "to": "src/features/timelines/ui/ColumnFilterMenu.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/ContextMenu.tsx",
+      "to": "src/features/timelines/ui/ContextMenu.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/DateInput.test.tsx",
+      "to": "src/features/timelines/ui/DateInput.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/DateInput.tsx",
+      "to": "src/features/timelines/ui/DateInput.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/Drawer.tsx",
+      "to": "src/features/timelines/ui/Drawer.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/filterMenu.test.ts",
+      "to": "src/features/timelines/ui/filterMenu.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/filterMenu.ts",
+      "to": "src/features/timelines/ui/filterMenu.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/Legend.test.tsx",
+      "to": "src/features/timelines/ui/Legend.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/Legend.tsx",
+      "to": "src/features/timelines/ui/Legend.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/LevelButtons.tsx",
+      "to": "src/features/timelines/ui/LevelButtons.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/personGroups.test.ts",
+      "to": "src/features/timelines/ui/personGroups.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/personGroups.ts",
+      "to": "src/features/timelines/ui/personGroups.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/PersonPicker.tsx",
+      "to": "src/features/timelines/ui/PersonPicker.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/Popup.tsx",
+      "to": "src/features/timelines/ui/Popup.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/SavePill.test.tsx",
+      "to": "src/features/timelines/ui/SavePill.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/SavePill.tsx",
+      "to": "src/features/timelines/ui/SavePill.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/shortcutList.ts",
+      "to": "src/features/timelines/ui/shortcutList.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/ShortcutsDialog.tsx",
+      "to": "src/features/timelines/ui/ShortcutsDialog.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/Splitter.tsx",
+      "to": "src/features/timelines/ui/Splitter.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/splitterModel.test.ts",
+      "to": "src/features/timelines/ui/splitterModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/splitterModel.ts",
+      "to": "src/features/timelines/ui/splitterModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/StatusBadge.tsx",
+      "to": "src/features/timelines/ui/StatusBadge.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/StatusMenu.tsx",
+      "to": "src/features/timelines/ui/StatusMenu.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/TlToasts.test.tsx",
+      "to": "src/features/timelines/ui/TlToasts.test.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/TlToasts.tsx",
+      "to": "src/features/timelines/ui/TlToasts.tsx",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/toastContext.ts",
+      "to": "src/features/timelines/ui/toastContext.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/toastModel.test.ts",
+      "to": "src/features/timelines/ui/toastModel.test.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/toastModel.ts",
+      "to": "src/features/timelines/ui/toastModel.ts",
+      "rule": "R2"
+    },
+    {
+      "from": "src/views/Timelines/ui/Tooltip.tsx",
+      "to": "src/features/timelines/ui/Tooltip.tsx",
+      "rule": "R2"
+    }
+  ]
+}

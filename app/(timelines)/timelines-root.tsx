@@ -21,12 +21,12 @@ import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { TlAccess } from '@/domain/timelines';
 import type { PageGrants } from '@/domain/pages';
-import { TimelinesShell } from '@/components/TimelinesShell';
+import { TimelinesShell } from '@/features/timelines/TimelinesShell';
 import { EmptyState } from '@/components/ui';
-import { WorkspaceProvider, useTimelinesEvents, useUserPrefs } from '@/state/timelines';
-import { formatDate } from '@/engine/timelines';
-import { TlToasts } from '@/views/Timelines/ui/TlToasts';
-import { TimelinesAccessContext } from '@/views/Timelines/hooks/accessContext';
+import { WorkspaceProvider, useTimelinesEvents, useUserPrefs } from '@/features/timelines/state';
+import { formatDate } from '@/features/timelines/engine';
+import { TlToasts } from '@/features/timelines/ui/TlToasts';
+import { TimelinesAccessContext } from '@/features/timelines/hooks/accessContext';
 
 function Body({ access, children }: { access: TlAccess; children: ReactNode }) {
   const router = useRouter();

@@ -23,7 +23,7 @@
 // WHAT IS DRAWN AND WHAT IS ONLY POINTED AT. The numbering follows
 // design/mockups/07-states-stripi.html so the two can be read side by side.
 // Two of the nine are pointers rather than specimens and say so on screen:
-// block 01 ships in src/views/Cockpit/UnstaffedQuarter.tsx and needs a real
+// block 01 ships in src/features/team/gap/UnstaffedQuarter.tsx and needs a real
 // `CockpitModel` to draw, and block 02 belongs to the Capacity view.
 // Fabricating either would be drawing a picture of somebody else's component,
 // which is the exact failure this page exists to avoid.
@@ -90,7 +90,7 @@ export const CATALOGUE: readonly CatalogueBlock[] = [
         </p>
         <p className="statecat__p">
           <strong>Not drawn here.</strong> It lives in{' '}
-          <code>src/views/Cockpit/UnstaffedQuarter.tsx</code> and needs a real{' '}
+          <code>src/features/team/gap/UnstaffedQuarter.tsx</code> and needs a real{' '}
           <code>CockpitModel</code> to render. A fabricated one would be a picture of a component
           rather than the component, which is the failure this page exists to avoid. Reach it at{' '}
           <code>/</code> on a quarter with no roster.
@@ -114,8 +114,8 @@ export const CATALOGUE: readonly CatalogueBlock[] = [
         </p>
         <p className="statecat__p">
           <strong>Not drawn here either.</strong> It is a caution banner above the roster in{' '}
-          <code>src/views/Capacity</code>, which is another view’s surface. The generic shape it
-          uses is block 09’s caution register, below.
+          <code>src/features/team/roster</code>, which is another view’s surface. The generic shape
+          it uses is block 09’s caution register, below.
         </p>
       </>
     ),
