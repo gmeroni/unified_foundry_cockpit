@@ -44,7 +44,7 @@ import { CopyRosterControl } from './CopyRosterControl';
 import { RosterExportButton } from './RosterExportButton';
 import { OrphanBanner } from './OrphanBanner';
 import { SkillRail } from './SkillRail';
-import { areaOptions } from './areaSections';
+import { areaOptions } from '@/derive/areaSections';
 import type { CapacityModel } from './capacityModel';
 
 /** The Add form's "not an existing person" sentinel. Not a valid resource id. */
@@ -67,7 +67,7 @@ export function CapacityRosterBody({ model }: CapacityRosterBodyProps) {
   const roster = useQuarterRoster(selectedQuarter);
 
   // What the Add form's Area dropdown offers. Every area the engagement uses,
-  // then the configured names nobody is on yet — see ./areaSections.ts. Built
+  // then the configured names nobody is on yet — see src/derive/areaSections.ts. Built
   // from `data.resources` and NOT from `roster`, the one place on this page
   // that reads the global list on purpose: a fresh quarter's roster is empty,
   // and the first person staffed into it still belongs to a real area.

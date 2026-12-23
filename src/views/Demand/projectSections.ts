@@ -1,6 +1,6 @@
 // Which section the Quotations list files a project under, for ONE quarter.
 //
-// A SEPARATE FILE FOR A SMALL FUNCTION, following src/views/Capacity/areaSections.ts
+// A SEPARATE FILE FOR A SMALL FUNCTION, following src/derive/areaSections.ts
 // and for the same reason: the version of this that lives inline in a view is a
 // filter, and a filter that does not cover its input drops rows silently.
 //

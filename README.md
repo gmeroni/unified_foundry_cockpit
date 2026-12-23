@@ -910,7 +910,7 @@ and made a person added while viewing Q4 appear in Q3 as well;
 
 **Areas are data, not code.** `Area` is an open string
 (`src/domain/types.ts`), and `AREAS` in `src/domain/period.ts` is a display
-**order**, not an allowlist. `src/views/Capacity/areaSections.ts` is the single
+**order**, not an allowlist. `src/derive/areaSections.ts` is the single
 rule: the roster decides which sections exist — the names `AREAS` knows in its
 order, then anything else alphabetically — and the Add form
 (`areaOptions`) offers every area the engagement actually uses before any

@@ -1,7 +1,7 @@
 // The Capacity view against a roster on areas AREAS does not list — the live
 // store's shape, and the one this page was actually broken on.
 //
-// `areaSections.test.ts` pins the helpers. This file exists because the bug was
+// `src/derive/areaSections.test.ts` pins the helpers. This file exists because the bug was
 // never in a helper: it was in what the assembled page did with one, and the
 // proof it was fixed was a unit test plus a database read. Nobody ever rendered
 // the view against the shape that broke it. So this renders the real component,
