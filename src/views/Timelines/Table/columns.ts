@@ -11,10 +11,20 @@
  * are the sticky-left block); the Columns menu offers the rest. DevOps is for
  * cockpit readers only, so it is dropped when the viewer is not one, whatever
  * their prefs say.
+ *
+ * THE CATALOGUE IS THE SHARED COLUMN DEFINITION, for views and exports alike. A
+ * consumer that renders the person's columns without the React cells (the PDF
+ * export of a selection) needs only `visibleColumns(prefs.hiddenColumns, …)` for
+ * the set and order, `COLUMN_BY_KEY` for the labels and `columnText` for each
+ * value. Widths stay screen-only. `columnText` is plain text for every key, and
+ * the cells' accessible names use it, so what is read out and what is exported
+ * cannot drift apart.
  */
 
-import { EFFORT_TENTHS_SCALE } from '@/domain/timelines';
-import type { TlDepType } from '@/domain/timelines';
+import { EFFORT_TENTHS_SCALE, TL_STATUS_LABEL } from '@/domain/timelines';
+import type { TlDepType, TlPerson, TlRow } from '@/domain/timelines';
+import { formatDate, sprintLabel } from '@/engine/timelines';
+import type { DateFormat, TlDerived } from '@/engine/timelines';
 import type { ColumnKey } from '@/state/timelines';
 
 export interface ColumnDef {
@@ -61,6 +71,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   def('daysLeft', 'Days left', 104, 72, 'right'),
   def('coOwner', 'Co-owner', 144, 104, 'left', { filterable: true }),
   def('predecessors', 'Dependencies', 148, 96, 'left', { sortable: false }),
+  def('successors', 'Successors', 148, 96, 'left', { sortable: false }),
   def('tags', 'Tags', 160, 96, 'left', { filterable: true }),
   def('ado', 'ADO', 88, 72, 'right'),
   def('sprint', 'Sprint', 104, 88),
@@ -357,4 +368,81 @@ export function formatSpan(start: string | null, end: string | null): string {
       : `${dayMonth(start)} \u2013 ${dayMonth(end)}`;
   }
   return dayMonth((start ?? end) as string);
+}
+
+// ---------------------------------------------------------------------------
+// A column's value as plain text
+// ---------------------------------------------------------------------------
+
+/** What `columnText` reads besides the row: GridCtx satisfies it. */
+export interface ColumnTextCtx {
+  people: ReadonlyMap<string, TlPerson>;
+  dateFormat: DateFormat;
+  /** Incoming links per row id (the Dependencies column). */
+  predsOf: ReadonlyMap<string, readonly PredecessorItem[]>;
+  /** Outgoing links per row id: the rows that depend on it (the Successors column). */
+  succsOf: ReadonlyMap<string, readonly PredecessorItem[]>;
+}
+
+/** The row and its derived values; a RowEntry satisfies it. */
+export interface ColumnTextEntry {
+  row: TlRow;
+  d: TlDerived;
+}
+
+function personText(id: string | null, people: ReadonlyMap<string, TlPerson>): string {
+  if (!id) return '';
+  const p = people.get(id);
+  return p ? p.name.trim() || p.name : 'Former user';
+}
+
+/**
+ * The plain text of one column for one row: what the cell shows, with no markup.
+ * Empty string for no value. A container's dates, percent, effort and status are
+ * the derived values in `entry.d`, exactly as its cells print them. Status adds
+ * " · Late" and Days left adds " late" where the cell shows the late mark;
+ * dependency lists are complete (no "+N"), tags are joined by "; ".
+ */
+export function columnText(key: ColumnKey, entry: ColumnTextEntry, ctx: ColumnTextCtx): string {
+  const { row, d } = entry;
+  switch (key) {
+    case 'num':
+      return `#${row.num}`;
+    case 'name':
+      return row.name;
+    case 'owner':
+      return personText(row.ownerId, ctx.people);
+    case 'coOwner':
+      return personText(row.coOwnerId, ctx.people);
+    case 'status':
+      return d.late ? `${TL_STATUS_LABEL[d.status]} \u00b7 Late` : TL_STATUS_LABEL[d.status];
+    case 'start':
+      return formatDate(d.start, ctx.dateFormat);
+    case 'end':
+      return formatDate(d.end, ctx.dateFormat);
+    case 'duration':
+      return formatDuration(d.durationDays);
+    case 'daysLeft': {
+      if (d.status === 'done') return '';
+      const dl = formatDaysLeft(d.daysLeft);
+      return dl.late ? `${dl.text} late` : dl.text;
+    }
+    case 'pct':
+      return formatPct(d.pct);
+    case 'effort':
+      return formatEffort(d.effortTenths);
+    case 'predecessors':
+      return (ctx.predsOf.get(row.id) ?? []).map(dependencyText).join(', ');
+    case 'successors':
+      return (ctx.succsOf.get(row.id) ?? []).map(dependencyText).join(', ');
+    case 'tags':
+      return row.tags.join('; ');
+    case 'ado':
+      return row.adoId === null ? '' : String(row.adoId);
+    case 'sprint':
+      return sprintLabel(d.end ?? d.start) ?? '';
+    case 'devops':
+      // The cell renders nothing yet (design.md section 5.2 reserves it).
+      return '';
+  }
 }

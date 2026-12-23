@@ -18,6 +18,7 @@ import type { ViewMode, ViewPrefs } from '@/state/timelines';
 import { loadedStore, leaf, row, WRITE } from '@/state/timelines/testkit';
 import { dep, wd } from '@/engine/timelines/testkit';
 import { useRowModel } from '../Board/useRowModel';
+import { useColumnsMenu } from './useColumnsMenu';
 import { TablePane } from './TablePane';
 
 const person = (id: string, name: string): TlPerson => ({
@@ -54,6 +55,7 @@ interface MountOpts {
   width?: number;
   deps?: TlDependency[];
   dependencyMode?: 'none' | 'flexible' | 'strict';
+  rows?: TlRow[];
 }
 
 function Host({
@@ -74,6 +76,14 @@ function Host({
   const [prefs, setPrefs] = useState(initial);
   capture(prefs);
   const model = useRowModel(prefs, canEdit);
+  // BoardPage owns the Columns menu; this host mounts it the same way.
+  const columns = useColumnsMenu({
+    hidden: prefs.hiddenColumns,
+    columnWidths: prefs.columnWidths,
+    cockpit: true,
+    onChange: (hiddenColumns) => setPrefs((s) => ({ ...s, hiddenColumns })),
+    onResetWidths: () => setPrefs((s) => ({ ...s, columnWidths: {} })),
+  });
   return (
     <div className="tl-root">
       <TablePane
@@ -85,7 +95,10 @@ function Host({
         canEdit={canEdit}
         boardName="Harbour Intake"
         onOpenItem={onOpen}
+        onOpenColumns={columns.open}
+        columnsMenuOpen={columns.isOpen}
       />
+      {columns.menu}
     </div>
   );
 }
@@ -93,7 +106,7 @@ function Host({
 async function mount(opts: MountOpts = {}) {
   const level = opts.level ?? 'write';
   const h = await loadedStore(
-    fixture(),
+    opts.rows ?? fixture(),
     opts.deps ?? [],
     { dependencyMode: opts.dependencyMode ?? 'flexible' },
     { access: { ...WRITE, level } },
@@ -267,6 +280,31 @@ describe('structure', () => {
     expect(screen.getByRole('columnheader', { name: /Dependencies/ })).toBeInTheDocument();
   });
 
+  it('names the Successors column and lists the rows that wait for a row', async () => {
+    const { user, onOpen } = await mount({
+      deps: [dep('a', 'b', 'FS'), dep('a', 'h', 'SS', 1)],
+    });
+    expect(screen.getByRole('columnheader', { name: /Successors/ })).toBeInTheDocument();
+    const text = cell('a', 'successors');
+    // Items are separate spans (the comma is in the first); the gap is CSS.
+    expect(text).toHaveTextContent('#3 FS,');
+    expect(text).toHaveTextContent('#4 SS +1');
+    // The other side of the same links: b's Dependencies name a, a has none.
+    expect(cell('b', 'predecessors')).toHaveTextContent('#2 FS');
+    expect(cell('b', 'successors')).toBeEmptyDOMElement();
+    const open = within(text).getByRole('button', {
+      name: 'Successors: #3 FS, #4 SS +1. Open details.',
+    });
+    await user.click(open);
+    expect(onOpen).toHaveBeenCalledWith('a');
+  });
+
+  it('hides Successors with the default columns', async () => {
+    await mount({ prefs: defaultViewPrefs(), deps: [dep('a', 'b')] });
+    expect(screen.queryByRole('columnheader', { name: /Successors/ })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: /Dependencies/ })).toBeInTheDocument();
+  });
+
   it('highlights the search text in names', async () => {
     await mount({ prefs: { filter: { text: 'quay' } } });
     const mark = within(cell('a', 'name')).getByText('Quay', { selector: 'mark' });
@@ -402,6 +440,57 @@ describe('editing', () => {
       'The end date cannot be before the start date.',
     );
     expect(h.store.getState().rows.get('a')?.end).toBe(wd(2));
+  });
+
+  it('End calendar opens on the start month and disables earlier days', async () => {
+    const { user, h } = await mount({
+      rows: [
+        ...fixture(),
+        leaf('c', 'g', null, null, { num: 5, position: 3000, start: '2027-02-26' }),
+      ],
+    });
+    cell('c', 'end').focus();
+    await user.keyboard('{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Choose end' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+    expect(within(dialog).getByText('February 2027')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '26 February 2027' })).toHaveFocus();
+    const early = within(dialog).getByRole('button', {
+      name: '25 February 2027, before the start date',
+    });
+    expect(early).toHaveAttribute('aria-disabled', 'true');
+    await user.click(early);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The end date cannot be before the start date.',
+    );
+    expect(h.store.getState().rows.get('c')?.end).toBeNull();
+    expect(h.store.getState().save.pending).toBe(0);
+  });
+
+  it('gives a milestone End no minimum', async () => {
+    const { user, h } = await mount({
+      rows: [
+        ...fixture(),
+        leaf('m', 'g', null, null, {
+          num: 5,
+          position: 3000,
+          milestone: true,
+          start: '2027-02-26',
+          end: '2027-02-26',
+        }),
+      ],
+    });
+    cell('m', 'end').focus();
+    await user.keyboard('{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Choose end' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+    const earlier = within(dialog).getByRole('button', { name: '25 February 2027' });
+    expect(earlier).not.toHaveAttribute('aria-disabled');
+    await user.click(earlier);
+    expect(h.store.getState().rows.get('m')).toMatchObject({
+      start: '2027-02-25',
+      end: '2027-02-25',
+    });
   });
 
   it('refuses a weekend date with the section 11.7 sentence', async () => {
@@ -577,6 +666,26 @@ describe('selection, collapse, sort, add', () => {
     await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' }));
     expect(prefs().hiddenColumns).toContain('owner');
     expect(screen.queryByRole('button', { name: 'Owner' })).toBeNull();
+  });
+
+  it('restores the default columns from the Columns menu', async () => {
+    const { user, prefs } = await mount({ prefs: defaultViewPrefs() });
+    await user.click(screen.getByRole('button', { name: 'Columns' }));
+    const menu = await screen.findByRole('menu', { name: 'Columns' });
+    const restore = within(menu).getByRole('menuitem', { name: 'Show default columns' });
+    expect(restore).toHaveAttribute('aria-disabled', 'true');
+    await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' }));
+    await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'ADO' }));
+    expect(prefs().hiddenColumns).toContain('owner');
+    expect(prefs().hiddenColumns).not.toContain('ado');
+    expect(restore).not.toHaveAttribute('aria-disabled');
+    await user.click(restore);
+    expect([...prefs().hiddenColumns].sort()).toEqual(['ado', 'devops', 'sprint', 'successors']);
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Owner' })).toBeInTheDocument();
   });
 
   it('resets every column width from the Columns menu', async () => {

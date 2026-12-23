@@ -1752,6 +1752,9 @@
   .tl-root .tl-table--table :is(.tl-th--predecessors, .tl-tcell--predecessors) {
     --tl-print-w: 10;
   }
+  .tl-root .tl-table--table :is(.tl-th--successors, .tl-tcell--successors) {
+    --tl-print-w: 10;
+  }
   .tl-root .tl-table--table :is(.tl-th--tags, .tl-tcell--tags) {
     --tl-print-w: 7;
   }

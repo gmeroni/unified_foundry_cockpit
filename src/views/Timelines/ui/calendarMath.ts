@@ -63,3 +63,18 @@ const MONTHS = [
 export function monthTitle(y: number, m0: number): string {
   return `${MONTHS[m0]} ${y}`;
 }
+
+/**
+ * Where the calendar opens (RQ-0014). The stored value, when there is one and it
+ * is not below `min`; otherwise `openAt`, then `min`, then today. So an empty End
+ * opens on its Start month, and so does an End that old data left before Start.
+ */
+export function initialFocus(
+  value: IsoDate | null,
+  min: IsoDate | null,
+  openAt: IsoDate | null,
+  today: IsoDate,
+): IsoDate {
+  if (value !== null && (min === null || value >= min)) return value;
+  return openAt ?? min ?? today;
+}

@@ -452,6 +452,56 @@ test.describe('the board page', () => {
   });
 });
 
+test.describe('choosing columns (RQ-0007)', () => {
+  test('split: Columns in the toolbar, with the pane overflowing, adds Successors and it survives a reload', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Columns');
+    const payload = await readTlBoard(api, board.id);
+    const numOf = (key: keyof typeof board.rows): number => {
+      const r = payload.rows.find((x) => x.id === board.rows[key]);
+      if (!r) throw new Error(`row ${key} is not on the board`);
+      return r.num;
+    };
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openBoard(page, board, '?view=split');
+    const grid = page.getByRole('treegrid', { name: `${board.name} rows` });
+
+    // The columns are wider than the split pane: the pinned proxy scrollbar is
+    // there, and the header's corner icon sits past the pane's right edge.
+    await expect(page.locator('.tl-hscroll')).toBeAttached();
+    await expect(grid.getByRole('columnheader', { name: /Successors/ })).toHaveCount(0);
+
+    const button = page
+      .getByRole('toolbar', { name: 'Board tools' })
+      .getByRole('button', { name: 'Columns' });
+    await expect(button).toBeInViewport();
+    await button.click();
+    const menu = page.getByRole('menu', { name: 'Columns' });
+    await expect(menu).toBeVisible();
+    await menu.getByRole('menuitemcheckbox', { name: 'Successors' }).click();
+    await expect(menu.getByRole('menuitemcheckbox', { name: 'Successors' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(button).toBeFocused();
+
+    // "Build pipeline" is waited on by "Handover pack" (finish-to-start).
+    const successors = tableCell(page, board.rows.pipeline, 'successors');
+    await expect(successors).toContainText(`#${numOf('handover')} FS`);
+    await expect(tableCell(page, board.rows.handover, 'successors')).toBeEmpty();
+
+    await page.reload();
+    await expect(grid).toBeVisible();
+    await expect(grid.getByRole('columnheader', { name: /Successors/ })).toBeAttached();
+    await expect(successors).toContainText(`#${numOf('handover')} FS`);
+  });
+});
+
 // ===========================================================================
 // Table: inline editing
 // ===========================================================================
@@ -511,6 +561,72 @@ test.describe('editing in the table', () => {
     await expect(tableCell(page, board.rows.audit, 'status')).toContainText('Completed');
     await expect.poll(async () => (await serverRow(api, board, 'audit')).pct).toBe(100);
     await expect.poll(async () => (await serverRow(api, board, 'audit')).status).toBe('done');
+  });
+
+  // END NEVER BEFORE START (RQ-0014). A row with Start on a fixed Friday and no
+  // End: the End calendar opens on the Start month, greys the days before it and
+  // writes nothing for one; the server still refuses a reversed range on its own.
+  test('the End calendar opens on the Start month and refuses an earlier day', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour End');
+    const before = await readTlBoard(api, board.id);
+    await applyTlOps(
+      api,
+      board.id,
+      [
+        {
+          kind: 'row.update',
+          id: board.rows.audit,
+          fields: {
+            start: { from: workday(1), to: '2027-02-26' },
+            end: { from: workday(6), to: null },
+          },
+        },
+      ],
+      before.rev,
+    );
+    await openBoard(page, board, '?view=table');
+    // One click on the End cell opens the editor with the calendar open (RQ-0010).
+    await tableCell(page, board.rows.audit, 'end').click();
+    const cal = page.getByRole('dialog', { name: 'Choose end' });
+    await expect(cal.getByRole('grid', { name: 'February 2027' })).toBeVisible();
+    await expect(cal.getByRole('button', { name: '26 February 2027', exact: true })).toBeFocused();
+    const early = cal.getByRole('button', { name: '25 February 2027, before the start date' });
+    await expect(early).toHaveAttribute('aria-disabled', 'true');
+    const endWrites = countOpsWrites(page);
+    // FORCE because Playwright treats aria-disabled as not enabled; a person's
+    // pointer still reaches the button, which is the press under test.
+    await early.click({ force: true });
+    await expect(
+      page.getByRole('alert').filter({ hasText: /cannot be before the start/ }),
+    ).toHaveText('The end date cannot be before the start date.');
+    expect(endWrites(), 'a day before Start must not reach the server').toBe(0);
+    await page.keyboard.press('Escape');
+
+    // The server still refuses a reversed range sent straight to the ops route.
+    const { rev } = await readTlBoard(api, board.id);
+    const res = await api.post(TIMELINES_API.ops(board.id), {
+      headers: { 'Content-Type': 'application/json' },
+      data: JSON.stringify({
+        opId: `ops-rq0014-${Date.now().toString(36)}`,
+        baseRev: rev,
+        ops: [
+          {
+            kind: 'row.update',
+            id: board.rows.audit,
+            fields: { end: { from: null, to: '2027-02-22' } },
+          },
+        ],
+      }),
+    });
+    expect(res.status()).toBe(200);
+    const result = (await res.json()) as { rejected: { reason: string }[] };
+    expect(result.rejected).toHaveLength(1);
+    expect(result.rejected[0].reason).toMatch(/end date is before the start date/);
+    expect((await serverRow(api, board, 'audit')).end).toBeNull();
   });
 
   test('the group add row creates items and keeps focus in the row', async ({

@@ -21,6 +21,8 @@ export {
   resolveInitialFilter,
   defaultViewPrefs,
   defaultUserPrefs,
+  COLUMNS_VERSION,
+  DEFAULT_HIDDEN_COLUMNS,
 } from './viewPrefs';
 export { createClipboard, parsePayload, serializePayload } from './clipboard';
 export { createTimelinesApi, toFailure } from './api';

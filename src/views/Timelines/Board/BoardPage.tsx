@@ -33,6 +33,13 @@
 // post-delete redirect all return to that Home tab. The filter mirror keeps any
 // param it does not own, so a filter rewrite never drops it.
 //
+// THE COLUMNS MENU IS MOUNTED HERE, ONCE (RQ-0007). The toolbar's Columns button,
+// the board "⋯" menu's "Columns…" and the table header's corner icon all open the
+// same menu, so it is reachable without scrolling the split pane sideways. A
+// choice is a personal view, sent nowhere: it is saved to this board's prefs and,
+// as the person's last choice, to UserPrefs for boards they have not set up yet.
+// Gantt-only shows Name alone, so neither entry point shows there.
+//
 // EDIT RIGHTS ARE DERIVED, LIVE. `canEdit` is the store's access level AND the board
 // being neither archived nor deleted nor gone, so a permission downgrade or someone
 // else's archive removes every edit affordance at once with no state to clear.
@@ -52,7 +59,8 @@ import {
   useViewPrefs,
   useWorkspace,
 } from '@/state/timelines';
-import type { ViewMode, ViewPrefs } from '@/state/timelines';
+import { COLUMNS_VERSION } from '@/state/timelines';
+import type { ColumnKey, ViewMode, ViewPrefs } from '@/state/timelines';
 import type { TlQuotation } from '@/domain/timelines';
 import { plural } from '../ui/toastModel';
 import { CommercialStrip } from '../Commercial/CommercialStrip';
@@ -64,6 +72,7 @@ import { useElementWidth } from '../hooks/useElementWidth';
 import { useJsonGet } from '../hooks/useJsonGet';
 import { useViewportWidth } from '../hooks/useViewportWidth';
 import { ItemDrawer } from '../Panel/ItemDrawer';
+import { useColumnsMenu } from '../Table/useColumnsMenu';
 import { TablePane } from '../Table/TablePane';
 import { ShortcutsDialog } from '../ui/ShortcutsDialog';
 import { Splitter } from '../ui/Splitter';
@@ -124,7 +133,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
 
   const [initialParams] = useState(() => new URLSearchParams(search.toString()));
   const { prefs, update } = useViewPrefs(access.sub, boardId, { urlParams: initialParams });
-  const { prefs: userPrefs } = useUserPrefs(access.sub);
+  const { prefs: userPrefs, update: updateUserPrefs } = useUserPrefs(access.sub);
   const dateFormat = userPrefs.dateFormat;
 
   const urlView = validView(search.get('view'));
@@ -169,6 +178,17 @@ export function BoardFrame({ boardId }: { boardId: string }) {
   );
 
   const model = useRowModel(prefs, canEdit);
+
+  const columns = useColumnsMenu({
+    hidden: prefs.hiddenColumns,
+    columnWidths: prefs.columnWidths,
+    cockpit: access.cockpit,
+    onChange: (hidden: ColumnKey[]) => {
+      update({ hiddenColumns: hidden });
+      updateUserPrefs({ lastColumns: { hidden, version: COLUMNS_VERSION } });
+    },
+    onResetWidths: () => update({ columnWidths: {} }),
+  });
 
   // -- events ---------------------------------------------------------------
   useTimelinesEvents((e) => {
@@ -368,6 +388,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
         onDelete={() => setDialog('delete')}
         onShortcuts={() => setDialog('shortcuts')}
         onLinkQuotation={() => setDialog('quotation')}
+        onColumns={view === 'gantt' ? undefined : columns.open}
       />
 
       {deleted ? (
@@ -420,6 +441,8 @@ export function BoardFrame({ boardId }: { boardId: string }) {
         apiRef={apiRef}
         baselines={baselines}
         onNewItem={addItem}
+        onColumns={columns.open}
+        columnsMenuOpen={columns.isOpen}
         onShowShortcuts={() => setDialog('shortcuts')}
         onBaselineSaved={(name, id) =>
           toasts.push({
@@ -453,6 +476,8 @@ export function BoardFrame({ boardId }: { boardId: string }) {
             canEdit={canEdit}
             boardName={board.name}
             onOpenItem={setOpenRow}
+            onOpenColumns={columns.open}
+            columnsMenuOpen={columns.isOpen}
           />
           {view !== 'table' ? (
             <>
@@ -478,6 +503,8 @@ export function BoardFrame({ boardId }: { boardId: string }) {
           ) : null}
         </div>
       </div>
+
+      {columns.menu}
 
       {selection.size > 0 ? <SelectionBar ids={selectedIds} canEdit={canEdit} /> : null}
 

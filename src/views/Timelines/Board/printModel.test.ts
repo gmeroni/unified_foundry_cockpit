@@ -107,6 +107,7 @@ describe('printSummary: columns', () => {
       'Days left',
       'Co-owner',
       'Dependencies',
+      'Successors',
       'DevOps',
     ]);
     expect(s.columnsNote).toBeNull();

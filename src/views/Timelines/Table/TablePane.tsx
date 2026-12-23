@@ -39,6 +39,11 @@
  * announced and shown on the cell for four seconds, and the editor stays open.
  * Menu and drag refusals go to the toast bus instead. Nothing here builds an op.
  *
+ * THE COLUMNS MENU BELONGS TO THE BOARD FRAME (RQ-0007). In split the header's
+ * corner icon slides off-screen with the scrolling columns, so BoardPage mounts
+ * the one ColumnsMenu and opens it from the toolbar, the board "⋯" menu and this
+ * header icon alike; the pane only calls `onOpenColumns`.
+ *
  * ROW KEYBOARD COMMANDS STOP AT THE GRID'S OWN KEYS. Copy, cut, paste, duplicate
  * and Delete are board shortcuts (the frame owns them, section 9.3); the row menu
  * offers the same commands for the pointer.
@@ -69,7 +74,6 @@ import { ContextMenu } from '../ui/ContextMenu';
 import type { ContextMenuItem } from '../ui/ContextMenu';
 import type { PopupAnchor } from '../ui/Popup';
 import { toggleAllGroups } from './collapse';
-import { ColumnsMenu } from './ColumnsMenu';
 import {
   COLUMN_BY_KEY,
   SPLIT_COMPACT,
@@ -102,6 +106,10 @@ export interface TablePaneProps {
   canEdit: boolean;
   boardName: string;
   onOpenItem(rowId: string): void;
+  /** Open the board's Columns menu at this trigger (BoardPage owns it). */
+  onOpenColumns(anchor: HTMLElement): void;
+  /** The Columns menu is open, for the header icon's aria-expanded. */
+  columnsMenuOpen: boolean;
 }
 
 interface NavRow {
@@ -133,6 +141,8 @@ export function TablePane({
   canEdit,
   boardName,
   onOpenItem,
+  onOpenColumns,
+  columnsMenuOpen,
 }: TablePaneProps) {
   const api = useBoardApi();
   const tree = useBoard((s) => s.tree);
@@ -163,7 +173,6 @@ export function TablePane({
     reason: string;
   } | null>(null);
   const [liveWidths, setLiveWidths] = useState<Partial<Record<ColumnKey, number>>>({});
-  const [colsMenu, setColsMenu] = useState<HTMLElement | null>(null);
   const [filterMenu, setFilterMenu] = useState<{ col: ColumnKey; anchor: HTMLElement } | null>(
     null,
   );
@@ -248,6 +257,25 @@ export function TablePane({
         strict: effectiveStrictness(d, depMode) === 'strict',
       });
       m.set(d.succId, list);
+    }
+    for (const l of m.values()) l.sort((a, b) => a.num - b.num);
+    return m;
+  }, [deps, tree, violated, depMode]);
+  // The same links keyed the other way: the rows that wait for this one.
+  const succsOf = useMemo(() => {
+    const m = new Map<string, PredecessorItem[]>();
+    for (const d of deps.values()) {
+      const succ = tree.byId.get(d.succId);
+      if (!succ || !tree.byId.has(d.predId)) continue;
+      const list = m.get(d.predId) ?? [];
+      list.push({
+        num: succ.num,
+        type: d.type,
+        lagDays: d.lagDays,
+        violated: violated.has(d.id),
+        strict: effectiveStrictness(d, depMode) === 'strict',
+      });
+      m.set(d.predId, list);
     }
     for (const l of m.values()) l.sort((a, b) => a.num - b.num);
     return m;
@@ -822,6 +850,7 @@ export function TablePane({
       adoBaseUrl,
       filterText: prefs.filter.text ?? '',
       predsOf,
+      succsOf,
       leafCount,
       tagSuggestions,
       compactStatus: layout === 'split',
@@ -841,6 +870,7 @@ export function TablePane({
       adoBaseUrl,
       prefs.filter.text,
       predsOf,
+      succsOf,
       leafCount,
       tagSuggestions,
       layout,
@@ -894,7 +924,7 @@ export function TablePane({
             allState={selectedAll}
             activeCol={activeKey === 'h' ? activeEff.col : null}
             canSelect
-            columnsMenuOpen={colsMenu !== null}
+            columnsMenuOpen={columnsMenuOpen}
             registerCell={registerCell}
             getWidth={(c) => (c === 'name' ? fit.nameWidth : columnWidth(c, shownWidths))}
             onSort={onSort}
@@ -909,7 +939,7 @@ export function TablePane({
               setPrefs({ columnWidths: { ...prefs.columnWidths, [c]: w } });
             }}
             onResizeFit={fitColumn}
-            onColumnsMenu={(a) => setColsMenu(a)}
+            onColumnsMenu={onOpenColumns}
           />
         </div>
         {hasRows ? (
@@ -1006,20 +1036,6 @@ export function TablePane({
         >
           <div className="tl-hscroll__spacer" style={{ width: split.scrollW }} />
         </div>
-      ) : null}
-      {colsMenu ? (
-        <ColumnsMenu
-          anchor={colsMenu}
-          hidden={prefs.hiddenColumns}
-          cockpit={cockpit}
-          onChange={(hidden) => setPrefs({ hiddenColumns: hidden })}
-          canReset={Object.keys(prefs.columnWidths).length > 0}
-          onResetWidths={() => {
-            setLiveWidths({});
-            setPrefs({ columnWidths: {} });
-          }}
-          onClose={() => setColsMenu(null)}
-        />
       ) : null}
       {filterMenu ? (
         <ColumnFilterMenu

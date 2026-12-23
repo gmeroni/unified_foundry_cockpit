@@ -21,6 +21,8 @@ export interface GridCtx {
   adoBaseUrl: string | null;
   filterText: string;
   predsOf: ReadonlyMap<string, PredecessorItem[]>;
+  /** Outgoing links per row: the rows that depend on it, by their num (the Successors column). */
+  succsOf: ReadonlyMap<string, PredecessorItem[]>;
   /** Total leaves under a row, for the group's " · N". */
   leafCount: ReadonlyMap<string, number>;
   tagSuggestions: readonly string[];
