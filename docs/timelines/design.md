@@ -739,6 +739,7 @@ id so React moves rather than recreates them on sort (sortable-table.md).
 | `pct`          | % done              | 80 / 72             | right | "40%"; stepper (leaves)                                                                                                                                                           |
 | `effort`       | Effort MD           | 88 / 72             | right | "0.5", "3", blank = no estimate; select (levels 2–3)                                                                                                                              |
 | `predecessors` | Dependencies        | 136 / 96            | left  | "#4 FS, #7 SS +2"; a strict link is marked (owned by the table; reads `effectiveStrictness`); a violated one in `--tl-late` with the flag; click opens the drawer on Dependencies |
+| `successors`   | Successors          | 136 / 96            | left  | "#9 FS, #12 SS +1": the rows that wait for this one, same marks as Dependencies; read-only, click opens the drawer on Dependencies; hidden by default (RQ-0007)                   |
 | `tags`         | Tags                | 160 / 96            | left  | quiet chips, then "+N"; tag editor                                                                                                                                                |
 | `ado`          | ADO                 | 88 / 72             | right | "4521" link with external icon when a base URL is set; numeric editor                                                                                                             |
 | `sprint`       | Sprint              | 104 / 88            | left  | "P05.W1W2", read-only; hidden by default                                                                                                                                          |
@@ -746,10 +747,23 @@ id so React moves rather than recreates them on sort (sortable-table.md).
 | (menu)         |                     | 32 fixed            |       | "⋯" 24×24, shown on row hover and focus-within, always in the DOM                                                                                                                 |
 
 Default visible order: ID, Name, Owner, Status, Start, End, % done, Effort MD, Duration,
-Days left, Co-owner, Predecessors, Tags. Hidden: ADO, Sprint, DevOps. Widths drag from a
+Days left, Co-owner, Predecessors, Tags. Hidden: ADO, Sprint, DevOps, Successors. Widths drag from a
 24px hit zone at each header's right edge (1px line on hover), double-click resets;
-stored per user per board (D15). Column visibility via the "Columns" menu (header
-corner, and the board "⋯" menu).
+stored per user per board (D15). Column visibility via the "Columns" menu, a
+multi-select checkbox list that applies live, opened from three places that share one
+menu: the labelled "Columns" button in the toolbar (Table and Split; icon only below
+1100 px), "Columns…" in the board "⋯" menu, and the header's corner icon. The first
+two never scroll away; the corner icon travels with the split pane's columns. None of
+them shows in Gantt-only. Below the list, "Show default columns" restores the default
+set (disabled while it is showing) and "Reset column widths" drops stored widths.
+Readers may choose columns too: it is a personal view and sends nothing.
+
+The choice is stored with the board's prefs and also as the person's last set
+(`UserPrefs.lastColumns`), which is where a board with no stored prefs starts. A column
+added in a release starts hidden for anyone with a stored choice: `columnsVersion` and
+`COLUMNS_ADDED` in `viewPrefs.ts`. `columnText` (`Table/columns.ts`) is the plain text of
+any column, the base the PDF export uses for the visible set and order (widths stay
+screen-only).
 
 ### 5.3 Header cells
 
@@ -950,6 +964,17 @@ Keys: arrows by day, PageUp/PageDown by month, Shift+PageUp/PageDown by year, Ho
 week start/end, Enter chooses, Esc closes and returns focus to the field. Footer: "Today"
 and "Clear" ghost buttons. States: disabled (reader: renders text), error (deficit
 border plus message), loading (n/a).
+
+End minimum (RQ-0014): an End field on a leaf that is not a milestone passes its row's
+Start as `min` and `openAt`. The calendar opens on End when End is set and on or after
+Start, otherwise on Start's month with focus on the Start day (today only when neither
+exists). Every day before Start is styled and announced like a non-working day
+(`aria-disabled`, struck through, ", before the start date"); choosing one, or "Today"
+when today is before Start, is refused with "The end date cannot be before the start
+date." The Start day itself can be chosen. Typed text is not checked against `min`: the
+store refuses it with the same sentence, and the server and database reject a reversed
+range regardless. Start has no maximum, because moving Start past End shifts End to keep
+the working-day duration. Milestones and containers are unchanged.
 
 ### 6.4 Avatar (`ui/Avatar`)
 
@@ -1281,6 +1306,7 @@ listed as `item|items`); never concatenate fragments across these strings.
 | Baseline select       | No baseline · {name} · Save baseline… · Delete baseline…                                                                                                                                          |
 | Save baseline popover | Name (label) · Baseline {d Mon yyyy} (default) · Saves today's start, end, effort, status and % for every row. · Save baseline · Cancel                                                           |
 | Tooltips              | Undo (Ctrl+Z) · Redo (Ctrl+Shift+Z) · Search this board (/) · Fit the whole board · Show the critical path: items with no slack · Show dependency arrows                                          |
+| Columns menu items    | Columns (toolbar button) · Columns… (board menu) · {column} (checkbox) · Show default columns · Reset column widths                                                                               |
 | Columns menu footer   | Switch to Table view to see every column.                                                                                                                                                         |
 | Selection bar         | {N} selected · Copy · Cut · Duplicate · Delete · Owner · Co-owner · Status · Tags · Shift dates · Clear selection                                                                                 |
 | Shift dates popover   | Shift {N} row\|rows by · working days · Later · Earlier · Shift dates                                                                                                                             |

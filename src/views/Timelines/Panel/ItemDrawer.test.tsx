@@ -2,6 +2,7 @@
 // read, containers are calculated, dependencies go through the store.
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BoardProvider, WorkspaceProvider, createWorkspaceStore } from '@/state/timelines';
@@ -26,9 +27,14 @@ const rows = () => [
 
 async function mount(
   ui: (store: Awaited<ReturnType<typeof loadedStore>>) => ReactNode,
-  opts: { read?: boolean; deps?: ReturnType<typeof dep>[] } = {},
+  opts: { read?: boolean; deps?: ReturnType<typeof dep>[]; rows?: ReturnType<typeof rows> } = {},
 ) {
-  const h = await loadedStore(rows(), opts.deps ?? [], {}, opts.read ? { access: READ } : {});
+  const h = await loadedStore(
+    opts.rows ?? rows(),
+    opts.deps ?? [],
+    {},
+    opts.read ? { access: READ } : {},
+  );
   const ws = createWorkspaceStore({ api: h.server.api });
   await ws.getState().load();
   const view = render(
@@ -55,6 +61,29 @@ describe('ItemDrawer', () => {
     fireEvent.blur(name);
     expect(h.store.getState().rows.get('a')?.name).toBe('Quay wall east');
     await waitFor(() => expect(h.store.getState().save.pending).toBe(0));
+  });
+
+  it('opens the End calendar on the Start month and refuses an earlier day', async () => {
+    const { h } = await mount(() => <ItemDrawer rowId="c" onClose={() => undefined} canEdit />, {
+      rows: [
+        ...rows(),
+        leaf('c', 'g', null, null, { num: 4, name: 'Bollards', start: '2027-02-26' }),
+      ],
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Choose end' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
+    expect(within(dialog).getByText('February 2027')).toBeInTheDocument();
+    const early = within(dialog).getByRole('button', {
+      name: '24 February 2027, before the start date',
+    });
+    expect(early).toHaveAttribute('aria-disabled', 'true');
+    await user.click(early);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The end date cannot be before the start date.',
+    );
+    expect(h.store.getState().rows.get('c')?.end).toBeNull();
+    expect(h.store.getState().save.pending).toBe(0);
   });
 
   it('shows a store refusal on the status line', async () => {

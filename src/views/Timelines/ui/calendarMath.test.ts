@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   addMonths,
+  initialFocus,
   isoOf,
   monthCells,
   monthTitle,
@@ -40,5 +41,28 @@ describe('calendarMath', () => {
     expect(isoOf(2026, 11, 18)).toBe('2026-12-18');
     expect(partsOf('2026-12-18')).toEqual({ y: 2026, m0: 11, d: 18 });
     expect(monthTitle(2026, 11)).toBe('December 2026');
+  });
+
+  describe('initialFocus', () => {
+    const today = '2026-12-22';
+    it('opens on the value when it is present and not below min', () => {
+      expect(initialFocus('2027-03-10', '2027-02-26', '2027-02-26', today)).toBe('2027-03-10');
+      expect(initialFocus('2027-02-26', '2027-02-26', '2027-02-26', today)).toBe('2027-02-26');
+      expect(initialFocus('2025-05-05', null, null, today)).toBe('2025-05-05');
+    });
+
+    it('opens on openAt, then min, when the value is below min', () => {
+      expect(initialFocus('2027-01-04', '2027-02-26', '2027-02-26', today)).toBe('2027-02-26');
+      expect(initialFocus('2027-01-04', '2027-02-26', null, today)).toBe('2027-02-26');
+    });
+
+    it('opens on openAt when there is no value', () => {
+      expect(initialFocus(null, null, '2027-02-26', today)).toBe('2027-02-26');
+      expect(initialFocus(null, '2027-02-26', null, today)).toBe('2027-02-26');
+    });
+
+    it('falls back to today with nothing at all', () => {
+      expect(initialFocus(null, null, null, today)).toBe(today);
+    });
   });
 });

@@ -3,8 +3,14 @@
 // The board toolbar (design.md §3.3, §11.3): one 40 px row of 32 px controls.
 //
 // LEFT GROUP, ALWAYS: Undo, Redo, the view switch, search, Filters, Clear filters,
-// the sort chip, Levels 1 2 3 (ui/LevelButtons.tsx, shared with Portfolio) and
-// New item (writers).
+// Columns (Table and Split only), the sort chip, Levels 1 2 3 (ui/LevelButtons.tsx,
+// shared with Portfolio) and New item (writers).
+//
+// COLUMNS IS A LABELLED BUTTON, NOT ONLY THE HEADER ICON (RQ-0007). It opens the
+// board's one Columns menu (BoardPage owns it). The table header's corner icon
+// scrolls away with the split pane's columns; this one never does. It is absent
+// in Gantt-only, where the table shows Name alone, and readers have it too: the
+// column set is a personal view and sends nothing.
 //
 // THE SORT CHIP IS THE SORT'S HOME. A column sort lives in a header button, and a
 // layout can hide that header (Gantt-only) or scroll it away (split), so the state
@@ -20,8 +26,8 @@
 //
 // WIDTH DECIDES IN CODE, not CSS (hooks/useElementWidth.ts): exactly one of the
 // two variants is in the DOM. Below 1100 the search field collapses to an icon
-// button that expands it in place, and New item drops its label to a plus with an
-// accessible name.
+// button that expands it in place, and New item and Columns drop their labels to
+// their icons with an accessible name.
 //
 // READERS get no New item and no baseline save/delete; everything that only reads
 // (view, search, filters, levels, zoom, today) stays.
@@ -53,6 +59,7 @@ import { PeopleFilter } from '../ui/PersonPicker';
 import type { GanttApi } from '../Gantt/ganttApi';
 import { BaselineSaveDialog } from './BaselineSaveDialog';
 import {
+  ColumnsIcon,
   FilterIcon,
   FitIcon,
   PlusIcon,
@@ -85,6 +92,9 @@ export interface BoardToolbarProps {
   apiRef: RefObject<GanttApi | null>;
   baselines: readonly TlBaselineMeta[];
   onNewItem(): void;
+  /** Open the board's Columns menu at this trigger. */
+  onColumns(anchor: HTMLElement): void;
+  columnsMenuOpen: boolean;
   onShowShortcuts(): void;
   onBaselineSaved(name: string, id: string | null): void;
   handleRef?: Ref<ToolbarHandle>;
@@ -225,6 +235,8 @@ export function BoardToolbar(props: BoardToolbarProps) {
     apiRef,
     baselines,
     onNewItem,
+    onColumns,
+    columnsMenuOpen,
     onShowShortcuts,
     onBaselineSaved,
   } = props;
@@ -406,6 +418,22 @@ export function BoardToolbar(props: BoardToolbarProps) {
           <Button variant="ghost" size="sm" onClick={() => setPrefs({ filter: {} })}>
             Clear filters ({facets})
           </Button>
+        ) : null}
+
+        {view !== 'gantt' ? (
+          <button
+            type="button"
+            className="ui-btn ui-btn--secondary ui-btn--sm"
+            aria-label="Columns"
+            title="Choose the columns to show"
+            aria-haspopup="menu"
+            aria-expanded={columnsMenuOpen}
+            disabled={disabled}
+            onClick={(e) => onColumns(e.currentTarget)}
+          >
+            <ColumnsIcon />
+            {compact ? null : 'Columns'}
+          </button>
         ) : null}
 
         {prefs.sort ? (
