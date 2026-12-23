@@ -931,7 +931,7 @@ test.describe('export', () => {
     await expect(head).toBeHidden();
 
     // Hide Owner, collapse to level 1.
-    await page.getByRole('button', { name: 'Columns', exact: true }).click();
+    await toolbar.getByRole('button', { name: 'Columns', exact: true }).click();
     await page.getByRole('menuitemcheckbox', { name: 'Owner', exact: true }).click();
     await page.keyboard.press('Escape');
     await expect(header('owner')).toHaveCount(0);
