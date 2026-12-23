@@ -418,10 +418,10 @@ test.describe('what a reader is shown on a board', () => {
       });
     });
 
-    test('has no New board button on the list', async ({ page }) => {
+    test('has no New project plan button on the list', async ({ page }) => {
       await page.goto(TIMELINES_URL);
       await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'New board' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'New project plan' })).toHaveCount(0);
     });
   });
 

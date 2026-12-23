@@ -47,8 +47,9 @@ export const CSV_HEADER = [
   'ADO',
 ] as const;
 
-const BOM = '\uFEFF';
-const CRLF = '\r\n';
+// Exported for the roster export (server/team/rosterCsv.ts), which shares this format.
+export const BOM = '\uFEFF';
+export const CRLF = '\r\n';
 
 /** A cell a spreadsheet would run as a formula gets a leading apostrophe. */
 export function defuse(cell: string): string {

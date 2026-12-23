@@ -378,3 +378,111 @@ describe('GanttPane: grab to pan', () => {
     expect(sc.scrollLeft).toBe(300);
   });
 });
+
+describe('GanttPane: its own horizontal bar (RQ-0011)', () => {
+  /** The harness scroller is the pane's parent. */
+  const scrollerOf = (c: HTMLElement) =>
+    c.querySelector<HTMLElement>('.tl-gantt')?.parentElement as HTMLElement;
+  const proxyOf = (c: HTMLElement) => {
+    const el = c.querySelector<HTMLElement>('.tl-gantt__hscroll');
+    if (!el) throw new Error('no Gantt proxy bar');
+    return el;
+  };
+  /** Fire a scroll event and let the rAF-throttled listener run. */
+  async function scrolled(el: HTMLElement) {
+    await act(async () => {
+      el.dispatchEvent(new Event('scroll'));
+      await new Promise((r) => setTimeout(r, 40));
+    });
+  }
+
+  it('renders after the body, hidden from assistive tech, with a pane-wide spacer', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const pane = container.querySelector<HTMLElement>('.tl-gantt') as HTMLElement;
+    const bar = proxyOf(container);
+    expect(bar).toHaveAttribute('aria-hidden', 'true');
+    expect(bar).toHaveAttribute('tabindex', '-1');
+    expect(bar.previousElementSibling).toHaveClass('tl-gantt__body');
+    const spacer = bar.querySelector<HTMLElement>('.tl-gantt__hscroll-spacer');
+    expect(spacer?.style.width).toBe(pane.style.width);
+    expect(parseFloat(pane.style.width)).toBeGreaterThan(0);
+  });
+
+  it('moving the bar moves the scroller, and moving the scroller moves the bar', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const sc = scrollerOf(container);
+    const bar = proxyOf(container);
+
+    bar.scrollLeft = 240;
+    await scrolled(bar);
+    expect(sc.scrollLeft).toBe(240);
+    // The scroller's echo of that write does not drag the bar anywhere.
+    bar.scrollLeft = 260;
+    await scrolled(sc);
+    expect(bar.scrollLeft).toBe(260);
+
+    sc.scrollLeft = 90;
+    await scrolled(sc);
+    expect(bar.scrollLeft).toBe(90);
+  });
+
+  it('unmount removes both scroll listeners', async () => {
+    const h = await loadedStore(rows());
+    const { container, unmount } = await mount(h, true);
+    const sc = scrollerOf(container);
+    const bar = proxyOf(container);
+    const offSc = vi.spyOn(sc, 'removeEventListener');
+    const offBar = vi.spyOn(bar, 'removeEventListener');
+    unmount();
+    expect(offSc).toHaveBeenCalledWith('scroll', expect.any(Function));
+    expect(offBar).toHaveBeenCalledWith('scroll', expect.any(Function));
+  });
+});
+
+describe('GanttPane: sideways wheel (RQ-0011)', () => {
+  const scrollerOf = (c: HTMLElement) =>
+    c.querySelector<HTMLElement>('.tl-gantt')?.parentElement as HTMLElement;
+  function wheel(target: Element, init: WheelEventInit): WheelEvent {
+    const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init });
+    act(() => {
+      target.dispatchEvent(e);
+    });
+    return e;
+  }
+
+  it('Shift+wheel moves the scroller sideways and cancels the browser scroll', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const sc = scrollerOf(container);
+    sc.scrollLeft = 50;
+    const body = container.querySelector('.tl-gantt__body') as HTMLElement;
+    const e = wheel(body, { deltaY: 100, shiftKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    expect(sc.scrollLeft).toBe(150);
+  });
+
+  it('a vertical wheel is left to the shared scroller', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true);
+    const sc = scrollerOf(container);
+    sc.scrollLeft = 50;
+    const body = container.querySelector('.tl-gantt__body') as HTMLElement;
+    const e = wheel(body, { deltaY: 100 });
+    expect(e.defaultPrevented).toBe(false);
+    expect(sc.scrollLeft).toBe(50);
+  });
+
+  it('Ctrl+wheel still zooms and does not scroll', async () => {
+    const h = await loadedStore(rows());
+    const { container, setPrefs } = await mount(h, true);
+    const sc = scrollerOf(container);
+    sc.scrollLeft = 50;
+    const body = container.querySelector('.tl-gantt__body') as HTMLElement;
+    const e = wheel(body, { deltaY: -100, deltaX: 40, ctrlKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    expect(setPrefs).toHaveBeenCalledWith(expect.objectContaining({ zoom: expect.any(Number) }));
+    expect(sc.scrollLeft).toBe(50);
+  });
+});

@@ -201,6 +201,7 @@
   position: sticky;
   inset-inline-start: var(--tl-split-w, 0);
   z-index: 4;
+  flex: none;
   inline-size: 1px;
   background: var(--tl-grid-strong);
   cursor: col-resize;
@@ -1001,8 +1002,9 @@
   display: contents;
 }
 
-/* The one 2D scroller: both panes live in it, so vertical scroll is shared and no
-   scroll listener exists anywhere. */
+/* The one 2D scroller: both panes live in it, so vertical scroll is shared. One
+   scroll listener exists, and only to keep the Gantt's own horizontal bar on it
+   (GanttHScroll.tsx, design.md §3.3). */
 .tl-root .tl-board__scroller {
   min-block-size: 320px;
   overflow: auto;
@@ -1013,10 +1015,28 @@
   background: var(--c-surface);
 }
 
+/* A FLEX ROW, NOT A GRID (RQ-0011). A sticky grid item cannot leave its grid area,
+   so the sticky table pane slid away with the board's sideways scroll. Here the row
+   is the sticky containing block, and max-content makes it as wide as both panes, so
+   the table pane and the splitter pin at the scroller's left edge however far the
+   Gantt scrolls. */
 .tl-root .tl-board__panes {
-  display: grid;
+  display: flex;
+  inline-size: max-content;
   min-inline-size: 100%;
-  align-items: start;
+  align-items: flex-start;
+}
+
+/* One horizontal bar per side (RQ-0011). In Split and Gantt on a fine pointer the
+   scroller's native horizontal bar ran under the table pane too; it is hidden, and
+   the table and the Gantt each draw their own proxy (.tl-hscroll, .tl-gantt__hscroll).
+   `hidden` keeps it a scroll container: scrollLeft, sticky and the native vertical
+   bar all still work. Coarse pointers keep `auto` and pan natively. `screen` only,
+   so the print rule below still wins. */
+@media screen and (hover: hover), screen and (pointer: fine) {
+  .tl-root .tl-board__scroller:is([data-layout='split'], [data-layout='gantt']) {
+    overflow-x: hidden;
+  }
 }
 
 .tl-root .tl-skelrows {

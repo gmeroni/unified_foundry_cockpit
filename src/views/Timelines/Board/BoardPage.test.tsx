@@ -234,6 +234,23 @@ describe('BoardFrame, ready', () => {
     expect(screen.queryByTestId('strip')).not.toBeInTheDocument();
   });
 
+  it('the panes are a flex row (no grid columns) and the scroller carries the layout', async () => {
+    // RQ-0011: a sticky grid item cannot leave its grid area, so the table pane slid
+    // away under the board's sideways scroll. The CSS keys overflow-x off data-layout.
+    const h = await loadedStore(rows());
+    await mount(h);
+    const scroller = document.querySelector<HTMLElement>('.tl-board__scroller');
+    const panes = document.querySelector<HTMLElement>('.tl-board__panes');
+    expect(scroller).toHaveAttribute('data-layout', 'split');
+    expect(panes?.style.gridTemplateColumns).toBe('');
+    expect(panes?.getAttribute('style')).not.toMatch(/grid-template-columns/);
+    expect(panes?.style.getPropertyValue('--tl-split-w')).toMatch(/^\d+px$/);
+    await userEvent.click(screen.getByRole('tab', { name: 'Gantt' }));
+    expect(scroller).toHaveAttribute('data-layout', 'gantt');
+    await userEvent.click(screen.getByRole('tab', { name: 'Table' }));
+    expect(scroller).toHaveAttribute('data-layout', 'table');
+  });
+
   it('a reader gets View only, no New item, no rename, and panes told they cannot edit', async () => {
     const h = await loadedStore(rows(), [], {}, { access: READ });
     await mount(h, READ);

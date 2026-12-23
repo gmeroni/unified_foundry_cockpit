@@ -11,6 +11,10 @@
  * empty = no date) reaches `onCommit`, so the store never sees a text it must
  * argue with. Other refusals (end before start, a container) come from the
  * store's own reply to `onCommit`'s caller.
+ *
+ * `defaultOpen` mounts the field with the calendar already open: a pointer start
+ * from a grid cell (RQ-0010). The field still takes focus first, so it is the
+ * calendar's opener and Esc hands focus back to it.
  */
 
 import { useId, useRef, useState } from 'react';
@@ -32,6 +36,8 @@ export interface DateInputProps {
   disabled?: boolean;
   id?: string;
   autoFocus?: boolean;
+  /** Mount with the calendar open (only seeds the initial state). */
+  defaultOpen?: boolean;
   /** Message to show under the field from the caller (a store refusal). */
   error?: string | null;
   /**
@@ -54,13 +60,14 @@ export function DateInput({
   disabled = false,
   id,
   autoFocus = false,
+  defaultOpen = false,
   error = null,
   initialText = null,
 }: DateInputProps) {
   const shown = formatDate(value, format);
   const [draft, setDraft] = useState<string | null>(initialText);
   const [message, setMessage] = useState<string | null>(null);
-  const [calOpen, setCalOpen] = useState(false);
+  const [calOpen, setCalOpen] = useState(defaultOpen);
   const [calAnchor, setCalAnchor] = useState<HTMLButtonElement | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const autoId = useId();

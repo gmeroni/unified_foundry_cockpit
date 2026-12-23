@@ -10,10 +10,14 @@
  * (and the shown baseline), never from the visible entries, so collapsing or
  * filtering never moves a bar (axis.ts).
  *
- * NO SCROLL LISTENER ANYWHERE. Vertical scroll is shared because there is one
- * scroller; horizontal position is set by assigning `scroller.scrollLeft`
+ * ONE SCROLL LISTENER, AND ONLY ONE. Vertical scroll is shared because there is
+ * one scroller; horizontal position is set by assigning `scroller.scrollLeft`
  * (accounting for the sticky table gutter, `tableWidth`), and remembered on
- * `scrollend` (useGanttView.ts). Sticky parts are CSS.
+ * `scrollend` (useGanttView.ts). Sticky parts are CSS. The exception is the
+ * Gantt's own horizontal bar (GanttHScroll.tsx, RQ-0011): the scroller's native
+ * bar is hidden in Split and Gantt because it ran under the table too, and the
+ * proxy that replaces it has to follow every way the Gantt moves, so it listens
+ * to the scroller, passively and rAF-throttled. Nothing else may.
  *
  * PAINT ORDER WITHOUT STACKING CONTEXTS. The pane isolates itself (so the
  * table gutter covers it as one unit), and inside it row boxes are positioned
@@ -72,6 +76,7 @@ import {
 import { BAR_INSTRUCTIONS, formatDay, formatDayLong } from './describe';
 import { GanttArrows } from './GanttArrows';
 import { GanttHeader } from './GanttHeader';
+import { GanttHScroll } from './GanttHScroll';
 import { GanttRow } from './GanttRow';
 import { GanttTip } from './GanttTip';
 import { createCell } from './ganttApi';
@@ -449,6 +454,12 @@ export function GanttPane({
           </div>
         )}
       </div>
+      <GanttHScroll
+        scroller={scroller}
+        tableWidth={tableWidth}
+        paneWidth={axis.width}
+        viewWidth={viewWidth ?? 0}
+      />
       {canEdit && (
         <p id={instrId} className="tl-gantt__sr">
           {BAR_INSTRUCTIONS}

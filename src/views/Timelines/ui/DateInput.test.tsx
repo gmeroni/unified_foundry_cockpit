@@ -69,6 +69,33 @@ describe('DateInput', () => {
     expect(onCommit).toHaveBeenCalledWith('2026-03-09');
   });
 
+  it('opens the calendar on mount with defaultOpen, and Esc hands focus back to the field', async () => {
+    const user = userEvent.setup();
+    render(
+      <DateInput
+        value="2026-03-04"
+        onCommit={vi.fn()}
+        format="iso"
+        mask={31}
+        label="Start"
+        // eslint-disable-next-line jsx-a11y/no-autofocus
+        autoFocus
+        defaultOpen
+      />,
+    );
+    expect(await screen.findByRole('dialog', { name: 'Choose start' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Choose start' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Start' })).toHaveFocus();
+  });
+
+  it('keeps the calendar closed on mount without defaultOpen', () => {
+    render(
+      <DateInput value="2026-03-04" onCommit={vi.fn()} format="iso" mask={31} label="Start" />,
+    );
+    expect(screen.queryByRole('dialog', { name: 'Choose start' })).toBeNull();
+  });
+
   it('renders text only when disabled', () => {
     render(
       <DateInput

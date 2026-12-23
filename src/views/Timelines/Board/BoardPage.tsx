@@ -6,6 +6,15 @@
 // align by construction), the one 2D scroller, the splitter, the header, toolbar,
 // selection bar, item drawer, shortcuts and the board-level banners.
 //
+// THE PANES ARE A FLEX ROW, NOT A GRID (RQ-0011). A sticky grid item is held inside
+// its own grid area, and the table's column was exactly the table's width, so the
+// sticky table pane had no room to stick: the board's sideways scroll slid it left
+// while its sticky ID and Name cells stayed put and the other columns ran under them.
+// In a flex row the whole row is the sticky containing block and the pane pins. The
+// scroller carries `data-layout` because its horizontal overflow depends on it: Split
+// and Gantt hide the native bar on fine pointers and each pane has its own (timelines.css,
+// GanttHScroll.tsx).
+//
 // THE STORE POLLS ITSELF. BoardProvider mounts `useBoardSync`; this frame does not
 // call it again (two pollers would double every request).
 //
@@ -316,9 +325,6 @@ export function BoardFrame({ boardId }: { boardId: string }) {
   const showLinkButton = canLinkQuotation && links.length === 0;
   const goneBySomeoneElse = goneEvent !== null;
 
-  const gridTemplate =
-    view === 'split' || view === 'gantt' ? `${tableWidth}px 1px max-content` : '1fr';
-
   return (
     <div className="tl-board">
       <BoardHeader
@@ -419,16 +425,11 @@ export function BoardFrame({ boardId }: { boardId: string }) {
         }
       />
 
-      <div className="tl-board__scroller" ref={scrollerRef}>
+      <div className="tl-board__scroller" ref={scrollerRef} data-layout={view}>
         <div
           className="tl-board__panes"
           data-layout={view}
-          style={
-            {
-              gridTemplateColumns: gridTemplate,
-              '--tl-split-w': `${tableWidth}px`,
-            } as CSSProperties
-          }
+          style={{ '--tl-split-w': `${tableWidth}px` } as CSSProperties}
         >
           <TablePane
             model={model}

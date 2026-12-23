@@ -41,6 +41,7 @@ import {
   SEEDED_ROW_NAMES,
   test,
   timelinesApi,
+  tlId,
   workday,
   type SeededBoard,
 } from './fixtures';
@@ -156,10 +157,10 @@ test.describe('the board list', () => {
     const renamed = `${name} renamed`;
     await page.goto(TIMELINES_URL);
 
-    await page.getByRole('button', { name: 'New board' }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'New board' });
+    await page.getByRole('button', { name: 'New project plan' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'New project plan' });
     await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
-    await dialog.getByRole('button', { name: 'Create board' }).click();
+    await dialog.getByRole('button', { name: 'Create project plan' }).click();
     // Creating opens the new, empty board.
     await expect(page).toHaveURL(/\/timelines\/[A-Za-z0-9_-]{8,}$/);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
@@ -309,6 +310,146 @@ test.describe('the board page', () => {
     await expect(statusCells.first()).toBeVisible();
     await expect(page.locator('[data-bar-id]')).toHaveCount(0);
   });
+
+  // RQ-0011. The board scroller's own native horizontal bar used to slide the whole
+  // table pane left while the sticky ID and Name cells stayed put, so the other
+  // columns slid under them and then they vanished. Each side now has its own bar.
+  test('split view: the table and the Gantt scroll sideways on their own, and ID and Name stay pinned', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Sideways');
+    // Twenty more dated items, so the body overflows vertically and the axis is wide.
+    const { rev } = await readTlBoard(api, board.id);
+    await applyTlOps(
+      api,
+      board.id,
+      Array.from({ length: 20 }, (_, i) => ({
+        kind: 'row.create' as const,
+        row: {
+          id: tlId('r'),
+          parentId: board.rows.gBuild,
+          level: 2 as const,
+          position: 3000 + i * 10,
+          name: `Berth ${i + 1}`,
+          start: workday(-60 + i * 3),
+          end: workday(60 + i * 3),
+        },
+      })),
+      rev,
+    );
+    await openBoard(page, board);
+    const id = board.rows.kickoff;
+    await expect(barOf(page, id)).toBeVisible();
+
+    interface Box {
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+    }
+    interface Geo {
+      grid: Box;
+      num: Box;
+      name: Box;
+      owner: Box;
+      trow: Box;
+      grow: Box;
+      scrollLeft: number;
+      /** The scroller's inner left edge (past its border). */
+      edge: number;
+      tableProxy: number | null;
+      ganttProxy: Box | null;
+      ganttProxyLeft: number | null;
+    }
+    // Whole-expression strings (an IIFE), because the e2e tsconfig has no DOM lib.
+    const geo = (): Promise<Geo> =>
+      page.evaluate<Geo>(`(() => {
+        const q = (s) => document.querySelector(s);
+        const box = (el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, w: r.width, h: r.height };
+        };
+        const row = q('[role="treegrid"] [data-row-id="${id}"]');
+        const cell = (c) => box(row.querySelector('[data-col="' + c + '"]'));
+        const tp = q('.tl-hscroll');
+        const gp = q('.tl-gantt__hscroll');
+        const sc = q('.tl-board__scroller');
+        return {
+          edge: sc.getBoundingClientRect().x + sc.clientLeft,
+          grid: box(q('[role="treegrid"]')),
+          num: cell('num'),
+          name: cell('name'),
+          owner: cell('owner'),
+          trow: box(row),
+          grow: box(q('.tl-gantt__row[data-row-id="${id}"]')),
+          scrollLeft: sc.scrollLeft,
+          tableProxy: tp ? tp.scrollLeft : null,
+          ganttProxy: gp ? box(gp) : null,
+          ganttProxyLeft: gp ? gp.scrollLeft : null,
+        };
+      })()`);
+    /** The data-col of whatever is painted at (x, y), or null. */
+    const colAt = (x: number, y: number): Promise<string | null> =>
+      page.evaluate<string | null>(`(() => {
+        const el = document.elementFromPoint(${x}, ${y});
+        const c = el && el.closest('[data-col]');
+        return c ? c.getAttribute('data-col') : null;
+      })()`);
+    const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+
+    // The Gantt opens on today, already scrolled; the table stays at the scroller's edge.
+    const open = await geo();
+    expect(open.scrollLeft).toBeGreaterThan(0);
+    near(open.grid.x, open.edge);
+    await page.evaluate(`document.querySelector('.tl-board__scroller').scrollLeft = 0`);
+    await expect.poll(async () => (await geo()).scrollLeft).toBe(0);
+    const before = await geo();
+    near(before.grid.x, before.edge);
+    expect(before.tableProxy).toBe(0);
+
+    // A: a sideways wheel over the Gantt moves the Gantt and nothing in the table.
+    await page.mouse.move(before.grid.x + before.grid.w + 120, before.grow.y + before.grow.h / 2);
+    await page.mouse.wheel(600, 0);
+    await expect.poll(async () => (await geo()).scrollLeft).toBeGreaterThan(0);
+    const a = await geo();
+    near(a.grid.x, before.grid.x);
+    near(a.num.x, before.num.x);
+    near(a.name.x, before.name.x);
+    expect(a.name.x + a.name.w).toBeLessThanOrEqual(a.owner.x + 1);
+    expect(a.tableProxy).toBe(0);
+    // The Gantt's own bar follows the scroller.
+    await expect.poll(async () => (await geo()).ganttProxyLeft).toBe(a.scrollLeft);
+
+    // B: a sideways wheel over the table moves only its non-frozen columns.
+    await page.mouse.move(a.owner.x + a.owner.w / 2, a.owner.y + a.owner.h / 2);
+    await page.mouse.wheel(400, 0);
+    await expect.poll(async () => (await geo()).tableProxy ?? 0).toBeGreaterThan(0);
+    const b = await geo();
+    expect(b.owner.x).toBeLessThan(a.owner.x);
+    near(b.num.x, a.num.x);
+    near(b.name.x, a.name.x);
+    expect(b.scrollLeft).toBe(a.scrollLeft);
+    const midY = b.name.y + b.name.h / 2;
+    expect(await colAt(b.num.x + b.num.w / 2, midY)).toBe('num');
+    expect(await colAt(b.name.x + b.name.w / 2, midY)).toBe('name');
+    const past = await colAt(b.name.x + b.name.w + 2, midY);
+    expect(past).not.toBeNull();
+    expect(['num', 'name']).not.toContain(past);
+
+    // Vertical scroll is still one shared scroll: the rows stay level.
+    near(b.trow.y, b.grow.y);
+    await page.evaluate(`document.querySelector('.tl-board__scroller').scrollTop = 64`);
+    await expect.poll(async () => (await geo()).trow.y).toBeLessThan(b.trow.y);
+    const c = await geo();
+    near(c.trow.y, c.grow.y);
+
+    // One bar per side: the Gantt's starts at the splitter, none runs under the table.
+    expect(c.ganttProxy).not.toBeNull();
+    expect((c.ganttProxy as Box).x).toBeGreaterThanOrEqual(c.grid.x + c.grid.w - 1);
+  });
 });
 
 // ===========================================================================
@@ -341,10 +482,15 @@ test.describe('editing in the table', () => {
       .poll(async () => (await serverRow(api, board, 'pipeline')).status)
       .toBe('in-progress');
 
-    // DATE: a Saturday is refused with the reason, and nothing is written.
+    // DATE: one click opens the editor with the calendar open (RQ-0010); Esc closes the
+    // calendar and leaves the text field. A Saturday is refused, and nothing is written.
     const writes = countOpsWrites(page);
-    await tableCell(page, board.rows.audit, 'start').dblclick();
+    await tableCell(page, board.rows.audit, 'start').click();
+    await expect(page.getByRole('dialog', { name: 'Choose start' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Choose start' })).toBeHidden();
     const start = page.getByRole('textbox', { name: 'Start' });
+    await expect(start).toBeFocused();
     await start.fill(uiDate(nextSaturday()));
     await page.keyboard.press('Enter');
     await expect(page.getByRole('alert').filter({ hasText: /Saturdays and Sundays/ })).toHaveText(

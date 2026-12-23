@@ -230,7 +230,7 @@ export function HomePage() {
             </label>
             {canWrite ? (
               <Button className="tl-home__new" onClick={() => setDialog({ kind: 'new' })}>
-                New board
+                New project plan
               </Button>
             ) : null}
           </>
@@ -284,9 +284,9 @@ export function HomePage() {
 
       {dialog?.kind === 'new' ? (
         <BoardNameDialog
-          title="New board"
+          title="New project plan"
           initial=""
-          submitLabel="Create board"
+          submitLabel="Create project plan"
           busy={busy}
           error={dialogError}
           onSubmit={(n) => void submitName(n)}

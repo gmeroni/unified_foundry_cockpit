@@ -241,7 +241,7 @@ It carries navigation only. No save state, no board controls.
 54 items are overdue across 9 boards                                   h1 28/300, 40
 16 boards · 467 items · 31 due in the next 14 days                     14 muted, 20
                                                                           16
-│ List │ Portfolio │  ⌕ Find a board            ☐ Show archived (2)   [+ New board]  ⋯   40
+│ List │ Portfolio │  ⌕ Find a board     ☐ Show archived (2)   [+ New project plan]  ⋯   40
                                                                           12
 ┌───────────────────────────────────────────────────────────────────────────────┐ r12 keyline
 │ ⠿  Board ↓           Lead          Dates                  % done        Overdue  Due in 14 d  Items  Quotations          ⋯ │ 40
@@ -268,7 +268,7 @@ It carries navigation only. No save state, no board controls.
   menu offers "Restore board".
 - Row menu (writers): Open, Rename, Duplicate…, Move up, Move down, Archive board,
   Delete board…. Readers: Open, Export CSV.
-- Home "⋯" (right of New board): Deleted boards (writers), Workspace settings (admin).
+- Home "⋯" (right of New project plan): Deleted boards (writers), Workspace settings (admin).
 
 **Portfolio** replaces the table with a read-only Gantt (§4) of every board:
 
@@ -379,14 +379,37 @@ Ends 30 Apr 2027 with 13 items late · Lead Person A · 46% done                
 
 **Body**: one 2D scroller (`overflow: auto; overscroll-behavior: contain;
 scroll-axis-lock: none`, 2d-panning.md), `--r-card`, `--keyline`, `--c-surface` ground.
-Inside it, two real blocks side by side (`display: grid; grid-template-columns:
-var(--tl-split) max-content`): the table pane (the treegrid) and the Gantt pane (the
-bar group). Both render the same row list in the same order at the same fixed heights
-(32/36), so rows align by construction, vertical scroll is shared because there is only
-one scroller, and no scroll listener exists anywhere (plan §7.5). The roles stay on real
-boxes: no `display: contents` on an element with a role, which some engines still drop
-from the accessibility tree. The table pane is the sticky opaque gutter
-(`position: sticky; left: 0`, house `.pt-g` rule, `z-index` above bars). Both
+Inside it, two real blocks side by side in a **flex row** (`display: flex;
+inline-size: max-content; min-inline-size: 100%`): the table pane (the treegrid), the
+1px splitter and the Gantt pane (the bar group). Not a grid: a sticky grid item is
+held inside its own grid area, so a grid column exactly the table's width left the
+pane no room to stick and the whole pane slid left under the board's sideways scroll
+while its sticky ID and Name cells stayed put (RQ-0011; the table rows are flex for
+the same reason, table.css). Both panes render the same row list in the same order at
+the same fixed heights (32/36), so rows align by construction and vertical scroll is
+shared because there is only one scroller. The roles stay on real boxes: no
+`display: contents` on an element with a role, which some engines still drop from the
+accessibility tree. The table pane is the sticky opaque gutter
+(`position: sticky; left: 0`, house `.pt-g` rule, `z-index` above bars), pinned at the
+scroller's left edge.
+
+**One horizontal bar per side** (RQ-0011). In Split and Gantt on a fine pointer
+(`(hover: hover), (pointer: fine)`) the scroller is `overflow-x: hidden`: still a
+scroll container, so `scrollLeft`, sticky and the native vertical bar all work, but
+its native horizontal bar, which ran under the table too, is gone. The table keeps its
+own proxy bar under its scrolling columns (`.tl-hscroll`, `--tl-tx`), and the Gantt
+gets one from the splitter to the board's right edge (`.tl-gantt__hscroll`,
+`GanttHScroll.tsx`), whose range equals the scroller's so it maps 1:1 to
+`scrollLeft`. Sideways wheels and Shift+wheel over the Gantt are moved by its wheel
+handler, because `overflow-x: hidden` blocks the browser's own. Coarse pointers keep
+`overflow-x: auto` and the native bar, and get no Gantt proxy: touch pans natively.
+Table view and print are unchanged.
+
+**One scroll listener, on purpose.** The board had none (plan §7.5). The Gantt proxy
+needs one on the scroller to follow every way the Gantt moves (pan and its glide,
+Today, Go to date, zoom, focus): passive, rAF-throttled, no React state, one
+`scrollLeft` write only when the two differ, and its own echoes dropped. Nothing else
+may listen to scroll; the view memory still reads `scrollLeft` on `scrollend`. Both
 headers are `position: sticky; top: 0` and resolve against the one scroller. Each Gantt
 row is one element spanning the time area with its bars absolutely positioned inside.
 Fixed row heights mean names do not wrap: a long name truncates with an ellipsis and
@@ -777,7 +800,8 @@ move focus out of the grid on commit.
 
 1. **Text (name)**: input in place, value selected; empty refused; max 255.
 2. **Date**: text input in the user's format with a 24×24 calendar button at the cell's
-   right. Accepts the six formats of plan §4.6. Calendar popover: §6.3.
+   right. Accepts the six formats of plan §4.6. Calendar popover: §6.3. A single click
+   opens the editor with the calendar open; Enter/F2/typing open the text field.
 3. **Status**: menu button showing the StatusBadge. Popover menu of `menuitemradio`
    rows, 36px: a 24×10 bar swatch drawn with the real `.tl-bar--*` classes, the status
    icon, the word. Containers get "Auto · {status}" first, a separator, then the four.
@@ -1213,7 +1237,7 @@ listed as `item|items`); never concatenate fragments across these strings.
 | Home h1, no boards     | No boards yet                                                                                                                                                                                                                                                                              |
 | Home note              | {B} boards · {L} items · {D} due in the next 14 days                                                                                                                                                                                                                                       |
 | Home tabs              | List · Portfolio                                                                                                                                                                                                                                                                           |
-| Home toolbar           | Find a board (placeholder) · Show archived ({N}) · New board                                                                                                                                                                                                                               |
+| Home toolbar           | Find a board (placeholder) · Show archived ({N}) · New project plan                                                                                                                                                                                                                        |
 | Home columns           | Board · Lead · Dates · % done · Overdue · Due in 14 d · Items · Effort MD · Quotations                                                                                                                                                                                                     |
 | Home row menu          | Open · Rename · Duplicate… · Move up · Move down · Archive board · Restore board · Delete board… · Export CSV                                                                                                                                                                              |
 | Home "⋯" menu          | Deleted boards · Workspace settings                                                                                                                                                                                                                                                        |
@@ -1314,7 +1338,7 @@ Drawer status line uses the same strings.
 
 | State                | Title                                   | Hint                                                                                                       | Action                    |
 | -------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Home, writer         | No boards yet                           | A board is one plan: groups of items on a timeline. Create one, or ask an admin to import the UF projects. | New board                 |
+| Home, writer         | No boards yet                           | A board is one plan: groups of items on a timeline. Create one, or ask an admin to import the UF projects. | New project plan          |
 | Home, reader         | No boards yet                           | Boards appear here when a writer creates them.                                                             | —                         |
 | Home search          | No board matches “{q}”                  | Check the spelling, or show archived boards.                                                               | Clear search              |
 | Board, writer        | This board has no groups yet            | Groups hold items. Start with one, such as a phase or a workstream.                                        | Add the first group       |
@@ -1337,6 +1361,7 @@ Drawer status line uses the same strings.
 | Delete person              | Title: Delete {name}? · Body: {name} is owner on {a} rows, co-owner on {b} rows and lead of {c} boards. · Reassign to (label) · Nobody: leave those fields empty · Where {new} is already the owner, the co-owner field is cleared. · Reassign and delete · Keep {name} |
 | Delete area                | Title: Delete the area “{name}”? · Body: Its {N} people stay, with no area. · Delete area · Keep area                                                                                                                                                                   |
 | Delete baseline            | Title: Delete the baseline “{name}”? · Body: The plan itself does not change. · Delete baseline · Keep baseline                                                                                                                                                         |
+| Create dialog              | Title: New project plan · Name (label) · Create project plan · Cancel                                                                                                                                                                                                   |
 | Duplicate board            | Title: Duplicate “{name}” · Name (label) · {name} (copy) · Groups only · Groups and items · New ids, internal dependencies remapped, no baselines or ADO ids. · Duplicate board · Cancel                                                                                |
 | Unlink quotation           | applies at once with Undo: "Unlinked {quotation}."                                                                                                                                                                                                                      |
 | Refusal, self link         | An item cannot depend on itself.                                                                                                                                                                                                                                        |
@@ -1464,7 +1489,7 @@ breaks · Not met: the successor starts too early · Today
     (DESIGN rule 12), and scroll the board in a real viewport (sticky parts).
 11. Write every reduced-motion variant next to its motion.
 12. Write header comments that argue the non-obvious (house style), e.g. why the Gantt
-    has no scroll listener.
+    has exactly one scroll listener (its proxy bar, §3.3).
 
 **Do not**
 
