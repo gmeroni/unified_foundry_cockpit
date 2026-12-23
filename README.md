@@ -1,4 +1,4 @@
-# Unified Foundry — Resource & Contract Cockpit
+# Unified Foundry Cockpit
 
 A web app for a delivery lead to reconcile **staffing**, **project demand** and
 **contract value** in one place, instead of across a spreadsheet tangle.

@@ -1,6 +1,6 @@
 @echo off
 REM ============================================================================
-REM  Unified Foundry - Resource & Contract Cockpit : one-click launcher
+REM  Unified Foundry Cockpit : one-click launcher
 REM
 REM  Double-click this file to:
 REM    1. start the Next.js dev server (in its own window), and
@@ -65,7 +65,7 @@ if not exist "node_modules" (
 
 echo Starting the cockpit dev server on port %PORT% ...
 REM scripts/dev.mjs reads the same package.json field, and PORT (set above) wins.
-start "Unified Foundry - dev server" cmd /k "npm run dev"
+start "Unified Foundry Cockpit - dev server" cmd /k "npm run dev"
 
 echo Waiting for %URL% to come up ...
 powershell -NoProfile -Command "$p=%PORT%; for($i=0;$i -lt 60;$i++){ try{ $c=New-Object Net.Sockets.TcpClient; $c.Connect('127.0.0.1',$p); $c.Close(); break } catch { Start-Sleep -Milliseconds 500 } }"

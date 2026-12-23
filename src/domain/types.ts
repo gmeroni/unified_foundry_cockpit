@@ -1,4 +1,4 @@
-// Canonical domain model for the Q3.26 Unified Foundry Resource & Contract Cockpit.
+// Canonical domain model for the Q3.26 Unified Foundry Cockpit.
 // Flat AppState with two sparse cell collections (allocations, estimates): a missing
 // cell means 0. All cross-references are by string id (nanoid).
 
