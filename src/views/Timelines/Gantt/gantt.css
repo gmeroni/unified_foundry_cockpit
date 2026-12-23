@@ -53,10 +53,6 @@
   border: 0;
 }
 
-.tl-root .tl-gantt__print-legend {
-  display: none;
-}
-
 /* ---- header: 56px = 24 upper + 31 lower + 1 keyline ------------------------ */
 
 .tl-root .tl-gantt__head {
@@ -1137,14 +1133,15 @@
 }
 
 /* ---- print (design.md §4.9) ----------------------------------------------------------------
-   Landscape on a named page, light palette (every light-dark() token resolves
-   light under color-scheme: light), the legend above the grid as a caption,
+   A4 landscape on a named page, light palette (every light-dark() token resolves
+   light under color-scheme: light), the legend in the board's print header
+   (BoardPrintHeader: a caption here pushed the rows below the table's),
    the time header repeated per page as a table header group, today line and
    arrows kept, every interactive affordance dropped. The pane re-fits its
    axis to the page width on `beforeprint` (GanttPane.tsx). */
 
 @page tl-landscape {
-  size: landscape;
+  size: A4 landscape;
   margin: 10mm;
 }
 
@@ -1158,12 +1155,6 @@
     display: table;
     isolation: auto;
     print-color-adjust: exact;
-  }
-
-  .tl-root .tl-gantt__print-legend {
-    display: table-caption;
-    caption-side: top;
-    padding-bottom: var(--sp-3);
   }
 
   .tl-root .tl-gantt__head {

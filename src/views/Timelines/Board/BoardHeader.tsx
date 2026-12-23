@@ -21,6 +21,10 @@
 // THE ORIGIN TRAVELS. The back link is a plain link, not a `<nav>` (design.md
 // §3.1 allows one landmark), and "Switch board" and Activity pass `?from=` on,
 // so the way back survives both (homeModel.ts, `boardHref`).
+//
+// PRINT AND EXPORT PDF ARE ONE ITEM (RQ-0013): both are the browser print of the
+// board with its print header (BoardPrintHeader); "Save as PDF" is a destination
+// in that dialog. The item names the file through the title (printBoard.ts).
 
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -29,7 +33,7 @@ import { useRouter } from 'next/navigation';
 import { Button, ChevronIcon, Menu, MoreIcon } from '@/components/ui';
 import type { MenuItem } from '@/components/ui';
 import type { TlBoardSummary } from '@/domain/timelines';
-import { useBoard, useBoardApi } from '@/state/timelines';
+import { useBoard, useBoardApi, useWorkspace } from '@/state/timelines';
 import { activityHref, boardHref, homeBackLabel, homeHref } from '../Home/homeModel';
 import type { HomeOrigin } from '../Home/homeModel';
 import { useJsonGet } from '../hooks/useJsonGet';
@@ -37,6 +41,8 @@ import { SavePill } from '../ui/SavePill';
 import { useTlToasts } from '../ui/toastContext';
 import { LinkIcon } from './boardIcons';
 import { uniqueBoardName } from './boardLogic';
+import { printWithTitle } from './printBoard';
+import { printFileName } from './printModel';
 
 export interface BoardHeaderProps {
   boardId: string;
@@ -80,6 +86,7 @@ export function BoardHeader(p: BoardHeaderProps) {
   const toasts = useTlToasts();
   const name = useBoard((s) => s.board?.name ?? '');
   const save = useBoard((s) => s.save);
+  const timeZone = useWorkspace((s) => s.settings.timezone);
   const boards = useJsonGet<{ boards: TlBoardSummary[] }>('/api/timelines/boards').data?.boards;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -183,7 +190,11 @@ export function BoardHeader(p: BoardHeaderProps) {
   menu.push(
     { id: 'csv', label: 'Export CSV', onSelect: exportTo('csv') },
     { id: 'json', label: 'Export JSON', onSelect: exportTo('json') },
-    { id: 'print', label: 'Print', onSelect: () => window.print() },
+    {
+      id: 'print',
+      label: 'Print / Export PDF\u2026',
+      onSelect: () => printWithTitle(printFileName(name, new Date(), timeZone)),
+    },
     { id: 'keys', label: 'Keyboard shortcuts', opensDialog: true, onSelect: p.onShortcuts },
   );
   if (p.isWriter) {

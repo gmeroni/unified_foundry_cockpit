@@ -705,10 +705,43 @@ is announced (§11.12).
 
 Landscape, light palette forced (`:root { color-scheme: light }` inside the print
 block, so every `light-dark()` resolves light), Fit applied to the page width, toolbar,
-strip buttons, selection bar and handles hidden, legend printed inline above the grid,
+strip buttons, selection bar and handles hidden, legend printed inline in the print
+header (below),
 today line and arrows kept, the time header repeated per page
 (`display: table-header-group` on the print header wrapper), `break-inside: avoid` on
-group blocks.
+group blocks. The page is `A4 landscape` (`@page tl-landscape`, gantt.css); no portrait
+option.
+
+**Print / Export PDF… (RQ-0013).** One board-menu item. It sets `document.title` to
+"<board> - yyyy-mm-dd" (Chromium and Edge offer it as the PDF file name; the date is in
+the workspace zone), calls `window.print()` and restores the title on `afterprint`. The
+person chooses "Save as PDF" in the browser dialog. Ctrl+P prints the same page with the
+screen title.
+
+- **Print header** (`BoardPrintHeader`, words from `printModel.ts`): board name, "Exported
+  <date time>" (the person's date format, 24-hour, workspace zone), View, Filters (one
+  per line, column labels, or "No filters"), Columns (labels in screen order), Levels
+  ("Level 1 shown", "Levels 1-2 shown", "All levels shown", "Custom collapse (n rows
+  collapsed)", or, under a filter, "All matching rows shown (collapse is off while a
+  filter is on)", because the row model ignores collapse then), Sort ("Board order" or
+  "<column>, ascending/descending"). `display: none` on screen. It replaces the board
+  header on paper (back link, rename, save pill and menus are screen chrome).
+- **Not printed:** toolbar, selection bar, splitter, toasts, board header, commercial
+  strip (money stays off a PDF that travels further than the cockpit audience), item
+  drawer, table gutter (grip, checkbox), row-menu column, resize handles, filter
+  buttons, proxy scrollbar, add rows (hidden, keeping their box in Split and Gantt so
+  the Gantt's blank rows still align).
+- **Table view** prints every visible column at the page width: nothing sticky, the
+  header row repeated per page, rows never split, each column a fixed share of the
+  page width (the same in every row, so header and rows line up) with its text
+  wrapping inside. Many columns make narrow ones: hide columns (no scale-to-fit,
+  browser floor).
+- **Split view** prints ID and Name beside the Gantt (the header says so); the columns
+  that travel under `--tl-tx` are not printed, so the cut never depends on the scroll
+  position. Row heights stay the row model's, so both panes align.
+- **Gantt view** prints as before, axis fitted to the page.
+- **The Gantt legend** prints in the print header in Split and Gantt views, not as a
+  caption above the Gantt pane: there it pushed the Gantt rows below the table rows.
 
 ---
 
@@ -1287,7 +1320,7 @@ listed as `item|items`); never concatenate fragments across these strings.
 | Claim, undated        | No item has dates yet                                                                                                                                                                                                        |
 | Claim tail            | · Lead {person} · {P}% done                                                                                                                                                                                                  |
 | Header controls       | Switch board · Link a quotation · View only                                                                                                                                                                                  |
-| Board menu            | Rename · Duplicate… · Board settings · Activity · Deleted items · Columns · Export CSV · Export JSON · Print · Keyboard shortcuts · Archive board · Restore board · Delete board…                                            |
+| Board menu            | Rename · Duplicate… · Board settings · Activity · Deleted items · Columns · Export CSV · Export JSON · Print / Export PDF… · Keyboard shortcuts · Archive board · Restore board · Delete board…                              |
 | Board settings title  | Board settings                                                                                                                                                                                                               |
 | Board settings fields | Name · Lead · Planned MD · Budget group · Scheduling · New dependencies are · Working week · ADO feature id · ADO area path · Linked quotations                                                                              |
 | Scheduling            | Automatic ("Moving a task reschedules the tasks that wait for it.") · Record only ("Dependencies are recorded and broken ones are flagged. Nothing moves. Imported boards start here, so real dates never shift on import.") |

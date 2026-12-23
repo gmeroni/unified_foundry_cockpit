@@ -613,6 +613,69 @@ describe('BoardFrame, time machine (RQ-0004)', () => {
   }
 });
 
+describe('BoardFrame, print and Export PDF (RQ-0013)', () => {
+  it('renders the print header from the live view: board, view, filters, columns, levels, sort', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    const head = screen.getByTestId('print-header');
+    expect(within(head).getByRole('heading', { level: 2 })).toHaveTextContent('Harbour Intake');
+    expect(head).toHaveTextContent(/Exported \d\d\/\d\d\/\d\d \d\d:\d\d/);
+    expect(head).toHaveTextContent('ViewSplit');
+    expect(head).toHaveTextContent('FiltersNo filters');
+    expect(head).toHaveTextContent('ColumnsID, Name (beside the Gantt');
+    expect(head).toHaveTextContent('LevelsAll levels shown');
+    expect(head).toHaveTextContent('SortBoard order');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Table' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search this board' }), 'quay');
+    await userEvent.click(screen.getByRole('button', { name: 'stub: sort by owner' }));
+    expect(head).toHaveTextContent('ViewTable');
+    expect(head).toHaveTextContent('Search: \u201cquay\u201d');
+    // The default prefs hide ADO, Sprint and DevOps; a non-cockpit writer never gets DevOps.
+    expect(head).toHaveTextContent(
+      'ColumnsID, Name, Owner, Status, Start, End, % done, Effort MD, Duration, Days left, Co-owner, Dependencies, Tags',
+    );
+    expect(head).toHaveTextContent('collapse is off while a filter is on');
+    expect(head).toHaveTextContent('SortOwner, descending');
+  });
+
+  it('the level line follows the Levels buttons', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    const group = screen.getByRole('group', { name: 'Show levels' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Show level 1' }));
+    expect(screen.getByTestId('print-header')).toHaveTextContent('LevelsLevel 1 shown');
+  });
+
+  it('Print / Export PDF names the file "<board> - <date>" while printing, then restores the title', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    const screenTitle = document.title;
+    expect(screenTitle).toContain('Harbour Intake');
+    let during = '';
+    const print = vi.fn(() => {
+      during = document.title;
+    });
+    vi.stubGlobal('print', print);
+    await userEvent.click(screen.getByRole('button', { name: 'Board menu' }));
+    expect(screen.queryByRole('menuitem', { name: 'Print' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Print / Export PDF\u2026' }));
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(during).toMatch(/^Harbour Intake - \d{4}-\d{2}-\d{2}$/);
+    expect(document.title).toBe(during);
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    expect(document.title).toBe(screenTitle);
+    // A second afterprint (Ctrl+P later) leaves a renamed title alone.
+    document.title = 'renamed';
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    expect(document.title).toBe('renamed');
+  });
+});
+
 describe('BoardFrame, columns (RQ-0007)', () => {
   const toolbar = () => screen.getByRole('toolbar', { name: 'Board tools' });
   const stored = (key: string) => JSON.parse(localStorage.getItem(key) ?? 'null');

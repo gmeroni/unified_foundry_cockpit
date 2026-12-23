@@ -2,7 +2,8 @@
  * What a ColumnFilterMenu lists for one column: the distinct values of the
  * board's leaves (unfiltered, so the list does not shrink as you tick), with
  * counts and display text, ordered the way the column reads. Also the sentence
- * that names the active filters for the filtered-empty state.
+ * that names the active filters for the filtered-empty state and the print
+ * header (Board/printModel.ts), by column label, never by raw key.
  *
  * VALUES COME FROM THE ENGINE'S `columnValues`, so the list and the filter that
  * applies it cannot disagree. Status adds "Late", which the engine matches
@@ -15,7 +16,7 @@ import { columnValues, formatDate } from '@/engine/timelines';
 import type { DateFormat, TlDerived, TlFilter, TlTree } from '@/engine/timelines';
 import type { ColumnKey } from '@/state/timelines';
 import type { FilterValue } from '../ui/filterMenu';
-import { formatEffort } from './columns';
+import { COLUMNS, COLUMN_BY_KEY, formatEffort } from './columns';
 
 function textFor(
   col: ColumnKey,
@@ -91,8 +92,23 @@ export function filterValuesFor(
   return out;
 }
 
-/** "Owner: Person A · Status: Late" for the filtered-empty state. */
-export function filterSummary(filter: TlFilter, people: ReadonlyMap<string, TlPerson>): string {
+export interface FilterSummaryOptions {
+  /** Between two filters; " \u00b7 " by default. */
+  separator?: string;
+  /** How date values read; the person's format. "dmy2" (the default preference) when omitted. */
+  dateFormat?: DateFormat;
+}
+
+/**
+ * One phrase per active filter, in a fixed order (search, owner, co-owner, status,
+ * then column filters in catalogue order), each named by its column LABEL and its
+ * values as the filter menu shows them: "Effort MD: 3 MD", never "effort: 30".
+ */
+export function filterParts(
+  filter: TlFilter,
+  people: ReadonlyMap<string, TlPerson>,
+  dateFormat: DateFormat = 'dmy2',
+): string[] {
   const names = (ids: string[]): string =>
     ids.map((id) => (id === '' ? 'No owner' : (people.get(id)?.name ?? 'Former user'))).join(', ');
   const parts: string[] = [];
@@ -104,8 +120,26 @@ export function filterSummary(filter: TlFilter, people: ReadonlyMap<string, TlPe
       `Status: ${filter.statuses.map((s) => (s === 'late' ? 'Late' : TL_STATUS_LABEL[s])).join(', ')}`,
     );
   }
-  for (const [k, v] of Object.entries(filter.columns ?? {})) {
-    if (v.length > 0) parts.push(`${k}: ${v.join(', ')}`);
+  const cols = Object.entries(filter.columns ?? {}).filter(([, v]) => v.length > 0);
+  const rank = (k: string): number => {
+    const i = COLUMNS.findIndex((c) => c.key === k);
+    return i >= 0 ? i : COLUMNS.length;
+  };
+  cols.sort(([a], [b]) => rank(a) - rank(b));
+  for (const [k, v] of cols) {
+    const def = COLUMN_BY_KEY.get(k as ColumnKey);
+    const label = def?.label ?? k;
+    const text = def ? v.map((x) => textFor(def.key, x, people, dateFormat)) : v;
+    parts.push(`${label}: ${text.join(', ')}`);
   }
-  return parts.join(' \u00b7 ');
+  return parts;
+}
+
+/** "Owner: Person A \u00b7 Status: Late" for the filtered-empty state. */
+export function filterSummary(
+  filter: TlFilter,
+  people: ReadonlyMap<string, TlPerson>,
+  opts: FilterSummaryOptions = {},
+): string {
+  return filterParts(filter, people, opts.dateFormat).join(opts.separator ?? ' \u00b7 ');
 }
