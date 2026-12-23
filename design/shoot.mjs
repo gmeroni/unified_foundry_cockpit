@@ -35,14 +35,15 @@ const argv = process.argv.slice(2);
 const viewportOnly = argv.includes('--viewport');
 const screens = argv.filter((a) => !a.startsWith('--'));
 const ALL = [
-  '01-overview',
-  '02-capacity',
-  '03-estimates',
-  '04-roadmap',
-  '05-contract',
-  '06-data',
-  '07-states',
-  '08-system',
+  '01-overview-stripi',
+  '02-capacity-stripi',
+  '03-estimates-stripi',
+  '04-roadmap-stripi',
+  '05-contract-stripi',
+  '06-data-stripi',
+  '07-states-stripi',
+  '08-system-stripi',
+  'index-stripi',
 ];
 const targets = screens.length ? screens : ALL;
 
