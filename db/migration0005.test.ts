@@ -4,7 +4,7 @@
 // Three things it must do, each of which a plausible version would get wrong:
 //
 //   * leave every existing project UNRANKED (NULL), which is what
-//     `migrateV11toV12` and db/sqliteSource.ts also say. A backfill to 0..n-1
+//     `migrateV11toV12` also says. A backfill to 0..n-1
 //     would look helpful and would flip every user's default sort to Manual on
 //     deploy, ordered by an accident of insertion;
 //   * move meta.schema_version to 12, so db/store.ts's StaleSchemaError refuses

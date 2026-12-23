@@ -318,11 +318,10 @@ oracle:live` is byte-identical before and after a project is marked.
   so the condition has a name and is cheap to ask for, and the store guard
   (`StaleSchemaError`) stops the app from producing one. Nothing SURFACES it.
   _Accept:_ pick one — the Capacity view renders a warning when
-  `orphanAllocations` is non-empty, or `npm run check:fidelity` refuses on it,
-  or both. A test proves the warning appears on the exact shape from this
+  `orphanAllocations` is non-empty, or both. A test proves the warning appears on the exact shape from this
   incident (cells in Q3.26, membership only in Q4.26). _Files:_
   `src/engine/capacity.ts` (the helper is written and tested),
-  `src/views/Capacity/index.tsx`, `scripts/check-live-fidelity.mjs`.
+  `src/views/Capacity/index.tsx`.
 
 - **Nothing re-runs a migration's backfill if a client overwrites it.**
   `0003_resource_quarter` applied cleanly on 2026-09-10 and its 31 rows were

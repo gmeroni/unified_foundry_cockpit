@@ -188,7 +188,10 @@ export const CATALOGUE: readonly CatalogueBlock[] = [
           />
         </Specimen>
         <Specimen caption="src/components/Boot.tsx. The store could not be read, so the app did not start rather than start on a per-browser copy of real client data. Deliberately terminal: there is no 'continue offline' and there must not be one.">
-          <BootFailed reference="3F014BC" remedy="Run npm run push:live to load this deployment." />
+          <BootFailed
+            reference="3F014BC"
+            remedy="Restore this database from a Neon point-in-time restore or a Neon branch."
+          />
         </Specimen>
       </>
     ),

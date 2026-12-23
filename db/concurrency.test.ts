@@ -5,7 +5,7 @@
 // connection. Two `store.write()` calls issued together are queued by the driver
 // and never overlap inside the server, so no PGlite test can produce the race
 // db/snapshot.ts's `lockRevision` exists to prevent. db/store.test.ts says so in
-// its own comment. Postgres was chosen over SQLite for exactly this guarantee
+// its own comment. Postgres was chosen for exactly this guarantee
 // and, until this file, the guarantee had no test.
 //
 // WHAT BREAKS WITHOUT `pg_advisory_xact_lock`, which is the specific defect
@@ -89,7 +89,7 @@
 //    empty was quietly filled with the eight-project DEMO dataset -- a failure
 //    that renders as a working deployment. `shouldAutoSeed` in db/store.ts
 //    restricts that to the embedded PGlite store; an empty CONFIGURED database
-//    is an EmptyStoreError naming `npm run push:live`. The refusal is provable
+//    is an EmptyStoreError naming a Neon restore. The refusal is provable
 //    on PGlite (db/store.test.ts, via `autoSeed: false`), but its DEFAULT -- a
 //    `databaseUrl` and nothing else, through the real driver, which is what
 //    server/state.ts passes -- is only provable here.
@@ -417,9 +417,8 @@ async function holdWriteLock(db: PgDatabase): Promise<{ release: () => Promise<v
 /**
  * REFUSE ANYTHING BUT A THROWAWAY. Every test in this file rewrites the whole
  * snapshot, one of them empties `meta` and one CREATEs and DROPs a database on
- * the same server, and TEST_DATABASE_URL is a string a developer pastes -- while
- * scripts/push-live-data.mjs means the URL of the real store is a thing they have
- * to hand. So the target is checked, not assumed: it must be the committed seed,
+ * the same server, and TEST_DATABASE_URL is a string a developer pastes -- while the
+ * URL of the real store is a thing they have to hand. So the target is checked, not assumed: it must be the committed seed,
  * whose project ids are the slugs `scripts/gen-seed.mjs` mints (`npm run
  * gen:check` and db/seed.test.ts keep that list honest). The live dataset's ids
  * are nanoids and it holds a different number of projects, so it cannot match by
@@ -929,7 +928,7 @@ describe.skipIf(!DATABASE_URL)(BOOTSTRAP_SUITE, () => {
           // ACTIONABLE. The refusal's entire job beyond refusing is to name the
           // one command that fixes it; a bare "empty store" would be true and
           // useless.
-          expect((result.reason as Error).message).toContain('npm run push:live');
+          expect((result.reason as Error).message).toContain('Neon point-in-time restore');
           // AND IT SAYS NOTHING ELSE. `raceUrl` carries the host, the role and
           // the password of the test server, and this message is rendered into a
           // page body by src/components/Boot.tsx. Asserted against the URL's own

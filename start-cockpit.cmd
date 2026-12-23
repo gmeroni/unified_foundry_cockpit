@@ -38,7 +38,7 @@ for /f "delims=" %%v in ('node -p "const [a]=process.versions.node.split('.').ma
 if not "%NODECHECK%"=="ok" (
   echo.
   echo   Node %NODECHECK% is not what this project is tested on. It needs Node 24 -
-  echo   the floor is 22.5 for node:sqlite, but 24 is what CI and Vercel run.
+  echo   24 is what CI and Vercel run.
   echo   Install a current Node from https://nodejs.org and run this again.
   echo.
   pause

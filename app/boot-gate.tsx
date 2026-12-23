@@ -16,7 +16,7 @@
 // used to render the eight-project DEMO dataset -- also plausible-looking, also
 // nothing like a failure, and this time on a URL other people can see. It now
 // refuses too, and `remedy` is what makes the refusal actionable rather than
-// merely honest: `npm run push:live` is how the data arrives. server/state.ts
+// merely honest: a Neon point-in-time restore or branch is how the data comes back. server/state.ts
 // decides which failures get one.
 
 import type { PageGrants } from '@/domain/pages';
