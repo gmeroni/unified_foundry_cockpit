@@ -73,7 +73,7 @@ export default function DeniedPage() {
         {/* THE RECOVERY FOR AN ACCOUNT THAT HAS NO PASSKEY YET, without naming
             what it has instead (see the header: the page must not confirm the
             factor). It works because the tenant's database connection has
-            progressive enrollment on (infra/auth0/connection-options.md): after
+            progressive enrollment on (infra/auth0/README.md): after
             any other sign-in, Auth0 offers to create a passkey on the spot. That
             session is still refused here, so the last step is a fresh sign-in
             with the new passkey. */}

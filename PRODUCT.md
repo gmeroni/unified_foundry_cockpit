@@ -204,7 +204,7 @@ copy says what happened, whether the work is safe, and what to do. Nothing hedge
   surfaces render €0 on the seed alone.
 - `data/` (gitignored) holds the real dataset and real people's names. It must not
   reach a repository artefact, a mockup, or a CI log.
-- `docs/Foundry_Value_Story.md` is marked internal and not for distribution; its
+- `data/Foundry_Value_Story.md` is marked internal and not for distribution; its
   client names, euro figures and vendor references are **not** product truth for
   design purposes and must not be reproduced.
 - `npm run oracle:live` is a before/after report over the live dataset — the

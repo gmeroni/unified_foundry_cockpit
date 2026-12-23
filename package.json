@@ -29,7 +29,8 @@
     "role": "node scripts/role.mjs",
     "css:parity": "node scripts/css-parity.mjs",
     "report:pipeline": "node scripts/report-pipeline.mjs",
-    "oracle:live": "node scripts/oracle-live.mjs"
+    "oracle:live": "node scripts/oracle-live.mjs",
+    "guide:build": "node docs/access-guide/build-guide.cjs"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "^4.29.0",
@@ -54,6 +55,7 @@
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
     "@vitest/coverage-v8": "^5.1.2",
+    "docx": "^9.19.0",
     "eslint": "^9.17.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-import-resolver-typescript": "^4.4.5",

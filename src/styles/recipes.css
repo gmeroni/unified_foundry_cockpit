@@ -504,7 +504,7 @@ tfoot .dg__foot.dg__cell--sticky,
  * MOVED UP FROM features/contract/contract.css, where it was `--ct-hatch-*`, and
  * the move is the point rather than the tidying. DESIGN.md's "colour is never
  * the only channel" table gives pipeline / uncontracted NO HUE AT ALL and puts
- * the whole meaning on a 45° hatch, and PROGRESS.md carried "pipeline's hatch
+ * the whole meaning on a 45° hatch, and docs/history/2026-10-stripi-redesign.md carried "pipeline's hatch
  * is not implemented in the app" as an open item for exactly as long as the
  * only implementation lived inside one view's sheet. Roadmap is the named next
  * wearer and it is a different directory.
