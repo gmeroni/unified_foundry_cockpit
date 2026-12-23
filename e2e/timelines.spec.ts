@@ -452,6 +452,56 @@ test.describe('the board page', () => {
   });
 });
 
+test.describe('choosing columns (RQ-0007)', () => {
+  test('split: Columns in the toolbar, with the pane overflowing, adds Successors and it survives a reload', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Columns');
+    const payload = await readTlBoard(api, board.id);
+    const numOf = (key: keyof typeof board.rows): number => {
+      const r = payload.rows.find((x) => x.id === board.rows[key]);
+      if (!r) throw new Error(`row ${key} is not on the board`);
+      return r.num;
+    };
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openBoard(page, board, '?view=split');
+    const grid = page.getByRole('treegrid', { name: `${board.name} rows` });
+
+    // The columns are wider than the split pane: the pinned proxy scrollbar is
+    // there, and the header's corner icon sits past the pane's right edge.
+    await expect(page.locator('.tl-hscroll')).toBeAttached();
+    await expect(grid.getByRole('columnheader', { name: /Successors/ })).toHaveCount(0);
+
+    const button = page
+      .getByRole('toolbar', { name: 'Board tools' })
+      .getByRole('button', { name: 'Columns' });
+    await expect(button).toBeInViewport();
+    await button.click();
+    const menu = page.getByRole('menu', { name: 'Columns' });
+    await expect(menu).toBeVisible();
+    await menu.getByRole('menuitemcheckbox', { name: 'Successors' }).click();
+    await expect(menu.getByRole('menuitemcheckbox', { name: 'Successors' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(button).toBeFocused();
+
+    // "Build pipeline" is waited on by "Handover pack" (finish-to-start).
+    const successors = tableCell(page, board.rows.pipeline, 'successors');
+    await expect(successors).toContainText(`#${numOf('handover')} FS`);
+    await expect(tableCell(page, board.rows.handover, 'successors')).toBeEmpty();
+
+    await page.reload();
+    await expect(grid).toBeVisible();
+    await expect(grid.getByRole('columnheader', { name: /Successors/ })).toBeAttached();
+    await expect(successors).toContainText(`#${numOf('handover')} FS`);
+  });
+});
+
 // ===========================================================================
 // Table: inline editing
 // ===========================================================================

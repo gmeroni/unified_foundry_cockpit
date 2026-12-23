@@ -3,6 +3,8 @@
 /**
  * Read views of the table's cells (design.md sections 5.2 and 5.4). Pure
  * rendering from a row entry and the grid context; editors are in editors.tsx.
+ * Dependencies and Successors share one read-only cell that opens the drawer;
+ * links are edited there, never in the grid.
  *
  * DERIVED VALUES ARE MUTED, NOT EDITABLE. A container's dates, percent, effort
  * and status come from its leaves; the row passes `is-derived` and a title, and
@@ -19,6 +21,7 @@ import { Avatar } from '../ui/Avatar';
 import { FlagIcon, StatusBadge } from '../ui/StatusBadge';
 import {
   adoUrl,
+  columnText,
   dependencyText,
   formatDaysLeft,
   formatDuration,
@@ -27,6 +30,7 @@ import {
   highlightSegments,
   predecessorSummary,
 } from './columns';
+import type { PredecessorItem } from './columns';
 import type { GridCtx } from './gridTypes';
 
 function Highlight({ text, needle }: { text: string; needle: string }) {
@@ -140,6 +144,62 @@ function LockGlyph() {
   );
 }
 
+/**
+ * The Dependencies and Successors cells: a read-only button listing the links
+ * ("#4 FS, #7 SS" then "+N") that opens the item drawer, where the Dependency
+ * editor lives. The accessible name is the full list, from `columnText`.
+ */
+function DepsCell({
+  col,
+  entry,
+  ctx,
+  items,
+}: {
+  col: 'predecessors' | 'successors';
+  entry: RowEntry;
+  ctx: GridCtx;
+  items: readonly PredecessorItem[];
+}) {
+  if (items.length === 0) return null;
+  const { shown, more } = predecessorSummary(items);
+  const label = col === 'predecessors' ? 'Dependencies' : 'Successors';
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="tl-preds focus-ring-inset"
+      aria-label={`${label}: ${columnText(col, entry, ctx)}. Open details.`}
+      onClick={(e) => {
+        e.stopPropagation();
+        ctx.openItem(entry.row.id);
+      }}
+    >
+      {shown.map((p, i) => (
+        <span
+          key={`${p.num}-${p.type}-${i}`}
+          className={p.violated ? 'tl-late tl-preds__item' : 'tl-preds__item'}
+        >
+          {dependencyText(p)}
+          {p.strict ? (
+            <span className="tl-preds__lock">
+              <LockGlyph />
+              <span className="tl-sr"> strict</span>
+            </span>
+          ) : null}
+          {p.violated ? (
+            <span className="tl-preds__flag">
+              <FlagIcon />
+              <span className="tl-sr"> Not met</span>
+            </span>
+          ) : null}
+          {i < shown.length - 1 ? ',' : ''}
+        </span>
+      ))}
+      {more > 0 ? <span className="tl-preds__more">+{more}</span> : null}
+    </button>
+  );
+}
+
 export function CellView({
   col,
   entry,
@@ -193,46 +253,10 @@ export function CellView({
       return <span>{formatPct(d.pct)}</span>;
     case 'effort':
       return <span>{formatEffort(d.effortTenths)}</span>;
-    case 'predecessors': {
-      const items = ctx.predsOf.get(row.id) ?? [];
-      if (items.length === 0) return null;
-      const { shown, more } = predecessorSummary(items);
-      return (
-        <button
-          type="button"
-          tabIndex={-1}
-          className="tl-preds focus-ring-inset"
-          aria-label={`Dependencies: ${items.map(dependencyText).join(', ')}. Open details.`}
-          onClick={(e) => {
-            e.stopPropagation();
-            ctx.openItem(row.id);
-          }}
-        >
-          {shown.map((p, i) => (
-            <span
-              key={`${p.num}-${p.type}-${i}`}
-              className={p.violated ? 'tl-late tl-preds__item' : 'tl-preds__item'}
-            >
-              {dependencyText(p)}
-              {p.strict ? (
-                <span className="tl-preds__lock">
-                  <LockGlyph />
-                  <span className="tl-sr"> strict</span>
-                </span>
-              ) : null}
-              {p.violated ? (
-                <span className="tl-preds__flag">
-                  <FlagIcon />
-                  <span className="tl-sr"> Not met</span>
-                </span>
-              ) : null}
-              {i < shown.length - 1 ? ',' : ''}
-            </span>
-          ))}
-          {more > 0 ? <span className="tl-preds__more">+{more}</span> : null}
-        </button>
-      );
-    }
+    case 'predecessors':
+      return <DepsCell col={col} entry={entry} ctx={ctx} items={ctx.predsOf.get(row.id) ?? []} />;
+    case 'successors':
+      return <DepsCell col={col} entry={entry} ctx={ctx} items={ctx.succsOf.get(row.id) ?? []} />;
     case 'tags': {
       const tags = row.tags;
       if (tags.length === 0) return null;

@@ -18,6 +18,7 @@ import type { ViewMode, ViewPrefs } from '@/state/timelines';
 import { loadedStore, leaf, row, WRITE } from '@/state/timelines/testkit';
 import { dep, wd } from '@/engine/timelines/testkit';
 import { useRowModel } from '../Board/useRowModel';
+import { useColumnsMenu } from './useColumnsMenu';
 import { TablePane } from './TablePane';
 
 const person = (id: string, name: string): TlPerson => ({
@@ -75,6 +76,14 @@ function Host({
   const [prefs, setPrefs] = useState(initial);
   capture(prefs);
   const model = useRowModel(prefs, canEdit);
+  // BoardPage owns the Columns menu; this host mounts it the same way.
+  const columns = useColumnsMenu({
+    hidden: prefs.hiddenColumns,
+    columnWidths: prefs.columnWidths,
+    cockpit: true,
+    onChange: (hiddenColumns) => setPrefs((s) => ({ ...s, hiddenColumns })),
+    onResetWidths: () => setPrefs((s) => ({ ...s, columnWidths: {} })),
+  });
   return (
     <div className="tl-root">
       <TablePane
@@ -86,7 +95,10 @@ function Host({
         canEdit={canEdit}
         boardName="Harbour Intake"
         onOpenItem={onOpen}
+        onOpenColumns={columns.open}
+        columnsMenuOpen={columns.isOpen}
       />
+      {columns.menu}
     </div>
   );
 }
@@ -265,6 +277,31 @@ describe('structure', () => {
 
   it('names the column Dependencies', async () => {
     await mount();
+    expect(screen.getByRole('columnheader', { name: /Dependencies/ })).toBeInTheDocument();
+  });
+
+  it('names the Successors column and lists the rows that wait for a row', async () => {
+    const { user, onOpen } = await mount({
+      deps: [dep('a', 'b', 'FS'), dep('a', 'h', 'SS', 1)],
+    });
+    expect(screen.getByRole('columnheader', { name: /Successors/ })).toBeInTheDocument();
+    const text = cell('a', 'successors');
+    // Items are separate spans (the comma is in the first); the gap is CSS.
+    expect(text).toHaveTextContent('#3 FS,');
+    expect(text).toHaveTextContent('#4 SS +1');
+    // The other side of the same links: b's Dependencies name a, a has none.
+    expect(cell('b', 'predecessors')).toHaveTextContent('#2 FS');
+    expect(cell('b', 'successors')).toBeEmptyDOMElement();
+    const open = within(text).getByRole('button', {
+      name: 'Successors: #3 FS, #4 SS +1. Open details.',
+    });
+    await user.click(open);
+    expect(onOpen).toHaveBeenCalledWith('a');
+  });
+
+  it('hides Successors with the default columns', async () => {
+    await mount({ prefs: defaultViewPrefs(), deps: [dep('a', 'b')] });
+    expect(screen.queryByRole('columnheader', { name: /Successors/ })).toBeNull();
     expect(screen.getByRole('columnheader', { name: /Dependencies/ })).toBeInTheDocument();
   });
 
@@ -629,6 +666,26 @@ describe('selection, collapse, sort, add', () => {
     await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' }));
     expect(prefs().hiddenColumns).toContain('owner');
     expect(screen.queryByRole('button', { name: 'Owner' })).toBeNull();
+  });
+
+  it('restores the default columns from the Columns menu', async () => {
+    const { user, prefs } = await mount({ prefs: defaultViewPrefs() });
+    await user.click(screen.getByRole('button', { name: 'Columns' }));
+    const menu = await screen.findByRole('menu', { name: 'Columns' });
+    const restore = within(menu).getByRole('menuitem', { name: 'Show default columns' });
+    expect(restore).toHaveAttribute('aria-disabled', 'true');
+    await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' }));
+    await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'ADO' }));
+    expect(prefs().hiddenColumns).toContain('owner');
+    expect(prefs().hiddenColumns).not.toContain('ado');
+    expect(restore).not.toHaveAttribute('aria-disabled');
+    await user.click(restore);
+    expect([...prefs().hiddenColumns].sort()).toEqual(['ado', 'devops', 'sprint', 'successors']);
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Owner' })).toBeInTheDocument();
   });
 
   it('resets every column width from the Columns menu', async () => {

@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TlFilter } from '@/engine/timelines';
 import {
+  COLUMNS_VERSION,
+  DEFAULT_HIDDEN_COLUMNS,
   defaultUserPrefs,
   defaultViewPrefs,
   filterFromSearchParams,
@@ -12,9 +14,11 @@ import {
   loadViewPrefs,
   pruneFilter,
   resolveInitialFilter,
+  sanitizeUserPrefs,
   sanitizeViewPrefs,
   saveUserPrefs,
   saveViewPrefs,
+  upgradeHiddenColumns,
   userPrefsKey,
   viewPrefsKey,
 } from './viewPrefs';
@@ -40,7 +44,8 @@ describe('defaults', () => {
       scale: 'week',
       zoom: 1,
       splitWidth: null,
-      hiddenColumns: ['ado', 'sprint', 'devops'],
+      hiddenColumns: ['ado', 'sprint', 'devops', 'successors'],
+      columnsVersion: 2,
       columnWidths: {},
       collapsed: [],
       filter: {},
@@ -50,7 +55,11 @@ describe('defaults', () => {
       baselineId: null,
       scroll: {},
     });
-    expect(defaultUserPrefs().dateFormat).toBe('dmy2');
+    expect(defaultUserPrefs()).toEqual({
+      dateFormat: 'dmy2',
+      portfolioCollapsed: [],
+      lastColumns: null,
+    });
   });
 
   it('keys are per user and per board', () => {
@@ -84,6 +93,7 @@ describe('validation on read', () => {
   it('drops unknown columns everywhere', () => {
     const p = sanitizeViewPrefs({
       hiddenColumns: ['sprint', 'nope', 'sprint', 'tags'],
+      columnsVersion: 2,
       columnWidths: { name: 300, nope: 10, owner: 'wide', start: 5 },
       sort: { column: 'nope', direction: 'asc' },
     });
@@ -94,6 +104,35 @@ describe('validation on read', () => {
       column: 'end',
       direction: 'desc',
     });
+  });
+
+  it('hides Successors for a stored list from before it existed (no columnsVersion)', () => {
+    // A person who had chosen ADO on and Tags off before RQ-0007.
+    const p = sanitizeViewPrefs({ hiddenColumns: ['sprint', 'devops', 'tags'] });
+    expect(p.hiddenColumns).toEqual(['sprint', 'devops', 'tags', 'successors']);
+    expect(p.columnsVersion).toBe(COLUMNS_VERSION);
+    // Junk versions count as 1 too.
+    expect(sanitizeViewPrefs({ hiddenColumns: [], columnsVersion: 'x' }).hiddenColumns).toEqual([
+      'successors',
+    ]);
+    expect(sanitizeViewPrefs({ hiddenColumns: [], columnsVersion: 0 }).hiddenColumns).toEqual([
+      'successors',
+    ]);
+  });
+
+  it('keeps a version-2 list as the person chose it, Successors shown included', () => {
+    const p = sanitizeViewPrefs({ hiddenColumns: ['ado'], columnsVersion: 2 });
+    expect(p.hiddenColumns).toEqual(['ado']);
+    // Upgrading an already-hidden key does not duplicate it.
+    expect(upgradeHiddenColumns(['successors', 'ado'], 1)).toEqual(['successors', 'ado']);
+  });
+
+  it('still drops unknown keys while upgrading', () => {
+    expect(upgradeHiddenColumns(['nope', 'tags', 7], undefined)).toEqual(['tags', 'successors']);
+  });
+
+  it('a stored record without hiddenColumns gets the factory set', () => {
+    expect(sanitizeViewPrefs({ zoom: 2 }).hiddenColumns).toEqual([...DEFAULT_HIDDEN_COLUMNS]);
   });
 
   it('checks each field on its own', () => {
@@ -145,9 +184,34 @@ describe('storage', () => {
     const s = storage({
       [userPrefsKey('u1')]: JSON.stringify({ dateFormat: 'klingon', portfolioCollapsed: ['b1'] }),
     });
-    expect(loadUserPrefs(s, 'u1')).toEqual({ dateFormat: 'dmy2', portfolioCollapsed: ['b1'] });
-    saveUserPrefs(s, 'u1', { dateFormat: 'iso', portfolioCollapsed: [] });
+    expect(loadUserPrefs(s, 'u1')).toEqual({
+      dateFormat: 'dmy2',
+      portfolioCollapsed: ['b1'],
+      lastColumns: null,
+    });
+    saveUserPrefs(s, 'u1', { dateFormat: 'iso', portfolioCollapsed: [], lastColumns: null });
     expect(loadUserPrefs(s, 'u1').dateFormat).toBe('iso');
+  });
+
+  it('a board with nothing stored starts from the last column set; a stored board keeps its own', () => {
+    const s = storage();
+    saveViewPrefs(s, 'u1', 'b1', { ...defaultViewPrefs(), hiddenColumns: ['owner'] });
+    const last = ['tags', 'ado'] as const;
+    expect(loadViewPrefs(s, 'u1', 'b2', last).hiddenColumns).toEqual(['tags', 'ado']);
+    expect(loadViewPrefs(s, 'u1', 'b1', last).hiddenColumns).toEqual(['owner']);
+    expect(loadViewPrefs(s, 'u1', 'b2', null)).toEqual(defaultViewPrefs());
+  });
+
+  it('user prefs validate and upgrade the last column set', () => {
+    expect(sanitizeUserPrefs({ lastColumns: { hidden: ['ado', 'nope'] } }).lastColumns).toEqual({
+      hidden: ['ado', 'successors'],
+      version: COLUMNS_VERSION,
+    });
+    expect(sanitizeUserPrefs({ lastColumns: { hidden: ['ado'], version: 2 } }).lastColumns).toEqual(
+      { hidden: ['ado'], version: 2 },
+    );
+    expect(sanitizeUserPrefs({ lastColumns: 'all' }).lastColumns).toBeNull();
+    expect(sanitizeUserPrefs({ lastColumns: { hidden: 'ado' } }).lastColumns).toBeNull();
   });
 
   it('works with no storage at all', () => {

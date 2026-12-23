@@ -152,6 +152,7 @@ export function sortValue(
     case 'ado':
       return row.adoId;
     case 'predecessors':
+    case 'successors':
     case 'devops':
       return null;
   }

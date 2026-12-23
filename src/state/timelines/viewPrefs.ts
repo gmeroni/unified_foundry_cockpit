@@ -19,6 +19,18 @@
 // the URL's whenever it carries any, and pruneFilter then drops people who no
 // longer exist so a restored filter never shows an empty board for a reason the
 // person cannot see.
+//
+// A NEW COLUMN STARTS HIDDEN FOR EVERYONE WHO ALREADY CHOSE. `hiddenColumns` lists
+// what is OFF, so a column added in a release would appear for every stored
+// layout. `columnsVersion` records the catalogue a stored list was chosen
+// against (none = 1), and COLUMNS_ADDED names what each version introduced: on
+// read, a list from an older version gets those keys appended. A later column
+// bumps COLUMNS_VERSION and adds one entry; nothing else changes.
+//
+// THE LAST CHOICE CARRIES ACROSS BOARDS (RQ-0007). Picking columns on one board
+// also stores the set in UserPrefs (`lastColumns`), and a board with no stored
+// prefs starts from it rather than from the factory default. A board the person
+// has stored prefs for keeps its own set.
 
 import { TL_STATUSES } from '@/domain/timelines';
 import type { DateFormat, TlFilter } from '@/engine/timelines';
@@ -37,6 +49,7 @@ export const COLUMN_KEYS: readonly ColumnKey[] = [
   'pct',
   'effort',
   'predecessors',
+  'successors',
   'tags',
   'ado',
   'sprint',
@@ -46,6 +59,22 @@ export const COLUMN_KEYS: readonly ColumnKey[] = [
 const VIEWS: readonly ViewMode[] = ['split', 'table', 'gantt'];
 const SCALES: readonly TimeScale[] = ['day', 'week', 'month', 'quarter', 'year'];
 const DATE_FORMATS: readonly DateFormat[] = ['dmy2', 'dmy', 'dMy', 'dMy2', 'mdy', 'iso'];
+
+/** The column catalogue version this build writes. */
+export const COLUMNS_VERSION = 2;
+
+/** The columns each catalogue version introduced; they start hidden for older stored lists. */
+export const COLUMNS_ADDED: readonly { version: number; key: ColumnKey }[] = [
+  { version: 2, key: 'successors' },
+];
+
+/** The factory hidden set: what a person with no stored choice does not see. */
+export const DEFAULT_HIDDEN_COLUMNS: readonly ColumnKey[] = [
+  'ado',
+  'sprint',
+  'devops',
+  'successors',
+];
 
 export const ZOOM_MIN = 0.4;
 export const ZOOM_MAX = 8;
@@ -60,7 +89,8 @@ export function defaultViewPrefs(): ViewPrefs {
     scale: 'week',
     zoom: 1,
     splitWidth: null,
-    hiddenColumns: ['ado', 'sprint', 'devops'],
+    hiddenColumns: [...DEFAULT_HIDDEN_COLUMNS],
+    columnsVersion: COLUMNS_VERSION,
     columnWidths: {},
     collapsed: [],
     filter: {},
@@ -73,7 +103,7 @@ export function defaultViewPrefs(): ViewPrefs {
 }
 
 export function defaultUserPrefs(): UserPrefs {
-  return { dateFormat: 'dmy2', portfolioCollapsed: [] };
+  return { dateFormat: 'dmy2', portfolioCollapsed: [], lastColumns: null };
 }
 
 export const viewPrefsKey = (sub: string, boardId: string): string => `tl:${sub}:${boardId}`;
@@ -88,6 +118,19 @@ const strings = (v: unknown): string[] =>
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
 
 const isColumn = (v: unknown): v is ColumnKey => COLUMN_KEYS.includes(v as ColumnKey);
+
+/**
+ * A stored hidden list, validated and brought up to COLUMNS_VERSION: unknown keys
+ * dropped, duplicates dropped, and every column added after `version` appended.
+ * A missing or junk version counts as 1, the catalogue before versioning.
+ */
+export function upgradeHiddenColumns(hidden: readonly unknown[], version: unknown): ColumnKey[] {
+  const from =
+    typeof version === 'number' && Number.isInteger(version) && version >= 1 ? version : 1;
+  const out = new Set(hidden.filter(isColumn));
+  for (const a of COLUMNS_ADDED) if (a.version > from) out.add(a.key);
+  return [...out];
+}
 
 function sanitizeFilter(raw: unknown): TlFilter {
   if (!isRecord(raw)) return {};
@@ -127,9 +170,16 @@ function sanitizeScroll(raw: unknown): Partial<Record<string, number>> {
   return out;
 }
 
-export function sanitizeViewPrefs(raw: unknown): ViewPrefs {
+/**
+ * `fallbackHidden` is the starting column set when nothing is stored for the
+ * board (the person's last choice elsewhere); a stored record ignores it.
+ */
+export function sanitizeViewPrefs(
+  raw: unknown,
+  fallbackHidden?: readonly ColumnKey[] | null,
+): ViewPrefs {
   const d = defaultViewPrefs();
-  if (!isRecord(raw)) return d;
+  if (!isRecord(raw)) return fallbackHidden ? { ...d, hiddenColumns: [...fallbackHidden] } : d;
 
   const widths: Partial<Record<ColumnKey, number>> = {};
   if (isRecord(raw.columnWidths)) {
@@ -160,8 +210,9 @@ export function sanitizeViewPrefs(raw: unknown): ViewPrefs {
     zoom,
     splitWidth: split,
     hiddenColumns: Array.isArray(raw.hiddenColumns)
-      ? [...new Set(raw.hiddenColumns.filter(isColumn))]
+      ? upgradeHiddenColumns(raw.hiddenColumns, raw.columnsVersion)
       : d.hiddenColumns,
+    columnsVersion: COLUMNS_VERSION,
     columnWidths: widths,
     collapsed: strings(raw.collapsed),
     filter: sanitizeFilter(raw.filter),
@@ -182,6 +233,13 @@ export function sanitizeUserPrefs(raw: unknown): UserPrefs {
       ? (raw.dateFormat as DateFormat)
       : d.dateFormat,
     portfolioCollapsed: strings(raw.portfolioCollapsed),
+    lastColumns:
+      isRecord(raw.lastColumns) && Array.isArray(raw.lastColumns.hidden)
+        ? {
+            hidden: upgradeHiddenColumns(raw.lastColumns.hidden, raw.lastColumns.version),
+            version: COLUMNS_VERSION,
+          }
+        : null,
   };
 }
 
@@ -209,11 +267,13 @@ function writeJson(storage: PrefsStorage | null, key: string, value: unknown): v
   }
 }
 
+/** The board's stored prefs; with none stored, the column set starts from `fallbackHidden`. */
 export const loadViewPrefs = (
   storage: PrefsStorage | null,
   sub: string,
   boardId: string,
-): ViewPrefs => sanitizeViewPrefs(readJson(storage, viewPrefsKey(sub, boardId)));
+  fallbackHidden?: readonly ColumnKey[] | null,
+): ViewPrefs => sanitizeViewPrefs(readJson(storage, viewPrefsKey(sub, boardId)), fallbackHidden);
 
 export const saveViewPrefs = (
   storage: PrefsStorage | null,
