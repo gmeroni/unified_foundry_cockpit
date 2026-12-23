@@ -1,0 +1,192 @@
+/* Delivery plans -- the Import control, the hero's sources strip and the empty
+   state. Tokens only (styles/tokens.css), keylines and no shadows. Indigo
+   (--c-accent) marks what can be acted on and nothing else. State is never
+   colour alone: a drop target carries its own words. Baseline CSS only. Class
+   prefix pl-. */
+
+/* ---- hero: the "Plan sources" strip ----------------------------------------
+   One line directly under the hero, so the instrument starts under it. The
+   imports line is quiet, the Import pill is the one filled control. The strip
+   gives the head row beneath it the gap `.hero + .plans-head` would have. */
+.pl-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-5);
+  margin-top: var(--sp-4);
+  margin-bottom: clamp(var(--sp-5), 2.2vw, var(--sp-7));
+}
+
+.pl-sources__line {
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.pl-sources__item strong {
+  font-weight: 600;
+  color: var(--c-text);
+}
+.pl-sources__file,
+.pl-sources__none {
+  color: var(--c-text-faint);
+}
+
+/* ---- import: the drop zones (dialog and empty state) ----------------------- */
+.pl-drops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--sp-4);
+}
+
+.pl-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-5);
+  background: var(--c-surface);
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--r-card);
+  color: var(--c-text-muted);
+}
+.pl-drop > svg {
+  color: var(--c-text-faint);
+}
+.pl-drop.is-over {
+  border-style: solid;
+  border-width: 2px;
+  border-color: var(--c-accent);
+  background: var(--c-accent-weak);
+  color: var(--c-text);
+}
+.pl-drop.is-busy {
+  border-style: solid;
+  cursor: progress;
+}
+.pl-drop--static {
+  border-style: solid;
+  border-color: var(--c-border);
+}
+.pl-drop__t {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--c-text);
+}
+.pl-drop__d {
+  max-width: 44ch;
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+.pl-drop__or {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+/* The real input is inside the label and visually hidden, not display:none, so
+   it keeps focus and its native Enter / Space. The label draws the ring. */
+.pl-pick {
+  position: relative;
+  cursor: pointer;
+}
+.pl-pick__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pl-pick:focus-within {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.pl-pick[aria-disabled='true'] {
+  cursor: progress;
+}
+
+.pl-drop--review {
+  border-style: solid;
+  border-color: var(--c-border);
+  align-items: stretch;
+  color: var(--c-text);
+}
+.pl-review__h {
+  outline: none;
+}
+.pl-review__file {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  overflow-wrap: anywhere;
+}
+.pl-review {
+  margin: var(--sp-2) 0;
+}
+.pl-review__line {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-2) 0;
+  border-top: var(--keyline);
+  font-size: var(--fs-md);
+}
+.pl-review__label {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+.pl-review__value {
+  margin: 0;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+.pl-review__warn {
+  display: inline-block;
+  margin-right: var(--sp-2);
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--c-warn);
+  border-radius: var(--r-card);
+  background: var(--c-warn-weak);
+  color: var(--c-warn);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.pl-review__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pl-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+/* Two zones side by side; a review can grow taller than its neighbour, so the
+   zones top-align and the modal body scrolls. Specificity 0,2,0. */
+.ui-modal.pl-import {
+  max-width: 900px;
+}
+.pl-drops {
+  align-items: start;
+}
+
+.pl-empty {
+  margin-top: var(--sp-6);
+  margin-bottom: var(--sp-7);
+}
+.pl-empty__foot {
+  margin-top: var(--sp-4);
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+}
+
+@media (forced-colors: active) {
+  .pl-drop.is-over {
+    border-color: Highlight;
+  }
+}

@@ -57,7 +57,7 @@ a contract page where contracted + net pipeline must foot to a portfolio total; 
 settings. **Planning**: **Delivery Monitor**, DevOps effort read against the
 quotations: burn and headroom in man-days per project name, and a mapping of project
 names to DevOps tags (its own planning — plan exports, a Gantt, quotation-to-plan
-links — stays parked, because the better planner now exists, see below); **Project
+links — is gone, because the better planner now exists, see below); **Project
 Planning**; and settings.
 
 Two of the cockpit pages are scoped by a quarter picker; the rest are full-horizon. That split is
@@ -107,7 +107,7 @@ is using; this is a settled rule with a recorded bug behind it.
 - **FTE averages over months, never sums.** Restated in six places in the code.
 - **"Not priced yet" is an em dash, never €0.**
 - **Delivery Monitor data is imported, never edited.** An editor uploads the DevOps CSV
-  (and, with planning on, the planning tool's HTML export) on the Delivery Monitor page; each import is a dated,
+  on the Delivery Monitor page; each import is a dated,
   append-only snapshot outside `/api/state`. The server rebuilds every payload from
   whitelisted fields and stores no people: owners, leads, Assigned To and emails are
   dropped. DevOps effort is attributable only to a project **name**, so tranches that

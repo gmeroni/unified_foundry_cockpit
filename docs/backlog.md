@@ -422,8 +422,8 @@ building it.
 ### Planned
 
 - **F1 — The Delivery page reads Timelines boards as its plans.** After plans-v2 is
-  settled, board links replace `plan_link`, and the parked plan-export parser
-  (`parsePlanExport`), the parked TimelineGrid and plan-export storage retire.
+  settled, board links replace `plan_link`, and plan-export storage retires. The plan-export
+  parser and the Delivery page's Timeline and Links views are already gone (W2b).
   `src/engine/timelines/commercial.ts` adopts `toManDays` and the burn archive. All
   burn coupling is in that one adapter, so this is the only file whose maths moves.
 - **F2 — XLSX export with a weekly Gantt grid.** CSV and JSON export exist. A

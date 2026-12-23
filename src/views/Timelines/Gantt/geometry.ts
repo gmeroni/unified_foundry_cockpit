@@ -5,7 +5,7 @@
  * (design.md §4.4).
  *
  * A ONE-DATE ROW IS A ONE-DAY ROW on that date, and a row whose end precedes its
- * start ends where it starts (the Plans Gantt's rule, timelineModel.ts
+ * start ends where it starts (the Plans Gantt's rule, the former timelineModel.ts
  * taskSpan): a bar is never drawn backwards. Only a row with neither date has
  * no mark.
  *

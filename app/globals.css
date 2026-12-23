@@ -124,8 +124,7 @@
  * interchangeable and none overrides another. */
 @import '../src/views/Plans/plans.css';
 @import '../src/views/Plans/plansBurn.css';
-@import '../src/views/Plans/plansTimeline.css';
-@import '../src/views/Plans/plansLinks.css';
+@import '../src/views/Plans/plansImport.css';
 @import '../src/views/Plans/plansMapping.css';
 
 /* ---- Contract ----

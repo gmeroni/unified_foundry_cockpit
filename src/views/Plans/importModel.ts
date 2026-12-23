@@ -1,7 +1,7 @@
 // importModel -- what the Import control does with a file, with no React in it.
 //
 // THE FILE IS PARSED IN THE BROWSER, and only the parsed payload is uploaded
-// (src/state/planSources.ts takes a `PlanExport` / `DevopsExport`). So an
+// (src/state/planSources.ts takes a `DevopsExport`). So an
 // extract's staff names and free text never travel as a raw file, and the
 // 2 MB cap applies to the payload the server actually validates.
 //
@@ -21,22 +21,17 @@
 // THE DEVOPS REVIEW SPEAKS THE FILE'S OWN UNITS. DevOps Effort is story points;
 // the page converts them to man-days with the factor on /plans/settings, after
 // the import. So the review says "SP" and never "MD": it describes the file, not
-// the page's figures. The plan export (planning only, plansFeatures.ts) is
-// reviewed as before.
+// the page's figures.
 
 import type {
   DevopsCleaning,
   DevopsExport,
   NameRef,
-  PlanExport,
   PlanImportErrorCode,
-  SourceKind,
   TagRule,
 } from '@/domain/plan';
 import { matchStories } from '@/engine/devopsMatch';
-import { formatDate } from '@/lib/format';
 import { cleanDevopsCsv, parseDevopsCsv } from '@/plans/parseDevopsCsv';
-import { parsePlanExport } from '@/plans/parsePlanExport';
 import { isPlanImportError } from '@/plans/errors';
 import {
   PlanSourcesFailure,
@@ -53,14 +48,10 @@ export interface ImportKindCopy {
   noun: string;
 }
 
-export const IMPORT_COPY: Record<SourceKind, ImportKindCopy> = {
-  plan: {
-    title: 'Plan export (.html)',
-    says: "Brings every plan's phases, tasks, dates and progress, so the page can draw schedules.",
-    accept: '.html,.htm,text/html',
-    inputLabel: 'Plan export file',
-    noun: 'Plan export',
-  },
+/** What the page imports. The plan export is gone; `source_import` still holds old ones. */
+export type ImportKind = 'devops';
+
+export const IMPORT_COPY: Record<ImportKind, ImportKindCopy> = {
   devops: {
     title: 'DevOps extract (.csv)',
     says: "Brings each story's effort in story points, so the page can count burned work against each quotation.",
@@ -78,10 +69,6 @@ export interface ImportResult {
 }
 
 const PARSE_MESSAGES: Record<PlanImportErrorCode, (detail?: string) => string> = {
-  'not-a-plan-export': () =>
-    'That is not a plan export. Choose the .html file saved from the planning tool.',
-  'unreadable-plan': () =>
-    'The plan export could not be read. Save it again from the planning tool and retry.',
   'not-a-devops-extract': () =>
     'That is not a DevOps extract. Choose the .csv from the work item query.',
   'missing-column': (detail) =>
@@ -130,9 +117,9 @@ export interface ReviewLine {
 
 /** A file read, cleaned and matched, waiting for the editor to store it. */
 export interface PreparedImport {
-  kind: SourceKind;
+  kind: ImportKind;
   sourceLabel: string;
-  payload: PlanExport | DevopsExport;
+  payload: DevopsExport;
   lines: ReviewLine[];
 }
 
@@ -260,53 +247,15 @@ export function devopsReview(
   return lines;
 }
 
-/** The review of a plan export. */
-export function planReview(payload: PlanExport): ReviewLine[] {
-  const tasks = payload.projects.reduce((t, p) => t + p.tasks.length, 0);
-  const lines: ReviewLine[] = [
-    {
-      key: 'plans',
-      label: 'Plans',
-      value: `${n(payload.projects.length)}, with ${plural(tasks, 'task')}`,
-      tone: 'plain',
-    },
-    { key: 'people', label: 'People', value: 'Owners and leads are not stored.', tone: 'plain' },
-  ];
-  if (payload.savedAt) {
-    lines.push({
-      key: 'saved',
-      label: 'Saved by the tool',
-      value: formatDate(payload.savedAt.slice(0, 10)),
-      tone: 'plain',
-    });
-  }
-  if (payload.projects.length === 0) {
-    lines.push({
-      key: 'empty',
-      label: 'Nothing to show',
-      value: 'The export holds no plans.',
-      tone: 'warn',
-    });
-  }
-  return lines;
-}
-
 /** Read, clean and match one file, storing nothing. Never rejects. */
 export async function prepareImport(
-  kind: SourceKind,
+  kind: ImportKind,
   file: File,
   names: readonly NameRef[],
   rules: readonly TagRule[] = [],
 ): Promise<PrepareOutcome> {
   try {
     const text = await readText(file);
-    if (kind === 'plan') {
-      const payload = parsePlanExport(text);
-      return {
-        ok: true,
-        prepared: { kind, sourceLabel: file.name, payload, lines: planReview(payload) },
-      };
-    }
     const { payload, cleaning } = cleanDevopsCsv(text);
     return {
       ok: true,
@@ -343,13 +292,13 @@ export async function storeImport(
 
 /** Read, parse and upload one file in one go. Never rejects: every outcome is a message. */
 export async function importFile(
-  kind: SourceKind,
+  kind: ImportKind,
   file: File,
   importSource: PlanSourcesState['importSource'],
 ): Promise<ImportResult> {
   try {
     const text = await readText(file);
-    const payload = kind === 'plan' ? parsePlanExport(text) : parseDevopsCsv(text);
+    const payload = parseDevopsCsv(text);
     const outcome = await importSource({ kind, sourceLabel: file.name, payload });
     return outcome === 'duplicate'
       ? {

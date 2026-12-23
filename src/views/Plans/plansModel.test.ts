@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type {
-  DevopsExport,
-  DevopsItem,
-  PlanExport,
-  PlanProject,
-  PlanSources,
-  PlanTask,
-  SourceImport,
-  TagRule,
-} from '@/domain/plan';
+import type { DevopsExport, DevopsItem, PlanSources, SourceImport, TagRule } from '@/domain/plan';
 import { fxProject } from '@/test/fixtures';
 import { buildPlansModel } from './plansModel';
 import { TRANCHES, trancheModel } from './plansFixtures';
@@ -28,27 +19,6 @@ const story = (id: string, tags: string[], over: Partial<DevopsItem> = {}): Devo
   ...over,
 });
 
-const task = (id: string, end: string): PlanTask => ({
-  id,
-  level: 2,
-  name: id,
-  owner: '',
-  start: '2026-10-01',
-  end,
-  status: 'not-started',
-  pct: 0,
-  leaf: true,
-  deps: [],
-});
-
-const plan = (id: string, end: string): PlanProject => ({
-  id,
-  name: `Plan ${id}`,
-  lead: '',
-  closed: false,
-  tasks: [task(`${id}-t`, end)],
-});
-
 const devops = (at: string, items: DevopsItem[]): SourceImport<DevopsExport> => ({
   id: `d-${at}`,
   kind: 'devops',
@@ -58,26 +28,13 @@ const devops = (at: string, items: DevopsItem[]): SourceImport<DevopsExport> => 
   payload: { kind: 'devops', columns: [], items },
 });
 
-const planImport = (projects: PlanProject[]): SourceImport<PlanExport> => ({
-  id: 'p-1',
-  kind: 'plan',
-  importedAt: '2026-12-01T09:00:00.000Z',
-  importedBy: null,
-  sourceLabel: 'plans.html',
-  payload: { kind: 'plan', savedAt: '2026-12-01', rev: 1, projects },
-});
-
 const sources = (
-  plans: PlanProject[] | null,
   latest: SourceImport<DevopsExport> | null,
   older: SourceImport<DevopsExport>[] = [],
 ): PlanSources => ({
-  plan: plans ? planImport(plans) : null,
+  plan: null,
   devops: latest,
-  history: {
-    plan: plans ? [planImport(plans)] : [],
-    devops: latest ? [latest, ...older] : older,
-  },
+  history: { plan: [], devops: latest ? [latest, ...older] : older },
 });
 
 const projects = [
@@ -88,13 +45,9 @@ const projects = [
   fxProject('old', { name: 'Tidewater', archived: true }),
 ];
 
-const state = (
-  planLinks: { projectId: string; planId: string }[] = [],
-  over: { mdPerSp?: number; archive?: string[] } = {},
-) => ({
+const state = (over: { mdPerSp?: number; archive?: string[] } = {}) => ({
   projects,
   projectNames: [],
-  planLinks,
   tagRules: [] as TagRule[],
   deliveryConfig: { mdPerSp: over.mdPerSp ?? 1 },
   burnArchive: (over.archive ?? []).map((projectName) => ({ projectName })),
@@ -113,7 +66,6 @@ describe('buildPlansModel', () => {
     const m = buildPlansModel({ sources: null, state: state(), projectMD, today: '2026-12-17' });
     expect(m.asOf).toBe('2026-12-17');
     expect(m.report).toBeNull();
-    expect(m.plans).toEqual([]);
     expect(m.portfolio).toEqual({
       groups: 0,
       overQuote: 0,
@@ -145,28 +97,19 @@ describe('buildPlansModel', () => {
 
   it('groups by project name only, dates by the DevOps import and orders by headroom', () => {
     const m = buildPlansModel({
-      sources: sources(
-        [plan('A', '2026-12-31'), plan('B', '2027-01-31')],
-        devops('2026-12-16', harbourItems),
-      ),
-      // A link and a plan export are offered; with planning off both are ignored.
-      state: state([{ projectId: 'h1', planId: 'A' }]),
+      sources: sources(devops('2026-12-16', harbourItems)),
+      state: state(),
       projectMD,
       today: '2026-12-17',
     });
-    expect(m.planning).toBe(false);
     expect(m.asOf).toBe('2026-12-16');
-    expect(m.planImport).toBeNull();
-    expect(m.plans).toEqual([]);
-    expect(m.staleLinks).toEqual([]);
     expect(m.report?.unmatchedTagSets.map((t) => t.tags)).toEqual([['No such project']]);
 
     const [harbour, lumen, quarry] = m.groups;
-    // Harbour: both tranches by name, no plan. Quote 60, backlog 70.
+    // Harbour: both tranches by name. Quote 60, backlog 70.
     // Least headroom first: Harbour -10, Lumen 3, Quarry (quiet) 30.
     expect(m.groups.map((g) => g.label)).toEqual(['Harbour', 'Lumen', 'Quarry']);
     expect(harbour.projects.map((p) => p.id)).toEqual(['h1', 'h2']);
-    expect(harbour.plans).toEqual([]);
     expect(harbour.totals.quotedMD).toBe(60);
     expect(harbour.totals.headroomMD).toBe(-10);
     expect(harbour.overQuote).toBe(true);
@@ -176,7 +119,6 @@ describe('buildPlansModel', () => {
     expect(lumen.overQuote).toBe(false);
     expect(lumen.quiet).toBe(false);
     expect(quarry.quiet).toBe(true);
-    // No plan nobody linked: there are no plans.
     expect(m.groups.every((g) => g.quoted)).toBe(true);
     expect('atRisk' in harbour).toBe(false);
 
@@ -193,29 +135,10 @@ describe('buildPlansModel', () => {
     expect(m.groups.some((g) => g.label === 'Tidewater')).toBe(false);
   });
 
-  it('keeps plans, links and unlinked plans when planning is on', () => {
-    const m = buildPlansModel({
-      sources: sources(
-        [plan('A', '2026-12-31'), plan('B', '2027-01-31')],
-        devops('2026-12-16', harbourItems),
-      ),
-      state: state([{ projectId: 'h1', planId: 'A' }]),
-      projectMD,
-      today: '2026-12-17',
-      planning: true,
-    });
-    expect(m.planning).toBe(true);
-    const harbour = m.groups.find((g) => g.label === 'Harbour')!;
-    expect(harbour.plans.map((p) => p.id)).toEqual(['A']);
-    const unlinked = m.groups.find((g) => !g.quoted)!;
-    expect(unlinked.label).toBe('Plan B');
-    expect(unlinked.overQuote).toBe(false);
-  });
-
   it('splits archived names out of the live rows and every total', () => {
     const m = buildPlansModel({
-      sources: sources(null, devops('2026-12-16', harbourItems)),
-      state: state([], { archive: ['harbour'] }), // matched by name key, not spelling
+      sources: sources(devops('2026-12-16', harbourItems)),
+      state: state({ archive: ['harbour'] }), // matched by name key, not spelling
       projectMD,
       today: '2026-12-17',
     });
@@ -241,8 +164,8 @@ describe('buildPlansModel', () => {
 
   it('lists archive entries no project carries any more, so they can be restored', () => {
     const m = buildPlansModel({
-      sources: sources(null, devops('2026-12-16', harbourItems)),
-      state: state([], { archive: ['Renamed Away', 'harbour'] }),
+      sources: sources(devops('2026-12-16', harbourItems)),
+      state: state({ archive: ['Renamed Away', 'harbour'] }),
       projectMD,
       today: '2026-12-17',
     });
@@ -259,8 +182,8 @@ describe('buildPlansModel', () => {
     ];
     const at = (mdPerSp: number) =>
       buildPlansModel({
-        sources: sources(null, devops('2026-12-16', items)),
-        state: state([], { mdPerSp }),
+        sources: sources(devops('2026-12-16', items)),
+        state: state({ mdPerSp }),
         projectMD,
         today: '2026-12-17',
       }).groups.find((g) => g.label === 'Harbour')!;
@@ -284,8 +207,8 @@ describe('buildPlansModel', () => {
 
   it('falls back to 1 SP = 1 MD for a factor the store would refuse', () => {
     const m = buildPlansModel({
-      sources: sources(null, devops('2026-12-16', [story('s1', ['HARBOUR'], { effort: 4 })])),
-      state: state([], { mdPerSp: 0 }),
+      sources: sources(devops('2026-12-16', [story('s1', ['HARBOUR'], { effort: 4 })])),
+      state: state({ mdPerSp: 0 }),
       projectMD,
       today: '2026-12-17',
     });
@@ -300,7 +223,7 @@ describe('buildPlansModel', () => {
       story('s3', ['Lumen']),
     ];
     const m = buildPlansModel({
-      sources: sources(null, devops('2026-12-16', items)),
+      sources: sources(devops('2026-12-16', items)),
       state: state(),
       projectMD,
       today: '2026-12-17',
@@ -322,36 +245,13 @@ describe('buildPlansModel', () => {
 
   it('lists effort matched to a name no live quotation carries, and counts it in no group', () => {
     const m = buildPlansModel({
-      sources: sources(null, devops('2026-12-16', [story('s1', ['Tidewater'], { effort: 6 })])),
+      sources: sources(devops('2026-12-16', [story('s1', ['Tidewater'], { effort: 6 })])),
       state: { ...state(), projectNames: [{ id: 'n1', name: 'Tidewater' }] },
       projectMD,
       today: '2026-12-17',
     });
     expect(m.orphans).toEqual([{ key: 'tidewater', name: 'Tidewater', stories: 1, backlogMD: 6 }]);
     expect(m.portfolio.backlogMD).toBe(0);
-  });
-
-  it('reports links whose plan left the export', () => {
-    const m = buildPlansModel({
-      sources: sources([plan('A', '2026-12-31')], null),
-      state: state([
-        { projectId: 'h1', planId: 'A' },
-        { projectId: 'l1', planId: 'GONE' },
-      ]),
-      projectMD,
-      today: '2026-12-17',
-      planning: true,
-    });
-    expect(m.staleLinks).toEqual([{ projectId: 'l1', planId: 'GONE' }]);
-    // No export at all: nothing has left it.
-    const none = buildPlansModel({
-      sources: sources(null, null),
-      state: state([{ projectId: 'l1', planId: 'GONE' }]),
-      projectMD,
-      today: '2026-12-17',
-      planning: true,
-    });
-    expect(none.staleLinks).toEqual([]);
   });
 
   it("feeds past extracts to the rate as history, re-matched with today's names", () => {
@@ -365,7 +265,7 @@ describe('buildPlansModel', () => {
       story('s3', ['harbour']),
     ]);
     const m = buildPlansModel({
-      sources: sources(null, latest, [older]),
+      sources: sources(latest, [older]),
       state: state(),
       projectMD,
       today: '2026-12-17',

@@ -106,8 +106,7 @@
 }
 
 .pb-group > tr:first-child > *,
-.pb-quiet td,
-.pb-unlinked__h {
+.pb-quiet td {
   border-top: var(--keyline);
 }
 
@@ -233,65 +232,12 @@
   outline-offset: 2px;
 }
 
-/* Plan rows: schedule only. */
-.pb-ledger .pb-plan > * {
-  font-size: var(--fs-sm);
-  color: var(--c-text-muted);
-  padding-block: var(--sp-1);
-}
-
-.pb-ledger .pb-plan > .pb-plan__name {
-  padding-inline-start: var(--sp-5);
-  font-weight: 400;
-}
-
-.pb-ledger .pb-plan > .pb-plan__prog {
-  text-align: left;
-}
-
-.pb-plan__prog > * + * {
-  margin-inline-start: var(--sp-2);
-}
-
-.pb-prog {
-  display: inline-block;
-  inline-size: 64px;
-  block-size: 6px;
-  vertical-align: middle;
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--c-text) 10%, var(--c-surface));
-  overflow: hidden;
-}
-
-.pb-prog__fill {
-  display: block;
-  block-size: 100%;
-  background: var(--c-text-muted);
-}
-
-.pb-plan__end {
-  white-space: nowrap;
-}
-
 /* The folded and explanatory lines. */
 .pb-quiet td {
   text-align: left;
   font-size: var(--fs-sm);
   color: var(--c-text-muted);
   padding-block: var(--sp-3);
-}
-
-.pb-ledger .pb-unlinked > tr > .pb-unlinked__h {
-  text-align: left;
-  padding-block: var(--sp-3) var(--sp-1);
-  font-family: var(--font-sans);
-  font-size: var(--fs-md);
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.pb-unlinked__h .pb-sub {
-  color: var(--c-text-faint);
 }
 
 .pb-ledger tfoot th,
@@ -604,7 +550,7 @@
 
 /* ---- burn per estimate ------------------------------------------------------
    The "Estimates (n)" disclosure (BurnLedger.tsx): sub-rows under a row with two
-   or more quotations, indented and in the small size like the plan rows, so
+   or more quotations, indented and in the small size so
    they read as parts of the row above and never as rows of their own. */
 .pb-est-toggle {
   padding-inline: 0;

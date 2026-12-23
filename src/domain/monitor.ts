@@ -15,7 +15,7 @@
 //                  `quotedMDByProject`), null with no quote. No rate, no euro, no
 //                  person. A WO code is a contract's name, not its value.
 //   projectNames   the standard names the matching offers.
-//   planLinks      read-only while planning is parked (plansFeatures.ts):
+//   planLinks      carried but unread: the page has no plan view any more.
 //                  `plan_link` references `project`, so it stays in the snapshot.
 //   tagRules, deliveryConfig, burnArchive
 //                  the Monitor's own settings. They are written here, row by

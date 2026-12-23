@@ -20,13 +20,19 @@
 // closes on success, and a message inside it would go with it.
 
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import type { NameRef, SourceKind, TagRule } from '@/domain/plan';
+import type { NameRef, TagRule } from '@/domain/plan';
 import { Button, useToast } from '@/components/ui';
 import type { PlanSourcesState } from '@/state/planSources';
-import { IMPORT_COPY, prepareImport, storeImport, type PreparedImport } from './importModel';
+import {
+  IMPORT_COPY,
+  prepareImport,
+  storeImport,
+  type ImportKind,
+  type PreparedImport,
+} from './importModel';
 
 export interface ImportDropProps {
-  kind: SourceKind;
+  kind: ImportKind;
   importSource: PlanSourcesState['importSource'];
   /** The app's project names, for matching stories while reviewing. */
   names: readonly NameRef[];

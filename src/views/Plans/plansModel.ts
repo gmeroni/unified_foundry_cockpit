@@ -1,6 +1,5 @@
-// The Plans page's one model: the latest DevOps extract (and, with planning on,
-// the latest plan export) read against the cockpit's quotations, folded into
-// delivery groups.
+// The Plans page's one model: the latest DevOps extract read against the
+// cockpit's quotations, folded into delivery groups.
 //
 // EVERY NUMBER HERE IS THE ENGINE'S. This file composes src/engine/devopsMatch.ts
 // and src/engine/burn.ts and decides only presentation: which groups come first,
@@ -19,9 +18,8 @@
 // raw story points are kept beside them (`PlanGroupRow.sp`, `StoryLine.sp`) so
 // a figure can be checked against DevOps itself.
 //
-// PLANNING OFF (plansFeatures.ts): plan exports and plan links are ignored, so
-// every group is exactly one project name. With it on, links join names and
-// plans into larger groups as before.
+// PLAN EXPORTS AND PLAN LINKS ARE NOT READ HERE, so every group is exactly one
+// project name. (They stay stored: `source_import` kind 'plan' and `plan_link`.)
 //
 // THE IMPORT HISTORY FEEDS THE RATE FALLBACK. Without a Closed Date column, the
 // only way to a burn rate is two extracts a week or more apart, so every stored
@@ -31,16 +29,14 @@
 //
 // EVERY QUOTED NAME IS A GROUP: DevOps effort is attributed by name, so a
 // quotation with stories still burns and still has headroom. One with no
-// stories (and, with planning on, no plan) is "quiet".
+// stories is "quiet".
 //
 // ARCHIVED NAMES (`burnArchive`) are split out into `archived`: their burn no
 // longer needs watching. Their stories still match them -- archiving is not
 // "unmatched" -- but they are in no row, total, hero figure or chart.
 //
 // ORDER: quoted groups first, most over its quote first (smallest headroom,
-// a group with no quote after every group with one), then by label. With
-// planning on, the worst forecast slip still leads. Then the plans nobody has
-// linked.
+// a group with no quote after every group with one), then by label.
 //
 // THE PORTFOLIO counts live quoted groups that are not quiet.
 //
@@ -59,9 +55,6 @@ import type {
   MatchReport,
   MatchRule,
   NameRef,
-  PlanExport,
-  PlanLink,
-  PlanProject,
   PlanSources,
   SourceImport,
   TagRule,
@@ -71,7 +64,6 @@ import type { QuotedProject } from '@/domain/monitor';
 import { projectNameKey } from '@/derive/projectNames';
 import { burnByEstimate, deliveryGroups, effortByName, groupTotals } from '@/engine/burn';
 import { matchNames, matchStories } from '@/engine/devopsMatch';
-import { PLANNING_ENABLED } from './plansFeatures';
 
 /** One story behind a group's figures: what "Stories behind these figures" lists. */
 export interface StoryLine {
@@ -89,23 +81,21 @@ export interface StoryLine {
 
 export interface PlanGroupRow {
   group: DeliveryGroup;
-  /** The group's project names, or its plans' names when no quotation is linked. */
+  /** The group's project names. */
   label: string;
   /** True when at least one quotation is in the group. */
   quoted: boolean;
   /**
-   * A quotation group with no DevOps story (and no plan): nothing to read but
+   * A quotation group with no DevOps story: nothing to read but
    * its quote. The ledger folds these into one line instead of a row each.
    */
   quiet: boolean;
   /** Its quotations, non-archived, in the cockpit's order. */
   projects: QuotedProject[];
-  /** Its plans, in the export's order. Always empty with planning off. */
-  plans: PlanProject[];
   totals: GroupTotals;
   /** Its DevOps backlog is bigger than its quote (headroom below zero). */
   overQuote: boolean;
-  /** Its project names, for display and for archiving. Empty for a plan nobody linked. */
+  /** Its project names, for display and for archiving. */
   names: string[];
   /** True when every one of its names is in `burnArchive`. Such rows are in `PlansModel.archived`. */
   archived: boolean;
@@ -133,11 +123,7 @@ export interface PlansPortfolio {
 export interface PlansModel {
   /** The DevOps import's date, else today: what every figure is computed as of. */
   asOf: IsoDate;
-  /** Always null with planning off. */
-  planImport: SourceImport<PlanExport> | null;
   devopsImport: SourceImport<DevopsExport> | null;
-  /** Always empty with planning off. */
-  plans: PlanProject[];
   names: NameRef[];
   /** The tag rules in force (`AppState.tagRules`), whether or not an extract is imported. */
   rules: TagRule[];
@@ -155,10 +141,6 @@ export interface PlansModel {
   archivedOrphans: string[];
   /** Man-days per story point, as applied to every MD figure in this model. */
   mdPerSp: number;
-  /** PLANNING_ENABLED, so a view reads it from the model it already has. */
-  planning: boolean;
-  /** Links whose plan is not in the latest export. Always empty with planning off. */
-  staleLinks: PlanLink[];
   /**
    * Names stories matched that no live quotation carries (a standard name
    * whose quotations are all archived, say). Their effort is in no group, so
@@ -174,10 +156,7 @@ export interface PlansModelInput {
    * What the model reads of the data: the Monitor feed (src/domain/monitor.ts).
    * A project is only its quoted fields, so nothing here can reach a rate.
    */
-  state: Pick<
-    AppState,
-    'projectNames' | 'planLinks' | 'tagRules' | 'deliveryConfig' | 'burnArchive'
-  > & {
+  state: Pick<AppState, 'projectNames' | 'tagRules' | 'deliveryConfig' | 'burnArchive'> & {
     projects: QuotedProject[];
   };
   /**
@@ -187,11 +166,6 @@ export interface PlansModelInput {
   projectMD: Map<ID, number>;
   /** 'YYYY-MM-DD', used only when there is no DevOps import. */
   today: IsoDate;
-  /**
-   * Overrides PLANNING_ENABLED. Only the tests of the parked Timeline and Links
-   * views pass it, so they keep exercising those views while the page hides them.
-   */
-  planning?: boolean;
 }
 
 const isoDay = (timestamp: string): IsoDate => timestamp.slice(0, 10);
@@ -228,17 +202,8 @@ function viaOf(rule: MatchRule, candidates: string[], decidedBy: string | null):
   return null;
 }
 
-export function buildPlansModel({
-  sources,
-  state,
-  projectMD,
-  today,
-  planning = PLANNING_ENABLED,
-}: PlansModelInput): PlansModel {
-  const planImport = planning ? (sources?.plan ?? null) : null;
+export function buildPlansModel({ sources, state, projectMD, today }: PlansModelInput): PlansModel {
   const devopsImport = sources?.devops ?? null;
-  const plans = planImport?.payload.projects ?? [];
-  const links = planning ? state.planLinks : [];
   const asOf = devopsImport ? isoDay(devopsImport.importedAt) : today;
   const mdPerSp = safeFactor(state.deliveryConfig?.mdPerSp);
 
@@ -264,15 +229,10 @@ export function buildPlansModel({
     }))
     .sort((a, b) => a.at.localeCompare(b.at));
 
-  const planIds = new Set(plans.map((p) => p.id));
-  // Stale means "left the export": with no export imported there is nothing
-  // for a link to have left, so none is stale.
-  const staleLinks = planImport ? links.filter((l) => !planIds.has(l.planId)) : [];
   const projectById = new Map(state.projects.map((p) => [p.id, p]));
-  const planById = new Map(plans.map((p) => [p.id, p]));
   const archivedKeys = new Set((state.burnArchive ?? []).map((a) => projectNameKey(a.projectName)));
 
-  const rows: PlanGroupRow[] = deliveryGroups(links, plans, state.projects).map((group) => {
+  const rows: PlanGroupRow[] = deliveryGroups([], [], state.projects).map((group) => {
     const keys = new Set(group.nameKeys);
     const matched = report
       ? report.matches.filter((m) => m.nameKey !== null && keys.has(m.nameKey))
@@ -307,7 +267,7 @@ export function buildPlansModel({
       efforts,
       projectMD,
       projects: state.projects,
-      plans,
+      plans: [],
       stories,
       asOf,
       history: history.map((h) => ({
@@ -318,13 +278,10 @@ export function buildPlansModel({
     const groupProjects = group.projectIds
       .map((id) => projectById.get(id))
       .filter((p): p is QuotedProject => p !== undefined);
-    const groupPlans = group.planIds
-      .map((id) => planById.get(id))
-      .filter((p): p is PlanProject => p !== undefined);
     const quoted = groupProjects.length > 0;
-    const quiet = quoted && groupPlans.length === 0 && totals.effort.stories === 0;
+    const quiet = quoted && totals.effort.stories === 0;
     const rowNames = group.nameKeys.map((k) => nameByKey.get(k) ?? k);
-    const label = quoted ? rowNames.join(' · ') : groupPlans.map((p) => p.name).join(' · ');
+    const label = rowNames.join(' · ');
     const overQuote = quoted && (totals.headroomMD ?? 0) < 0;
     const archived = group.nameKeys.length > 0 && group.nameKeys.every((k) => archivedKeys.has(k));
     return {
@@ -333,7 +290,6 @@ export function buildPlansModel({
       quoted,
       quiet,
       projects: groupProjects,
-      plans: groupPlans,
       totals,
       overQuote,
       names: rowNames,
@@ -354,13 +310,6 @@ export function buildPlansModel({
 
   rows.sort((a, b) => {
     if (a.quoted !== b.quoted) return a.quoted ? -1 : 1;
-    const sa = a.totals.forecast.slipWeeks;
-    const sb = b.totals.forecast.slipWeeks;
-    if (planning && sa !== sb) {
-      if (sa === null) return 1;
-      if (sb === null) return -1;
-      return sb - sa;
-    }
     const ha = a.totals.headroomMD ?? Infinity;
     const hb = b.totals.headroomMD ?? Infinity;
     if (ha !== hb) return ha - hb;
@@ -399,9 +348,7 @@ export function buildPlansModel({
 
   return {
     asOf,
-    planImport,
     devopsImport,
-    plans,
     names,
     rules: state.tagRules,
     report,
@@ -409,8 +356,6 @@ export function buildPlansModel({
     archived,
     archivedOrphans,
     mdPerSp,
-    planning,
-    staleLinks,
     orphans,
     portfolio,
   };
