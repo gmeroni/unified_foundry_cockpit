@@ -96,7 +96,6 @@
 @import '../src/views/Cockpit/cockpit.css';
 
 /* ---- Capacity, and the grid primitives it pulls in first ---- */
-@import '../src/components/SummaryDrawer.css';
 @import '../src/components/DataGrid.css';
 @import '../src/components/cells/cells.css';
 @import '../src/views/Capacity/capacity.css';
